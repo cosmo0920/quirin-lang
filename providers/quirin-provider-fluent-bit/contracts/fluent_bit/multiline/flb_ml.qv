@@ -1,0 +1,41 @@
+// Contracts for src/multiline/flb_ml.c.
+
+module contract;
+
+extern fn flb_ml_destroy(ml: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ml, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_ml_flush_stream_group(ml_parser: ptr<mut, u8>,
+                                    mst: ptr<mut, u8>,
+                                    group: ptr<mut, u8>,
+                                    forced_flush: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ml_parser);
+    ensures normal resource_borrowed(mst);
+    ensures normal resource_borrowed(group);
+    ensures normal resource_borrowed(forced_flush);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_ml_register_context(group: ptr<mut, u8>,
+                                  tm: ptr<mut, u8>,
+                                  map: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(group);
+    ensures normal resource_borrowed(tm);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_ml_stream_group_purge_metadata(group: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(group);
+    ensures normal resource_return_none();
+};

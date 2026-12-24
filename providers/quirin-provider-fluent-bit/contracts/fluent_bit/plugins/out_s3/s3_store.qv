@@ -1,0 +1,104 @@
+// Contracts for plugins/out_s3/s3_store.c.
+
+module contract;
+
+extern fn s3_store_file_inactive(ctx: ptr<mut, u8>,
+                                 s3_file: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_released(s3_file, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn s3_store_file_lock(s3_file: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(s3_file);
+    ensures normal resource_return_none();
+};
+
+extern fn s3_store_file_meta_get(ctx: ptr<mut, u8>,
+                                 fsf: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(fsf);
+    ensures normal resource_return_none();
+};
+
+extern fn s3_store_file_read(ctx: ptr<mut, u8>,
+                             s3_file: ptr<mut, u8>,
+                             out_buf: ptr<mut, ptr<mut, u8>>,
+                             out_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(s3_file);
+    ensures normal resource_on_return(eq, 0, resource_out(out_buf, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_buf));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_return_none();
+};
+
+extern fn s3_store_file_size_get(s3_file: ptr<mut, u8>) -> u64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(s3_file);
+    ensures normal resource_return_none();
+};
+
+extern fn s3_store_file_unlock(s3_file: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(s3_file);
+    ensures normal resource_return_none();
+};
+
+extern fn s3_store_file_upload_delete(ctx: ptr<mut, u8>,
+                                      fsf: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_released(fsf, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn s3_store_file_upload_get(ctx: ptr<mut, u8>,
+                                   key: ptr<mut, u8>,
+                                   key_len: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(key_len);
+    ensures normal resource_return_none();
+};
+
+extern fn s3_store_file_upload_read(ctx: ptr<mut, u8>,
+                                    fsf: ptr<mut, u8>,
+                                    out_buf: ptr<mut, ptr<mut, u8>>,
+                                    out_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(fsf);
+    ensures normal resource_on_return(eq, 0, resource_out(out_buf, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_buf));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_return_none();
+};
+
+extern fn s3_store_has_data(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn s3_store_has_uploads(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};

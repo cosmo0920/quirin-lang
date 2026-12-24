@@ -1,0 +1,12 @@
+// Contracts for src/config_format/flb_cf_yaml.c.
+
+module contract;
+
+extern fn state_push(ctx: ptr<mut, u8>,
+                     state_num: u32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(state_num);
+    ensures normal resource_return_borrowed_from(ctx, nullable);
+};

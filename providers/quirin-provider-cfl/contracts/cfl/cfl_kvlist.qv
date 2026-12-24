@@ -1,0 +1,58 @@
+// Contracts for lib/cfl/src/cfl_kvlist.c.
+
+module contract;
+
+extern fn cfl_kvlist_contains(kvlist: ptr<mut, u8>, name: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(kvlist);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_none();
+};
+
+extern fn cfl_kvlist_create_in(arena: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(arena);
+    ensures normal resource_return_owned_unless(arena, nullable);
+};
+
+extern fn cfl_kvlist_fetch_s(list: ptr<mut, u8>, key: ptr<mut, u8>, key_size: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(list);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(key_size);
+    ensures normal resource_return_borrowed_from(list, nullable);
+};
+
+extern fn cfl_kvlist_insert_kvlist_s(list: ptr<mut, u8>, key: ptr<mut, u8>, key_size: usize, value: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(list);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(key_size);
+    ensures normal resource_on_return(eq, 0, resource_consumed(value, nullable));
+    ensures normal resource_on_return(ne, 0, resource_owned(value, nullable));
+    ensures normal resource_return_none();
+};
+
+extern fn cfl_kvlist_remove(kvlist: ptr<mut, u8>, name: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(kvlist);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_none();
+};
+
+// - `cfl_kvpair_destroy` (`lib/cfl/src/cfl_kvlist.c:830-853`): leading null
+//   guard `if (pair != NULL)`, unlinks, destroys key/val, frees `pair`.
+// - `cfl_kvlist_remove` (`lib/cfl/src/cfl_kvlist.c:794-798`): removes matching
+//   entries from `kvlist` without freeing `kvlist`; borrows both arguments.
+
+extern fn cfl_kvpair_destroy(pair: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(pair, nullable);
+    ensures normal resource_return_none();
+};

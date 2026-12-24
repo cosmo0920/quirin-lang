@@ -2,6 +2,166 @@
   "checkers": [
     {
       "functions": [
+        "cmt_label_add"
+      ],
+      "module": "cmetrics/cmetrics.qv",
+      "package": "checkers/cmetrics-check"
+    },
+    {
+      "functions": [
+        "cmt_counter_get_val"
+      ],
+      "module": "cmetrics/cmt_counter.qv",
+      "package": "checkers/cmetrics-check"
+    },
+    {
+      "functions": [
+        "cmt_decode_opentelemetry_destroy"
+      ],
+      "module": "cmetrics/cmt_decode_opentelemetry.qv",
+      "package": "checkers/cmetrics-check"
+    },
+    {
+      "functions": [
+        "cmt_decode_prometheus_create"
+      ],
+      "module": "cmetrics/cmt_decode_prometheus.qv",
+      "package": "checkers/cmetrics-check"
+    },
+    {
+      "functions": [
+        "create_map_label",
+        "decode_numerical_time_series"
+      ],
+      "module": "cmetrics/cmt_decode_prometheus_remote_write.qv",
+      "package": "checkers/cmetrics-check"
+    },
+    {
+      "functions": [
+        "decode_numerical_message"
+      ],
+      "module": "cmetrics/cmt_decode_statsd.qv",
+      "package": "checkers/cmetrics-check"
+    },
+    {
+      "functions": [
+        "cmt_encode_msgpack_create"
+      ],
+      "module": "cmetrics/cmt_encode_msgpack.qv",
+      "package": "checkers/cmetrics-check"
+    },
+    {
+      "functions": [
+        "cfl_variant_string_to_otlp_any_value",
+        "cmt_encode_opentelemetry_create",
+        "cmt_encode_opentelemetry_destroy",
+        "destroy_exemplar"
+      ],
+      "module": "cmetrics/cmt_encode_opentelemetry.qv",
+      "package": "checkers/cmetrics-check"
+    },
+    {
+      "functions": [
+        "calculate_label_set_hash"
+      ],
+      "module": "cmetrics/cmt_encode_prometheus_remote_write.qv",
+      "package": "checkers/cmetrics-check"
+    },
+    {
+      "functions": [
+        "format_context_common",
+        "format_metric_name"
+      ],
+      "module": "cmetrics/cmt_encode_splunk_hec.qv",
+      "package": "checkers/cmetrics-check"
+    },
+    {
+      "functions": [
+        "cmt_encode_text_create",
+        "cmt_encode_text_destroy"
+      ],
+      "module": "cmetrics/cmt_encode_text.qv",
+      "package": "checkers/cmetrics-check"
+    },
+    {
+      "functions": [
+        "cmt_double_snprintf"
+      ],
+      "module": "cmetrics/cmt_encode_value.qv",
+      "package": "checkers/cmetrics-check"
+    },
+    {
+      "functions": [
+        "cmt_exp_histogram_set_default"
+      ],
+      "module": "cmetrics/cmt_exp_histogram.qv",
+      "package": "checkers/cmetrics-check"
+    },
+    {
+      "functions": [
+        "cmt_gauge_get_val"
+      ],
+      "module": "cmetrics/cmt_gauge.qv",
+      "package": "checkers/cmetrics-check"
+    },
+    {
+      "functions": [
+        "cmt_histogram_buckets_create_size",
+        "cmt_histogram_set_default"
+      ],
+      "module": "cmetrics/cmt_histogram.qv",
+      "package": "checkers/cmetrics-check"
+    },
+    {
+      "functions": [
+        "cmt_label_index_init"
+      ],
+      "module": "cmetrics/cmt_label_index.qv",
+      "package": "checkers/cmetrics-check"
+    },
+    {
+      "functions": [
+        "cmt_metric_set_exp_hist_count",
+        "cmt_metric_set_exp_hist_sum"
+      ],
+      "module": "cmetrics/cmt_metric.qv",
+      "package": "checkers/cmetrics-check"
+    },
+    {
+      "functions": [
+        "cmt_metric_hist_count_set",
+        "cmt_metric_hist_set",
+        "cmt_metric_hist_sum_set"
+      ],
+      "module": "cmetrics/cmt_metric_histogram.qv",
+      "package": "checkers/cmetrics-check"
+    },
+    {
+      "functions": [
+        "cmt_summary_count_set",
+        "cmt_summary_quantile_set",
+        "cmt_summary_set_default",
+        "cmt_summary_sum_set"
+      ],
+      "module": "cmetrics/cmt_summary.qv",
+      "package": "checkers/cmetrics-check"
+    },
+    {
+      "functions": [
+        "cmt_time_from_ns"
+      ],
+      "module": "cmetrics/cmt_time.qv",
+      "package": "checkers/cmetrics-check"
+    },
+    {
+      "functions": [
+        "cmt_untyped_set"
+      ],
+      "module": "cmetrics/cmt_untyped.qv",
+      "package": "checkers/cmetrics-check"
+    },
+    {
+      "functions": [
         "cmt_atomic_initialize",
         "cmt_destroy",
         "get_or_create_external_metadata_kvlist"
@@ -130,52 +290,6 @@
     },
     {
       "functions": [
-        "calculate_label_set_hash",
-        "cfl_variant_string_to_otlp_any_value",
-        "cmt_counter_get_val",
-        "cmt_decode_prometheus_create",
-        "cmt_double_snprintf",
-        "cmt_encode_msgpack_create",
-        "cmt_encode_opentelemetry_create",
-        "cmt_encode_opentelemetry_destroy",
-        "cmt_encode_text_create",
-        "cmt_encode_text_destroy",
-        "cmt_gauge_get_val",
-        "cmt_histogram_buckets_create_size",
-        "cmt_label_add",
-        "cmt_label_index_init",
-        "cmt_time_from_ns",
-        "create_map_label",
-        "decode_numerical_message",
-        "decode_numerical_time_series",
-        "destroy_exemplar",
-        "format_context_common",
-        "format_metric_name"
-      ],
-      "module": "cmetrics/resource_codec_labels.qv",
-      "package": "checkers/cmetrics-check"
-    },
-    {
-      "functions": [
-        "cmt_decode_opentelemetry_destroy",
-        "cmt_exp_histogram_set_default",
-        "cmt_histogram_set_default",
-        "cmt_metric_hist_count_set",
-        "cmt_metric_hist_set",
-        "cmt_metric_hist_sum_set",
-        "cmt_metric_set_exp_hist_count",
-        "cmt_metric_set_exp_hist_sum",
-        "cmt_summary_count_set",
-        "cmt_summary_quantile_set",
-        "cmt_summary_set_default",
-        "cmt_summary_sum_set",
-        "cmt_untyped_set"
-      ],
-      "module": "cmetrics/resource_codec_setters.qv",
-      "package": "checkers/cmetrics-check"
-    },
-    {
-      "functions": [
         "cmt_map_create",
         "cmt_map_destroy",
         "cmt_map_metric_destroy",
@@ -248,6 +362,27 @@
       "quirin-provider-shared"
     ],
     "modules": [
+      "cmetrics/cmetrics.qv",
+      "cmetrics/cmt_counter.qv",
+      "cmetrics/cmt_decode_opentelemetry.qv",
+      "cmetrics/cmt_decode_prometheus.qv",
+      "cmetrics/cmt_decode_prometheus_remote_write.qv",
+      "cmetrics/cmt_decode_statsd.qv",
+      "cmetrics/cmt_encode_msgpack.qv",
+      "cmetrics/cmt_encode_opentelemetry.qv",
+      "cmetrics/cmt_encode_prometheus_remote_write.qv",
+      "cmetrics/cmt_encode_splunk_hec.qv",
+      "cmetrics/cmt_encode_text.qv",
+      "cmetrics/cmt_encode_value.qv",
+      "cmetrics/cmt_exp_histogram.qv",
+      "cmetrics/cmt_gauge.qv",
+      "cmetrics/cmt_histogram.qv",
+      "cmetrics/cmt_label_index.qv",
+      "cmetrics/cmt_metric.qv",
+      "cmetrics/cmt_metric_histogram.qv",
+      "cmetrics/cmt_summary.qv",
+      "cmetrics/cmt_time.qv",
+      "cmetrics/cmt_untyped.qv",
       "cmetrics/context_lifetime.qv",
       "cmetrics/counter_reset.qv",
       "cmetrics/logging.qv",
@@ -259,8 +394,6 @@
       "cmetrics/null_deref.qv",
       "cmetrics/opts_lifetime.qv",
       "cmetrics/prometheus_remote_write.qv",
-      "cmetrics/resource_codec_labels.qv",
-      "cmetrics/resource_codec_setters.qv",
       "cmetrics/resource_map.qv",
       "cmetrics/resource_metrics.qv",
       "cmetrics/typed_setters.qv"
@@ -269,14 +402,33 @@
     "namespace": "cmetrics",
     "published": {},
     "resource_view": [
+      "cmetrics/cmetrics.qv",
+      "cmetrics/cmt_counter.qv",
+      "cmetrics/cmt_decode_opentelemetry.qv",
+      "cmetrics/cmt_decode_prometheus.qv",
+      "cmetrics/cmt_decode_prometheus_remote_write.qv",
+      "cmetrics/cmt_decode_statsd.qv",
+      "cmetrics/cmt_encode_msgpack.qv",
+      "cmetrics/cmt_encode_opentelemetry.qv",
+      "cmetrics/cmt_encode_prometheus_remote_write.qv",
+      "cmetrics/cmt_encode_splunk_hec.qv",
+      "cmetrics/cmt_encode_text.qv",
+      "cmetrics/cmt_encode_value.qv",
+      "cmetrics/cmt_exp_histogram.qv",
+      "cmetrics/cmt_gauge.qv",
+      "cmetrics/cmt_histogram.qv",
+      "cmetrics/cmt_label_index.qv",
+      "cmetrics/cmt_metric.qv",
+      "cmetrics/cmt_metric_histogram.qv",
+      "cmetrics/cmt_summary.qv",
+      "cmetrics/cmt_time.qv",
+      "cmetrics/cmt_untyped.qv",
       "cmetrics/context_lifetime.qv",
       "cmetrics/logging.qv",
       "cmetrics/metric_values.qv",
       "cmetrics/mpack_string_out.qv",
       "cmetrics/mpack_utils.qv",
       "cmetrics/prometheus_remote_write.qv",
-      "cmetrics/resource_codec_labels.qv",
-      "cmetrics/resource_codec_setters.qv",
       "cmetrics/resource_map.qv",
       "cmetrics/resource_metrics.qv"
     ],
@@ -286,7 +438,7 @@
     {
       "arity": 2,
       "function": "calculate_label_set_hash",
-      "module": "cmetrics/resource_codec_labels.qv",
+      "module": "cmetrics/cmt_encode_prometheus_remote_write.qv",
       "parameters": [
         "ptr<mut, u8>",
         "u64"
@@ -297,7 +449,7 @@
     {
       "arity": 1,
       "function": "cfl_variant_string_to_otlp_any_value",
-      "module": "cmetrics/resource_codec_labels.qv",
+      "module": "cmetrics/cmt_encode_opentelemetry.qv",
       "parameters": [
         "ptr<mut, u8>"
       ],
@@ -409,7 +561,7 @@
     {
       "arity": 4,
       "function": "cmt_counter_get_val",
-      "module": "cmetrics/resource_codec_labels.qv",
+      "module": "cmetrics/cmt_counter.qv",
       "parameters": [
         "ptr<mut, u8>",
         "i32",
@@ -480,7 +632,7 @@
     {
       "arity": 1,
       "function": "cmt_decode_opentelemetry_destroy",
-      "module": "cmetrics/resource_codec_setters.qv",
+      "module": "cmetrics/cmt_decode_opentelemetry.qv",
       "parameters": [
         "ptr<mut, u8>"
       ],
@@ -490,7 +642,7 @@
     {
       "arity": 4,
       "function": "cmt_decode_prometheus_create",
-      "module": "cmetrics/resource_codec_labels.qv",
+      "module": "cmetrics/cmt_decode_prometheus.qv",
       "parameters": [
         "ptr<mut, ptr<mut, u8>>",
         "ptr<mut, u8>",
@@ -525,7 +677,7 @@
     {
       "arity": 5,
       "function": "cmt_double_snprintf",
-      "module": "cmetrics/resource_codec_labels.qv",
+      "module": "cmetrics/cmt_encode_value.qv",
       "parameters": [
         "ptr<mut, u8>",
         "usize",
@@ -539,7 +691,7 @@
     {
       "arity": 3,
       "function": "cmt_encode_msgpack_create",
-      "module": "cmetrics/resource_codec_labels.qv",
+      "module": "cmetrics/cmt_encode_msgpack.qv",
       "parameters": [
         "ptr<mut, u8>",
         "ptr<mut, ptr<mut, u8>>",
@@ -561,7 +713,7 @@
     {
       "arity": 1,
       "function": "cmt_encode_opentelemetry_create",
-      "module": "cmetrics/resource_codec_labels.qv",
+      "module": "cmetrics/cmt_encode_opentelemetry.qv",
       "parameters": [
         "ptr<mut, u8>"
       ],
@@ -571,7 +723,7 @@
     {
       "arity": 1,
       "function": "cmt_encode_opentelemetry_destroy",
-      "module": "cmetrics/resource_codec_labels.qv",
+      "module": "cmetrics/cmt_encode_opentelemetry.qv",
       "parameters": [
         "ptr<mut, u8>"
       ],
@@ -581,7 +733,7 @@
     {
       "arity": 1,
       "function": "cmt_encode_text_create",
-      "module": "cmetrics/resource_codec_labels.qv",
+      "module": "cmetrics/cmt_encode_text.qv",
       "parameters": [
         "ptr<mut, u8>"
       ],
@@ -591,7 +743,7 @@
     {
       "arity": 1,
       "function": "cmt_encode_text_destroy",
-      "module": "cmetrics/resource_codec_labels.qv",
+      "module": "cmetrics/cmt_encode_text.qv",
       "parameters": [
         "ptr<mut, u8>"
       ],
@@ -601,7 +753,7 @@
     {
       "arity": 16,
       "function": "cmt_exp_histogram_set_default",
-      "module": "cmetrics/resource_codec_setters.qv",
+      "module": "cmetrics/cmt_exp_histogram.qv",
       "parameters": [
         "ptr<mut, u8>",
         "u64",
@@ -693,7 +845,7 @@
     {
       "arity": 4,
       "function": "cmt_gauge_get_val",
-      "module": "cmetrics/resource_codec_labels.qv",
+      "module": "cmetrics/cmt_gauge.qv",
       "parameters": [
         "ptr<mut, u8>",
         "i32",
@@ -733,7 +885,7 @@
     {
       "arity": 2,
       "function": "cmt_histogram_buckets_create_size",
-      "module": "cmetrics/resource_codec_labels.qv",
+      "module": "cmetrics/cmt_histogram.qv",
       "parameters": [
         "ptr<mut, u8>",
         "usize"
@@ -778,7 +930,7 @@
     {
       "arity": 7,
       "function": "cmt_histogram_set_default",
-      "module": "cmetrics/resource_codec_setters.qv",
+      "module": "cmetrics/cmt_histogram.qv",
       "parameters": [
         "ptr<mut, u8>",
         "u64",
@@ -794,7 +946,7 @@
     {
       "arity": 3,
       "function": "cmt_label_add",
-      "module": "cmetrics/resource_codec_labels.qv",
+      "module": "cmetrics/cmetrics.qv",
       "parameters": [
         "ptr<mut, u8>",
         "ptr<mut, u8>",
@@ -806,7 +958,7 @@
     {
       "arity": 2,
       "function": "cmt_label_index_init",
-      "module": "cmetrics/resource_codec_labels.qv",
+      "module": "cmetrics/cmt_label_index.qv",
       "parameters": [
         "ptr<mut, u8>",
         "ptr<mut, u8>"
@@ -1068,7 +1220,7 @@
     {
       "arity": 3,
       "function": "cmt_metric_hist_count_set",
-      "module": "cmetrics/resource_codec_setters.qv",
+      "module": "cmetrics/cmt_metric_histogram.qv",
       "parameters": [
         "ptr<mut, u8>",
         "u64",
@@ -1111,7 +1263,7 @@
     {
       "arity": 4,
       "function": "cmt_metric_hist_set",
-      "module": "cmetrics/resource_codec_setters.qv",
+      "module": "cmetrics/cmt_metric_histogram.qv",
       "parameters": [
         "ptr<mut, u8>",
         "u64",
@@ -1124,7 +1276,7 @@
     {
       "arity": 3,
       "function": "cmt_metric_hist_sum_set",
-      "module": "cmetrics/resource_codec_setters.qv",
+      "module": "cmetrics/cmt_metric_histogram.qv",
       "parameters": [
         "ptr<mut, u8>",
         "u64",
@@ -1160,7 +1312,7 @@
     {
       "arity": 2,
       "function": "cmt_metric_set_exp_hist_count",
-      "module": "cmetrics/resource_codec_setters.qv",
+      "module": "cmetrics/cmt_metric.qv",
       "parameters": [
         "ptr<mut, u8>",
         "u64"
@@ -1171,7 +1323,7 @@
     {
       "arity": 3,
       "function": "cmt_metric_set_exp_hist_sum",
-      "module": "cmetrics/resource_codec_setters.qv",
+      "module": "cmetrics/cmt_metric.qv",
       "parameters": [
         "ptr<mut, u8>",
         "i32",
@@ -1331,7 +1483,7 @@
     {
       "arity": 3,
       "function": "cmt_summary_count_set",
-      "module": "cmetrics/resource_codec_setters.qv",
+      "module": "cmetrics/cmt_summary.qv",
       "parameters": [
         "ptr<mut, u8>",
         "u64",
@@ -1374,7 +1526,7 @@
     {
       "arity": 4,
       "function": "cmt_summary_quantile_set",
-      "module": "cmetrics/resource_codec_setters.qv",
+      "module": "cmetrics/cmt_summary.qv",
       "parameters": [
         "ptr<mut, u8>",
         "u64",
@@ -1387,7 +1539,7 @@
     {
       "arity": 7,
       "function": "cmt_summary_set_default",
-      "module": "cmetrics/resource_codec_setters.qv",
+      "module": "cmetrics/cmt_summary.qv",
       "parameters": [
         "ptr<mut, u8>",
         "u64",
@@ -1403,7 +1555,7 @@
     {
       "arity": 3,
       "function": "cmt_summary_sum_set",
-      "module": "cmetrics/resource_codec_setters.qv",
+      "module": "cmetrics/cmt_summary.qv",
       "parameters": [
         "ptr<mut, u8>",
         "u64",
@@ -1415,7 +1567,7 @@
     {
       "arity": 2,
       "function": "cmt_time_from_ns",
-      "module": "cmetrics/resource_codec_labels.qv",
+      "module": "cmetrics/cmt_time.qv",
       "parameters": [
         "ptr<mut, u8>",
         "u64"
@@ -1436,7 +1588,7 @@
     {
       "arity": 5,
       "function": "cmt_untyped_set",
-      "module": "cmetrics/resource_codec_setters.qv",
+      "module": "cmetrics/cmt_untyped.qv",
       "parameters": [
         "ptr<mut, u8>",
         "u64",
@@ -1450,7 +1602,7 @@
     {
       "arity": 2,
       "function": "create_map_label",
-      "module": "cmetrics/resource_codec_labels.qv",
+      "module": "cmetrics/cmt_decode_prometheus_remote_write.qv",
       "parameters": [
         "ptr<mut, u8>",
         "usize"
@@ -1461,7 +1613,7 @@
     {
       "arity": 3,
       "function": "decode_numerical_message",
-      "module": "cmetrics/resource_codec_labels.qv",
+      "module": "cmetrics/cmt_decode_statsd.qv",
       "parameters": [
         "ptr<mut, u8>",
         "ptr<mut, u8>",
@@ -1473,7 +1625,7 @@
     {
       "arity": 4,
       "function": "decode_numerical_time_series",
-      "module": "cmetrics/resource_codec_labels.qv",
+      "module": "cmetrics/cmt_decode_prometheus_remote_write.qv",
       "parameters": [
         "ptr<mut, u8>",
         "ptr<mut, u8>",
@@ -1486,7 +1638,7 @@
     {
       "arity": 1,
       "function": "destroy_exemplar",
-      "module": "cmetrics/resource_codec_labels.qv",
+      "module": "cmetrics/cmt_encode_opentelemetry.qv",
       "parameters": [
         "ptr<mut, u8>"
       ],
@@ -1496,7 +1648,7 @@
     {
       "arity": 4,
       "function": "format_context_common",
-      "module": "cmetrics/resource_codec_labels.qv",
+      "module": "cmetrics/cmt_encode_splunk_hec.qv",
       "parameters": [
         "ptr<mut, u8>",
         "ptr<mut, ptr<mut, u8>>",
@@ -1509,7 +1661,7 @@
     {
       "arity": 3,
       "function": "format_metric_name",
-      "module": "cmetrics/resource_codec_labels.qv",
+      "module": "cmetrics/cmt_encode_splunk_hec.qv",
       "parameters": [
         "ptr<mut, ptr<mut, u8>>",
         "ptr<mut, u8>",

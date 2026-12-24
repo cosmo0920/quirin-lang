@@ -1,0 +1,10 @@
+// Contracts for src/flb_sds_list.c.
+
+module contract;
+
+extern fn flb_sds_list_destroy_str_array(array: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(array, nullable);
+    ensures normal resource_return_none();
+};

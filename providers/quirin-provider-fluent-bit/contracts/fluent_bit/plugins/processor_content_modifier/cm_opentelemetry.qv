@@ -1,0 +1,23 @@
+// Contracts for plugins/processor_content_modifier/cm_opentelemetry.c.
+
+module contract;
+
+extern fn cm_otel_get_attributes(telemetry_type: i32,
+                                 context: i32,
+                                 kvlist: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(telemetry_type);
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(kvlist);
+    ensures normal resource_return_none();
+};
+
+extern fn cm_otel_get_scope_metadata(telemetry_type: i32,
+                                     kvlist: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(telemetry_type);
+    ensures normal resource_borrowed(kvlist);
+    ensures normal resource_return_none();
+};

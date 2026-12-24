@@ -1,0 +1,18 @@
+// Contracts for src/flb_env.c.
+
+module contract;
+
+extern fn flb_env_destroy(env: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(env, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_env_get(env: ptr<mut, u8>, key: ptr<const, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(env);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_return_borrowed_from(env, nullable);
+};

@@ -1,0 +1,20 @@
+// Contracts for plugins/in_emitter/emitter.c.
+
+module contract;
+
+// --- the collector callback -------------------------------------------------
+extern fn cb_queue_chunks(in: ptr<mut, u8>, config: ptr<mut, u8>, data: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires linkage_contract_v1;
+    quant #link chunkio::cio_chunk_close;
+    quant #link chunkio::cio_chunk_down;
+    quant #link chunkio::cio_chunk_get_content_size;
+    quant #link chunkio::cio_chunk_is_up;
+    quant #link chunkio::cio_chunk_up_force;
+    requires resource_body_checked;
+    ensures normal resource_borrowed(in);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_return_none();
+};

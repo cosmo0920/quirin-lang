@@ -1,0 +1,16 @@
+// Contracts for benchmarks/flb-bench-processor_sampling.c.
+
+module contract;
+
+extern fn sampling_conditions_check(ctx: ptr<mut, u8>,
+                                    sampling_conditions: ptr<mut, u8>,
+                                    trace_entry: ptr<mut, u8>,
+                                    span: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(sampling_conditions);
+    ensures normal resource_borrowed(trace_entry);
+    ensures normal resource_borrowed(span);
+    ensures normal resource_return_none();
+};

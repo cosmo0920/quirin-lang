@@ -1,0 +1,16 @@
+// Contracts for src/cmt_encode_msgpack.c.
+
+module contract;
+
+extern fn cmt_encode_msgpack_create(cmt: ptr<mut, u8>,
+                                    out_buf: ptr<mut, ptr<mut, u8>>,
+                                    out_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmt);
+    ensures normal resource_on_return(eq, 0, resource_out(out_buf, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_buf));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_on_return(eq, 0, resource_written(out_size));
+    ensures normal resource_return_none();
+};

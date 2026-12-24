@@ -1,0 +1,72 @@
+// Contracts for src/flb_unicode.c.
+
+module contract;
+
+extern fn flb_unicode_convert(preferred_encoding: i32,
+                              input: ptr<const, u8>,
+                              length: usize,
+                              output: ptr<mut, ptr<mut, u8>>,
+                              out_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    quant #align 2 multiple;
+    ensures normal resource_borrowed(preferred_encoding);
+    ensures normal resource_borrowed(input);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_on_return(eq, 0, resource_out(output, nullable));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(output));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_unicode_generic_convert_from_utf8(encoding_name: ptr<const, u8>,
+                                                input: ptr<const, u8>,
+                                                output: ptr<mut, ptr<mut, u8>>,
+                                                length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(encoding_name);
+    ensures normal resource_borrowed(input);
+    ensures normal resource_on_return(gt, 0, resource_out(output, nonnull));
+    ensures normal resource_on_return(le, 0, resource_borrowed(output));
+    ensures normal resource_borrowed(length);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_unicode_generic_convert_to_utf8(encoding_name: ptr<const, u8>,
+                                              input: ptr<const, u8>,
+                                              output: ptr<mut, ptr<mut, u8>>,
+                                              length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(encoding_name);
+    ensures normal resource_borrowed(input);
+    ensures normal resource_on_return(gt, 0, resource_out(output, nonnull));
+    ensures normal resource_on_return(le, 0, resource_borrowed(output));
+    ensures normal resource_borrowed(length);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_unicode_generic_select_encoding_type(encoding_name: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(encoding_name);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_unicode_generic_supported_encoding(encoding_name: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(encoding_name);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_unicode_validate(record: ptr<const, u8>,
+                               size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    quant #align 16 multiple;
+    ensures normal resource_borrowed(record);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_none();
+};

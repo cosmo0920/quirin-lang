@@ -1,0 +1,22 @@
+// Contracts for lib/cmetrics/src/cmt_metric.c.
+
+module contract;
+
+extern fn cmt_metric_set_exp_hist_count(metric: ptr<mut, u8>, count: u64) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #view_of cmetrics/metric_setters.qv;
+    ensures normal resource_borrowed(metric);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_metric_set_exp_hist_sum(metric: ptr<mut, u8>, sum_set: i32, sum: f64) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #view_of cmetrics/metric_setters.qv;
+    ensures normal resource_borrowed(metric);
+    ensures normal resource_borrowed(sum_set);
+    ensures normal resource_borrowed(sum);
+    ensures normal resource_return_none();
+};

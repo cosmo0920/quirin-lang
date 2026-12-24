@@ -1,0 +1,26 @@
+// Contracts for src/flb_oauth2_jwt.c.
+
+module contract;
+
+extern fn flb_oauth2_jwt_context_create(config: ptr<mut, u8>,
+                                        cfg: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(cfg);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_oauth2_jwt_context_destroy(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ctx, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_oauth2_jwt_destroy(jwt: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(jwt);
+    ensures normal resource_return_none();
+};

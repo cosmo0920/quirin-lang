@@ -1,0 +1,23 @@
+// Contracts for plugins/out_kafka/kafka.c.
+
+module contract;
+
+// `msgpack_map_get_object` (file-static helper with identical signature and
+// semantics across `src/opentelemetry/flb_opentelemetry_otlp_json.c:997-1008`,
+// `src/opentelemetry/flb_opentelemetry_otlp_proto.c:239-269`,
+// `plugins/out_opentelemetry/opentelemetry_logs.c:165-176`, and
+// `plugins/out_kafka/kafka.c:663-693`):
+// scans `map->ptr[0..map->size]` for a string key matching `key` (either
+// directly via `strlen`/`strncmp` or via read-only
+// `flb_otel_utils_find_map_entry_by_key` at
+// `src/opentelemetry/flb_opentelemetry_utils.c:100-141`) and returns
+// `&map->ptr[index].val` or `NULL`. Borrows `map` and `key`; returns a
+// nullable pointer borrowed from `map`.
+extern fn msgpack_map_get_object(map: ptr<mut, u8>,
+                                 key: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_return_borrowed_from(map, nullable);
+};

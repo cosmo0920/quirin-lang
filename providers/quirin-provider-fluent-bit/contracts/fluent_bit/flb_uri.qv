@@ -1,0 +1,13 @@
+// Contracts for src/flb_uri.c.
+
+module contract;
+
+// src/flb_uri.c:72-85. Returns NULL if `pos < 0` or out of range, else
+// `&uri->map[pos]` (interior pointer into `uri`, never owned by the caller).
+extern fn flb_uri_get(uri: ptr<mut, u8>, pos: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(uri);
+    ensures normal resource_borrowed(pos);
+    ensures normal resource_return_interior(uri, nullable);
+};

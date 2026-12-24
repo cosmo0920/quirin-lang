@@ -1,0 +1,30 @@
+// Contracts for src/flb_upstream_node.c.
+
+module contract;
+
+extern fn flb_upstream_node_destroy(node: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(node, nonnull);
+    ensures normal resource_return_none();
+    quant live #node: flb_upstream_node.name |-> #released;
+    quant live #node: flb_upstream_node.host |-> #released;
+    quant live #node: flb_upstream_node.port |-> #released;
+    quant live #node: flb_upstream_node.ht |-> #released;
+    quant live #node: flb_upstream_node.u |-> #released;
+    quant live #node: flb_upstream_node.tls_ca_path |-> #released;
+    quant live #node: flb_upstream_node.tls_ca_file |-> #released;
+    quant live #node: flb_upstream_node.tls_crt_file |-> #released;
+    quant live #node: flb_upstream_node.tls_key_file |-> #released;
+    quant live #node: flb_upstream_node.tls_key_passwd |-> #released;
+    quant live #node: flb_upstream_node.tls |-> #released;
+};
+
+extern fn flb_upstream_node_get_property(prop: ptr<const, u8>,
+                                         node: ptr<mut, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(prop);
+    ensures normal resource_borrowed(node);
+    ensures normal resource_return_borrowed_from(node, nullable);
+};

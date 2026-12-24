@@ -1,0 +1,17 @@
+// Contracts for lib/cmetrics/src/cmt_decode_prometheus.c.
+
+module contract;
+
+extern fn cmt_decode_prometheus_create(out_cmt: ptr<mut, ptr<mut, u8>>,
+                                       in_buf: ptr<mut, u8>,
+                                       in_size: usize,
+                                       opts: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_on_return(eq, 0, resource_out(out_cmt, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_cmt));
+    ensures normal resource_borrowed(in_buf);
+    ensures normal resource_borrowed(in_size);
+    ensures normal resource_borrowed(opts);
+    ensures normal resource_return_none();
+};

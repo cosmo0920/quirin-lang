@@ -1,0 +1,30 @@
+// Contracts for plugins/out_cloudwatch_logs/cloudwatch_api.c.
+
+module contract;
+
+// Cycle 4 `src/flb_pack.c` audited internal helpers
+// (`1a9b0d532ff372562f215e69d83555599bbaa06e`):
+// - `try_to_write` (`:954-966`): copies `str[0..str_len]` into `buf + *off`.
+// - `msgpack2json_scalar` (`:1017-1130`), `msgpack2json` (`:1140-1281`):
+//   format msgpack object into caller-supplied `buf[0..left]` (internal frame
+//   array allocated and freed before return in `msgpack2json`).
+// - `flb_json_tokenise` (`:123-168`): parses `js[0..len]` into `state->tokens`
+//   (may realloc `state->tokens` owned by `state`), borrows all arguments.
+// - `tokens_to_msgpack` (`:528-608`): packs tokenized JSON into a fresh
+//   `msgpack_sbuffer` and returns owned `sbuf.data` or `NULL`.
+// - `flb_metadata_pop_from_msgpack` (`:847-862`): writes borrowed pointers into
+//   `*metadata` / `*map` pointing into `upk->data`; borrows all arguments.
+extern fn try_to_write(buf: ptr<mut, u8>,
+                       off: ptr<mut, u8>,
+                       left: usize,
+                       str: ptr<const, u8>,
+                       str_len: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(off);
+    ensures normal resource_borrowed(left);
+    ensures normal resource_borrowed(str);
+    ensures normal resource_borrowed(str_len);
+    ensures normal resource_return_none();
+};

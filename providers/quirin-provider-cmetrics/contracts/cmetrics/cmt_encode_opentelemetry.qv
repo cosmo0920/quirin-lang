@@ -1,0 +1,31 @@
+// Contracts for lib/cmetrics/src/cmt_encode_opentelemetry.c.
+
+module contract;
+
+extern fn cfl_variant_string_to_otlp_any_value(value: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn cmt_encode_opentelemetry_create(cmt: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmt);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn cmt_encode_opentelemetry_destroy(text: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(text, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn destroy_exemplar(exemplar: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(exemplar, nullable);
+    ensures normal resource_return_none();
+};

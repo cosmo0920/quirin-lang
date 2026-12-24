@@ -1,0 +1,30 @@
+// Contracts for lib/jsmn/jsmn.h.
+
+module contract;
+
+// Vendored jsmn tokenizer (`lib/jsmn/jsmn.h:92,99,268-464`), audited at
+// `1a9b0d532ff372562f215e69d83555599bbaa06e`:
+// - `jsmn_init`: zeroes `parser->{pos,toknext,toksuper}`; borrows `parser`.
+// - `jsmn_parse`: parses `js[0..len]` into caller-supplied `tokens[0..num_tokens]`
+//   without allocating or releasing any resource; borrows all arguments.
+extern fn jsmn_init(parser: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(parser);
+    ensures normal resource_return_none();
+};
+
+extern fn jsmn_parse(parser: ptr<mut, u8>,
+                     js: ptr<const, u8>,
+                     len: usize,
+                     tokens: ptr<mut, u8>,
+                     num_tokens: u32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(parser);
+    ensures normal resource_borrowed(js);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(tokens);
+    ensures normal resource_borrowed(num_tokens);
+    ensures normal resource_return_none();
+};

@@ -1,0 +1,21 @@
+// Contracts for plugins/processor_sampling/sampling_cond_attribute.c.
+
+module contract;
+
+extern fn cond_attr_check(sampling_condition: ptr<mut, u8>,
+                          span: ptr<mut, u8>,
+                          attribute_type: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(sampling_condition);
+    ensures normal resource_borrowed(span);
+    ensures normal resource_borrowed(attribute_type);
+    ensures normal resource_return_none();
+};
+
+extern fn cond_attr_destroy(sampling_condition: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(sampling_condition);
+    ensures normal resource_return_none();
+};

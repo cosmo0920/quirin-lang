@@ -1,0 +1,134 @@
+// Contracts for src/opentelemetry/flb_opentelemetry_otlp_proto.c.
+
+module contract;
+
+extern fn flb_opentelemetry_logs_proto_destroy(payload: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(payload, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_opentelemetry_logs_to_otlp_proto(event_chunk_data: ptr<const, u8>,
+                                               event_chunk_size: usize,
+                                               options: ptr<mut, u8>,
+                                               result: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(event_chunk_data);
+    ensures normal resource_borrowed(event_chunk_size);
+    ensures normal resource_borrowed(options);
+    ensures normal resource_borrowed(result);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_opentelemetry_metrics_msgpack_to_otlp_proto(data: ptr<const, u8>,
+                                                          size: usize,
+                                                          result: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_borrowed(result);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_opentelemetry_metrics_proto_destroy(payload: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(payload, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_opentelemetry_metrics_to_otlp_proto(context: ptr<mut, u8>,
+                                                  result: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(result);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_opentelemetry_traces_proto_destroy(payload: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(payload, nullable);
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`include/fluent-bit/flb_opentelemetry.h:336-354`,
+//  `src/opentelemetry/flb_opentelemetry_otlp_proto.c:1390-1807`):
+// - `flb_opentelemetry_traces_to_otlp_proto` (`:1507-1525`): encodes `context`
+//   via `ctr_encode_opentelemetry_create` and returns an owned `cfl_sds_t` cast
+//   to `flb_sds_t` (or `NULL` on failure); borrows `context` and `result`.
+//   Caller must release with `flb_opentelemetry_traces_proto_destroy`.
+// - `flb_opentelemetry_metrics_to_otlp_proto` (`:1411-1429`): encodes `context`
+//   via `cmt_encode_opentelemetry_create` and returns an owned `cfl_sds_t` cast
+//   to `flb_sds_t` (or `NULL` on failure); borrows `context` and `result`.
+//   Caller must release with `flb_opentelemetry_metrics_proto_destroy`.
+// - `flb_opentelemetry_metrics_msgpack_to_otlp_proto` (`:1431-1505`): decodes
+//   and encodes msgpack metrics via `cfl_sds_create_size(0)` or
+//   `cmt_encode_opentelemetry_create`, returning an owned `cfl_sds_t` cast to
+//   `flb_sds_t` (or `NULL` on failure); borrows `data`, `size`, and `result`.
+//   Caller must release with `flb_opentelemetry_metrics_proto_destroy`.
+// - `flb_opentelemetry_logs_to_otlp_proto` (`:1527-1807`): encodes log events
+//   into a newly allocated `flb_sds_t` (or `NULL` on failure); borrows all
+//   arguments. Caller must release with `flb_opentelemetry_logs_proto_destroy`.
+// - `flb_opentelemetry_{traces,metrics,logs}_proto_destroy` (`:1390-1409`):
+//   NULL-guarded destroyers releasing the matching encoded payload.
+//
+// NOT CLAIMED, recorded rather than hidden:
+// - Cross-allocator-domain separation between `cfl_sds_t` (`malloc`/`free`,
+//   traces/metrics) and `flb_sds_t` (`flb_malloc`/`flb_free`, logs) is not yet
+//   encoded as distinct `resource_kind` values; callers must pair each producer
+//   with its matching `flb_opentelemetry_*_proto_destroy` helper.
+
+extern fn flb_opentelemetry_traces_to_otlp_proto(context: ptr<mut, u8>,
+                                                 result: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(result);
+    ensures normal resource_return_owned(nullable);
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `otlp_proto_arena_calloc`
+//   (`src/opentelemetry/flb_opentelemetry_otlp_proto.c:119-124`, `static`):
+//   1-line wrapper returning `cfl_arena_calloc(arena->backend, count, size)`.
+//   Borrows `arena`, `count`, and `size`; returns a nullable interior pointer
+//   owned by `arena` (freed only by `otlp_proto_arena_destroy`, `:108-112`,
+//   never individually). Mirrors `cfl_arena_calloc` (`cfl/sds_lifetime.qv`).
+// - `otlp_any_value_initialize`
+//   (`plugins/out_opentelemetry/opentelemetry_utils.h:26`,
+//    `plugins/out_opentelemetry/opentelemetry_utils.c:94-152`, external;
+//    and matching 2-arg `static` copies in
+//    `lib/ctraces/src/ctr_encode_opentelemetry.c:213-272`,
+//    `lib/cmetrics/src/cmt_encode_opentelemetry.c:1177-1236`,
+//    `lib/cprofiles/src/cprof_encode_opentelemetry.c:199-258`):
+//   allocates an `Opentelemetry__Proto__Common__V1__AnyValue` with
+//   `flb_calloc`/`calloc` (and nested `array_value`/`kvlist_value` when
+//   requested), frees on any partial-init or unknown-type failure, and returns
+//   a fresh heap-owned nullable pointer (released by `otlp_any_value_destroy`).
+//   Note: `src/opentelemetry/flb_opentelemetry_otlp_proto.c:387-449` defines an
+//   unrelated 3-arg `static` `otlp_any_value_initialize(arena, data_type,
+//   entry_count)` backed by `otlp_proto_arena_calloc`; its 3-arg arity does not
+//   match this 2-arg declaration, so callers there fail closed on arity mismatch.
+//
+// NOT CLAIMED, recorded rather than hidden:
+// - `otlp_any_value_initialize`: allocator-domain distinction between
+//   `flb_calloc`/`flb_free` (`out_opentelemetry`) and `calloc`/`free`
+//   (`ctraces`, `cmetrics`, `cprofiles`) is not encoded as separate
+//   `resource_kind` values.
+
+extern fn otlp_proto_arena_calloc(arena: ptr<mut, u8>,
+                                  count: usize,
+                                  size: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(arena);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_interior(arena, nullable);
+};

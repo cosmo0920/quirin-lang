@@ -1,0 +1,31 @@
+// Contracts for src/http_server/flb_hs_utils.c.
+
+module contract;
+
+extern fn flb_hs_response_send_string(response: ptr<mut, u8>,
+                                      status: i32,
+                                      type: i32,
+                                      payload: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(response);
+    ensures normal resource_borrowed(status);
+    ensures normal resource_borrowed(type);
+    ensures normal resource_borrowed(payload);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_hs_response_set_payload(response: ptr<mut, u8>,
+                                      status: i32,
+                                      content_type: i32,
+                                      payload: ptr<const, u8>,
+                                      payload_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(response);
+    ensures normal resource_borrowed(status);
+    ensures normal resource_borrowed(content_type);
+    ensures normal resource_borrowed(payload);
+    ensures normal resource_borrowed(payload_size);
+    ensures normal resource_return_none();
+};

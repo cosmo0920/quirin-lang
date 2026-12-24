@@ -8,9 +8,9 @@
   "pinned": [
     {
       "function": "build_profiles_dictionary",
-      "module": "cprofiles/cprofiles.qv",
+      "module": "cprofiles/cprof_encode_opentelemetry.qv",
       "contract_sha256": "efaabbee1374e0dcccc6e887fd910d2249d58388171326612ae44fe81c6bee8a",
-      "pinned_at": "2026-12-24T10:28:48Z",
+      "pinned_at": "2026-12-24T16:28:21Z",
       "identities": [
         {
           "reviewed_at": [
@@ -32,9 +32,9 @@
     },
     {
       "function": "clone_variant",
-      "module": "cprofiles/cprofiles.qv",
+      "module": "cprofiles/cmt_decode_opentelemetry.qv",
       "contract_sha256": "5a9a867f45ad589c7e1d8e28d502ae3449b508055e05a744de0f79f661bfcd3b",
-      "pinned_at": "2026-12-24T10:28:48Z",
+      "pinned_at": "2026-12-24T16:28:21Z",
       "identities": [
         {
           "reviewed_at": [
@@ -128,9 +128,9 @@
     },
     {
       "function": "cprof_decode_msgpack_create",
-      "module": "cprofiles/cprofiles.qv",
+      "module": "cprofiles/cprof_decode_msgpack.qv",
       "contract_sha256": "5a635e233428ef26b09e8ccd0c46eb7527afb114c38a85620a2f13a225c5f179",
-      "pinned_at": "2026-12-16T10:43:18Z",
+      "pinned_at": "2026-12-24T16:28:21Z",
       "identities": [
         {
           "reviewed_at": [
@@ -161,9 +161,9 @@
     },
     {
       "function": "cprof_decode_msgpack_destroy",
-      "module": "cprofiles/cprofiles.qv",
+      "module": "cprofiles/cprof_decode_msgpack.qv",
       "contract_sha256": "97fa597df97b4a567b8f36d2b919c09d3fa43e69a54a1ad4f64f54130b6012fb",
-      "pinned_at": "2026-12-16T10:43:18Z",
+      "pinned_at": "2026-12-24T16:28:21Z",
       "identities": [
         {
           "reviewed_at": [
@@ -227,9 +227,9 @@
     },
     {
       "function": "cprof_encode_msgpack_create",
-      "module": "cprofiles/cprofiles.qv",
+      "module": "cprofiles/cprof_encode_msgpack.qv",
       "contract_sha256": "26753d2597547bffb1c09cd111cf6ce5fb4a7e27b03364c68b71d1ef14f82677",
-      "pinned_at": "2026-12-16T10:43:18Z",
+      "pinned_at": "2026-12-24T16:28:21Z",
       "identities": [
         {
           "reviewed_at": [
@@ -260,9 +260,9 @@
     },
     {
       "function": "cprof_encode_msgpack_destroy",
-      "module": "cprofiles/cprofiles.qv",
+      "module": "cprofiles/cprof_encode_msgpack.qv",
       "contract_sha256": "1d936aa0a3b35108a211bbe54f1f41d1230c11e858ba1258e55404ffb80f13d1",
-      "pinned_at": "2026-12-16T10:43:18Z",
+      "pinned_at": "2026-12-24T16:28:21Z",
       "identities": [
         {
           "reviewed_at": [
@@ -293,9 +293,9 @@
     },
     {
       "function": "cprof_encode_text_create",
-      "module": "cprofiles/cprofiles.qv",
+      "module": "cprofiles/cprof_encode_text.qv",
       "contract_sha256": "1552dbb776910bc793935c7d1c0edb127b5c681e70488f251763659ab5f8a443",
-      "pinned_at": "2026-12-16T10:43:18Z",
+      "pinned_at": "2026-12-24T16:28:21Z",
       "identities": [
         {
           "reviewed_at": [
@@ -326,9 +326,9 @@
     },
     {
       "function": "cprof_encode_text_destroy",
-      "module": "cprofiles/cprofiles.qv",
+      "module": "cprofiles/cprof_encode_text.qv",
       "contract_sha256": "7ffd256ad96430dab5d1605a8705e1af547448f1fd5c8bbfb242087cd6ce09c4",
-      "pinned_at": "2026-12-16T10:43:18Z",
+      "pinned_at": "2026-12-24T16:28:21Z",
       "identities": [
         {
           "reviewed_at": [
@@ -359,9 +359,9 @@
     },
     {
       "function": "cprof_mpack_consume_binary_tag",
-      "module": "cprofiles/cprofiles.qv",
+      "module": "cprofiles/cprof_mpack_utils.qv",
       "contract_sha256": "b72992b1fef662627b01895e995ee233c6a8c4d2cbd118e6b557c228ba74ddcb",
-      "pinned_at": "2026-12-24T09:18:28Z",
+      "pinned_at": "2026-12-24T16:28:21Z",
       "identities": [
         {
           "reviewed_at": [
@@ -408,9 +408,9 @@
     },
     {
       "function": "cprof_mpack_consume_int64_tag",
-      "module": "cprofiles/cprofiles.qv",
+      "module": "cprofiles/cprof_mpack_utils.qv",
       "contract_sha256": "f35c87f249abee634fc46196bb5da75864de77fed9bbdd210d7f687e6b3ab7fc",
-      "pinned_at": "2026-12-24T13:33:54Z",
+      "pinned_at": "2026-12-24T16:28:21Z",
       "identities": [
         {
           "reviewed_at": [
@@ -437,9 +437,9 @@
     },
     {
       "function": "cprof_mpack_consume_int_tag",
-      "module": "cprofiles/cprofiles.qv",
+      "module": "cprofiles/cprof_mpack_utils.qv",
       "contract_sha256": "2291ba319a88bb3da4107af46f1853b98fdb8210fd1d86aba42fbb399d2e7acb",
-      "pinned_at": "2026-12-24T15:02:40Z",
+      "pinned_at": "2026-12-24T16:28:21Z",
       "identities": [
         {
           "reviewed_at": [
@@ -466,9 +466,9 @@
     },
     {
       "function": "cprof_mpack_consume_uint32_tag",
-      "module": "cprofiles/cprofiles.qv",
+      "module": "cprofiles/cprof_mpack_utils.qv",
       "contract_sha256": "dbc2234f36c98388dd162a9b4d36ffc9dd5294750a522348ecfc0798e0ae6606",
-      "pinned_at": "2026-12-24T14:23:07Z",
+      "pinned_at": "2026-12-24T16:28:21Z",
       "identities": [
         {
           "reviewed_at": [
@@ -495,9 +495,9 @@
     },
     {
       "function": "cprof_mpack_consume_uint64_tag",
-      "module": "cprofiles/cprofiles.qv",
+      "module": "cprofiles/cprof_mpack_utils.qv",
       "contract_sha256": "6da98a3c177769803e5c83728b03ecc57ec2ae15008c7070a6a61ec4a220d96b",
-      "pinned_at": "2026-12-24T13:33:54Z",
+      "pinned_at": "2026-12-24T16:28:21Z",
       "identities": [
         {
           "reviewed_at": [
@@ -524,9 +524,9 @@
     },
     {
       "function": "cprof_mpack_consume_uint_tag",
-      "module": "cprofiles/cprofiles.qv",
+      "module": "cprofiles/cprof_mpack_utils.qv",
       "contract_sha256": "1954abed4fd5de318d4dd647a7bb59c44f3e6c363f4c5a6b9cdc4141ab869af5",
-      "pinned_at": "2026-12-24T15:02:40Z",
+      "pinned_at": "2026-12-24T16:28:21Z",
       "identities": [
         {
           "reviewed_at": [
@@ -553,9 +553,9 @@
     },
     {
       "function": "cprof_mpack_peek_type",
-      "module": "cprofiles/cprofiles.qv",
+      "module": "cprofiles/cprof_mpack_utils.qv",
       "contract_sha256": "f44ec1648889c6dacd432057c20f057f285ca3d361b14abc7c20090fdbb49196",
-      "pinned_at": "2026-12-24T15:02:40Z",
+      "pinned_at": "2026-12-24T16:28:21Z",
       "identities": [
         {
           "reviewed_at": [
@@ -582,9 +582,9 @@
     },
     {
       "function": "cprof_mpack_unpack_array",
-      "module": "cprofiles/cprofiles.qv",
+      "module": "cprofiles/cprof_mpack_utils.qv",
       "contract_sha256": "4c7d75fdb386688b1412df4bb30aa6361dee5d264a3f1b5c0e6be43e06c656e6",
-      "pinned_at": "2026-12-24T13:33:54Z",
+      "pinned_at": "2026-12-24T16:28:21Z",
       "identities": [
         {
           "reviewed_at": [
@@ -611,9 +611,9 @@
     },
     {
       "function": "cprof_mpack_unpack_map",
-      "module": "cprofiles/cprofiles.qv",
+      "module": "cprofiles/cprof_mpack_utils.qv",
       "contract_sha256": "f69e4d85de0cacded03ff20b7702c5747497d52bf8ca1789a4917529c82132cb",
-      "pinned_at": "2026-12-24T14:23:07Z",
+      "pinned_at": "2026-12-24T16:28:21Z",
       "identities": [
         {
           "reviewed_at": [
@@ -640,9 +640,9 @@
     },
     {
       "function": "cprof_profile_create",
-      "module": "cprofiles/cprofiles.qv",
+      "module": "cprofiles/cprof_profile.qv",
       "contract_sha256": "3181395c6c4c93aea744e8081213f217ee1dcf05a4efe7bc1db68fead75f8961",
-      "pinned_at": "2026-12-24T15:02:40Z",
+      "pinned_at": "2026-12-24T16:28:21Z",
       "identities": [
         {
           "reviewed_at": [
@@ -669,9 +669,9 @@
     },
     {
       "function": "encode_uint64_t",
-      "module": "cprofiles/cprofiles.qv",
+      "module": "cprofiles/cprof_encode_text.qv",
       "contract_sha256": "66fb2eab36597161f7a6652e39d02677d053ba415a868e6a2ab29a920206f3e5",
-      "pinned_at": "2026-12-24T14:23:07Z",
+      "pinned_at": "2026-12-24T16:28:21Z",
       "identities": [
         {
           "reviewed_at": [
@@ -698,9 +698,9 @@
     },
     {
       "function": "pack_cfl_variant_kvlist",
-      "module": "cprofiles/cprofiles.qv",
+      "module": "cprofiles/cmt_variant_utils.qv",
       "contract_sha256": "fc9ccd02335ac56e9ce52192c7fd5dc1bdd6f4d4b386dc6733ef46640f11f7eb",
-      "pinned_at": "2026-12-24T15:02:40Z",
+      "pinned_at": "2026-12-24T16:28:21Z",
       "identities": [
         {
           "reviewed_at": [

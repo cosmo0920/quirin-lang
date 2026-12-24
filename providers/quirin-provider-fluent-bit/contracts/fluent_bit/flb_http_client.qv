@@ -1,0 +1,115 @@
+// Contracts for src/flb_http_client.c.
+
+module contract;
+
+extern fn flb_http_allow_duplicated_headers(c: ptr<mut, u8>, allow: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_borrowed(allow);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_basic_auth(c: ptr<mut, u8>,
+                              user: ptr<const, u8>,
+                              passwd: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_borrowed(user);
+    ensures normal resource_borrowed(passwd);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_bearer_auth(c: ptr<mut, u8>, token: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_borrowed(token);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_buffer_size(c: ptr<mut, u8>, size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_client(u_conn: ptr<mut, u8>,
+                          method: i32,
+                          uri: ptr<const, u8>,
+                          body: ptr<const, u8>,
+                          body_len: usize,
+                          host: ptr<const, u8>,
+                          port: i32,
+                          proxy: ptr<const, u8>,
+                          flags: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(u_conn);
+    ensures normal resource_borrowed(method);
+    ensures normal resource_borrowed(uri);
+    ensures normal resource_borrowed(body);
+    ensures normal resource_borrowed(body_len);
+    ensures normal resource_borrowed(host);
+    ensures normal resource_borrowed(port);
+    ensures normal resource_borrowed(proxy);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_http_client_debug(c: ptr<mut, u8>, cb_ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_borrowed(cb_ctx);
+    ensures normal resource_retained_by(cb_ctx, c);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_do(c: ptr<mut, u8>, bytes: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_set_content_encoding_gzip(c: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_return_none();
+};
+
+// src/flb_http_client.c:1659-1671. Store scalar timeout fields on `c` and
+// update the underlying connection's I/O timeout; return 0.
+extern fn flb_http_set_read_idle_timeout(c: ptr<mut, u8>, timeout: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_borrowed(timeout);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_set_response_timeout(c: ptr<mut, u8>, timeout: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_borrowed(timeout);
+    ensures normal resource_return_none();
+};
+
+// - `flb_http_strip_port_from_host` (`src/flb_http_client.c:76-110`): replaces
+//   the `Host` header SDS value in place; borrows `c`.
+// - `flb_search_bulk_retry_destroy` (`src/flb_search_bulk.c:488-499`): returns
+//   immediately when `data == NULL`, otherwise frees `retry->payload` and
+//   `retry`. Releases nullable `data`.
+extern fn flb_http_strip_port_from_host(c: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_return_none();
+};

@@ -1,0 +1,33 @@
+// Contracts for src/tls/flb_tls.c.
+
+module contract;
+
+extern fn flb_tls_create(mode: i32,
+                         verify: i32,
+                         debug: i32,
+                         vhost: ptr<const, u8>,
+                         ca_path: ptr<const, u8>,
+                         ca_file: ptr<const, u8>,
+                         crt_file: ptr<const, u8>,
+                         key_file: ptr<const, u8>,
+                         key_passwd: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mode);
+    ensures normal resource_borrowed(verify);
+    ensures normal resource_borrowed(debug);
+    ensures normal resource_borrowed(vhost);
+    ensures normal resource_borrowed(ca_path);
+    ensures normal resource_borrowed(ca_file);
+    ensures normal resource_borrowed(crt_file);
+    ensures normal resource_borrowed(key_file);
+    ensures normal resource_borrowed(key_passwd);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_tls_destroy(tls: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(tls, nonnull);
+    ensures normal resource_return_none();
+};

@@ -1,0 +1,12 @@
+// Contracts for src/flb_coro.c.
+
+module contract;
+
+// src/flb_coro.c:44-50. `FLB_TLS_GET(flb_coro_key)`: returns the thread-local
+// coroutine pointer, not owned by the caller and not tied to a parameter
+// (precedent: `flb_engine_evl_get`, `flb_sched_ctx_get`).
+extern fn flb_coro_get() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};

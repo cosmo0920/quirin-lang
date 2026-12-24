@@ -1,0 +1,92 @@
+// Contracts for src/unicode/flb_conv.c.
+
+module contract;
+
+extern fn flb_conv_convert_from_utf8(encoding_name: ptr<const, u8>,
+                                     src: ptr<const, u8>,
+                                     dest: ptr<mut, ptr<mut, u8>>,
+                                     len: usize,
+                                     no_error: bool) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(encoding_name);
+    ensures normal resource_borrowed(src);
+    ensures normal resource_on_return(gt, 0, resource_out(dest, nonnull));
+    ensures normal resource_on_return(le, 0, resource_borrowed(dest));
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(no_error);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_conv_convert_to_utf8(encoding_name: ptr<const, u8>,
+                                   src: ptr<const, u8>,
+                                   dest: ptr<mut, ptr<mut, u8>>,
+                                   len: usize,
+                                   no_error: bool) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(encoding_name);
+    ensures normal resource_borrowed(src);
+    ensures normal resource_on_return(gt, 0, resource_out(dest, nonnull));
+    ensures normal resource_on_return(le, 0, resource_borrowed(dest));
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(no_error);
+    ensures normal resource_return_none();
+};
+
+// Fluent Bit Unicode, encoding-table, and generic/SIMD conversion helpers
+// (`src/unicode/flb_conv.c`, `src/unicode/flb_wchar.c`, `src/flb_unicode.c`)
+// — resource-projection vocabulary version 1 (`resource_view`).
+//
+// Audited against Fluent Bit 26af7778b95dcdd148e4abe7afdddc94a7a2dcd7:
+// - `flb_conv_select_converter` (`src/unicode/flb_conv.c:548-588`): returns a
+//   pointer to a static/global converter descriptor or `NULL`; borrows
+//   `encoding_name`.
+// - `flb_conv_supported_encoding` (`:590-593`),
+//   `flb_conv_select_encoding_type` (`:595-605`): pure scalar queries; borrow
+//   `encoding_name`.
+// - `flb_conv_convert_to_utf8` (`:607-635`) and `flb_conv_convert_from_utf8`
+//   (`:637-665`): on `result > 0`, `*dest` holds a freshly `flb_calloc`'d
+//   non-NULL buffer; on `result <= 0`, `*dest` is either unwritten or freed
+//   and reset to `NULL`. Borrow all other arguments.
+// - `flb_unicode_generic_supported_encoding` (`src/flb_unicode.c:45-48`),
+//   `flb_unicode_generic_select_encoding_type` (`:50-53`),
+//   `flb_unicode_generic_convert_to_utf8` (`:55-59`),
+//   `flb_unicode_generic_convert_from_utf8` (`:61-65`): direct wrappers around
+//   the corresponding `flb_conv_*` functions with identical custody.
+// - `flb_unicode_convert` (`src/flb_unicode.c:25-34` ->
+//   `src/simdutf/flb_simdutf_connector.cpp:198-243`): checks 2-byte UTF-16
+//   alignment (`quant #align 2 multiple;`); on `result == 0` (`CONVERT_OK`),
+//   writes a fresh nullable buffer into `*output`; on `result != 0`, leaves
+//   `*output` unwritten or freed+NULL. Borrows all other arguments.
+// - `flb_unicode_validate` (`src/flb_unicode.c:36-43` ->
+//   `flb_simdutf_connector_validate_utf8`): SIMD UTF-8 validation
+//   (`quant #align 16 multiple;`); borrows `record` and `size`.
+// - `flb_encoding_set_invalid` (`src/unicode/flb_wchar.c:609-630`),
+//   `flb_encoding_mblen` / `flb_encoding_mblen_or_incomplete` /
+//   `flb_encoding_mblen_bounded` / `flb_encoding_dsplen` /
+//   `flb_encoding_verifymbchar` / `flb_encoding_verifymbstr` /
+//   `flb_encoding_max_length`, `flb_utf8_islegal` (`:539`), `flb_utf_mblen`
+//   (`:95`): pure table/buffer helpers with no heap allocation or release;
+//   borrow all arguments.
+
+extern fn flb_conv_select_converter(encoding_name: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(encoding_name);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_conv_select_encoding_type(encoding_name: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(encoding_name);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_conv_supported_encoding(encoding_name: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(encoding_name);
+    ensures normal resource_return_none();
+};

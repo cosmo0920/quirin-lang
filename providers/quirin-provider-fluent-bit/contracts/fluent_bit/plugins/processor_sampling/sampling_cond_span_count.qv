@@ -1,0 +1,14 @@
+// Contracts for plugins/processor_sampling/sampling_cond_span_count.c.
+
+module contract;
+
+extern fn cond_span_count_check(sampling_condition: ptr<mut, u8>,
+                                trace_entry: ptr<mut, u8>,
+                                span: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(sampling_condition);
+    ensures normal resource_borrowed(trace_entry);
+    ensures normal resource_borrowed(span);
+    ensures normal resource_return_none();
+};

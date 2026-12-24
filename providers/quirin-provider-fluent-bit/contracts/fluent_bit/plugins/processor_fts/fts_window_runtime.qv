@@ -1,0 +1,31 @@
+// Contracts for plugins/processor_fts/fts_window_runtime.c.
+
+module contract;
+
+// Pass 2 additions (audited against Fluent Bit 26af7778b95dcdd148e4abe7afdddc94a7a2dcd7):
+// - `fts_window_count` (`fts_window_runtime.c:11-25`),
+//   `fts_state_finish` (`fts_state.c:107-135`),
+//   `fts_state_metrics_update` (`fts_state.c:466-492`),
+//   `fts_report_policy_error` (`fts_runtime.c:519-566`),
+//   `fts_recipe_report_error` (`fts_recipe.c:478-494`),
+//   `fts_getfield` / `fts_setfield` (`fts_values.c:88-107`),
+//   `fts_push_borrowed` (`fts_values.c:380-389`, borrowed Lua userdata with
+//   finalizer-free metatable), `fts_undo_commit` (`fts_values.c:872-889`),
+//   `fts_window_finish` (`fts_window.c:380-445`),
+//   `fts_window_classify_work` (`fts_window.c:262-289`),
+//   `fts_snapshot_window_item` (`fts_snapshot_window.c:361-391`),
+//   `fts_snapshot_window_finish` (`fts_snapshot_window.c:393-429`): borrow all
+//   arguments and return no owned handle.
+// - `fts_proto_read` (`fts_proto.c:209-310`): borrows all arguments and
+//   returns a fresh `struct cfl_variant *` or `NULL`.
+
+extern fn fts_window_count(ctx: ptr<mut, u8>,
+                           outcome: ptr<const, u8>,
+                           count: usize) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(outcome);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_return_none();
+};

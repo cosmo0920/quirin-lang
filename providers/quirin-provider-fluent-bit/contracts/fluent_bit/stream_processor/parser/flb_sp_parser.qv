@@ -1,0 +1,10 @@
+// Contracts for src/stream_processor/parser/flb_sp_parser.c.
+
+module contract;
+
+extern fn flb_sp_cmd_key_del(key: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(key, nonnull);
+    ensures normal resource_return_none();
+};

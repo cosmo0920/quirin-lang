@@ -1,0 +1,34 @@
+// Contracts for lib/cmetrics/src/cmt_metric_histogram.c.
+
+module contract;
+
+extern fn cmt_metric_hist_count_set(metric: ptr<mut, u8>, timestamp: u64, count: u64) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #view_of cmetrics/metric_setters.qv;
+    ensures normal resource_borrowed(metric);
+    ensures normal resource_borrowed(timestamp);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_metric_hist_set(metric: ptr<mut, u8>, timestamp: u64, bucket_id: i32, val: f64) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #view_of cmetrics/metric_setters.qv;
+    ensures normal resource_borrowed(metric);
+    ensures normal resource_borrowed(timestamp);
+    ensures normal resource_borrowed(bucket_id);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_metric_hist_sum_set(metric: ptr<mut, u8>, timestamp: u64, val: f64) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #view_of cmetrics/metric_setters.qv;
+    ensures normal resource_borrowed(metric);
+    ensures normal resource_borrowed(timestamp);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};

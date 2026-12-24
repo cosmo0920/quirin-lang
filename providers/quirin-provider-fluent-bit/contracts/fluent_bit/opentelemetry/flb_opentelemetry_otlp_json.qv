@@ -1,0 +1,18 @@
+// Contracts for src/opentelemetry/flb_opentelemetry_otlp_json.c.
+
+module contract;
+
+extern fn add_data_point_common_fields(doc: ptr<mut, u8>,
+                                       point: ptr<mut, u8>,
+                                       cmt: ptr<mut, u8>,
+                                       map: ptr<mut, u8>,
+                                       sample: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(doc);
+    ensures normal resource_borrowed(point);
+    ensures normal resource_borrowed(cmt);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(sample);
+    ensures normal resource_return_none();
+};

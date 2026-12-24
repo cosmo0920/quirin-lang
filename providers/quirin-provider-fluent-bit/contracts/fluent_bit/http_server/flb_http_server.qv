@@ -1,0 +1,68 @@
+// Contracts for src/http_server/flb_http_server.c.
+
+module contract;
+
+extern fn flb_http_server_destroy(server: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(server);
+    ensures normal resource_return_none();
+};
+
+// Fluent Bit HTTP server init/start, AWS standard chain provider, OTel hex
+// decoding, multiline group flush, and stream-processor command key teardown —
+// resource-projection vocabulary version 1 (`resource_view`).
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e:
+// - `flb_http_server_init_with_options` (`src/http_server/flb_http_server.c:1399`):
+//   initializes caller-owned `session` from `options`; borrows both arguments.
+// - `flb_http_server_start` (`src/http_server/flb_http_server.c:1446`): starts
+//   borrowed `session`.
+// - `flb_standard_chain_provider_create` (`src/aws/flb_aws_credentials.c:269`):
+//   allocates an owned `struct flb_aws_provider *` (freed by
+//   `flb_aws_provider_destroy`) or `NULL`.
+// - `flb_otel_utils_hex_to_id` (`src/opentelemetry/flb_opentelemetry_utils.c:731-756`):
+//   decodes hex `str[0..len]` into caller-owned `out_buf[0..out_size]`; borrows
+//   all arguments.
+// - `flb_ml_flush_stream_group` (`src/multiline/flb_ml.c:1626`): flushes
+//   multiline `group` on `mst`/`ml_parser`; borrows all arguments.
+// - `flb_sp_cmd_key_del` (`src/stream_processor/parser/flb_sp_parser.c:99-112`):
+//   dereferences `key` unconditionally, frees name/alias/subkeys, and calls
+//   `flb_free(key)`.
+
+extern fn flb_http_server_init_with_options(session: ptr<mut, u8>,
+                                            options: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(session);
+    ensures normal resource_borrowed(options);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_server_options_init(options: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(options);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_server_pause(server: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(server);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_server_resume(server: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(server);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_server_start(session: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(session);
+    ensures normal resource_return_none();
+};

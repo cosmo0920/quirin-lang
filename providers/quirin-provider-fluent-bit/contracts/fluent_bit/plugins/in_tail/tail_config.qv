@@ -1,0 +1,33 @@
+// Contracts for plugins/in_tail/tail_config.c.
+
+module contract;
+
+// plugins/in_tail/tail_config.c:584-654 at the 90978ac6 export (which adds
+// the file budget, the dormant tables and the aged-out table to the
+// 046accf6 body): pinned at 26af7778. Each named member is destroyed when set;
+// the five SQLite statements are finalized only when `db` is set. Not member
+// paths: the file lists (`flb_tail_file_remove_all`, under `file_budget`),
+// the multiline parsers (`flb_tail_mult_destroy`), the pipes, `parser`
+// (`flb_parser_get`, not owned) and the cmetrics counters (owned by the
+// instance's context).
+extern fn flb_tail_config_destroy(config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(config, nonnull);
+    ensures normal resource_return_none();
+    quant live #config: flb_tail_config.file_budget |-> #released;
+    quant live #config: flb_tail_config.ml_ctx |-> #released;
+    quant live #config: flb_tail_config.tag_regex |-> #released;
+    quant live #config: flb_tail_config.stmt_get_file |-> {#released, #kept};
+    quant live #config: flb_tail_config.stmt_insert_file |-> {#released, #kept};
+    quant live #config: flb_tail_config.stmt_delete_file |-> {#released, #kept};
+    quant live #config: flb_tail_config.stmt_rotate_file |-> {#released, #kept};
+    quant live #config: flb_tail_config.stmt_offset |-> {#released, #kept};
+    quant live #config: flb_tail_config.db |-> #released;
+    quant live #config: flb_tail_config.static_hash |-> #released;
+    quant live #config: flb_tail_config.event_hash |-> #released;
+    quant live #config: flb_tail_config.dormant_inodes |-> #released;
+    quant live #config: flb_tail_config.dormant_files |-> #released;
+    quant live #config: flb_tail_config.ignored_file_sizes |-> #released;
+    quant live #config: flb_tail_config.aged_out_file_inodes |-> #released;
+};

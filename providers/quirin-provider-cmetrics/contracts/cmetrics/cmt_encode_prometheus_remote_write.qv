@@ -1,0 +1,61 @@
+// Contracts for lib/cmetrics/src/cmt_encode_prometheus_remote_write.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/` and `lib/cprofiles/src/`):
+// - `calculate_label_set_hash`
+//   (`lib/cmetrics/src/cmt_encode_prometheus_remote_write.c:61, 239-260`):
+//   hashes `seed` and each `label_value->name` in `label_values` into a
+//   stack-local `cfl_hash_state_t` and returns the `uint64_t` digest.
+//   Unique definition in the tree; borrows `label_values` and `seed`.
+// - `cfl_variant_string_to_otlp_any_value`
+//   (`lib/cmetrics/src/cmt_encode_opentelemetry.c:1566-1583` and
+//   `lib/cprofiles/src/cprof_encode_opentelemetry.c:415-432`; byte-identical
+//   `static inline` copies with identical `otlp_any_value_initialize`
+//   allocation): allocates a fresh `Opentelemetry__Proto__Common__V1__AnyValue`
+//   via `calloc`, duplicates `value->data.as_string` via `strdup`, destroys
+//   and returns `NULL` on `strdup` failure. Borrows `value`; returns owned
+//   nullable pointer.
+// - `cmt_double_snprintf` (`lib/cmetrics/src/cmt_encode_value.h:83-96`):
+//   single `static inline` header definition; resolves non-finite doubles
+//   via `cmt_double_non_finite_name` and formats into `buf` via `snprintf`,
+//   returning the `int` result. Borrows all parameters (does not claim
+//   unconditional `resource_written(buf)` because `snprintf` with
+//   `buf_size == 0` or encoding error does not write `buf`).
+// - `cmt_time_from_ns` (`lib/cmetrics/src/cmt_time.c:24-34`, prototype
+//   `lib/cmetrics/include/cmetrics/cmt_time.h:26`): unconditionally writes
+//   `tm->tv_sec` and `tm->tv_nsec` from `ns`. Borrows `tm` and `ns`,
+//   unconditionally writes `tm`.
+// - `format_context_common`
+//   (`lib/cmetrics/src/cmt_encode_splunk_hec.c:241-334`): unique definition
+//   in the tree; appends formatted Splunk HEC fields to `buf` through
+//   `cfl_sds_cat_safe` (`resource_slot_moved(buf, nullable)`), reads
+//   `context` and `metric` (`map` is unused), and frees all temporary
+//   `malloc` buffers (`index`, `source`, `source_type`) on every exit path.
+// - `format_metric_name`
+//   (`lib/cmetrics/src/cmt_encode_splunk_hec.c:177-210`): unique definition
+//   in the tree; builds a temporary SDS from `map->opts` and optional
+//   `suffix`, appends to `buf` through `cfl_sds_cat_safe`
+//   (`resource_slot_moved(buf, nullable)`), and destroys the temporary SDS.
+//
+// Deliberately omitted (fail-closed):
+// - `format_metric`: multi-TU signature/arity collision across
+//   `lib/cmetrics/src/cmt_encode_influx.c:287`, `cmt_encode_text.c:532`,
+//   and `cmt_encode_splunk_hec.c:690` (4 parameters) vs.
+//   `lib/cmetrics/src/cmt_encode_prometheus.c:556` (7 parameters).
+// - `append_histogram_metric_value`: multi-TU signature and custody
+//   collision between `lib/cmetrics/src/cmt_encode_influx.c:52`
+//   `(struct cmt_map *map, cfl_sds_t *buf, struct cmt_metric *metric)`
+//   (slot move on parameter 1) and `lib/cmetrics/src/cmt_encode_text.c:280`
+//   `(cfl_sds_t *buf, struct cmt_map *map, struct cmt_metric *metric)`
+//   (slot move on parameter 0).
+
+extern fn calculate_label_set_hash(label_values: ptr<mut, u8>,
+                                   seed: u64) -> u64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(label_values);
+    ensures normal resource_borrowed(seed);
+    ensures normal resource_return_none();
+};

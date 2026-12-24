@@ -1,0 +1,31 @@
+// Contracts for lib/cmetrics/src/cmt_exp_histogram.c.
+
+module contract;
+
+extern fn cmt_exp_histogram_set_default(exp_histogram: ptr<mut, u8>, timestamp: u64,
+    scale: i32, zero_count: u64, zero_threshold: f64,
+    positive_offset: i32, positive_bucket_count: u64, positive_bucket_counts: ptr<mut, u8>,
+    negative_offset: i32, negative_bucket_count: u64, negative_bucket_counts: ptr<mut, u8>,
+    sum_set: i32, sum: f64, count: u64,
+    labels_count: i32, label_vals: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    quant #view_of cmetrics/typed_setters.qv;
+    ensures normal resource_borrowed(exp_histogram);
+    ensures normal resource_borrowed(timestamp);
+    ensures normal resource_borrowed(scale);
+    ensures normal resource_borrowed(zero_count);
+    ensures normal resource_borrowed(zero_threshold);
+    ensures normal resource_borrowed(positive_offset);
+    ensures normal resource_borrowed(positive_bucket_count);
+    ensures normal resource_borrowed(positive_bucket_counts);
+    ensures normal resource_borrowed(negative_offset);
+    ensures normal resource_borrowed(negative_bucket_count);
+    ensures normal resource_borrowed(negative_bucket_counts);
+    ensures normal resource_borrowed(sum_set);
+    ensures normal resource_borrowed(sum);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_borrowed(labels_count);
+    ensures normal resource_borrowed(label_vals);
+    ensures normal resource_return_none();
+};

@@ -1,0 +1,34 @@
+// Contracts for src/flb_fstore.c.
+
+module contract;
+
+extern fn flb_fstore_create(path: ptr<mut, u8>, store_type: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(path);
+    ensures normal resource_borrowed(store_type);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_fstore_destroy(fs: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(fs, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_fstore_file_delete(fs: ptr<mut, u8>, fsf: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fs);
+    ensures normal resource_released(fsf, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_fstore_file_inactive(fs: ptr<mut, u8>, fsf: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fs);
+    ensures normal resource_released(fsf, nonnull);
+    ensures normal resource_return_none();
+};

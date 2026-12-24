@@ -1,0 +1,81 @@
+// Contracts for src/flb_time.c.
+
+module contract;
+
+// `_flb_time_get` (`src/flb_time.c:51-74`): static helper wrapped by
+// `flb_time_get` (`:76-79`); returns `-1` for NULL `tm`, otherwise writes the
+// current time into `tm->tm` (value write; allocates, frees, and retains
+// nothing). Borrows `tm`; returns status `i32`.
+extern fn _flb_time_get(tm: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tm);
+    ensures normal resource_return_none();
+};
+
+// Fluent Bit msgpack time packing, JSON string conversion, and chunk-cobj
+// teardown — resource-projection vocabulary version 1 (`resource_view`).
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e:
+// - `flb_time_append_to_msgpack` (`src/flb_time.c:213`): packs `tm` into `pk`;
+//   borrows all arguments.
+// - `flb_msgpack_to_json_str` (`src/flb_pack.c:1762`): allocates an owned
+//   `char *` JSON string (freed by `flb_free`) or `NULL`.
+// - `flb_mp_chunk_cobj_destroy` (`src/flb_mp.c:2872-2913`): leading null guard
+//   `if (!chunk_cobj) return -1;`, destroys records/arena, and calls
+//   `flb_free(chunk_cobj)`.
+
+extern fn flb_time_append_to_msgpack(tm: ptr<mut, u8>,
+                                     pk: ptr<mut, u8>,
+                                     fmt: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tm);
+    ensures normal resource_borrowed(pk);
+    ensures normal resource_borrowed(fmt);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_time_diff(time1: ptr<mut, u8>,
+                        time0: ptr<mut, u8>,
+                        result: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(time1);
+    ensures normal resource_borrowed(time0);
+    ensures normal resource_borrowed(result);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_time_msleep(ms: u32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ms);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_time_pop_from_msgpack(tm: ptr<mut, u8>,
+                                    upk: ptr<mut, u8>,
+                                    map: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tm);
+    ensures normal resource_borrowed(upk);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_out_derived(map, upk, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_time_to_double(tm: ptr<mut, u8>) -> f64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tm);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_time_to_nanosec(tm: ptr<mut, u8>) -> u64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tm);
+    ensures normal resource_return_none();
+};

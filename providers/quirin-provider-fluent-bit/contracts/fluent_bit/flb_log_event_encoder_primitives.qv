@@ -1,0 +1,52 @@
+// Contracts for include/fluent-bit/flb_log_event_encoder_primitives.h, src/flb_log_event_encoder_primitives.c.
+
+module contract;
+
+extern fn flb_log_event_encoder_append_string(context: ptr<mut, u8>,
+                                              target_field: i32,
+                                              value: ptr<mut, u8>,
+                                              length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(target_field);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_return_none();
+};
+
+// `flb_log_event_encoder_append_value` (`src/flb_log_event_encoder_primitives.c:35-160`):
+// selects the target dynamic field in `context`, optionally increments entry
+// count, and packs the value by copy into `field->packer`; never stores or
+// frees `value_buffer` or `context`.
+extern fn flb_log_event_encoder_append_value(context: ptr<mut, u8>,
+                                             target_field: i32,
+                                             increment_entry_count: i32,
+                                             value_type: i32,
+                                             value_buffer: ptr<mut, u8>,
+                                             value_length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(target_field);
+    ensures normal resource_borrowed(increment_entry_count);
+    ensures normal resource_borrowed(value_type);
+    ensures normal resource_borrowed(value_buffer);
+    ensures normal resource_borrowed(value_length);
+    ensures normal resource_return_none();
+};
+
+// `flb_log_event_encoder_get_field` (`include/fluent-bit/flb_log_event_encoder_primitives.h:189-208`):
+// `static inline` selector that writes `*field` to `&context->{metadata,body,root}`
+// on every path returning `FLB_EVENT_ENCODER_SUCCESS` (0).
+extern fn flb_log_event_encoder_get_field(context: ptr<mut, u8>,
+                                          target_field: i32,
+                                          field: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(target_field);
+    ensures normal resource_borrowed(field);
+    ensures normal resource_on_return(eq, 0, resource_written(field));
+    ensures normal resource_return_none();
+};

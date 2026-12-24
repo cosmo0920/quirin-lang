@@ -1,0 +1,19 @@
+// Contracts for plugins/processor_fts/fts_state.c.
+
+module contract;
+
+extern fn fts_state_finish(state: ptr<mut, u8>,
+                           commit: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(state);
+    ensures normal resource_borrowed(commit);
+    ensures normal resource_return_none();
+};
+
+extern fn fts_state_metrics_update(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};

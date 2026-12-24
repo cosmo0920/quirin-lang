@@ -1,0 +1,22 @@
+// Contracts for src/flb_hmac.c.
+
+module contract;
+
+extern fn flb_hmac_simple(hash_type: i32,
+                          key: ptr<mut, u8>,
+                          key_length: usize,
+                          data: ptr<mut, u8>,
+                          data_length: usize,
+                          signature_buffer: ptr<mut, u8>,
+                          signature_buffer_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(hash_type);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(key_length);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(data_length);
+    ensures normal resource_borrowed(signature_buffer);
+    ensures normal resource_borrowed(signature_buffer_size);
+    ensures normal resource_return_none();
+};

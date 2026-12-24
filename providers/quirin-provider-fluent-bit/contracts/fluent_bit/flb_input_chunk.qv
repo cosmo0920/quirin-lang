@@ -40,3 +40,51 @@ contract {
     ensures normal resource_borrowed(size);
     ensures normal resource_return_none();
 };
+
+extern fn flb_chunk_route_plugin_matches(o_ins: ptr<mut, u8>,
+                                         route: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(o_ins);
+    ensures normal resource_borrowed(route);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_chunk_down(ic: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ic);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_chunk_get_tag(ic: ptr<mut, u8>,
+                                  tag_buf: ptr<mut, ptr<const, u8>>,
+                                  tag_len: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ic);
+    ensures normal resource_borrowed(tag_buf);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_out_derived(tag_buf, ic, nullable);
+    ensures normal resource_written(tag_buf);
+    ensures normal resource_written(tag_len);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_chunk_output_size_subtract(o_ins: ptr<mut, u8>,
+                                               bytes: usize) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(o_ins);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_chunk_update_output_instances(ic: ptr<mut, u8>,
+                                                  chunk_size: isize) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ic);
+    ensures normal resource_borrowed(chunk_size);
+    ensures normal resource_return_none();
+};

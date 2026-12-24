@@ -1,0 +1,10 @@
+// Contracts for src/http_server/flb_http_server_config_map.c.
+
+module contract;
+
+extern fn flb_http_server_get_config_map(config: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_owned(nullable);
+};

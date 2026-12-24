@@ -53,3 +53,43 @@ contract {
     ensures normal resource_borrowed(bytes);
     ensures normal resource_return_none();
 };
+
+extern fn flb_input_get_property(key: ptr<const, u8>,
+                                 ins: ptr<mut, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_borrowed_from(ins, nullable);
+};
+
+extern fn flb_input_name_exists(name: ptr<const, u8>,
+                                config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_net_default_listener(listen: ptr<const, u8>,
+                                         port: i32,
+                                         ins: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(listen);
+    ensures normal resource_borrowed(port);
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_set_property(ins: ptr<mut, u8>,
+                                 k: ptr<const, u8>,
+                                 v: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(k);
+    ensures normal resource_borrowed(v);
+    ensures normal resource_return_none();
+};

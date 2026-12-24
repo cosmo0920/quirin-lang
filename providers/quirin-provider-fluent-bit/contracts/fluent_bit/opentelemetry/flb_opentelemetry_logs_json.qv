@@ -1,0 +1,10 @@
+// Contracts for src/opentelemetry/flb_opentelemetry_logs_json.c.
+
+module contract;
+
+extern fn flb_opentelemetry_logs_json_cfl_destroy(result: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(result, nullable);
+    ensures normal resource_return_none();
+};

@@ -1,0 +1,10 @@
+// Contracts for src/flb_router_condition.c.
+
+module contract;
+
+extern fn flb_router_chunk_context_destroy(context: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_return_none();
+};

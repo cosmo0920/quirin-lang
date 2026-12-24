@@ -1,0 +1,91 @@
+// Contracts for plugins/out_s3/s3_uploader.c.
+
+module contract;
+
+extern fn s3_uploader_admit(ctx: ptr<mut, u8>,
+                            generation: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(generation);
+    ensures normal resource_return_none();
+};
+
+extern fn s3_uploader_count_rejected(ctx: ptr<mut, u8>,
+                                     delta: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(delta);
+    ensures normal resource_return_none();
+};
+
+extern fn s3_uploader_destroy(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn s3_uploader_response(ctx: ptr<mut, u8>,
+                               response: ptr<mut, u8>,
+                               generation: u64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(response);
+    ensures normal resource_borrowed(generation);
+    ensures normal resource_return_none();
+};
+
+extern fn s3_uploader_save_failure(ctx: ptr<mut, u8>,
+                                   kind: ptr<const, u8>,
+                                   key: ptr<const, u8>,
+                                   state: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(kind);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(state);
+    ensures normal resource_return_none();
+};
+
+extern fn s3_uploader_state_delete(ctx: ptr<mut, u8>,
+                                   kind: ptr<const, u8>,
+                                   key: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(kind);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_return_none();
+};
+
+extern fn s3_uploader_state_write(ctx: ptr<mut, u8>,
+                                  kind: ptr<const, u8>,
+                                  key: ptr<const, u8>,
+                                  state: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(kind);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(state);
+    ensures normal resource_return_none();
+};
+
+extern fn s3_uploader_storage_status(ctx: ptr<mut, u8>,
+                                     failed: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(failed);
+    ensures normal resource_return_none();
+};
+
+extern fn s3_uploader_wall_ms() -> u64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};

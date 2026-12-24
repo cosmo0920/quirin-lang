@@ -1,0 +1,27 @@
+// Contracts for src/flb_log_event_encoder_dynamic_field.c.
+
+module contract;
+
+extern fn flb_log_event_encoder_dynamic_field_flush(field: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(field);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_log_event_encoder_dynamic_field_reset(field: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(field);
+    ensures normal resource_return_none();
+};
+
+// `flb_log_event_encoder_dynamic_field_scope_current`
+// (`src/flb_log_event_encoder_dynamic_field.c:23-35`): returns the first scope
+// entry owned by `field->scopes`, or `NULL` if empty; borrows `field`.
+extern fn flb_log_event_encoder_dynamic_field_scope_current(field: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(field);
+    ensures normal resource_return_borrowed_from(field, nullable);
+};

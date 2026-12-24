@@ -1,0 +1,12 @@
+// Contracts for plugins/in_tail/tail_dockermode.c.
+
+module contract;
+
+extern fn flb_tail_dmode_flush(file: ptr<mut, u8>,
+                               ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(file);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};

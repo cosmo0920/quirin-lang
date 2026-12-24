@@ -1,0 +1,50 @@
+// Contracts for lib/cmetrics/src/cmt_summary.c.
+
+module contract;
+
+extern fn cmt_summary_count_set(metric: ptr<mut, u8>, timestamp: u64, count: u64) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #view_of cmetrics/metric_setters.qv;
+    ensures normal resource_borrowed(metric);
+    ensures normal resource_borrowed(timestamp);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_summary_quantile_set(metric: ptr<mut, u8>, timestamp: u64, quantile_id: i32, val: f64) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #view_of cmetrics/metric_setters.qv;
+    ensures normal resource_borrowed(metric);
+    ensures normal resource_borrowed(timestamp);
+    ensures normal resource_borrowed(quantile_id);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_summary_set_default(summary: ptr<mut, u8>, timestamp: u64,
+                                  quantile_values: ptr<mut, u8>, sum: f64, count: u64,
+                                  labels_count: i32, label_vars: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    quant #view_of cmetrics/typed_setters.qv;
+    ensures normal resource_borrowed(summary);
+    ensures normal resource_borrowed(timestamp);
+    ensures normal resource_borrowed(quantile_values);
+    ensures normal resource_borrowed(sum);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_borrowed(labels_count);
+    ensures normal resource_borrowed(label_vars);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_summary_sum_set(metric: ptr<mut, u8>, timestamp: u64, val: f64) -> unit
+contract {
+    requires resource_contract_v1;
+    quant #view_of cmetrics/metric_setters.qv;
+    ensures normal resource_borrowed(metric);
+    ensures normal resource_borrowed(timestamp);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};

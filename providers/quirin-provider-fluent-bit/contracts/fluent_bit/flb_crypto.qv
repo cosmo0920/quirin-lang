@@ -1,0 +1,81 @@
+// Contracts for src/flb_crypto.c.
+
+module contract;
+
+extern fn flb_crypto_cleanup(context: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_return_none();
+};
+
+// `flb_crypto_init` (`src/flb_crypto.c:266-321`): zeroes caller-owned `context`
+// and populates `context->key` and `context->backend_context` (later released
+// by `flb_crypto_cleanup`). `flb_crypto_import_pem_key` (`:107-154`) reads
+// `key[0..key_length)` via a temporary memory BIO freed before return (`:150`).
+// Neither `context` nor `key` is freed or retained; returns status `i32`.
+// (Note: on `EVP_PKEY_CTX_new` failure at `:304-312`, `flb_crypto_cleanup` does
+// not free `context->key` when `backend_context` is NULL; only caller-argument
+// custody is stated here, matching `flb_crypto_cleanup` in `crypto_hmac_utils.qv`.)
+extern fn flb_crypto_init(context: ptr<mut, u8>,
+                          padding_type: i32,
+                          digest_algorithm: i32,
+                          key_type: i32,
+                          key: ptr<mut, u8>,
+                          key_length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(padding_type);
+    ensures normal resource_borrowed(digest_algorithm);
+    ensures normal resource_borrowed(key_type);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(key_length);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_crypto_sign_simple(key_type: i32,
+                                 padding_type: i32,
+                                 digest_algorithm: i32,
+                                 key: ptr<mut, u8>,
+                                 key_length: usize,
+                                 input_buffer: ptr<mut, u8>,
+                                 input_length: usize,
+                                 output_buffer: ptr<mut, u8>,
+                                 output_length: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(key_type);
+    ensures normal resource_borrowed(padding_type);
+    ensures normal resource_borrowed(digest_algorithm);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(key_length);
+    ensures normal resource_borrowed(input_buffer);
+    ensures normal resource_borrowed(input_length);
+    ensures normal resource_borrowed(output_buffer);
+    ensures normal resource_borrowed(output_length);
+    ensures normal resource_return_none();
+};
+
+// `flb_crypto_transform` (`src/flb_crypto.c:341-422`): lazily initializes
+// `context->backend_context` for `operation` (sign/encrypt/decrypt) and runs
+// `EVP_PKEY_{sign,encrypt,decrypt}` reading `input_buffer[0..input_length)`
+// and writing into caller-provided `output_buffer` and `*output_length`.
+// Allocates/frees nothing visible to the caller and retains no pointer; borrows
+// all arguments and returns status `i32`.
+extern fn flb_crypto_transform(context: ptr<mut, u8>,
+                               operation: i32,
+                               input_buffer: ptr<mut, u8>,
+                               input_length: usize,
+                               output_buffer: ptr<mut, u8>,
+                               output_length: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(operation);
+    ensures normal resource_borrowed(input_buffer);
+    ensures normal resource_borrowed(input_length);
+    ensures normal resource_borrowed(output_buffer);
+    ensures normal resource_borrowed(output_length);
+    ensures normal resource_return_none();
+};

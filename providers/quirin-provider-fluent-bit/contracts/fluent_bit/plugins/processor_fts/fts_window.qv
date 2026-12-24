@@ -1,0 +1,25 @@
+// Contracts for plugins/processor_fts/fts_window.c.
+
+module contract;
+
+extern fn fts_window_classify_work(window: ptr<mut, u8>,
+                                   key: ptr<const, u8>,
+                                   length: usize,
+                                   work: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(window);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_borrowed(work);
+    ensures normal resource_return_none();
+};
+
+extern fn fts_window_finish(window: ptr<mut, u8>,
+                            commit: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(window);
+    ensures normal resource_borrowed(commit);
+    ensures normal resource_return_none();
+};

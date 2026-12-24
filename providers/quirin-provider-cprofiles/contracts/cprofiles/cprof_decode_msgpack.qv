@@ -1,0 +1,24 @@
+// Contracts for lib/cprofiles/src/cprof_decode_msgpack.c.
+
+module contract;
+
+extern fn cprof_decode_msgpack_create(result_context: ptr<mut, ptr<mut, u8>>,
+                                      in_buf: ptr<mut, u8>,
+                                      in_size: usize,
+                                      offset: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_on_return(eq, 0, resource_out(result_context, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(result_context));
+    ensures normal resource_borrowed(in_buf);
+    ensures normal resource_borrowed(in_size);
+    ensures normal resource_borrowed(offset);
+    ensures normal resource_return_none();
+};
+
+extern fn cprof_decode_msgpack_destroy(context: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(context, nullable);
+    ensures normal resource_return_none();
+};

@@ -1,0 +1,39 @@
+// Contracts for src/flb_slist.c.
+
+module contract;
+
+extern fn flb_slist_add(head: ptr<mut, u8>, str: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(head);
+    ensures normal resource_borrowed(str);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_slist_create(list: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(list);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_slist_entry_get(list: ptr<mut, u8>, n: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(list);
+    ensures normal resource_borrowed(n);
+    ensures normal resource_return_borrowed_from(list, nullable);
+};
+
+extern fn flb_slist_split_string(list: ptr<mut, u8>,
+                                 str: ptr<const, u8>,
+                                 separator: i32,
+                                 max_split: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(list);
+    ensures normal resource_borrowed(str);
+    ensures normal resource_borrowed(separator);
+    ensures normal resource_borrowed(max_split);
+    ensures normal resource_return_none();
+};

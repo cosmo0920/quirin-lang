@@ -1,0 +1,22 @@
+// Contracts for lib/cprofiles/src/cprof_encode_opentelemetry.c.
+
+module contract;
+
+// `build_profiles_dictionary` (`lib/cprofiles/src/cprof_encode_opentelemetry.c:1469-1874`):
+// on `0` (`CPROF_ENCODE_OPENTELEMETRY_SUCCESS`) writes `*out_dict`,
+// `*out_states`, and `*out_state_count`; on nonzero leaves them untouched.
+extern fn build_profiles_dictionary(cprof: ptr<mut, u8>,
+                                    out_dict: ptr<mut, ptr<mut, u8>>,
+                                    out_states: ptr<mut, ptr<mut, u8>>,
+                                    out_state_count: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cprof);
+    ensures normal resource_borrowed(out_dict);
+    ensures normal resource_on_return(eq, 0, resource_written(out_dict));
+    ensures normal resource_borrowed(out_states);
+    ensures normal resource_on_return(eq, 0, resource_written(out_states));
+    ensures normal resource_borrowed(out_state_count);
+    ensures normal resource_on_return(eq, 0, resource_written(out_state_count));
+    ensures normal resource_return_none();
+};

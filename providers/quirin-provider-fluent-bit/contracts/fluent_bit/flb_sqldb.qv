@@ -1,0 +1,42 @@
+// Contracts for src/flb_sqldb.c.
+
+module contract;
+
+extern fn flb_sqldb_close(db: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(db, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_sqldb_last_id(db: ptr<mut, u8>) -> i64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(db);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_sqldb_lock(db: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(db);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_sqldb_open(path: ptr<const, u8>,
+                         desc: ptr<const, u8>,
+                         config: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(path);
+    ensures normal resource_borrowed(desc);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_sqldb_unlock(db: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(db);
+    ensures normal resource_return_none();
+};

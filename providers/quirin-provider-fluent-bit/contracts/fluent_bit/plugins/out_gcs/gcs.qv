@@ -1,0 +1,11 @@
+// Contracts for plugins/out_gcs/gcs.c.
+
+module contract;
+
+extern fn remove_from_queue(entry: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_unpublished(entry, _head);
+    ensures normal resource_released(entry, nonnull);
+    ensures normal resource_return_none();
+};

@@ -1,0 +1,27 @@
+// Contracts for plugins/processor_fts/fts_proto.c.
+
+module contract;
+
+extern fn fts_proto_build(descriptor: ptr<const, u8>,
+                          value: ptr<mut, u8>,
+                          budget: ptr<mut, u8>,
+                          depth: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(descriptor);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(budget);
+    ensures normal resource_borrowed(depth);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn fts_proto_read(message: ptr<const, u8>,
+                         budget: ptr<mut, u8>,
+                         depth: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(message);
+    ensures normal resource_borrowed(budget);
+    ensures normal resource_borrowed(depth);
+    ensures normal resource_return_owned(nullable);
+};

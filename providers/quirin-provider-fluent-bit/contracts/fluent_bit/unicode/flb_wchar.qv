@@ -1,0 +1,112 @@
+// Contracts for src/unicode/flb_wchar.c.
+
+module contract;
+
+extern fn flb_encoding_dsplen(encoding: i32,
+                              mbstr: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(encoding);
+    ensures normal resource_borrowed(mbstr);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_encoding_max_length(encoding: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(encoding);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_encoding_mblen(encoding: i32,
+                             mbstr: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(encoding);
+    ensures normal resource_borrowed(mbstr);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_encoding_mblen_bounded(encoding: i32,
+                                     mbstr: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(encoding);
+    ensures normal resource_borrowed(mbstr);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_encoding_mblen_or_incomplete(encoding: i32,
+                                           mbstr: ptr<const, u8>,
+                                           remaining: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(encoding);
+    ensures normal resource_borrowed(mbstr);
+    ensures normal resource_borrowed(remaining);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_encoding_set_invalid(encoding: i32,
+                                   dst: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(encoding);
+    ensures normal resource_borrowed(dst);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_encoding_verifymbchar(encoding: i32,
+                                    mbstr: ptr<const, u8>,
+                                    len: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(encoding);
+    ensures normal resource_borrowed(mbstr);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_encoding_verifymbstr(encoding: i32,
+                                   mbstr: ptr<const, u8>,
+                                   len: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(encoding);
+    ensures normal resource_borrowed(mbstr);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+// `flb_legacy_verifystr` (`src/unicode/flb_wchar.c:219-245`):
+// static helper that scans `s[0..len)` without allocating, freeing, or
+// retaining any pointer, invoking `verify_char_func(s, end - s)` synchronously
+// (`:237`) on high-bit bytes with an interior cursor derived from `s` and
+// remaining byte count `end - s`.
+extern fn flb_legacy_verifystr(s: ptr<const, u8>,
+                               len: i32,
+                               verify_char_func: fnptr) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(verify_char_func);
+    ensures normal resource_callback_invoked(verify_char_func, _, _);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_utf8_islegal(source: ptr<const, u8>,
+                           length: i32) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(source);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_utf_mblen(s: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(s);
+    ensures normal resource_return_none();
+};

@@ -1,0 +1,15 @@
+// Contracts for src/stream_processor/parser/sql.l.
+
+module contract;
+
+// `flb_sp_lex_init` (flex-generated `src/stream_processor/parser/sql_lex.c:2530-2548`,
+// `sql_lex.h:108,335,463`, from `src/stream_processor/parser/sql.l`): `int flb_sp_lex_init(yyscan_t* scanner)`
+// (`typedef void* yyscan_t`). When `scanner != NULL`, unconditionally writes
+// `*scanner = yyalloc(sizeof(struct yyguts_t), NULL)` (`malloc`), returning `0`
+// with a fresh non-null heap scanner or `1` with `*scanner == NULL` on OOM.
+extern fn flb_sp_lex_init(scanner: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_out(scanner, nullable);
+    ensures normal resource_return_none();
+};

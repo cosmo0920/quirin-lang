@@ -40,75 +40,38 @@
       "premises": {},
       "sha256": "0e8d41e4a7fc36920c066460a2c253e39556fd433e6b3322c9883a06b1c0123a"
     },
-    "cfl/cfl_arena_constructors.qv": {
-      "clause_count": 40,
-      "declaration_count": 9,
+    "cfl/cfl_arena.qv": {
+      "clause_count": 3,
+      "declaration_count": 1,
       "declarations": [
         {
-          "clauses": 4,
-          "name": "cfl_variant_create_from_bool_in",
-          "resource_mode": null,
-          "resource_table": "owned_unless"
-        },
-        {
-          "clauses": 4,
-          "name": "cfl_variant_create_from_int64_in",
-          "resource_mode": null,
-          "resource_table": "owned_unless"
-        },
-        {
-          "clauses": 4,
-          "name": "cfl_variant_create_from_uint64_in",
-          "resource_mode": null,
-          "resource_table": "owned_unless"
-        },
-        {
-          "clauses": 4,
-          "name": "cfl_variant_create_from_double_in",
-          "resource_mode": null,
-          "resource_table": "owned_unless"
-        },
-        {
           "clauses": 3,
-          "name": "cfl_variant_create_from_null_in",
-          "resource_mode": null,
-          "resource_table": "owned_unless"
-        },
-        {
-          "clauses": 7,
-          "name": "cfl_variant_create_from_string_s_in",
-          "resource_mode": null,
-          "resource_table": "owned_unless"
-        },
-        {
-          "clauses": 7,
-          "name": "cfl_variant_create_from_bytes_in",
-          "resource_mode": null,
-          "resource_table": "owned_unless"
-        },
-        {
-          "clauses": 3,
-          "name": "cfl_kvlist_create_in",
-          "resource_mode": null,
-          "resource_table": "owned_unless"
-        },
-        {
-          "clauses": 4,
-          "name": "cfl_array_create_in",
-          "resource_mode": null,
-          "resource_table": "owned_unless"
+          "name": "cfl_arena_options_init",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "4414c1d1704ebfdca2115db44e103cbd67fbd86b8233ace08ab89400fb353a0f"
+      "sha256": "5e095d5f93895a68e4046863bd711b637da2182e90839f495de233afd7f4d72b"
     },
-    "cfl/cfl_constructors.qv": {
-      "clause_count": 11,
-      "declaration_count": 4,
+    "cfl/cfl_array.qv": {
+      "clause_count": 8,
+      "declaration_count": 2,
       "declarations": [
+        {
+          "clauses": 4,
+          "name": "cfl_array_create_in",
+          "resource_mode": null,
+          "resource_table": "owned_unless"
+        },
         {
           "clauses": 4,
           "name": "cfl_array_resizable",
@@ -120,6 +83,255 @@
             "result": "none"
           },
           "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "eb05f3e8549af6404216304219497964f795b882bbd17f298b2329dec428d4b1"
+    },
+    "cfl/cfl_kvlist.qv": {
+      "clause_count": 26,
+      "declaration_count": 6,
+      "declarations": [
+        {
+          "clauses": 4,
+          "name": "cfl_kvlist_contains",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "cfl_kvlist_create_in",
+          "resource_mode": null,
+          "resource_table": "owned_unless"
+        },
+        {
+          "clauses": 5,
+          "name": "cfl_kvlist_fetch_s",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "borrowed",
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 7,
+          "name": "cfl_kvlist_insert_kvlist_s",
+          "resource_mode": null,
+          "resource_table": "relational"
+        },
+        {
+          "clauses": 4,
+          "name": "cfl_kvlist_remove",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "cfl_kvpair_destroy",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": true
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "54bf2b333decda160f312fbfbc780f188591d5bcdac5c53fb37e2176c9e293f5"
+    },
+    "cfl/cfl_list.qv": {
+      "clause_count": 4,
+      "declaration_count": 1,
+      "declarations": [
+        {
+          "clauses": 4,
+          "name": "cfl_list_init",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "16d2623146817459322a7e99de39cc93994137f9b1da2b32e5852920098b346a"
+    },
+    "cfl/cfl_object.qv": {
+      "clause_count": 5,
+      "declaration_count": 2,
+      "declarations": [
+        {
+          "clauses": 2,
+          "name": "cfl_object_create",
+          "resource_mode": {
+            "parameters": [],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "cfl_object_destroy",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": true
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "ced1bec8a561a384d4fc88b312f652551b777dd9d138ebdb41655b18036af598"
+    },
+    "cfl/cfl_sds.qv": {
+      "clause_count": 10,
+      "declaration_count": 3,
+      "declarations": [
+        {
+          "clauses": 3,
+          "name": "cfl_sds_alloc",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "cfl_sds_avail",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "cfl_sds_increase",
+          "resource_mode": {
+            "parameters": [
+              {
+                "owned": {
+                  "nullable": true
+                }
+              },
+              "borrowed"
+            ],
+            "result": {
+              "reallocated": {
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "e067f306d36797bffdf0ec71851a5ea021c6b68f9c23384c13598828c7d9724e"
+    },
+    "cfl/cfl_variant.qv": {
+      "clause_count": 47,
+      "declaration_count": 11,
+      "declarations": [
+        {
+          "clauses": 4,
+          "name": "cfl_variant_create_from_bool_in",
+          "resource_mode": null,
+          "resource_table": "owned_unless"
+        },
+        {
+          "clauses": 6,
+          "name": "cfl_variant_create_from_bytes",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 7,
+          "name": "cfl_variant_create_from_bytes_in",
+          "resource_mode": null,
+          "resource_table": "owned_unless"
+        },
+        {
+          "clauses": 4,
+          "name": "cfl_variant_create_from_double_in",
+          "resource_mode": null,
+          "resource_table": "owned_unless"
+        },
+        {
+          "clauses": 4,
+          "name": "cfl_variant_create_from_int64_in",
+          "resource_mode": null,
+          "resource_table": "owned_unless"
         },
         {
           "clauses": 2,
@@ -136,25 +348,45 @@
         },
         {
           "clauses": 3,
-          "name": "cfl_sds_alloc",
+          "name": "cfl_variant_create_from_null_in",
+          "resource_mode": null,
+          "resource_table": "owned_unless"
+        },
+        {
+          "clauses": 7,
+          "name": "cfl_variant_create_from_string_s_in",
+          "resource_mode": null,
+          "resource_table": "owned_unless"
+        },
+        {
+          "clauses": 3,
+          "name": "cfl_variant_create_from_uint64",
           "resource_mode": {
             "parameters": [
               "borrowed"
             ],
-            "result": "none"
-          },
-          "resource_table": "functions"
-        },
-        {
-          "clauses": 2,
-          "name": "cfl_object_create",
-          "resource_mode": {
-            "parameters": [],
             "result": {
               "owned": {
                 "nullable": true
               }
             }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "cfl_variant_create_from_uint64_in",
+          "resource_mode": null,
+          "resource_table": "owned_unless"
+        },
+        {
+          "clauses": 3,
+          "name": "cfl_variant_size_get",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
           },
           "resource_table": "functions"
         }
@@ -163,7 +395,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "4a0979f1ec3a6ebfd0972ebe0455090cc315065a054399df4826d41f42fdd5b9"
+      "sha256": "9caaf2d5542d718154f1a49d550c66a3870b932dd283cfa77628c35105c9f172"
     },
     "cfl/hash_state.qv": {
       "clause_count": 13,
@@ -420,132 +652,6 @@
       "premise_bindings": [],
       "premises": {},
       "sha256": "f8467179ccadd68d358c1d7338f493821831d4b764b2e2e9147953d3bce83f7c"
-    },
-    "cfl/resource_object.qv": {
-      "clause_count": 32,
-      "declaration_count": 9,
-      "declarations": [
-        {
-          "clauses": 3,
-          "name": "cfl_variant_size_get",
-          "resource_mode": {
-            "parameters": [
-              "borrowed"
-            ],
-            "result": "none"
-          },
-          "resource_table": "functions"
-        },
-        {
-          "clauses": 3,
-          "name": "cfl_object_destroy",
-          "resource_mode": {
-            "parameters": [
-              {
-                "released": {
-                  "nullable": true
-                }
-              }
-            ],
-            "result": "none"
-          },
-          "resource_table": "functions"
-        },
-        {
-          "clauses": 3,
-          "name": "cfl_kvpair_destroy",
-          "resource_mode": {
-            "parameters": [
-              {
-                "released": {
-                  "nullable": true
-                }
-              }
-            ],
-            "result": "none"
-          },
-          "resource_table": "functions"
-        },
-        {
-          "clauses": 4,
-          "name": "cfl_kvlist_remove",
-          "resource_mode": {
-            "parameters": [
-              "borrowed",
-              "borrowed"
-            ],
-            "result": "none"
-          },
-          "resource_table": "functions"
-        },
-        {
-          "clauses": 3,
-          "name": "cfl_variant_create_from_uint64",
-          "resource_mode": {
-            "parameters": [
-              "borrowed"
-            ],
-            "result": {
-              "owned": {
-                "nullable": true
-              }
-            }
-          },
-          "resource_table": "functions"
-        },
-        {
-          "clauses": 3,
-          "name": "XXH_INLINE_XXH3_64bits_reset",
-          "resource_mode": {
-            "parameters": [
-              "borrowed"
-            ],
-            "result": "none"
-          },
-          "resource_table": "functions"
-        },
-        {
-          "clauses": 4,
-          "name": "XXH_INLINE_XXH3_64bits",
-          "resource_mode": {
-            "parameters": [
-              "borrowed",
-              "borrowed"
-            ],
-            "result": "none"
-          },
-          "resource_table": "functions"
-        },
-        {
-          "clauses": 4,
-          "name": "cfl_list_init",
-          "resource_mode": {
-            "parameters": [
-              "borrowed"
-            ],
-            "result": "none"
-          },
-          "resource_table": "functions"
-        },
-        {
-          "clauses": 5,
-          "name": "XXH_INLINE_XXH3_64bits_update",
-          "resource_mode": {
-            "parameters": [
-              "borrowed",
-              "borrowed",
-              "borrowed"
-            ],
-            "result": "none"
-          },
-          "resource_table": "functions"
-        }
-      ],
-      "inherits": [],
-      "other_declarations": [],
-      "premise_bindings": [],
-      "premises": {},
-      "sha256": "95967073eef3e60628ed52369d3d59c06638c62fded36910e3270e5783cf7340"
     },
     "cfl/sds_lifetime.qv": {
       "clause_count": 183,
@@ -1131,38 +1237,16 @@
       "premises": {},
       "sha256": "e0ad87ddc2776df603fc49604bcc7a2c1b4896b4b275977a052f5a89bf8ea75e"
     },
-    "cfl/variant_kvlist_sds.qv": {
-      "clause_count": 32,
-      "declaration_count": 7,
+    "cfl/xxhash.qv": {
+      "clause_count": 12,
+      "declaration_count": 3,
       "declarations": [
         {
-          "clauses": 6,
-          "name": "cfl_variant_create_from_bytes",
+          "clauses": 4,
+          "name": "XXH_INLINE_XXH3_64bits",
           "resource_mode": {
             "parameters": [
               "borrowed",
-              "borrowed",
-              "borrowed"
-            ],
-            "result": {
-              "owned": {
-                "nullable": true
-              }
-            }
-          },
-          "resource_table": "functions"
-        },
-        {
-          "clauses": 7,
-          "name": "cfl_kvlist_insert_kvlist_s",
-          "resource_mode": null,
-          "resource_table": "relational"
-        },
-        {
-          "clauses": 3,
-          "name": "cfl_arena_options_init",
-          "resource_mode": {
-            "parameters": [
               "borrowed"
             ],
             "result": "none"
@@ -1170,32 +1254,10 @@
           "resource_table": "functions"
         },
         {
-          "clauses": 4,
-          "name": "cfl_sds_increase",
+          "clauses": 3,
+          "name": "XXH_INLINE_XXH3_64bits_reset",
           "resource_mode": {
             "parameters": [
-              {
-                "owned": {
-                  "nullable": true
-                }
-              },
-              "borrowed"
-            ],
-            "result": {
-              "reallocated": {
-                "nullable": true,
-                "parameter": 0
-              }
-            }
-          },
-          "resource_table": "functions"
-        },
-        {
-          "clauses": 4,
-          "name": "cfl_kvlist_contains",
-          "resource_mode": {
-            "parameters": [
-              "borrowed",
               "borrowed"
             ],
             "result": "none"
@@ -1204,29 +1266,11 @@
         },
         {
           "clauses": 5,
-          "name": "cfl_kvlist_fetch_s",
+          "name": "XXH_INLINE_XXH3_64bits_update",
           "resource_mode": {
             "parameters": [
               "borrowed",
               "borrowed",
-              "borrowed"
-            ],
-            "result": {
-              "derived": {
-                "const_dropped": false,
-                "extent": "borrowed",
-                "nullable": true,
-                "parameter": 0
-              }
-            }
-          },
-          "resource_table": "functions"
-        },
-        {
-          "clauses": 3,
-          "name": "cfl_sds_avail",
-          "resource_mode": {
-            "parameters": [
               "borrowed"
             ],
             "result": "none"
@@ -1238,21 +1282,25 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "9fcfe07b1cea14a6c8ba7ce86eecf2dae6272622ef718e8893efb134d0b47faf"
+      "sha256": "c276eca0a1923ee2a659a91f0c75ec66938c1b721cc919090fa450d0e6aa0e31"
     }
   },
   "outer_view": [],
   "regenerate": "python3 providers/contracts.py sync",
   "resource_view": [
-    "cfl/cfl_arena_constructors.qv",
-    "cfl/cfl_constructors.qv",
+    "cfl/cfl_arena.qv",
+    "cfl/cfl_array.qv",
+    "cfl/cfl_kvlist.qv",
+    "cfl/cfl_list.qv",
+    "cfl/cfl_object.qv",
+    "cfl/cfl_sds.qv",
+    "cfl/cfl_variant.qv",
     "cfl/overlap_projections.qv",
     "cfl/resource_arena.qv",
     "cfl/resource_list.qv",
-    "cfl/resource_object.qv",
     "cfl/sds_lifetime.qv",
     "cfl/time.qv",
-    "cfl/variant_kvlist_sds.qv"
+    "cfl/xxhash.qv"
   ],
   "schema_version": 2
 }

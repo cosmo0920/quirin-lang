@@ -1,0 +1,39 @@
+// Contracts for src/flb_lock.c.
+
+module contract;
+
+extern fn flb_lock_acquire(lock: ptr<mut, u8>,
+                           retry_limit: usize,
+                           retry_delay: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(lock);
+    ensures normal resource_borrowed(retry_limit);
+    ensures normal resource_borrowed(retry_delay);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_lock_destroy(lock: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(lock);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_lock_init(lock: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(lock);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_lock_release(lock: ptr<mut, u8>,
+                           retry_limit: usize,
+                           retry_delay: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(lock);
+    ensures normal resource_borrowed(retry_limit);
+    ensures normal resource_borrowed(retry_delay);
+    ensures normal resource_return_none();
+};

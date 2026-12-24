@@ -8,9 +8,9 @@
   "pinned": [
     {
       "function": "calculate_label_set_hash",
-      "module": "cmetrics/resource_codec_labels.qv",
+      "module": "cmetrics/cmt_encode_prometheus_remote_write.qv",
       "contract_sha256": "b8392dc4a490de35692f9d7b97b4799961616062a501b024bfcaaebe6bbaed47",
-      "pinned_at": "2026-12-24T15:02:40Z",
+      "pinned_at": "2026-12-24T16:28:20Z",
       "identities": [
         {
           "reviewed_at": [
@@ -37,9 +37,9 @@
     },
     {
       "function": "cfl_variant_string_to_otlp_any_value",
-      "module": "cmetrics/resource_codec_labels.qv",
+      "module": "cmetrics/cmt_encode_opentelemetry.qv",
       "contract_sha256": "7ab1db2d893e6df3b68582b9622ed0abca3d007f93a72da667d69e18b285d5c4",
-      "pinned_at": "2026-12-24T15:02:40Z",
+      "pinned_at": "2026-12-24T16:28:20Z",
       "identities": [
         {
           "reviewed_at": [
@@ -460,9 +460,9 @@
     },
     {
       "function": "cmt_counter_get_val",
-      "module": "cmetrics/resource_codec_labels.qv",
+      "module": "cmetrics/cmt_counter.qv",
       "contract_sha256": "cec2f45a5cf1bc160f7c736bbf9287112edb5b761e43d5a8c9007182848f879f",
-      "pinned_at": "2026-12-16T10:43:08Z",
+      "pinned_at": "2026-12-24T16:28:20Z",
       "identities": [
         {
           "reviewed_at": [
@@ -663,9 +663,9 @@
     },
     {
       "function": "cmt_decode_opentelemetry_destroy",
-      "module": "cmetrics/resource_codec_setters.qv",
+      "module": "cmetrics/cmt_decode_opentelemetry.qv",
       "contract_sha256": "5030d950bbbc9de703eaa0b8f3ac76cdb80a5878e1d4453481583f22cc60dc47",
-      "pinned_at": "2026-12-16T10:43:08Z",
+      "pinned_at": "2026-12-24T16:28:20Z",
       "identities": [
         {
           "reviewed_at": [
@@ -696,9 +696,9 @@
     },
     {
       "function": "cmt_decode_prometheus_create",
-      "module": "cmetrics/resource_codec_labels.qv",
+      "module": "cmetrics/cmt_decode_prometheus.qv",
       "contract_sha256": "8e7dba4244d0bd6665c7159cca828cffe35e0b1b29741887eeb83536f7b8cdf7",
-      "pinned_at": "2026-12-16T10:43:08Z",
+      "pinned_at": "2026-12-24T16:28:20Z",
       "identities": [
         {
           "reviewed_at": [
@@ -803,9 +803,9 @@
     },
     {
       "function": "cmt_double_snprintf",
-      "module": "cmetrics/resource_codec_labels.qv",
+      "module": "cmetrics/cmt_encode_value.qv",
       "contract_sha256": "b2136c7efa6b9726d0e075f382d5ac8db69fd562b9d0e9d97400b809c148800c",
-      "pinned_at": "2026-12-24T15:02:40Z",
+      "pinned_at": "2026-12-24T16:28:20Z",
       "identities": [
         {
           "reviewed_at": [
@@ -827,9 +827,9 @@
     },
     {
       "function": "cmt_encode_msgpack_create",
-      "module": "cmetrics/resource_codec_labels.qv",
+      "module": "cmetrics/cmt_encode_msgpack.qv",
       "contract_sha256": "4c69da4e94061cfd6abcce469d44ebf9ee9eb22eb3ca2df6c667c296432ece12",
-      "pinned_at": "2026-12-24T09:18:28Z",
+      "pinned_at": "2026-12-24T16:28:20Z",
       "identities": [
         {
           "reviewed_at": [
@@ -909,9 +909,9 @@
     },
     {
       "function": "cmt_encode_opentelemetry_create",
-      "module": "cmetrics/resource_codec_labels.qv",
+      "module": "cmetrics/cmt_encode_opentelemetry.qv",
       "contract_sha256": "e4bce04fae80f473061c77e4460588152055b19ae2d92a0d4a32d3b9f898096a",
-      "pinned_at": "2026-12-16T10:43:08Z",
+      "pinned_at": "2026-12-24T16:28:20Z",
       "identities": [
         {
           "reviewed_at": [
@@ -942,9 +942,9 @@
     },
     {
       "function": "cmt_encode_opentelemetry_destroy",
-      "module": "cmetrics/resource_codec_labels.qv",
+      "module": "cmetrics/cmt_encode_opentelemetry.qv",
       "contract_sha256": "54a8d48cf9dba2d0358a911feb9775a16d321b0f936174e16947829b67c254d2",
-      "pinned_at": "2026-12-16T10:43:08Z",
+      "pinned_at": "2026-12-24T16:28:20Z",
       "identities": [
         {
           "reviewed_at": [
@@ -980,9 +980,9 @@
     },
     {
       "function": "cmt_encode_text_create",
-      "module": "cmetrics/resource_codec_labels.qv",
+      "module": "cmetrics/cmt_encode_text.qv",
       "contract_sha256": "2bb390acb8d5d8ee61fc7a6699d71ec466609e1b79162a78a2aec349ccfa8b95",
-      "pinned_at": "2026-12-16T10:43:08Z",
+      "pinned_at": "2026-12-24T16:28:20Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1013,9 +1013,9 @@
     },
     {
       "function": "cmt_encode_text_destroy",
-      "module": "cmetrics/resource_codec_labels.qv",
+      "module": "cmetrics/cmt_encode_text.qv",
       "contract_sha256": "ed4cd4c8566e969a132093ed4437de7f4db41f61bf7c84cbcb4b80a56e57c63f",
-      "pinned_at": "2026-12-16T10:43:08Z",
+      "pinned_at": "2026-12-24T16:28:20Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1046,9 +1046,9 @@
     },
     {
       "function": "cmt_exp_histogram_set_default",
-      "module": "cmetrics/resource_codec_setters.qv",
+      "module": "cmetrics/cmt_exp_histogram.qv",
       "contract_sha256": "b6cbeb0bec9b803dd6e0a78b3830560dfb2cd96570c8b6481c292e3d85f92be0",
-      "pinned_at": "2026-12-16T10:43:08Z",
+      "pinned_at": "2026-12-24T16:28:20Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1248,9 +1248,9 @@
     },
     {
       "function": "cmt_gauge_get_val",
-      "module": "cmetrics/resource_codec_labels.qv",
+      "module": "cmetrics/cmt_gauge.qv",
       "contract_sha256": "9927bdccd03524e441e1ffed5df63560b33e315e72952e1ccc6d4a4b32c44def",
-      "pinned_at": "2026-12-16T10:43:08Z",
+      "pinned_at": "2026-12-24T16:28:20Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1353,9 +1353,9 @@
     },
     {
       "function": "cmt_histogram_buckets_create_size",
-      "module": "cmetrics/resource_codec_labels.qv",
+      "module": "cmetrics/cmt_histogram.qv",
       "contract_sha256": "794c450d5d7fba8e62a4c180e4c3b005a0aa2b4f72a72f30661f95e3d3f2a4df",
-      "pinned_at": "2026-12-16T10:43:08Z",
+      "pinned_at": "2026-12-24T16:28:20Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1485,9 +1485,9 @@
     },
     {
       "function": "cmt_histogram_set_default",
-      "module": "cmetrics/resource_codec_setters.qv",
+      "module": "cmetrics/cmt_histogram.qv",
       "contract_sha256": "e425f1377045681f26675fe8f355eb933e70773eee8485cb4f2d5c57027ecbc2",
-      "pinned_at": "2026-12-16T10:43:08Z",
+      "pinned_at": "2026-12-24T16:28:20Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1518,9 +1518,9 @@
     },
     {
       "function": "cmt_label_add",
-      "module": "cmetrics/resource_codec_labels.qv",
+      "module": "cmetrics/cmetrics.qv",
       "contract_sha256": "e5c7b01cdb0fbd5fa528360edb4d118a1f37846a7379ffb9a72be16f50dca839",
-      "pinned_at": "2026-12-16T10:43:08Z",
+      "pinned_at": "2026-12-24T16:28:20Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1551,9 +1551,9 @@
     },
     {
       "function": "cmt_label_index_init",
-      "module": "cmetrics/resource_codec_labels.qv",
+      "module": "cmetrics/cmt_label_index.qv",
       "contract_sha256": "e1cbcaa3edbe81d7055393d187a2ccb4883b15b232cdd074dea15c42ffdddc80",
-      "pinned_at": "2026-12-24T14:06:07Z",
+      "pinned_at": "2026-12-24T16:28:20Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2325,9 +2325,9 @@
     },
     {
       "function": "cmt_metric_hist_count_set",
-      "module": "cmetrics/resource_codec_setters.qv",
+      "module": "cmetrics/cmt_metric_histogram.qv",
       "contract_sha256": "d369ca851137850eaad477473b7f06136219731b04d26856dfdd306381ce7a2d",
-      "pinned_at": "2026-12-16T10:43:08Z",
+      "pinned_at": "2026-12-24T16:28:20Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2457,9 +2457,9 @@
     },
     {
       "function": "cmt_metric_hist_set",
-      "module": "cmetrics/resource_codec_setters.qv",
+      "module": "cmetrics/cmt_metric_histogram.qv",
       "contract_sha256": "ade0ac2766e96debde3689cf7ef8aced0577393955307fcd28328e21a65b7389",
-      "pinned_at": "2026-12-16T10:43:08Z",
+      "pinned_at": "2026-12-24T16:28:20Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2490,9 +2490,9 @@
     },
     {
       "function": "cmt_metric_hist_sum_set",
-      "module": "cmetrics/resource_codec_setters.qv",
+      "module": "cmetrics/cmt_metric_histogram.qv",
       "contract_sha256": "de7275e2989a3d7cd5de5719b9abd024f9b16d932acfb85f635ac23861bce882",
-      "pinned_at": "2026-12-16T10:43:08Z",
+      "pinned_at": "2026-12-24T16:28:20Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2589,9 +2589,9 @@
     },
     {
       "function": "cmt_metric_set_exp_hist_count",
-      "module": "cmetrics/resource_codec_setters.qv",
+      "module": "cmetrics/cmt_metric.qv",
       "contract_sha256": "328eaa995a83d80fbbffc75ce3b0f1f2abef9da2144d3674f5c0a0061ebdc5c2",
-      "pinned_at": "2026-12-16T10:43:08Z",
+      "pinned_at": "2026-12-24T16:28:20Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2622,9 +2622,9 @@
     },
     {
       "function": "cmt_metric_set_exp_hist_sum",
-      "module": "cmetrics/resource_codec_setters.qv",
+      "module": "cmetrics/cmt_metric.qv",
       "contract_sha256": "ed47e1bc9e1a9fa8222d9089ef4dc917117d5ec4229c4eaa6ba0fb8410f25e58",
-      "pinned_at": "2026-12-16T10:43:08Z",
+      "pinned_at": "2026-12-24T16:28:20Z",
       "identities": [
         {
           "reviewed_at": [
@@ -3096,9 +3096,9 @@
     },
     {
       "function": "cmt_summary_count_set",
-      "module": "cmetrics/resource_codec_setters.qv",
+      "module": "cmetrics/cmt_summary.qv",
       "contract_sha256": "2dc0ba871b24c3d6058bc2bca305ece73ce87096968c82e8f54a564b82e674bb",
-      "pinned_at": "2026-12-16T10:43:08Z",
+      "pinned_at": "2026-12-24T16:28:20Z",
       "identities": [
         {
           "reviewed_at": [
@@ -3228,9 +3228,9 @@
     },
     {
       "function": "cmt_summary_quantile_set",
-      "module": "cmetrics/resource_codec_setters.qv",
+      "module": "cmetrics/cmt_summary.qv",
       "contract_sha256": "c1bff82b30723d1db2fb44d8aa361ad5e5cfab265aa491643d035b000ef31ce1",
-      "pinned_at": "2026-12-16T10:43:08Z",
+      "pinned_at": "2026-12-24T16:28:20Z",
       "identities": [
         {
           "reviewed_at": [
@@ -3261,9 +3261,9 @@
     },
     {
       "function": "cmt_summary_set_default",
-      "module": "cmetrics/resource_codec_setters.qv",
+      "module": "cmetrics/cmt_summary.qv",
       "contract_sha256": "1fb383075f37ec4a332242b7068444e90402bcfeade08b64b10cd3e753e8cf41",
-      "pinned_at": "2026-12-16T10:43:08Z",
+      "pinned_at": "2026-12-24T16:28:20Z",
       "identities": [
         {
           "reviewed_at": [
@@ -3294,9 +3294,9 @@
     },
     {
       "function": "cmt_summary_sum_set",
-      "module": "cmetrics/resource_codec_setters.qv",
+      "module": "cmetrics/cmt_summary.qv",
       "contract_sha256": "f7332ae69ee881fe3afbbac9945603f28fc053153bd4ab7abef0400d84416d9e",
-      "pinned_at": "2026-12-16T10:43:08Z",
+      "pinned_at": "2026-12-24T16:28:20Z",
       "identities": [
         {
           "reviewed_at": [
@@ -3327,9 +3327,9 @@
     },
     {
       "function": "cmt_time_from_ns",
-      "module": "cmetrics/resource_codec_labels.qv",
+      "module": "cmetrics/cmt_time.qv",
       "contract_sha256": "716cfd2ee74447eddf779b4f7a7ff164385c7be38a7cb37dddcbfc97f264e0d6",
-      "pinned_at": "2026-12-24T15:02:40Z",
+      "pinned_at": "2026-12-24T16:28:20Z",
       "identities": [
         {
           "reviewed_at": [
@@ -3389,9 +3389,9 @@
     },
     {
       "function": "cmt_untyped_set",
-      "module": "cmetrics/resource_codec_setters.qv",
+      "module": "cmetrics/cmt_untyped.qv",
       "contract_sha256": "2ef445c163da2c9892a4fdb07935a7a7db6ab81bc6af7d9c4e96c91f270fda3a",
-      "pinned_at": "2026-12-16T10:43:08Z",
+      "pinned_at": "2026-12-24T16:28:20Z",
       "identities": [
         {
           "reviewed_at": [
@@ -3422,9 +3422,9 @@
     },
     {
       "function": "create_map_label",
-      "module": "cmetrics/resource_codec_labels.qv",
+      "module": "cmetrics/cmt_decode_prometheus_remote_write.qv",
       "contract_sha256": "482eebc4fb3c49e8352c79557dacfefab18c910b712360c8465683c5914bdf98",
-      "pinned_at": "2026-12-24T14:23:08Z",
+      "pinned_at": "2026-12-24T16:28:20Z",
       "identities": [
         {
           "reviewed_at": [
@@ -3452,9 +3452,9 @@
     },
     {
       "function": "decode_numerical_message",
-      "module": "cmetrics/resource_codec_labels.qv",
+      "module": "cmetrics/cmt_decode_statsd.qv",
       "contract_sha256": "9a44fd604035d8b35d0bcfa71fcc7dddcfb1645b90dc8e0d78b0dbe071d314f7",
-      "pinned_at": "2026-12-24T14:23:08Z",
+      "pinned_at": "2026-12-24T16:28:20Z",
       "identities": [
         {
           "reviewed_at": [
@@ -3476,9 +3476,9 @@
     },
     {
       "function": "decode_numerical_time_series",
-      "module": "cmetrics/resource_codec_labels.qv",
+      "module": "cmetrics/cmt_decode_prometheus_remote_write.qv",
       "contract_sha256": "e28b034e2d2b7cb7d364a35675c773372fa3d7d830117b992aab4cde89a52e93",
-      "pinned_at": "2026-12-24T14:23:08Z",
+      "pinned_at": "2026-12-24T16:28:20Z",
       "identities": [
         {
           "reviewed_at": [
@@ -3500,9 +3500,9 @@
     },
     {
       "function": "destroy_exemplar",
-      "module": "cmetrics/resource_codec_labels.qv",
+      "module": "cmetrics/cmt_encode_opentelemetry.qv",
       "contract_sha256": "a21f21fb807a927d4695a838fb312f82dad8c3398678c2bb6236598578d46719",
-      "pinned_at": "2026-12-24T14:23:08Z",
+      "pinned_at": "2026-12-24T16:28:20Z",
       "identities": [
         {
           "reviewed_at": [
@@ -3524,9 +3524,9 @@
     },
     {
       "function": "format_context_common",
-      "module": "cmetrics/resource_codec_labels.qv",
+      "module": "cmetrics/cmt_encode_splunk_hec.qv",
       "contract_sha256": "f9799bc13486984d1d40c244e0a02884076acc4e2b4706a8a7fc52b770e423f9",
-      "pinned_at": "2026-12-24T15:02:40Z",
+      "pinned_at": "2026-12-24T16:28:20Z",
       "identities": [
         {
           "reviewed_at": [
@@ -3548,9 +3548,9 @@
     },
     {
       "function": "format_metric_name",
-      "module": "cmetrics/resource_codec_labels.qv",
+      "module": "cmetrics/cmt_encode_splunk_hec.qv",
       "contract_sha256": "ad349089093e7d5fc6ea283e25e12471de88dafedafa8cc4559f21adf6b68a25",
-      "pinned_at": "2026-12-24T15:02:40Z",
+      "pinned_at": "2026-12-24T16:28:20Z",
       "identities": [
         {
           "reviewed_at": [

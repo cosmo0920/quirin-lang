@@ -1,0 +1,21 @@
+// Contracts for src/config_format/flb_config_format.c.
+
+module contract;
+
+// src/config_format/flb_config_format.c:998. When `cf == NULL`, allocates and
+// returns a fresh owned `struct flb_cf` (or NULL on failure).
+extern fn flb_cf_create_from_file(cf: ptr<mut, u8>, file: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_literal_argument(cf, 0);
+    ensures normal resource_borrowed(cf);
+    ensures normal resource_borrowed(file);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_cf_destroy(cf: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(cf, nonnull);
+    ensures normal resource_return_none();
+};
