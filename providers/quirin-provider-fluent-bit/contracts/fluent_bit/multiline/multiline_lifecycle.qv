@@ -45,6 +45,14 @@ module contract;
 //   (`:198-243`), appends fresh `struct to_state` entries to each rule's
 //   `to_state_map`: interior of `ml_parser`, freed by `flb_ml_rule_destroy`.
 //   Borrows `ml_parser`.
+// - `flb_ml_rule_create` (`src/multiline/flb_ml_rule.c:48-115`): allocates a
+//   fresh `struct flb_ml_rule`, links it into `ml_parser->regex_rules` (`:69`),
+//   splits `from_states` by copy (`flb_slist_split_string`, `:72`), compiles
+//   `regex_pattern` (`:90`) and optional `end_pattern` (`:107`) via
+//   `flb_regex_create`, and copies optional `to_state` via `flb_sds_create`
+//   (`:98`); any failure calls `flb_ml_rule_destroy(rule)` to unlink and free
+//   it. None of the five arguments are retained by pointer or released.
+//   Borrows all.
 // - `flb_ml_rule_destroy` (`src/multiline/flb_ml_rule.c:117-146`): dereferences
 //   `rule` unconditionally (`flb_slist_destroy(&rule->from_states)`, `:123`),
 //   destroys its regexes, `to_state` and `to_state_map` entries, unlinks it
@@ -137,6 +145,21 @@ extern fn flb_ml_parser_init(ml_parser: ptr<mut, u8>) -> i32
 contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(ml_parser);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_ml_rule_create(ml_parser: ptr<mut, u8>,
+                             from_states: ptr<mut, u8>,
+                             regex_pattern: ptr<mut, u8>,
+                             to_state: ptr<mut, u8>,
+                             end_pattern: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ml_parser);
+    ensures normal resource_borrowed(from_states);
+    ensures normal resource_borrowed(regex_pattern);
+    ensures normal resource_borrowed(to_state);
+    ensures normal resource_borrowed(end_pattern);
     ensures normal resource_return_none();
 };
 
