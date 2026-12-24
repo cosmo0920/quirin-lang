@@ -190,3 +190,22 @@ contract {
     ensures normal resource_borrowed(tp);
     ensures normal resource_return_interior(s, nullable);
 };
+
+// ## Card D1: `localtime`
+//
+//   extern struct tm *localtime (const time_t *__timer) __THROW; // /usr/include/time.h:145
+//
+// TRUSTED ASSUMPTION (trust boundary 28), flexible under contract spec C06.2
+// like every libc declaration. Reads `*__timer` (`resource_borrowed(timer)`)
+// and returns a pointer to internal static `struct tm` storage (or NULL on
+// error). The caller acquires no ownership obligation and must not free the
+// result (`resource_return_none()`, matching `getenv`, `getpwnam`, `strerror`).
+// Nothing about time zones, thread safety, or subsequent overwrites is stated.
+
+extern fn localtime(timer: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(timer);
+    ensures normal resource_return_none();
+};

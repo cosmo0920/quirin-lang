@@ -13,7 +13,7 @@
     "contracts/cmetrics/null_deref.qv": "03c45beb4fb82ee9e63aad675f4780a3d98721225611e91b2ce32739c7f8625a",
     "contracts/cmetrics/opts_lifetime.qv": "e8fc397d1ac7c0af2656075e0a0f217b242f8e4865b3f55ba0d95c42e44a219a",
     "contracts/cmetrics/prometheus_remote_write.qv": "37d28c8cccf4e9fab87ab3d13eeb780dd8b6dce98a5c1a59a035e7d6c5fd945e",
-    "contracts/cmetrics/resource_codec_labels.qv": "a4b7ae021c9f0cdeaca1dbc711cb6065d95f1313dc408d1f1353bd1cdcf9308e",
+    "contracts/cmetrics/resource_codec_labels.qv": "e3bfca0db78efb5643f64fb663a6a8067170046189546815b0bcb9cd8e8ab12a",
     "contracts/cmetrics/resource_codec_setters.qv": "1c64b26a43a133c1d8dd5f298b76df2d822ae490c1627c6bf9ed3247fecd7457",
     "contracts/cmetrics/resource_map.qv": "33e0e5ca1da420654421dd4f81b9e05f725859e3914cd8ff287d1355e1f78bfe",
     "contracts/cmetrics/resource_metrics.qv": "853041a77d1860216218a0e099040833f0adbc3a1e03be81d7e9f109730e7300",

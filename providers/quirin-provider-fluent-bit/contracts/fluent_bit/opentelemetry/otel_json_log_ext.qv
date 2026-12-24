@@ -331,3 +331,195 @@ contract {
     ensures normal resource_borrowed(key);
     ensures normal resource_return_borrowed_from(map, nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `context_get_head` (file-static TLS lookup with identical signature and
+//   semantics across `lib/monkey/tls/tls_openssl.c:475-494`,
+//   `lib/monkey/tls/tls_mbedtls.c:583-601`, and
+//   `lib/monkey/plugins/tls/tls_openssl.c:238-257`):
+//   walks `local_thread_context()->contexts` for a node whose `fd` matches
+//   and returns that node pointer or `NULL`. Allocates nothing, frees
+//   nothing, and returns a non-owned pointer into thread-local storage
+//   (`resource_return_none()`, same reading as `flb_coro_get`).
+// - `context_get_or_create` (file-static TLS lookup/lazy-init with identical
+//   signature and semantics across `lib/monkey/tls/tls_openssl.c:577-587`
+//   and `lib/monkey/plugins/tls/tls_openssl.c:339-349`):
+//   returns `context_get(fd)` if present, otherwise calls `context_new(fd)`
+//   (`:508-542` / `:271-304`) which allocates an `SSL` (and, if needed, a
+//   `struct tls_context_head` node), stores both in thread-local
+//   `local_thread_context()->contexts`, and returns the `SSL *` (or `NULL`).
+//   The returned `SSL *` is owned by thread-local state and released only by
+//   `context_unset` / `contexts_free`, never by callers
+//   (`resource_return_none()`).
+// - `get_metric_otlp_metadata_context` (file-static helper with identical
+//   signature and semantics across
+//   `lib/cmetrics/src/cmt_encode_opentelemetry.c:177-184` and
+//   `src/opentelemetry/flb_opentelemetry_otlp_json.c:2080-2104`):
+//   returns `map->otlp_metadata` when set, otherwise looks up
+//   `cmt->external_metadata["otlp"]["metrics"][type_key][map->opts->fqname]`
+//   via read-only `fetch_metadata_kvlist_key` (`:1895-1910`). Allocates and
+//   frees nothing; because the returned non-owned `struct cfl_kvlist *` may
+//   come from either `map` or `cmt`, it cannot be tied to a single parameter
+//   by `resource_return_borrowed_from` and carries no fresh custody
+//   (`resource_return_none()`).
+// - `add_data_point_common_fields`
+//   (`src/opentelemetry/flb_opentelemetry_otlp_json.c:2417-2564`, `static`):
+//   reads labels and metadata from `cmt`, `map`, and `sample` and appends
+//   `doc`-owned JSON nodes (attributes, timestamps, flags, exemplars, hasSum)
+//   into `point`; temporary `flb_sds_t` base64 buffers inside
+//   `create_exemplar_json` (`:2350-2361`, `:2375-2386`) are freed before
+//   return. Borrows all five arguments; returns `0` or `-1`.
+// - `destroy_attributes`
+//   (`lib/ctraces/src/ctr_encode_opentelemetry.c:1231-1234`, `static`):
+//   1-line wrapper around `otlp_kvpair_list_destroy(attributes, count)`
+//   (`:302-314`), which guards `if (pair_list != NULL)`, frees each
+//   `pair_list[index]` via `otlp_kvpair_destroy`, and calls
+//   `free(pair_list)`. Releases a nullable `ptr<mut, ptr<mut, u8>>` array and
+//   borrows `count`.
+
+extern fn context_get_head(fd: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_return_none();
+};
+
+extern fn context_get_or_create(fd: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_return_none();
+};
+
+extern fn get_metric_otlp_metadata_context(cmt: ptr<mut, u8>,
+                                           map: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmt);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_return_none();
+};
+
+extern fn add_data_point_common_fields(doc: ptr<mut, u8>,
+                                       point: ptr<mut, u8>,
+                                       cmt: ptr<mut, u8>,
+                                       map: ptr<mut, u8>,
+                                       sample: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(doc);
+    ensures normal resource_borrowed(point);
+    ensures normal resource_borrowed(cmt);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(sample);
+    ensures normal resource_return_none();
+};
+
+extern fn destroy_attributes(attributes: ptr<mut, ptr<mut, u8>>,
+                             count: usize) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(attributes, nullable);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card D6):
+// - `pack_key` (file-static inline helper with identical signature and body
+//   across `src/stream_processor/flb_sp_func_record.c:25-38` and
+//   `src/stream_processor/flb_sp_func_time.c:25-38`):
+//   packs `cmd_key->alias` (if non-NULL) or `name[0..len]` into `mp_pck` via
+//   `msgpack_pack_str` / `msgpack_pack_str_body`, copying bytes without
+//   retaining any pointer, allocating, or freeing; borrows all four arguments.
+// - `state_push` (`src/config_format/flb_cf_yaml.c:257`, `:2854-2886`,
+//   `static`): allocates a `struct parser_state` via `state_create`
+//   (`flb_calloc`, `:3237-3247`), links it onto `ctx->states` (`:2884`, freed
+//   only on `state_pop`/`state_pop_with_cleanup`, `:3172-3235`), and returns
+//   that pointer or `NULL`. `enum state` (`:142-211`) has only non-negative
+//   enumerators (`u32` under C04.1 rule 12u). Borrows `ctx` and `state_num`;
+//   returns a nullable pointer borrowed from `ctx`.
+// - `flb_json_node_obj_get_case`
+//   (`include/fluent-bit/flb_json_tree.h:249-270`, `#else` stub `:415-423`,
+//   `static inline`): scans `object`'s yyjson entries for an ASCII
+//   case-insensitive match on `name[0..length]` and returns the wrapped
+//   `yyjson_val *` or `NULL` (always `NULL` when yyjson is disabled).
+//   Allocates, frees, and retains nothing; borrows all three arguments and
+//   returns a nullable pointer borrowed from `object`.
+// - `cfl_variant_kvpair_to_otlp_kvpair` (file-static inline helper with
+//   identical signature and body across
+//   `lib/cmetrics/src/cmt_encode_opentelemetry.c:1010`, `:1238-1265` and
+//   `lib/cprofiles/src/cprof_encode_opentelemetry.c:32`, `:260-287`):
+//   allocates `Opentelemetry__Proto__Common__V1__KeyValue` via
+//   `otlp_kvpair_value_initialize` (`calloc`), `strdup`s `input_pair->key`,
+//   converts `input_pair->val` via `cfl_variant_to_otlp_any_value`, frees on
+//   any partial failure, and returns a fresh heap-owned nullable pointer
+//   (released by `otlp_kvpair_destroy`). Borrows `input_pair`.
+// - `cfl_variant_to_otlp_any_value` (1-arg `static inline` helper across
+//   `lib/cmetrics/src/cmt_encode_opentelemetry.c:1009`, `:1646-1691` and
+//   `lib/cprofiles/src/cprof_encode_opentelemetry.c:31`, `:495-528`):
+//   allocates a fresh heap-owned `Opentelemetry__Proto__Common__V1__AnyValue`
+//   via `otlp_any_value_initialize`, deep-copies strings/bytes/arrays/kvlists,
+//   destroys partial results on failure via `otlp_any_value_destroy`, and
+//   returns a fresh heap-owned nullable pointer (released by
+//   `otlp_any_value_destroy`). Borrows `value`.
+//   Note: `src/opentelemetry/flb_opentelemetry_otlp_json.c:739`, `:825-875`
+//   defines an unrelated 2-arg `static` `cfl_variant_to_otlp_any_value(doc,
+//   variant)` returning a `doc`-owned JSON node; its 2-arg arity does not
+//   match this 1-arg declaration, so callers there fail closed on arity
+//   mismatch (`LOADER-ABI`).
+//
+// Omitted fail-closed in Card D6:
+// - `ra_key_val_id` (`src/flb_ra_key.c:108-135`): takes `msgpack_object map`
+//   by value, which is outside the `resource_contract_v1` C ABI projection
+//   (§C04.1).
+// - `flb_log_event_encoder_destroy` (`src/flb_log_event_encoder.c:135-152`):
+//   conditionally calls `flb_free(context)` only when
+//   `context->dynamically_allocated` is set (`:148-150`) and is called on
+//   both heap- and stack-allocated encoders.
+
+extern fn pack_key(mp_pck: ptr<mut, u8>,
+                   cmd_key: ptr<mut, u8>,
+                   name: ptr<const, u8>,
+                   len: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mp_pck);
+    ensures normal resource_borrowed(cmd_key);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+extern fn state_push(ctx: ptr<mut, u8>,
+                     state_num: u32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(state_num);
+    ensures normal resource_return_borrowed_from(ctx, nullable);
+};
+
+extern fn flb_json_node_obj_get_case(object: ptr<mut, u8>,
+                                     name: ptr<const, u8>,
+                                     length: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(object);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_return_borrowed_from(object, nullable);
+};
+
+extern fn cfl_variant_kvpair_to_otlp_kvpair(input_pair: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(input_pair);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn cfl_variant_to_otlp_any_value(value: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_owned(nullable);
+};

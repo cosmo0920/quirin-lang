@@ -139,7 +139,12 @@
         "cmt_encode_text_destroy",
         "cmt_gauge_get_val",
         "cmt_histogram_buckets_create_size",
-        "cmt_label_add"
+        "cmt_label_add",
+        "cmt_label_index_init",
+        "create_map_label",
+        "decode_numerical_message",
+        "decode_numerical_time_series",
+        "destroy_exemplar"
       ],
       "module": "cmetrics/resource_codec_labels.qv",
       "package": "checkers/cmetrics-check"
@@ -751,6 +756,17 @@
       "module": "cmetrics/resource_codec_labels.qv",
       "parameters": [
         "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "cmt_label_index_init",
+      "module": "cmetrics/resource_codec_labels.qv",
+      "parameters": [
         "ptr<mut, u8>",
         "ptr<mut, u8>"
       ],
@@ -1377,6 +1393,52 @@
         "ptr<mut, ptr<mut, u8>>"
       ],
       "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "create_map_label",
+      "module": "cmetrics/resource_codec_labels.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "usize"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "decode_numerical_message",
+      "module": "cmetrics/resource_codec_labels.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 4,
+      "function": "decode_numerical_time_series",
+      "module": "cmetrics/resource_codec_labels.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "usize",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "destroy_exemplar",
+      "module": "cmetrics/resource_codec_labels.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
       "variadic": false
     },
     {

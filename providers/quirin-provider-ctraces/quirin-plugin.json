@@ -53,6 +53,7 @@
     {
       "module": "ctraces/resource_mpack_core.qv",
       "functions": [
+        "convert_otel_attrs",
         "ctr_attributes_create",
         "ctr_attributes_destroy",
         "ctr_create",

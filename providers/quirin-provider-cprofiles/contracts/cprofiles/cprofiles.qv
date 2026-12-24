@@ -201,3 +201,55 @@ contract {
     ensures normal resource_callback_invoked(entry_processor_callback, reader, _, context);
     ensures normal resource_return_none();
 };
+
+// `cprof_mpack_consume_uint32_tag` (`lib/cprofiles/src/cprof_mpack_utils.c:146-162`):
+// delegates to `cprof_mpack_consume_uint_tag` (`:111-144`) into a local
+// `uint64_t`, rejects `value > UINT32_MAX` with `CPROF_MPACK_CORRUPT_INPUT_DATA_ERROR`
+// (`4`, `cprof_mpack_utils_defs.h:27`), and writes `*output_buffer` before
+// returning `CPROF_MPACK_SUCCESS` (`0`, `cprof_mpack_utils_defs.h:23`).
+extern fn cprof_mpack_consume_uint32_tag(reader: ptr<mut, u8>,
+                                         output_buffer: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(output_buffer);
+    ensures normal resource_on_return(eq, 0, resource_written(output_buffer));
+    ensures normal resource_return_none();
+};
+
+// `cprof_mpack_unpack_map` (`lib/cprofiles/src/cprof_mpack_utils.c:353-420`):
+// reads a map tag through `reader`, decodes each key with
+// `cprof_mpack_consume_string_tag` (destroying `key_name` with `cfl_sds_destroy`
+// each iteration), walks the NULL-terminated `callback_list`, and synchronously
+// invokes the matching `callback_entry->handler(reader, entry_index, context)`
+// during the call only.
+extern fn cprof_mpack_unpack_map(reader: ptr<mut, u8>,
+                                 callback_list: ptr<mut, u8>,
+                                 context: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(callback_list);
+    ensures normal resource_borrowed(context);
+    ensures normal resource_callback_table(callback_list, reader, _, context);
+    ensures normal resource_return_none();
+};
+
+// `encode_uint64_t` (`lib/cprofiles/src/cprof_encode_text.c:400-429`):
+// formats `prefix`, `value`, and `suffix` (with optional `context->indentation_buffer`)
+// into `context->output_buffer` via `cfl_sds_printf`, returning status `int`
+// without taking or releasing ownership of any parameter.
+extern fn encode_uint64_t(context: ptr<mut, u8>,
+                          indent: i32,
+                          prefix: ptr<mut, u8>,
+                          suffix: ptr<mut, u8>,
+                          value: u64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(indent);
+    ensures normal resource_borrowed(prefix);
+    ensures normal resource_borrowed(suffix);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};

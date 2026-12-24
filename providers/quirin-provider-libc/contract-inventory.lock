@@ -262,8 +262,8 @@
       "sha256": "2abc6ec313b764da2848b3beec674519e097b6f786e343a96a0bb6ef303d0787"
     },
     "libc/math.qv": {
-      "clause_count": 21,
-      "declaration_count": 5,
+      "clause_count": 25,
+      "declaration_count": 6,
       "declarations": [
         {
           "clauses": 4,
@@ -320,13 +320,24 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "__builtin_isfinite",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "aabbd4b96925210c15154745674d6acbd5912172ef69e81a065bffef4060e732"
+      "sha256": "faa45b1217f487b061fe61d8b4371dda8add9048c36f45bbb69b02be9fb87401"
     },
     "libc/memory.qv": {
       "clause_count": 13,
@@ -2407,8 +2418,8 @@
       "sha256": "577424fcab220cf83114e9c24ee97cbcf2d444ad0f0b1fe8ddee9b9d7719985a"
     },
     "libc/time.qv": {
-      "clause_count": 41,
-      "declaration_count": 8,
+      "clause_count": 45,
+      "declaration_count": 9,
       "declarations": [
         {
           "clauses": 4,
@@ -2527,13 +2538,24 @@
             }
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "localtime",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "fc823b86b3ef37d80ce709156c4c69c5265b945cff7241a870e8cb832953efce"
+      "sha256": "af8f431aa6d225f112bdd32a1a2bd630d7670a60513dcbc9127182cb02afb461"
     },
     "libc/unistd.qv": {
       "clause_count": 150,
