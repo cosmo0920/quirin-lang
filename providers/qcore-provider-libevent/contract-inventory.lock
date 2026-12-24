@@ -696,6 +696,29 @@
       "premises": {},
       "sha256": "6635b0d4037c727251abe9cbd3907bb925b628bc9fd6a1d5d0b3f25073f245a9"
     },
+    "monkey/mk_config.qv": {
+      "clause_count": 4,
+      "declaration_count": 1,
+      "declarations": [
+        {
+          "clauses": 4,
+          "name": "mk_config_listen_parse",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "de363032e5c94c5cb229c8331b7132051d833e213031a8db37d94bd7cce4f187"
+    },
     "monkey/mk_file.qv": {
       "clause_count": 5,
       "declaration_count": 1,
@@ -755,6 +778,26 @@
       "premise_bindings": [],
       "premises": {},
       "sha256": "d59ee274620d395fcd7bcd9c94471e386b65def3c6d8c151e481bd80b4ab90e2"
+    },
+    "monkey/mk_http_thread.qv": {
+      "clause_count": 2,
+      "declaration_count": 1,
+      "declarations": [
+        {
+          "clauses": 2,
+          "name": "thread_get_libco_params",
+          "resource_mode": {
+            "parameters": [],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "61cf07e0aa47b1297458904188f6924bcd7b65f08dffe7576283694348c9b02d"
     },
     "monkey/mk_list.qv": {
       "clause_count": 3,
@@ -1929,8 +1972,10 @@
     "monkey/intrusive_list.qv",
     "monkey/logging.qv",
     "monkey/memory.qv",
+    "monkey/mk_config.qv",
     "monkey/mk_file.qv",
     "monkey/mk_header.qv",
+    "monkey/mk_http_thread.qv",
     "monkey/mk_list.qv",
     "monkey/mk_memory.qv",
     "monkey/mk_rconf.qv",

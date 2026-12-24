@@ -26,3 +26,21 @@ contract {
     ensures normal resource_borrowed(label_vals);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_histogram.c:302-331`):
+// - `histogram_get_metric`: calls `cmt_map_metric_get` on `histogram->map`,
+//   lazily allocates `metric->hist_buckets` (owned by `metric` inside
+//   `histogram->map`), and returns the borrowed `struct cmt_metric *` into
+//   `histogram` or `NULL` on failure. Borrows `histogram`, `labels_count`,
+//   and `label_vals`.
+extern fn histogram_get_metric(histogram: ptr<mut, u8>,
+                               labels_count: i32,
+                               label_vals: ptr<mut, ptr<mut, u8>>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(histogram);
+    ensures normal resource_borrowed(labels_count);
+    ensures normal resource_borrowed(label_vals);
+    ensures normal resource_return_borrowed_from(histogram, nullable);
+};

@@ -16,9 +16,17 @@
       "package": "checkers/cmetrics-check"
     },
     {
+      "module": "cmetrics/cmt_decode_msgpack.qv",
+      "functions": [
+        "unpack_label"
+      ],
+      "package": "checkers/cmetrics-check"
+    },
+    {
       "module": "cmetrics/cmt_decode_opentelemetry.qv",
       "functions": [
-        "cmt_decode_opentelemetry_destroy"
+        "cmt_decode_opentelemetry_destroy",
+        "decode_numerical_data_point_list"
       ],
       "package": "checkers/cmetrics-check"
     },
@@ -109,7 +117,8 @@
       "module": "cmetrics/cmt_histogram.qv",
       "functions": [
         "cmt_histogram_buckets_create_size",
-        "cmt_histogram_set_default"
+        "cmt_histogram_set_default",
+        "histogram_get_metric"
       ],
       "package": "checkers/cmetrics-check"
     },
@@ -134,6 +143,14 @@
         "cmt_metric_hist_count_set",
         "cmt_metric_hist_set",
         "cmt_metric_hist_sum_set"
+      ],
+      "package": "checkers/cmetrics-check"
+    },
+    {
+      "module": "cmetrics/cmt_otlp_metadata.qv",
+      "functions": [
+        "legacy_family",
+        "visit_maps"
       ],
       "package": "checkers/cmetrics-check"
     },

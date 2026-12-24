@@ -98,3 +98,16 @@ contract {
     ensures normal resource_borrowed(match_regex);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card I5):
+// - `router_metrics_create` (`src/flb_router.c:311-362`): static helper that
+//   returns `-1` if `!router || !router->cmt`, otherwise creates four cmetrics
+//   counters on `router->cmt` (owned by `router->cmt`, freed by `cmt_destroy`
+//   in `flb_router_destroy`) and returns `0` (or `-1` on allocation failure).
+//   Borrows `router`; invokes no callbacks.
+extern fn router_metrics_create(router: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(router);
+    ensures normal resource_return_none();
+};

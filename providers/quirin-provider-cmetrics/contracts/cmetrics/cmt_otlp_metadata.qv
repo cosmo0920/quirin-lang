@@ -1,0 +1,38 @@
+// Contracts for lib/cmetrics/src/cmt_otlp_metadata.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_otlp_metadata.c`):
+// - `visit_maps` (`:140-196`): iterates `context`'s counter, gauge, untyped,
+//   summary, histogram, and exp_histogram lists, synchronously invoking
+//   `callback(entry->map, data)` during the call only (stopping early on
+//   nonzero return) without storing, forwarding, or rebinding `callback`.
+//   Borrows `context`, `callback`, and `data`; invokes `callback` with an
+//   interior map pointer (`_`) and caller `data`; returns status `i32`.
+// - `legacy_family` (`:1120-1134`, via `legacy_type_root` `:1101-1118`):
+//   looks up `"otlp"` -> `"metrics"` -> `legacy_type_key(map->type)` ->
+//   `map->opts->fqname` in `context->external_metadata` via
+//   `cfl_kvlist_fetch`, returning the nested `struct cfl_kvlist *` borrowed
+//   from `context` or `NULL`. Borrows `context` and `map`.
+
+extern fn visit_maps(context: ptr<mut, u8>,
+                     callback: fnptr,
+                     data: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(callback);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_callback_invoked(callback, _, data);
+    ensures normal resource_return_none();
+};
+
+extern fn legacy_family(context: ptr<mut, u8>,
+                        map: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_return_borrowed_from(context, nullable);
+};

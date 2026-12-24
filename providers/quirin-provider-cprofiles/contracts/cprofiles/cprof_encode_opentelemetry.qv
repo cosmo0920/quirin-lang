@@ -20,3 +20,13 @@ contract {
     ensures normal resource_on_return(eq, 0, resource_written(out_state_count));
     ensures normal resource_return_none();
 };
+
+// `destroy_mapping` (`lib/cprofiles/src/cprof_encode_opentelemetry.c:624-635`):
+// NULL-tolerant destructor that frees `instance->attribute_indices` (if
+// non-NULL) and `instance`.
+extern fn destroy_mapping(instance: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(instance, nullable);
+    ensures normal resource_return_none();
+};

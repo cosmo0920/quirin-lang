@@ -153,6 +153,20 @@
       ],
       "module": "cprofiles/cprof_profile.qv",
       "package": "checkers/cprofiles-check"
+    },
+    {
+      "functions": [
+        "destroy_mapping"
+      ],
+      "module": "cprofiles/cprof_encode_opentelemetry.qv",
+      "package": "checkers/cprofiles-check"
+    },
+    {
+      "functions": [
+        "encode_bytes"
+      ],
+      "module": "cprofiles/cprof_encode_text.qv",
+      "package": "checkers/cprofiles-check"
     }
   ],
   "crate": {
@@ -403,6 +417,32 @@
       "module": "cprofiles/cprof_profile.qv",
       "parameters": [],
       "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "destroy_mapping",
+      "module": "cprofiles/cprof_encode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 7,
+      "function": "encode_bytes",
+      "module": "cprofiles/cprof_encode_text.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "usize",
+        "i32"
+      ],
+      "result": "i32",
       "variadic": false
     },
     {

@@ -757,6 +757,35 @@
       ]
     },
     {
+      "function": "ctr_id_to_lower_base16",
+      "module": "ctraces/ctr_id.qv",
+      "contract_sha256": "9762ae0f4a01c5e01db8d34b56bf586489d51ac1c1c59b3d63e262e1664588c3",
+      "pinned_at": "2026-12-24T18:08:22Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/ctraces/include/ctraces/ctr_id.h",
+              "kind": "declaration",
+              "declaration_sha256": "2272e0d89d8784d13b7ad299b14cefacaa68ac52b1a2eb73821124dc478443f6"
+            },
+            {
+              "path": "lib/ctraces/src/ctr_id.c",
+              "kind": "definition",
+              "declaration_sha256": "2272e0d89d8784d13b7ad299b14cefacaa68ac52b1a2eb73821124dc478443f6",
+              "body_sha256": "5f4b82626575395c98c35c0ed94e42e598368a93d40b002921f247a91c346727"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "ctr_instrumentation_scope_create",
       "module": "ctraces/builders_otel.qv",
       "contract_sha256": "ca0b20dc80f0704bf501caaf9b9848f853dcbb8cfb8595bbcffca621241132e6",
@@ -1874,6 +1903,88 @@
               "kind": "definition",
               "declaration_sha256": "6064a2c1fda7b9d03e129f3f8a2b62e212196bcbbc809497237286796b2ed614",
               "body_sha256": "f181e72409228404487d5090db7d93ed169ba98b918d4732b3b3bb321452a2f8"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "ctr_variant_kvpair_to_otlp_kvpair",
+      "module": "ctraces/ctr_encode_opentelemetry.qv",
+      "contract_sha256": "fe76c6543628fa3a6dd0deee4f6b073f09ef93dc72014a72d61ae11fe8189ccc",
+      "pinned_at": "2026-12-24T18:08:22Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/ctraces/src/ctr_encode_opentelemetry.c",
+              "kind": "declaration",
+              "declaration_sha256": "b3cab63f3539fd8862571a257b79ea2b880b778cc97baf40e315546848aca89f"
+            },
+            {
+              "path": "lib/ctraces/src/ctr_encode_opentelemetry.c",
+              "kind": "definition",
+              "declaration_sha256": "b3cab63f3539fd8862571a257b79ea2b880b778cc97baf40e315546848aca89f",
+              "body_sha256": "7629f5cea614c1c9c08332216beb320b15d1c5790b23bfcc657ec5e9a23be560"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "ctr_variant_to_otlp_any_value",
+      "module": "ctraces/ctr_encode_opentelemetry.qv",
+      "contract_sha256": "26c80556990bbd7ed8875827861efc330c428948e58c42f04652131b24e0b527",
+      "pinned_at": "2026-12-24T18:08:22Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/ctraces/src/ctr_encode_opentelemetry.c",
+              "kind": "declaration",
+              "declaration_sha256": "712b6660951ba5799f8f6c62c0ff0b9a77bce36a7f80bf4c621505fc2fcd8041"
+            },
+            {
+              "path": "lib/ctraces/src/ctr_encode_opentelemetry.c",
+              "kind": "definition",
+              "declaration_sha256": "712b6660951ba5799f8f6c62c0ff0b9a77bce36a7f80bf4c621505fc2fcd8041",
+              "body_sha256": "46d4b155542bd40c31123e2b37873d5749adfbca815d0a52699a8d54450f9093"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "pack_id",
+      "module": "ctraces/ctr_encode_msgpack.qv",
+      "contract_sha256": "6de72820a585b7a8dff5721e3eb2b119b72a5a405242ebf65258dfd2d64e9e20",
+      "pinned_at": "2026-12-24T18:08:22Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/ctraces/src/ctr_encode_msgpack.c",
+              "kind": "definition",
+              "declaration_sha256": "02167ccd5e7e8fe39462ffe9c587d11167a9d93813745494b0abddac970b3a4e",
+              "body_sha256": "ec4be5bc7e55ea86af1962fe243cdf572689a2069ee1bafc03c7755c0fa5340a"
             }
           ]
         }

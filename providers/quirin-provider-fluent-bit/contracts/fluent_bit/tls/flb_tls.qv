@@ -31,3 +31,17 @@ contract {
     ensures normal resource_released(tls, nonnull);
     ensures normal resource_return_none();
 };
+
+// `flb_tls_reload_if_needed` (`src/tls/flb_tls.c:452-496`,
+// `include/fluent-bit/tls/flb_tls.h:181`, pinned commit da48bebbd8):
+// null-safe on `tls`; locks `tls->reload_mutex`, compares file metadata via
+// `tls_should_reload_context`, invokes the sole backend `tls_openssl.context_reload`
+// (`tls_context_reload` at `src/tls/openssl.c:1607-1706`, which swaps `ctx->ctx`
+// and destroys the temporary `new_ctx`), updates snapshot fields, and returns
+// `0`, `1`, or `-1`. Borrows `tls`, no custody transfer.
+extern fn flb_tls_reload_if_needed(tls: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tls);
+    ensures normal resource_return_none();
+};

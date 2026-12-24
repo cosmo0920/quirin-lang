@@ -216,6 +216,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/flb_conditionals.qv"),
     ),
     (
+        "fluent_bit/flb_config.qv",
+        include_str!("../contracts/fluent_bit/flb_config.qv"),
+    ),
+    (
         "fluent_bit/flb_config_map.qv",
         include_str!("../contracts/fluent_bit/flb_config_map.qv"),
     ),
@@ -322,6 +326,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     (
         "fluent_bit/flb_input_profiles.qv",
         include_str!("../contracts/fluent_bit/flb_input_profiles.qv"),
+    ),
+    (
+        "fluent_bit/flb_input_thread.qv",
+        include_str!("../contracts/fluent_bit/flb_input_thread.qv"),
     ),
     (
         "fluent_bit/flb_input_trace.qv",
@@ -432,6 +440,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/flb_parser_decoder.qv"),
     ),
     (
+        "fluent_bit/flb_parser_limits.qv",
+        include_str!("../contracts/fluent_bit/flb_parser_limits.qv"),
+    ),
+    (
         "fluent_bit/flb_pipe.qv",
         include_str!("../contracts/fluent_bit/flb_pipe.qv"),
     ),
@@ -496,6 +508,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/flb_sqldb.qv"),
     ),
     (
+        "fluent_bit/flb_storage.qv",
+        include_str!("../contracts/fluent_bit/flb_storage.qv"),
+    ),
+    (
         "fluent_bit/flb_stream.qv",
         include_str!("../contracts/fluent_bit/flb_stream.qv"),
     ),
@@ -510,6 +526,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     (
         "fluent_bit/flb_task.qv",
         include_str!("../contracts/fluent_bit/flb_task.qv"),
+    ),
+    (
+        "fluent_bit/flb_thread_pool.qv",
+        include_str!("../contracts/fluent_bit/flb_thread_pool.qv"),
     ),
     (
         "fluent_bit/flb_time.qv",
@@ -964,6 +984,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/sds_lifetime.qv"),
     ),
     (
+        "fluent_bit/stream_processor/flb_sp.qv",
+        include_str!("../contracts/fluent_bit/stream_processor/flb_sp.qv"),
+    ),
+    (
         "fluent_bit/stream_processor/flb_sp_func_record.qv",
         include_str!("../contracts/fluent_bit/stream_processor/flb_sp_func_record.qv"),
     ),
@@ -1038,6 +1062,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     (
         "fluent_bit/tls/flb_tls.qv",
         include_str!("../contracts/fluent_bit/tls/flb_tls.qv"),
+    ),
+    (
+        "fluent_bit/tls/openssl.qv",
+        include_str!("../contracts/fluent_bit/tls/openssl.qv"),
     ),
     (
         "fluent_bit/tls/sched_proxy_hs.qv",

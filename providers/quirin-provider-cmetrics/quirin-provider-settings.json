@@ -16,7 +16,15 @@
     },
     {
       "functions": [
-        "cmt_decode_opentelemetry_destroy"
+        "unpack_label"
+      ],
+      "module": "cmetrics/cmt_decode_msgpack.qv",
+      "package": "checkers/cmetrics-check"
+    },
+    {
+      "functions": [
+        "cmt_decode_opentelemetry_destroy",
+        "decode_numerical_data_point_list"
       ],
       "module": "cmetrics/cmt_decode_opentelemetry.qv",
       "package": "checkers/cmetrics-check"
@@ -107,7 +115,8 @@
     {
       "functions": [
         "cmt_histogram_buckets_create_size",
-        "cmt_histogram_set_default"
+        "cmt_histogram_set_default",
+        "histogram_get_metric"
       ],
       "module": "cmetrics/cmt_histogram.qv",
       "package": "checkers/cmetrics-check"
@@ -134,6 +143,14 @@
         "cmt_metric_hist_sum_set"
       ],
       "module": "cmetrics/cmt_metric_histogram.qv",
+      "package": "checkers/cmetrics-check"
+    },
+    {
+      "functions": [
+        "legacy_family",
+        "visit_maps"
+      ],
+      "module": "cmetrics/cmt_otlp_metadata.qv",
       "package": "checkers/cmetrics-check"
     },
     {
@@ -364,6 +381,7 @@
     "modules": [
       "cmetrics/cmetrics.qv",
       "cmetrics/cmt_counter.qv",
+      "cmetrics/cmt_decode_msgpack.qv",
       "cmetrics/cmt_decode_opentelemetry.qv",
       "cmetrics/cmt_decode_prometheus.qv",
       "cmetrics/cmt_decode_prometheus_remote_write.qv",
@@ -380,6 +398,7 @@
       "cmetrics/cmt_label_index.qv",
       "cmetrics/cmt_metric.qv",
       "cmetrics/cmt_metric_histogram.qv",
+      "cmetrics/cmt_otlp_metadata.qv",
       "cmetrics/cmt_summary.qv",
       "cmetrics/cmt_time.qv",
       "cmetrics/cmt_untyped.qv",
@@ -404,6 +423,7 @@
     "resource_view": [
       "cmetrics/cmetrics.qv",
       "cmetrics/cmt_counter.qv",
+      "cmetrics/cmt_decode_msgpack.qv",
       "cmetrics/cmt_decode_opentelemetry.qv",
       "cmetrics/cmt_decode_prometheus.qv",
       "cmetrics/cmt_decode_prometheus_remote_write.qv",
@@ -420,6 +440,7 @@
       "cmetrics/cmt_label_index.qv",
       "cmetrics/cmt_metric.qv",
       "cmetrics/cmt_metric_histogram.qv",
+      "cmetrics/cmt_otlp_metadata.qv",
       "cmetrics/cmt_summary.qv",
       "cmetrics/cmt_time.qv",
       "cmetrics/cmt_untyped.qv",
@@ -1611,6 +1632,19 @@
       "variadic": false
     },
     {
+      "arity": 4,
+      "function": "decode_numerical_data_point_list",
+      "module": "cmetrics/cmt_decode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "usize",
+        "ptr<mut, ptr<mut, u8>>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
       "arity": 3,
       "function": "decode_numerical_message",
       "module": "cmetrics/cmt_decode_statsd.qv",
@@ -1683,6 +1717,18 @@
     },
     {
       "arity": 3,
+      "function": "histogram_get_metric",
+      "module": "cmetrics/cmt_histogram.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32",
+        "ptr<mut, ptr<mut, u8>>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 3,
       "function": "kvlist_fetch_uint64",
       "module": "cmetrics/resource_metrics.qv",
       "parameters": [
@@ -1691,6 +1737,17 @@
         "ptr<mut, u8>"
       ],
       "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "legacy_family",
+      "module": "cmetrics/cmt_otlp_metadata.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
       "variadic": false
     },
     {
@@ -1820,6 +1877,30 @@
         "ptr<mut, u8>",
         "ptr<mut, u8>",
         "ptr<mut, ptr<mut, u8>>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "unpack_label",
+      "module": "cmetrics/cmt_decode_msgpack.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "usize",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "visit_maps",
+      "module": "cmetrics/cmt_otlp_metadata.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr",
+        "ptr<mut, u8>"
       ],
       "result": "i32",
       "variadic": false

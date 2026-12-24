@@ -8,3 +8,20 @@ contract {
     ensures normal resource_borrowed(context);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`src/flb_router_condition.c:52-77`, single static definition across the
+// tree): looks up `key` in `record->cobj_group_attributes->variant` (when
+// `use_group_attributes` is set) or `get_body_variant(record)` via read-only
+// `cfl_kvlist_fetch`, returning a borrowed `struct cfl_variant *` owned by
+// `record` or `NULL`.
+extern fn get_otel_container_variant(record: ptr<mut, u8>,
+                                     key: ptr<const, u8>,
+                                     use_group_attributes: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(record);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(use_group_attributes);
+    ensures normal resource_return_borrowed_from(record, nullable);
+};

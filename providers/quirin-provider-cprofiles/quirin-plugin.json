@@ -154,6 +154,20 @@
         "cprof_profile_create"
       ],
       "package": "checkers/cprofiles-check"
+    },
+    {
+      "module": "cprofiles/cprof_encode_opentelemetry.qv",
+      "functions": [
+        "destroy_mapping"
+      ],
+      "package": "checkers/cprofiles-check"
+    },
+    {
+      "module": "cprofiles/cprof_encode_text.qv",
+      "functions": [
+        "encode_bytes"
+      ],
+      "package": "checkers/cprofiles-check"
     }
   ]
 }

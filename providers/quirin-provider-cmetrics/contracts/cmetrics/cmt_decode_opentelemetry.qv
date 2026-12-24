@@ -89,3 +89,24 @@ contract {
     ensures normal resource_borrowed(context_list);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_decode_opentelemetry.c:849-883`, helper
+// `decode_numerical_data_point` `:745-847`):
+// - `decode_numerical_data_point_list`: initializes a stack-local
+//   `struct cmt_label_index`, iterates `data_point_list[0..data_point_count]`
+//   decoding each point into `map`-owned samples and `cmt`/`map`/`sample`-owned
+//   OTLP metadata, and destroys the stack-local index before returning status
+//   `i32`. Borrows `cmt`, `map`, `data_point_count`, and `data_point_list`.
+extern fn decode_numerical_data_point_list(cmt: ptr<mut, u8>,
+                                           map: ptr<mut, u8>,
+                                           data_point_count: usize,
+                                           data_point_list: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmt);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(data_point_count);
+    ensures normal resource_borrowed(data_point_list);
+    ensures normal resource_return_none();
+};

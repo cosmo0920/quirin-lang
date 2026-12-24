@@ -1,0 +1,60 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Contracts for `src/tls/openssl.c` (included by `src/tls/flb_tls.c:35`) —
+// resource-projection vocabulary version 1 (`resource_view`).
+//
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `tls_context_create` (`src/tls/openssl.c:1302-1308`, static wrapper around
+//   `tls_context_create_with_ca` at `:1121-1300`): allocates `SSL_CTX` and
+//   `struct tls_context` with `flb_calloc`, loads verify locations / cert / key
+//   files (borrowing all caller string arguments; `tls_context_destroy` at
+//   `:240-275` frees only internal allocations), cleans up via
+//   `tls_context_destroy` on every error path, and returns an owned handle or
+//   `NULL`.
+// - `load_system_certificates` (`src/tls/openssl.c:1067-1092`, static): loads
+//   system CA certificates into `ctx->ctx` via `SSL_CTX_load_verify_locations`
+//   (or platform helper) and returns `0` / scalar status; borrows `ctx`.
+
+extern fn tls_context_create(verify: i32,
+                             debug: i32,
+                             mode: i32,
+                             vhost: ptr<const, u8>,
+                             ca_path: ptr<const, u8>,
+                             ca_file: ptr<const, u8>,
+                             crt_file: ptr<const, u8>,
+                             key_file: ptr<const, u8>,
+                             key_passwd: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(verify);
+    ensures normal resource_borrowed(debug);
+    ensures normal resource_borrowed(mode);
+    ensures normal resource_borrowed(vhost);
+    ensures normal resource_borrowed(ca_path);
+    ensures normal resource_borrowed(ca_file);
+    ensures normal resource_borrowed(crt_file);
+    ensures normal resource_borrowed(key_file);
+    ensures normal resource_borrowed(key_passwd);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn load_system_certificates(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};

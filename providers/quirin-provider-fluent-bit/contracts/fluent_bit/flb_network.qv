@@ -281,3 +281,13 @@ contract {
     ensures normal resource_on_return(eq, 0, resource_written(output_data_size));
     ensures normal resource_return_none();
 };
+
+// `flb_net_lib_init` (`src/flb_network.c:122-132`,
+// `include/fluent-bit/flb_network.h:131`, pinned commit da48bebbd8):
+// calls `ares_library_init_mem(ARES_LIB_INIT_ALL, flb_malloc, flb_free,
+// flb_realloc)` and logs on error; no parameters, no custody transfer.
+extern fn flb_net_lib_init() -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};

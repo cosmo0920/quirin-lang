@@ -39,3 +39,27 @@ contract {
     ensures normal resource_borrowed(value);
     ensures normal resource_return_none();
 };
+
+// `encode_bytes` (`lib/cprofiles/src/cprof_encode_text.c:230-294`, prototype
+// `:28-35`): formats `prefix`, `value[0..length)` (raw or uppercase hex), and
+// `suffix` (with optional `context->indentation_buffer`) into
+// `context->output_buffer` via `cfl_sds_printf`, returning status `int`
+// without taking or releasing ownership of any parameter.
+extern fn encode_bytes(context: ptr<mut, u8>,
+                       indent: i32,
+                       prefix: ptr<mut, u8>,
+                       suffix: ptr<mut, u8>,
+                       value: ptr<mut, u8>,
+                       length: usize,
+                       hex_encode: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(indent);
+    ensures normal resource_borrowed(prefix);
+    ensures normal resource_borrowed(suffix);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_borrowed(hex_encode);
+    ensures normal resource_return_none();
+};

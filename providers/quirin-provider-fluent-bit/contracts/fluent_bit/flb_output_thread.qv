@@ -62,3 +62,19 @@ contract {
     ensures normal resource_borrowed(th_ins);
     ensures normal resource_return_owned(nullable);
 };
+
+// `flb_output_thread_pool_create` (`src/flb_output_thread.c:705-886`, pinned
+// commit da48bebbd878116853252914d9766491449e770f, Card I5): allocates a
+// thread pool via `flb_tp_create(config)`, attaches it to `ins->tp`, prepares
+// worker `struct flb_out_thread_instance` contexts (event loops, bucket queues,
+// pipe channels, per-thread upstreams) and registers them with
+// `flb_tp_thread_create` without starting threads. Borrows `config` and `ins`;
+// returns `0` or `-1`.
+extern fn flb_output_thread_pool_create(config: ptr<mut, u8>,
+                                        ins: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_none();
+};

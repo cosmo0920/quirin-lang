@@ -1049,6 +1049,35 @@
       ]
     },
     {
+      "function": "mk_config_listen_parse",
+      "module": "monkey/mk_config.qv",
+      "contract_sha256": "485ad717dcbf209e4c481396817c4e48a4116924d70ed6cf52f74ae30a6b5d1f",
+      "pinned_at": "2026-12-24T18:08:19Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/monkey/include/monkey/mk_config.h",
+              "kind": "declaration",
+              "declaration_sha256": "d0eddb15fce323116b136f80579cda4355c33dbfabb568efec1b0dabadeb06c4"
+            },
+            {
+              "path": "lib/monkey/mk_server/mk_config.c",
+              "kind": "definition",
+              "declaration_sha256": "d0eddb15fce323116b136f80579cda4355c33dbfabb568efec1b0dabadeb06c4",
+              "body_sha256": "cdc308a7cd742b01bfc333722ab88c038d726dae7f30314090ad4b2bdb7a1b9f"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "mk_event_add",
       "module": "monkey/event_loop.qv",
       "contract_sha256": "9abfe3729e91feb08b851445e0e83e14bc3cfa5e2466a2ddfb00a1ea48cac3e2",
@@ -3593,6 +3622,30 @@
               "kind": "definition",
               "declaration_sha256": "e16cf6d99b086f5bc5facc2cf282a185adc8d54ca554f20a58857f09cecc1bd3",
               "body_sha256": "1075349261b7762c2dac1acd76aec7d6106e49cdf26d8637e488131859bd0805"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "thread_get_libco_params",
+      "module": "monkey/mk_http_thread.qv",
+      "contract_sha256": "1e9f62ce6867b329a7a8172f072a78ddeb59ef3dbbe8bbb7818fb195c08738d6",
+      "pinned_at": "2026-12-24T18:08:19Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/monkey/mk_server/mk_http_thread.c",
+              "kind": "definition",
+              "declaration_sha256": "acb2f655f2eab16c48a3909e74d272311736bd8d6500eaf903ba309f5ebb3b80",
+              "body_sha256": "28e964338eac3f6bfc93293e6b2ded301ccca8e48e312969e1f5e0b83ea411f3"
             }
           ]
         }

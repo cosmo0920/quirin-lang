@@ -668,6 +668,59 @@
       ]
     },
     {
+      "function": "destroy_mapping",
+      "module": "cprofiles/cprof_encode_opentelemetry.qv",
+      "contract_sha256": "94c2a997a71261ecfedccc9d8cba9e231999c976cc5aa891d04dd9c1d2550f32",
+      "pinned_at": "2026-12-24T18:08:23Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cprofiles/src/cprof_encode_opentelemetry.c",
+              "kind": "definition",
+              "declaration_sha256": "d57b31c21e4f2ff5c1bdc16355101aaabd2a27457a966cbc282a98c07cad51a0",
+              "body_sha256": "5ae65dc125a5fd3ce421d5090feea4f1e0cd7fec756344237524b27ee523e1e9"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "encode_bytes",
+      "module": "cprofiles/cprof_encode_text.qv",
+      "contract_sha256": "80907753af140cf5c26829ad1c1e7da67f32f2ab9d7ffffdf377fd202c03ded1",
+      "pinned_at": "2026-12-24T18:08:23Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cprofiles/src/cprof_encode_text.c",
+              "kind": "declaration",
+              "declaration_sha256": "02513ccedba733f6a63adea51a6ca80a70505c50b31d6b1c947ee01ef4af94f1"
+            },
+            {
+              "path": "lib/cprofiles/src/cprof_encode_text.c",
+              "kind": "definition",
+              "declaration_sha256": "02513ccedba733f6a63adea51a6ca80a70505c50b31d6b1c947ee01ef4af94f1",
+              "body_sha256": "83c0ab7648e8586f97243e9aaf6345ad54ae879fd8187e3f3737c6b89067498e"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "encode_uint64_t",
       "module": "cprofiles/cprof_encode_text.qv",
       "contract_sha256": "66fb2eab36597161f7a6652e39d02677d053ba415a868e6a2ab29a920206f3e5",

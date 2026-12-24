@@ -44,6 +44,28 @@
       "package": "checkers/ctraces-check"
     },
     {
+      "module": "ctraces/ctr_encode_msgpack.qv",
+      "functions": [
+        "pack_id"
+      ],
+      "package": "checkers/ctraces-check"
+    },
+    {
+      "module": "ctraces/ctr_encode_opentelemetry.qv",
+      "functions": [
+        "ctr_variant_kvpair_to_otlp_kvpair",
+        "ctr_variant_to_otlp_any_value"
+      ],
+      "package": "checkers/ctraces-check"
+    },
+    {
+      "module": "ctraces/ctr_id.qv",
+      "functions": [
+        "ctr_id_to_lower_base16"
+      ],
+      "package": "checkers/ctraces-check"
+    },
+    {
       "module": "ctraces/mpack_string_out.qv",
       "functions": [
         "ctr_mpack_consume_string_or_nil_tag"

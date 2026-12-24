@@ -1,0 +1,25 @@
+// Contracts for src/flb_thread_pool.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card I5):
+// - `flb_tp_create` (`src/flb_thread_pool.c:33-46`): allocates a new
+//   `struct flb_tp` via `flb_calloc`, records non-owning `tp->config = config`,
+//   initializes `tp->list_threads`, and returns the owned pointer (or `NULL` on
+//   OOM; freed by `flb_tp_destroy`). Borrows `config`.
+// - `flb_tp_thread_get_rr` (`src/flb_thread_pool.c:101-117`): advances
+//   `tp->thread_cur` round-robin over `tp->list_threads` and returns the
+//   borrowed `struct flb_tp_thread *` entry owned by `tp`. Borrows `tp`.
+extern fn flb_tp_create(config: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_tp_thread_get_rr(tp: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tp);
+    ensures normal resource_return_borrowed_from(tp, nullable);
+};

@@ -114,3 +114,44 @@ contract {
     ensures normal resource_borrowed(config);
     ensures normal resource_return_borrowed_from(ins, nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `flb_input_rate_gate_report` (`src/flb_input.c:2811-2832`, static):
+//   updates cmetrics gauges interior to `ins` using borrowed `flb_input_name(ins)`
+//   and scalar `ts`; borrows all arguments, no custody transfer.
+// - `flb_input_rate_gate_timer_cancel` (`src/flb_input.c:2834-2845`, static):
+//   null-safe on `ins` and `ins->rate_gate_timer`; clears `ins->rate_gate_timer`
+//   and destroys that interior timer via `flb_sched_timer_cb_destroy`; borrows
+//   `ins`, no custody transfer on `ins`.
+// - `flb_input_get_instance` (`src/flb_input.c:735-754`,
+//   `include/fluent-bit/flb_input.h:868`): walks `config->inputs` and returns
+//   the matching `config`-owned `struct flb_input_instance *` or `NULL`.
+// - Fail-closed omissions: `flb_input_rate_gate_resume` (`:2928-2940`) and
+//   `flb_input_rate_gate_maybe_resume` (`:2980-3010`) invoke `flb_input_resume`
+//   -> `flb_input_plugin_resume` (`:3263-3281`, indirect `cb_resume` /
+//   `cb_resume_checked` plugin callbacks), and `flb_input_rate_gate_maybe_resume`
+//   also schedules an async timer callback retaining `ins`.
+extern fn flb_input_rate_gate_report(ins: ptr<mut, u8>,
+                                     ts: u64) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(ts);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_rate_gate_timer_cancel(ins: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_get_instance(config: ptr<mut, u8>,
+                                 ins_id: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(ins_id);
+    ensures normal resource_return_borrowed_from(config, nullable);
+};

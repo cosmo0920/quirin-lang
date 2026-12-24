@@ -1,0 +1,23 @@
+// Contracts for lib/cmetrics/src/cmt_decode_msgpack.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_decode_msgpack.c:328-378`):
+// - `unpack_label`: NULL-guards `reader` and `target_label_list`; allocates a
+//   `struct cmt_map_label` via `calloc`, reads either a nil tag or a string
+//   tag via `cmt_mpack_consume_string_tag` into `new_label->name`, frees
+//   `new_label` on every error path (`:349`, `:357`, `:370`), and links
+//   `&new_label->_head` into `target_label_list` on success (`:375`). Borrows
+//   `reader`, `index`, and `target_label_list`; returns status `i32`.
+
+extern fn unpack_label(reader: ptr<mut, u8>,
+                       index: usize,
+                       target_label_list: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(index);
+    ensures normal resource_borrowed(target_label_list);
+    ensures normal resource_return_none();
+};

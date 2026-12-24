@@ -12,3 +12,14 @@ contract {
     ensures normal resource_borrowed(router);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card I5):
+// - `flb_routes_empty_mask_destroy` (`src/flb_routes_mask.c:205-216`): returns
+//   early if `router == NULL`; otherwise frees interior `router->route_empty_mask`
+//   when non-NULL and clears it to `NULL`. Does not free `router`; borrows `router`.
+extern fn flb_routes_empty_mask_destroy(router: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(router);
+    ensures normal resource_return_none();
+};

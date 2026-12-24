@@ -156,3 +156,31 @@ contract {
     ensures normal resource_borrowed(stream);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `flb_upstream_set_total_connections_label` (`src/flb_upstream.c:1296-1301`,
+//   `include/fluent-bit/flb_upstream.h:131`): assigns
+//   `stream->cmt_total_connections_label = label_value;`. Neither argument is
+//   freed and no ownership moves; `stream` retains an unowned pointer to
+//   `label_value` (`resource_retained_by`).
+// - `flb_upstream_thread_safe` (`src/flb_upstream.c:165-175`,
+//   `include/fluent-bit/flb_upstream.h:127`): calls
+//   `flb_stream_enable_thread_safety(&u->base)` (`flb_stream.h:148-161`),
+//   which sets `thread_safety_flag`, initializes `list_mutex`, and unlinks
+//   `&u->base._head` if linked. Borrows `u`; caller retains custody of `u`.
+extern fn flb_upstream_set_total_connections_label(stream: ptr<mut, u8>,
+                                                   label_value: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_borrowed(label_value);
+    ensures normal resource_retained_by(label_value, stream);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_upstream_thread_safe(u: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(u);
+    ensures normal resource_return_none();
+};
