@@ -59,6 +59,10 @@ pub(crate) fn collect(
                 let ast = selected_ast(source, &unit, &names.iter().cloned().collect())?;
                 let index = index_unit(&ast);
                 let intra_tu_writes = infer_intra_tu_write_summaries(&index.functions, contracts);
+                let depends_on = qcore_contract::depends_on_contract::load_depends_on_contracts(
+                    contracts.source_assumptions(),
+                )?;
+                let discharged_depends = verify_tu_depends_on(&index.functions, &depends_on);
                 let mut target = None;
                 let mut by_function = BTreeMap::new();
                 let lines = std::iter::once(0)
@@ -98,26 +102,79 @@ pub(crate) fn collect(
                         continue;
                     };
                     review.witnesses = protected_witnesses(body);
-                    for parm in decl
+                    let param_ids: Vec<String> = decl
                         .into_iter()
                         .flat_map(|decl| kids(decl))
                         .filter(|n| kind(n) == "ParmVarDecl")
-                    {
-                        if let Some(id) = parm["id"].as_str() {
+                        .filter_map(|parm| {
+                            let id = parm["id"].as_str()?;
                             let ty = qual(parm);
                             let written_ty = parm["type"]["qualType"].as_str().unwrap_or(&ty);
                             if is_unsigned_int_type(&ty) || is_unsigned_int_type(written_ty) {
                                 review.unsigned_locals.insert(id.to_owned());
                             }
-                        }
-                    }
+                            Some(id.to_owned())
+                        })
+                        .collect();
                     review.guard_decls = guard_decls(
                         decl.into_iter()
                             .flat_map(|decl| kids(decl))
                             .filter(|n| kind(n) == "ParmVarDecl"),
                         body,
                     );
-                    review.walk(body, &mut State::default());
+                    let mut entry_state = State::default();
+                    if let Some(effects) = discharged_depends.get(name) {
+                        for effect in effects {
+                            match effect {
+                                qcore_contract::depends_on_contract::DependsOnEffect::NonNegative {
+                                    param_index,
+                                    ..
+                                } => {
+                                    if let Some(pid) = param_ids.get(*param_index) {
+                                        entry_state
+                                            .refinements
+                                            .insert(pid.clone(), IndexRefinement::non_negative());
+                                    }
+                                }
+                                qcore_contract::depends_on_contract::DependsOnEffect::Range {
+                                    param_index,
+                                    lo,
+                                    hi,
+                                    ..
+                                } => {
+                                    if let Some(pid) = param_ids.get(*param_index) {
+                                        entry_state.refinements.insert(
+                                            pid.clone(),
+                                            IndexRefinement::range(i128::from(*lo), i128::from(*hi)),
+                                        );
+                                    }
+                                }
+                                qcore_contract::depends_on_contract::DependsOnEffect::InBounds {
+                                    ptr_index,
+                                    base_index,
+                                    ..
+                                } => {
+                                    if let (Some(ptr_id), Some(base_id)) =
+                                        (param_ids.get(*ptr_index), param_ids.get(*base_index))
+                                    {
+                                        entry_state
+                                            .in_bounds_ptrs
+                                            .insert((ptr_id.clone(), base_id.clone()));
+                                    }
+                                }
+                                qcore_contract::depends_on_contract::DependsOnEffect::Initialized {
+                                    ..
+                                }
+                                | qcore_contract::depends_on_contract::DependsOnEffect::Custody {
+                                    ..
+                                }
+                                | qcore_contract::depends_on_contract::DependsOnEffect::Extent {
+                                    ..
+                                } => {}
+                            }
+                        }
+                    }
+                    review.walk(body, &mut entry_state);
                     if !review.writes.is_empty() {
                         if target.is_none() {
                             target = Some(target_facts(&unit)?);
@@ -471,6 +528,9 @@ struct State {
     /// Local `char[N]` arrays guaranteed NUL-terminated within at most `max_len`
     /// bytes (C11 §7.21.6.5 `snprintf`/`vsnprintf` postcondition).
     nul_terminated_max: BTreeMap<String, u64>,
+    /// Pointer pairs `(ptr_id, base_id)` proven in-bounds (`base <= ptr <= base + ext`)
+    /// via discharged `quant #depends_on ... ensures in_bounds(#ptr, #base)`.
+    in_bounds_ptrs: BTreeSet<(String, String)>,
     returned: bool,
 }
 
@@ -530,18 +590,17 @@ impl State {
                         }
                     }
                     (Some(left), None) => {
-                        let kept: Vec<(String, ReturnRelation)> = left
-                            .written
-                            .iter()
-                            .filter(|(v, rel)| {
-                                !other.missing.contains_key(v)
-                                    || other
-                                        .refinements
-                                        .get(&id)
-                                        .is_some_and(|r| relation_impossible_in_refinement(*rel, r))
-                            })
-                            .cloned()
-                            .collect();
+                        let kept: Vec<(String, ReturnRelation)> =
+                            left.written
+                                .iter()
+                                .filter(|(v, rel)| {
+                                    !other.missing.contains_key(v)
+                                        || other.refinements.get(&id).is_some_and(|r| {
+                                            relation_impossible_in_refinement(*rel, r)
+                                        })
+                                })
+                                .cloned()
+                                .collect();
                         if !kept.is_empty() {
                             next_statuses.insert(
                                 id,
@@ -684,6 +743,8 @@ impl State {
                 }
             }
             self.nul_terminated_max = merged_nul;
+            self.in_bounds_ptrs
+                .retain(|pair| other.in_bounds_ptrs.contains(pair));
         }
     }
 
@@ -2099,6 +2160,14 @@ impl Review<'_> {
                     if let Some(k) = self.eval_refinement_bound(right) {
                         return Some(self.index_refinement(left, state)?.add_const(-k));
                     }
+                    if let (Some((ptr_id, _, _)), Some((base_id, _, _))) =
+                        (decl_ref(operand(left)), decl_ref(operand(right)))
+                        && state
+                            .in_bounds_ptrs
+                            .contains(&(ptr_id.to_owned(), base_id.to_owned()))
+                    {
+                        return Some(IndexRefinement::non_negative());
+                    }
                 }
                 Some("&") => {
                     if let Some(mask) = self.eval_refinement_bound(right)
@@ -2983,6 +3052,146 @@ void partial_read_stays_unknown(int fd) {
         assert!(
             obs.contains_key("partial_read_stays_unknown"),
             "partial read (> 0) must stay Unknown"
+        );
+    }
+
+    #[test]
+    fn quant_depends_on_discharges_verified_static_callers_and_refuses_violations() {
+        use qcore_contract::contract_loader::load_resource_contract_sources;
+
+        let qv = r#"
+module contract;
+
+extern fn parse_subseconds_ok(p: ptr<const, u8>, len: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    quant #depends_on flb_strptime(_, _, _) -> #p when ret != null ensures nonneg(#len);
+    ensures normal resource_borrowed(p);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+extern fn parse_subseconds_unguarded(p: ptr<const, u8>, len: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    quant #depends_on flb_strptime(_, _, _) -> #p when ret != null ensures nonneg(#len);
+    ensures normal resource_borrowed(p);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+extern fn copy_prefix_in_bounds(base: ptr<const, u8>, zone: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    quant #depends_on strchr(#base, _) -> #zone when ret != null ensures in_bounds(#zone, #base);
+    ensures normal resource_borrowed(base);
+    ensures normal resource_borrowed(zone);
+    ensures normal resource_return_none();
+};
+
+extern fn exported_consumer_refused(p: ptr<const, u8>, len: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    quant #depends_on flb_strptime(_, _, _) -> #p when ret != null ensures nonneg(#len);
+    ensures normal resource_borrowed(p);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+"#;
+        let contracts = load_resource_contract_sources(&BTreeMap::from([(
+            "depends.qv".to_owned(),
+            qv.to_owned(),
+        )]))
+        .expect("load depends_on contract");
+
+        let source = r#"
+const char *flb_strptime(const char *s, const char *fmt, void *tm);
+const char *strchr(const char *s, int c);
+
+static int parse_subseconds_ok(const char *p, int len) {
+    char buf[16];
+    if (len > 9) {
+        len = 9;
+    }
+    buf[len + 2] = '\0';
+    return len;
+}
+
+static int parse_subseconds_unguarded(const char *p, int len) {
+    char buf[16];
+    if (len > 9) {
+        len = 9;
+    }
+    buf[len + 2] = '\0';
+    return len;
+}
+
+static int copy_prefix_in_bounds(const char *base, const char *zone) {
+    char addr_buf[46];
+    int len = (int)(zone - base);
+    if (len < 46) {
+        addr_buf[len] = '\0';
+    }
+    return len;
+}
+
+int exported_consumer_refused(const char *p, int len) {
+    char buf[16];
+    if (len > 9) {
+        len = 9;
+    }
+    buf[len + 2] = '\0';
+    return len;
+}
+
+int caller_ok(const char *s, int s_len, void *tm) {
+    const char *p = flb_strptime(s, "%Y", tm);
+    if (p != 0) {
+        return parse_subseconds_ok(p, s_len);
+    }
+    return -1;
+}
+
+int caller_missing_guard(const char *s, int s_len, void *tm) {
+    const char *p = flb_strptime(s, "%Y", tm);
+    /* Missing `if (p != 0)` guard! */
+    return parse_subseconds_unguarded(p, s_len);
+}
+
+int caller_in_bounds(const char *host) {
+    const char *zone = strchr(host, '%');
+    if (zone != 0) {
+        return copy_prefix_in_bounds(host, zone);
+    }
+    return 0;
+}
+
+int caller_exported(const char *s, int s_len, void *tm) {
+    const char *p = flb_strptime(s, "%Y", tm);
+    if (p != 0) {
+        return exported_consumer_refused(p, s_len);
+    }
+    return -1;
+}
+"#;
+        let obs = observe(source, &contracts);
+        assert!(
+            !obs.contains_key("parse_subseconds_ok"),
+            "verified static caller should discharge nonneg(#len): {:?}",
+            obs.get("parse_subseconds_ok")
+        );
+        assert!(
+            !obs.contains_key("copy_prefix_in_bounds"),
+            "verified static caller should discharge in_bounds(#zone, #base): {:?}",
+            obs.get("copy_prefix_in_bounds")
+        );
+        assert!(
+            obs.contains_key("parse_subseconds_unguarded"),
+            "missing `when ret != null` guard must keep consumer Unknown"
+        );
+        assert!(
+            obs.contains_key("exported_consumer_refused"),
+            "non-static exported consumer must never discharge from in-TU callers alone"
         );
     }
 }
@@ -3899,4 +4108,381 @@ fn fixed_scalar_type_size(ty: &str) -> Option<u64> {
         "uint64_t" | "int64_t" => Some(8),
         _ => None,
     }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct ProducerCallRecord {
+    producer: String,
+    arg_var_ids: Vec<Option<String>>,
+    nonnull: bool,
+    is_null: bool,
+    relations: BTreeSet<ReturnRelation>,
+}
+
+impl ProducerCallRecord {
+    fn satisfies(
+        &self,
+        cond: Option<&qcore_contract::depends_on_contract::DependsOnCondition>,
+    ) -> bool {
+        use qcore_contract::depends_on_contract::DependsOnCondition;
+        match cond {
+            None => true,
+            Some(DependsOnCondition::RetNonNull) => self.nonnull,
+            Some(DependsOnCondition::RetNull) => self.is_null,
+            Some(DependsOnCondition::RetRelation(req)) => {
+                self.relations.iter().any(|r| r.implies(*req))
+            }
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+struct DepPathState {
+    producer_calls: BTreeMap<String, ProducerCallRecord>,
+    returned: bool,
+}
+
+impl DepPathState {
+    fn join(&mut self, other: Self) {
+        match (self.returned, other.returned) {
+            (true, true) => {}
+            (true, false) => *self = other,
+            (false, true) => {}
+            (false, false) => {
+                self.producer_calls.retain(|id, left| {
+                    let Some(right) = other.producer_calls.get(id) else {
+                        return false;
+                    };
+                    if left.producer != right.producer || left.arg_var_ids != right.arg_var_ids {
+                        return false;
+                    }
+                    left.nonnull &= right.nonnull;
+                    left.is_null &= right.is_null;
+                    left.relations.retain(|r| right.relations.contains(r));
+                    true
+                });
+            }
+        }
+    }
+}
+
+fn dep_arg_var_id(arg: &Value) -> Option<String> {
+    if let Some(id) = exact_address_actual(arg) {
+        return Some(id.to_owned());
+    }
+    decl_ref(operand(arg)).map(|(id, _, _)| id.to_owned())
+}
+
+fn dep_record_call(var_id: &str, rhs: &Value, state: &mut DepPathState) {
+    let call = operand(rhs);
+    if kind(call) == "CallExpr"
+        && let Some(producer) = callee_name(call)
+    {
+        let args = &crate::typed_c_ast::children(call)[1..];
+        let arg_var_ids = args.iter().map(dep_arg_var_id).collect();
+        state.producer_calls.insert(
+            var_id.to_owned(),
+            ProducerCallRecord {
+                producer,
+                arg_var_ids,
+                nonnull: false,
+                is_null: false,
+                relations: BTreeSet::new(),
+            },
+        );
+    } else {
+        state.producer_calls.remove(var_id);
+    }
+}
+
+fn dep_apply_edge(cond: &Value, truth: bool, state: &mut DepPathState) {
+    let value = status_operand(cond);
+    match kind(value) {
+        "UnaryOperator" if value["opcode"] == "!" => {
+            if let Some(inner) = kids(value).next() {
+                dep_apply_edge(inner, !truth, state);
+            }
+        }
+        "BinaryOperator" if value["opcode"] == "&&" && truth => {
+            for child in kids(value) {
+                dep_apply_edge(child, true, state);
+            }
+        }
+        "BinaryOperator" if value["opcode"] == "||" && !truth => {
+            for child in kids(value) {
+                dep_apply_edge(child, false, state);
+            }
+        }
+        "BinaryOperator" => {
+            let children = crate::typed_c_ast::children(value);
+            if let [left, right] = children
+                && let Some(op_str) = value["opcode"].as_str()
+            {
+                if matches!(op_str, "==" | "!=") {
+                    let is_eq = op_str == "==";
+                    let eff_null = if truth { is_eq } else { !is_eq };
+                    if is_null_expr(right)
+                        && let Some((id, _, _)) = decl_ref(status_operand(left))
+                        && let Some(rec) = state.producer_calls.get_mut(id)
+                    {
+                        if eff_null {
+                            rec.is_null = true;
+                        } else {
+                            rec.nonnull = true;
+                        }
+                    } else if is_null_expr(left)
+                        && let Some((id, _, _)) = decl_ref(status_operand(right))
+                        && let Some(rec) = state.producer_calls.get_mut(id)
+                    {
+                        if eff_null {
+                            rec.is_null = true;
+                        } else {
+                            rec.nonnull = true;
+                        }
+                    }
+                }
+                if let Some(op) = RelationOp::from_c(op_str) {
+                    if let Some(c) = signed_int_literal(right)
+                        && let Some((id, _, _)) = decl_ref(status_operand(left))
+                        && let Some(rec) = state.producer_calls.get_mut(id)
+                    {
+                        let rel = ReturnRelation::new(op, c);
+                        rec.relations
+                            .insert(if truth { rel } else { rel.negated() });
+                    } else if let Some(c) = signed_int_literal(left)
+                        && let Some((id, _, _)) = decl_ref(status_operand(right))
+                        && let Some(rec) = state.producer_calls.get_mut(id)
+                    {
+                        let rel = ReturnRelation::new(flip_relation(op), c);
+                        rec.relations
+                            .insert(if truth { rel } else { rel.negated() });
+                    }
+                }
+            }
+        }
+        _ => {
+            if let Some((id, _, _)) = decl_ref(value)
+                && let Some(rec) = state.producer_calls.get_mut(id)
+            {
+                if truth {
+                    rec.nonnull = true;
+                } else {
+                    rec.is_null = true;
+                }
+            }
+        }
+    }
+}
+
+fn dep_call_satisfies(
+    consumer_args: &[Value],
+    clause: &qcore_contract::depends_on_contract::DependsOnClause,
+    state: &DepPathState,
+) -> bool {
+    use qcore_contract::depends_on_contract::DependsOnArg;
+    let matches_args = |rec: &ProducerCallRecord| -> bool {
+        if rec.producer != clause.producer || !rec.satisfies(clause.condition.as_ref()) {
+            return false;
+        }
+        for (prod_idx, binding) in clause.args.iter().enumerate() {
+            if let DependsOnArg::Formal { param_index, .. } = binding {
+                let Some(consumer_arg) = consumer_args.get(*param_index) else {
+                    return false;
+                };
+                let Some(consumer_var) = dep_arg_var_id(consumer_arg) else {
+                    return false;
+                };
+                if rec.arg_var_ids.get(prod_idx).and_then(|v| v.as_deref())
+                    != Some(consumer_var.as_str())
+                {
+                    return false;
+                }
+            }
+        }
+        true
+    };
+    if let Some((_, ret_idx)) = &clause.return_binding {
+        let Some(ret_arg) = consumer_args.get(*ret_idx) else {
+            return false;
+        };
+        let Some(ret_var) = dep_arg_var_id(ret_arg) else {
+            return false;
+        };
+        state.producer_calls.get(&ret_var).is_some_and(matches_args)
+    } else {
+        state.producer_calls.values().any(matches_args)
+    }
+}
+
+fn walk_depends_on_call_sites(
+    node: &Value,
+    consumer: &str,
+    clause: &qcore_contract::depends_on_contract::DependsOnClause,
+    state: &mut DepPathState,
+    site_count: &mut usize,
+    all_satisfied: &mut bool,
+) {
+    if state.returned {
+        return;
+    }
+    let node_kind = kind(node);
+    let children = crate::typed_c_ast::children(node);
+    match (node_kind, children) {
+        ("VarDecl", [init]) => {
+            walk_depends_on_call_sites(init, consumer, clause, state, site_count, all_satisfied);
+            if let Some(id) = node["id"].as_str() {
+                dep_record_call(id, init, state);
+            }
+        }
+        ("BinaryOperator", [left, right]) if node["opcode"] == "=" => {
+            walk_depends_on_call_sites(right, consumer, clause, state, site_count, all_satisfied);
+            if let Some((id, _, _)) = decl_ref(operand(left)) {
+                dep_record_call(id, right, state);
+            }
+        }
+        ("CallExpr", [_, args @ ..]) => {
+            for arg in args {
+                walk_depends_on_call_sites(arg, consumer, clause, state, site_count, all_satisfied);
+            }
+            if callee_name(node).as_deref() == Some(consumer) {
+                *site_count += 1;
+                if !dep_call_satisfies(args, clause, state) {
+                    *all_satisfied = false;
+                }
+            }
+        }
+        ("ReturnStmt", _) => {
+            for child in children {
+                walk_depends_on_call_sites(
+                    child,
+                    consumer,
+                    clause,
+                    state,
+                    site_count,
+                    all_satisfied,
+                );
+            }
+            state.returned = true;
+        }
+        ("IfStmt", [cond, then_branch]) => {
+            walk_depends_on_call_sites(cond, consumer, clause, state, site_count, all_satisfied);
+            let mut then_state = state.clone();
+            dep_apply_edge(cond, true, &mut then_state);
+            walk_depends_on_call_sites(
+                then_branch,
+                consumer,
+                clause,
+                &mut then_state,
+                site_count,
+                all_satisfied,
+            );
+            let mut else_state = state.clone();
+            dep_apply_edge(cond, false, &mut else_state);
+            then_state.join(else_state);
+            *state = then_state;
+        }
+        ("IfStmt", [cond, then_branch, else_branch]) => {
+            walk_depends_on_call_sites(cond, consumer, clause, state, site_count, all_satisfied);
+            let mut then_state = state.clone();
+            dep_apply_edge(cond, true, &mut then_state);
+            walk_depends_on_call_sites(
+                then_branch,
+                consumer,
+                clause,
+                &mut then_state,
+                site_count,
+                all_satisfied,
+            );
+            let mut else_state = state.clone();
+            dep_apply_edge(cond, false, &mut else_state);
+            walk_depends_on_call_sites(
+                else_branch,
+                consumer,
+                clause,
+                &mut else_state,
+                site_count,
+                all_satisfied,
+            );
+            then_state.join(else_state);
+            *state = then_state;
+        }
+        ("WhileStmt" | "ForStmt" | "DoStmt", _) => {
+            let mut assigned = BTreeSet::new();
+            for child in children {
+                assigned_ids(child, &mut assigned);
+            }
+            state.producer_calls.retain(|id, _| !assigned.contains(id));
+            let mut inner = state.clone();
+            for child in children {
+                walk_depends_on_call_sites(
+                    child,
+                    consumer,
+                    clause,
+                    &mut inner,
+                    site_count,
+                    all_satisfied,
+                );
+            }
+        }
+        _ => {
+            for child in children {
+                walk_depends_on_call_sites(
+                    child,
+                    consumer,
+                    clause,
+                    state,
+                    site_count,
+                    all_satisfied,
+                );
+            }
+        }
+    }
+}
+
+/// Fail-closed in-TU verifier for `quant #depends_on` contracts:
+/// discharges a clause's `DependsOnEffect` onto a consumer function's entry
+/// state ONLY when the consumer is `static` (closed caller set in this TU),
+/// has at least one call site, and EVERY call site satisfies the producer
+/// call, argument/return bindings, and `when` guard condition.
+fn verify_tu_depends_on(
+    functions: &BTreeMap<String, &Value>,
+    table: &qcore_contract::depends_on_contract::DependsOnContractTable,
+) -> BTreeMap<String, Vec<qcore_contract::depends_on_contract::DependsOnEffect>> {
+    let mut discharged: BTreeMap<
+        String,
+        Vec<qcore_contract::depends_on_contract::DependsOnEffect>,
+    > = BTreeMap::new();
+    for (consumer, contract) in &table.functions {
+        let Some(decl) = functions.get(consumer) else {
+            continue;
+        };
+        if decl["storageClass"].as_str() != Some("static") {
+            continue;
+        }
+        for clause in &contract.clauses {
+            let mut site_count = 0usize;
+            let mut all_satisfied = true;
+            for caller_decl in functions.values() {
+                let Some(body) = kids(caller_decl).find(|n| kind(n) == "CompoundStmt") else {
+                    continue;
+                };
+                let mut state = DepPathState::default();
+                walk_depends_on_call_sites(
+                    body,
+                    consumer,
+                    clause,
+                    &mut state,
+                    &mut site_count,
+                    &mut all_satisfied,
+                );
+            }
+            if site_count > 0 && all_satisfied {
+                discharged
+                    .entry(consumer.clone())
+                    .or_default()
+                    .push(clause.effect.clone());
+            }
+        }
+    }
+    discharged
 }

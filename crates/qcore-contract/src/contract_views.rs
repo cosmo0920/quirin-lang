@@ -136,7 +136,8 @@ impl ViewDeclaration {
                     SourceContractClauseKind::QuantWellformed => "quant wellformed".into(),
                     SourceContractClauseKind::QuantOuter => "quant".into(),
                     SourceContractClauseKind::QuantParallel
-                    | SourceContractClauseKind::QuantBounds => "quant".into(),
+                    | SourceContractClauseKind::QuantBounds
+                    | SourceContractClauseKind::QuantDependsOn => "quant".into(),
                     SourceContractClauseKind::QuantConditionBinding => "quant".into(),
                     SourceContractClauseKind::QuantConditionBlock { negated, .. } => {
                         if *negated {

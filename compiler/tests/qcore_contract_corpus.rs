@@ -431,6 +431,7 @@ fn contract_surface_is_pinned_as_structured_clauses() {
                         | SourceContractClauseKind::QuantOuter
                         | SourceContractClauseKind::QuantParallel
                         | SourceContractClauseKind::QuantBounds
+                        | SourceContractClauseKind::QuantDependsOn
                         | SourceContractClauseKind::QuantConditionBinding
                         | SourceContractClauseKind::QuantConditionBlock { .. }
                         | SourceContractClauseKind::QuantRegistered

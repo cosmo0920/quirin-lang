@@ -788,7 +788,8 @@ fn clauses_of(declaration: &SourceDeclaration) -> Vec<Clause> {
                         // `#outer`, so `quant` re-renders it as written.
                         SourceContractClauseKind::QuantOuter => "quant".to_owned(),
                         SourceContractClauseKind::QuantParallel
-                        | SourceContractClauseKind::QuantBounds => "quant".to_owned(),
+                        | SourceContractClauseKind::QuantBounds
+                        | SourceContractClauseKind::QuantDependsOn => "quant".to_owned(),
                         SourceContractClauseKind::QuantConditionBinding => "quant".into(),
                         SourceContractClauseKind::QuantConditionBlock { negated, .. } => {
                             if *negated {

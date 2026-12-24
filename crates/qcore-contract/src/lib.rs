@@ -45,6 +45,7 @@ pub mod contract_revision;
 pub mod contract_supersession;
 pub mod contract_trait;
 pub mod contract_views;
+pub mod depends_on_contract;
 pub mod deref_parts;
 pub mod descriptor_contract_binding;
 pub mod descriptor_observation;
