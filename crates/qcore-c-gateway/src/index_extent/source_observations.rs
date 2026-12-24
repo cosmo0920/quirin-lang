@@ -369,6 +369,7 @@ fn drop_loop_written_statuses(
         crate::status_witness::survives_loop_entry(assigned.contains(&key.base_id))
     });
     state.known_bool.retain(|id, _| !assigned.contains(id));
+    state.nul_terminated_max.clear();
     for id in &assigned {
         let member_prefix = format!("member:{id}.");
         state
@@ -467,6 +468,9 @@ struct State {
     /// Decidable linear-difference index refinements per automatic scalar local
     /// (`qcore_core::array_refinement::IndexRefinement`).
     refinements: BTreeMap<String, IndexRefinement>,
+    /// Local `char[N]` arrays guaranteed NUL-terminated within at most `max_len`
+    /// bytes (C11 §7.21.6.5 `snprintf`/`vsnprintf` postcondition).
+    nul_terminated_max: BTreeMap<String, u64>,
     returned: bool,
 }
 
@@ -673,6 +677,13 @@ impl State {
                 }
             }
             self.refinements = merged_refs;
+            let mut merged_nul = BTreeMap::new();
+            for (id, &max_a) in &self.nul_terminated_max {
+                if let Some(&max_b) = other.nul_terminated_max.get(id) {
+                    merged_nul.insert(id.clone(), max_a.max(max_b));
+                }
+            }
+            self.nul_terminated_max = merged_nul;
         }
     }
 
@@ -1076,6 +1087,7 @@ impl Review<'_> {
                     }
                 } else if let Some(base_id) = lvalue_base_id(left) {
                     state.invalidate_guard_base(base_id);
+                    state.nul_terminated_max.remove(base_id);
                     let member_prefix = format!("member:{base_id}.");
                     state
                         .refinements
@@ -1321,11 +1333,40 @@ impl Review<'_> {
                         );
                     }
                 }
+                let widened_entry = state.clone();
                 let saved = self.enter_loop();
                 self.walk(body, state);
                 // Card SOURCE-REVIEW-FOR-INCREMENT-ORDER (rule 11rc): a
                 // `continue` reaches the condition, and so the exit.
                 let break_exit = self.leave_loop(LoopKind::Do, saved, state);
+                // 1-step Kleene narrowing (Tarski fixed-point): `widened_entry`
+                // over-approximates every reachable header state, so `state` at
+                // the back-edge over-approximates every state returning to the
+                // header. Joining `pre_refs` with `state.refinements` yields a
+                // sound inductive loop invariant for proving in-body array writes.
+                if !state.returned {
+                    let mut tightened = widened_entry.clone();
+                    let mut improved = false;
+                    for (id, pre) in &pre_refs {
+                        if let Some(back) = state.refinements.get(id) {
+                            let inv = pre.join(back);
+                            if inv.hi.is_some()
+                                && widened_entry
+                                    .refinements
+                                    .get(id)
+                                    .is_none_or(|cur| cur.hi.is_none())
+                            {
+                                tightened.refinements.insert(id.clone(), inv);
+                                improved = true;
+                            }
+                        }
+                    }
+                    if improved {
+                        let saved2 = self.enter_loop();
+                        self.walk(body, &mut tightened);
+                        let _ = self.leave_loop(LoopKind::Do, saved2, &mut tightened);
+                    }
+                }
                 if !state.returned {
                     self.walk(condition, state);
                     self.on_edge(condition, false, state);
@@ -1339,7 +1380,9 @@ impl Review<'_> {
             // increment, so the walk reads them in that order. Clang keeps
             // every part, an absent one as an empty child.
             ("ForStmt", [init, condition_variable, condition, increment, body]) => {
-                self.walk(init, state);
+                let mut after_init_pre_drop = state.clone();
+                self.walk(init, &mut after_init_pre_drop);
+                *state = after_init_pre_drop.clone();
                 // Rule 11rb: after the initializer, before the condition.
                 drop_loop_written_statuses(&children[1..], &self.unsigned_locals, state);
                 // The initializer of a `for` loop always executes before the
@@ -1376,6 +1419,7 @@ impl Review<'_> {
                     }
                 }
                 self.on_edge(condition, true, state);
+                let after_cond_true_refs = state.refinements.clone();
                 self.walk(body, state);
                 // A fall-through or a `continue` reaches the increment; a
                 // `break` skips it.
@@ -1388,6 +1432,32 @@ impl Review<'_> {
                 state.join(after_init);
                 if let Some(exit) = break_exit {
                     state.join(exit);
+                }
+                // Post-loop upper bound for `for (i = init; i < bound && ...; i++)`:
+                // if `i` starts at `[init_lo, init_hi]` (`init_lo >= 0`), is only
+                // incremented by 1 in `increment` (never assigned in `body`), and
+                // every iteration enters with `i <= cond_hi` (from `condition`),
+                // then on exit `i <= max(init_hi, cond_hi + 1)`.
+                let inc_node = strip(increment);
+                if kind(inc_node) == "UnaryOperator"
+                    && inc_node["opcode"] == "++"
+                    && let [inc_arg] = crate::typed_c_ast::children(inc_node)
+                    && let Some((idx_id, _, _)) = decl_ref(operand(inc_arg))
+                {
+                    let mut body_assigned = BTreeSet::new();
+                    assigned_ids(body, &mut body_assigned);
+                    if !body_assigned.contains(idx_id)
+                        && let Some(init_r) = after_init_pre_drop.refinements.get(idx_id)
+                        && let (Some(init_lo), Some(init_hi)) = (init_r.lo, init_r.hi)
+                        && init_lo >= 0
+                        && let Some(cond_hi) = after_cond_true_refs.get(idx_id).and_then(|r| r.hi)
+                        && cond_hi < i128::from(i32::MAX)
+                    {
+                        let post_hi = init_hi.max(cond_hi + 1);
+                        state
+                            .refinements
+                            .insert(idx_id.to_owned(), IndexRefinement::range(init_lo, post_hi));
+                    }
                 }
             }
             ("ForStmt", _) => {
@@ -1497,8 +1567,25 @@ impl Review<'_> {
                 for (i, arg) in args.iter().enumerate() {
                     if let Some((id, _, _)) = decl_ref(operand(arg)) {
                         state.invalidate_pointer_guards(id);
+                        if !matches!(
+                            callee.as_deref(),
+                            Some(
+                                "snprintf"
+                                    | "vsnprintf"
+                                    | "strlen"
+                                    | "strcmp"
+                                    | "strncmp"
+                                    | "memcmp"
+                                    | "strchr"
+                                    | "strrchr"
+                                    | "strstr"
+                            )
+                        ) {
+                            state.nul_terminated_max.remove(id);
+                        }
                     }
                     if let Some(id) = address_actual(arg) {
+                        state.nul_terminated_max.remove(id);
                         state.forget_status(id);
                         state.invalidate_guard_base(id);
                         let Some(name) = &callee else {
@@ -1562,6 +1649,24 @@ impl Review<'_> {
                         {
                             state.missing.remove(id);
                         }
+                    }
+                }
+                // C11 §7.21.6.5: `snprintf(buf, n, ...)` / `vsnprintf(buf, n, ...)`
+                // with `1 <= n <= sizeof(buf)` always NUL-terminates `buf` within `n` bytes.
+                if matches!(callee.as_deref(), Some("snprintf" | "vsnprintf"))
+                    && args.len() >= 2
+                    && let Some((buf_id, _, _)) = decl_ref(operand(&args[0]))
+                    && let Some(&cap) = self.array_byte_sizes.get(buf_id)
+                {
+                    if let Some(sz) = self.eval_refinement_bound(&args[1])
+                        && sz >= 1
+                        && sz <= i128::from(cap)
+                    {
+                        state
+                            .nul_terminated_max
+                            .insert(buf_id.to_owned(), (sz - 1) as u64);
+                    } else {
+                        state.nul_terminated_max.remove(buf_id);
                     }
                 }
             }
@@ -1839,9 +1944,6 @@ impl Review<'_> {
         truth: bool,
         state: &mut State,
     ) {
-        let Some((key, key_unsigned)) = self.refinement_key(lhs) else {
-            return;
-        };
         let effective_op = if truth {
             op
         } else {
@@ -1853,6 +1955,52 @@ impl Review<'_> {
                 RelationOp::Gt => RelationOp::Le,
                 RelationOp::Ge => RelationOp::Lt,
             }
+        };
+        let lhs_node = operand(lhs);
+        // Signed `var + k < rhs` / `var + k <= rhs` (with small positive `k`)
+        // narrows `var < rhs - k` / `var <= rhs - k` (C11 signed overflow is UB).
+        if !unsigned_cmp
+            && matches!(effective_op, RelationOp::Lt | RelationOp::Le)
+            && kind(lhs_node) == "BinaryOperator"
+            && lhs_node["opcode"] == "+"
+            && let [a, b] = crate::typed_c_ast::children(lhs_node)
+            && let Some(r_hi) = rhs_ref.hi
+            && r_hi < i128::from(i32::MAX)
+        {
+            let shifted = if let Some(k) = self.eval_refinement_bound(b)
+                && k > 0
+                && k < i128::from(i32::MAX)
+            {
+                self.refinement_key(a).map(|(key, ku)| (key, ku, k))
+            } else if let Some(k) = self.eval_refinement_bound(a)
+                && k > 0
+                && k < i128::from(i32::MAX)
+            {
+                self.refinement_key(b).map(|(key, ku)| (key, ku, k))
+            } else {
+                None
+            };
+            if let Some((key, key_unsigned, k)) = shifted
+                && !key_unsigned
+            {
+                let current = state
+                    .refinements
+                    .get(&key)
+                    .cloned()
+                    .unwrap_or_else(IndexRefinement::top);
+                let narrowed = match effective_op {
+                    RelationOp::Lt => current.narrow_lt(r_hi - k),
+                    RelationOp::Le => current.narrow_le(r_hi - k),
+                    _ => current,
+                };
+                if narrowed != IndexRefinement::top() {
+                    state.refinements.insert(key, narrowed);
+                }
+                return;
+            }
+        }
+        let Some((key, key_unsigned)) = self.refinement_key(lhs) else {
+            return;
         };
         let current = state.refinements.get(&key).cloned().unwrap_or_else(|| {
             if key_unsigned {
@@ -1903,6 +2051,14 @@ impl Review<'_> {
         let node = operand(index);
         if let Some(k) = self.eval_refinement_bound(node) {
             return Some(IndexRefinement::exact(k));
+        }
+        if kind(node) == "CallExpr"
+            && callee_name(node).as_deref() == Some("strlen")
+            && let [_, arg] = crate::typed_c_ast::children(node)
+            && let Some((buf_id, _, _)) = decl_ref(operand(arg))
+            && let Some(&max_len) = state.nul_terminated_max.get(buf_id)
+        {
+            return Some(IndexRefinement::range(0, i128::from(max_len)));
         }
         if let Some((key, key_unsigned)) = self.refinement_key(node) {
             return state
@@ -2661,6 +2817,104 @@ void unguarded_vsnprintf_stays_unknown(void) {
         assert!(
             obs.contains_key("unguarded_vsnprintf_stays_unknown"),
             "real unguarded vsnprintf stack write must stay Unknown"
+        );
+    }
+
+    #[test]
+    fn cycle8_for_post_bound_do_kleene_signed_plus_k_and_snprintf_strlen_prove_safe() {
+        let source = r#"
+int snprintf(char *buf, __SIZE_TYPE__ n, const char *fmt, ...);
+__SIZE_TYPE__ strlen(const char *s);
+int inflate_stub(void);
+
+void json_parse_digits_shape(const char *s, __SIZE_TYPE__ length) {
+    __SIZE_TYPE__ index;
+    char buffer[32];
+    if (length > sizeof(buffer) - 1) {
+        length = sizeof(buffer) - 1;
+    }
+    for (index = 0; index < length && s[index] != '\0'; index++) {
+        buffer[index] = s[index];
+    }
+    buffer[index] = '\0';
+}
+
+void gzip_do_while_shape(void) {
+    int buffer_lengths[100];
+    int buffer_index = 0;
+    do {
+        int st = inflate_stub();
+        if (st == 0) {
+            buffer_lengths[buffer_index] = 1;
+            if (buffer_index >= 99) {
+                return;
+            }
+            buffer_index++;
+        } else if (st == 1) {
+            buffer_lengths[buffer_index] = 2;
+            break;
+        } else {
+            return;
+        }
+    } while (1);
+}
+
+void mp_raw_skip_shape(int max_depth) {
+    int depth = 0;
+    int pending[64];
+    if (max_depth <= 0) {
+        max_depth = 64;
+    } else if (max_depth > 64) {
+        max_depth = 64;
+    }
+    while (depth >= 0) {
+        if (depth + 1 < max_depth) {
+            depth++;
+            pending[depth] = 1;
+        } else {
+            depth--;
+        }
+    }
+}
+
+void utils_mkdir_snprintf_strlen_shape(const char *dir) {
+    char tmp[4096];
+    __SIZE_TYPE__ len;
+    int ret = snprintf(tmp, sizeof(tmp), "%s", dir);
+    if (ret < 0 || ret >= (int)sizeof(tmp)) {
+        return;
+    }
+    len = strlen(tmp);
+    if (len > 0 && tmp[len - 1] == '/') {
+        tmp[len - 1] = '\0';
+    }
+}
+
+void unguarded_do_while_stays_unknown(void) {
+    int buffer_lengths[100];
+    int buffer_index = 0;
+    do {
+        buffer_lengths[buffer_index] = 1;
+        buffer_index++;
+    } while (inflate_stub() == 0);
+}
+"#;
+        let obs = observe(source, &ResourceContracts::default());
+        for clean in [
+            "json_parse_digits_shape",
+            "gzip_do_while_shape",
+            "mp_raw_skip_shape",
+            "utils_mkdir_snprintf_strlen_shape",
+        ] {
+            assert!(
+                !obs.contains_key(clean),
+                "expected {clean} clean, got {:?}",
+                obs.get(clean)
+            );
+        }
+        assert!(
+            obs.contains_key("unguarded_do_while_stays_unknown"),
+            "unguarded do-while increment must stay Unknown"
         );
     }
 }
