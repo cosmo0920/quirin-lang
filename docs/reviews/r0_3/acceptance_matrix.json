@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1154
+  "named_followups": 1156
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -15783,12 +15783,6 @@
    "source": "docs/reports/condvar-thread-gaps/README.md"
   },
   {
-   "id": "CONDVAR-REPEATED-DESTROY",
-   "title": "A thread that destroys a condvar twice is admitted twice",
-   "why": "Soundness, rule 10q. Found by CONDVAR-REMAINING-GAPS (base f569fb9c4). The quiescent phase says that no other thread uses the condvar, not that it is initialised. Measured on a fixture: after the observed last signal, `for (i = 0; i < 2; i++) { pthread_cond_destroy(&b.cond); }` is Discharged. By reading, two destroys in a row and a wait after the destroy on the same thread are not excluded either. No cond_destroy of Fluent Bit 1a9b0d532 or 046accf6 is admitted, so no run fact rests on it. DISCHARGE: derive on every path that a destroy or use follows an init with no destroy between, with controls, Lean parity and the moved rows listed.",
-   "source": "docs/reports/condvar-remaining-gaps/README.md"
-  },
-  {
    "id": "UNIT-FINAL-ROWS-REBUILD-CFG",
    "title": "A function's final row builds its CFG again because the environment has gained summaries since the derivation built it",
    "why": "Measured by UNIT-CFG-BUILD-REUSE (base 61766de60, instrumented first pass over rdkafka_admin.c): 338 of the 354 final-row builds, 72 s of 1,252 s, are the first with their environment, because summaries were added after the derivation built the same function. DISCHARGE: key a kept build by the environment restricted to what the build looked up (misses and whole-map reads included), with every hit rebuilt and compared in the checking mode and every report artifact byte-identical on rdkafka_admin.c, rdkafka_mock_handlers.c and rdkafka_metadata.c; or record a measured reason why the restriction cannot be sound or does not pay.",
@@ -15801,6 +15795,24 @@
    "why": "Read, not measured, by PROVIDER-LOCAL-ROOT-IN-AUDITED-PROJECT (base 6cc887374), not introduced by it: quirin-audit prepare without --repository takes the working directory as the quirin-lang repository when it has contract/profiles/cmetrics-counter/profile.json, then uses its load path and runs its providers/package.py; quirin-audit pin reads and writes providers/contract-load-path.json there. A project that imitates that layout would supply both if either command is run inside it. DISCHARGE: the default repository is refused when the audited checkout may supply it (AuditedProject::supplies, or the tool's own tree), with controls and the prepared Fluent Bit workflow unchanged; or a recorded user decision that these commands trust the working directory.",
    "source": "docs/reports/provider-local-root/README.md",
    "recorded_by": "PROVIDER-LOCAL-ROOT-IN-AUDITED-PROJECT"
+  },
+  {
+   "id": "CONDVAR-USE-AFTER-UNSEEN-DESTROY",
+   "title": "A wait or signal after a destroy that only unread code can run is admitted",
+   "why": "Soundness, rule 10q. Found by CONDVAR-REPEATED-DESTROY (base 6cc887374), not introduced by it. A wait, signal or broadcast is refused only for a destroy the reader follows to it by calls by name, thread starts, loops and recursion. Measured on a fixture: `start_something(&b); waiter(&b);`, where start_something is not read and may destroy the condvar, keeps the wait Discharged; so does a use in a function whose callers are not all read. Counting such destroys for uses as for destroys was measured: nine decisions instead of two move from Discharged to Unresolved on Fluent Bit 1a9b0d532 and on 046accf6, leaving 2 of 11 admitted pairs. DISCHARGE: derive which unread calls and unread callers can reach a destroy of the object (a declared effect, or the object's own allocation and publication), then count the rest for uses too, with controls and the moved rows listed.",
+   "source": "docs/reports/condvar-repeated-destroy/README.md"
+  },
+  {
+   "id": "CONDVAR-NEW-OBJECT-THROUGH-OUT-PARAMETER",
+   "title": "A new object returned through an out-parameter is read as one destroyed earlier",
+   "why": "Precision, rule 10q. Found by CONDVAR-REPEATED-DESTROY (base 6cc887374). flb_downstream_worker_runtime_start allocates and initialises a runtime and returns it through *out_runtime; the existence reader keys a condvar by struct and field and cannot tell it from the runtime an earlier flb_downstream_worker_runtime_stop destroyed. The wait at src/flb_downstream_worker.c:500 and the signal at :612 move from Discharged to Unresolved on Fluent Bit 1a9b0d532 and 046accf6. DISCHARGE: derive that what a call stores through an out-parameter, or returns, is an object it allocated and initialised, so that no earlier destroy is of it; recover the two rows with controls for a function that may store an old object.",
+   "source": "docs/reports/condvar-repeated-destroy/README.md"
+  },
+  {
+   "id": "CONDVAR-NEVER-INITIALISED",
+   "title": "A condvar no init was read for is taken as initialised",
+   "why": "Soundness, rule 10q. Found by CONDVAR-REPEATED-DESTROY (base 6cc887374), not introduced by it. An object a function declares counts as holding an initialised condvar. Measured on a fixture: `struct box b;` with no pthread_cond_init anywhere, whose condvar is destroyed after the last signal, is Discharged, at the base and now. An allocation counts the same way. By reading, an init of a condvar that is already initialised is not refused either. DISCHARGE: start a declared or allocated object as not initialised, accept only an init or a static initialiser, with controls, Lean parity and the moved rows listed.",
+   "source": "docs/reports/condvar-repeated-destroy/README.md"
   }
  ],
  "updated": "Completed plugin premise integration; exact hand-maintained union retains810followups, borrowed measured-source8419Rust/354Lean/freshcard133provider, exact source equivalence checked; authoritative root committed-matrix Python confirmation in integration receipt. CMetrics map/opts API model specifications added at the explicit user request. Eight declared-model API contracts remain outside interpreted views, with CMT-MAP-OPTS-CONTRACT-ADOPTION and CMT-LABELED-HASH-ZERO-STATIC-STORAGE Open. No trusted API coverage is claimed; the source gate is recorded by this card alongside its separate initializer native checkpoint. W48-CMT-TRACKED-INTERIOR-SELF-INIT implements rule 36b's checked initializer effect transport for an exact live owned root or embedded record, retaining actual self writes, invalidating aliased member facts and preserving resource obligations; nondefault custody frames refuse and no ordinary summary is exported. The canonical CFL intrusive_list.qv declares matching audit preconditions/effects; two CMetrics .qv modules add six map and two opts lifecycle models, including transitive ownership, partial failure, borrowed results and uncleared cleanup fields. All remain outside interpreted views; checked API adoption and labeled zero-hash storage accounting have named Open follow-ups. Fresh BASE/planner precedes prediction f18d96065 and implementation; the later contract amendment 08da23123 precedes .qv edits. Native corpus BASE/TIP Safe/Unknown/Pending/provisional-Unsafe: 1009 / 3816 / 0 / 9 to 1011 / 3814 / 0 / 9; full system/slice, 5781 NULL dictionaries and runtime projections are compared, 241 semantic leaves accounted, zero unexplained leaves and no prior Safe loss. Gate 8654 Rust / 370 Lean / 374 Python, provider 133 Rust / 25 Python and all five package verifies pass. The actual deep source reader uses 328 KiB below 1 MiB. Full getter closure remains Open; W48-CMT-SELF-INIT-DISJOINT-FRAMES tracks the next bounded frame extension, and W48-EXACT-RETURN-WITNESS-PRECISION is unchanged. Native evidence is isolated to measured e92d8aef35a8bd14550e90219d19a56eb3b196e7; later source gate 2d0d85299b830aa24d7f200d63a308653582363f validates the added declared API models separately; see docs/reports/w48-cmt-tracked-interior-self-init/README.md."
