@@ -610,6 +610,17 @@ struct SavedExits {
     continue_exit: Option<State>,
 }
 
+fn is_sizeof_expr(node: &Value) -> bool {
+    let mut node = strip(node);
+    while kind(node) == "ImplicitCastExpr" {
+        let Some(inner) = kids(node).next() else {
+            return false;
+        };
+        node = strip(inner);
+    }
+    kind(node) == "UnaryExprOrTypeTraitExpr" && node["name"] == "sizeof"
+}
+
 fn signed_int_literal(node: &Value) -> Option<i64> {
     let mut node = strip(node);
     while kind(node) == "ImplicitCastExpr"
@@ -1702,7 +1713,7 @@ impl Review<'_> {
                 }
             }
         }
-        let (status, relation) = match crate::typed_c_ast::children(value) {
+        let (status, edge) = match crate::typed_c_ast::children(value) {
             [left, right] if kind(value) == "BinaryOperator" => {
                 let Some(op) = value["opcode"].as_str().and_then(RelationOp::from_c) else {
                     return;
@@ -1730,17 +1741,51 @@ impl Review<'_> {
                     );
                 }
                 if let Some(constant) = signed_int_literal(right) {
-                    (status_operand(left), ReturnRelation::new(op, constant))
+                    let rel = ReturnRelation::new(op, constant);
+                    (
+                        status_operand(left),
+                        if truth { rel } else { rel.negated() },
+                    )
                 } else if let Some(constant) = signed_int_literal(left) {
+                    let rel = ReturnRelation::new(flip_relation(op), constant);
                     (
                         status_operand(right),
-                        ReturnRelation::new(flip_relation(op), constant),
+                        if truth { rel } else { rel.negated() },
                     )
+                } else if is_sizeof_expr(right) {
+                    // C11 §6.5.3.4: `1 <= sizeof(T) < SIZE_MAX`, so `x == sizeof(T)`
+                    // implies `x >= 1` (and `x != -1`) even across the usual arithmetic
+                    // conversion `ssize_t -> size_t`. `>=` / `>` are NOT narrowed under
+                    // unsigned comparison because `(size_t)(-1) > sizeof(T)`.
+                    let eff = if truth { op } else { op.negated() };
+                    if eff == RelationOp::Eq {
+                        (operand(left), ReturnRelation::new(RelationOp::Ge, 1))
+                    } else if !unsigned_cmp && matches!(eff, RelationOp::Ge | RelationOp::Gt) {
+                        (status_operand(left), ReturnRelation::new(RelationOp::Ge, 1))
+                    } else {
+                        return;
+                    }
+                } else if is_sizeof_expr(left) {
+                    let flipped = flip_relation(op);
+                    let eff = if truth { flipped } else { flipped.negated() };
+                    if eff == RelationOp::Eq {
+                        (operand(right), ReturnRelation::new(RelationOp::Ge, 1))
+                    } else if !unsigned_cmp && matches!(eff, RelationOp::Ge | RelationOp::Gt) {
+                        (
+                            status_operand(right),
+                            ReturnRelation::new(RelationOp::Ge, 1),
+                        )
+                    } else {
+                        return;
+                    }
                 } else {
                     return;
                 }
             }
-            _ => (value, ReturnRelation::new(RelationOp::Ne, 0)),
+            _ => {
+                let rel = ReturnRelation::new(RelationOp::Ne, 0);
+                (value, if truth { rel } else { rel.negated() })
+            }
         };
         let status_node = if kind(status) == "BinaryOperator" && status["opcode"] == "=" {
             crate::typed_c_ast::children(status)
@@ -1764,7 +1809,6 @@ impl Review<'_> {
         let Some(status) = result else {
             return;
         };
-        let edge = if truth { relation } else { relation.negated() };
         if status.relational
             && let Some(relational) = self.contracts.relational_contract(&status.callee)
             && let Some(contract) = relational.select(edge)

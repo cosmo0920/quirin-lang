@@ -175,6 +175,7 @@ contract {
     requires resource_revision(flexible);
     ensures normal resource_borrowed(nptr);
     ensures normal resource_borrowed(endptr);
+    ensures normal resource_written(endptr);
     ensures normal resource_borrowed(base);
     ensures normal resource_out_derived(endptr, nptr, nullable);
     ensures normal resource_return_none();
@@ -186,6 +187,7 @@ contract {
     requires resource_revision(flexible);
     ensures normal resource_borrowed(nptr);
     ensures normal resource_borrowed(endptr);
+    ensures normal resource_written(endptr);
     ensures normal resource_borrowed(base);
     ensures normal resource_out_derived(endptr, nptr, nullable);
     ensures normal resource_return_none();
@@ -197,6 +199,7 @@ contract {
     requires resource_revision(flexible);
     ensures normal resource_borrowed(nptr);
     ensures normal resource_borrowed(endptr);
+    ensures normal resource_written(endptr);
     ensures normal resource_borrowed(base);
     ensures normal resource_out_derived(endptr, nptr, nullable);
     ensures normal resource_return_none();
@@ -208,6 +211,7 @@ contract {
     requires resource_revision(flexible);
     ensures normal resource_borrowed(nptr);
     ensures normal resource_borrowed(endptr);
+    ensures normal resource_written(endptr);
     ensures normal resource_borrowed(base);
     ensures normal resource_out_derived(endptr, nptr, nullable);
     ensures normal resource_return_none();
@@ -219,6 +223,7 @@ contract {
     requires resource_revision(flexible);
     ensures normal resource_borrowed(nptr);
     ensures normal resource_borrowed(endptr);
+    ensures normal resource_written(endptr);
     ensures normal resource_out_derived(endptr, nptr, nullable);
     ensures normal resource_return_none();
 };

@@ -43,6 +43,8 @@ const COMPRESS_PARSER: &str = include_str!(
 const PACK_JSON_UTILS: &str = include_str!(
     "../../../providers/quirin-provider-fluent-bit/contracts/fluent_bit/pack_json_utils.qv"
 );
+const LIBC_STDLIB: &str =
+    include_str!("../../../providers/quirin-provider-libc/contracts/libc/stdlib.qv");
 
 /// Shipped Fluent Bit core writers: (module text, name, written param indices, op, constant).
 const WRITERS: &[(&str, &str, &[usize], RelationOp, i64)] = &[
@@ -91,6 +93,7 @@ int flb_zstd_compress(void *in_data, __SIZE_TYPE__ in_len,
 int flb_msgpack_expand_map(char *map_data, __SIZE_TYPE__ map_size,
                            void **kv_arr, int kv_arr_len,
                            char **out_buf, __SIZE_TYPE__ *out_size);
+double strtod(const char *nptr, char **endptr);
 void sink_ptr(const void *p);
 void sink_size(__SIZE_TYPE__ n);
 "#;
@@ -103,6 +106,14 @@ fn admitted() -> Vec<(&'static str, &'static str)> {
             "int subject(int fd) { void *dispatch; __PTRDIFF_TYPE__ ret; \
              ret = flb_pipe_read_all(fd, &dispatch, sizeof(void *)); \
              if (ret == -1) { return -1; } \
+             sink_ptr(dispatch); return 0; }",
+        ),
+        // Exact `flb_engine.c:1725-1736` idiom: `ret != sizeof(...) || dispatch == NULL`.
+        (
+            "flb_pipe_read_all_checked_sizeof_or_null",
+            "int subject(int fd) { void *dispatch; __PTRDIFF_TYPE__ ret; \
+             ret = flb_pipe_read_all(fd, &dispatch, sizeof(void *)); \
+             if (ret != sizeof(void *) || dispatch == (void *)0) { return -1; } \
              sink_ptr(dispatch); return 0; }",
         ),
         // `flb_aws_compression_b64_truncate_compress` (`src/aws/flb_aws_compress.c:171-242`).
@@ -163,6 +174,14 @@ fn controls() -> Vec<(&'static str, &'static str)> {
              if (flb_aws_compression_compress(ty, in_buf, in_len, &out_buf, &out_len) != 0) { \
                  sink_size(out_len); return -1; \
              } \
+             return 0; }",
+        ),
+        // Use on the `!= sizeof(...)` error branch must stay Unknown.
+        (
+            "flb_pipe_read_all_sizeof_mismatch_branch",
+            "int subject(int fd) { void *dispatch; __PTRDIFF_TYPE__ ret; \
+             ret = flb_pipe_read_all(fd, &dispatch, sizeof(void *)); \
+             if (ret != sizeof(void *)) { sink_ptr(dispatch); return -1; } \
              return 0; }",
         ),
         // Unchecked return value must stay Unknown.
@@ -326,4 +345,29 @@ fn failure_branch_and_unchecked_controls_stay_unknown() {
             "{id}: {messages:?}"
         );
     }
+}
+
+#[test]
+fn libc_strtod_endptr_is_unconditionally_written() {
+    if !clang_available() {
+        return;
+    }
+    let mut text = String::from("module contract;\n\n");
+    text.push_str(&declaration(LIBC_STDLIB, "strtod"));
+    text.push('\n');
+    let shipped = BTreeMap::from([("stdlib_strtod.qv".to_owned(), text.clone())]);
+    let bare_text = text
+        .lines()
+        .filter(|line| !line.contains("resource_written("))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let bare = BTreeMap::from([("stdlib_strtod.qv".to_owned(), bare_text)]);
+
+    let src = full(
+        "void subject(const char *value) { char *suffix; strtod(value, &suffix); sink_ptr(suffix); }",
+    );
+    let (row, messages) = review_with(&shipped, &src);
+    assert_eq!(row, "Safe", "strtod endptr should be Safe: {messages:?}");
+    let (bare_row, _) = review_with(&bare, &src);
+    assert_eq!(bare_row, "Unknown");
 }
