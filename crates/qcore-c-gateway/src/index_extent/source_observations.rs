@@ -1442,7 +1442,11 @@ impl Review<'_> {
                             && declared.is_none()
                             && uncast_address(arg)
                             && let Some(summary) = self.intra_tu_writes.get(name)
-                            && summary.arity == args.len()
+                            && (if summary.variadic {
+                                args.len() >= summary.arity
+                            } else {
+                                args.len() == summary.arity
+                            })
                             && summary.unconditional_writes.contains(&i)
                         {
                             state.missing.remove(id);
@@ -1581,7 +1585,11 @@ impl Review<'_> {
         if relational.is_none()
             && written.is_empty()
             && let Some(summary) = self.intra_tu_writes.get(&name)
-            && summary.arity == arguments.len()
+            && (if summary.variadic {
+                arguments.len() >= summary.arity
+            } else {
+                arguments.len() == summary.arity
+            })
         {
             for &(param_idx, relation) in &summary.return_correlated_writes {
                 if let Some(arg) = arguments.get(param_idx)
@@ -1957,13 +1965,27 @@ impl Review<'_> {
                         state,
                     );
                 }
-                if let Some(constant) = signed_int_literal(right) {
+                let right_const = signed_int_literal(right).or_else(|| {
+                    let r = self.index_refinement(right, state)?;
+                    match (r.lo, r.hi) {
+                        (Some(lo), Some(hi)) if lo == hi => i64::try_from(lo).ok(),
+                        _ => None,
+                    }
+                });
+                let left_const = signed_int_literal(left).or_else(|| {
+                    let r = self.index_refinement(left, state)?;
+                    match (r.lo, r.hi) {
+                        (Some(lo), Some(hi)) if lo == hi => i64::try_from(lo).ok(),
+                        _ => None,
+                    }
+                });
+                if let Some(constant) = right_const {
                     let rel = ReturnRelation::new(op, constant);
                     (
                         status_operand(left),
                         if truth { rel } else { rel.negated() },
                     )
-                } else if let Some(constant) = signed_int_literal(left) {
+                } else if let Some(constant) = left_const {
                     let rel = ReturnRelation::new(flip_relation(op), constant);
                     (
                         status_operand(right),
@@ -2494,6 +2516,7 @@ void unguarded_vsnprintf_stays_unknown(void) {
 #[derive(Clone, Debug, Default)]
 struct IntraTuWriteSummary {
     arity: usize,
+    variadic: bool,
     unconditional_writes: BTreeSet<usize>,
     return_correlated_writes: Vec<(usize, ReturnRelation)>,
 }
@@ -2501,6 +2524,7 @@ struct IntraTuWriteSummary {
 #[derive(Clone, Debug, Default)]
 struct WritePathState {
     written: BTreeSet<usize>,
+    var_guarded: BTreeMap<(String, ReturnRelation), BTreeSet<usize>>,
     returned: bool,
 }
 
@@ -2512,126 +2536,154 @@ impl WritePathState {
             (false, true) => {}
             (false, false) => {
                 self.written.retain(|idx| other.written.contains(idx));
+                self.var_guarded.retain(|k, vars| {
+                    let Some(other_vars) = other.var_guarded.get(k) else {
+                        return false;
+                    };
+                    vars.retain(|idx| other_vars.contains(idx));
+                    !vars.is_empty()
+                });
             }
         }
     }
 }
+
+type IntraTuReturn = (
+    BTreeSet<usize>,
+    Option<i64>,
+    Vec<(ReturnRelation, BTreeSet<usize>)>,
+);
 
 fn infer_intra_tu_write_summaries(
     functions: &BTreeMap<String, &Value>,
     contracts: &ResourceContracts,
 ) -> BTreeMap<String, IntraTuWriteSummary> {
     let mut summaries = BTreeMap::new();
-    for (name, decl) in functions {
-        let name = name.as_str();
-        if contracts.functions().contains_key(name)
-            || contracts.relational_contract(name).is_some()
-            || contracts.retaining_contract(name).is_some()
-        {
-            continue;
-        }
-        let Some(body) = kids(decl).find(|n| kind(n) == "CompoundStmt") else {
-            continue;
-        };
-        let params: Vec<&Value> = kids(decl).filter(|n| kind(n) == "ParmVarDecl").collect();
-        let arity = params.len();
-        if contracts.standing_written_on_return(name, arity).is_some() {
-            continue;
-        }
-        let mut assigned = BTreeSet::new();
-        reassigned_direct_ids(body, &mut assigned);
-        let mut ptr_params = BTreeMap::new();
-        for (idx, param) in params.iter().enumerate() {
-            let Some(id) = param["id"].as_str() else {
+    for _pass in 0..2 {
+        let prev = summaries.clone();
+        for (name, decl) in functions {
+            let name = name.as_str();
+            if contracts.functions().contains_key(name)
+                || contracts.relational_contract(name).is_some()
+                || contracts.retaining_contract(name).is_some()
+            {
+                continue;
+            }
+            let Some(body) = kids(decl).find(|n| kind(n) == "CompoundStmt") else {
                 continue;
             };
-            if qual(param).contains('*') && !assigned.contains(id) {
-                ptr_params.insert(id.to_owned(), idx);
-            }
-        }
-        if ptr_params.is_empty() {
-            continue;
-        }
-        if contains_goto_or_label(body) {
-            let mut unconditional = BTreeSet::new();
-            collect_unconditional_prefix_writes(body, &ptr_params, &mut unconditional);
-            if has_only_trailing_or_no_return(body) {
-                collect_unconditional_suffix_writes(body, &ptr_params, &mut unconditional);
-            }
-            if !unconditional.is_empty() {
-                summaries.insert(
-                    name.to_owned(),
-                    IntraTuWriteSummary {
-                        arity,
-                        unconditional_writes: unconditional,
-                        return_correlated_writes: Vec::new(),
-                    },
-                );
-            }
-            continue;
-        }
-        let mut returns: Vec<(BTreeSet<usize>, Option<i64>)> = Vec::new();
-        let mut end = WritePathState::default();
-        walk_intra_tu_writes(body, &ptr_params, &mut end, &mut returns);
-        if !end.returned {
-            returns.push((end.written.clone(), None));
-        }
-        if returns.is_empty() {
-            continue;
-        }
-        let mut summary = IntraTuWriteSummary {
-            arity,
-            unconditional_writes: BTreeSet::new(),
-            return_correlated_writes: Vec::new(),
-        };
-        for &idx in ptr_params.values() {
-            if returns.iter().all(|(w, _)| w.contains(&idx)) {
-                summary.unconditional_writes.insert(idx);
+            let params: Vec<&Value> = kids(decl).filter(|n| kind(n) == "ParmVarDecl").collect();
+            let arity = params.len();
+            let variadic = decl["variadic"].as_bool().unwrap_or(false);
+            if contracts.standing_written_on_return(name, arity).is_some() {
                 continue;
             }
-            for relation in [
-                ReturnRelation::new(RelationOp::Eq, 0),
-                ReturnRelation::new(RelationOp::Eq, 1),
-                ReturnRelation::new(RelationOp::Ne, 0),
-                ReturnRelation::new(RelationOp::Ne, -1),
-                ReturnRelation::new(RelationOp::Ge, 0),
-            ] {
-                let mut matched_known = false;
-                let mut matched_unknown_write = false;
-                let mut saw_excluded_constant = false;
-                let mut all_satisfying_write = true;
-                for (w, ret_val) in &returns {
-                    match ret_val {
-                        Some(v) => {
-                            if relation.holds((*v).into()) {
-                                matched_known = true;
-                                if !w.contains(&idx) {
+            let mut assigned = BTreeSet::new();
+            reassigned_direct_ids(body, &mut assigned);
+            let mut ptr_params = BTreeMap::new();
+            for (idx, param) in params.iter().enumerate() {
+                let Some(id) = param["id"].as_str() else {
+                    continue;
+                };
+                if qual(param).contains('*') && !assigned.contains(id) {
+                    ptr_params.insert(id.to_owned(), idx);
+                }
+            }
+            if ptr_params.is_empty() {
+                continue;
+            }
+            if contains_goto_or_label(body) {
+                let mut unconditional = BTreeSet::new();
+                collect_unconditional_prefix_writes(body, &ptr_params, &mut unconditional);
+                if has_only_trailing_or_no_return(body) {
+                    collect_unconditional_suffix_writes(body, &ptr_params, &mut unconditional);
+                }
+                if !unconditional.is_empty() {
+                    summaries.insert(
+                        name.to_owned(),
+                        IntraTuWriteSummary {
+                            arity,
+                            variadic,
+                            unconditional_writes: unconditional,
+                            return_correlated_writes: Vec::new(),
+                        },
+                    );
+                }
+                continue;
+            }
+            let mut returns: Vec<IntraTuReturn> = Vec::new();
+            let mut end = WritePathState::default();
+            walk_intra_tu_writes(body, &ptr_params, &prev, contracts, &mut end, &mut returns);
+            if !end.returned {
+                returns.push((end.written.clone(), None, Vec::new()));
+            }
+            if returns.is_empty() {
+                continue;
+            }
+            let mut summary = IntraTuWriteSummary {
+                arity,
+                variadic,
+                unconditional_writes: BTreeSet::new(),
+                return_correlated_writes: Vec::new(),
+            };
+            for &idx in ptr_params.values() {
+                if returns.iter().all(|(w, _, _)| w.contains(&idx)) {
+                    summary.unconditional_writes.insert(idx);
+                    continue;
+                }
+                for relation in [
+                    ReturnRelation::new(RelationOp::Eq, 0),
+                    ReturnRelation::new(RelationOp::Eq, 1),
+                    ReturnRelation::new(RelationOp::Ne, 0),
+                    ReturnRelation::new(RelationOp::Ne, -1),
+                    ReturnRelation::new(RelationOp::Ge, 0),
+                ] {
+                    let mut matched_known = false;
+                    let mut matched_unknown_write = false;
+                    let mut matched_guarded = false;
+                    let mut saw_excluded_constant = false;
+                    let mut all_satisfying_write = true;
+                    for (w, ret_val, guarded) in &returns {
+                        match ret_val {
+                            Some(v) => {
+                                if relation.holds((*v).into()) {
+                                    matched_known = true;
+                                    if !w.contains(&idx) {
+                                        all_satisfying_write = false;
+                                        break;
+                                    }
+                                } else {
+                                    saw_excluded_constant = true;
+                                }
+                            }
+                            None => {
+                                if w.contains(&idx) {
+                                    matched_unknown_write = true;
+                                } else if guarded.iter().any(|(guard_rel, params)| {
+                                    params.contains(&idx) && relation.implies(*guard_rel)
+                                }) {
+                                    matched_guarded = true;
+                                } else {
                                     all_satisfying_write = false;
                                     break;
                                 }
-                            } else {
-                                saw_excluded_constant = true;
                             }
-                        }
-                        None => {
-                            if !w.contains(&idx) {
-                                all_satisfying_write = false;
-                                break;
-                            }
-                            matched_unknown_write = true;
                         }
                     }
-                }
-                if all_satisfying_write
-                    && (matched_known || (matched_unknown_write && saw_excluded_constant))
-                {
-                    summary.return_correlated_writes.push((idx, relation));
+                    if all_satisfying_write
+                        && (matched_known
+                            || matched_guarded
+                            || (matched_unknown_write && saw_excluded_constant))
+                    {
+                        summary.return_correlated_writes.push((idx, relation));
+                    }
                 }
             }
-        }
-        if !summary.unconditional_writes.is_empty() || !summary.return_correlated_writes.is_empty()
-        {
-            summaries.insert(name.to_owned(), summary);
+            if !summary.unconditional_writes.is_empty()
+                || !summary.return_correlated_writes.is_empty()
+            {
+                summaries.insert(name.to_owned(), summary);
+            }
         }
     }
     summaries
@@ -2805,11 +2857,136 @@ fn nonnull_param_guard(cond: &Value, ptr_params: &BTreeMap<String, usize>) -> Op
     None
 }
 
+fn contains_break_stmt(node: &Value) -> bool {
+    if kind(node) == "BreakStmt" {
+        return true;
+    }
+    if matches!(
+        kind(node),
+        "WhileStmt" | "ForStmt" | "DoStmt" | "SwitchStmt"
+    ) {
+        return false;
+    }
+    crate::typed_c_ast::children(node)
+        .iter()
+        .any(contains_break_stmt)
+}
+
+fn direct_param_arg(arg: &Value, ptr_params: &BTreeMap<String, usize>) -> Option<usize> {
+    let mut node = strip(arg);
+    while matches!(kind(node), "ImplicitCastExpr" | "CStyleCastExpr") {
+        node = strip(kids(node).next()?);
+    }
+    let (id, _, _) = decl_ref(node)?;
+    ptr_params.get(id).copied()
+}
+
+fn var_relation_cond(cond: &Value) -> Option<(String, ReturnRelation)> {
+    let value = status_operand(cond);
+    if kind(value) == "BinaryOperator"
+        && let [left, right] = crate::typed_c_ast::children(value)
+        && let Some(op) = value["opcode"].as_str().and_then(RelationOp::from_c)
+    {
+        if let Some(c) = signed_int_literal(right)
+            && let Some((id, _, _)) = decl_ref(status_operand(left))
+        {
+            return Some((id.to_owned(), ReturnRelation::new(op, c)));
+        }
+        if let Some(c) = signed_int_literal(left)
+            && let Some((id, _, _)) = decl_ref(status_operand(right))
+        {
+            return Some((id.to_owned(), ReturnRelation::new(flip_relation(op), c)));
+        }
+    }
+    None
+}
+
+fn call_relation_writes_on_edge(
+    cond: &Value,
+    truth: bool,
+    ptr_params: &BTreeMap<String, usize>,
+    prev_summaries: &BTreeMap<String, IntraTuWriteSummary>,
+    contracts: &ResourceContracts,
+) -> Vec<usize> {
+    let value = status_operand(cond);
+    let (call_node, edge) = if kind(value) == "BinaryOperator"
+        && let [left, right] = crate::typed_c_ast::children(value)
+        && let Some(op) = value["opcode"].as_str().and_then(RelationOp::from_c)
+    {
+        if let Some(c) = signed_int_literal(right) {
+            let rel = ReturnRelation::new(op, c);
+            (
+                status_operand(left),
+                if truth { rel } else { rel.negated() },
+            )
+        } else if let Some(c) = signed_int_literal(left) {
+            let rel = ReturnRelation::new(flip_relation(op), c);
+            (
+                status_operand(right),
+                if truth { rel } else { rel.negated() },
+            )
+        } else {
+            return Vec::new();
+        }
+    } else {
+        return Vec::new();
+    };
+    if kind(call_node) != "CallExpr" {
+        return Vec::new();
+    }
+    let Some(callee) = callee_name(call_node) else {
+        return Vec::new();
+    };
+    let arguments = &crate::typed_c_ast::children(call_node)[1..];
+    let mut out = Vec::new();
+    if let Some(facts) = contracts.standing_written_on_return(&callee, arguments.len()) {
+        for fact in facts {
+            if edge.implies(fact.relation)
+                && let Some(arg) = arguments.get(fact.parameter)
+                && let Some(pidx) = direct_param_arg(arg, ptr_params)
+            {
+                out.push(pidx);
+            }
+        }
+    }
+    if let Some(relational) = contracts.relational_contract(&callee)
+        && relational.withdrawn.is_none()
+        && let Some(contract) = relational.select(edge)
+    {
+        for (i, arg) in arguments.iter().enumerate() {
+            if out_mode(contract.parameters.get(i))
+                && let Some(pidx) = direct_param_arg(arg, ptr_params)
+            {
+                out.push(pidx);
+            }
+        }
+    }
+    if let Some(summary) = prev_summaries.get(&callee)
+        && (if summary.variadic {
+            arguments.len() >= summary.arity
+        } else {
+            arguments.len() == summary.arity
+        })
+    {
+        for &(p, rel) in &summary.return_correlated_writes {
+            if edge.implies(rel)
+                && let Some(arg) = arguments.get(p)
+                && let Some(pidx) = direct_param_arg(arg, ptr_params)
+            {
+                out.push(pidx);
+            }
+        }
+    }
+    out
+}
+
 fn walk_intra_tu_writes(
     node: &Value,
     ptr_params: &BTreeMap<String, usize>,
+    prev_summaries: &BTreeMap<String, IntraTuWriteSummary>,
+    contracts: &ResourceContracts,
     state: &mut WritePathState,
-    returns: &mut Vec<(BTreeSet<usize>, Option<i64>)>,
+    returns: &mut Vec<IntraTuReturn>,
 ) {
     if state.returned {
         return;
@@ -2818,7 +2995,10 @@ fn walk_intra_tu_writes(
     let children = crate::typed_c_ast::children(node);
     match (node_kind, children) {
         ("BinaryOperator", [left, right]) if node["opcode"] == "=" => {
-            walk_intra_tu_writes(right, ptr_params, state, returns);
+            walk_intra_tu_writes(right, ptr_params, prev_summaries, contracts, state, returns);
+            if let Some((id, _, _)) = decl_ref(operand(left)) {
+                state.var_guarded.retain(|(v, _), _| v != id);
+            }
             let lhs = strip(left);
             if kind(lhs) == "UnaryOperator"
                 && lhs["opcode"] == "*"
@@ -2829,46 +3009,202 @@ fn walk_intra_tu_writes(
                 state.written.insert(idx);
             }
         }
+        ("CallExpr", [_, arguments @ ..]) => {
+            for arg in arguments {
+                walk_intra_tu_writes(arg, ptr_params, prev_summaries, contracts, state, returns);
+            }
+            if let Some(callee) = callee_name(node)
+                && let Some(summary) = prev_summaries.get(&callee)
+                && (if summary.variadic {
+                    arguments.len() >= summary.arity
+                } else {
+                    arguments.len() == summary.arity
+                })
+            {
+                for &p in &summary.unconditional_writes {
+                    if let Some(arg) = arguments.get(p)
+                        && let Some(pidx) = direct_param_arg(arg, ptr_params)
+                    {
+                        state.written.insert(pidx);
+                    }
+                }
+            }
+        }
         ("ReturnStmt", []) => {
-            returns.push((state.written.clone(), None));
+            returns.push((state.written.clone(), None, Vec::new()));
             state.returned = true;
         }
         ("ReturnStmt", [expr]) => {
-            walk_intra_tu_writes(expr, ptr_params, state, returns);
-            returns.push((state.written.clone(), signed_int_literal(expr)));
+            walk_intra_tu_writes(expr, ptr_params, prev_summaries, contracts, state, returns);
+            let guarded = decl_ref(status_operand(expr))
+                .map(|(ret_id, _, _)| {
+                    state
+                        .var_guarded
+                        .iter()
+                        .filter(|((v, _), _)| v == ret_id)
+                        .map(|((_, rel), params)| (*rel, params.clone()))
+                        .collect()
+                })
+                .unwrap_or_default();
+            returns.push((state.written.clone(), signed_int_literal(expr), guarded));
             state.returned = true;
         }
         ("IfStmt", [cond, then_branch]) => {
-            walk_intra_tu_writes(cond, ptr_params, state, returns);
+            walk_intra_tu_writes(cond, ptr_params, prev_summaries, contracts, state, returns);
             match nonnull_param_guard(cond, ptr_params) {
                 Some(true) => {
-                    walk_intra_tu_writes(then_branch, ptr_params, state, returns);
+                    walk_intra_tu_writes(
+                        then_branch,
+                        ptr_params,
+                        prev_summaries,
+                        contracts,
+                        state,
+                        returns,
+                    );
                 }
                 Some(false) => {}
                 None => {
+                    let before_written = state.written.clone();
                     let mut then_state = state.clone();
-                    walk_intra_tu_writes(then_branch, ptr_params, &mut then_state, returns);
-                    state.join(then_state);
+                    for pidx in call_relation_writes_on_edge(
+                        cond,
+                        true,
+                        ptr_params,
+                        prev_summaries,
+                        contracts,
+                    ) {
+                        then_state.written.insert(pidx);
+                    }
+                    walk_intra_tu_writes(
+                        then_branch,
+                        ptr_params,
+                        prev_summaries,
+                        contracts,
+                        &mut then_state,
+                        returns,
+                    );
+                    let mut else_state = state.clone();
+                    for pidx in call_relation_writes_on_edge(
+                        cond,
+                        false,
+                        ptr_params,
+                        prev_summaries,
+                        contracts,
+                    ) {
+                        else_state.written.insert(pidx);
+                    }
+                    let mut newly_guarded = None;
+                    if !then_state.returned
+                        && let Some((var_id, rel)) = var_relation_cond(cond)
+                    {
+                        let mut branch_assigned = BTreeSet::new();
+                        assigned_ids(then_branch, &mut branch_assigned);
+                        if !branch_assigned.contains(&var_id) {
+                            let newly: BTreeSet<usize> = then_state
+                                .written
+                                .difference(&before_written)
+                                .copied()
+                                .collect();
+                            if !newly.is_empty() {
+                                newly_guarded = Some(((var_id, rel), newly));
+                            }
+                        }
+                    }
+                    else_state.join(then_state);
+                    if let Some((k, newly)) = newly_guarded {
+                        else_state.var_guarded.entry(k).or_default().extend(newly);
+                    }
+                    *state = else_state;
                 }
             }
         }
         ("IfStmt", [cond, then_branch, else_branch]) => {
-            walk_intra_tu_writes(cond, ptr_params, state, returns);
+            walk_intra_tu_writes(cond, ptr_params, prev_summaries, contracts, state, returns);
             match nonnull_param_guard(cond, ptr_params) {
                 Some(true) => {
-                    walk_intra_tu_writes(then_branch, ptr_params, state, returns);
+                    walk_intra_tu_writes(
+                        then_branch,
+                        ptr_params,
+                        prev_summaries,
+                        contracts,
+                        state,
+                        returns,
+                    );
                 }
                 Some(false) => {
-                    walk_intra_tu_writes(else_branch, ptr_params, state, returns);
+                    walk_intra_tu_writes(
+                        else_branch,
+                        ptr_params,
+                        prev_summaries,
+                        contracts,
+                        state,
+                        returns,
+                    );
                 }
                 None => {
                     let mut then_state = state.clone();
-                    walk_intra_tu_writes(then_branch, ptr_params, &mut then_state, returns);
+                    for pidx in call_relation_writes_on_edge(
+                        cond,
+                        true,
+                        ptr_params,
+                        prev_summaries,
+                        contracts,
+                    ) {
+                        then_state.written.insert(pidx);
+                    }
+                    walk_intra_tu_writes(
+                        then_branch,
+                        ptr_params,
+                        prev_summaries,
+                        contracts,
+                        &mut then_state,
+                        returns,
+                    );
                     let mut else_state = state.clone();
-                    walk_intra_tu_writes(else_branch, ptr_params, &mut else_state, returns);
+                    for pidx in call_relation_writes_on_edge(
+                        cond,
+                        false,
+                        ptr_params,
+                        prev_summaries,
+                        contracts,
+                    ) {
+                        else_state.written.insert(pidx);
+                    }
+                    walk_intra_tu_writes(
+                        else_branch,
+                        ptr_params,
+                        prev_summaries,
+                        contracts,
+                        &mut else_state,
+                        returns,
+                    );
                     then_state.join(else_state);
                     *state = then_state;
                 }
+            }
+        }
+        ("WhileStmt", [cond, body]) => {
+            let always_true =
+                signed_int_literal(cond).is_some_and(|v| v != 0) && !contains_break_stmt(body);
+            let mut inner = state.clone();
+            walk_intra_tu_writes(
+                cond,
+                ptr_params,
+                prev_summaries,
+                contracts,
+                &mut inner,
+                returns,
+            );
+            walk_intra_tu_writes(
+                body,
+                ptr_params,
+                prev_summaries,
+                contracts,
+                &mut inner,
+                returns,
+            );
+            if always_true {
+                state.returned = true;
             }
         }
         ("WhileStmt" | "ForStmt" | "DoStmt" | "SwitchStmt", _) => {
@@ -2876,12 +3212,19 @@ fn walk_intra_tu_writes(
             // but still record any returns inside them with the pre-loop written set.
             let mut inner = state.clone();
             for child in children {
-                walk_intra_tu_writes(child, ptr_params, &mut inner, returns);
+                walk_intra_tu_writes(
+                    child,
+                    ptr_params,
+                    prev_summaries,
+                    contracts,
+                    &mut inner,
+                    returns,
+                );
             }
         }
         _ => {
             for child in children {
-                walk_intra_tu_writes(child, ptr_params, state, returns);
+                walk_intra_tu_writes(child, ptr_params, prev_summaries, contracts, state, returns);
             }
         }
     }

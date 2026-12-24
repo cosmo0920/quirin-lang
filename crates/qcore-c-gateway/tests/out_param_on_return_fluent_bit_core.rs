@@ -552,3 +552,57 @@ fn while_one_break_and_positive_for_guard_prove_initialization() {
     let (p_row, _) = review_with(&shipped, &ptr_foreach_src);
     assert_eq!(p_row, "Unknown", "through-pointer guard must stay Unknown");
 }
+
+#[test]
+fn intra_tu_var_guarded_while_one_and_two_hop_forwarding_prove_safe() {
+    if !clang_available() {
+        return;
+    }
+    let shipped = contract_sources();
+
+    // Shape of `net_address_unix_socket_peer_pid_raw` and `flb_hash_msgpack_object_list`:
+    // `if (result != -1) { *out = ...; } return result;`
+    let var_guarded_src = full(
+        "int helper(int cond, __SIZE_TYPE__ *out) { \
+         int result = cond ? 0 : -1; \
+         if (result != -1) { *out = 42; } \
+         return result; } \
+         void subject(int cond) { __SIZE_TYPE__ sz; \
+         if (helper(cond, &sz) == 0) { sink_size(sz); } }",
+    );
+    let (v_row, v_msgs) = review_with(&shipped, &var_guarded_src);
+    assert_eq!(v_row, "Safe", "var-guarded intra-TU write: {v_msgs:?}");
+
+    // Shape of `chunked_trailer_block_size`: `while (1)` with no break.
+    let while1_ret_src = full(
+        "int scan(int cond, __SIZE_TYPE__ *out) { \
+         while (1) { if (cond) { *out = 7; return 0; } return -1; } } \
+         void subject(int cond) { __SIZE_TYPE__ sz; \
+         if (scan(cond, &sz) == 0) { sink_size(sz); } }",
+    );
+    let (w_row, w_msgs) = review_with(&shipped, &while1_ret_src);
+    assert_eq!(
+        w_row, "Safe",
+        "while(1) no-break intra-TU write: {w_msgs:?}"
+    );
+
+    // Shape of `parse_optional_datapoint_u64` -> `parse_u64_value` (2-hop).
+    let two_hop_src = full(
+        "static int leaf(int cond, __SIZE_TYPE__ *out) { \
+         if (!cond) { return -1; } *out = 9; return 0; } \
+         static int wrapper(int cond, __SIZE_TYPE__ *out) { \
+         if (leaf(cond, out) != 0) { return -1; } return 0; } \
+         void subject(int cond) { __SIZE_TYPE__ sz; \
+         if (wrapper(cond, &sz) == 0) { sink_size(sz); } }",
+    );
+    let (t_row, t_msgs) = review_with(&shipped, &two_hop_src);
+    assert_eq!(t_row, "Safe", "2-hop intra-TU forwarder: {t_msgs:?}");
+
+    // Shape of `flb_mp_validate_metric_chunk`: `int ok = 0; if (fn(...) == ok)`.
+    let const_local_src = full(
+        "void subject(const char *path) { char *buf; __SIZE_TYPE__ sz; int ok = 0; \
+         if (flb_read_file(path, &buf, &sz) == ok) { sink_size(sz); } }",
+    );
+    let (c_row, c_msgs) = review_with(&shipped, &const_local_src);
+    assert_eq!(c_row, "Safe", "const-local == ok edge: {c_msgs:?}");
+}
