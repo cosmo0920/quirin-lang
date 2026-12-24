@@ -329,6 +329,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [condvar-remaining-gaps](condvar-remaining-gaps/README.md) | CONDVAR-REMAINING-GAPS: a call made, a value held and a signal last only where derived |
 
+| [condvar-repeated-destroy](condvar-repeated-destroy/README.md) | CONDVAR-REPEATED-DESTROY: a condvar is destroyed once per `init` |
+
 | [condvar-retainer-paths](condvar-retainer-paths/README.md) | CONDVAR-RETAINER-PATHS: every live thread counts unless it cannot use the storage |
 
 | [condvar-thread-gaps](condvar-thread-gaps/README.md) | CONDVAR-THREAD-GAPS: a thread the reader does not see settles nothing |

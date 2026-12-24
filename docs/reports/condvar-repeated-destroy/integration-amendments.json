@@ -1,0 +1,38 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "CONDVAR-REPEATED-DESTROY",
+  "base": "6cc887374",
+  "measured_tip": "0f5149385",
+  "profiles": [],
+  "increment_paragraph": "**CONDVAR-REPEATED-DESTROY** (base `6cc887374`, discharges the follow-up of the same name; rule 10q amended; [report](../../reports/condvar-repeated-destroy/README.md)). The condvar census no longer approves a `pthread_cond_destroy` that an earlier destroy of the same condvar can reach without an `init` between. The quiescent phases say that no other thread uses a condvar, not that it still exists, so a loop, two calls in a row, two functions, a helper called twice, a recursion or another thread's destroy were approved at every destroy. `condvar_census/destroyed.rs` follows the destroys over every path, call and loop, and through calls it cannot read it refuses. A destroy after a new `init`, a new allocation or another declared object is still approved. A wait, a signal or a broadcast after a destroy is refused where the reader follows the destroy to it; where the destroy is only possible through unread code it is not, and is registered as `CONDVAR-USE-AFTER-UNSEEN-DESTROY`. On the full Fluent Bit `1a9b0d532` and `046accf6` databases the same two rows move, one wait and one signal in `flb_downstream_worker.c`, both lost precision; no release, thread exit or `resource_loop_owner` pair moves. `QCore.CondvarJoin`, section `Existence`, bound by 54 new decision vectors. Registers `CONDVAR-USE-AFTER-UNSEEN-DESTROY`, `CONDVAR-NEW-OBJECT-THROUGH-OUT-PARAMETER` and `CONDVAR-NEVER-INITIALISED`.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "CONDVAR-REPEATED-DESTROY",
+      "operation": "retire",
+      "why": "DISCHARGED by CONDVAR-REPEATED-DESTROY (base 6cc887374). A destroy is admitted only where no earlier destroy of the same condvar reaches it without an init between, on any path the reader follows and through every call it does not (condvar_census/destroyed.rs, condvar_join::existence_verdict). QCore.CondvarJoin.a_read_program_uses_no_destroyed_condvar, 54 decision vectors. Controls in crates/quirin-source-analysis/tests/condvar_path_budgets/repeated.rs; 45 mutations caught. A wait, signal or broadcast after a destroy the reader follows is refused too; one after a destroy in unread code is CONDVAR-USE-AFTER-UNSEEN-DESTROY. Two rows move on Fluent Bit 1a9b0d532 and 046accf6, both lost precision.",
+      "source": "docs/reports/condvar-repeated-destroy/README.md"
+    },
+    {
+      "id": "CONDVAR-USE-AFTER-UNSEEN-DESTROY",
+      "operation": "register",
+      "title": "A wait or signal after a destroy that only unread code can run is admitted",
+      "text": "Soundness, rule 10q. Found by CONDVAR-REPEATED-DESTROY (base 6cc887374), not introduced by it. A wait, signal or broadcast is refused only for a destroy the reader follows to it by calls by name, thread starts, loops and recursion. Measured on a fixture: `start_something(&b); waiter(&b);`, where start_something is not read and may destroy the condvar, keeps the wait Discharged; so does a use in a function whose callers are not all read. Counting such destroys for uses as for destroys was measured: nine decisions instead of two move from Discharged to Unresolved on Fluent Bit 1a9b0d532 and on 046accf6, leaving 2 of 11 admitted pairs. DISCHARGE: derive which unread calls and unread callers can reach a destroy of the object (a declared effect, or the object's own allocation and publication), then count the rest for uses too, with controls and the moved rows listed.",
+      "source": "docs/reports/condvar-repeated-destroy/README.md"
+    },
+    {
+      "id": "CONDVAR-NEW-OBJECT-THROUGH-OUT-PARAMETER",
+      "operation": "register",
+      "title": "A new object returned through an out-parameter is read as one destroyed earlier",
+      "text": "Precision, rule 10q. Found by CONDVAR-REPEATED-DESTROY (base 6cc887374). flb_downstream_worker_runtime_start allocates and initialises a runtime and returns it through *out_runtime; the existence reader keys a condvar by struct and field and cannot tell it from the runtime an earlier flb_downstream_worker_runtime_stop destroyed. The wait at src/flb_downstream_worker.c:500 and the signal at :612 move from Discharged to Unresolved on Fluent Bit 1a9b0d532 and 046accf6. DISCHARGE: derive that what a call stores through an out-parameter, or returns, is an object it allocated and initialised, so that no earlier destroy is of it; recover the two rows with controls for a function that may store an old object.",
+      "source": "docs/reports/condvar-repeated-destroy/README.md"
+    },
+    {
+      "id": "CONDVAR-NEVER-INITIALISED",
+      "operation": "register",
+      "title": "A condvar no init was read for is taken as initialised",
+      "text": "Soundness, rule 10q. Found by CONDVAR-REPEATED-DESTROY (base 6cc887374), not introduced by it. An object a function declares counts as holding an initialised condvar. Measured on a fixture: `struct box b;` with no pthread_cond_init anywhere, whose condvar is destroyed after the last signal, is Discharged, at the base and now. An allocation counts the same way. By reading, an init of a condvar that is already initialised is not refused either. DISCHARGE: start a declared or allocated object as not initialised, accept only an init or a static initialiser, with controls, Lean parity and the moved rows listed.",
+      "source": "docs/reports/condvar-repeated-destroy/README.md"
+    }
+  ]
+}
