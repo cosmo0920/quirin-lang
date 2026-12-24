@@ -642,6 +642,7 @@ import QCore.ScalarPayloads
 import QCore.ScalarPositions
 import QCore.ScalarPrecedence
 import QCore.ScalarReadIdentity
+import QCore.ScalarRecordResult
 import QCore.ScalarReturnValue
 import QCore.ScalarRouteBranchPruning
 import QCore.ScalarRouteExitEdge

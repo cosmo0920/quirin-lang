@@ -338,3 +338,58 @@ contract {
     ensures normal resource_borrowed(name);
     ensures normal resource_return_borrowed_from(ctx, nullable);
 };
+
+// Card E2, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `cio_chunk_write` (`lib/chunkio/include/chunkio/cio_chunk.h:64`,
+//   `lib/chunkio/src/cio_chunk.c:310-326`): resets `ch->error_n` and delegates
+//   to `cio_memfs_write` (`lib/chunkio/src/cio_memfs.c:85-128`, reallocs
+//   internal `mf->buf_data` and copies `buf`) or `cio_file_write`
+//   (`lib/chunkio/src/cio_file.c:1280-1384`, resizes/copies `buf` into the
+//   chunk mapping and may call `cio_log_error`/`cio_log_debug(ch->ctx, ...)`
+//   at `:1297`, `:1356`, `:1361`, invoking `cio_options.log_cb`). Borrows all
+//   arguments; never frees `ch` or `buf`, never retains `buf`.
+// - `cio_options_init` (`lib/chunkio/include/chunkio/chunkio.h:126`,
+//   `lib/chunkio/src/chunkio.c:68-82`): zeroes `*options` with `memset` and
+//   initializes its scalar and NULL fields. Allocates nothing, frees nothing,
+//   retains nothing, and invokes no callback. Borrows `options`.
+// - `cio_stream_create` (`lib/chunkio/include/chunkio/cio_stream.h:35`,
+//   `lib/chunkio/src/cio_stream.c:113-178`): validates `name`, checks
+//   `cio_stream_get` and (for `CIO_STORE_FS`) `check_stream_path` (`:58-96`),
+//   allocates `st` (`malloc`, `:157`), copies `name` (`strdup`, `:163`,
+//   freeing `st` on failure), links `st` into `ctx->streams` (`:174`), and
+//   returns `st` (`:177`) or `NULL`. May call `cio_log_error`/`cio_log_debug`
+//   with `ctx` (`:83`, `:87`, `:121`, `:127`, `:132`, `:137`, `:145`, `:176`),
+//   invoking `cio_options.log_cb` with `(ctx, _, _, _, _)`. The returned
+//   stream is owned by `ctx->streams` (torn down with `ctx` by `cio_destroy`):
+//   `resource_return_borrowed_from(ctx, nullable)`.
+
+extern fn cio_chunk_write(ch: ptr<mut, u8>,
+                          buf: ptr<const, u8>,
+                          count: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_callback_member_invoked(ch, cio_options.log_cb, _, _, _, _, _);
+    ensures normal resource_return_none();
+};
+
+extern fn cio_options_init(options: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(options);
+    ensures normal resource_return_none();
+};
+
+extern fn cio_stream_create(ctx: ptr<mut, u8>,
+                            name: ptr<const, u8>,
+                            store_type: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(store_type);
+    ensures normal resource_callback_member_invoked(ctx, cio_options.log_cb, ctx, _, _, _, _);
+    ensures normal resource_return_borrowed_from(ctx, nullable);
+};

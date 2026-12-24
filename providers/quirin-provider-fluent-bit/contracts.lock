@@ -7,6 +7,53 @@
   "fluent_bit_revision": "da48bebbd878116853252914d9766491449e770f",
   "pinned": [
     {
+      "function": "ZSTD_createDCtx",
+      "module": "fluent_bit/compress_parser_strptime.qv",
+      "contract_sha256": "6a1ab3f3f52db41da00187ac7fdd391f97cc19a42aab1fbea9defd2298614da9",
+      "pinned_at": "2026-12-24T15:02:39Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/zstd-1.5.7/lib/decompress/zstd_decompress.c",
+              "kind": "definition",
+              "declaration_sha256": "1ba9d16ce248fabfc19ebf4e07defc311ccd06289af3ded65a81e10fb30a2138",
+              "body_sha256": "0bbae5f50dce0e5ea917a87f03e292b192e27ba42ad813a1e32de31d441a9768"
+            },
+            {
+              "path": "lib/zstd-1.5.7/lib/legacy/zstd_v02.c",
+              "kind": "definition",
+              "declaration_sha256": "90f627f249ef767b0899828de788561fb373d64d5b12fdfd7f7a5f239d357321",
+              "body_sha256": "56d0e1db2631893956c109c2fb758bab02b3af8f71a4b425a6a4d7dcad967b9f"
+            },
+            {
+              "path": "lib/zstd-1.5.7/lib/legacy/zstd_v03.c",
+              "kind": "definition",
+              "declaration_sha256": "90f627f249ef767b0899828de788561fb373d64d5b12fdfd7f7a5f239d357321",
+              "body_sha256": "56d0e1db2631893956c109c2fb758bab02b3af8f71a4b425a6a4d7dcad967b9f"
+            },
+            {
+              "path": "lib/zstd-1.5.7/lib/legacy/zstd_v04.c",
+              "kind": "definition",
+              "declaration_sha256": "90f627f249ef767b0899828de788561fb373d64d5b12fdfd7f7a5f239d357321",
+              "body_sha256": "56d0e1db2631893956c109c2fb758bab02b3af8f71a4b425a6a4d7dcad967b9f"
+            },
+            {
+              "path": "lib/zstd-1.5.7/lib/zstd.h",
+              "kind": "declaration",
+              "declaration_sha256": "6565bfdfcb2944e005cd3c03e3f7f739186d69bb8038163d53044c552d399b78"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "_flb_time_get",
       "module": "fluent_bit/event_decoder_metrics_env.qv",
       "contract_sha256": "3d92da2e9a277d076b92a0262aad7888ae142630e2debf46ddc56dacbc7eda6d",
@@ -821,6 +868,30 @@
               "kind": "definition",
               "declaration_sha256": "026a4514db8058908e290d78a96aa5baa6ede346731697ffacd6bc0a411d33cf",
               "body_sha256": "adebcb19449ac479237005a6004204fea0822ba621d0b3d1f4bfb1f00ee3f348"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "convert_attributes",
+      "module": "fluent_bit/opentelemetry/otel_json_log_ext.qv",
+      "contract_sha256": "c8c7ed1d094dbabe8b929f60cef24a9c5fb512548b1e7fdfec6b850e8f6bfec1",
+      "pinned_at": "2026-12-24T15:02:39Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "src/opentelemetry/flb_opentelemetry_traces.c",
+              "kind": "definition",
+              "declaration_sha256": "229d5e83d27731e46d2c89b37fb28d2396fc562d471bccb368fa9c0c07f16e96",
+              "body_sha256": "073bd2194615bafe3d1c250a09211466fe7b23298c2d6ba8113bf0380d72063e"
             }
           ]
         }
@@ -26391,6 +26462,30 @@
       ]
     },
     {
+      "function": "read_file_offset",
+      "module": "fluent_bit/event_decoder_metrics_env.qv",
+      "contract_sha256": "6874cbf0ec0888a81821574621f22ea5677ecf7079fe89f4468e78fd3eb6c7f7",
+      "pinned_at": "2026-12-24T15:02:39Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "src/flb_utils.c",
+              "kind": "definition",
+              "declaration_sha256": "daea681d4089a0f6602e93aa0d8dbbea7d9f3b509371373778789ae49c4ee32e",
+              "body_sha256": "98670b9fbcd16c87834e3444df8728ad542b50af8146b16211ba5483c5d13606"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "removeProtocol",
       "module": "fluent_bit/aws/aws_generator_locks_compress.qv",
       "contract_sha256": "aea8c83a02599f907effccbecdddcfafb5239c59e26cfe7c8cb4cc2e5fb1b21e",
@@ -28580,6 +28675,30 @@
               "kind": "definition",
               "declaration_sha256": "989da6693687ffe65e6359f6106126f2b3e77fc1518e1699478da91870e14f37",
               "body_sha256": "dccc749bc5534981d660208b133524ab571ffd02486d91450a05061ab05a5f42"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "supervisor_log",
+      "module": "fluent_bit/event_decoder_metrics_env.qv",
+      "contract_sha256": "6a88d0b097a7d1dc64c3cb7f84fe2da00f0858adaa78b83489b1bcef5b9d3564",
+      "pinned_at": "2026-12-24T15:02:39Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "src/flb_supervisor.c",
+              "kind": "definition",
+              "declaration_sha256": "258f883bc890477efb86e383821f5a7b77dd47d1e77d75c18976058b5244a25d",
+              "body_sha256": "1e46936e1958c0e4f0f7aa7e75381b9fc495a97b949f8977c00ec0d239102a3b"
             }
           ]
         }

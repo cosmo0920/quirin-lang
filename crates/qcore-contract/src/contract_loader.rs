@@ -520,7 +520,8 @@ pub const FUNCTION_POINTER_ABI_TYPE: &str = "fnptr";
 pub const VA_LIST_ABI_TYPE: &str = "va_list";
 
 /// Projection of a C `struct` or `union` passed by value at a parameter
-/// (borrowed-only, parameter-only, never a result type in v1).
+/// (borrowed-only) or returned by value when verified transitively scalar-only
+/// (`resource_return_none()` only, card E1-S1 / `MPACK-STRUCT-RESULT-BY-VALUE`).
 pub const RECORD_ABI_TYPE: &str = "record";
 
 /// Projection of a scalar-lane SIMD vector type (`__attribute__((vector_size(..)))`,
@@ -832,11 +833,10 @@ fn parameter_abi_types() -> impl Iterator<Item = &'static str> {
         .chain(std::iter::once(SIMD_VECTOR_ABI_TYPE))
 }
 
-/// The result vocabulary: `unit` plus every parameter type except `va_list`
-/// and `record`, which are parameter types only.
+/// The result vocabulary: `unit` plus every parameter type except `va_list`,
+/// which is a parameter type only.
 fn result_abi_types() -> impl Iterator<Item = &'static str> {
-    std::iter::once("unit")
-        .chain(parameter_abi_types().filter(|ty| *ty != VA_LIST_ABI_TYPE && *ty != RECORD_ABI_TYPE))
+    std::iter::once("unit").chain(parameter_abi_types().filter(|ty| *ty != VA_LIST_ABI_TYPE))
 }
 
 /// Load all selected modules atomically. No partial environment escapes on error.
@@ -3668,6 +3668,11 @@ fn load_function_in(
         let integer_parameter = |i: usize| {
             kinds.parameter_kind(i).is_integer() || kinds.parameter_kind(i).finalised_by_value()
         };
+        if return_type == RECORD_ABI_TYPE
+            && (result != ResourceReturnMode::None || result_kind.is_some())
+        {
+            return Err("a by-value record result admits only `resource_return_none()`".into());
+        }
         if result != ResourceReturnMode::None
             && !return_type.starts_with("ptr<")
             && !kinds.result_kind.is_integer()
@@ -5865,4 +5870,62 @@ pub fn declaration_hypotheses(
         .into_iter()
         .map(|(name, (_, graph))| (name, graph))
         .collect())
+}
+
+#[cfg(test)]
+mod scalar_record_result_tests {
+    use super::*;
+
+    fn load_single(body: &str) -> Result<ResourceContracts, String> {
+        load_resource_contract_sources(&BTreeMap::from([(
+            "record_result.qv".to_owned(),
+            format!("module contract;\n\n{body}"),
+        )]))
+    }
+
+    #[test]
+    fn record_result_admits_resource_return_none() {
+        let contracts = load_single(
+            "\
+extern fn k_read_tag(reader: ptr<mut, u8>) -> record
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_return_none();
+};
+",
+        )
+        .expect("`-> record` with `resource_return_none()` must load");
+        let sigs = declared_abi_signatures_of_cached(&contracts).expect("ABI signatures");
+        assert_eq!(sigs["k_read_tag"].result, RECORD_ABI_TYPE);
+    }
+
+    #[test]
+    fn record_result_rejects_non_none_return_modes() {
+        for return_clause in [
+            "ensures normal resource_return_owned(nullable);",
+            "ensures normal resource_return_owned(nonnull);",
+            "ensures normal resource_return_alias(reader, nullable);",
+            "ensures normal resource_return_interior(reader, nullable);",
+            "ensures normal resource_return_borrowed_from(reader, nullable);",
+            "ensures normal resource_return_slot_pointee(reader);",
+        ] {
+            let source = format!(
+                "\
+extern fn k_bad_tag(reader: ptr<mut, u8>) -> record
+contract {{
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    {return_clause}
+}};
+"
+            );
+            let err = load_single(&source)
+                .expect_err(&format!("`-> record` must reject `{return_clause}`"));
+            assert!(
+                !err.is_empty(),
+                "rejection error for `{return_clause}` must be non-empty"
+            );
+        }
+    }
 }

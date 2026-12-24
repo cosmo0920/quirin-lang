@@ -112,3 +112,23 @@ contract {
     ensures normal resource_borrowed(list);
     ensures normal resource_return_none();
 };
+
+// - `XXH_INLINE_XXH3_64bits_update` (`lib/cfl/lib/xxhash/xxhash.h:6645-6648`,
+//   prototype `:1348`, namespace-prefixed via `lib/cfl/include/cfl/cfl_hash.h:26,31`
+//   -> `lib/cfl/lib/xxhash/xxh3.h:54` `#define XXH_INLINE_ALL` ->
+//   `xxhash.h:391,495` `XXH_NAMESPACE = XXH_INLINE_`): delegates through
+//   `XXH3_update_regular` (`:6636-6641`) to `XXH3_update` (`:6554-6631`);
+//   returns `XXH_OK` when `input == NULL`, otherwise updates `state->totalLen`,
+//   `state->buffer`, `state->bufferedSize` and `state->acc` in place from
+//   `input[0..len]`. Does not allocate, free, or retain `state` or `input`.
+//   `XXH_errorcode` (`:572-575`) projects to `u32` (matching
+//   `XXH_INLINE_XXH3_64bits_reset` above).
+
+extern fn XXH_INLINE_XXH3_64bits_update(state: ptr<mut, u8>, input: ptr<const, u8>, len: usize) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(state);
+    ensures normal resource_borrowed(input);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};

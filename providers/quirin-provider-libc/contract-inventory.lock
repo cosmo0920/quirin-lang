@@ -262,8 +262,8 @@
       "sha256": "2abc6ec313b764da2848b3beec674519e097b6f786e343a96a0bb6ef303d0787"
     },
     "libc/math.qv": {
-      "clause_count": 25,
-      "declaration_count": 6,
+      "clause_count": 29,
+      "declaration_count": 7,
       "declarations": [
         {
           "clauses": 4,
@@ -331,13 +331,24 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "__builtin_isnan",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "faa45b1217f487b061fe61d8b4371dda8add9048c36f45bbb69b02be9fb87401"
+      "sha256": "0e668e6f066f430e3b5b24c98076fbfe1ef0204ee573992742a01bc973e51acd"
     },
     "libc/memory.qv": {
       "clause_count": 13,

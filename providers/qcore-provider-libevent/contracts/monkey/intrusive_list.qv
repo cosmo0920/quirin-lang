@@ -443,3 +443,24 @@ contract {
     ensures normal resource_borrowed(server);
     ensures normal resource_return_interior(buf, nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card E6):
+// `channel_write_in_file` (`lib/monkey/mk_server/mk_stream.c:48-66`,
+// `static inline`): delegates to `mk_sched_conn_sendfile`
+// (`lib/monkey/include/monkey/mk_scheduler.h:334-335`), which calls
+// `channel->io->send_file(channel->io->plugin, channel->fd, in->fd,
+// &in->bytes_offset, in->bytes_total)`. All transport implementations
+// (`net_plain_send_file` at `mk_net.c:78-130`, `mk_tls_send_file` at
+// `tls/tls_openssl.c:652-708` and `tls/tls_mbedtls.c:760-812`,
+// `mk_liana_send_file` at `plugins/liana/liana.c:97-155`) only read the file
+// descriptor and update `*file_offset` in place, freeing any temporary
+// sendfile buffer before return; none frees, stores, or transfers `channel` or
+// `in`. Borrows both parameters and returns a `size_t` byte count.
+extern fn channel_write_in_file(channel: ptr<mut, u8>,
+                                input: ptr<mut, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(channel);
+    ensures normal resource_borrowed(input);
+    ensures normal resource_return_none();
+};

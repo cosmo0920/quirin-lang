@@ -367,6 +367,15 @@ impl AggregateFacts {
             if self.typedef_class(id, 1) == TypeClass::Scalar)
     }
 
+    /// Card E1-S1 (`MPACK-STRUCT-RESULT-BY-VALUE`): whether `spelling`
+    /// (`struct TAG`, `union TAG`, or a typedef name) resolves in this unit to
+    /// a complete record whose members are transitively scalar-only
+    /// (`TypeClass::CustodyFree`). Any pointer-bearing, incomplete, ambiguous,
+    /// `volatile`/`_Atomic`, or unread type returns `false` (fail-closed).
+    pub(crate) fn is_custody_free_record_spelling(&self, spelling: &str) -> bool {
+        self.class_of_text(spelling, None, 0) == TypeClass::CustodyFree
+    }
+
     fn typedef_class(&self, id: &str, depth: usize) -> TypeClass {
         if depth > DEPTH {
             return TypeClass::Unread;

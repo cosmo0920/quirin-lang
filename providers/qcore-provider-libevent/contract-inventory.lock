@@ -453,8 +453,8 @@
       "sha256": "ad2203f6bcee7e208ea65fa0fbb86ff66a97ec282ad19d844c4ef2849d1d1063"
     },
     "monkey/intrusive_list.qv": {
-      "clause_count": 96,
-      "declaration_count": 6,
+      "clause_count": 100,
+      "declaration_count": 7,
       "declarations": [
         {
           "clauses": 5,
@@ -540,6 +540,18 @@
             }
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "channel_write_in_file",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
@@ -577,7 +589,7 @@
           }
         ]
       },
-      "sha256": "0561ef3643c6991a0edb0357a5bf53009783c610a71506f6a6115d8c39bfa46c"
+      "sha256": "f01cf56cc381e0ba2ed9da513623444da51ba580672dc9deca6a6c2217421ef9"
     },
     "monkey/logging.qv": {
       "clause_count": 10,

@@ -416,6 +416,12 @@
       "pinned_at": "2026-12-24T14:06:06Z"
     },
     {
+      "function": "__builtin_isnan",
+      "module": "libc/math.qv",
+      "contract_sha256": "3fa47a5d594b87b647a806e6a942f041b81910e17e32f375c68c2b725a5d1aef",
+      "pinned_at": "2026-12-24T15:02:38Z"
+    },
+    {
       "function": "__errno_location",
       "module": "libc/errno.qv",
       "contract_sha256": "795dce6050f8be1df645fd724e93015ce3ffa9de4d61e4ef4bb9a353b0ec7fb4",
