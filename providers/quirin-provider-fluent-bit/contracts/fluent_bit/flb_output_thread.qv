@@ -49,3 +49,16 @@ contract {
     ensures normal resource_on_return(ne, -1, resource_consumed(dispatch, nonnull));
     ensures normal resource_return_none();
 };
+
+// `output_thread_dispatch_pop` (`src/flb_output_thread.c:264-282`, pinned
+// commit da48bebbd8): static helper that locks `th_ins->dispatch_mutex`,
+// unlinks and removes the first `struct flb_output_dispatch *` from
+// `th_ins->dispatch_queue` (or `NULL` when empty), unlocks, and transfers
+// ownership of the popped dispatch to the caller (`output_thread_dispatch_drain`
+// / `output_thread_dispatch_discard_all` destroy it). Borrows `th_ins`.
+extern fn output_thread_dispatch_pop(th_ins: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(th_ins);
+    ensures normal resource_return_owned(nullable);
+};

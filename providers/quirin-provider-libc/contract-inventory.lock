@@ -425,8 +425,8 @@
       "sha256": "ee9feddd3eaefa2d33e78f7d297eedebae670113bfcf35bbbdd7d577ee278f2a"
     },
     "libc/process.qv": {
-      "clause_count": 36,
-      "declaration_count": 5,
+      "clause_count": 42,
+      "declaration_count": 6,
       "declarations": [
         {
           "clauses": 6,
@@ -474,13 +474,26 @@
           "name": "getgrnam_r",
           "resource_mode": null,
           "resource_table": "retaining"
+        },
+        {
+          "clauses": 6,
+          "name": "waitpid",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "bda76d08dc633c4eb66190619505efdc9ae74fd0ae47f33ad8e3078a519420f4"
+      "sha256": "04a995f52dbbc7c7465913633c45d82f3b579a4296810affcb12e4c8c90460a2"
     },
     "libc/pthread_mutex.qv": {
       "clause_count": 8,

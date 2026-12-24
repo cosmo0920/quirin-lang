@@ -1864,6 +1864,12 @@
       "pinned_at": "2026-10-25T18:10:00Z"
     },
     {
+      "function": "waitpid",
+      "module": "libc/process.qv",
+      "contract_sha256": "6d95cc54a2dcca8c8ddf1026be92f42b690c3774b163283c09f48a5c7fdf47fd",
+      "pinned_at": "2026-12-24T16:57:44Z"
+    },
+    {
       "function": "wcschr",
       "platform_scope": {
         "platforms": [

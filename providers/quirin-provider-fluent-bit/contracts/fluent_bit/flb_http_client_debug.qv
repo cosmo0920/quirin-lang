@@ -1,0 +1,18 @@
+// Contracts for include/fluent-bit/flb_http_client_debug.h.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`include/fluent-bit/flb_http_client_debug.h:26-30`):
+// - `flb_http_client_debug_enable`: static inline helper whose whole body is
+//   `c->cb_ctx = cb_ctx;`. Neither argument is freed and no ownership moves;
+//   `c` retains an unowned pointer to `cb_ctx` (`resource_retained_by`).
+extern fn flb_http_client_debug_enable(c: ptr<mut, u8>,
+                                       cb_ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_borrowed(cb_ctx);
+    ensures normal resource_retained_by(cb_ctx, c);
+    ensures normal resource_return_none();
+};

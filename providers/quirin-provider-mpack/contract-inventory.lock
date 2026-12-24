@@ -100,8 +100,8 @@
       "sha256": "8f9a7260b77d33071f7177099b69954ea2d1adbe45f41f6cddcc14801b5d25b2"
     },
     "mpack/writer.qv": {
-      "clause_count": 122,
-      "declaration_count": 34,
+      "clause_count": 126,
+      "declaration_count": 35,
       "declarations": [
         {
           "clauses": 4,
@@ -496,13 +496,25 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "mpack_write_tag",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "dae9c4ee4eb19c47bdee9602e748d4a03da3e8c40434c6c11a3c447e54695319"
+      "sha256": "8201f5f7f4fec0f8bc6e106c14ae5f1e38d64d165a357fdc138e1111d4ba526f"
     }
   },
   "outer_view": [],

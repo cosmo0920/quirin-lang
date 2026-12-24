@@ -124,6 +124,18 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/aws/flb_aws_credentials.qv"),
     ),
     (
+        "fluent_bit/aws/flb_aws_credentials_ec2.qv",
+        include_str!("../contracts/fluent_bit/aws/flb_aws_credentials_ec2.qv"),
+    ),
+    (
+        "fluent_bit/aws/flb_aws_credentials_http.qv",
+        include_str!("../contracts/fluent_bit/aws/flb_aws_credentials_http.qv"),
+    ),
+    (
+        "fluent_bit/aws/flb_aws_credentials_profile.qv",
+        include_str!("../contracts/fluent_bit/aws/flb_aws_credentials_profile.qv"),
+    ),
+    (
         "fluent_bit/aws/flb_aws_credentials_sts.qv",
         include_str!("../contracts/fluent_bit/aws/flb_aws_credentials_sts.qv"),
     ),
@@ -182,6 +194,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     (
         "fluent_bit/flb_callback.qv",
         include_str!("../contracts/fluent_bit/flb_callback.qv"),
+    ),
+    (
+        "fluent_bit/flb_cfl_ra_key.qv",
+        include_str!("../contracts/fluent_bit/flb_cfl_ra_key.qv"),
     ),
     (
         "fluent_bit/flb_cfl_record_accessor.qv",
@@ -272,6 +288,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/flb_http_client.qv"),
     ),
     (
+        "fluent_bit/flb_http_client_debug.qv",
+        include_str!("../contracts/fluent_bit/flb_http_client_debug.qv"),
+    ),
+    (
         "fluent_bit/flb_http_common.qv",
         include_str!("../contracts/fluent_bit/flb_http_common.qv"),
     ),
@@ -298,6 +318,14 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     (
         "fluent_bit/flb_input_metric.qv",
         include_str!("../contracts/fluent_bit/flb_input_metric.qv"),
+    ),
+    (
+        "fluent_bit/flb_input_profiles.qv",
+        include_str!("../contracts/fluent_bit/flb_input_profiles.qv"),
+    ),
+    (
+        "fluent_bit/flb_input_trace.qv",
+        include_str!("../contracts/fluent_bit/flb_input_trace.qv"),
     ),
     (
         "fluent_bit/flb_io.qv",
@@ -886,6 +914,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     (
         "fluent_bit/record_accessor/flb_ra_lex.qv",
         include_str!("../contracts/fluent_bit/record_accessor/flb_ra_lex.qv"),
+    ),
+    (
+        "fluent_bit/record_accessor/flb_ra_parser.qv",
+        include_str!("../contracts/fluent_bit/record_accessor/flb_ra_parser.qv"),
     ),
     (
         "fluent_bit/resource_busy_state.qv",

@@ -14,3 +14,42 @@ contract {
     ensures normal resource_borrowed(cmt);
     ensures normal resource_return_none();
 };
+
+// `input_metrics_resolve_tag` (`src/flb_input_metric.c:34-49`, pinned commit
+// da48bebbd8): static helper that unconditionally dereferences `*tag`
+// (`nonnull`), returning early without writing `*tag` or `*tag_len` when
+// `*tag != NULL`, and otherwise populating `*tag` with `ins->tag` or
+// `ins->name` (borrowed from `ins`) and `*tag_len` with its length.
+extern fn input_metrics_resolve_tag(ins: ptr<mut, u8>,
+                                    tag: ptr<mut, ptr<const, u8>>,
+                                    tag_len: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_out_derived(tag, ins, nonnull);
+    ensures normal resource_return_none();
+};
+
+// `input_metrics_append` (`src/flb_input_metric.c:145-166`, pinned commit
+// da48bebbd8): static helper behind `flb_input_metrics_append` and
+// `flb_input_metrics_append_skip_processor_stages`; resolves `tag`, runs
+// `input_metrics_encode` (which never destroys caller `cmt`, freeing only any
+// newly allocated `out_context != cmt` at `:89-91` and `:98-100`), appends
+// encoded msgpack via `input_metrics_append_encoded`, and destroys the
+// temporary msgpack buffer. Borrows all arguments; returns status `i32`.
+extern fn input_metrics_append(ins: ptr<mut, u8>,
+                               processor_starting_stage: usize,
+                               tag: ptr<const, u8>,
+                               tag_len: usize,
+                               cmt: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(processor_starting_stage);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_borrowed(cmt);
+    ensures normal resource_return_none();
+};

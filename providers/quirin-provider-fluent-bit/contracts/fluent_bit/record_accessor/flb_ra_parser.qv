@@ -1,0 +1,38 @@
+// Contracts for src/record_accessor/flb_ra_parser.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card G1):
+// - `flb_ra_parser_string_create` (`src/record_accessor/flb_ra_parser.c:224-249`,
+//   `include/fluent-bit/record_accessor/flb_ra_parser.h:69`): allocates `rp` via
+//   `flb_ra_parser_create()` (`:202-222`, `flb_calloc` + `flb_malloc(slist)`),
+//   allocates `rp->key` (`flb_malloc`, `:235`) and copies `str[0..len]` into
+//   `rp->key->name` via `flb_sds_create_len(str, len)` (`:242`) without
+//   retaining `str`. Destroys partial allocations via `flb_ra_parser_destroy(rp)`
+//   and returns `NULL` on any failure; returns a fresh heap-owned
+//   `struct flb_ra_parser *` (released by `flb_ra_parser_destroy`) on success.
+// - `flb_ra_parser_meta_create` (`src/record_accessor/flb_ra_parser.c:296-345`,
+//   `include/fluent-bit/record_accessor/flb_ra_parser.h:71`): allocates `rp` via
+//   `flb_ra_parser_create()`, copies `str[0..len]` into temporary `flb_sds_t s`
+//   via `flb_sds_create_len(str, len)` (`:312`) without retaining `str`, runs
+//   flex/bison `flb_ra_parse(rp, s, scanner)` and releases `s`, `buf`, and
+//   `scanner` (`:326-328`), transfers `rp->slist` to `rp->key->subkeys` when
+//   `FLB_RA_PARSER_KEYMAP` (`:331-337`), destroys `rp` and returns `NULL` on
+//   error (`:339-342`), and returns a fresh heap-owned `struct flb_ra_parser *`
+//   (released by `flb_ra_parser_destroy`) on success.
+
+extern fn flb_ra_parser_string_create(str: ptr<mut, u8>, len: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(str);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_ra_parser_meta_create(str: ptr<mut, u8>, len: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(str);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_owned(nullable);
+};
