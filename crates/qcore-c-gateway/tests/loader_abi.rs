@@ -1943,3 +1943,142 @@ contract {
         );
     }
 }
+
+/// Card E1-S1 (`MPACK-STRUCT-RESULT-BY-VALUE`): a by-value struct/union result
+/// projects to `-> record` ONLY when the analysed unit's Clang AST verifies
+/// the record is transitively scalar-only (zero pointer members); any
+/// pointer-bearing struct result remains refused/withdrawn fail-closed.
+#[test]
+fn scalar_record_result_by_value_admits_scalar_only_and_refuses_pointer_bearing() {
+    if !clang_available() {
+        return;
+    }
+
+    let contracts = load(
+        "\
+extern fn k_read_tag(reader: ptr<mut, u8>) -> record
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_return_none();
+};
+
+extern fn k_peek_tag(reader: ptr<mut, u8>) -> record
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_return_none();
+};
+",
+    );
+
+    // 1. Pure-scalar typedef struct (and forward-declared struct with nested scalar union)
+    //    projects to `-> record` and audits Safe.
+    let scalar_source = "\
+typedef struct {
+    int type;
+    unsigned long long u;
+} scalar_tag_t;
+
+typedef struct k_reader_s {
+    int pos;
+} k_reader_t;
+
+scalar_tag_t k_read_tag(k_reader_t *reader);
+scalar_tag_t k_peek_tag(k_reader_t *reader);
+
+int w_scalar(k_reader_t *r) {
+    scalar_tag_t tag = k_read_tag(r);
+    scalar_tag_t peek = k_peek_tag(r);
+    if (peek.type != 0) {
+        return tag.type;
+    }
+    return 0;
+}
+";
+    let scalar_unit = C11TranslationUnit {
+        source: scalar_source,
+        ..C11TranslationUnit::default()
+    };
+    let scalar_result = analyze_unrestricted_c11(&scalar_unit, "w_scalar", &contracts)
+        .expect("scalar record fixture analyses");
+    assert!(
+        matches!(scalar_result, UnrestrictedLegacyResult::Safe(_)),
+        "scalar-only by-value struct return must audit Safe, got: {scalar_result:?}"
+    );
+
+    // 2. Forward-declared struct with nested scalar union (mpack_tag_t shape) also audits Safe.
+    let nested_source = "\
+typedef enum { K_NIL = 0, K_UINT = 1 } k_type_t;
+typedef struct k_tag_s k_tag_t;
+struct k_tag_s {
+    k_type_t type;
+    signed char exttype;
+    union {
+        unsigned long long u;
+        long long i;
+        double d;
+    } v;
+};
+typedef struct k_reader_s { int pos; } k_reader_t;
+
+k_tag_t k_read_tag(k_reader_t *reader);
+
+int w_nested(k_reader_t *r) {
+    k_tag_t tag = k_read_tag(r);
+    return (int)tag.type;
+}
+";
+    let nested_unit = C11TranslationUnit {
+        source: nested_source,
+        ..C11TranslationUnit::default()
+    };
+    let nested_result = analyze_unrestricted_c11(&nested_unit, "w_nested", &contracts)
+        .expect("nested scalar record fixture analyses");
+    assert!(
+        matches!(nested_result, UnrestrictedLegacyResult::Safe(_)),
+        "mpack_tag_t-shaped scalar struct return must audit Safe, got: {nested_result:?}"
+    );
+
+    // 3. Pointer-bearing struct return is STILL refused/withdrawn fail-closed!
+    let ptr_source = "\
+typedef struct {
+    void *ptr;
+    int len;
+} ptr_tag_t;
+
+typedef struct k_reader_s {
+    int pos;
+} k_reader_t;
+
+ptr_tag_t k_read_tag(k_reader_t *reader);
+
+int w_ptr(k_reader_t *r) {
+    ptr_tag_t tag = k_read_tag(r);
+    return tag.len;
+}
+";
+    let ptr_unit = C11TranslationUnit {
+        source: ptr_source,
+        ..C11TranslationUnit::default()
+    };
+    let ptr_result = analyze_unrestricted_c11(&ptr_unit, "w_ptr", &contracts)
+        .expect("pointer-bearing record fixture analyses");
+    match ptr_result {
+        UnrestrictedLegacyResult::Unknown { partial, .. } => {
+            let summary = partial.expect("partial summary published for pointer-bearing struct");
+            let wp = function(&summary, "w_ptr");
+            assert_eq!(wp.status, AnalysisStatus::Unknown);
+            assert!(
+                unsupported(wp)
+                    .iter()
+                    .any(|msg| msg.contains("withdrawn against its C declaration")),
+                "pointer-bearing struct return must withdraw the contract: {:?}",
+                unsupported(wp)
+            );
+        }
+        other => panic!(
+            "pointer-bearing by-value struct return must stay Unknown (fail-closed), got: {other:?}"
+        ),
+    }
+}

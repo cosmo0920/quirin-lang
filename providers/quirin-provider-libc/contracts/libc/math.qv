@@ -102,3 +102,15 @@ contract {
     ensures normal resource_borrowed(x);
     ensures normal resource_return_none();
 };
+
+// `__builtin_isnan`: glibc `<math.h>:1148` expands `isnan(x)` to
+// `__builtin_isnan(x)` (C11 7.12.3.4). Scalar in, `int` out, no C fault
+// case, no memory access or resource custody effect.
+
+extern fn __builtin_isnan(x: f64) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(x);
+    ensures normal resource_return_none();
+};

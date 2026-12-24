@@ -436,6 +436,35 @@
       ]
     },
     {
+      "function": "cprof_mpack_consume_int_tag",
+      "module": "cprofiles/cprofiles.qv",
+      "contract_sha256": "2291ba319a88bb3da4107af46f1853b98fdb8210fd1d86aba42fbb399d2e7acb",
+      "pinned_at": "2026-12-24T15:02:40Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cprofiles/include/cprofiles/cprof_mpack_utils.h",
+              "kind": "declaration",
+              "declaration_sha256": "d4d0d74945fc06de2df8fc71b1dbd15bec11ae086f72910b2753c0d939232d7a"
+            },
+            {
+              "path": "lib/cprofiles/src/cprof_mpack_utils.c",
+              "kind": "definition",
+              "declaration_sha256": "d4d0d74945fc06de2df8fc71b1dbd15bec11ae086f72910b2753c0d939232d7a",
+              "body_sha256": "635ae13c663623414ba216b6e1fcadeacb0d7a0ec50f19b364c1831a5789dea9"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "cprof_mpack_consume_uint32_tag",
       "module": "cprofiles/cprofiles.qv",
       "contract_sha256": "dbc2234f36c98388dd162a9b4d36ffc9dd5294750a522348ecfc0798e0ae6606",
@@ -488,6 +517,64 @@
               "kind": "definition",
               "declaration_sha256": "dc00a08eb2a32e2f04b6c40a27e67dd7d430f767b2dd0980018c5c1b6e1be06c",
               "body_sha256": "0c6c65ef5a806bcbb3dd6e66f99173765894aa9c97bee2b5048564ea8e1f3d45"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "cprof_mpack_consume_uint_tag",
+      "module": "cprofiles/cprofiles.qv",
+      "contract_sha256": "1954abed4fd5de318d4dd647a7bb59c44f3e6c363f4c5a6b9cdc4141ab869af5",
+      "pinned_at": "2026-12-24T15:02:40Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cprofiles/include/cprofiles/cprof_mpack_utils.h",
+              "kind": "declaration",
+              "declaration_sha256": "07eba90bd561925fca2e6498be802529f1dc9f5effca44cd5f8e7f2390c00474"
+            },
+            {
+              "path": "lib/cprofiles/src/cprof_mpack_utils.c",
+              "kind": "definition",
+              "declaration_sha256": "07eba90bd561925fca2e6498be802529f1dc9f5effca44cd5f8e7f2390c00474",
+              "body_sha256": "82c1a218653679a9d9b88567b48ab7158da689c08fe9bdf5991f9676f3b44230"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "cprof_mpack_peek_type",
+      "module": "cprofiles/cprofiles.qv",
+      "contract_sha256": "f44ec1648889c6dacd432057c20f057f285ca3d361b14abc7c20090fdbb49196",
+      "pinned_at": "2026-12-24T15:02:40Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cprofiles/include/cprofiles/cprof_mpack_utils.h",
+              "kind": "declaration",
+              "declaration_sha256": "bd4b01e5f135f4f6317d2279152e6d0463dc169aeed775cd5f13705f0af5a46d"
+            },
+            {
+              "path": "lib/cprofiles/src/cprof_mpack_utils.c",
+              "kind": "definition",
+              "declaration_sha256": "bd4b01e5f135f4f6317d2279152e6d0463dc169aeed775cd5f13705f0af5a46d",
+              "body_sha256": "720c4c834feb121b8616aa5f8202bdc8c350a7bb1c97db47442384ebfb78abf2"
             }
           ]
         }
@@ -552,6 +639,35 @@
       ]
     },
     {
+      "function": "cprof_profile_create",
+      "module": "cprofiles/cprofiles.qv",
+      "contract_sha256": "3181395c6c4c93aea744e8081213f217ee1dcf05a4efe7bc1db68fead75f8961",
+      "pinned_at": "2026-12-24T15:02:40Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cprofiles/include/cprofiles/cprofiles.h",
+              "kind": "declaration",
+              "declaration_sha256": "4dd932579bd0f93b3f624ec2b3bce9f2cabba54218f721370da68e5479eebb31"
+            },
+            {
+              "path": "lib/cprofiles/src/cprof_profile.c",
+              "kind": "definition",
+              "declaration_sha256": "4dd932579bd0f93b3f624ec2b3bce9f2cabba54218f721370da68e5479eebb31",
+              "body_sha256": "99992bffd40f9e484ffe9a4335e923bc5f1d35427c279e56288cc1c4fe2e94aa"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "encode_uint64_t",
       "module": "cprofiles/cprofiles.qv",
       "contract_sha256": "66fb2eab36597161f7a6652e39d02677d053ba415a868e6a2ab29a920206f3e5",
@@ -575,6 +691,68 @@
               "kind": "definition",
               "declaration_sha256": "731ecf942de566d82d4f52fe228c85f7cce5912629deffc12bdd99694c569fb1",
               "body_sha256": "94390ded032d7ff88d73b2eaac008ec92fa139ae5032e6681ca2674336126509"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "pack_cfl_variant_kvlist",
+      "module": "cprofiles/cprofiles.qv",
+      "contract_sha256": "fc9ccd02335ac56e9ce52192c7fd5dc1bdd6f4d4b386dc6733ef46640f11f7eb",
+      "pinned_at": "2026-12-24T15:02:40Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/include/cmetrics/cmt_variant_utils.h",
+              "kind": "declaration",
+              "declaration_sha256": "ddd2b383927c800af6cb58849254396774bab1af3b8a92da26a50e5bc1dc8af6"
+            },
+            {
+              "path": "lib/cmetrics/include/cmetrics/cmt_variant_utils.h",
+              "kind": "definition",
+              "declaration_sha256": "ddd2b383927c800af6cb58849254396774bab1af3b8a92da26a50e5bc1dc8af6",
+              "body_sha256": "b1b581e7d1a7ba0931ef5dbd39faf0ed186003bb82d09849efff85ed788b2441"
+            },
+            {
+              "path": "lib/cprofiles/include/cprofiles/cprof_variant_utils.h",
+              "kind": "declaration",
+              "declaration_sha256": "ddd2b383927c800af6cb58849254396774bab1af3b8a92da26a50e5bc1dc8af6"
+            },
+            {
+              "path": "lib/cprofiles/include/cprofiles/cprof_variant_utils.h",
+              "kind": "definition",
+              "declaration_sha256": "ddd2b383927c800af6cb58849254396774bab1af3b8a92da26a50e5bc1dc8af6",
+              "body_sha256": "b1b581e7d1a7ba0931ef5dbd39faf0ed186003bb82d09849efff85ed788b2441"
+            },
+            {
+              "path": "lib/ctraces/include/ctraces/ctr_variant_utils.h",
+              "kind": "declaration",
+              "declaration_sha256": "ddd2b383927c800af6cb58849254396774bab1af3b8a92da26a50e5bc1dc8af6"
+            },
+            {
+              "path": "lib/ctraces/include/ctraces/ctr_variant_utils.h",
+              "kind": "definition",
+              "declaration_sha256": "ddd2b383927c800af6cb58849254396774bab1af3b8a92da26a50e5bc1dc8af6",
+              "body_sha256": "b1b581e7d1a7ba0931ef5dbd39faf0ed186003bb82d09849efff85ed788b2441"
+            },
+            {
+              "path": "plugins/processor_content_modifier/cm_utils.h",
+              "kind": "declaration",
+              "declaration_sha256": "ddd2b383927c800af6cb58849254396774bab1af3b8a92da26a50e5bc1dc8af6"
+            },
+            {
+              "path": "plugins/processor_content_modifier/cm_utils.h",
+              "kind": "definition",
+              "declaration_sha256": "ddd2b383927c800af6cb58849254396774bab1af3b8a92da26a50e5bc1dc8af6",
+              "body_sha256": "b1b581e7d1a7ba0931ef5dbd39faf0ed186003bb82d09849efff85ed788b2441"
             }
           ]
         }

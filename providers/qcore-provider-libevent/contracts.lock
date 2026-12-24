@@ -701,6 +701,30 @@
       ]
     },
     {
+      "function": "channel_write_in_file",
+      "module": "monkey/intrusive_list.qv",
+      "contract_sha256": "1921238629b37f8a7318592c4066a9f12eabaf6ee8a64c29ad97600e3a43a651",
+      "pinned_at": "2026-12-24T15:02:39Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/monkey/mk_server/mk_stream.c",
+              "kind": "definition",
+              "declaration_sha256": "243481508d40b9fec2107afcfa1a68e1d5f698f220466641f8fe0d70f925d7fe",
+              "body_sha256": "6cbad98cd0694c8108661757bdfa8d71c491c528e07dce2996062d822c1f55cc"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "event_base_get_features",
       "module": "monkey/scalar_observation.qv",
       "contract_sha256": "310fa234b79e708ce7ac225ef5c0cf1e46a614fbfab342d43c22185c18cf9ca8",

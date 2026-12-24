@@ -118,6 +118,41 @@
       ],
       "module": "cprofiles/cprofiles.qv",
       "package": "checkers/cprofiles-check"
+    },
+    {
+      "functions": [
+        "pack_cfl_variant_kvlist"
+      ],
+      "module": "cprofiles/cprofiles.qv",
+      "package": "checkers/cprofiles-check"
+    },
+    {
+      "functions": [
+        "cprof_mpack_consume_int_tag"
+      ],
+      "module": "cprofiles/cprofiles.qv",
+      "package": "checkers/cprofiles-check"
+    },
+    {
+      "functions": [
+        "cprof_mpack_consume_uint_tag"
+      ],
+      "module": "cprofiles/cprofiles.qv",
+      "package": "checkers/cprofiles-check"
+    },
+    {
+      "functions": [
+        "cprof_mpack_peek_type"
+      ],
+      "module": "cprofiles/cprofiles.qv",
+      "package": "checkers/cprofiles-check"
+    },
+    {
+      "functions": [
+        "cprof_profile_create"
+      ],
+      "module": "cprofiles/cprofiles.qv",
+      "package": "checkers/cprofiles-check"
     }
   ],
   "crate": {
@@ -270,6 +305,17 @@
     },
     {
       "arity": 2,
+      "function": "cprof_mpack_consume_int_tag",
+      "module": "cprofiles/cprofiles.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
       "function": "cprof_mpack_consume_uint32_tag",
       "module": "cprofiles/cprofiles.qv",
       "parameters": [
@@ -288,6 +334,27 @@
         "ptr<mut, u8>"
       ],
       "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "cprof_mpack_consume_uint_tag",
+      "module": "cprofiles/cprofiles.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "cprof_mpack_peek_type",
+      "module": "cprofiles/cprofiles.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "u32",
       "variadic": false
     },
     {
@@ -315,6 +382,14 @@
       "variadic": false
     },
     {
+      "arity": 0,
+      "function": "cprof_profile_create",
+      "module": "cprofiles/cprofiles.qv",
+      "parameters": [],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
       "arity": 5,
       "function": "encode_uint64_t",
       "module": "cprofiles/cprofiles.qv",
@@ -324,6 +399,17 @@
         "ptr<mut, u8>",
         "ptr<mut, u8>",
         "u64"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "pack_cfl_variant_kvlist",
+      "module": "cprofiles/cprofiles.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
       ],
       "result": "i32",
       "variadic": false

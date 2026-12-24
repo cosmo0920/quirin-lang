@@ -1183,6 +1183,25 @@ pub(crate) fn with_indirect_call_unit<T>(f: impl FnOnce(&IndirectCallUnit<'_>) -
     })
 }
 
+/// Card E1-S1 (`MPACK-STRUCT-RESULT-BY-VALUE`): whether `spelling` (a typedef
+/// name or `struct TAG` / `union TAG`) resolves in the analysed unit's Clang
+/// AST to a complete record whose members are transitively scalar-only
+/// (`TypeClass::CustodyFree`). Returns `false` outside an analysed source, on
+/// any Clang failure, or for any pointer-bearing, incomplete, or ambiguous
+/// type (fail-closed).
+pub(crate) fn is_custody_free_record(spelling: &str) -> bool {
+    ANALYSED_SOURCE.with(|cell| {
+        let borrow = cell.borrow();
+        let Some(context) = borrow.as_ref() else {
+            return false;
+        };
+        let Some(ast) = unit_ast(context) else {
+            return false;
+        };
+        ast.aggregates.is_custody_free_record_spelling(spelling)
+    })
+}
+
 impl StatementIndex {
     pub(crate) fn read(function: &str) -> Option<Self> {
         ANALYSED_SOURCE.with(|cell| {

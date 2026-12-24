@@ -422,8 +422,8 @@
       "sha256": "f8467179ccadd68d358c1d7338f493821831d4b764b2e2e9147953d3bce83f7c"
     },
     "cfl/resource_object.qv": {
-      "clause_count": 27,
-      "declaration_count": 8,
+      "clause_count": 32,
+      "declaration_count": 9,
       "declarations": [
         {
           "clauses": 3,
@@ -526,17 +526,30 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "XXH_INLINE_XXH3_64bits_update",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "3afca0a1028c2240664f1775efbd4c2b61390159531cd8f37b0f1659b01f6c3c"
+      "sha256": "95967073eef3e60628ed52369d3d59c06638c62fded36910e3270e5783cf7340"
     },
     "cfl/sds_lifetime.qv": {
-      "clause_count": 179,
-      "declaration_count": 42,
+      "clause_count": 183,
+      "declaration_count": 43,
       "declarations": [
         {
           "clauses": 3,
@@ -570,6 +583,25 @@
           "resource_mode": {
             "parameters": [
               "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "interior",
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "cfl_arena_malloc",
+          "resource_mode": {
+            "parameters": [
               "borrowed",
               "borrowed"
             ],
@@ -1077,7 +1109,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "2e2c1b6cc57e9a85bf5fffb64e6c645b57ed6b9ab1980f151ab3aeb432d50ba0"
+      "sha256": "d55fb338a2cc0a1dd58385e27b9a15cabbf361fdc5ffa45cc183ebe615d26f22"
     },
     "cfl/time.qv": {
       "clause_count": 2,

@@ -130,8 +130,11 @@
     },
     {
       "functions": [
+        "calculate_label_set_hash",
+        "cfl_variant_string_to_otlp_any_value",
         "cmt_counter_get_val",
         "cmt_decode_prometheus_create",
+        "cmt_double_snprintf",
         "cmt_encode_msgpack_create",
         "cmt_encode_opentelemetry_create",
         "cmt_encode_opentelemetry_destroy",
@@ -141,10 +144,13 @@
         "cmt_histogram_buckets_create_size",
         "cmt_label_add",
         "cmt_label_index_init",
+        "cmt_time_from_ns",
         "create_map_label",
         "decode_numerical_message",
         "decode_numerical_time_series",
-        "destroy_exemplar"
+        "destroy_exemplar",
+        "format_context_common",
+        "format_metric_name"
       ],
       "module": "cmetrics/resource_codec_labels.qv",
       "package": "checkers/cmetrics-check"
@@ -277,6 +283,27 @@
     "version": "0.1.0"
   },
   "functions": [
+    {
+      "arity": 2,
+      "function": "calculate_label_set_hash",
+      "module": "cmetrics/resource_codec_labels.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u64"
+      ],
+      "result": "u64",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "cfl_variant_string_to_otlp_any_value",
+      "module": "cmetrics/resource_codec_labels.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
     {
       "arity": 3,
       "function": "cmt_atomic_compare_exchange",
@@ -493,6 +520,20 @@
         "ptr<mut, u8>"
       ],
       "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 5,
+      "function": "cmt_double_snprintf",
+      "module": "cmetrics/resource_codec_labels.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "usize",
+        "f64",
+        "i32",
+        "ptr<const, u8>"
+      ],
+      "result": "i32",
       "variadic": false
     },
     {
@@ -1372,6 +1413,17 @@
       "variadic": false
     },
     {
+      "arity": 2,
+      "function": "cmt_time_from_ns",
+      "module": "cmetrics/resource_codec_labels.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u64"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
       "arity": 1,
       "function": "cmt_untyped_destroy",
       "module": "cmetrics/resource_metrics.qv",
@@ -1437,6 +1489,31 @@
       "module": "cmetrics/resource_codec_labels.qv",
       "parameters": [
         "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 4,
+      "function": "format_context_common",
+      "module": "cmetrics/resource_codec_labels.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, ptr<mut, u8>>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "format_metric_name",
+      "module": "cmetrics/resource_codec_labels.qv",
+      "parameters": [
+        "ptr<mut, ptr<mut, u8>>",
+        "ptr<mut, u8>",
+        "ptr<const, u8>"
       ],
       "result": "unit",
       "variadic": false

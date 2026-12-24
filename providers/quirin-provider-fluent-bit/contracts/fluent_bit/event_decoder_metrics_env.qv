@@ -398,3 +398,41 @@ contract {
     ensures normal resource_borrowed(buf_size);
     ensures normal resource_return_none();
 };
+
+// `read_file_offset` (`src/flb_utils.c:2193-2272`): static helper behind
+// `flb_utils_read_file` / `flb_utils_read_file_offset` /
+// `flb_utils_read_file_offset_safe` (`pack_json_utils.qv:186-225`). Returns `0`
+// after allocating `*out_buf` via `flb_calloc(1, bytes_to_read + 1)` (non-NULL)
+// and writing `*out_size`, or `-1` on any error leaving both untouched (freeing
+// `buf` before returning `-1` on `ferror` at `:2259`).
+extern fn read_file_offset(path: ptr<mut, u8>,
+                           offset_start: i64,
+                           offset_end: i64,
+                           out_buf: ptr<mut, ptr<mut, u8>>,
+                           out_size: ptr<mut, u8>,
+                           nofollow: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(path);
+    ensures normal resource_borrowed(offset_start);
+    ensures normal resource_borrowed(offset_end);
+    ensures normal resource_on_return(ne, -1, resource_out(out_buf, nonnull));
+    ensures normal resource_on_return(eq, -1, resource_borrowed(out_buf));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_on_return(ne, -1, resource_written(out_size));
+    ensures normal resource_borrowed(nofollow);
+    ensures normal resource_return_none();
+};
+
+// `supervisor_log` (`src/flb_supervisor.c:76-91`): formats `fmt` and variadic
+// tail via `va_start`/`vsnprintf`/`va_end` into a stack-local `char buf[512]`
+// and forwards `buf` to `flb_log_print`. Borrows `level`, `fmt`, and every
+// trailing variadic argument; returns `void`.
+extern fn supervisor_log(level: i32, fmt: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(level);
+    ensures normal resource_borrowed(fmt);
+    ensures normal resource_variadic_borrowed_tail();
+    ensures normal resource_return_none();
+};

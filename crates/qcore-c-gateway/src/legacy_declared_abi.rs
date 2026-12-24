@@ -2634,11 +2634,13 @@ fn project_scalar(
                     )
                 }
                 // A by-value aggregate parameter projects to `RECORD_ABI_TYPE`
-                // (`record`, borrowed-only, parameter-only); a by-value
-                // aggregate result remains refused.
-                TypedefTarget::Aggregate { stars: 0 } => {
-                    (!result).then(|| BTreeSet::from([RECORD_ABI_TYPE]))
-                }
+                // (`record`, borrowed-only); a by-value aggregate result
+                // projects to `RECORD_ABI_TYPE` only when the analysed unit's
+                // Clang AST verifies the record is transitively scalar-only
+                // (`TypeClass::CustodyFree`, card E1-S1).
+                TypedefTarget::Aggregate { stars: 0 } => (!result
+                    || crate::typed_access_path::is_custody_free_record(name))
+                .then(|| BTreeSet::from([RECORD_ABI_TYPE])),
                 // Card W43-ABI-ENUM-AND-CONST-PP (rule 12u): an untagged
                 // enumeration's value is the integer projection Clang states
                 // for it, asked by the outermost name (a typedef is
@@ -2678,9 +2680,9 @@ fn project_scalar(
             super::enum_projection::project(&format!("enum {tag}"))
                 .map(|spelling| BTreeSet::from([spelling]))
         }
-        ["struct" | "union", tag] if is_c_identifier(tag) => {
-            (!result).then(|| BTreeSet::from([RECORD_ABI_TYPE]))
-        }
+        [kw @ ("struct" | "union"), tag] if is_c_identifier(tag) => (!result
+            || crate::typed_access_path::is_custody_free_record(&format!("{kw} {tag}")))
+        .then(|| BTreeSet::from([RECORD_ABI_TYPE])),
         _ => None,
     }
 }

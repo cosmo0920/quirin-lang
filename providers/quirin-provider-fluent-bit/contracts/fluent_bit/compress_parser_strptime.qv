@@ -305,3 +305,15 @@ contract {
     ensures normal resource_out(scanner, nullable);
     ensures normal resource_return_none();
 };
+
+// `ZSTD_createDCtx` (`lib/zstd-1.5.7/lib/decompress/zstd_decompress.c:310-314`,
+// `lib/zstd-1.5.7/lib/zstd.h:304`): allocates and initializes a `ZSTD_DCtx`
+// via `ZSTD_createDCtx_internal(ZSTD_defaultCMem)` (`ZSTD_customMalloc`),
+// returning a fresh caller-owned context pointer or `NULL` on OOM (released by
+// `ZSTD_freeDCtx`). Legacy static variants (`zstd_v02.c:3341`, `zstd_v03.c:2981`,
+// `zstd_v04.c:2469`) share the same signature and `malloc`-owned nullable return.
+extern fn ZSTD_createDCtx() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_owned(nullable);
+};
