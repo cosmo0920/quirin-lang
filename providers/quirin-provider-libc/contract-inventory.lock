@@ -1248,7 +1248,7 @@
       "sha256": "7687c8293076edac8edd1598ce4941b92dfd47b0b244e089c6a0c5533a442d12"
     },
     "libc/stdlib.qv": {
-      "clause_count": 132,
+      "clause_count": 137,
       "declaration_count": 25,
       "declarations": [
         {
@@ -1330,31 +1330,31 @@
           "resource_table": "functions"
         },
         {
-          "clauses": 7,
+          "clauses": 8,
           "name": "strtol",
           "resource_mode": null,
           "resource_table": "retaining"
         },
         {
-          "clauses": 7,
+          "clauses": 8,
           "name": "strtoll",
           "resource_mode": null,
           "resource_table": "retaining"
         },
         {
-          "clauses": 7,
+          "clauses": 8,
           "name": "strtoul",
           "resource_mode": null,
           "resource_table": "retaining"
         },
         {
-          "clauses": 7,
+          "clauses": 8,
           "name": "strtoull",
           "resource_mode": null,
           "resource_table": "retaining"
         },
         {
-          "clauses": 6,
+          "clauses": 7,
           "name": "strtod",
           "resource_mode": null,
           "resource_table": "retaining"
@@ -1507,7 +1507,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "5855bab95868432e091a47d9090891d05a84be2009860d452867d054600c809c"
+      "sha256": "6850aeb3f2a8eec92b9a2c28df7baff96d5dcbe19ae2ba385629fb9c06c20274"
     },
     "libc/stream_path_helpers.qv": {
       "clause_count": 30,

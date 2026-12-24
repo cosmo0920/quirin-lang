@@ -129,12 +129,12 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(js);
     ensures normal resource_borrowed(len);
-    ensures normal resource_on_return(eq, 0, resource_out(buffer, nullable));
-    ensures normal resource_on_return(ne, 0, resource_borrowed(buffer));
+    ensures normal resource_on_return(ne, -1, resource_out(buffer, nullable));
+    ensures normal resource_on_return(eq, -1, resource_borrowed(buffer));
     ensures normal resource_borrowed(size);
-    ensures normal resource_on_return(eq, 0, resource_written(size));
+    ensures normal resource_on_return(ne, -1, resource_written(size));
     ensures normal resource_borrowed(root_type);
-    ensures normal resource_on_return(eq, 0, resource_written(root_type));
+    ensures normal resource_on_return(ne, -1, resource_written(root_type));
     ensures normal resource_borrowed(consumed);
     ensures normal resource_return_none();
 };
@@ -144,14 +144,14 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(js);
     ensures normal resource_borrowed(len);
-    ensures normal resource_on_return(eq, 0, resource_out(buffer, nullable));
-    ensures normal resource_on_return(ne, 0, resource_borrowed(buffer));
+    ensures normal resource_on_return(ne, -1, resource_out(buffer, nullable));
+    ensures normal resource_on_return(eq, -1, resource_borrowed(buffer));
     ensures normal resource_borrowed(size);
-    ensures normal resource_on_return(eq, 0, resource_written(size));
+    ensures normal resource_on_return(ne, -1, resource_written(size));
     ensures normal resource_borrowed(root_type);
-    ensures normal resource_on_return(eq, 0, resource_written(root_type));
+    ensures normal resource_on_return(ne, -1, resource_written(root_type));
     ensures normal resource_borrowed(out_records);
-    ensures normal resource_on_return(eq, 0, resource_written(out_records));
+    ensures normal resource_on_return(ne, -1, resource_written(out_records));
     ensures normal resource_borrowed(consumed);
     ensures normal resource_return_none();
 };
@@ -164,6 +164,7 @@ contract {
     ensures normal resource_on_return(eq, 0, resource_out(buffer, nonnull));
     ensures normal resource_on_return(ne, 0, resource_borrowed(buffer));
     ensures normal resource_borrowed(size);
+    ensures normal resource_on_return(eq, 0, resource_written(size));
     ensures normal resource_borrowed(state);
     ensures normal resource_return_none();
 };
@@ -178,6 +179,7 @@ contract {
     ensures normal resource_on_return(eq, 0, resource_out(out_buf, nonnull));
     ensures normal resource_on_return(ne, 0, resource_borrowed(out_buf));
     ensures normal resource_borrowed(out_size);
+    ensures normal resource_on_return(eq, 0, resource_written(out_size));
     ensures normal resource_return_none();
 };
 
@@ -185,26 +187,27 @@ extern fn flb_utils_read_file(path: ptr<mut, u8>, out_buf: ptr<mut, ptr<mut, u8>
 contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(path);
-    ensures normal resource_on_return(eq, 0, resource_out(out_buf, nonnull));
-    ensures normal resource_on_return(ne, 0, resource_borrowed(out_buf));
+    ensures normal resource_on_return(ne, -1, resource_out(out_buf, nonnull));
+    ensures normal resource_on_return(eq, -1, resource_borrowed(out_buf));
     ensures normal resource_borrowed(out_size);
-    ensures normal resource_on_return(eq, 0, resource_written(out_size));
+    ensures normal resource_on_return(ne, -1, resource_written(out_size));
     ensures normal resource_return_none();
 };
 
 // `flb_utils_read_file_offset` / `flb_utils_read_file_offset_safe`
 // (`src/flb_utils.c:2279-2290`): both delegate to `read_file_offset`
-// (`:2182-2272`), allocating `*out_buf` via `flb_calloc` on `0` and leaving
-// `out_buf` untouched on non-zero return.
+// (`:2193-2272`), which returns `0` after allocating `*out_buf` via `flb_calloc`
+// and writing `*out_size`, or `-1` on error leaving both untouched.
 extern fn flb_utils_read_file_offset(path: ptr<mut, u8>, offset_start: i64, offset_end: i64, out_buf: ptr<mut, ptr<mut, u8>>, out_size: ptr<mut, u8>) -> i32
 contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(path);
     ensures normal resource_borrowed(offset_start);
     ensures normal resource_borrowed(offset_end);
-    ensures normal resource_on_return(eq, 0, resource_out(out_buf, nonnull));
-    ensures normal resource_on_return(ne, 0, resource_borrowed(out_buf));
+    ensures normal resource_on_return(ne, -1, resource_out(out_buf, nonnull));
+    ensures normal resource_on_return(eq, -1, resource_borrowed(out_buf));
     ensures normal resource_borrowed(out_size);
+    ensures normal resource_on_return(ne, -1, resource_written(out_size));
     ensures normal resource_return_none();
 };
 
@@ -214,9 +217,10 @@ contract {
     ensures normal resource_borrowed(path);
     ensures normal resource_borrowed(offset_start);
     ensures normal resource_borrowed(offset_end);
-    ensures normal resource_on_return(eq, 0, resource_out(out_buf, nonnull));
-    ensures normal resource_on_return(ne, 0, resource_borrowed(out_buf));
+    ensures normal resource_on_return(ne, -1, resource_out(out_buf, nonnull));
+    ensures normal resource_on_return(eq, -1, resource_borrowed(out_buf));
     ensures normal resource_borrowed(out_size);
+    ensures normal resource_on_return(ne, -1, resource_written(out_size));
     ensures normal resource_return_none();
 };
 
