@@ -1,0 +1,31 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "PROVIDER-LOCAL-ROOT-IN-AUDITED-PROJECT",
+  "base": "6cc887374",
+  "measured_tip": "c871f9fa1",
+  "increment_paragraph": "**PROVIDER-LOCAL-ROOT-IN-AUDITED-PROJECT** (base `6cc887374`; [report](../../reports/provider-local-root/README.md)). With no bounds provider named, `array-bounds` read `providers/` in the working directory first, so an audit run inside a project trusted the contracts that project ships and could answer `Safe` for an access that is `Unknown`. A default local directory is now used only when it is outside the audited project or is `providers/` of the source tree the tool was built from; the run prints one it ignores and how to name it. The default load path of `quirin-audit contracts` follows the same rule. A bare provider name that is also a directory, a name the project shares with another crate, and a crate cached from two registries are refused. On 47 Fluent Bit units and the fixtures, run from the tool's own checkout, output equals the base's.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "PROVIDER-LOCAL-ROOT-IN-AUDITED-PROJECT",
+      "operation": "retire",
+      "source": "docs/reports/provider-local-root/README.md",
+      "why": "DISCHARGED by PROVIDER-LOCAL-ROOT-IN-AUDITED-PROJECT: a default local root is used only when AuditedProject (crates/qcore-contract/src/audited_project.rs) places it outside the audited project, or when it is providers/ of the source tree the tool was built from. An ignored one is printed with its reason and, in a pipeline report, listed in metrics.ignored_providers. A bare name that is both a directory and a known crate is refused with both spellings, for bounds and parallel providers, on the command line and in configurations. Controls: own providers ignored and named, nested directory, submodule, links both ways, tool's own checkout, Windows path forms as text. Base and new output are equal on 47 Fluent Bit units run from the tool's checkout."
+    },
+    {
+      "id": "PROVIDER-REGISTRY-NAME-IN-TWO-REGISTRIES",
+      "operation": "retire",
+      "source": "docs/reports/provider-local-root/README.md",
+      "why": "DISCHARGED by PROVIDER-LOCAL-ROOT-IN-AUDITED-PROJECT: ProviderSearch::registry_crate refuses a crate name found under two directories of $CARGO_HOME/registry/src, with both paths; naming the directory selects one. Control in array_bounds_contract.rs."
+    },
+    {
+      "id": "PREPARE-PIN-DEFAULT-REPOSITORY-TRUST",
+      "operation": "register",
+      "source": "docs/reports/provider-local-root/README.md",
+      "recorded_by": "PROVIDER-LOCAL-ROOT-IN-AUDITED-PROJECT",
+      "title": "prepare and pin take their repository from the working directory",
+      "text": "Read, not measured, by PROVIDER-LOCAL-ROOT-IN-AUDITED-PROJECT (base 6cc887374), not introduced by it: quirin-audit prepare without --repository takes the working directory as the quirin-lang repository when it has contract/profiles/cmetrics-counter/profile.json, then uses its load path and runs its providers/package.py; quirin-audit pin reads and writes providers/contract-load-path.json there. A project that imitates that layout would supply both if either command is run inside it. DISCHARGE: the default repository is refused when the audited checkout may supply it (AuditedProject::supplies, or the tool's own tree), with controls and the prepared Fluent Bit workflow unchanged; or a recorded user decision that these commands trust the working directory."
+    }
+  ],
+  "profiles": []
+}

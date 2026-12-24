@@ -1581,6 +1581,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [provider-launch-isolation](provider-launch-isolation/README.md) | Isolation for admitted checker packages |
 
+| [provider-local-root](provider-local-root/README.md) | PROVIDER-LOCAL-ROOT-IN-AUDITED-PROJECT: an audited project supplies no trusted contract unless named |
+
 | [provider-py-dual-stem-fixture](archive/language-and-tooling/provider-py-dual-stem-fixture/README.md) | PROVIDER-PY-DUAL-STEM-FIXTURE-STALE |
 
 | [provider-registry-opt-in](provider-registry-opt-in/README.md) | PROVIDER-REGISTRY-OPT-IN: a cached contract crate is used only when named |
