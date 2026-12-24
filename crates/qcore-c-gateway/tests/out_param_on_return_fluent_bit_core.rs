@@ -505,7 +505,7 @@ fn verdict_lock_matches() {
             let text = full(source);
             let (row, messages) = review_with(&sources, &text);
             session.record(
-                &format!("{kind}_{id}"),
+                format!("{kind}_{id}"),
                 "subject",
                 "fluent_bit_core_writers",
                 &contracts_sha,
