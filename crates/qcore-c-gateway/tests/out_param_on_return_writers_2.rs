@@ -133,6 +133,13 @@ fn admitted() -> Vec<(&'static str, &'static str)> {
             "void subject(void *it) { char *k; char *v; \
              while (prom_label_iter_next(it, &k, &v)) { sink_ptr(k); sink_ptr(v); } }",
         ),
+        // `for` loop whose condition proves the written-on-return edge before
+        // entering the body.
+        (
+            "prom_label_iter_for_condition",
+            "void subject(void *it) { char *k; char *v; int i; \
+             for (i = 0; prom_label_iter_next(it, &k, &v); i++) { sink_ptr(k); } }",
+        ),
         // `pack_complex_metric_sample`
         // (`lib/cmetrics/src/cmt_encode_prometheus_remote_write.c:904-912`).
         (
@@ -189,11 +196,12 @@ fn controls() -> Vec<(&'static str, &'static str)> {
             "void subject(void *it) { char *k; char *v; \
              if (prom_label_iter_next(it, &k, &v) >= 0) { sink_ptr(k); } }",
         ),
-        // A `for` condition: the walk reads no edge of a `for` (remainder).
+        // `for` loop exit: `prom_label_iter_next` may return 0 on the first
+        // check, leaving `k` uninitialized after the loop.
         (
-            "prom_label_iter_for_condition_not_read",
+            "prom_label_iter_for_exit_uninitialized",
             "void subject(void *it) { char *k; char *v; int i; \
-             for (i = 0; prom_label_iter_next(it, &k, &v); i++) { sink_ptr(k); } }",
+             for (i = 0; prom_label_iter_next(it, &k, &v); i++) {} sink_ptr(k); }",
         ),
         // The use is on the nonzero branch.
         (
@@ -426,7 +434,7 @@ fn verdict_lock_matches() {
             messages,
         );
     }
-    assert_eq!(session.len(), 15);
+    assert_eq!(session.len(), 16);
     session.verify_or_emit(include_str!(
         "locks/out_param_on_return_writers_2.verdicts.lock"
     ));
