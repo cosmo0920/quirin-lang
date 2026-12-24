@@ -31,3 +31,9 @@ import QCore.ArrayRefinement
 #print axioms QCore.ArrayRefinement.bounded_loop_inc_sound
 #print axioms QCore.ArrayRefinement.ternary_narrow_sound
 #print axioms QCore.ArrayRefinement.ptr_within_remaining_nonneg
+#print axioms QCore.ArrayRefinement.addConst_sound
+#print axioms QCore.ArrayRefinement.scalePos_sound
+#print axioms QCore.ArrayRefinement.modPos_sound
+#print axioms QCore.ArrayRefinement.clamp_in_place_sound
+#print axioms QCore.ArrayRefinement.do_while_monotone_entry_sound
+#print axioms QCore.ArrayRefinement.monotone_loop_preserves_lo_sound

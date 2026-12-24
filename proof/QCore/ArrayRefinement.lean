@@ -357,4 +357,108 @@ theorem ptr_within_remaining_nonneg (strLen offset : Int)
     satisfies { lo := some 0, hi := some strLen } (strLen - offset) := by
   constructor <;> simp <;> omega
 
+-- ---------------------------------------------------------------------------
+-- Additional refinement operations mirrored in `source_observations.rs`
+-- (additive shift, positive scaling, non-negative modulo, clamp-in-place,
+-- `do ... while` monotone entry invariant, and monotone loop lower bound).
+-- ---------------------------------------------------------------------------
+
+def addConst (r : IndexRefinement) (k : Int) : IndexRefinement :=
+  { lo := r.lo.map (· + k), hi := r.hi.map (· + k) }
+
+theorem addConst_sound (r : IndexRefinement) (k v : Int)
+    (hsat : satisfies r v) :
+    satisfies (addConst r k) (v + k) := by
+  rcases hsat with ⟨hl, hh⟩
+  constructor
+  · unfold addConst
+    cases h : r.lo with
+    | none => trivial
+    | some l =>
+        rw [h] at hl
+        simpa [h] using Int.add_le_add_right hl k
+  · unfold addConst
+    cases h : r.hi with
+    | none => trivial
+    | some hi =>
+        rw [h] at hh
+        simpa [h] using Int.add_le_add_right hh k
+
+def scalePos (r : IndexRefinement) (k : Int) : IndexRefinement :=
+  { lo := r.lo.map (· * k), hi := r.hi.map (· * k) }
+
+theorem scalePos_sound (r : IndexRefinement) (k v : Int)
+    (hk : 0 < k)
+    (hsat : satisfies r v) :
+    satisfies (scalePos r k) (v * k) := by
+  rcases hsat with ⟨hl, hh⟩
+  have hk0 : 0 ≤ k := Int.le_of_lt hk
+  constructor
+  · unfold scalePos
+    cases h : r.lo with
+    | none => trivial
+    | some l =>
+        rw [h] at hl
+        simpa [h] using Int.mul_le_mul_of_nonneg_right hl hk0
+  · unfold scalePos
+    cases h : r.hi with
+    | none => trivial
+    | some hi =>
+        rw [h] at hh
+        simpa [h] using Int.mul_le_mul_of_nonneg_right hh hk0
+
+/-- C11 §6.5.5 truncated remainder (`v % m`): when `0 ≤ v` and `0 < m`,
+`Int.tmod v m` equals `v % m` and lies in `[0, m - 1]`. -/
+theorem modPos_sound (v m : Int)
+    (hv : 0 ≤ v)
+    (hm : 0 < m) :
+    satisfies { lo := some 0, hi := some (m - 1) } (Int.tmod v m) := by
+  have heq : Int.tmod v m = v % m := by
+    rw [Int.tmod_eq_emod]
+    simp [hv]
+  rw [heq]
+  have h1 : 0 ≤ v % m := Int.emod_nonneg v (Int.ne_of_gt hm)
+  have h2 : v % m < m := Int.emod_lt_of_pos v hm
+  constructor <;> simp <;> omega
+
+theorem clamp_in_place_sound (v ub : Int) (n : Nat)
+    (hv : 0 ≤ v)
+    (hub_lo : 1 ≤ ub)
+    (hub_hi : ub ≤ (n : Int)) :
+    inBounds (if ub ≤ v then ub - 1 else v) (.constLen n) := by
+  have hsat : satisfies { lo := some 0, hi := some (ub - 1) } (if ub ≤ v then ub - 1 else v) := by
+    split <;> constructor <;> simp <;> omega
+  have hsafe : checkBounds { lo := some 0, hi := some (ub - 1) } (.constLen n) = .safe := by
+    unfold checkBounds
+    simp only []
+    repeat (first | rfl | omega | split)
+  exact safe_implies_in_bounds _ _ _ hsafe hsat
+
+theorem do_while_monotone_entry_sound (preLo preHi condHi v : Int) (n : Nat)
+    (hlo : 0 ≤ preLo)
+    (hhi : max preHi condHi < (n : Int))
+    (hv_lo : preLo ≤ v)
+    (hv_hi : v ≤ preHi ∨ v ≤ condHi) :
+    inBounds v (.constLen n) := by
+  have hsat : satisfies { lo := some preLo, hi := some (max preHi condHi) } v := by
+    constructor
+    · simpa using hv_lo
+    · rcases hv_hi with h | h
+      · simpa using Int.le_trans h (Int.le_max_left preHi condHi)
+      · simpa using Int.le_trans h (Int.le_max_right preHi condHi)
+  have hsafe : checkBounds { lo := some preLo, hi := some (max preHi condHi) } (.constLen n) = .safe := by
+    unfold checkBounds
+    simp only []
+    repeat (first | rfl | omega | split)
+  exact safe_implies_in_bounds _ _ v hsafe hsat
+
+theorem monotone_loop_preserves_lo_sound (preLo v delta : Int)
+    (hpre : preLo ≤ v)
+    (hdelta : 0 ≤ delta) :
+    satisfies { lo := some preLo, hi := none } (v + delta) := by
+  constructor
+  · simp
+    omega
+  · trivial
+
 end QCore.ArrayRefinement

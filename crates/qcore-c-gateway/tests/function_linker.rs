@@ -915,3 +915,126 @@ void sizeof_off_by_one_write(__SIZE_TYPE__ len) {
             .is_none()
     );
 }
+
+#[test]
+fn source_review_bounds_refinements_discharge_safe_writes_and_fail_closed() {
+    use qcore_c_gateway::function_fragment::extract_prepared_unit;
+    use qcore_c_gateway::index_extent::source_observations::ObservationKind;
+    use qcore_c_gateway::legacy_c::{C11TranslationUnit, prepare_translation_unit};
+
+    let scratch = Scratch::new();
+    let store = scratch.store();
+    let contracts = ResourceContracts::default();
+    let source = r#"
+struct str_view {
+    unsigned int size;
+    const char *ptr;
+};
+struct obj_box {
+    struct str_view str;
+};
+
+int sizeof_minus_one_guard(int len) {
+    char tmp[64];
+    if (len > sizeof(tmp) - 1) {
+        return -1;
+    }
+    tmp[len] = '\0';
+    return 0;
+}
+
+int unsigned_member_guard(struct obj_box obj) {
+    char str_num[20];
+    if (obj.str.size > 19) {
+        return -1;
+    }
+    str_num[obj.str.size] = '\0';
+    return 0;
+}
+
+int post_inc_while_and_do(const char *s, int size) {
+    char digs[9];
+    int dno = 0;
+    int i = 0;
+    while (i < size && dno < 4) {
+        digs[dno++] = s[i++];
+    }
+    dno = 0;
+    do {
+        digs[dno++] = s[0];
+    } while (i < size && dno < 3);
+    return dno;
+}
+
+void clamp_in_place(int len) {
+    char buf[32];
+    if (len < 0) {
+        return;
+    }
+    if (len >= sizeof(buf)) {
+        len = sizeof(buf) - 1;
+    }
+    buf[len] = '\0';
+}
+
+void unguarded_write(int idx) {
+    char buf[32];
+    buf[idx] = '\0';
+}
+
+void half_ternary_clamp(int i) {
+    char buf[32];
+    int sz = i >= 32 ? 31 : i;
+    buf[sz] = '\0';
+}
+"#;
+    let unit = C11TranslationUnit {
+        source,
+        ..Default::default()
+    };
+    let receipt = extract_prepared_unit(
+        &store,
+        prepare_translation_unit(&unit),
+        "bounds_review.c",
+        "options",
+        &contracts,
+    )
+    .unwrap();
+    let manifest = store.read_manifest(&receipt.manifest_id).unwrap();
+    let report = link_audit(
+        &store,
+        std::slice::from_ref(&manifest),
+        &contracts,
+        &ExternalLinkPremise::default(),
+    )
+    .unwrap();
+    let leaves = &report.units[0].functions;
+    for safe_fn in [
+        "sizeof_minus_one_guard",
+        "unsigned_member_guard",
+        "post_inc_while_and_do",
+        "clamp_in_place",
+    ] {
+        let fixed_writes: Vec<_> = leaves[safe_fn]
+            .source_observations
+            .iter()
+            .filter(|o| o.kind == ObservationKind::FixedArrayWrite)
+            .collect();
+        assert!(
+            fixed_writes.is_empty(),
+            "{safe_fn} should have no FixedArrayWrite observations, got: {fixed_writes:?}"
+        );
+    }
+    for unk_fn in ["unguarded_write", "half_ternary_clamp"] {
+        let fixed_writes: Vec<_> = leaves[unk_fn]
+            .source_observations
+            .iter()
+            .filter(|o| o.kind == ObservationKind::FixedArrayWrite)
+            .collect();
+        assert_eq!(
+            fixed_writes.len(),
+            1,
+            "{unk_fn} must stay fail-closed FixedArrayWrite Unknown: {fixed_writes:?}"
+        );
+    }
+}
