@@ -2,7 +2,7 @@
   "cases": {
     "chunk_lifecycle_caller_read_base": {
       "contracts": "fb_chunk_lifecycle_base",
-      "contracts_sha256": "bf4b9035265ba0ad27c7937705032fae387bc18d4e0b9f1179401fdbea2f6c1d",
+      "contracts_sha256": "a0dcdfb5a33dbff812c393511a8f988d0740bc7757a61853246d8601b59c162e",
       "diagnostics": [
         "call to uncontracted function `flb_input_name`"
       ],
@@ -13,7 +13,7 @@
     },
     "chunk_lifecycle_caller_read_tip": {
       "contracts": "fb_chunk_lifecycle_tip",
-      "contracts_sha256": "f8e2f0281217983df31ba156bb009f8a064681027250a9023ce75677325dcd21",
+      "contracts_sha256": "3c797635fda18d20bec95e6c6707c13c0e8a78d67c778d0f6a835ecde810c430",
       "diagnostics": [],
       "entry": "caller",
       "rule_citation": null,
@@ -22,7 +22,7 @@
     },
     "chunk_lifecycle_copy_body_withdraws_declaration": {
       "contracts": "fb_chunk_lifecycle_tip",
-      "contracts_sha256": "f8e2f0281217983df31ba156bb009f8a064681027250a9023ce75677325dcd21",
+      "contracts_sha256": "3c797635fda18d20bec95e6c6707c13c0e8a78d67c778d0f6a835ecde810c430",
       "diagnostics": [
         "Leak { acquisition_line: 8 }"
       ],
@@ -33,7 +33,7 @@
     },
     "chunk_lifecycle_pinned_body_keeps_declaration": {
       "contracts": "fb_chunk_lifecycle_tip",
-      "contracts_sha256": "f8e2f0281217983df31ba156bb009f8a064681027250a9023ce75677325dcd21",
+      "contracts_sha256": "3c797635fda18d20bec95e6c6707c13c0e8a78d67c778d0f6a835ecde810c430",
       "diagnostics": [],
       "entry": "caller",
       "rule_citation": null,
@@ -42,7 +42,7 @@
     },
     "chunk_lifecycle_release_borrowed_name_refused": {
       "contracts": "fb_chunk_lifecycle_tip",
-      "contracts_sha256": "f8e2f0281217983df31ba156bb009f8a064681027250a9023ce75677325dcd21",
+      "contracts_sha256": "3c797635fda18d20bec95e6c6707c13c0e8a78d67c778d0f6a835ecde810c430",
       "diagnostics": [
         "UnknownAlias { variable: \"n\" }"
       ],
@@ -53,7 +53,7 @@
     },
     "chunk_lifecycle_releasing_body_withdraws_declaration": {
       "contracts": "fb_chunk_lifecycle_tip",
-      "contracts_sha256": "f8e2f0281217983df31ba156bb009f8a064681027250a9023ce75677325dcd21",
+      "contracts_sha256": "3c797635fda18d20bec95e6c6707c13c0e8a78d67c778d0f6a835ecde810c430",
       "diagnostics": [
         "call to `flb_input_name` whose declared contract was withdrawn against the summary derived from its body in this translation unit (mode-parameter-contradiction)"
       ],
@@ -64,7 +64,7 @@
     },
     "chunk_lifecycle_source_name_base": {
       "contracts": "fb_chunk_lifecycle_base",
-      "contracts_sha256": "bf4b9035265ba0ad27c7937705032fae387bc18d4e0b9f1179401fdbea2f6c1d",
+      "contracts_sha256": "a0dcdfb5a33dbff812c393511a8f988d0740bc7757a61853246d8601b59c162e",
       "diagnostics": [
         "call to uncontracted function `flb_input_name`",
         "unmodeled call, aggregate or indirect access in return expression"
@@ -76,7 +76,7 @@
     },
     "chunk_lifecycle_source_name_tip": {
       "contracts": "fb_chunk_lifecycle_tip",
-      "contracts_sha256": "f8e2f0281217983df31ba156bb009f8a064681027250a9023ce75677325dcd21",
+      "contracts_sha256": "3c797635fda18d20bec95e6c6707c13c0e8a78d67c778d0f6a835ecde810c430",
       "diagnostics": [],
       "entry": "get_input_chunk_source_name",
       "rule_citation": null,
@@ -85,7 +85,7 @@
     },
     "chunk_lifecycle_use_after_instance_release_refused": {
       "contracts": "fb_chunk_lifecycle_tip",
-      "contracts_sha256": "f8e2f0281217983df31ba156bb009f8a064681027250a9023ce75677325dcd21",
+      "contracts_sha256": "3c797635fda18d20bec95e6c6707c13c0e8a78d67c778d0f6a835ecde810c430",
       "diagnostics": [
         "use of `n` after its object moved or its parent changed (interior-borrow-ended)"
       ],
