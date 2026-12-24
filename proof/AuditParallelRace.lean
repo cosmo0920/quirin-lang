@@ -44,3 +44,9 @@ import QCore.ParallelRace
 #print axioms QCore.ParallelRace.unclassified_unsafe_always_blocks
 #print axioms QCore.ParallelRace.threshold_monotone
 #print axioms QCore.ParallelRace.severity_never_alters_verdict
+#print axioms QCore.ParallelRace.joined_worker_not_live
+#print axioms QCore.ParallelRace.unjoined_worker_still_live
+#print axioms QCore.ParallelRace.missing_tid_always_live
+#print axioms QCore.ParallelRace.per_worker_join_preserves_unjoined_sibling
+#print axioms QCore.ParallelRace.return_tid_release_sound
+#print axioms QCore.ParallelRace.unbound_return_tid_release_unsafe
