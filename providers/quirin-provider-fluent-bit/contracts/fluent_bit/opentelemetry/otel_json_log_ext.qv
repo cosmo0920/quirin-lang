@@ -262,3 +262,72 @@ contract {
     ensures normal resource_released(payload, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `otlp_proto_arena_calloc`
+//   (`src/opentelemetry/flb_opentelemetry_otlp_proto.c:119-124`, `static`):
+//   1-line wrapper returning `cfl_arena_calloc(arena->backend, count, size)`.
+//   Borrows `arena`, `count`, and `size`; returns a nullable interior pointer
+//   owned by `arena` (freed only by `otlp_proto_arena_destroy`, `:108-112`,
+//   never individually). Mirrors `cfl_arena_calloc` (`cfl/sds_lifetime.qv`).
+// - `otlp_any_value_initialize`
+//   (`plugins/out_opentelemetry/opentelemetry_utils.h:26`,
+//    `plugins/out_opentelemetry/opentelemetry_utils.c:94-152`, external;
+//    and matching 2-arg `static` copies in
+//    `lib/ctraces/src/ctr_encode_opentelemetry.c:213-272`,
+//    `lib/cmetrics/src/cmt_encode_opentelemetry.c:1177-1236`,
+//    `lib/cprofiles/src/cprof_encode_opentelemetry.c:199-258`):
+//   allocates an `Opentelemetry__Proto__Common__V1__AnyValue` with
+//   `flb_calloc`/`calloc` (and nested `array_value`/`kvlist_value` when
+//   requested), frees on any partial-init or unknown-type failure, and returns
+//   a fresh heap-owned nullable pointer (released by `otlp_any_value_destroy`).
+//   Note: `src/opentelemetry/flb_opentelemetry_otlp_proto.c:387-449` defines an
+//   unrelated 3-arg `static` `otlp_any_value_initialize(arena, data_type,
+//   entry_count)` backed by `otlp_proto_arena_calloc`; its 3-arg arity does not
+//   match this 2-arg declaration, so callers there fail closed on arity mismatch.
+//
+// NOT CLAIMED, recorded rather than hidden:
+// - `otlp_any_value_initialize`: allocator-domain distinction between
+//   `flb_calloc`/`flb_free` (`out_opentelemetry`) and `calloc`/`free`
+//   (`ctraces`, `cmetrics`, `cprofiles`) is not encoded as separate
+//   `resource_kind` values.
+
+extern fn otlp_proto_arena_calloc(arena: ptr<mut, u8>,
+                                  count: usize,
+                                  size: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(arena);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_interior(arena, nullable);
+};
+
+extern fn otlp_any_value_initialize(data_type: i32,
+                                    entry_count: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(data_type);
+    ensures normal resource_borrowed(entry_count);
+    ensures normal resource_return_owned(nullable);
+};
+
+// `msgpack_map_get_object` (file-static helper with identical signature and
+// semantics across `src/opentelemetry/flb_opentelemetry_otlp_json.c:997-1008`,
+// `src/opentelemetry/flb_opentelemetry_otlp_proto.c:239-269`,
+// `plugins/out_opentelemetry/opentelemetry_logs.c:165-176`, and
+// `plugins/out_kafka/kafka.c:663-693`):
+// scans `map->ptr[0..map->size]` for a string key matching `key` (either
+// directly via `strlen`/`strncmp` or via read-only
+// `flb_otel_utils_find_map_entry_by_key` at
+// `src/opentelemetry/flb_opentelemetry_utils.c:100-141`) and returns
+// `&map->ptr[index].val` or `NULL`. Borrows `map` and `key`; returns a
+// nullable pointer borrowed from `map`.
+extern fn msgpack_map_get_object(map: ptr<mut, u8>,
+                                 key: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_return_borrowed_from(map, nullable);
+};

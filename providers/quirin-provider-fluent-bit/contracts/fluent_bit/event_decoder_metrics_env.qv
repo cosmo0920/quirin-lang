@@ -174,3 +174,49 @@ contract {
     ensures normal resource_on_return(eq, 0, resource_written(field));
     ensures normal resource_return_none();
 };
+
+// `flb_log_event_encoder_append_value` (`src/flb_log_event_encoder_primitives.c:35-160`):
+// selects the target dynamic field in `context`, optionally increments entry
+// count, and packs the value by copy into `field->packer`; never stores or
+// frees `value_buffer` or `context`.
+extern fn flb_log_event_encoder_append_value(context: ptr<mut, u8>,
+                                             target_field: i32,
+                                             increment_entry_count: i32,
+                                             value_type: i32,
+                                             value_buffer: ptr<mut, u8>,
+                                             value_length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(target_field);
+    ensures normal resource_borrowed(increment_entry_count);
+    ensures normal resource_borrowed(value_type);
+    ensures normal resource_borrowed(value_buffer);
+    ensures normal resource_borrowed(value_length);
+    ensures normal resource_return_none();
+};
+
+// `flb_log_event_encoder_dynamic_field_scope_current`
+// (`src/flb_log_event_encoder_dynamic_field.c:23-35`): returns the first scope
+// entry owned by `field->scopes`, or `NULL` if empty; borrows `field`.
+extern fn flb_log_event_encoder_dynamic_field_scope_current(field: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(field);
+    ensures normal resource_return_borrowed_from(field, nullable);
+};
+
+// `flb_input_ingress_event_create` (`src/flb_input_ingest.c:295-321`):
+// static helper that heap-allocates a fresh `struct flb_input_ingress_event`,
+// copies `tag[0..tag_len]` into a fresh `flb_sds_t` when non-empty (destroying
+// `event` on allocation failure), and returns the owned event or `NULL`.
+extern fn flb_input_ingress_event_create(type: i32,
+                                         tag: ptr<const, u8>,
+                                         tag_len: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(type);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_return_owned(nullable);
+};

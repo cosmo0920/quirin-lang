@@ -76,6 +76,27 @@
       ],
       "module": "cprofiles/cprofiles.qv",
       "package": "checkers/cprofiles-check"
+    },
+    {
+      "functions": [
+        "cprof_mpack_consume_uint64_tag"
+      ],
+      "module": "cprofiles/cprofiles.qv",
+      "package": "checkers/cprofiles-check"
+    },
+    {
+      "functions": [
+        "cprof_mpack_consume_int64_tag"
+      ],
+      "module": "cprofiles/cprofiles.qv",
+      "package": "checkers/cprofiles-check"
+    },
+    {
+      "functions": [
+        "cprof_mpack_unpack_array"
+      ],
+      "module": "cprofiles/cprofiles.qv",
+      "package": "checkers/cprofiles-check"
     }
   ],
   "crate": {
@@ -211,6 +232,40 @@
       "parameters": [
         "ptr<mut, u8>",
         "ptr<mut, ptr<mut, u8>>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "cprof_mpack_consume_int64_tag",
+      "module": "cprofiles/cprofiles.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "cprof_mpack_consume_uint64_tag",
+      "module": "cprofiles/cprofiles.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "cprof_mpack_unpack_array",
+      "module": "cprofiles/cprofiles.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr",
+        "ptr<mut, u8>"
       ],
       "result": "i32",
       "variadic": false

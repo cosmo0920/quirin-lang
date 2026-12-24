@@ -11,6 +11,9 @@
     { "module": "cprofiles/cprofiles.qv", "functions": ["cprof_encode_text_destroy"], "package": "checkers/cprofiles-check" },
     { "module": "cprofiles/cprofiles.qv", "functions": ["cprof_mpack_consume_binary_tag"], "package": "checkers/cprofiles-check" },
     { "module": "cprofiles/cprofiles.qv", "functions": ["clone_variant"], "package": "checkers/cprofiles-check" },
-    { "module": "cprofiles/cprofiles.qv", "functions": ["build_profiles_dictionary"], "package": "checkers/cprofiles-check" }
+    { "module": "cprofiles/cprofiles.qv", "functions": ["build_profiles_dictionary"], "package": "checkers/cprofiles-check" },
+    { "module": "cprofiles/cprofiles.qv", "functions": ["cprof_mpack_consume_uint64_tag"], "package": "checkers/cprofiles-check" },
+    { "module": "cprofiles/cprofiles.qv", "functions": ["cprof_mpack_consume_int64_tag"], "package": "checkers/cprofiles-check" },
+    { "module": "cprofiles/cprofiles.qv", "functions": ["cprof_mpack_unpack_array"], "package": "checkers/cprofiles-check" }
   ]
 }
