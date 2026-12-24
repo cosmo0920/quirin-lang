@@ -174,4 +174,165 @@ theorem subsumes_sound (sub sup : IndexRefinement) (v : Int)
             rw [hmh] at hh
             exact Int.le_trans hh hhiOk
 
+-- ---------------------------------------------------------------------------
+-- Refinement narrowing primitives (short-circuit, C11 §6.3.1.8 unsigned
+-- sizeof comparisons, type-keyed unsigned fields, NUL-terminated strlen,
+-- and bounded loop-increment widening).
+-- ---------------------------------------------------------------------------
+
+def narrowGe (r : IndexRefinement) (lb : Int) : IndexRefinement :=
+  { r with lo := some (match r.lo with | some l => max l lb | none => lb) }
+
+def narrowLe (r : IndexRefinement) (ub : Int) : IndexRefinement :=
+  { r with hi := some (match r.hi with | some h => min h ub | none => ub) }
+
+def narrowLt (r : IndexRefinement) (ub : Int) : IndexRefinement :=
+  narrowLe r (ub - 1)
+
+theorem narrowGe_sound (r : IndexRefinement) (lb v : Int)
+    (hsat : satisfies r v) (hlb : lb ≤ v) :
+    satisfies (narrowGe r lb) v := by
+  rcases hsat with ⟨hl, hh⟩
+  constructor
+  · unfold narrowGe
+    cases h : r.lo with
+    | none => simpa [h] using hlb
+    | some l =>
+        rw [h] at hl
+        simpa [h] using Int.max_le.mpr ⟨hl, hlb⟩
+  · exact hh
+
+theorem narrowLe_sound (r : IndexRefinement) (ub v : Int)
+    (hsat : satisfies r v) (hub : v ≤ ub) :
+    satisfies (narrowLe r ub) v := by
+  rcases hsat with ⟨hl, hh⟩
+  constructor
+  · exact hl
+  · unfold narrowLe
+    cases h : r.hi with
+    | none => simpa [h] using hub
+    | some hi =>
+        rw [h] at hh
+        simpa [h] using Int.le_min.mpr ⟨hh, hub⟩
+
+theorem narrowLt_sound (r : IndexRefinement) (ub v : Int)
+    (hsat : satisfies r v) (hub : v < ub) :
+    satisfies (narrowLt r ub) v :=
+  narrowLe_sound r (ub - 1) v hsat (Int.le_sub_one_of_lt hub)
+
+/-- C11 §6.3.1.8 usual arithmetic conversion of a 64-bit integer to `size_t`
+(`uint64_t`, modulo 2^64). -/
+def toU64 (v : Int) : Int :=
+  v % ((2 : Int) ^ 64)
+
+/-- C11 §6.3.1.8: if a signed 64-bit integer `v` converts to a `size_t` value
+strictly below a `size_t` bound `b < 2^63`, then `v` is provably non-negative
+and strictly below `b`. -/
+theorem c11_unsigned_lt_implies_nonneg (v b : Int)
+    (hv_lo : -((2 : Int) ^ 63) ≤ v)
+    (hv_hi : v < (2 : Int) ^ 63)
+    (hb_hi : b < (2 : Int) ^ 63)
+    (hcmp : toU64 v < b) :
+    0 ≤ v ∧ v < b := by
+  unfold toU64 at hcmp
+  by_cases hneg : 0 ≤ v
+  · have hmod : v % ((2 : Int) ^ 64) = v := Int.emod_eq_of_lt hneg (by omega)
+    rw [hmod] at hcmp
+    exact ⟨hneg, hcmp⟩
+  · have hmod : v % ((2 : Int) ^ 64) = v + (2 : Int) ^ 64 := by
+      have h1 : 0 ≤ v + (2 : Int) ^ 64 := by omega
+      have h2 : v + (2 : Int) ^ 64 < (2 : Int) ^ 64 := by omega
+      have h3 : (v + (2 : Int) ^ 64) % ((2 : Int) ^ 64) = v + (2 : Int) ^ 64 :=
+        Int.emod_eq_of_lt h1 h2
+      rw [← h3]
+      exact (Int.add_emod_right v ((2 : Int) ^ 64)).symm
+    rw [hmod] at hcmp
+    omega
+
+theorem narrow_unsigned_lt_sound (r : IndexRefinement) (v b : Int)
+    (hsat : satisfies r v)
+    (hv_lo : -((2 : Int) ^ 63) ≤ v)
+    (hv_hi : v < (2 : Int) ^ 63)
+    (hb_hi : b < (2 : Int) ^ 63)
+    (hcmp : toU64 v < b) :
+    satisfies (narrowGe (narrowLt r b) 0) v := by
+  have ⟨h0, hlt⟩ := c11_unsigned_lt_implies_nonneg v b hv_lo hv_hi hb_hi hcmp
+  exact narrowGe_sound (narrowLt r b) 0 v (narrowLt_sound r b v hsat hlt) h0
+
+/-- Type-keyed unsigned field narrowing: when a struct/union field is unsigned
+(`0 ≤ v`) and guarded by `v ≤ ub < n`, narrowing `lo ≥ 0` and `hi ≤ ub`
+discharges `inBounds v (.constLen n)`. -/
+theorem unsigned_field_guarded_in_bounds (r : IndexRefinement) (v ub : Int) (n : Nat)
+    (hsat : satisfies r v)
+    (hunsigned : 0 ≤ v)
+    (hub : v ≤ ub)
+    (hbound : ub < (n : Int)) :
+    inBounds v (.constLen n) := by
+  have hr : satisfies (narrowGe (narrowLe r ub) 0) v :=
+    narrowGe_sound (narrowLe r ub) 0 v (narrowLe_sound r ub v hsat hub) hunsigned
+  have hsafe : checkBounds (narrowGe (narrowLe r ub) 0) (.constLen n) = .safe := by
+    unfold checkBounds narrowGe narrowLe
+    rcases hsat with ⟨hl, hh⟩
+    cases hhi : r.hi <;> cases hlo : r.lo <;> simp_all <;>
+      repeat (first | rfl | omega | split)
+  exact safe_implies_in_bounds _ _ v hsafe hr
+
+/-- C11 §6.5.13 short-circuit `&&`: if `condA v = true` implies `satisfies r' v`
+and `checkBounds r' ext = .safe`, then any RHS subscript evaluated under
+`condA v = true` is in-bounds. -/
+theorem short_circuit_and_sound (condA : Int → Bool) (r' : IndexRefinement)
+    (ext : ArrayExtent) (v : Int)
+    (hnarrow : condA v = true → satisfies r' v)
+    (hsafe : checkBounds r' ext = .safe)
+    (hcond : condA v = true) :
+    inBounds v ext :=
+  safe_implies_in_bounds r' ext v hsafe (hnarrow hcond)
+
+/-- C11 §6.5.14 short-circuit `||`: if `condA v = false` implies `satisfies r' v`
+and `checkBounds r' ext = .safe`, then any RHS subscript evaluated under
+`condA v = false` is in-bounds. -/
+theorem short_circuit_or_sound (condA : Int → Bool) (r' : IndexRefinement)
+    (ext : ArrayExtent) (v : Int)
+    (hnarrow : condA v = false → satisfies r' v)
+    (hsafe : checkBounds r' ext = .safe)
+    (hcond : condA v = false) :
+    inBounds v ext :=
+  safe_implies_in_bounds r' ext v hsafe (hnarrow hcond)
+
+/-- NUL-terminated byte-array `strlen` bound: if a buffer of extent `n ≥ 1` has
+a NUL byte at index `nulPos < n`, then `0 ≤ strlen ≤ n - 1`, and every loop
+index `0 ≤ i < nulPos` is provably in-bounds. -/
+theorem nul_terminated_scan_in_bounds (n nulPos : Nat) (i : Int)
+    (hnul : nulPos < n)
+    (hi_lo : 0 ≤ i)
+    (hi_lt : i < (nulPos : Int)) :
+    inBounds i (.constLen n) := by
+  have hr : satisfies { lo := some 0, hi := some ((n : Int) - 1) } i := by
+    constructor <;> simp <;> omega
+  have hsafe : checkBounds { lo := some 0, hi := some ((n : Int) - 1) } (.constLen n) = .safe := by
+    unfold checkBounds
+    simp only []
+    split
+    · omega
+    · split
+      · omega
+      · split
+        · rfl
+        · omega
+  exact safe_implies_in_bounds _ _ i hsafe hr
+
+/-- Bounded `for`-loop unit-increment widening: if a non-induction variable
+starts in `[preLo, preHi]` and is incremented by at most `maxPerIter ≥ 0` on
+each of `k ≤ maxIters` iterations (taking `max` across mutually exclusive
+`if/else` branches), then its value stays in `[preLo, preHi + maxIters * maxPerIter]`. -/
+theorem bounded_loop_inc_sound (preLo preHi maxIters maxPerIter k delta v : Int)
+    (hpre : preLo ≤ v ∧ v ≤ preHi)
+    (hk : 0 ≤ k ∧ k ≤ maxIters)
+    (hstep : 0 ≤ maxPerIter)
+    (hdelta : 0 ≤ delta ∧ delta ≤ k * maxPerIter) :
+    satisfies { lo := some preLo, hi := some (preHi + maxIters * maxPerIter) } (v + delta) := by
+  have hmul : k * maxPerIter ≤ maxIters * maxPerIter :=
+    Int.mul_le_mul_of_nonneg_right hk.2 hstep
+  constructor <;> simp <;> omega
+
 end QCore.ArrayRefinement

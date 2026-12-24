@@ -19,3 +19,13 @@ import QCore.ArrayRefinement
 #print axioms QCore.ArrayRefinement.join_sound_left
 #print axioms QCore.ArrayRefinement.join_sound_right
 #print axioms QCore.ArrayRefinement.subsumes_sound
+#print axioms QCore.ArrayRefinement.narrowGe_sound
+#print axioms QCore.ArrayRefinement.narrowLe_sound
+#print axioms QCore.ArrayRefinement.narrowLt_sound
+#print axioms QCore.ArrayRefinement.c11_unsigned_lt_implies_nonneg
+#print axioms QCore.ArrayRefinement.narrow_unsigned_lt_sound
+#print axioms QCore.ArrayRefinement.unsigned_field_guarded_in_bounds
+#print axioms QCore.ArrayRefinement.short_circuit_and_sound
+#print axioms QCore.ArrayRefinement.short_circuit_or_sound
+#print axioms QCore.ArrayRefinement.nul_terminated_scan_in_bounds
+#print axioms QCore.ArrayRefinement.bounded_loop_inc_sound

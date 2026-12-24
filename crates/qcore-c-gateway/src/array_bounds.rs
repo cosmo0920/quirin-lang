@@ -85,6 +85,8 @@ pub struct ArrayBoundsReport {
     pub diagnostics: Vec<ArrayBoundsDiagnostic>,
 }
 
+type StaticHelperMap = BTreeMap<String, (Vec<String>, Vec<Token>)>;
+
 #[derive(Clone, Debug, Default)]
 struct FlowState {
     /// Refined bounds for scalar integer variables currently in scope.
@@ -92,6 +94,9 @@ struct FlowState {
     /// Base type refinement (e.g. `non_negative()` for unsigned, `top()` for signed)
     /// used when a variable is overwritten by an unmodeled expression.
     base_types: BTreeMap<String, IndexRefinement>,
+    /// Declared struct/typedef names for local/parameter variables (e.g. `obj -> "msgpack_object"`),
+    /// used to key type-exact field signedness without guessing by field name.
+    var_struct_types: BTreeMap<String, String>,
     /// Fixed-size arrays declared in this scope.
     arrays: BTreeMap<String, ArrayDecl>,
     /// Byte arrays provably containing a NUL terminator within `[0, extent - 1]`.
@@ -99,6 +104,12 @@ struct FlowState {
     /// Intra-unit `static` helper functions whose every `return` yields a constant
     /// integer within `[lo, hi]`.
     static_ret_ranges: Rc<BTreeMap<String, (i128, i128)>>,
+    /// Intra-unit `static` helper functions available for bounded constant-arg
+    /// evaluation: `name -> (param_names, body_tokens)`.
+    static_helpers: Rc<StaticHelperMap>,
+    /// In-unit `struct`/`typedef struct` scalar field base types:
+    /// `(struct_or_typedef_name, field_name) -> IndexRefinement`.
+    struct_field_types: Rc<BTreeMap<(String, String), IndexRefinement>>,
 }
 
 impl FlowState {
@@ -127,6 +138,447 @@ impl FlowState {
             .unwrap_or_else(IndexRefinement::top);
         self.vars.insert(name.to_owned(), base);
     }
+}
+
+/// Extract a struct/typedef name from C declaration type tokens (ignoring
+/// qualifiers and `*`), e.g. `["const", "msgpack_object", "*"] -> Some("msgpack_object")`.
+fn extract_struct_type_name(type_tokens: &[&str]) -> Option<String> {
+    if base_refinement_for_type(type_tokens).is_some() {
+        return None;
+    }
+    let filtered: Vec<&str> = type_tokens
+        .iter()
+        .copied()
+        .filter(|t| {
+            !matches!(
+                *t,
+                "const"
+                    | "volatile"
+                    | "restrict"
+                    | "static"
+                    | "register"
+                    | "struct"
+                    | "union"
+                    | "*"
+            )
+        })
+        .collect();
+    if filtered.len() == 1 && is_ident(filtered[0]) {
+        Some(filtered[0].to_owned())
+    } else {
+        None
+    }
+}
+
+/// Return a type-exact base refinement for a member path (`obj.via.str.size` or
+/// `s.len`) keyed on the root variable's declared struct/typedef type.
+fn field_base_refinement_for_path(key: &str, state: &FlowState) -> Option<IndexRefinement> {
+    let (root, rest) = key.split_once('.')?;
+    let struct_ty = state.var_struct_types.get(root)?;
+    if struct_ty == "msgpack_object"
+        && matches!(
+            rest,
+            "via.str.size" | "via.bin.size" | "via.array.size" | "via.map.size" | "via.ext.size"
+        )
+    {
+        return Some(IndexRefinement::range(0, i128::from(u32::MAX)));
+    }
+    if !rest.contains('.') {
+        return state
+            .struct_field_types
+            .get(&(struct_ty.clone(), rest.to_owned()))
+            .cloned();
+    }
+    None
+}
+
+/// Collect scalar field types from top-level `struct Name { ... };` and
+/// `typedef struct [Tag] { ... } Alias;` declarations in the translation unit.
+fn collect_struct_field_types(tokens: &[Token]) -> BTreeMap<(String, String), IndexRefinement> {
+    let mut out = BTreeMap::new();
+    let mut idx = 0usize;
+    while idx < tokens.len() {
+        let is_struct = tokens[idx].text == "struct";
+        let is_typedef_struct = tokens[idx].text == "typedef"
+            && tokens.get(idx + 1).is_some_and(|t| t.text == "struct");
+        if is_struct || is_typedef_struct {
+            let start = if is_typedef_struct { idx + 2 } else { idx + 1 };
+            let (tag, brace_idx) = if tokens.get(start).is_some_and(|t| t.text == "{") {
+                (None, Some(start))
+            } else if tokens.get(start).is_some_and(|t| is_ident(&t.text))
+                && tokens.get(start + 1).is_some_and(|t| t.text == "{")
+            {
+                (Some(tokens[start].text.clone()), Some(start + 1))
+            } else {
+                (None, None)
+            };
+            if let Some(b_idx) = brace_idx
+                && let Some(close_b) = matching(tokens, b_idx, "{", "}")
+            {
+                let mut names = Vec::new();
+                if let Some(t) = tag {
+                    names.push(t);
+                }
+                if is_typedef_struct && tokens.get(close_b + 1).is_some_and(|t| is_ident(&t.text)) {
+                    names.push(tokens[close_b + 1].text.clone());
+                }
+                if !names.is_empty() {
+                    let body = &tokens[b_idx + 1..close_b];
+                    let mut fi = 0usize;
+                    while fi < body.len() {
+                        let fend = find_stmt_end(body, fi);
+                        let fstmt = if fend > fi && body[fend - 1].text == ";" {
+                            &body[fi..fend - 1]
+                        } else {
+                            &body[fi..fend]
+                        };
+                        if fstmt.len() >= 2 && is_ident(&fstmt[fstmt.len() - 1].text) {
+                            let ftype: Vec<&str> = fstmt[..fstmt.len() - 1]
+                                .iter()
+                                .map(|t| t.text.as_str())
+                                .collect();
+                            if let Some(base) = base_refinement_for_type(&ftype) {
+                                let fname = fstmt[fstmt.len() - 1].text.clone();
+                                for sname in &names {
+                                    out.insert((sname.clone(), fname.clone()), base.clone());
+                                }
+                            }
+                        }
+                        fi = fend.max(fi + 1);
+                    }
+                }
+                idx = close_b + 1;
+                continue;
+            }
+        }
+        if tokens[idx].text == "{"
+            && let Some(close) = matching(tokens, idx, "{", "}")
+        {
+            idx = close + 1;
+            continue;
+        }
+        idx += 1;
+    }
+    out
+}
+
+/// Collect intra-unit `static` helper functions `(param_names, body_tokens)` for
+/// bounded constant-argument evaluation.
+fn collect_static_helpers(tokens: &[Token]) -> StaticHelperMap {
+    let mut out = BTreeMap::new();
+    let mut idx = 0usize;
+    while idx < tokens.len() {
+        if is_ident(&tokens[idx].text)
+            && tokens.get(idx + 1).is_some_and(|t| t.text == "(")
+            && let Some(close_paren) = matching(tokens, idx + 1, "(", ")")
+            && tokens.get(close_paren + 1).is_some_and(|t| t.text == "{")
+            && let Some(close_brace) = matching(tokens, close_paren + 1, "{", "}")
+        {
+            let header_start = tokens[..idx]
+                .iter()
+                .rposition(|t| matches!(t.text.as_str(), ";" | "}"))
+                .map_or(0, |p| p + 1);
+            let is_static = tokens[header_start..idx].iter().any(|t| t.text == "static");
+            if is_static {
+                let param_slices = split_call_args(&tokens[idx + 2..close_paren]);
+                let mut param_names = Vec::new();
+                for ps in param_slices {
+                    if let Some(last) = ps.last()
+                        && is_ident(&last.text)
+                    {
+                        param_names.push(last.text.clone());
+                    }
+                }
+                if !param_names.is_empty() {
+                    let body = tokens[close_paren + 2..close_brace].to_vec();
+                    out.insert(tokens[idx].text.clone(), (param_names, body));
+                }
+            }
+            idx = close_brace + 1;
+            continue;
+        }
+        if tokens[idx].text == "{"
+            && let Some(close) = matching(tokens, idx, "{", "}")
+        {
+            idx = close + 1;
+            continue;
+        }
+        idx += 1;
+    }
+    out
+}
+
+/// Bounded concrete evaluator for simple pure-integer `static` helpers called
+/// with constant integer arguments (e.g. `mqtt_packet_header(MQTT_CONNACK, 2, buf)`).
+/// Fails closed (`None`) on any unsupported construct, unknown variable in a
+/// branch/return, or loop exceeding 64 iterations.
+fn eval_static_helper_call(
+    params: &[String],
+    body: &[Token],
+    args: &[&[Token]],
+    caller_state: &FlowState,
+    defines: &BTreeMap<String, i128>,
+    contracts: &ArrayBoundsContractTable,
+) -> Option<i128> {
+    let mut env: BTreeMap<String, Option<i128>> = BTreeMap::new();
+    for (p, arg) in params.iter().zip(args.iter()) {
+        let val = eval_bound_const(arg, caller_state, defines, contracts);
+        env.insert(p.clone(), val);
+    }
+    let mut steps = 0usize;
+    match exec_helper_block(body, &mut env, defines, &mut steps)? {
+        HelperFlow::Return(v) => Some(v),
+        HelperFlow::Continue => None,
+    }
+}
+
+enum HelperFlow {
+    Continue,
+    Return(i128),
+}
+
+fn eval_helper_expr(
+    expr: &[Token],
+    env: &BTreeMap<String, Option<i128>>,
+    defines: &BTreeMap<String, i128>,
+) -> Option<i128> {
+    let mut slice = expr;
+    while slice.len() >= 2
+        && slice[0].text == "("
+        && matching(slice, 0, "(", ")") == Some(slice.len() - 1)
+    {
+        slice = &slice[1..slice.len() - 1];
+    }
+    if slice.is_empty() {
+        return None;
+    }
+    if slice.len() == 1 {
+        if let Some(v) = parse_c_int_literal(&slice[0].text) {
+            return Some(v);
+        }
+        if let Some(v) = defines.get(&slice[0].text) {
+            return Some(*v);
+        }
+        return env.get(&slice[0].text).and_then(|v| *v);
+    }
+    if slice.len() == 2 && slice[0].text == "-" {
+        return eval_helper_expr(&slice[1..], env, defines)?.checked_neg();
+    }
+    // Precedence: comparisons, bitwise `|`, shifts `<<`/`>>`, `+`/`-`, `*`/`/`/`%`.
+    let ops_groups: &[&[&str]] = &[
+        &["<=", ">=", "==", "!=", "<", ">"],
+        &["|"],
+        &["<<", ">>"],
+        &["+", "-"],
+        &["*", "/", "%"],
+    ];
+    for group in ops_groups {
+        let mut depth = 0usize;
+        for idx in (1..slice.len()).rev() {
+            match slice[idx].text.as_str() {
+                ")" | "]" => depth += 1,
+                "(" | "[" => depth = depth.saturating_sub(1),
+                _ if depth == 0 => {
+                    let two = slice
+                        .get(idx + 1)
+                        .map(|n| format!("{}{}", slice[idx].text, n.text));
+                    if let Some(op2) = two.as_deref()
+                        && group.contains(&op2)
+                        && idx + 2 < slice.len()
+                    {
+                        let l = eval_helper_expr(&slice[..idx], env, defines)?;
+                        let r = eval_helper_expr(&slice[idx + 2..], env, defines)?;
+                        return match op2 {
+                            "<=" => Some(i128::from(l <= r)),
+                            ">=" => Some(i128::from(l >= r)),
+                            "==" => Some(i128::from(l == r)),
+                            "!=" => Some(i128::from(l != r)),
+                            "<<" if (0..=63).contains(&r) => l.checked_shl(r as u32),
+                            ">>" if (0..=63).contains(&r) => l.checked_shr(r as u32),
+                            _ => None,
+                        };
+                    }
+                    let op1 = slice[idx].text.as_str();
+                    if group.contains(&op1) && idx + 1 < slice.len() {
+                        let prev = slice[idx - 1].text.as_str();
+                        let next = slice[idx + 1].text.as_str();
+                        if (op1 == "<" && (prev == "<" || next == "<" || next == "="))
+                            || (op1 == ">"
+                                && (prev == ">" || prev == "-" || next == ">" || next == "="))
+                            || (op1 == "|" && (prev == "|" || next == "|"))
+                        {
+                            continue;
+                        }
+                        let l = eval_helper_expr(&slice[..idx], env, defines)?;
+                        let r = eval_helper_expr(&slice[idx + 1..], env, defines)?;
+                        return match op1 {
+                            "<" => Some(i128::from(l < r)),
+                            ">" => Some(i128::from(l > r)),
+                            "|" => Some(l | r),
+                            "+" => l.checked_add(r),
+                            "-" => l.checked_sub(r),
+                            "*" => l.checked_mul(r),
+                            "/" if r != 0 => l.checked_div(r),
+                            "%" if r != 0 => l.checked_rem(r),
+                            _ => None,
+                        };
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    None
+}
+
+fn exec_helper_block(
+    tokens: &[Token],
+    env: &mut BTreeMap<String, Option<i128>>,
+    defines: &BTreeMap<String, i128>,
+    steps: &mut usize,
+) -> Option<HelperFlow> {
+    let mut inner = tokens;
+    if inner.len() >= 2
+        && inner[0].text == "{"
+        && matching(inner, 0, "{", "}") == Some(inner.len() - 1)
+    {
+        inner = &inner[1..inner.len() - 1];
+    }
+    let mut i = 0usize;
+    while i < inner.len() {
+        *steps += 1;
+        if *steps > 64 {
+            return None;
+        }
+        match inner[i].text.as_str() {
+            "return" => {
+                let end = find_stmt_end(inner, i);
+                let expr = if end > i + 1 && inner[end - 1].text == ";" {
+                    &inner[i + 1..end - 1]
+                } else {
+                    &inner[i + 1..end]
+                };
+                return Some(HelperFlow::Return(eval_helper_expr(expr, env, defines)?));
+            }
+            "if" if inner.get(i + 1).is_some_and(|t| t.text == "(") => {
+                let close_p = matching(inner, i + 1, "(", ")")?;
+                let cond = &inner[i + 2..close_p];
+                let then_start = close_p + 1;
+                let then_end = find_stmt_end(inner, then_start);
+                let then_slice = &inner[then_start..then_end];
+                let cond_val = eval_helper_expr(cond, env, defines)?;
+                if inner.get(then_end).is_some_and(|t| t.text == "else") {
+                    let else_start = then_end + 1;
+                    let else_end = find_stmt_end(inner, else_start);
+                    let else_slice = &inner[else_start..else_end];
+                    let flow = if cond_val != 0 {
+                        exec_helper_block(then_slice, env, defines, steps)?
+                    } else {
+                        exec_helper_block(else_slice, env, defines, steps)?
+                    };
+                    if let HelperFlow::Return(v) = flow {
+                        return Some(HelperFlow::Return(v));
+                    }
+                    i = else_end;
+                    continue;
+                }
+                if cond_val != 0
+                    && let HelperFlow::Return(v) =
+                        exec_helper_block(then_slice, env, defines, steps)?
+                {
+                    return Some(HelperFlow::Return(v));
+                }
+                i = then_end;
+                continue;
+            }
+            "do" => {
+                let body_start = i + 1;
+                let body_end = find_stmt_end(inner, body_start);
+                let body_slice = &inner[body_start..body_end];
+                if inner.get(body_end).is_none_or(|t| t.text != "while")
+                    || inner.get(body_end + 1).is_none_or(|t| t.text != "(")
+                {
+                    return None;
+                }
+                let close_p = matching(inner, body_end + 1, "(", ")")?;
+                let cond = &inner[body_end + 2..close_p];
+                loop {
+                    if let HelperFlow::Return(v) =
+                        exec_helper_block(body_slice, env, defines, steps)?
+                    {
+                        return Some(HelperFlow::Return(v));
+                    }
+                    if eval_helper_expr(cond, env, defines)? == 0 {
+                        break;
+                    }
+                }
+                i = if inner.get(close_p + 1).is_some_and(|t| t.text == ";") {
+                    close_p + 2
+                } else {
+                    close_p + 1
+                };
+                continue;
+            }
+            "for" | "while" | "switch" | "goto" | "break" | "continue" => return None,
+            _ => {}
+        }
+        let end = find_stmt_end(inner, i);
+        let stmt = if end > i && inner[end - 1].text == ";" {
+            &inner[i..end - 1]
+        } else {
+            &inner[i..end]
+        };
+        if !stmt.is_empty() {
+            // `x++` / `++x` / `x--` / `--x`
+            if stmt.len() == 3
+                && ((is_ident(&stmt[0].text) && stmt[1].text == "+" && stmt[2].text == "+")
+                    || (stmt[0].text == "+" && stmt[1].text == "+" && is_ident(&stmt[2].text)))
+            {
+                let v = if is_ident(&stmt[0].text) {
+                    &stmt[0].text
+                } else {
+                    &stmt[2].text
+                };
+                let cur = env.get(v).and_then(|x| *x)?;
+                env.insert(v.clone(), cur.checked_add(1));
+            } else if stmt.len() == 3
+                && ((is_ident(&stmt[0].text) && stmt[1].text == "-" && stmt[2].text == "-")
+                    || (stmt[0].text == "-" && stmt[1].text == "-" && is_ident(&stmt[2].text)))
+            {
+                let v = if is_ident(&stmt[0].text) {
+                    &stmt[0].text
+                } else {
+                    &stmt[2].text
+                };
+                let cur = env.get(v).and_then(|x| *x)?;
+                env.insert(v.clone(), cur.checked_sub(1));
+            } else if let Some(eq) = stmt.iter().position(|t| t.text == "=")
+                && stmt.get(eq + 1).is_none_or(|t| t.text != "=")
+                && eq >= 1
+            {
+                // Ignore pure buffer element writes `buf[i] = ...` (do not alter integer locals).
+                if is_ident(&stmt[0].text)
+                    && stmt.get(1).is_some_and(|t| t.text == "[")
+                    && matching(stmt, 1, "[", "]") == Some(eq - 1)
+                {
+                    // dead store to output buffer parameter
+                } else if is_ident(&stmt[eq - 1].text) {
+                    let name = stmt[eq - 1].text.clone();
+                    let val = eval_helper_expr(&stmt[eq + 1..], env, defines);
+                    env.insert(name, val);
+                } else {
+                    return None;
+                }
+            } else if stmt.len() >= 2 && is_ident(&stmt[stmt.len() - 1].text) {
+                // Bare scalar declaration `uint8_t byte;`
+                env.insert(stmt[stmt.len() - 1].text.clone(), None);
+            } else {
+                return None;
+            }
+        }
+        i = end.max(i + 1);
+    }
+    Some(HelperFlow::Continue)
 }
 
 /// Parse simple object-like `#define NAME INTEGER` constants from raw C source.
@@ -465,6 +917,15 @@ fn eval_index_expr(
         if let Some(&(lo, hi)) = state.static_ret_ranges.get(callee) {
             return IndexRefinement::range(lo, hi);
         }
+        if let Some((params, body)) = state.static_helpers.get(callee) {
+            let args = split_call_args(&slice[2..slice.len() - 1]);
+            if args.len() == params.len()
+                && let Some(val) =
+                    eval_static_helper_call(params, body, &args, state, defines, contracts)
+            {
+                return IndexRefinement::exact(val);
+            }
+        }
         if callee == "strlen" {
             let args = split_call_args(&slice[2..slice.len() - 1]);
             if args.len() == 1
@@ -522,11 +983,18 @@ fn eval_index_expr(
 
     // Single variable / member path (`x`, `v->via.str.size`) or `x++` / `++x` / `x--` / `--x`.
     if let Some(key) = extract_path_key(slice) {
-        return state
+        let mut r = state
             .vars
             .get(&key)
             .cloned()
             .unwrap_or_else(IndexRefinement::top);
+        if r.lo.is_none()
+            && let Some(field_base) = field_base_refinement_for_path(&key, state)
+            && field_base.lo == Some(0)
+        {
+            r = r.narrow_ge(0);
+        }
+        return r;
     }
     if slice.len() == 3
         && ((slice[0].text == "+" && slice[1].text == "+" && is_ident(&slice[2].text))
@@ -1675,6 +2143,8 @@ fn analyze_simple_stmt(
                 let type_tokens: Vec<&str> = lhs_slice.iter().map(|t| t.text.as_str()).collect();
                 if let Some(base) = base_refinement_for_type(&type_tokens) {
                     state.base_types.insert(prev.to_owned(), base);
+                } else if let Some(st) = extract_struct_type_name(&type_tokens) {
+                    state.var_struct_types.insert(prev.to_owned(), st);
                 }
                 let rhs = &stmt[eq + 1..];
                 let mut val = eval_index_expr(rhs, state, defines, contracts);
@@ -1699,6 +2169,10 @@ fn analyze_simple_stmt(
                 let name = stmt[stmt.len() - 1].text.clone();
                 state.base_types.insert(name.clone(), base.clone());
                 state.vars.insert(name, base);
+            } else if let Some(st) = extract_struct_type_name(&type_tokens) {
+                state
+                    .var_struct_types
+                    .insert(stmt[stmt.len() - 1].text.clone(), st);
             }
         }
     }
@@ -2293,6 +2767,8 @@ fn seed_param_types(param_tokens: &[Token], state: &mut FlowState) {
                 if let Some(base) = base_refinement_for_type(&type_tokens) {
                     state.base_types.insert(name.clone(), base.clone());
                     state.vars.insert(name, base);
+                } else if let Some(st) = extract_struct_type_name(&type_tokens) {
+                    state.var_struct_types.insert(name, st);
                 }
             }
             start = i + 1;
@@ -2425,6 +2901,8 @@ pub fn analyze_c_units_array_bounds_with_contracts(
         let defines = extract_integer_defines(source);
         let (tokens, _) = tokenize_with_conditionals(source);
         let static_ret_ranges = Rc::new(collect_static_const_return_ranges(&tokens, &defines));
+        let static_helpers = Rc::new(collect_static_helpers(&tokens));
+        let struct_field_types = Rc::new(collect_struct_field_types(&tokens));
 
         // Collect file-scope static/global fixed-size arrays (`static char buf[64];`).
         let mut file_arrays: BTreeMap<String, ArrayDecl> = BTreeMap::new();
@@ -2443,6 +2921,8 @@ pub fn analyze_c_units_array_bounds_with_contracts(
                 let mut state = FlowState {
                     arrays: file_arrays.clone(),
                     static_ret_ranges: Rc::clone(&static_ret_ranges),
+                    static_helpers: Rc::clone(&static_helpers),
+                    struct_field_types: Rc::clone(&struct_field_types),
                     ..Default::default()
                 };
                 seed_param_types(param_tokens, &mut state);
@@ -2950,5 +3430,95 @@ int bad_or(double val) {
         );
         assert_eq!(bad.verdict, RefinementVerdict::Unknown);
         assert_eq!(bad.unknown_accesses, 1);
+    }
+
+    #[test]
+    fn type_keyed_struct_fields_and_static_helper_const_eval() {
+        let ok_src = r#"
+struct my_buf {
+    uint32_t len;
+};
+
+static inline int pkt_hdr(int type, int length, char *buf) {
+    int i = 0;
+    uint8_t byte;
+    buf[i] = (type << 4) | 0;
+    i++;
+    do {
+        byte = length % 128;
+        length = (length / 128);
+        if (length > 0) {
+            byte = (byte | 128);
+        }
+        buf[i] = byte;
+        i++;
+    } while (length > 0);
+    return i;
+}
+
+int ok_cases(msgpack_object obj, struct my_buf *b) {
+    char str_num[20];
+    char tmp[16];
+    char pkt[4] = {0, 0, 0, 0};
+
+    if (obj.via.str.size > 19) {
+        return -1;
+    }
+    str_num[obj.via.str.size] = '\0';
+
+    if (b->len > 15) {
+        return -1;
+    }
+    tmp[b->len] = '\0';
+
+    int i = pkt_hdr(2, 2, pkt);
+    pkt[i] = 0;
+    i++;
+    pkt[i] = 0;
+    return 0;
+}
+"#;
+        let ok = analyze_c_units_array_bounds(&[("type_and_helper_ok.c".into(), ok_src.into())]);
+        assert_eq!(
+            ok.verdict,
+            RefinementVerdict::Safe,
+            "type-keyed unsigned fields and const-arg static helper must prove Safe: {:?}",
+            ok.diagnostics
+        );
+        assert_eq!(ok.safe_accesses, 4);
+        assert_eq!(ok.unknown_accesses, 0);
+
+        // Signed struct field `int size` and non-constant helper arg must stay Unknown.
+        let unk_src = r#"
+struct signed_buf {
+    int size;
+};
+
+static inline int pkt_hdr(int type, int length, char *buf) {
+    int i = 0;
+    buf[i] = (type << 4) | 0;
+    i++;
+    do {
+        length = (length / 128);
+        i++;
+    } while (length > 0);
+    return i;
+}
+
+void unk_cases(struct signed_buf *s, int n) {
+    char tmp[16];
+    char pkt[4] = {0, 0, 0, 0};
+    if (s->size > 15) {
+        return;
+    }
+    tmp[s->size] = '\0';
+
+    int i = pkt_hdr(2, n, pkt);
+    pkt[i] = 0;
+}
+"#;
+        let unk = analyze_c_units_array_bounds(&[("type_and_helper_unk.c".into(), unk_src.into())]);
+        assert_eq!(unk.verdict, RefinementVerdict::Unknown);
+        assert_eq!(unk.unknown_accesses, 2);
     }
 }
