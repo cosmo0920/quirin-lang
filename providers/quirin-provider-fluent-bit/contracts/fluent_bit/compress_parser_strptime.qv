@@ -206,3 +206,78 @@ contract {
     ensures normal resource_borrowed(tm);
     ensures normal resource_return_interior(buf, nullable);
 };
+
+// `parse_subseconds` (`src/flb_parser.c:1884-1905`): `static` helper whose sole
+// caller `flb_parser_time_lookup` invokes `flb_strptime` and checks `p != NULL`
+// before passing `time_len - (p - time_ptr)` as `len >= 0`.
+extern fn parse_subseconds(str: ptr<mut, u8>,
+                           len: i32,
+                           subsec: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    quant #depends_on flb_strptime(_, _, _) -> #str when ret != null ensures nonneg(#len);
+    ensures normal resource_borrowed(str);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(subsec);
+    ensures normal resource_return_none();
+};
+
+// `flb_utf8_len` (`src/flb_utf8.c:39`): returns UTF-8 lead-byte sequence length in [1, 6].
+extern fn flb_utf8_len(s: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    quant #depends_on ensures range(ret, 1..6);
+    ensures normal resource_borrowed(s);
+    ensures normal resource_return_none();
+};
+
+// `flb_json_mut_write` (`src/flb_json.c:1550`): writes `*length` on every non-NULL return.
+extern fn flb_json_mut_write(document: ptr<mut, u8>,
+                             length: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    quant #depends_on when ret != null ensures initialized(#length);
+    ensures normal resource_borrowed(document);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_return_owned(nullable);
+};
+
+// `flb_json_mut_write_pretty` (`src/flb_json.c:1564`): writes `*length` on every non-NULL return.
+extern fn flb_json_mut_write_pretty(document: ptr<mut, u8>,
+                                    length: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    quant #depends_on when ret != null ensures initialized(#length);
+    ensures normal resource_borrowed(document);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_return_owned(nullable);
+};
+
+// `flb_wasm_load_wasm_binary` (`src/wasm/flb_wasm.c:72-105`): writes `*out_buf`
+// and `*out_size` before returning non-zero (`buffer != NULL`).
+extern fn flb_wasm_load_wasm_binary(wasm_path: ptr<const, u8>,
+                                    out_buf: ptr<mut, ptr<mut, u8>>,
+                                    out_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(wasm_path);
+    ensures normal resource_borrowed(out_buf);
+    ensures normal resource_on_return(ne, 0, resource_written(out_buf));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_on_return(ne, 0, resource_written(out_size));
+    ensures normal resource_return_none();
+};
+
+// `snappy_uncompressed_length` (`lib/snappy-fef67ac/snappy.c:725`): returns `true`
+// (`!= 0`) iff `*result` was written with the uncompressed length.
+extern fn snappy_uncompressed_length(buf: ptr<const, u8>,
+                                     len: usize,
+                                     result: ptr<mut, u8>) -> bool
+contract {
+    requires resource_contract_v1;
+    quant #depends_on when ret != 0 ensures initialized(#result);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(result);
+    ensures normal resource_return_none();
+};

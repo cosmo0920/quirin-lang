@@ -77,7 +77,8 @@
         "ctr_resource_set_dropped_attr_count",
         "ctr_scope_span_destroy",
         "ctr_span_destroy",
-        "ctr_span_event_add_ts"
+        "ctr_span_event_add_ts",
+        "unpack_cfl_kvlist"
       ],
       "package": "checkers/ctraces-check"
     }

@@ -230,6 +230,13 @@ pub enum SourceContractClauseKind {
     /// transfer, and interior slice custody). Only `qcore_contract::array_bounds_contract`
     /// reads it; every other consumer skips it.
     QuantBounds,
+    /// Cross-function custody & bounds dependency contract clause
+    /// (`c.cross_function.custody.v1`): `quant #depends_on ...;` or
+    /// `quant #depends_on { ... };`. Links a consumer function's custody,
+    /// initialization, or bounds preconditions to a producer function's
+    /// verified call/postcondition. Only `qcore_contract::depends_on_contract`
+    /// reads it; every other consumer skips it.
+    QuantDependsOn,
     /// A read-only contract-local Boolean binding, `quant #C = (EXPR);`.
     QuantConditionBinding,
     /// A scoped conditional prerequisite/protocol block. Inner clauses retain
@@ -2024,6 +2031,15 @@ impl<'a> SourceParser<'a> {
                 // `#bounds`) by `qcore_contract::array_bounds_contract`.
                 (SourceContractClauseKind::QuantBounds, cursor + 1)
             } else if self.word(cursor, "quant")
+                && self.symbol(cursor + 1, Symbol::Hash)
+                && self.word(cursor + 2, "depends_on")
+            {
+                // Cross-function custody & bounds dependency contract
+                // (`c.cross_function.custody.v1`): `quant #depends_on …;` or
+                // `quant #depends_on { … };`, read whole (from `#depends_on`)
+                // by `qcore_contract::depends_on_contract`.
+                (SourceContractClauseKind::QuantDependsOn, cursor + 1)
+            } else if self.word(cursor, "quant")
                 && self.symbol(cursor + 2, Symbol::Hash)
                 && !["normal", "any", "error"]
                     .iter()
@@ -2054,7 +2070,9 @@ impl<'a> SourceParser<'a> {
             };
             let semicolon = if matches!(
                 kind,
-                SourceContractClauseKind::QuantParallel | SourceContractClauseKind::QuantBounds
+                SourceContractClauseKind::QuantParallel
+                    | SourceContractClauseKind::QuantBounds
+                    | SourceContractClauseKind::QuantDependsOn
             ) && self.symbol(expression_start + 2, Symbol::LeftBrace)
             {
                 // Scoped parallel-checker-only block:

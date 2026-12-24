@@ -62,6 +62,20 @@
       ],
       "module": "cprofiles/cprofiles.qv",
       "package": "checkers/cprofiles-check"
+    },
+    {
+      "functions": [
+        "clone_variant"
+      ],
+      "module": "cprofiles/cprofiles.qv",
+      "package": "checkers/cprofiles-check"
+    },
+    {
+      "functions": [
+        "build_profiles_dictionary"
+      ],
+      "module": "cprofiles/cprofiles.qv",
+      "package": "checkers/cprofiles-check"
     }
   ],
   "crate": {
@@ -79,6 +93,33 @@
     "version": "0.1.0"
   },
   "functions": [
+    {
+      "arity": 4,
+      "function": "build_profiles_dictionary",
+      "module": "cprofiles/cprofiles.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, ptr<mut, u8>>",
+        "ptr<mut, ptr<mut, u8>>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 5,
+      "function": "clone_variant",
+      "module": "cprofiles/cprofiles.qv",
+      "parameters": [
+        "ptr<mut, ptr<mut, u8>>",
+        "ptr<mut, u8>",
+        "ptr<mut, ptr<mut, u8>>",
+        "usize",
+        "usize"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
     {
       "arity": 0,
       "function": "cprof_create",

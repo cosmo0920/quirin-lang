@@ -9,15 +9,11 @@
     {
       "function": "bh_read_file_to_buffer",
       "module": "wamr/runtime.qv",
-      "contract_sha256": "b87e189d35db2596edbd531dc7207a73fd8e10ec5c0036a67e3d757b503b6316",
-      "pinned_at": "2026-12-16T10:43:18Z",
+      "contract_sha256": "5b7e50f00c1774c5395735969b4cb07cd36db9814703f427eeca619f5f5f8291",
+      "pinned_at": "2026-12-24T13:08:04Z",
       "identities": [
         {
           "reviewed_at": [
-            {
-              "kind": "git",
-              "revision": "1a9b0d532ff372562f215e69d83555599bbaa06e"
-            },
             {
               "kind": "git",
               "revision": "da48bebbd878116853252914d9766491449e770f"

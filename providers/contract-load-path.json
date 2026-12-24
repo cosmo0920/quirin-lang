@@ -1001,7 +1001,7 @@
       ],
       "published": {
         "libc/memory.qv": "647e223d864f5dfacfa57bb573f270fc7ae4dfd1c0af5f7fb022a0d00b534636",
-        "libc/string.qv": "08e91e18832980eb7112283db93b2c464a228ea172f58a91fe5d7c7a27c7cec5"
+        "libc/string.qv": "e299ba03d8d3db613837934cf3847150ae090c7b481137335a3516b13ee33261"
       },
       "resource_view": [
         "libc/dirent.qv",

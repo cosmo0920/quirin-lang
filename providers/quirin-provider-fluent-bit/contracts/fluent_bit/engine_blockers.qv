@@ -65,7 +65,9 @@ contract {
     ensures normal resource_borrowed(key);
     ensures normal resource_borrowed(key_len);
     ensures normal resource_borrowed(out_buf);
+    ensures normal resource_on_return(ne, -1, resource_written(out_buf));
     ensures normal resource_borrowed(out_size);
+    ensures normal resource_on_return(ne, -1, resource_written(out_size));
     ensures normal resource_out_derived(out_buf, ht, nullable);
     ensures normal resource_return_none();
 };

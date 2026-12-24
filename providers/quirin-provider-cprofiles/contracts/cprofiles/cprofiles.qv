@@ -117,3 +117,41 @@ contract {
     ensures normal resource_on_return(ne, 0, resource_borrowed(output_buffer));
     ensures normal resource_return_none();
 };
+
+// `clone_variant` (`lib/cprofiles/src/cprof_opentelemetry_variant_helpers.c:39-175`):
+// unconditionally initializes `*result_instance = NULL` on entry and writes the
+// cloned `cfl_variant *` when returning `0`.
+extern fn clone_variant(result_instance: ptr<mut, ptr<mut, u8>>,
+                        source: ptr<mut, u8>,
+                        string_table: ptr<mut, ptr<mut, u8>>,
+                        string_table_len: usize,
+                        depth: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(result_instance);
+    ensures normal resource_written(result_instance);
+    ensures normal resource_borrowed(source);
+    ensures normal resource_borrowed(string_table);
+    ensures normal resource_borrowed(string_table_len);
+    ensures normal resource_borrowed(depth);
+    ensures normal resource_return_none();
+};
+
+// `build_profiles_dictionary` (`lib/cprofiles/src/cprof_encode_opentelemetry.c:1469-1874`):
+// on `0` (`CPROF_ENCODE_OPENTELEMETRY_SUCCESS`) writes `*out_dict`,
+// `*out_states`, and `*out_state_count`; on nonzero leaves them untouched.
+extern fn build_profiles_dictionary(cprof: ptr<mut, u8>,
+                                    out_dict: ptr<mut, ptr<mut, u8>>,
+                                    out_states: ptr<mut, ptr<mut, u8>>,
+                                    out_state_count: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cprof);
+    ensures normal resource_borrowed(out_dict);
+    ensures normal resource_on_return(eq, 0, resource_written(out_dict));
+    ensures normal resource_borrowed(out_states);
+    ensures normal resource_on_return(eq, 0, resource_written(out_states));
+    ensures normal resource_borrowed(out_state_count);
+    ensures normal resource_on_return(eq, 0, resource_written(out_state_count));
+    ensures normal resource_return_none();
+};

@@ -277,3 +277,16 @@ contract {
     ensures normal resource_borrowed(ts);
     ensures normal resource_return_borrowed_from(span, nullable);
 };
+
+// `unpack_cfl_kvlist` (`lib/ctraces/include/ctraces/ctr_variant_utils.h:767-770`):
+// delegates to `unpack_cfl_kvlist_depth`, writing `*result_kvlist` on `0`
+// (`CTR_MPACK_SUCCESS`) and leaving it untouched on error.
+extern fn unpack_cfl_kvlist(reader: ptr<mut, u8>,
+                            result_kvlist: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(result_kvlist);
+    ensures normal resource_on_return(eq, 0, resource_written(result_kvlist));
+    ensures normal resource_return_none();
+};

@@ -167,6 +167,7 @@ import QCore.CountedLoopMeasure
 import QCore.CountedUsers
 import QCore.CountedUsersConditioned
 import QCore.CounterSource
+import QCore.CrossFunctionDependsOn
 import QCore.CrossUnitElementRelease
 import QCore.CrossUnitObligationCarry
 import QCore.CrossUnitRelationalImport

@@ -59,6 +59,10 @@ pub(crate) fn collect(
                 let ast = selected_ast(source, &unit, &names.iter().cloned().collect())?;
                 let index = index_unit(&ast);
                 let intra_tu_writes = infer_intra_tu_write_summaries(&index.functions, contracts);
+                let depends_on = qcore_contract::depends_on_contract::load_depends_on_contracts(
+                    contracts.source_assumptions(),
+                )?;
+                let discharged_depends = verify_tu_depends_on(&index.functions, &depends_on);
                 let mut target = None;
                 let mut by_function = BTreeMap::new();
                 let lines = std::iter::once(0)
@@ -68,6 +72,7 @@ pub(crate) fn collect(
                     let mut review = Review {
                         contracts,
                         intra_tu_writes: &intra_tu_writes,
+                        depends_on: &depends_on,
                         local_types: BTreeMap::new(),
                         unsigned_locals: BTreeSet::new(),
                         array_extents: BTreeMap::new(),
@@ -98,26 +103,85 @@ pub(crate) fn collect(
                         continue;
                     };
                     review.witnesses = protected_witnesses(body);
-                    for parm in decl
+                    let param_ids: Vec<String> = decl
                         .into_iter()
                         .flat_map(|decl| kids(decl))
                         .filter(|n| kind(n) == "ParmVarDecl")
-                    {
-                        if let Some(id) = parm["id"].as_str() {
+                        .filter_map(|parm| {
+                            let id = parm["id"].as_str()?;
                             let ty = qual(parm);
                             let written_ty = parm["type"]["qualType"].as_str().unwrap_or(&ty);
                             if is_unsigned_int_type(&ty) || is_unsigned_int_type(written_ty) {
                                 review.unsigned_locals.insert(id.to_owned());
                             }
-                        }
-                    }
+                            Some(id.to_owned())
+                        })
+                        .collect();
                     review.guard_decls = guard_decls(
                         decl.into_iter()
                             .flat_map(|decl| kids(decl))
                             .filter(|n| kind(n) == "ParmVarDecl"),
                         body,
                     );
-                    review.walk(body, &mut State::default());
+                    let mut entry_state = State::default();
+                    if let Some(effects) = discharged_depends.get(name) {
+                        for effect in effects {
+                            match effect {
+                                qcore_contract::depends_on_contract::DependsOnEffect::NonNegative {
+                                    param_index,
+                                    ..
+                                } => {
+                                    if let Some(pid) = param_ids.get(*param_index) {
+                                        entry_state
+                                            .refinements
+                                            .insert(pid.clone(), IndexRefinement::non_negative());
+                                    }
+                                }
+                                qcore_contract::depends_on_contract::DependsOnEffect::Range {
+                                    param_index,
+                                    lo,
+                                    hi,
+                                    ..
+                                } => {
+                                    if let Some(pid) = param_ids.get(*param_index) {
+                                        entry_state.refinements.insert(
+                                            pid.clone(),
+                                            IndexRefinement::range(i128::from(*lo), i128::from(*hi)),
+                                        );
+                                    }
+                                }
+                                qcore_contract::depends_on_contract::DependsOnEffect::InBounds {
+                                    ptr_index,
+                                    base_index,
+                                    ..
+                                } => {
+                                    if let (Some(ptr_id), Some(base_id)) =
+                                        (param_ids.get(*ptr_index), param_ids.get(*base_index))
+                                    {
+                                        entry_state
+                                            .in_bounds_ptrs
+                                            .insert((ptr_id.clone(), base_id.clone()));
+                                    }
+                                }
+                                qcore_contract::depends_on_contract::DependsOnEffect::Initialized {
+                                    ..
+                                }
+                                | qcore_contract::depends_on_contract::DependsOnEffect::Custody {
+                                    ..
+                                }
+                                | qcore_contract::depends_on_contract::DependsOnEffect::Extent {
+                                    ..
+                                }
+                                | qcore_contract::depends_on_contract::DependsOnEffect::ReturnRange {
+                                    ..
+                                }
+                                | qcore_contract::depends_on_contract::DependsOnEffect::ReturnInBounds {
+                                    ..
+                                } => {}
+                            }
+                        }
+                    }
+                    review.walk(body, &mut entry_state);
                     if !review.writes.is_empty() {
                         if target.is_none() {
                             target = Some(target_facts(&unit)?);
@@ -369,6 +433,7 @@ fn drop_loop_written_statuses(
         crate::status_witness::survives_loop_entry(assigned.contains(&key.base_id))
     });
     state.known_bool.retain(|id, _| !assigned.contains(id));
+    state.nul_terminated_max.clear();
     for id in &assigned {
         let member_prefix = format!("member:{id}.");
         state
@@ -404,6 +469,24 @@ struct CallStatus {
     relational: bool,
     outputs: Vec<(usize, String)>,
     written: Vec<(String, ReturnRelation)>,
+    possible_returns: Option<BTreeSet<i64>>,
+}
+
+fn relation_impossible_in_refinement(rel: ReturnRelation, r: &IndexRefinement) -> bool {
+    if let (Some(lo), Some(hi)) = (r.lo, r.hi)
+        && lo == hi
+    {
+        return !rel.holds(lo);
+    }
+    let c = i128::from(rel.constant);
+    match rel.op {
+        RelationOp::Eq => r.lo.is_some_and(|lo| lo > c) || r.hi.is_some_and(|hi| hi < c),
+        RelationOp::Lt => r.lo.is_some_and(|lo| lo >= c),
+        RelationOp::Le => r.lo.is_some_and(|lo| lo > c),
+        RelationOp::Gt => r.hi.is_some_and(|hi| hi <= c),
+        RelationOp::Ge => r.hi.is_some_and(|hi| hi < c),
+        RelationOp::Ne => false,
+    }
 }
 
 /// Card OUT-PARAM-ON-RETURN-INIT (rule 123): the variable `x` of an actual
@@ -412,7 +495,9 @@ struct CallStatus {
 fn exact_address_actual(node: &Value) -> Option<&str> {
     let mut node = strip(node);
     while matches!(kind(node), "ImplicitCastExpr" | "CStyleCastExpr")
-        && (node["castKind"] == "NoOp" || (node["castKind"] == "BitCast" && qual(node) == "void *"))
+        && (node["castKind"] == "NoOp"
+            || (node["castKind"] == "BitCast"
+                && matches!(qual(node).as_str(), "void *" | "unsigned char *" | "char *")))
     {
         node = strip(kids(node).next()?);
     }
@@ -447,6 +532,15 @@ struct State {
     /// Decidable linear-difference index refinements per automatic scalar local
     /// (`qcore_core::array_refinement::IndexRefinement`).
     refinements: BTreeMap<String, IndexRefinement>,
+    /// Local `char[N]` arrays guaranteed NUL-terminated within at most `max_len`
+    /// bytes (C11 §7.21.6.5 `snprintf`/`vsnprintf` postcondition).
+    nul_terminated_max: BTreeMap<String, u64>,
+    /// Pointer pairs `(ptr_id, base_id)` proven in-bounds (`base <= ptr <= base + ext`)
+    /// via discharged `quant #depends_on ... ensures in_bounds(#ptr, #base)`.
+    in_bounds_ptrs: BTreeSet<(String, String)>,
+    /// Pending pointer-return `in_bounds(ret, #BASE)` bindings (`ret_var -> base_var`),
+    /// promoted into `in_bounds_ptrs` when `ret_var != NULL` holds on an edge.
+    pending_in_bounds: BTreeMap<String, String>,
     returned: bool,
 }
 
@@ -456,30 +550,107 @@ impl State {
             *self = other;
         } else if !other.returned {
             let mut next_statuses = BTreeMap::new();
-            for (id, left) in &self.statuses {
-                let Some(right) = other.statuses.get(id) else {
-                    continue;
-                };
-                if left == right {
-                    next_statuses.insert(id.clone(), left.clone());
-                } else {
-                    let shared: Vec<(String, ReturnRelation)> = left
-                        .written
-                        .iter()
-                        .filter(|w| right.written.contains(w))
-                        .cloned()
-                        .collect();
-                    if !shared.is_empty() {
-                        next_statuses.insert(
-                            id.clone(),
-                            CallStatus {
-                                callee: String::new(),
-                                relational: false,
-                                outputs: Vec::new(),
-                                written: shared,
-                            },
-                        );
+            let mut status_ids: BTreeSet<String> = self.statuses.keys().cloned().collect();
+            status_ids.extend(other.statuses.keys().cloned());
+            for id in status_ids {
+                match (self.statuses.get(&id), other.statuses.get(&id)) {
+                    (Some(left), Some(right)) => {
+                        if left == right {
+                            next_statuses.insert(id, left.clone());
+                        } else {
+                            let mut shared: Vec<(String, ReturnRelation)> = Vec::new();
+                            for w in &left.written {
+                                let ok_on_right = right.written.contains(w)
+                                    || !other.missing.contains_key(&w.0)
+                                    || other
+                                        .refinements
+                                        .get(&id)
+                                        .is_some_and(|r| relation_impossible_in_refinement(w.1, r));
+                                if ok_on_right && !shared.contains(w) {
+                                    shared.push(w.clone());
+                                }
+                            }
+                            for w in &right.written {
+                                let ok_on_left = !self.missing.contains_key(&w.0)
+                                    || self
+                                        .refinements
+                                        .get(&id)
+                                        .is_some_and(|r| relation_impossible_in_refinement(w.1, r));
+                                if ok_on_left && !shared.contains(w) {
+                                    shared.push(w.clone());
+                                }
+                            }
+                            let possible_returns =
+                                match (&left.possible_returns, &right.possible_returns) {
+                                    (Some(a), Some(b)) => Some(a.union(b).copied().collect()),
+                                    _ => None,
+                                };
+                            if !shared.is_empty() {
+                                next_statuses.insert(
+                                    id,
+                                    CallStatus {
+                                        callee: String::new(),
+                                        relational: false,
+                                        outputs: Vec::new(),
+                                        written: shared,
+                                        possible_returns,
+                                    },
+                                );
+                            }
+                        }
                     }
+                    (Some(left), None) => {
+                        let kept: Vec<(String, ReturnRelation)> =
+                            left.written
+                                .iter()
+                                .filter(|(v, rel)| {
+                                    !other.missing.contains_key(v)
+                                        || other.refinements.get(&id).is_some_and(|r| {
+                                            relation_impossible_in_refinement(*rel, r)
+                                        })
+                                })
+                                .cloned()
+                                .collect();
+                        if !kept.is_empty() {
+                            next_statuses.insert(
+                                id,
+                                CallStatus {
+                                    callee: String::new(),
+                                    relational: false,
+                                    outputs: Vec::new(),
+                                    written: kept,
+                                    possible_returns: None,
+                                },
+                            );
+                        }
+                    }
+                    (None, Some(right)) => {
+                        let kept: Vec<(String, ReturnRelation)> = right
+                            .written
+                            .iter()
+                            .filter(|(v, rel)| {
+                                !self.missing.contains_key(v)
+                                    || self
+                                        .refinements
+                                        .get(&id)
+                                        .is_some_and(|r| relation_impossible_in_refinement(*rel, r))
+                            })
+                            .cloned()
+                            .collect();
+                        if !kept.is_empty() {
+                            next_statuses.insert(
+                                id,
+                                CallStatus {
+                                    callee: String::new(),
+                                    relational: false,
+                                    outputs: Vec::new(),
+                                    written: kept,
+                                    possible_returns: None,
+                                },
+                            );
+                        }
+                    }
+                    (None, None) => {}
                 }
             }
             self.statuses = next_statuses;
@@ -575,11 +746,24 @@ impl State {
                 }
             }
             self.refinements = merged_refs;
+            let mut merged_nul = BTreeMap::new();
+            for (id, &max_a) in &self.nul_terminated_max {
+                if let Some(&max_b) = other.nul_terminated_max.get(id) {
+                    merged_nul.insert(id.clone(), max_a.max(max_b));
+                }
+            }
+            self.nul_terminated_max = merged_nul;
+            self.in_bounds_ptrs
+                .retain(|pair| other.in_bounds_ptrs.contains(pair));
+            self.pending_in_bounds
+                .retain(|k, v| other.pending_in_bounds.get(k) == Some(v));
         }
     }
 
     fn forget_status(&mut self, id: &str) {
         self.statuses.remove(id);
+        self.pending_in_bounds.retain(|k, v| k != id && v != id);
+        self.in_bounds_ptrs.retain(|(p, b)| p != id && b != id);
         for status in self.statuses.values_mut() {
             status.outputs.retain(|(_, output)| output != id);
             status.written.retain(|(output, _)| output != id);
@@ -650,6 +834,33 @@ fn extract_guard(node: &Value) -> Option<(GuardKey, bool)> {
                 }
                 return None;
             }
+            Some(">") if signed_int_literal(right) == Some(0) => {
+                return guard_path(left).map(|mut key| {
+                    key.fields.push(">0".to_owned());
+                    (key, true)
+                });
+            }
+            Some("<") if signed_int_literal(left) == Some(0) => {
+                return guard_path(right).map(|mut key| {
+                    key.fields.push(">0".to_owned());
+                    (key, true)
+                });
+            }
+            Some("&") => {
+                if let Some(mask) = signed_int_literal(right) {
+                    return guard_path(left).map(|mut key| {
+                        key.fields.push(format!("&{mask}"));
+                        (key, true)
+                    });
+                }
+                if let Some(mask) = signed_int_literal(left) {
+                    return guard_path(right).map(|mut key| {
+                        key.fields.push(format!("&{mask}"));
+                        (key, true)
+                    });
+                }
+                return None;
+            }
             _ => return None,
         }
     }
@@ -680,6 +891,8 @@ struct Review<'a> {
     /// Sound intra-TU out-parameter write summaries inferred from static/local
     /// definitions in the same translation unit that carry no declared contract.
     intra_tu_writes: &'a BTreeMap<String, IntraTuWriteSummary>,
+    /// Loaded cross-function `quant #depends_on` contracts.
+    depends_on: &'a qcore_contract::depends_on_contract::DependsOnContractTable,
     /// Declared `qualType` for automatic locals, used to prove exact-size
     /// `memcpy`/`memset` full-object initialization.
     local_types: BTreeMap<String, String>,
@@ -951,6 +1164,7 @@ impl Review<'_> {
                     }
                 } else if let Some(base_id) = lvalue_base_id(left) {
                     state.invalidate_guard_base(base_id);
+                    state.nul_terminated_max.remove(base_id);
                     let member_prefix = format!("member:{base_id}.");
                     state
                         .refinements
@@ -1155,6 +1369,7 @@ impl Review<'_> {
                 }
             }
             ("WhileStmt", [condition, body]) => {
+                let always_true = signed_int_literal(condition).is_some_and(|v| v != 0);
                 drop_loop_written_statuses(children, &self.unsigned_locals, state);
                 self.walk(condition, state);
                 let incoming = state.clone();
@@ -1162,9 +1377,17 @@ impl Review<'_> {
                 self.on_edge(condition, true, state);
                 self.walk(body, state);
                 let break_exit = self.leave_loop(LoopKind::While, saved, state);
-                state.join(incoming);
-                if let Some(exit) = break_exit {
-                    state.join(exit);
+                if always_true {
+                    if let Some(exit) = break_exit {
+                        *state = exit;
+                    } else {
+                        state.returned = true;
+                    }
+                } else {
+                    state.join(incoming);
+                    if let Some(exit) = break_exit {
+                        state.join(exit);
+                    }
                 }
             }
             ("DoStmt", [body, condition]) => {
@@ -1187,11 +1410,40 @@ impl Review<'_> {
                         );
                     }
                 }
+                let widened_entry = state.clone();
                 let saved = self.enter_loop();
                 self.walk(body, state);
                 // Card SOURCE-REVIEW-FOR-INCREMENT-ORDER (rule 11rc): a
                 // `continue` reaches the condition, and so the exit.
                 let break_exit = self.leave_loop(LoopKind::Do, saved, state);
+                // 1-step Kleene narrowing (Tarski fixed-point): `widened_entry`
+                // over-approximates every reachable header state, so `state` at
+                // the back-edge over-approximates every state returning to the
+                // header. Joining `pre_refs` with `state.refinements` yields a
+                // sound inductive loop invariant for proving in-body array writes.
+                if !state.returned {
+                    let mut tightened = widened_entry.clone();
+                    let mut improved = false;
+                    for (id, pre) in &pre_refs {
+                        if let Some(back) = state.refinements.get(id) {
+                            let inv = pre.join(back);
+                            if inv.hi.is_some()
+                                && widened_entry
+                                    .refinements
+                                    .get(id)
+                                    .is_none_or(|cur| cur.hi.is_none())
+                            {
+                                tightened.refinements.insert(id.clone(), inv);
+                                improved = true;
+                            }
+                        }
+                    }
+                    if improved {
+                        let saved2 = self.enter_loop();
+                        self.walk(body, &mut tightened);
+                        let _ = self.leave_loop(LoopKind::Do, saved2, &mut tightened);
+                    }
+                }
                 if !state.returned {
                     self.walk(condition, state);
                     self.on_edge(condition, false, state);
@@ -1205,7 +1457,9 @@ impl Review<'_> {
             // increment, so the walk reads them in that order. Clang keeps
             // every part, an absent one as an empty child.
             ("ForStmt", [init, condition_variable, condition, increment, body]) => {
-                self.walk(init, state);
+                let mut after_init_pre_drop = state.clone();
+                self.walk(init, &mut after_init_pre_drop);
+                *state = after_init_pre_drop.clone();
                 // Rule 11rb: after the initializer, before the condition.
                 drop_loop_written_statuses(&children[1..], &self.unsigned_locals, state);
                 // The initializer of a `for` loop always executes before the
@@ -1226,7 +1480,23 @@ impl Review<'_> {
                 let mut after_increment = entry.clone();
                 self.walk(increment, &mut after_increment);
                 state.join(after_increment);
+                for (id, r) in &entry.refinements {
+                    if r.lo.is_some_and(|lo| lo >= 0)
+                        && only_incremented_in(&children[1..], id)
+                        && !state
+                            .refinements
+                            .get(id)
+                            .is_some_and(|cur| cur.lo.is_some_and(|lo| lo >= 0))
+                    {
+                        state
+                            .refinements
+                            .entry(id.clone())
+                            .or_insert_with(IndexRefinement::top)
+                            .lo = r.lo;
+                    }
+                }
                 self.on_edge(condition, true, state);
+                let after_cond_true_refs = state.refinements.clone();
                 self.walk(body, state);
                 // A fall-through or a `continue` reaches the increment; a
                 // `break` skips it.
@@ -1239,6 +1509,32 @@ impl Review<'_> {
                 state.join(after_init);
                 if let Some(exit) = break_exit {
                     state.join(exit);
+                }
+                // Post-loop upper bound for `for (i = init; i < bound && ...; i++)`:
+                // if `i` starts at `[init_lo, init_hi]` (`init_lo >= 0`), is only
+                // incremented by 1 in `increment` (never assigned in `body`), and
+                // every iteration enters with `i <= cond_hi` (from `condition`),
+                // then on exit `i <= max(init_hi, cond_hi + 1)`.
+                let inc_node = strip(increment);
+                if kind(inc_node) == "UnaryOperator"
+                    && inc_node["opcode"] == "++"
+                    && let [inc_arg] = crate::typed_c_ast::children(inc_node)
+                    && let Some((idx_id, _, _)) = decl_ref(operand(inc_arg))
+                {
+                    let mut body_assigned = BTreeSet::new();
+                    assigned_ids(body, &mut body_assigned);
+                    if !body_assigned.contains(idx_id)
+                        && let Some(init_r) = after_init_pre_drop.refinements.get(idx_id)
+                        && let (Some(init_lo), Some(init_hi)) = (init_r.lo, init_r.hi)
+                        && init_lo >= 0
+                        && let Some(cond_hi) = after_cond_true_refs.get(idx_id).and_then(|r| r.hi)
+                        && cond_hi < i128::from(i32::MAX)
+                    {
+                        let post_hi = init_hi.max(cond_hi + 1);
+                        state
+                            .refinements
+                            .insert(idx_id.to_owned(), IndexRefinement::range(init_lo, post_hi));
+                    }
                 }
             }
             ("ForStmt", _) => {
@@ -1348,8 +1644,25 @@ impl Review<'_> {
                 for (i, arg) in args.iter().enumerate() {
                     if let Some((id, _, _)) = decl_ref(operand(arg)) {
                         state.invalidate_pointer_guards(id);
+                        if !matches!(
+                            callee.as_deref(),
+                            Some(
+                                "snprintf"
+                                    | "vsnprintf"
+                                    | "strlen"
+                                    | "strcmp"
+                                    | "strncmp"
+                                    | "memcmp"
+                                    | "strchr"
+                                    | "strrchr"
+                                    | "strstr"
+                            )
+                        ) {
+                            state.nul_terminated_max.remove(id);
+                        }
                     }
                     if let Some(id) = address_actual(arg) {
+                        state.nul_terminated_max.remove(id);
                         state.forget_status(id);
                         state.invalidate_guard_base(id);
                         let Some(name) = &callee else {
@@ -1404,11 +1717,33 @@ impl Review<'_> {
                             && declared.is_none()
                             && uncast_address(arg)
                             && let Some(summary) = self.intra_tu_writes.get(name)
-                            && summary.arity == args.len()
+                            && (if summary.variadic {
+                                args.len() >= summary.arity
+                            } else {
+                                args.len() == summary.arity
+                            })
                             && summary.unconditional_writes.contains(&i)
                         {
                             state.missing.remove(id);
                         }
+                    }
+                }
+                // C11 §7.21.6.5: `snprintf(buf, n, ...)` / `vsnprintf(buf, n, ...)`
+                // with `1 <= n <= sizeof(buf)` always NUL-terminates `buf` within `n` bytes.
+                if matches!(callee.as_deref(), Some("snprintf" | "vsnprintf"))
+                    && args.len() >= 2
+                    && let Some((buf_id, _, _)) = decl_ref(operand(&args[0]))
+                    && let Some(&cap) = self.array_byte_sizes.get(buf_id)
+                {
+                    if let Some(sz) = self.eval_refinement_bound(&args[1])
+                        && sz >= 1
+                        && sz <= i128::from(cap)
+                    {
+                        state
+                            .nul_terminated_max
+                            .insert(buf_id.to_owned(), (sz - 1) as u64);
+                    } else {
+                        state.nul_terminated_max.remove(buf_id);
                     }
                 }
             }
@@ -1540,10 +1875,44 @@ impl Review<'_> {
                 }
             }
         }
+        if let Some(dep_contract) = self.depends_on.get(&name) {
+            use qcore_contract::depends_on_contract::{DependsOnCondition, DependsOnEffect};
+            for clause in &dep_contract.clauses {
+                if !clause.producer.is_empty() {
+                    continue;
+                }
+                if let DependsOnEffect::Initialized { param_index, .. } = &clause.effect
+                    && let Some(arg) = arguments.get(*param_index)
+                    && let Some(id) = exact_address_actual(arg)
+                {
+                    let rel = match &clause.condition {
+                        Some(DependsOnCondition::RetNonNull) => {
+                            Some(ReturnRelation::new(RelationOp::Ne, 0))
+                        }
+                        Some(DependsOnCondition::RetNull) => {
+                            Some(ReturnRelation::new(RelationOp::Eq, 0))
+                        }
+                        Some(DependsOnCondition::RetRelation(r)) => Some(*r),
+                        None => None,
+                    };
+                    if let Some(rel) = rel {
+                        let entry = (id.to_owned(), rel);
+                        if !written.contains(&entry) {
+                            written.push(entry);
+                        }
+                    }
+                }
+            }
+        }
+        let mut possible_returns = None;
         if relational.is_none()
             && written.is_empty()
             && let Some(summary) = self.intra_tu_writes.get(&name)
-            && summary.arity == arguments.len()
+            && (if summary.variadic {
+                arguments.len() >= summary.arity
+            } else {
+                arguments.len() == summary.arity
+            })
         {
             for &(param_idx, relation) in &summary.return_correlated_writes {
                 if let Some(arg) = arguments.get(param_idx)
@@ -1552,6 +1921,7 @@ impl Review<'_> {
                     written.push((id.to_owned(), relation));
                 }
             }
+            possible_returns = summary.possible_returns.clone();
         }
         // Under an implicit integer conversion (e.g. `int ret = ssize_fn(...)`),
         // `(int)x != -1` still implies `x != -1` in two's complement, while
@@ -1566,6 +1936,7 @@ impl Review<'_> {
                 relational: false,
                 outputs: Vec::new(),
                 written,
+                possible_returns: None,
             });
         }
         if relational.is_none() && written.is_empty() {
@@ -1584,12 +1955,44 @@ impl Review<'_> {
                 Vec::new()
             },
             written,
+            possible_returns,
         })
     }
 
     fn save_status(&self, id: &str, value: &Value, state: &mut State) {
         if let Some(outputs) = self.call_outputs(value) {
             state.statuses.insert(id.to_owned(), outputs);
+        }
+        let call = operand(value);
+        if kind(call) == "CallExpr"
+            && let Some(name) = callee_name(call)
+            && let Some(dep_contract) = self.depends_on.get(&name)
+        {
+            use qcore_contract::depends_on_contract::{DependsOnCondition, DependsOnEffect};
+            let arguments = &crate::typed_c_ast::children(call)[1..];
+            for clause in &dep_contract.clauses {
+                if !clause.producer.is_empty() {
+                    continue;
+                }
+                if let DependsOnEffect::ReturnInBounds { base_index, .. } = &clause.effect
+                    && let Some(base_arg) = arguments.get(*base_index)
+                    && let Some((base_id, _, _)) = decl_ref(operand(base_arg))
+                {
+                    match clause.condition {
+                        Some(DependsOnCondition::RetNonNull) => {
+                            state
+                                .pending_in_bounds
+                                .insert(id.to_owned(), base_id.to_owned());
+                        }
+                        None => {
+                            state
+                                .in_bounds_ptrs
+                                .insert((id.to_owned(), base_id.to_owned()));
+                        }
+                        _ => {}
+                    }
+                }
+            }
         }
     }
 
@@ -1623,6 +2026,21 @@ impl Review<'_> {
         let node = operand(node);
         if let Some(k) = signed_int_literal(node) {
             return Some(i128::from(k));
+        }
+        if kind(node) == "CallExpr"
+            && let Some(name) = callee_name(node)
+            && let Some(summary) = self.intra_tu_writes.get(&name)
+            && let Some(k) = summary.const_return
+        {
+            let args_len = crate::typed_c_ast::children(node).len().saturating_sub(1);
+            let arity_ok = if summary.variadic {
+                args_len >= summary.arity
+            } else {
+                args_len == summary.arity
+            };
+            if arity_ok {
+                return Some(i128::from(k));
+            }
         }
         if kind(node) == "UnaryOperator"
             && node["opcode"] == "-"
@@ -1663,9 +2081,6 @@ impl Review<'_> {
         truth: bool,
         state: &mut State,
     ) {
-        let Some((key, key_unsigned)) = self.refinement_key(lhs) else {
-            return;
-        };
         let effective_op = if truth {
             op
         } else {
@@ -1677,6 +2092,52 @@ impl Review<'_> {
                 RelationOp::Gt => RelationOp::Le,
                 RelationOp::Ge => RelationOp::Lt,
             }
+        };
+        let lhs_node = operand(lhs);
+        // Signed `var + k < rhs` / `var + k <= rhs` (with small positive `k`)
+        // narrows `var < rhs - k` / `var <= rhs - k` (C11 signed overflow is UB).
+        if !unsigned_cmp
+            && matches!(effective_op, RelationOp::Lt | RelationOp::Le)
+            && kind(lhs_node) == "BinaryOperator"
+            && lhs_node["opcode"] == "+"
+            && let [a, b] = crate::typed_c_ast::children(lhs_node)
+            && let Some(r_hi) = rhs_ref.hi
+            && r_hi < i128::from(i32::MAX)
+        {
+            let shifted = if let Some(k) = self.eval_refinement_bound(b)
+                && k > 0
+                && k < i128::from(i32::MAX)
+            {
+                self.refinement_key(a).map(|(key, ku)| (key, ku, k))
+            } else if let Some(k) = self.eval_refinement_bound(a)
+                && k > 0
+                && k < i128::from(i32::MAX)
+            {
+                self.refinement_key(b).map(|(key, ku)| (key, ku, k))
+            } else {
+                None
+            };
+            if let Some((key, key_unsigned, k)) = shifted
+                && !key_unsigned
+            {
+                let current = state
+                    .refinements
+                    .get(&key)
+                    .cloned()
+                    .unwrap_or_else(IndexRefinement::top);
+                let narrowed = match effective_op {
+                    RelationOp::Lt => current.narrow_lt(r_hi - k),
+                    RelationOp::Le => current.narrow_le(r_hi - k),
+                    _ => current,
+                };
+                if narrowed != IndexRefinement::top() {
+                    state.refinements.insert(key, narrowed);
+                }
+                return;
+            }
+        }
+        let Some((key, key_unsigned)) = self.refinement_key(lhs) else {
+            return;
         };
         let current = state.refinements.get(&key).cloned().unwrap_or_else(|| {
             if key_unsigned {
@@ -1728,6 +2189,28 @@ impl Review<'_> {
         if let Some(k) = self.eval_refinement_bound(node) {
             return Some(IndexRefinement::exact(k));
         }
+        if kind(node) == "CallExpr"
+            && let Some(name) = callee_name(node)
+            && let Some(dep_contract) = self.depends_on.get(&name)
+        {
+            use qcore_contract::depends_on_contract::DependsOnEffect;
+            for clause in &dep_contract.clauses {
+                if clause.producer.is_empty()
+                    && clause.condition.is_none()
+                    && let DependsOnEffect::ReturnRange { lo, hi } = clause.effect
+                {
+                    return Some(IndexRefinement::range(i128::from(lo), i128::from(hi)));
+                }
+            }
+        }
+        if kind(node) == "CallExpr"
+            && callee_name(node).as_deref() == Some("strlen")
+            && let [_, arg] = crate::typed_c_ast::children(node)
+            && let Some((buf_id, _, _)) = decl_ref(operand(arg))
+            && let Some(&max_len) = state.nul_terminated_max.get(buf_id)
+        {
+            return Some(IndexRefinement::range(0, i128::from(max_len)));
+        }
         if let Some((key, key_unsigned)) = self.refinement_key(node) {
             return state
                 .refinements
@@ -1766,6 +2249,14 @@ impl Review<'_> {
                 Some("-") => {
                     if let Some(k) = self.eval_refinement_bound(right) {
                         return Some(self.index_refinement(left, state)?.add_const(-k));
+                    }
+                    if let (Some((ptr_id, _, _)), Some((base_id, _, _))) =
+                        (decl_ref(operand(left)), decl_ref(operand(right)))
+                        && state
+                            .in_bounds_ptrs
+                            .contains(&(ptr_id.to_owned(), base_id.to_owned()))
+                    {
+                        return Some(IndexRefinement::non_negative());
                     }
                 }
                 Some("&") => {
@@ -1870,6 +2361,44 @@ impl Review<'_> {
                 };
                 let unsigned_cmp =
                     is_unsigned_int_type(&qual(left)) || is_unsigned_int_type(&qual(right));
+                // `i >= 0 && i < p->n` implies `p->n > 0`, discharging guards
+                // recorded under `if (p->n > 0)` (e.g. `mk_event_foreach`).
+                if truth && !unsigned_cmp {
+                    let pos_target = match op {
+                        RelationOp::Lt
+                            if self
+                                .index_refinement(left, state)
+                                .is_some_and(|r| r.lo.is_some_and(|lo| lo >= 0)) =>
+                        {
+                            guard_path(right)
+                        }
+                        RelationOp::Gt
+                            if self
+                                .index_refinement(right, state)
+                                .is_some_and(|r| r.lo.is_some_and(|lo| lo >= 0)) =>
+                        {
+                            guard_path(left)
+                        }
+                        _ => None,
+                    };
+                    if let Some(mut key) = pos_target {
+                        key.fields.push(">0".to_owned());
+                        if let Some(vars) = state.guarded_init.get(&(key, true)).cloned() {
+                            for id in vars {
+                                state.missing.remove(&id);
+                            }
+                        }
+                    }
+                }
+                let exact_const = |node: &Value, state: &State| -> Option<i64> {
+                    let r = self.index_refinement(node, state)?;
+                    match (r.lo, r.hi) {
+                        (Some(lo), Some(hi)) if lo == hi => i64::try_from(lo).ok(),
+                        _ => None,
+                    }
+                };
+                let right_exact = exact_const(right, state);
+                let left_exact = exact_const(left, state);
                 if let Some(rhs_ref) = self.index_refinement(right, state) {
                     self.narrow_refinement_range(
                         status_operand(left),
@@ -1890,13 +2419,29 @@ impl Review<'_> {
                         state,
                     );
                 }
-                if let Some(constant) = signed_int_literal(right) {
+                if let Some(constant) =
+                    signed_int_literal(right).or_else(|| is_null_expr(right).then_some(0))
+                {
                     let rel = ReturnRelation::new(op, constant);
                     (
                         status_operand(left),
                         if truth { rel } else { rel.negated() },
                     )
-                } else if let Some(constant) = signed_int_literal(left) {
+                } else if let Some(constant) =
+                    signed_int_literal(left).or_else(|| is_null_expr(left).then_some(0))
+                {
+                    let rel = ReturnRelation::new(flip_relation(op), constant);
+                    (
+                        status_operand(right),
+                        if truth { rel } else { rel.negated() },
+                    )
+                } else if let Some(constant) = right_exact {
+                    let rel = ReturnRelation::new(op, constant);
+                    (
+                        status_operand(left),
+                        if truth { rel } else { rel.negated() },
+                    )
+                } else if let Some(constant) = left_exact {
                     let rel = ReturnRelation::new(flip_relation(op), constant);
                     (
                         status_operand(right),
@@ -1909,6 +2454,24 @@ impl Review<'_> {
                     // unsigned comparison because `(size_t)(-1) > sizeof(T)`.
                     let eff = if truth { op } else { op.negated() };
                     if eff == RelationOp::Eq {
+                        let call = operand(left);
+                        if kind(call) == "CallExpr"
+                            && callee_name(call).as_deref() == Some("read")
+                            && let [_, _, buf_arg, count_arg] = crate::typed_c_ast::children(call)
+                            && let Some(id) = exact_address_actual(buf_arg)
+                            && full_object_size_arg(
+                                count_arg,
+                                id,
+                                self.local_types.get(id).map(String::as_str),
+                            )
+                            && full_object_size_arg(
+                                right,
+                                id,
+                                self.local_types.get(id).map(String::as_str),
+                            )
+                        {
+                            state.missing.remove(id);
+                        }
                         (operand(left), ReturnRelation::new(RelationOp::Ge, 1))
                     } else if !unsigned_cmp && matches!(eff, RelationOp::Ge | RelationOp::Gt) {
                         (status_operand(left), ReturnRelation::new(RelationOp::Ge, 1))
@@ -1919,6 +2482,24 @@ impl Review<'_> {
                     let flipped = flip_relation(op);
                     let eff = if truth { flipped } else { flipped.negated() };
                     if eff == RelationOp::Eq {
+                        let call = operand(right);
+                        if kind(call) == "CallExpr"
+                            && callee_name(call).as_deref() == Some("read")
+                            && let [_, _, buf_arg, count_arg] = crate::typed_c_ast::children(call)
+                            && let Some(id) = exact_address_actual(buf_arg)
+                            && full_object_size_arg(
+                                count_arg,
+                                id,
+                                self.local_types.get(id).map(String::as_str),
+                            )
+                            && full_object_size_arg(
+                                left,
+                                id,
+                                self.local_types.get(id).map(String::as_str),
+                            )
+                        {
+                            state.missing.remove(id);
+                        }
                         (operand(right), ReturnRelation::new(RelationOp::Ge, 1))
                     } else if !unsigned_cmp && matches!(eff, RelationOp::Ge | RelationOp::Gt) {
                         (
@@ -1951,10 +2532,19 @@ impl Review<'_> {
         // the loop may rewrite).
         // Card OUT-PARAM-ON-RETURN-INIT (rule 123) reads the same witness:
         // every status reaching here is a direct call or a protected local.
+        let witness_id = decl_ref(status_node)
+            .filter(|(id, _, _)| self.witnesses.contains(*id))
+            .map(|(id, _, _)| id.to_owned());
+        if edge.implies(ReturnRelation::new(RelationOp::Ne, 0))
+            && let Some(ref wid) = witness_id
+            && let Some(base_id) = state.pending_in_bounds.get(wid).cloned()
+        {
+            state.in_bounds_ptrs.insert((wid.clone(), base_id));
+        }
         let result = self.call_outputs(status_node).or_else(|| {
-            decl_ref(status_node)
-                .filter(|(id, _, _)| self.witnesses.contains(*id))
-                .and_then(|(id, _, _)| state.statuses.get(id).cloned())
+            witness_id
+                .as_deref()
+                .and_then(|id| state.statuses.get(id).cloned())
         });
         let Some(status) = result else {
             return;
@@ -1969,13 +2559,25 @@ impl Review<'_> {
                 }
             }
         }
+        let mut narrowed_singleton = None;
+        if let Some(ref wid) = witness_id
+            && let Some(st) = state.statuses.get_mut(wid)
+            && let Some(ref mut domain) = st.possible_returns
+        {
+            domain.retain(|&v| edge.holds(i128::from(v)));
+            if domain.len() == 1 {
+                narrowed_singleton = domain.iter().next().copied();
+            }
+        }
         for (id, fact) in &status.written {
             let site = crate::return_correlated_write::WriteSite {
                 stands: true,
                 exact_actual: true,
                 witness: true,
             };
-            if !crate::return_correlated_write::missing_after(true, site, Some(edge), *fact) {
+            if !crate::return_correlated_write::missing_after(true, site, Some(edge), *fact)
+                || narrowed_singleton.is_some_and(|v| fact.holds(i128::from(v)))
+            {
                 state.missing.remove(id);
             }
         }
@@ -2422,18 +3024,292 @@ void unguarded_vsnprintf_stays_unknown(void) {
             "real unguarded vsnprintf stack write must stay Unknown"
         );
     }
+
+    #[test]
+    fn cycle8_for_post_bound_do_kleene_signed_plus_k_and_snprintf_strlen_prove_safe() {
+        let source = r#"
+int snprintf(char *buf, __SIZE_TYPE__ n, const char *fmt, ...);
+__SIZE_TYPE__ strlen(const char *s);
+int inflate_stub(void);
+
+void json_parse_digits_shape(const char *s, __SIZE_TYPE__ length) {
+    __SIZE_TYPE__ index;
+    char buffer[32];
+    if (length > sizeof(buffer) - 1) {
+        length = sizeof(buffer) - 1;
+    }
+    for (index = 0; index < length && s[index] != '\0'; index++) {
+        buffer[index] = s[index];
+    }
+    buffer[index] = '\0';
+}
+
+void gzip_do_while_shape(void) {
+    int buffer_lengths[100];
+    int buffer_index = 0;
+    do {
+        int st = inflate_stub();
+        if (st == 0) {
+            buffer_lengths[buffer_index] = 1;
+            if (buffer_index >= 99) {
+                return;
+            }
+            buffer_index++;
+        } else if (st == 1) {
+            buffer_lengths[buffer_index] = 2;
+            break;
+        } else {
+            return;
+        }
+    } while (1);
+}
+
+void mp_raw_skip_shape(int max_depth) {
+    int depth = 0;
+    int pending[64];
+    if (max_depth <= 0) {
+        max_depth = 64;
+    } else if (max_depth > 64) {
+        max_depth = 64;
+    }
+    while (depth >= 0) {
+        if (depth + 1 < max_depth) {
+            depth++;
+            pending[depth] = 1;
+        } else {
+            depth--;
+        }
+    }
+}
+
+void utils_mkdir_snprintf_strlen_shape(const char *dir) {
+    char tmp[4096];
+    __SIZE_TYPE__ len;
+    int ret = snprintf(tmp, sizeof(tmp), "%s", dir);
+    if (ret < 0 || ret >= (int)sizeof(tmp)) {
+        return;
+    }
+    len = strlen(tmp);
+    if (len > 0 && tmp[len - 1] == '/') {
+        tmp[len - 1] = '\0';
+    }
+}
+
+void unguarded_do_while_stays_unknown(void) {
+    int buffer_lengths[100];
+    int buffer_index = 0;
+    do {
+        buffer_lengths[buffer_index] = 1;
+        buffer_index++;
+    } while (inflate_stub() == 0);
+}
+"#;
+        let obs = observe(source, &ResourceContracts::default());
+        for clean in [
+            "json_parse_digits_shape",
+            "gzip_do_while_shape",
+            "mp_raw_skip_shape",
+            "utils_mkdir_snprintf_strlen_shape",
+        ] {
+            assert!(
+                !obs.contains_key(clean),
+                "expected {clean} clean, got {:?}",
+                obs.get(clean)
+            );
+        }
+        assert!(
+            obs.contains_key("unguarded_do_while_stays_unknown"),
+            "unguarded do-while increment must stay Unknown"
+        );
+    }
+
+    #[test]
+    fn exact_full_object_read_discharges_and_partial_read_stays_unknown() {
+        let source = r#"
+__PTRDIFF_TYPE__ read(int fd, void *buf, __SIZE_TYPE__ count);
+void consume(void *p);
+
+void full_read_ok(int fd) {
+    void *notification;
+    while (read(fd, &notification, sizeof(notification)) == sizeof(notification)) {
+        consume(notification);
+    }
+}
+
+void partial_read_stays_unknown(int fd) {
+    void *notification;
+    if (read(fd, &notification, sizeof(notification)) > 0) {
+        consume(notification);
+    }
+}
+"#;
+        let obs = observe(source, &ResourceContracts::default());
+        assert!(
+            !obs.contains_key("full_read_ok"),
+            "expected full_read_ok clean, got {:?}",
+            obs.get("full_read_ok")
+        );
+        assert!(
+            obs.contains_key("partial_read_stays_unknown"),
+            "partial read (> 0) must stay Unknown"
+        );
+    }
+
+    #[test]
+    fn quant_depends_on_discharges_verified_static_callers_and_refuses_violations() {
+        use qcore_contract::contract_loader::load_resource_contract_sources;
+
+        let qv = r#"
+module contract;
+
+extern fn parse_subseconds_ok(p: ptr<const, u8>, len: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    quant #depends_on flb_strptime(_, _, _) -> #p when ret != null ensures nonneg(#len);
+    ensures normal resource_borrowed(p);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+extern fn parse_subseconds_unguarded(p: ptr<const, u8>, len: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    quant #depends_on flb_strptime(_, _, _) -> #p when ret != null ensures nonneg(#len);
+    ensures normal resource_borrowed(p);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+extern fn copy_prefix_in_bounds(base: ptr<const, u8>, zone: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    quant #depends_on strchr(#base, _) -> #zone when ret != null ensures in_bounds(#zone, #base);
+    ensures normal resource_borrowed(base);
+    ensures normal resource_borrowed(zone);
+    ensures normal resource_return_none();
+};
+
+extern fn exported_consumer_refused(p: ptr<const, u8>, len: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    quant #depends_on flb_strptime(_, _, _) -> #p when ret != null ensures nonneg(#len);
+    ensures normal resource_borrowed(p);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+"#;
+        let contracts = load_resource_contract_sources(&BTreeMap::from([(
+            "depends.qv".to_owned(),
+            qv.to_owned(),
+        )]))
+        .expect("load depends_on contract");
+
+        let source = r#"
+const char *flb_strptime(const char *s, const char *fmt, void *tm);
+const char *strchr(const char *s, int c);
+
+static int parse_subseconds_ok(const char *p, int len) {
+    char buf[16];
+    if (len > 9) {
+        len = 9;
+    }
+    buf[len + 2] = '\0';
+    return len;
+}
+
+static int parse_subseconds_unguarded(const char *p, int len) {
+    char buf[16];
+    if (len > 9) {
+        len = 9;
+    }
+    buf[len + 2] = '\0';
+    return len;
+}
+
+static int copy_prefix_in_bounds(const char *base, const char *zone) {
+    char addr_buf[46];
+    int len = (int)(zone - base);
+    if (len < 46) {
+        addr_buf[len] = '\0';
+    }
+    return len;
+}
+
+int exported_consumer_refused(const char *p, int len) {
+    char buf[16];
+    if (len > 9) {
+        len = 9;
+    }
+    buf[len + 2] = '\0';
+    return len;
+}
+
+int caller_ok(const char *s, int s_len, void *tm) {
+    const char *p = flb_strptime(s, "%Y", tm);
+    if (p != 0) {
+        return parse_subseconds_ok(p, s_len);
+    }
+    return -1;
+}
+
+int caller_missing_guard(const char *s, int s_len, void *tm) {
+    const char *p = flb_strptime(s, "%Y", tm);
+    /* Missing `if (p != 0)` guard! */
+    return parse_subseconds_unguarded(p, s_len);
+}
+
+int caller_in_bounds(const char *host) {
+    const char *zone = strchr(host, '%');
+    if (zone != 0) {
+        return copy_prefix_in_bounds(host, zone);
+    }
+    return 0;
+}
+
+int caller_exported(const char *s, int s_len, void *tm) {
+    const char *p = flb_strptime(s, "%Y", tm);
+    if (p != 0) {
+        return exported_consumer_refused(p, s_len);
+    }
+    return -1;
+}
+"#;
+        let obs = observe(source, &contracts);
+        assert!(
+            !obs.contains_key("parse_subseconds_ok"),
+            "verified static caller should discharge nonneg(#len): {:?}",
+            obs.get("parse_subseconds_ok")
+        );
+        assert!(
+            !obs.contains_key("copy_prefix_in_bounds"),
+            "verified static caller should discharge in_bounds(#zone, #base): {:?}",
+            obs.get("copy_prefix_in_bounds")
+        );
+        assert!(
+            obs.contains_key("parse_subseconds_unguarded"),
+            "missing `when ret != null` guard must keep consumer Unknown"
+        );
+        assert!(
+            obs.contains_key("exported_consumer_refused"),
+            "non-static exported consumer must never discharge from in-TU callers alone"
+        );
+    }
 }
 
 #[derive(Clone, Debug, Default)]
 struct IntraTuWriteSummary {
     arity: usize,
+    variadic: bool,
     unconditional_writes: BTreeSet<usize>,
     return_correlated_writes: Vec<(usize, ReturnRelation)>,
+    const_return: Option<i64>,
+    possible_returns: Option<BTreeSet<i64>>,
 }
 
 #[derive(Clone, Debug, Default)]
 struct WritePathState {
     written: BTreeSet<usize>,
+    var_guarded: BTreeMap<(String, ReturnRelation), BTreeSet<usize>>,
     returned: bool,
 }
 
@@ -2445,126 +3321,169 @@ impl WritePathState {
             (false, true) => {}
             (false, false) => {
                 self.written.retain(|idx| other.written.contains(idx));
+                self.var_guarded.retain(|k, vars| {
+                    let Some(other_vars) = other.var_guarded.get(k) else {
+                        return false;
+                    };
+                    vars.retain(|idx| other_vars.contains(idx));
+                    !vars.is_empty()
+                });
             }
         }
     }
 }
+
+type IntraTuReturn = (
+    BTreeSet<usize>,
+    Option<i64>,
+    Vec<(ReturnRelation, BTreeSet<usize>)>,
+);
 
 fn infer_intra_tu_write_summaries(
     functions: &BTreeMap<String, &Value>,
     contracts: &ResourceContracts,
 ) -> BTreeMap<String, IntraTuWriteSummary> {
     let mut summaries = BTreeMap::new();
-    for (name, decl) in functions {
-        let name = name.as_str();
-        if contracts.functions().contains_key(name)
-            || contracts.relational_contract(name).is_some()
-            || contracts.retaining_contract(name).is_some()
-        {
-            continue;
-        }
-        let Some(body) = kids(decl).find(|n| kind(n) == "CompoundStmt") else {
-            continue;
-        };
-        let params: Vec<&Value> = kids(decl).filter(|n| kind(n) == "ParmVarDecl").collect();
-        let arity = params.len();
-        if contracts.standing_written_on_return(name, arity).is_some() {
-            continue;
-        }
-        let mut assigned = BTreeSet::new();
-        reassigned_direct_ids(body, &mut assigned);
-        let mut ptr_params = BTreeMap::new();
-        for (idx, param) in params.iter().enumerate() {
-            let Some(id) = param["id"].as_str() else {
+    for _pass in 0..2 {
+        let prev = summaries.clone();
+        for (name, decl) in functions {
+            let name = name.as_str();
+            if contracts.functions().contains_key(name)
+                || contracts.relational_contract(name).is_some()
+                || contracts.retaining_contract(name).is_some()
+            {
+                continue;
+            }
+            let Some(body) = kids(decl).find(|n| kind(n) == "CompoundStmt") else {
                 continue;
             };
-            if qual(param).contains('*') && !assigned.contains(id) {
-                ptr_params.insert(id.to_owned(), idx);
-            }
-        }
-        if ptr_params.is_empty() {
-            continue;
-        }
-        if contains_goto_or_label(body) {
-            let mut unconditional = BTreeSet::new();
-            collect_unconditional_prefix_writes(body, &ptr_params, &mut unconditional);
-            if !contains_return_stmt(body) {
-                collect_unconditional_suffix_writes(body, &ptr_params, &mut unconditional);
-            }
-            if !unconditional.is_empty() {
-                summaries.insert(
-                    name.to_owned(),
-                    IntraTuWriteSummary {
-                        arity,
-                        unconditional_writes: unconditional,
-                        return_correlated_writes: Vec::new(),
-                    },
-                );
-            }
-            continue;
-        }
-        let mut returns: Vec<(BTreeSet<usize>, Option<i64>)> = Vec::new();
-        let mut end = WritePathState::default();
-        walk_intra_tu_writes(body, &ptr_params, &mut end, &mut returns);
-        if !end.returned {
-            returns.push((end.written.clone(), None));
-        }
-        if returns.is_empty() {
-            continue;
-        }
-        let mut summary = IntraTuWriteSummary {
-            arity,
-            unconditional_writes: BTreeSet::new(),
-            return_correlated_writes: Vec::new(),
-        };
-        for &idx in ptr_params.values() {
-            if returns.iter().all(|(w, _)| w.contains(&idx)) {
-                summary.unconditional_writes.insert(idx);
+            let params: Vec<&Value> = kids(decl).filter(|n| kind(n) == "ParmVarDecl").collect();
+            let arity = params.len();
+            let variadic = decl["variadic"].as_bool().unwrap_or(false);
+            if contracts.standing_written_on_return(name, arity).is_some() {
                 continue;
             }
-            for relation in [
-                ReturnRelation::new(RelationOp::Eq, 0),
-                ReturnRelation::new(RelationOp::Eq, 1),
-                ReturnRelation::new(RelationOp::Ne, 0),
-                ReturnRelation::new(RelationOp::Ne, -1),
-                ReturnRelation::new(RelationOp::Ge, 0),
-            ] {
-                let mut matched_known = false;
-                let mut matched_unknown_write = false;
-                let mut saw_excluded_constant = false;
-                let mut all_satisfying_write = true;
-                for (w, ret_val) in &returns {
-                    match ret_val {
-                        Some(v) => {
-                            if relation.holds((*v).into()) {
-                                matched_known = true;
-                                if !w.contains(&idx) {
+            let mut assigned = BTreeSet::new();
+            reassigned_direct_ids(body, &mut assigned);
+            let mut ptr_params = BTreeMap::new();
+            for (idx, param) in params.iter().enumerate() {
+                let Some(id) = param["id"].as_str() else {
+                    continue;
+                };
+                if qual(param).contains('*') && !assigned.contains(id) {
+                    ptr_params.insert(id.to_owned(), idx);
+                }
+            }
+            if ptr_params.is_empty() {
+                continue;
+            }
+            if contains_goto_or_label(body) {
+                let mut unconditional = BTreeSet::new();
+                collect_unconditional_prefix_writes(body, &ptr_params, &mut unconditional);
+                if has_only_trailing_or_no_return(body) {
+                    collect_unconditional_suffix_writes(body, &ptr_params, &mut unconditional);
+                }
+                if !unconditional.is_empty() {
+                    summaries.insert(
+                        name.to_owned(),
+                        IntraTuWriteSummary {
+                            arity,
+                            variadic,
+                            unconditional_writes: unconditional,
+                            return_correlated_writes: Vec::new(),
+                            const_return: None,
+                            possible_returns: None,
+                        },
+                    );
+                }
+                continue;
+            }
+            let mut returns: Vec<IntraTuReturn> = Vec::new();
+            let mut end = WritePathState::default();
+            walk_intra_tu_writes(body, &ptr_params, &prev, contracts, &mut end, &mut returns);
+            if !end.returned {
+                returns.push((end.written.clone(), None, Vec::new()));
+            }
+            if returns.is_empty() {
+                continue;
+            }
+            let possible_returns = if returns.iter().all(|(_, rv, _)| rv.is_some()) {
+                let set: BTreeSet<i64> = returns.iter().filter_map(|(_, rv, _)| *rv).collect();
+                if set.is_empty() { None } else { Some(set) }
+            } else {
+                None
+            };
+            let const_return = possible_returns
+                .as_ref()
+                .filter(|s| s.len() == 1)
+                .and_then(|s| s.iter().next().copied());
+            let mut summary = IntraTuWriteSummary {
+                arity,
+                variadic,
+                unconditional_writes: BTreeSet::new(),
+                return_correlated_writes: Vec::new(),
+                const_return,
+                possible_returns,
+            };
+            for &idx in ptr_params.values() {
+                if returns.iter().all(|(w, _, _)| w.contains(&idx)) {
+                    summary.unconditional_writes.insert(idx);
+                    continue;
+                }
+                for relation in [
+                    ReturnRelation::new(RelationOp::Eq, 0),
+                    ReturnRelation::new(RelationOp::Eq, 1),
+                    ReturnRelation::new(RelationOp::Ne, 0),
+                    ReturnRelation::new(RelationOp::Ne, -1),
+                    ReturnRelation::new(RelationOp::Ge, 0),
+                ] {
+                    let mut matched_known = false;
+                    let mut matched_unknown_write = false;
+                    let mut matched_guarded = false;
+                    let mut saw_excluded_constant = false;
+                    let mut all_satisfying_write = true;
+                    for (w, ret_val, guarded) in &returns {
+                        match ret_val {
+                            Some(v) => {
+                                if relation.holds((*v).into()) {
+                                    matched_known = true;
+                                    if !w.contains(&idx) {
+                                        all_satisfying_write = false;
+                                        break;
+                                    }
+                                } else {
+                                    saw_excluded_constant = true;
+                                }
+                            }
+                            None => {
+                                if w.contains(&idx) {
+                                    matched_unknown_write = true;
+                                } else if guarded.iter().any(|(guard_rel, params)| {
+                                    params.contains(&idx) && relation.implies(*guard_rel)
+                                }) {
+                                    matched_guarded = true;
+                                } else {
                                     all_satisfying_write = false;
                                     break;
                                 }
-                            } else {
-                                saw_excluded_constant = true;
                             }
-                        }
-                        None => {
-                            if !w.contains(&idx) {
-                                all_satisfying_write = false;
-                                break;
-                            }
-                            matched_unknown_write = true;
                         }
                     }
-                }
-                if all_satisfying_write
-                    && (matched_known || (matched_unknown_write && saw_excluded_constant))
-                {
-                    summary.return_correlated_writes.push((idx, relation));
+                    if all_satisfying_write
+                        && (matched_known
+                            || matched_guarded
+                            || (matched_unknown_write && saw_excluded_constant))
+                    {
+                        summary.return_correlated_writes.push((idx, relation));
+                    }
                 }
             }
-        }
-        if !summary.unconditional_writes.is_empty() || !summary.return_correlated_writes.is_empty()
-        {
-            summaries.insert(name.to_owned(), summary);
+            if !summary.unconditional_writes.is_empty()
+                || !summary.return_correlated_writes.is_empty()
+                || summary.const_return.is_some()
+            {
+                summaries.insert(name.to_owned(), summary);
+            }
         }
     }
     summaries
@@ -2665,12 +3584,36 @@ fn collect_unconditional_prefix_writes(
     }
 }
 
+fn has_only_trailing_or_no_return(body: &Value) -> bool {
+    let stmts = crate::typed_c_ast::children(body);
+    let prefix = if stmts.last().is_some_and(|s| kind(s) == "ReturnStmt") {
+        &stmts[..stmts.len() - 1]
+    } else {
+        stmts
+    };
+    !prefix.iter().any(contains_return_stmt)
+}
+
 fn collect_unconditional_suffix_writes(
     body: &Value,
     ptr_params: &BTreeMap<String, usize>,
     out: &mut BTreeSet<usize>,
 ) {
-    for stmt in crate::typed_c_ast::children(body).iter().rev() {
+    let stmts = crate::typed_c_ast::children(body);
+    let slice = if stmts.last().is_some_and(|s| kind(s) == "ReturnStmt") {
+        &stmts[..stmts.len() - 1]
+    } else {
+        stmts
+    };
+    for stmt in slice.iter().rev() {
+        if kind(stmt) == "LabelStmt" {
+            if let Some(inner) = crate::typed_c_ast::children(stmt).last()
+                && let Some(idx) = direct_param_deref_write(inner, ptr_params)
+            {
+                out.insert(idx);
+            }
+            break;
+        }
         if is_control_flow_stmt(stmt) {
             break;
         }
@@ -2714,11 +3657,203 @@ fn nonnull_param_guard(cond: &Value, ptr_params: &BTreeMap<String, usize>) -> Op
     None
 }
 
+fn contains_break_stmt(node: &Value) -> bool {
+    if kind(node) == "BreakStmt" {
+        return true;
+    }
+    if matches!(
+        kind(node),
+        "WhileStmt" | "ForStmt" | "DoStmt" | "SwitchStmt"
+    ) {
+        return false;
+    }
+    crate::typed_c_ast::children(node)
+        .iter()
+        .any(contains_break_stmt)
+}
+
+fn direct_param_arg(arg: &Value, ptr_params: &BTreeMap<String, usize>) -> Option<usize> {
+    let mut node = strip(arg);
+    while matches!(kind(node), "ImplicitCastExpr" | "CStyleCastExpr") {
+        node = strip(kids(node).next()?);
+    }
+    let (id, _, _) = decl_ref(node)?;
+    ptr_params.get(id).copied()
+}
+
+fn var_relation_cond(cond: &Value) -> Option<(String, ReturnRelation)> {
+    let value = status_operand(cond);
+    if kind(value) == "BinaryOperator"
+        && let [left, right] = crate::typed_c_ast::children(value)
+        && let Some(op) = value["opcode"].as_str().and_then(RelationOp::from_c)
+    {
+        if let Some(c) = signed_int_literal(right)
+            && let Some((id, _, _)) = decl_ref(status_operand(left))
+        {
+            return Some((id.to_owned(), ReturnRelation::new(op, c)));
+        }
+        if let Some(c) = signed_int_literal(left)
+            && let Some((id, _, _)) = decl_ref(status_operand(right))
+        {
+            return Some((id.to_owned(), ReturnRelation::new(flip_relation(op), c)));
+        }
+    }
+    None
+}
+
+fn call_relation_writes_on_edge(
+    cond: &Value,
+    truth: bool,
+    ptr_params: &BTreeMap<String, usize>,
+    prev_summaries: &BTreeMap<String, IntraTuWriteSummary>,
+    contracts: &ResourceContracts,
+) -> Vec<usize> {
+    let value = status_operand(cond);
+    let (call_node, edge) = if kind(value) == "BinaryOperator"
+        && let [left, right] = crate::typed_c_ast::children(value)
+        && let Some(op) = value["opcode"].as_str().and_then(RelationOp::from_c)
+    {
+        if let Some(c) = signed_int_literal(right) {
+            let rel = ReturnRelation::new(op, c);
+            (
+                status_operand(left),
+                if truth { rel } else { rel.negated() },
+            )
+        } else if let Some(c) = signed_int_literal(left) {
+            let rel = ReturnRelation::new(flip_relation(op), c);
+            (
+                status_operand(right),
+                if truth { rel } else { rel.negated() },
+            )
+        } else {
+            return Vec::new();
+        }
+    } else {
+        return Vec::new();
+    };
+    if kind(call_node) != "CallExpr" {
+        return Vec::new();
+    }
+    let Some(callee) = callee_name(call_node) else {
+        return Vec::new();
+    };
+    let arguments = &crate::typed_c_ast::children(call_node)[1..];
+    let mut out = Vec::new();
+    if let Some(facts) = contracts.standing_written_on_return(&callee, arguments.len()) {
+        for fact in facts {
+            if edge.implies(fact.relation)
+                && let Some(arg) = arguments.get(fact.parameter)
+                && let Some(pidx) = direct_param_arg(arg, ptr_params)
+            {
+                out.push(pidx);
+            }
+        }
+    }
+    if let Some(relational) = contracts.relational_contract(&callee)
+        && relational.withdrawn.is_none()
+        && let Some(contract) = relational.select(edge)
+    {
+        for (i, arg) in arguments.iter().enumerate() {
+            if out_mode(contract.parameters.get(i))
+                && let Some(pidx) = direct_param_arg(arg, ptr_params)
+            {
+                out.push(pidx);
+            }
+        }
+    }
+    if let Some(summary) = prev_summaries.get(&callee)
+        && (if summary.variadic {
+            arguments.len() >= summary.arity
+        } else {
+            arguments.len() == summary.arity
+        })
+    {
+        for &(p, rel) in &summary.return_correlated_writes {
+            if edge.implies(rel)
+                && let Some(arg) = arguments.get(p)
+                && let Some(pidx) = direct_param_arg(arg, ptr_params)
+            {
+                out.push(pidx);
+            }
+        }
+    }
+    out
+}
+
+fn record_intra_tu_call_var_guard(
+    id: &str,
+    rhs: &Value,
+    ptr_params: &BTreeMap<String, usize>,
+    prev_summaries: &BTreeMap<String, IntraTuWriteSummary>,
+    contracts: &ResourceContracts,
+    state: &mut WritePathState,
+) {
+    let call = strip(rhs);
+    if kind(call) != "CallExpr" {
+        return;
+    }
+    let Some(callee) = callee_name(call) else {
+        return;
+    };
+    let arguments = &crate::typed_c_ast::children(call)[1..];
+    if let Some(facts) = contracts.standing_written_on_return(&callee, arguments.len()) {
+        for fact in facts {
+            if let Some(arg) = arguments.get(fact.parameter)
+                && let Some(pidx) = direct_param_arg(arg, ptr_params)
+            {
+                state
+                    .var_guarded
+                    .entry((id.to_owned(), fact.relation))
+                    .or_default()
+                    .insert(pidx);
+            }
+        }
+    }
+    if let Some(relational) = contracts.relational_contract(&callee)
+        && relational.withdrawn.is_none()
+    {
+        for class in &relational.classes {
+            for (i, arg) in arguments.iter().enumerate() {
+                if out_mode(class.contract.parameters.get(i))
+                    && let Some(pidx) = direct_param_arg(arg, ptr_params)
+                {
+                    state
+                        .var_guarded
+                        .entry((id.to_owned(), class.relation))
+                        .or_default()
+                        .insert(pidx);
+                }
+            }
+        }
+    }
+    if let Some(summary) = prev_summaries.get(&callee)
+        && (if summary.variadic {
+            arguments.len() >= summary.arity
+        } else {
+            arguments.len() == summary.arity
+        })
+    {
+        for &(p, rel) in &summary.return_correlated_writes {
+            if let Some(arg) = arguments.get(p)
+                && let Some(pidx) = direct_param_arg(arg, ptr_params)
+            {
+                state
+                    .var_guarded
+                    .entry((id.to_owned(), rel))
+                    .or_default()
+                    .insert(pidx);
+            }
+        }
+    }
+}
+
 fn walk_intra_tu_writes(
     node: &Value,
     ptr_params: &BTreeMap<String, usize>,
+    prev_summaries: &BTreeMap<String, IntraTuWriteSummary>,
+    contracts: &ResourceContracts,
     state: &mut WritePathState,
-    returns: &mut Vec<(BTreeSet<usize>, Option<i64>)>,
+    returns: &mut Vec<IntraTuReturn>,
 ) {
     if state.returned {
         return;
@@ -2726,8 +3861,33 @@ fn walk_intra_tu_writes(
     let node_kind = kind(node);
     let children = crate::typed_c_ast::children(node);
     match (node_kind, children) {
+        ("VarDecl", [init]) => {
+            walk_intra_tu_writes(init, ptr_params, prev_summaries, contracts, state, returns);
+            if let Some(id) = node["id"].as_str() {
+                state.var_guarded.retain(|(v, _), _| v != id);
+                record_intra_tu_call_var_guard(
+                    id,
+                    init,
+                    ptr_params,
+                    prev_summaries,
+                    contracts,
+                    state,
+                );
+            }
+        }
         ("BinaryOperator", [left, right]) if node["opcode"] == "=" => {
-            walk_intra_tu_writes(right, ptr_params, state, returns);
+            walk_intra_tu_writes(right, ptr_params, prev_summaries, contracts, state, returns);
+            if let Some((id, _, _)) = decl_ref(operand(left)) {
+                state.var_guarded.retain(|(v, _), _| v != id);
+                record_intra_tu_call_var_guard(
+                    id,
+                    right,
+                    ptr_params,
+                    prev_summaries,
+                    contracts,
+                    state,
+                );
+            }
             let lhs = strip(left);
             if kind(lhs) == "UnaryOperator"
                 && lhs["opcode"] == "*"
@@ -2738,46 +3898,232 @@ fn walk_intra_tu_writes(
                 state.written.insert(idx);
             }
         }
+        ("CallExpr", [_, arguments @ ..]) => {
+            for arg in arguments {
+                walk_intra_tu_writes(arg, ptr_params, prev_summaries, contracts, state, returns);
+            }
+            if let Some(callee) = callee_name(node)
+                && let Some(summary) = prev_summaries.get(&callee)
+                && (if summary.variadic {
+                    arguments.len() >= summary.arity
+                } else {
+                    arguments.len() == summary.arity
+                })
+            {
+                for &p in &summary.unconditional_writes {
+                    if let Some(arg) = arguments.get(p)
+                        && let Some(pidx) = direct_param_arg(arg, ptr_params)
+                    {
+                        state.written.insert(pidx);
+                    }
+                }
+            }
+        }
         ("ReturnStmt", []) => {
-            returns.push((state.written.clone(), None));
+            returns.push((state.written.clone(), None, Vec::new()));
             state.returned = true;
         }
         ("ReturnStmt", [expr]) => {
-            walk_intra_tu_writes(expr, ptr_params, state, returns);
-            returns.push((state.written.clone(), signed_int_literal(expr)));
+            walk_intra_tu_writes(expr, ptr_params, prev_summaries, contracts, state, returns);
+            let guarded = decl_ref(status_operand(expr))
+                .map(|(ret_id, _, _)| {
+                    state
+                        .var_guarded
+                        .iter()
+                        .filter(|((v, _), _)| v == ret_id)
+                        .map(|((_, rel), params)| (*rel, params.clone()))
+                        .collect()
+                })
+                .unwrap_or_default();
+            returns.push((state.written.clone(), signed_int_literal(expr), guarded));
             state.returned = true;
         }
         ("IfStmt", [cond, then_branch]) => {
-            walk_intra_tu_writes(cond, ptr_params, state, returns);
+            walk_intra_tu_writes(cond, ptr_params, prev_summaries, contracts, state, returns);
             match nonnull_param_guard(cond, ptr_params) {
                 Some(true) => {
-                    walk_intra_tu_writes(then_branch, ptr_params, state, returns);
+                    walk_intra_tu_writes(
+                        then_branch,
+                        ptr_params,
+                        prev_summaries,
+                        contracts,
+                        state,
+                        returns,
+                    );
                 }
                 Some(false) => {}
                 None => {
+                    let before_written = state.written.clone();
                     let mut then_state = state.clone();
-                    walk_intra_tu_writes(then_branch, ptr_params, &mut then_state, returns);
-                    state.join(then_state);
+                    for pidx in call_relation_writes_on_edge(
+                        cond,
+                        true,
+                        ptr_params,
+                        prev_summaries,
+                        contracts,
+                    ) {
+                        then_state.written.insert(pidx);
+                    }
+                    if let Some((var_id, rel)) = var_relation_cond(cond) {
+                        for ((v, grel), params) in &state.var_guarded {
+                            if v == &var_id && rel.implies(*grel) {
+                                then_state.written.extend(params.iter().copied());
+                            }
+                        }
+                    }
+                    walk_intra_tu_writes(
+                        then_branch,
+                        ptr_params,
+                        prev_summaries,
+                        contracts,
+                        &mut then_state,
+                        returns,
+                    );
+                    let mut else_state = state.clone();
+                    for pidx in call_relation_writes_on_edge(
+                        cond,
+                        false,
+                        ptr_params,
+                        prev_summaries,
+                        contracts,
+                    ) {
+                        else_state.written.insert(pidx);
+                    }
+                    if let Some((var_id, rel)) = var_relation_cond(cond) {
+                        let neg = rel.negated();
+                        for ((v, grel), params) in &state.var_guarded {
+                            if v == &var_id && neg.implies(*grel) {
+                                else_state.written.extend(params.iter().copied());
+                            }
+                        }
+                    }
+                    let mut newly_guarded = None;
+                    if !then_state.returned
+                        && let Some((var_id, rel)) = var_relation_cond(cond)
+                    {
+                        let mut branch_assigned = BTreeSet::new();
+                        assigned_ids(then_branch, &mut branch_assigned);
+                        if !branch_assigned.contains(&var_id) {
+                            let newly: BTreeSet<usize> = then_state
+                                .written
+                                .difference(&before_written)
+                                .copied()
+                                .collect();
+                            if !newly.is_empty() {
+                                newly_guarded = Some(((var_id, rel), newly));
+                            }
+                        }
+                    }
+                    else_state.join(then_state);
+                    if let Some((k, newly)) = newly_guarded {
+                        else_state.var_guarded.entry(k).or_default().extend(newly);
+                    }
+                    *state = else_state;
                 }
             }
         }
         ("IfStmt", [cond, then_branch, else_branch]) => {
-            walk_intra_tu_writes(cond, ptr_params, state, returns);
+            walk_intra_tu_writes(cond, ptr_params, prev_summaries, contracts, state, returns);
             match nonnull_param_guard(cond, ptr_params) {
                 Some(true) => {
-                    walk_intra_tu_writes(then_branch, ptr_params, state, returns);
+                    walk_intra_tu_writes(
+                        then_branch,
+                        ptr_params,
+                        prev_summaries,
+                        contracts,
+                        state,
+                        returns,
+                    );
                 }
                 Some(false) => {
-                    walk_intra_tu_writes(else_branch, ptr_params, state, returns);
+                    walk_intra_tu_writes(
+                        else_branch,
+                        ptr_params,
+                        prev_summaries,
+                        contracts,
+                        state,
+                        returns,
+                    );
                 }
                 None => {
                     let mut then_state = state.clone();
-                    walk_intra_tu_writes(then_branch, ptr_params, &mut then_state, returns);
+                    for pidx in call_relation_writes_on_edge(
+                        cond,
+                        true,
+                        ptr_params,
+                        prev_summaries,
+                        contracts,
+                    ) {
+                        then_state.written.insert(pidx);
+                    }
+                    if let Some((var_id, rel)) = var_relation_cond(cond) {
+                        for ((v, grel), params) in &state.var_guarded {
+                            if v == &var_id && rel.implies(*grel) {
+                                then_state.written.extend(params.iter().copied());
+                            }
+                        }
+                    }
+                    walk_intra_tu_writes(
+                        then_branch,
+                        ptr_params,
+                        prev_summaries,
+                        contracts,
+                        &mut then_state,
+                        returns,
+                    );
                     let mut else_state = state.clone();
-                    walk_intra_tu_writes(else_branch, ptr_params, &mut else_state, returns);
+                    for pidx in call_relation_writes_on_edge(
+                        cond,
+                        false,
+                        ptr_params,
+                        prev_summaries,
+                        contracts,
+                    ) {
+                        else_state.written.insert(pidx);
+                    }
+                    if let Some((var_id, rel)) = var_relation_cond(cond) {
+                        let neg = rel.negated();
+                        for ((v, grel), params) in &state.var_guarded {
+                            if v == &var_id && neg.implies(*grel) {
+                                else_state.written.extend(params.iter().copied());
+                            }
+                        }
+                    }
+                    walk_intra_tu_writes(
+                        else_branch,
+                        ptr_params,
+                        prev_summaries,
+                        contracts,
+                        &mut else_state,
+                        returns,
+                    );
                     then_state.join(else_state);
                     *state = then_state;
                 }
+            }
+        }
+        ("WhileStmt", [cond, body]) => {
+            let always_true =
+                signed_int_literal(cond).is_some_and(|v| v != 0) && !contains_break_stmt(body);
+            let mut inner = state.clone();
+            walk_intra_tu_writes(
+                cond,
+                ptr_params,
+                prev_summaries,
+                contracts,
+                &mut inner,
+                returns,
+            );
+            walk_intra_tu_writes(
+                body,
+                ptr_params,
+                prev_summaries,
+                contracts,
+                &mut inner,
+                returns,
+            );
+            if always_true {
+                state.returned = true;
             }
         }
         ("WhileStmt" | "ForStmt" | "DoStmt" | "SwitchStmt", _) => {
@@ -2785,12 +4131,19 @@ fn walk_intra_tu_writes(
             // but still record any returns inside them with the pre-loop written set.
             let mut inner = state.clone();
             for child in children {
-                walk_intra_tu_writes(child, ptr_params, &mut inner, returns);
+                walk_intra_tu_writes(
+                    child,
+                    ptr_params,
+                    prev_summaries,
+                    contracts,
+                    &mut inner,
+                    returns,
+                );
             }
         }
         _ => {
             for child in children {
-                walk_intra_tu_writes(child, ptr_params, state, returns);
+                walk_intra_tu_writes(child, ptr_params, prev_summaries, contracts, state, returns);
             }
         }
     }
@@ -2855,4 +4208,384 @@ fn fixed_scalar_type_size(ty: &str) -> Option<u64> {
         "uint64_t" | "int64_t" => Some(8),
         _ => None,
     }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct ProducerCallRecord {
+    producer: String,
+    arg_var_ids: Vec<Option<String>>,
+    nonnull: bool,
+    is_null: bool,
+    relations: BTreeSet<ReturnRelation>,
+}
+
+impl ProducerCallRecord {
+    fn satisfies(
+        &self,
+        cond: Option<&qcore_contract::depends_on_contract::DependsOnCondition>,
+    ) -> bool {
+        use qcore_contract::depends_on_contract::DependsOnCondition;
+        match cond {
+            None => true,
+            Some(DependsOnCondition::RetNonNull) => self.nonnull,
+            Some(DependsOnCondition::RetNull) => self.is_null,
+            Some(DependsOnCondition::RetRelation(req)) => {
+                self.relations.iter().any(|r| r.implies(*req))
+            }
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+struct DepPathState {
+    producer_calls: BTreeMap<String, ProducerCallRecord>,
+    returned: bool,
+}
+
+impl DepPathState {
+    fn join(&mut self, other: Self) {
+        match (self.returned, other.returned) {
+            (true, true) => {}
+            (true, false) => *self = other,
+            (false, true) => {}
+            (false, false) => {
+                self.producer_calls.retain(|id, left| {
+                    let Some(right) = other.producer_calls.get(id) else {
+                        return false;
+                    };
+                    if left.producer != right.producer || left.arg_var_ids != right.arg_var_ids {
+                        return false;
+                    }
+                    left.nonnull &= right.nonnull;
+                    left.is_null &= right.is_null;
+                    left.relations.retain(|r| right.relations.contains(r));
+                    true
+                });
+            }
+        }
+    }
+}
+
+fn dep_arg_var_id(arg: &Value) -> Option<String> {
+    if let Some(id) = exact_address_actual(arg) {
+        return Some(id.to_owned());
+    }
+    decl_ref(operand(arg)).map(|(id, _, _)| id.to_owned())
+}
+
+fn dep_record_call(var_id: &str, rhs: &Value, state: &mut DepPathState) {
+    let call = operand(rhs);
+    if kind(call) == "CallExpr"
+        && let Some(producer) = callee_name(call)
+    {
+        let args = &crate::typed_c_ast::children(call)[1..];
+        let arg_var_ids = args.iter().map(dep_arg_var_id).collect();
+        state.producer_calls.insert(
+            var_id.to_owned(),
+            ProducerCallRecord {
+                producer,
+                arg_var_ids,
+                nonnull: false,
+                is_null: false,
+                relations: BTreeSet::new(),
+            },
+        );
+    } else {
+        state.producer_calls.remove(var_id);
+    }
+}
+
+fn dep_apply_edge(cond: &Value, truth: bool, state: &mut DepPathState) {
+    let value = status_operand(cond);
+    match kind(value) {
+        "UnaryOperator" if value["opcode"] == "!" => {
+            if let Some(inner) = kids(value).next() {
+                dep_apply_edge(inner, !truth, state);
+            }
+        }
+        "BinaryOperator" if value["opcode"] == "&&" && truth => {
+            for child in kids(value) {
+                dep_apply_edge(child, true, state);
+            }
+        }
+        "BinaryOperator" if value["opcode"] == "||" && !truth => {
+            for child in kids(value) {
+                dep_apply_edge(child, false, state);
+            }
+        }
+        "BinaryOperator" => {
+            let children = crate::typed_c_ast::children(value);
+            if let [left, right] = children
+                && let Some(op_str) = value["opcode"].as_str()
+            {
+                if matches!(op_str, "==" | "!=") {
+                    let is_eq = op_str == "==";
+                    let eff_null = if truth { is_eq } else { !is_eq };
+                    if is_null_expr(right)
+                        && let Some((id, _, _)) = decl_ref(status_operand(left))
+                        && let Some(rec) = state.producer_calls.get_mut(id)
+                    {
+                        if eff_null {
+                            rec.is_null = true;
+                        } else {
+                            rec.nonnull = true;
+                        }
+                    } else if is_null_expr(left)
+                        && let Some((id, _, _)) = decl_ref(status_operand(right))
+                        && let Some(rec) = state.producer_calls.get_mut(id)
+                    {
+                        if eff_null {
+                            rec.is_null = true;
+                        } else {
+                            rec.nonnull = true;
+                        }
+                    }
+                }
+                if let Some(op) = RelationOp::from_c(op_str) {
+                    if let Some(c) = signed_int_literal(right)
+                        && let Some((id, _, _)) = decl_ref(status_operand(left))
+                        && let Some(rec) = state.producer_calls.get_mut(id)
+                    {
+                        let rel = ReturnRelation::new(op, c);
+                        rec.relations
+                            .insert(if truth { rel } else { rel.negated() });
+                    } else if let Some(c) = signed_int_literal(left)
+                        && let Some((id, _, _)) = decl_ref(status_operand(right))
+                        && let Some(rec) = state.producer_calls.get_mut(id)
+                    {
+                        let rel = ReturnRelation::new(flip_relation(op), c);
+                        rec.relations
+                            .insert(if truth { rel } else { rel.negated() });
+                    }
+                }
+            }
+        }
+        _ => {
+            if let Some((id, _, _)) = decl_ref(value)
+                && let Some(rec) = state.producer_calls.get_mut(id)
+            {
+                if truth {
+                    rec.nonnull = true;
+                } else {
+                    rec.is_null = true;
+                }
+            }
+        }
+    }
+}
+
+fn dep_call_satisfies(
+    consumer_args: &[Value],
+    clause: &qcore_contract::depends_on_contract::DependsOnClause,
+    state: &DepPathState,
+) -> bool {
+    use qcore_contract::depends_on_contract::DependsOnArg;
+    let matches_args = |rec: &ProducerCallRecord| -> bool {
+        if rec.producer != clause.producer || !rec.satisfies(clause.condition.as_ref()) {
+            return false;
+        }
+        for (prod_idx, binding) in clause.args.iter().enumerate() {
+            if let DependsOnArg::Formal { param_index, .. } = binding {
+                let Some(consumer_arg) = consumer_args.get(*param_index) else {
+                    return false;
+                };
+                let Some(consumer_var) = dep_arg_var_id(consumer_arg) else {
+                    return false;
+                };
+                if rec.arg_var_ids.get(prod_idx).and_then(|v| v.as_deref())
+                    != Some(consumer_var.as_str())
+                {
+                    return false;
+                }
+            }
+        }
+        true
+    };
+    if let Some((_, ret_idx)) = &clause.return_binding {
+        let Some(ret_arg) = consumer_args.get(*ret_idx) else {
+            return false;
+        };
+        let Some(ret_var) = dep_arg_var_id(ret_arg) else {
+            return false;
+        };
+        state.producer_calls.get(&ret_var).is_some_and(matches_args)
+    } else {
+        state.producer_calls.values().any(matches_args)
+    }
+}
+
+fn walk_depends_on_call_sites(
+    node: &Value,
+    consumer: &str,
+    clause: &qcore_contract::depends_on_contract::DependsOnClause,
+    state: &mut DepPathState,
+    site_count: &mut usize,
+    all_satisfied: &mut bool,
+) {
+    if state.returned {
+        return;
+    }
+    let node_kind = kind(node);
+    let children = crate::typed_c_ast::children(node);
+    match (node_kind, children) {
+        ("VarDecl", [init]) => {
+            walk_depends_on_call_sites(init, consumer, clause, state, site_count, all_satisfied);
+            if let Some(id) = node["id"].as_str() {
+                dep_record_call(id, init, state);
+            }
+        }
+        ("BinaryOperator", [left, right]) if node["opcode"] == "=" => {
+            walk_depends_on_call_sites(right, consumer, clause, state, site_count, all_satisfied);
+            if let Some((id, _, _)) = decl_ref(operand(left)) {
+                dep_record_call(id, right, state);
+            }
+        }
+        ("CallExpr", [_, args @ ..]) => {
+            for arg in args {
+                walk_depends_on_call_sites(arg, consumer, clause, state, site_count, all_satisfied);
+            }
+            if callee_name(node).as_deref() == Some(consumer) {
+                *site_count += 1;
+                if !dep_call_satisfies(args, clause, state) {
+                    *all_satisfied = false;
+                }
+            }
+        }
+        ("ReturnStmt", _) => {
+            for child in children {
+                walk_depends_on_call_sites(
+                    child,
+                    consumer,
+                    clause,
+                    state,
+                    site_count,
+                    all_satisfied,
+                );
+            }
+            state.returned = true;
+        }
+        ("IfStmt", [cond, then_branch]) => {
+            walk_depends_on_call_sites(cond, consumer, clause, state, site_count, all_satisfied);
+            let mut then_state = state.clone();
+            dep_apply_edge(cond, true, &mut then_state);
+            walk_depends_on_call_sites(
+                then_branch,
+                consumer,
+                clause,
+                &mut then_state,
+                site_count,
+                all_satisfied,
+            );
+            let mut else_state = state.clone();
+            dep_apply_edge(cond, false, &mut else_state);
+            then_state.join(else_state);
+            *state = then_state;
+        }
+        ("IfStmt", [cond, then_branch, else_branch]) => {
+            walk_depends_on_call_sites(cond, consumer, clause, state, site_count, all_satisfied);
+            let mut then_state = state.clone();
+            dep_apply_edge(cond, true, &mut then_state);
+            walk_depends_on_call_sites(
+                then_branch,
+                consumer,
+                clause,
+                &mut then_state,
+                site_count,
+                all_satisfied,
+            );
+            let mut else_state = state.clone();
+            dep_apply_edge(cond, false, &mut else_state);
+            walk_depends_on_call_sites(
+                else_branch,
+                consumer,
+                clause,
+                &mut else_state,
+                site_count,
+                all_satisfied,
+            );
+            then_state.join(else_state);
+            *state = then_state;
+        }
+        ("WhileStmt" | "ForStmt" | "DoStmt", _) => {
+            let mut assigned = BTreeSet::new();
+            for child in children {
+                assigned_ids(child, &mut assigned);
+            }
+            state.producer_calls.retain(|id, _| !assigned.contains(id));
+            let mut inner = state.clone();
+            for child in children {
+                walk_depends_on_call_sites(
+                    child,
+                    consumer,
+                    clause,
+                    &mut inner,
+                    site_count,
+                    all_satisfied,
+                );
+            }
+        }
+        _ => {
+            for child in children {
+                walk_depends_on_call_sites(
+                    child,
+                    consumer,
+                    clause,
+                    state,
+                    site_count,
+                    all_satisfied,
+                );
+            }
+        }
+    }
+}
+
+/// Fail-closed in-TU verifier for `quant #depends_on` contracts:
+/// discharges a clause's `DependsOnEffect` onto a consumer function's entry
+/// state ONLY when the consumer is `static` (closed caller set in this TU),
+/// has at least one call site, and EVERY call site satisfies the producer
+/// call, argument/return bindings, and `when` guard condition.
+fn verify_tu_depends_on(
+    functions: &BTreeMap<String, &Value>,
+    table: &qcore_contract::depends_on_contract::DependsOnContractTable,
+) -> BTreeMap<String, Vec<qcore_contract::depends_on_contract::DependsOnEffect>> {
+    let mut discharged: BTreeMap<
+        String,
+        Vec<qcore_contract::depends_on_contract::DependsOnEffect>,
+    > = BTreeMap::new();
+    for (consumer, contract) in &table.functions {
+        let Some(decl) = functions.get(consumer) else {
+            continue;
+        };
+        if decl["storageClass"].as_str() != Some("static") {
+            continue;
+        }
+        for clause in &contract.clauses {
+            if clause.producer.is_empty() {
+                continue;
+            }
+            let mut site_count = 0usize;
+            let mut all_satisfied = true;
+            for caller_decl in functions.values() {
+                let Some(body) = kids(caller_decl).find(|n| kind(n) == "CompoundStmt") else {
+                    continue;
+                };
+                let mut state = DepPathState::default();
+                walk_depends_on_call_sites(
+                    body,
+                    consumer,
+                    clause,
+                    &mut state,
+                    &mut site_count,
+                    &mut all_satisfied,
+                );
+            }
+            if site_count > 0 && all_satisfied {
+                discharged
+                    .entry(consumer.clone())
+                    .or_default()
+                    .push(clause.effect.clone());
+            }
+        }
+    }
+    discharged
 }

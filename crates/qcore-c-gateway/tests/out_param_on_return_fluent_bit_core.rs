@@ -515,6 +515,180 @@ fn boolean_flag_guarded_init_proves_true_branch_and_refuses_false_branch() {
     );
 }
 
+#[test]
+fn while_one_break_and_positive_for_guard_prove_initialization() {
+    if !clang_available() {
+        return;
+    }
+    let shipped = contract_sources();
+    // Shape of `flb_sds_cat_utf8`: `while (1) { offset = ...; if (ok) break; }`
+    let while1_src = full(
+        "void subject(int ok) { __SIZE_TYPE__ offset; \
+         while (1) { offset = 4; if (ok) { break; } } \
+         sink_size(offset); }",
+    );
+    let (w_row, w_msgs) = review_with(&shipped, &while1_src);
+    assert_eq!(w_row, "Safe", "while(1) break should be Safe: {w_msgs:?}");
+
+    // Local non-pointer guard `n > 0` followed by `for (i = 0; i < n; i++)`.
+    let foreach_src = full(
+        "void subject(int n, void *first) { \
+         void *ev; int i; \
+         if (n > 0) { ev = first; } \
+         for (i = 0; i < n; i++) { sink_ptr(ev); } }",
+    );
+    let (f_row, f_msgs) = review_with(&shipped, &foreach_src);
+    assert_eq!(
+        f_row, "Safe",
+        "local positive guard + for loop should be Safe: {f_msgs:?}"
+    );
+
+    // Through-pointer `e->n_events` must stay Unknown per rule 11rb (guard witness alias).
+    let ptr_foreach_src = full(
+        "struct evl { int n_events; void *first; }; \
+         void subject(struct evl *e) { \
+         void *ev; int i; \
+         if (e->n_events > 0) { ev = e->first; } \
+         for (i = 0; i < e->n_events; i++) { sink_ptr(ev); } }",
+    );
+    let (p_row, _) = review_with(&shipped, &ptr_foreach_src);
+    assert_eq!(p_row, "Unknown", "through-pointer guard must stay Unknown");
+}
+
+#[test]
+fn intra_tu_var_guarded_while_one_and_two_hop_forwarding_prove_safe() {
+    if !clang_available() {
+        return;
+    }
+    let shipped = contract_sources();
+
+    // Shape of `net_address_unix_socket_peer_pid_raw` and `flb_hash_msgpack_object_list`:
+    // `if (result != -1) { *out = ...; } return result;`
+    let var_guarded_src = full(
+        "int helper(int cond, __SIZE_TYPE__ *out) { \
+         int result = cond ? 0 : -1; \
+         if (result != -1) { *out = 42; } \
+         return result; } \
+         void subject(int cond) { __SIZE_TYPE__ sz; \
+         if (helper(cond, &sz) == 0) { sink_size(sz); } }",
+    );
+    let (v_row, v_msgs) = review_with(&shipped, &var_guarded_src);
+    assert_eq!(v_row, "Safe", "var-guarded intra-TU write: {v_msgs:?}");
+
+    // Shape of `chunked_trailer_block_size`: `while (1)` with no break.
+    let while1_ret_src = full(
+        "int scan(int cond, __SIZE_TYPE__ *out) { \
+         while (1) { if (cond) { *out = 7; return 0; } return -1; } } \
+         void subject(int cond) { __SIZE_TYPE__ sz; \
+         if (scan(cond, &sz) == 0) { sink_size(sz); } }",
+    );
+    let (w_row, w_msgs) = review_with(&shipped, &while1_ret_src);
+    assert_eq!(
+        w_row, "Safe",
+        "while(1) no-break intra-TU write: {w_msgs:?}"
+    );
+
+    // Shape of `parse_optional_datapoint_u64` -> `parse_u64_value` (2-hop).
+    let two_hop_src = full(
+        "static int leaf(int cond, __SIZE_TYPE__ *out) { \
+         if (!cond) { return -1; } *out = 9; return 0; } \
+         static int wrapper(int cond, __SIZE_TYPE__ *out) { \
+         if (leaf(cond, out) != 0) { return -1; } return 0; } \
+         void subject(int cond) { __SIZE_TYPE__ sz; \
+         if (wrapper(cond, &sz) == 0) { sink_size(sz); } }",
+    );
+    let (t_row, t_msgs) = review_with(&shipped, &two_hop_src);
+    assert_eq!(t_row, "Safe", "2-hop intra-TU forwarder: {t_msgs:?}");
+
+    // Shape of `flb_mp_validate_metric_chunk`: `int ok = 0; if (fn(...) == ok)`.
+    let const_local_src = full(
+        "void subject(const char *path) { char *buf; __SIZE_TYPE__ sz; int ok = 0; \
+         if (flb_read_file(path, &buf, &sz) == ok) { sink_size(sz); } }",
+    );
+    let (c_row, c_msgs) = review_with(&shipped, &const_local_src);
+    assert_eq!(c_row, "Safe", "const-local == ok edge: {c_msgs:?}");
+}
+
+#[test]
+fn yoda_condition_const_return_join_and_finite_domain_exclusion_prove_safe() {
+    if !clang_available() {
+        return;
+    }
+    let shipped = contract_sources();
+
+    // Yoda condition `0 == result` after `result = 0` must not confuse `result`
+    // with the narrowed constant `0` (regression guard for cmetrics/cprofiles/ctraces).
+    let yoda_src = full(
+        "void subject(const char *path) { char *buf; __SIZE_TYPE__ sz; int result = 0; \
+         result = flb_read_file(path, &buf, &sz); \
+         if (0 == result) { sink_ptr(buf); sink_size(sz); } }",
+    );
+    let (y_row, y_msgs) = review_with(&shipped, &yoda_src);
+    assert_eq!(y_row, "Safe", "Yoda condition 0 == result: {y_msgs:?}");
+
+    // Shape of `flb_http_request_compress_body`: branches either return constant 0
+    // or call a wrapper that returns 1 only when a contracted writer succeeded.
+    let compress_join_src = full(
+        "static int stub_compress(char **out_buf, __SIZE_TYPE__ *out_sz) { return 0; } \
+         static int real_compress(const char *path, char **out_buf, __SIZE_TYPE__ *out_sz) { \
+             int ret = flb_read_file(path, out_buf, out_sz); \
+             if (ret != 0) { return -1; } \
+             return 1; \
+         } \
+         void subject(int mode, const char *path) { \
+             char *buf; __SIZE_TYPE__ sz; int result = 0; \
+             if (mode == 1) { result = real_compress(path, &buf, &sz); } \
+             else if (mode == 2) { result = stub_compress(&buf, &sz); } \
+             if (result == 1) { sink_ptr(buf); sink_size(sz); } \
+         }",
+    );
+    let (cj_row, cj_msgs) = review_with(&shipped, &compress_join_src);
+    assert_eq!(
+        cj_row, "Safe",
+        "const-0 + Eq(1) join should prove Safe: {cj_msgs:?}"
+    );
+
+    // Shape of `flb_http_client.c::header_lookup`: finite return set {-2, 0, 1},
+    // writes on 0; excluding -2 and 1 leaves singleton {0}.
+    let finite_dom_src = full(
+        "static int lookup(int cond, __SIZE_TYPE__ *out) { \
+             if (cond == 1) { return -2; } \
+             if (cond == 2) { return 1; } \
+             *out = 5; return 0; \
+         } \
+         void subject(int cond) { __SIZE_TYPE__ len; \
+             int ret = lookup(cond, &len); \
+             if (ret == -2) { return; } \
+             else if (ret == 1) { return; } \
+             sink_size(len); \
+         }",
+    );
+    let (fd_row, fd_msgs) = review_with(&shipped, &finite_dom_src);
+    assert_eq!(
+        fd_row, "Safe",
+        "finite-return-domain exclusion should prove Safe: {fd_msgs:?}"
+    );
+
+    // Negative control: if one error value (1) is NOT excluded, must stay Unknown!
+    let finite_dom_missing_src = full(
+        "static int lookup(int cond, __SIZE_TYPE__ *out) { \
+             if (cond == 1) { return -2; } \
+             if (cond == 2) { return 1; } \
+             *out = 5; return 0; \
+         } \
+         void subject(int cond) { __SIZE_TYPE__ len; \
+             int ret = lookup(cond, &len); \
+             if (ret == -2) { return; } \
+             sink_size(len); \
+         }",
+    );
+    let (fdm_row, _) = review_with(&shipped, &finite_dom_missing_src);
+    assert_eq!(
+        fdm_row, "Unknown",
+        "incomplete finite-domain exclusion must stay Unknown"
+    );
+}
+
 /// Every admitted and control case's row and observations, pinned by
 /// `locks/out_param_on_return_fluent_bit_core.verdicts.lock`.
 #[test]

@@ -420,3 +420,26 @@ contract {
     quant live #mth: mk_http_thread.session |-> #kept;
     quant live #mth: mk_http_thread.request |-> #kept;
 };
+
+// `mk_http_index_lookup` (`lib/monkey/mk_server/mk_http.c:608`): writes `*out`
+// and `*bytes` on every non-NULL return.
+extern fn mk_http_index_lookup(path_base: ptr<mut, u8>,
+                               buf: ptr<mut, u8>,
+                               buf_size: usize,
+                               out: ptr<mut, u8>,
+                               bytes: ptr<mut, u8>,
+                               server: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    quant #depends_on {
+        when ret != null ensures initialized(#out);
+        when ret != null ensures initialized(#bytes);
+    };
+    ensures normal resource_borrowed(path_base);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(buf_size);
+    ensures normal resource_borrowed(out);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_borrowed(server);
+    ensures normal resource_return_interior(buf, nullable);
+};

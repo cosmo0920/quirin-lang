@@ -33,7 +33,7 @@
       "crate": "quirin-provider-libc",
       "version": "0.1.0",
       "module": "libc/string.qv",
-      "sha256": "08e91e18832980eb7112283db93b2c464a228ea172f58a91fe5d7c7a27c7cec5"
+      "sha256": "e299ba03d8d3db613837934cf3847150ae090c7b481137335a3516b13ee33261"
     }
   }
 }
