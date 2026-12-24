@@ -75,7 +75,8 @@
         "ctr_resource_set_dropped_attr_count",
         "ctr_scope_span_destroy",
         "ctr_span_destroy",
-        "ctr_span_event_add_ts"
+        "ctr_span_event_add_ts",
+        "unpack_cfl_kvlist"
       ],
       "module": "ctraces/resource_mpack_core.qv",
       "package": "checkers/ctraces-check"
@@ -713,6 +714,17 @@
         "ptr<mut, u8>"
       ],
       "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "unpack_cfl_kvlist",
+      "module": "ctraces/resource_mpack_core.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, ptr<mut, u8>>"
+      ],
+      "result": "i32",
       "variadic": false
     }
   ],

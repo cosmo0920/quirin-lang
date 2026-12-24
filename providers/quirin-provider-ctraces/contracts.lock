@@ -1882,6 +1882,68 @@
           ]
         }
       ]
+    },
+    {
+      "function": "unpack_cfl_kvlist",
+      "module": "ctraces/resource_mpack_core.qv",
+      "contract_sha256": "097aef845cf829fb457603516e9bbd2306a5a69ed5eb86c2815ce3f572e57cba",
+      "pinned_at": "2026-12-24T10:28:48Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/include/cmetrics/cmt_variant_utils.h",
+              "kind": "declaration",
+              "declaration_sha256": "79c4754f3be4e00f2a22b894472f0bd140c1d06ef87de15670b3bbb7d2469d9c"
+            },
+            {
+              "path": "lib/cmetrics/include/cmetrics/cmt_variant_utils.h",
+              "kind": "definition",
+              "declaration_sha256": "79c4754f3be4e00f2a22b894472f0bd140c1d06ef87de15670b3bbb7d2469d9c",
+              "body_sha256": "25a92a3ebfebdfcb226a0a464e925c8766923f0cf85616997f9bbd020127e7b9"
+            },
+            {
+              "path": "lib/cprofiles/include/cprofiles/cprof_variant_utils.h",
+              "kind": "declaration",
+              "declaration_sha256": "79c4754f3be4e00f2a22b894472f0bd140c1d06ef87de15670b3bbb7d2469d9c"
+            },
+            {
+              "path": "lib/cprofiles/include/cprofiles/cprof_variant_utils.h",
+              "kind": "definition",
+              "declaration_sha256": "79c4754f3be4e00f2a22b894472f0bd140c1d06ef87de15670b3bbb7d2469d9c",
+              "body_sha256": "25a92a3ebfebdfcb226a0a464e925c8766923f0cf85616997f9bbd020127e7b9"
+            },
+            {
+              "path": "lib/ctraces/include/ctraces/ctr_variant_utils.h",
+              "kind": "declaration",
+              "declaration_sha256": "79c4754f3be4e00f2a22b894472f0bd140c1d06ef87de15670b3bbb7d2469d9c"
+            },
+            {
+              "path": "lib/ctraces/include/ctraces/ctr_variant_utils.h",
+              "kind": "definition",
+              "declaration_sha256": "79c4754f3be4e00f2a22b894472f0bd140c1d06ef87de15670b3bbb7d2469d9c",
+              "body_sha256": "25a92a3ebfebdfcb226a0a464e925c8766923f0cf85616997f9bbd020127e7b9"
+            },
+            {
+              "path": "plugins/processor_content_modifier/cm_utils.h",
+              "kind": "declaration",
+              "declaration_sha256": "79c4754f3be4e00f2a22b894472f0bd140c1d06ef87de15670b3bbb7d2469d9c"
+            },
+            {
+              "path": "plugins/processor_content_modifier/cm_utils.h",
+              "kind": "definition",
+              "declaration_sha256": "79c4754f3be4e00f2a22b894472f0bd140c1d06ef87de15670b3bbb7d2469d9c",
+              "body_sha256": "3ca34316d2816ef6e126586209d2d9341e6f3ecc53a6fca0cc99c001ed495841"
+            }
+          ]
+        }
+      ]
     }
   ],
   "flexible": []

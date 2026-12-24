@@ -664,6 +664,21 @@ fn extract_guard(node: &Value) -> Option<(GuardKey, bool)> {
                     (key, true)
                 });
             }
+            Some("&") => {
+                if let Some(mask) = signed_int_literal(right) {
+                    return guard_path(left).map(|mut key| {
+                        key.fields.push(format!("&{mask}"));
+                        (key, true)
+                    });
+                }
+                if let Some(mask) = signed_int_literal(left) {
+                    return guard_path(right).map(|mut key| {
+                        key.fields.push(format!("&{mask}"));
+                        (key, true)
+                    });
+                }
+                return None;
+            }
             _ => return None,
         }
     }

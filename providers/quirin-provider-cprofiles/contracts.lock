@@ -7,6 +7,93 @@
   "fluent_bit_revision": "da48bebbd878116853252914d9766491449e770f",
   "pinned": [
     {
+      "function": "build_profiles_dictionary",
+      "module": "cprofiles/cprofiles.qv",
+      "contract_sha256": "efaabbee1374e0dcccc6e887fd910d2249d58388171326612ae44fe81c6bee8a",
+      "pinned_at": "2026-12-24T10:28:48Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cprofiles/src/cprof_encode_opentelemetry.c",
+              "kind": "definition",
+              "declaration_sha256": "9f803a993afddc6176edeae28d12f14ac842bdd3cff476e7ee76d738d08e8995",
+              "body_sha256": "d3dabd8574124b31eeabc90bcffd610761a54ec370b69f1e0e0f96c31d886039"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "clone_variant",
+      "module": "cprofiles/cprofiles.qv",
+      "contract_sha256": "5a9a867f45ad589c7e1d8e28d502ae3449b508055e05a744de0f79f661bfcd3b",
+      "pinned_at": "2026-12-24T10:28:48Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/src/cmt_decode_opentelemetry.c",
+              "kind": "declaration",
+              "declaration_sha256": "47301fa2ce4de6a068d917dbc543e7bfbbff5b15270c4a9de3254f89011fcced"
+            },
+            {
+              "path": "lib/cmetrics/src/cmt_decode_opentelemetry.c",
+              "kind": "definition",
+              "declaration_sha256": "47301fa2ce4de6a068d917dbc543e7bfbbff5b15270c4a9de3254f89011fcced",
+              "body_sha256": "4257be57cc6ceae215479ee1ffe82ae6f7e0283adadd06e9118e0422a8105924"
+            },
+            {
+              "path": "lib/cmetrics/src/cmt_otlp_metadata.c",
+              "kind": "definition",
+              "declaration_sha256": "461338b7f7eca4b9856f90234d6f8a4f54fafa1dfac785468d1cf3f88aaf3471",
+              "body_sha256": "1070afd1dbcf808fcace3bcb506eaf496c33c8984aaceb895f130642ad1e58e4"
+            },
+            {
+              "path": "lib/cprofiles/src/cprof_opentelemetry_variant_helpers.c",
+              "kind": "declaration",
+              "declaration_sha256": "26ad6f1fd7d9e6e2b4da37cef512739123c11615cfda7f004604c6a983c7d287"
+            },
+            {
+              "path": "lib/cprofiles/src/cprof_opentelemetry_variant_helpers.c",
+              "kind": "definition",
+              "declaration_sha256": "26ad6f1fd7d9e6e2b4da37cef512739123c11615cfda7f004604c6a983c7d287",
+              "body_sha256": "b98bb2b84c86208095cb4eab8fc18f76e7f4c44f43278c88354a90f27e32636d"
+            },
+            {
+              "path": "tests/internal/conditional_routing.c",
+              "kind": "definition",
+              "declaration_sha256": "dfa683ed5e585ef6541c9c02b1a93792329584acea1682211bf732202adfbe76",
+              "body_sha256": "37cf365dcb0756d820ce7beca4f78a4704891237abe156ae0cb0d1534f2ae09c"
+            },
+            {
+              "path": "tests/internal/router_config.c",
+              "kind": "declaration",
+              "declaration_sha256": "dfa683ed5e585ef6541c9c02b1a93792329584acea1682211bf732202adfbe76"
+            },
+            {
+              "path": "tests/internal/router_config.c",
+              "kind": "definition",
+              "declaration_sha256": "dfa683ed5e585ef6541c9c02b1a93792329584acea1682211bf732202adfbe76",
+              "body_sha256": "7b8812259da0dd43fd4d5e11150897f4cc2d2d65bbf5cd0b51f717805d992275"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "cprof_create",
       "module": "cprofiles/cprofiles.qv",
       "contract_sha256": "f556143b0e3fc4cbea16cd4df08044697aefa6f4d89dfd72bd8c96543d777cd3",
