@@ -317,3 +317,114 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_return_owned(nullable);
 };
+
+// Static parser decoder helpers in `src/flb_parser_decoder.c:39-147` (called
+// from `flb_parser_decoder_do` at `:423-441`; no other C definitions across
+// `src/`, `lib/`, `plugins/`, `include/`):
+//
+// - `decode_json` (`src/flb_parser_decoder.c:39-83`): parses `in_buf` via
+//   `flb_pack_json_recs` (`:61`, `pack_json_utils.qv`). Returns `-1` without
+//   writing `*out_buf`, `*out_size`, or `*out_type` on non-map/array input
+//   (`:58`), pack error (`:63`), `records != 1` (`:68-69`, freeing `buf`), or
+//   `root_type != FLB_PACK_JSON_OBJECT` (`:74-75`, freeing `buf`). On `0`
+//   (`:78-82`), writes the fresh `flb_pack_json_recs` heap buffer (released by
+//   `flb_free`) through `out_buf` (`nullable`, matching `flb_pack_json_recs`),
+//   and writes `*out_size` and `*out_type`. `dec` is unused.
+extern fn decode_json(dec: ptr<mut, u8>,
+                      in_buf: ptr<const, u8>,
+                      in_size: usize,
+                      out_buf: ptr<mut, ptr<mut, u8>>,
+                      out_size: ptr<mut, u8>,
+                      out_type: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(dec);
+    ensures normal resource_borrowed(in_buf);
+    ensures normal resource_borrowed(in_size);
+    ensures normal resource_on_return(ne, -1, resource_out(out_buf, nullable));
+    ensures normal resource_on_return(eq, -1, resource_borrowed(out_buf));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_on_return(ne, -1, resource_written(out_size));
+    ensures normal resource_borrowed(out_type);
+    ensures normal resource_on_return(ne, -1, resource_written(out_type));
+    ensures normal resource_return_none();
+};
+
+// - `decode_escaped` (`src/flb_parser_decoder.c:85-98`): calls
+//   `flb_unescape_string(in_buf, in_size, &dec->buffer)` (`src/flb_unescape.c:279-334`,
+//   which only writes into `*unesc_buf` without allocating or reallocating),
+//   unconditionally stores `*out_buf = dec->buffer` (derived from `dec`, owned
+//   by `dec`), `*out_size = len`, `*out_type = TYPE_OUT_STRING`, and returns `0`.
+extern fn decode_escaped(dec: ptr<mut, u8>,
+                         in_buf: ptr<const, u8>,
+                         in_size: usize,
+                         out_buf: ptr<mut, ptr<mut, u8>>,
+                         out_size: ptr<mut, u8>,
+                         out_type: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(dec);
+    ensures normal resource_borrowed(in_buf);
+    ensures normal resource_borrowed(in_size);
+    ensures normal resource_borrowed(out_buf);
+    ensures normal resource_out_derived(out_buf, dec, nonnull);
+    ensures normal resource_written(out_buf);
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_written(out_size);
+    ensures normal resource_borrowed(out_type);
+    ensures normal resource_written(out_type);
+    ensures normal resource_return_none();
+};
+
+// - `decode_escaped_utf8` (`src/flb_parser_decoder.c:100-112`): calls
+//   `flb_unescape_string_utf8(in_buf, in_size, dec->buffer)` (`src/flb_unescape.c:186-277`,
+//   which writes in place into `dec->buffer` without allocating), unconditionally
+//   stores `*out_buf = dec->buffer`, `*out_size = len`, `*out_type = TYPE_OUT_STRING`,
+//   and returns `0`.
+extern fn decode_escaped_utf8(dec: ptr<mut, u8>,
+                              in_buf: ptr<const, u8>,
+                              in_size: usize,
+                              out_buf: ptr<mut, ptr<mut, u8>>,
+                              out_size: ptr<mut, u8>,
+                              out_type: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(dec);
+    ensures normal resource_borrowed(in_buf);
+    ensures normal resource_borrowed(in_size);
+    ensures normal resource_borrowed(out_buf);
+    ensures normal resource_out_derived(out_buf, dec, nonnull);
+    ensures normal resource_written(out_buf);
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_written(out_size);
+    ensures normal resource_borrowed(out_type);
+    ensures normal resource_written(out_type);
+    ensures normal resource_return_none();
+};
+
+// - `decode_mysql_quoted` (`src/flb_parser_decoder.c:114-147`): takes non-const
+//   `char *in_buf` (`ptr<mut, u8>`). Across all four branches (`:119-144`),
+//   writes into `dec->buffer` directly or via `flb_mysql_unquote_string`
+//   (`src/flb_unescape.c:338-387`, which only writes into `*unesc_buf` without
+//   allocating), unconditionally stores `*out_buf = dec->buffer`, `*out_size`,
+//   and `*out_type = TYPE_OUT_STRING`, and returns `0`.
+extern fn decode_mysql_quoted(dec: ptr<mut, u8>,
+                              in_buf: ptr<mut, u8>,
+                              in_size: usize,
+                              out_buf: ptr<mut, ptr<mut, u8>>,
+                              out_size: ptr<mut, u8>,
+                              out_type: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(dec);
+    ensures normal resource_borrowed(in_buf);
+    ensures normal resource_borrowed(in_size);
+    ensures normal resource_borrowed(out_buf);
+    ensures normal resource_out_derived(out_buf, dec, nonnull);
+    ensures normal resource_written(out_buf);
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_written(out_size);
+    ensures normal resource_borrowed(out_type);
+    ensures normal resource_written(out_type);
+    ensures normal resource_return_none();
+};
