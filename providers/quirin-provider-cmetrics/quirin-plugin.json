@@ -141,7 +141,8 @@
         "cmt_encode_text_destroy",
         "cmt_gauge_get_val",
         "cmt_histogram_buckets_create_size",
-        "cmt_label_add"
+        "cmt_label_add",
+        "cmt_label_index_init"
       ],
       "package": "checkers/cmetrics-check"
     },

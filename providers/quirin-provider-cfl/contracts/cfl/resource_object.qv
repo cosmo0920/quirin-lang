@@ -67,3 +67,20 @@ contract {
     ensures normal resource_borrowed(value);
     ensures normal resource_return_owned(nullable);
 };
+
+// - `XXH_INLINE_XXH3_64bits_reset` (`lib/cfl/lib/xxhash/xxhash.h:6450-6455`,
+//   namespace-prefixed via `lib/cfl/include/cfl/cfl_hash.h:26,30` ->
+//   `lib/cfl/lib/xxhash/xxh3.h:54` `#define XXH_INLINE_ALL` ->
+//   `xxhash.h:395,473` `XXH_NAMESPACE = XXH_INLINE_`): returns `XXH_ERROR`
+//   when `statePtr == NULL`, otherwise zeros and initializes fields of
+//   `*statePtr` in place via `XXH3_reset_internal` (`:6421-6446`, setting
+//   `extSecret` to the static `XXH3_kSecret`) and returns `XXH_OK`. Does not
+//   allocate, free, or retain `statePtr`. `XXH_errorcode` (`:572-575`,
+//   `XXH_OK = 0, XXH_ERROR`) projects to `u32` (rule 12u).
+
+extern fn XXH_INLINE_XXH3_64bits_reset(statePtr: ptr<mut, u8>) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(statePtr);
+    ensures normal resource_return_none();
+};

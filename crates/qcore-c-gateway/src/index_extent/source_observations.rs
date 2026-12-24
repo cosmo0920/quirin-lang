@@ -417,6 +417,96 @@ fn only_incremented_in(parts: &[Value], target_id: &str) -> bool {
     saw_inc
 }
 
+/// True when `node` contains any `continue`, `goto`, or label statement that
+/// could divert control flow back into an enclosing loop or allow jumping past
+/// an unconditional exit.
+fn contains_continue_goto_or_label(node: &Value) -> bool {
+    if matches!(
+        kind(node),
+        "ContinueStmt" | "GotoStmt" | "IndirectGotoStmt" | "LabelStmt"
+    ) {
+        return true;
+    }
+    crate::typed_c_ast::children(node)
+        .iter()
+        .any(contains_continue_goto_or_label)
+}
+
+/// True when `node` unconditionally exits the immediately enclosing loop via
+/// `break` or `return` on every path (assuming no `continue`/`goto`/label
+/// inside `node`). Nested loops and switches return `false` because their
+/// `break` exits only the inner construct.
+fn stmt_exits_enclosing_loop(node: &Value) -> bool {
+    match kind(node) {
+        "BreakStmt" | "ReturnStmt" => true,
+        "CompoundStmt" => crate::typed_c_ast::children(node)
+            .last()
+            .is_some_and(stmt_exits_enclosing_loop),
+        "IfStmt" => match crate::typed_c_ast::children(node) {
+            [_, yes, no] => stmt_exits_enclosing_loop(yes) && stmt_exits_enclosing_loop(no),
+            _ => false,
+        },
+        _ => false,
+    }
+}
+
+/// True when `node` unconditionally exits the immediately enclosing loop and
+/// contains no `continue`, `goto`, or label statements.
+fn stmt_unconditionally_exits_loop(node: &Value) -> bool {
+    !contains_continue_goto_or_label(node) && stmt_exits_enclosing_loop(node)
+}
+
+/// Like [`assigned_ids`], but omits writes inside branches of a loop body that
+/// unconditionally exit the loop (`break` / `return` with no `continue`,
+/// `goto`, or labels). Those writes can never reach a loop back-edge; their
+/// effect within the exiting branch and after the loop is still tracked by
+/// `walk` and `break_exit`. Nested loops/switches fall back to [`assigned_ids`]
+/// because their `break` does not exit the outer loop.
+fn loop_carried_assigned_ids(node: &Value, out: &mut BTreeSet<String>) {
+    if stmt_unconditionally_exits_loop(node) {
+        return;
+    }
+    match kind(node) {
+        "ForStmt" | "WhileStmt" | "DoStmt" | "SwitchStmt" => {
+            assigned_ids(node, out);
+            return;
+        }
+        "IfStmt" => {
+            if let [cond, rest @ ..] = crate::typed_c_ast::children(node) {
+                assigned_ids(cond, out);
+                for branch in rest {
+                    loop_carried_assigned_ids(branch, out);
+                }
+            }
+            return;
+        }
+        "BinaryOperator" if node["opcode"] == "=" => {
+            if let Some(id) = kids(node).next().and_then(lvalue_base_id) {
+                out.insert(id.to_owned());
+            }
+        }
+        "CompoundAssignOperator" => {
+            if let Some(id) = kids(node).next().and_then(lvalue_base_id) {
+                out.insert(id.to_owned());
+            }
+        }
+        "UnaryOperator" if matches!(node["opcode"].as_str(), Some("++" | "--" | "&")) => {
+            if let Some(id) = kids(node).next().and_then(lvalue_base_id) {
+                out.insert(id.to_owned());
+            }
+        }
+        "VarDecl" => {
+            if let Some(id) = node["id"].as_str() {
+                out.insert(id.to_owned());
+            }
+        }
+        _ => {}
+    }
+    for child in crate::typed_c_ast::children(node) {
+        loop_carried_assigned_ids(child, out);
+    }
+}
+
 fn drop_loop_written_statuses(
     parts: &[Value],
     unsigned_locals: &BTreeSet<String>,
@@ -424,7 +514,7 @@ fn drop_loop_written_statuses(
 ) {
     let mut assigned = BTreeSet::new();
     for part in parts {
-        assigned_ids(part, &mut assigned);
+        loop_carried_assigned_ids(part, &mut assigned);
     }
     state
         .statuses
@@ -979,11 +1069,20 @@ fn flip_relation(op: RelationOp) -> RelationOp {
 
 fn operand(node: &Value) -> &Value {
     let mut value = strip(node);
-    while matches!(kind(value), "ImplicitCastExpr" | "CStyleCastExpr") {
-        let Some(inner) = kids(value).next() else {
+    loop {
+        if matches!(kind(value), "ImplicitCastExpr" | "CStyleCastExpr") {
+            let Some(inner) = kids(value).next() else {
+                break;
+            };
+            value = strip(inner);
+        } else if kind(value) == "GenericSelectionExpr" {
+            let Some(selected) = crate::generic_association::selected(value) else {
+                break;
+            };
+            value = strip(selected);
+        } else {
             break;
-        };
-        value = strip(inner);
+        }
     }
     value
 }
@@ -1023,12 +1122,20 @@ fn uncast_address(node: &Value) -> bool {
 // Result classes compare the actual returned integer. A narrowing or sign-changing
 // cast does not identify the same set of values.
 fn status_operand(node: &Value) -> &Value {
-    let node = strip(node);
-    if kind(node) == "ImplicitCastExpr"
-        && node["castKind"] == "LValueToRValue"
-        && let Some(inner) = kids(node).next()
-    {
-        return strip(inner);
+    let mut node = strip(node);
+    loop {
+        if kind(node) == "ImplicitCastExpr"
+            && node["castKind"] == "LValueToRValue"
+            && let Some(inner) = kids(node).next()
+        {
+            node = strip(inner);
+        } else if kind(node) == "GenericSelectionExpr"
+            && let Some(selected) = crate::generic_association::selected(node)
+        {
+            node = strip(selected);
+        } else {
+            break;
+        }
     }
     node
 }
@@ -1066,6 +1173,11 @@ impl Review<'_> {
         }
         match (node_kind, children) {
             ("UnaryExprOrTypeTraitExpr" | "OffsetOfExpr", _) => {}
+            ("GenericSelectionExpr", _) => {
+                if let Some(selected) = crate::generic_association::selected(node) {
+                    self.walk(selected, state);
+                }
+            }
             ("VarDecl", _) => {
                 let Some(id) = node["id"].as_str() else {
                     return;
@@ -1829,9 +1941,35 @@ impl Review<'_> {
     fn call_outputs(&self, node: &Value) -> Option<CallStatus> {
         let mut node = strip(node);
         let mut narrowed_int = false;
-        while kind(node) == "ImplicitCastExpr" && node["castKind"] == "IntegralCast" {
-            narrowed_int = true;
-            node = strip(kids(node).next()?);
+        loop {
+            if kind(node) == "GenericSelectionExpr" {
+                node = strip(crate::generic_association::selected(node)?);
+                continue;
+            }
+            if kind(node) == "ImplicitCastExpr" && node["castKind"] == "IntegralCast" {
+                let inner = strip(kids(node).next()?);
+                // `_Bool` (`{0, 1}`) widening to any integer type is strictly
+                // value-preserving, so all return relations (`!= 0`, `== 0`, ...)
+                // remain exact. Other integer conversions may narrow or change sign.
+                if !matches!(normalize_c_type(&qual(inner)), "_Bool" | "bool") {
+                    narrowed_int = true;
+                }
+                node = inner;
+                continue;
+            }
+            if matches!(kind(node), "CStyleCastExpr" | "ImplicitCastExpr")
+                && matches!(node["castKind"].as_str(), Some("BitCast" | "NoOp"))
+                && qual(node).contains('*')
+            {
+                let inner = strip(kids(node).next()?);
+                if qual(inner).contains('*') {
+                    // Pointer-to-pointer cast (e.g. `(char *) const_void_fn(...)`)
+                    // preserves NULL / non-NULL identity (C11 §6.3.2.3).
+                    node = inner;
+                    continue;
+                }
+            }
+            break;
         }
         if kind(node) != "CallExpr" {
             return None;
@@ -3292,6 +3430,313 @@ int caller_exported(const char *s, int s_len, void *tm) {
         assert!(
             obs.contains_key("exported_consumer_refused"),
             "non-static exported consumer must never discharge from in-TU callers alone"
+        );
+    }
+
+    #[test]
+    fn card_c1_depends_on_ast_and_cast_gaps_discharge_fail_closed() {
+        let contract_source = r#"
+module contract;
+
+extern fn snappy_uncompressed_length(buf: ptr<const, u8>, len: usize, result: ptr<mut, u8>) -> bool
+contract {
+    requires resource_contract_v1;
+    quant #depends_on when ret != 0 ensures initialized(#result);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(result);
+    ensures normal resource_return_none();
+};
+
+extern fn long_ret_writer(result: ptr<mut, u8>) -> isize
+contract {
+    requires resource_contract_v1;
+    quant #depends_on when ret != 0 ensures initialized(#result);
+    ensures normal resource_borrowed(result);
+    ensures normal resource_return_none();
+};
+
+extern fn strchr(s: ptr<const, u8>, c: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    quant #depends_on when ret != null ensures in_bounds(ret, #s);
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(c);
+    ensures normal resource_return_interior(s, nullable);
+};
+
+extern fn flb_utf8_len(s: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    quant #depends_on ensures range(ret, 1..6);
+    ensures normal resource_borrowed(s);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_chunk_flush(ic: ptr<mut, u8>, size: ptr<mut, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    quant #depends_on when ret != null ensures initialized(#size);
+    ensures normal resource_borrowed(ic);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_none();
+};
+"#;
+        let contracts = qcore_contract::contract_loader::load_resource_contract_sources(
+            &BTreeMap::from([("c1.qv".to_owned(), contract_source.to_owned())]),
+        )
+        .expect("load c1 depends_on contracts");
+        let source = r#"
+typedef __SIZE_TYPE__ size_t;
+typedef __PTRDIFF_TYPE__ ssize_t;
+extern _Bool snappy_uncompressed_length(const char *buf, size_t len, size_t *result);
+extern ssize_t long_ret_writer(size_t *result);
+extern void *flb_malloc(size_t size);
+extern char *strchr(const char *s, int c);
+extern void *memcpy(void *dst, const void *src, size_t n);
+extern int flb_utf8_len(const char *s);
+extern int flb_utf8_decode(unsigned int *state, unsigned int *codepoint, unsigned char byte);
+extern const void *flb_input_chunk_flush(void *ic, size_t *size);
+extern void flb_event_chunk_update(void *evc, char *buf, size_t size);
+
+/* 1. flb_snappy.c:88: _Bool -> int widening IntegralCast preserves != 0 */
+int c1_snappy_bool_to_int(const char *in_data, size_t in_len) {
+    size_t tmp_len;
+    int result;
+    result = snappy_uncompressed_length(in_data, in_len, &tmp_len);
+    if (result == 0) {
+        return -1;
+    }
+    flb_malloc(tmp_len);
+    return 0;
+}
+
+/* 1b. Negative control: narrowing ssize_t -> int must NOT preserve != 0 */
+int c1_narrowing_int_stays_unproved(void) {
+    size_t tmp_len;
+    int result;
+    result = long_ret_writer(&tmp_len);
+    if (result == 0) {
+        return -1;
+    }
+    flb_malloc(tmp_len);
+    return 0;
+}
+
+/* 2. flb_http_client.c:867: glibc C23 _Generic strchr + if (zone_id) + len = zone_id - out_host */
+#define strchr_generic(S, C) \
+    _Generic(0 ? (S) : (void *) 1, \
+             const void *: (const char *) (strchr(S, C)), \
+             default: strchr(S, C))
+
+int c1_http_client_strchr_diff(char *out_host) {
+    int len;
+    char *zone_id;
+    char addr_buf[46];
+    if (out_host && out_host[0] != '[') {
+        zone_id = strchr_generic(out_host, '%');
+        if (zone_id) {
+            len = zone_id - out_host;
+            if (len < 46) {
+                memcpy(addr_buf, out_host, len);
+                addr_buf[len] = '\0';
+            }
+        }
+    }
+    return 0;
+}
+
+int c1_http_client_strchr_const_generic(const char *out_host) {
+    int len;
+    const char *zone_id;
+    char addr_buf[46];
+    if (out_host && out_host[0] != '[') {
+        zone_id = strchr_generic(out_host, '%');
+        if (zone_id) {
+            len = zone_id - out_host;
+            if (len < 46) {
+                addr_buf[len] = '\0';
+            }
+        }
+    }
+    return 0;
+}
+
+/* 2b. Negative control: missing if (zone_id) guard must NOT prove non-negative */
+int c1_http_client_strchr_unguarded(char *out_host) {
+    int len;
+    char *zone_id;
+    char addr_buf[46];
+    zone_id = strchr_generic(out_host, '%');
+    len = zone_id - out_host;
+    if (len < 46) {
+        addr_buf[len] = '\0';
+    }
+    return 0;
+}
+
+/* 3. flb_utils.c:1149: loop-bound only reassigned immediately before break */
+int c1_utils_utf8_break_only_reassign(const char *str, size_t str_len, int i) {
+    int ret, utf_sequence_length, utf_sequence_number;
+    unsigned int state = 0, codepoint = 0;
+    char tmp[16];
+    utf_sequence_length = flb_utf8_len(str + i);
+    for (utf_sequence_number = 0; utf_sequence_number < utf_sequence_length; utf_sequence_number++) {
+        ret = flb_utf8_decode(&state, &codepoint, (unsigned char) str[i]);
+        if (ret == 12) {
+            if (utf_sequence_number == 0) {
+                tmp[utf_sequence_number] = str[i];
+                utf_sequence_length = utf_sequence_number + 1;
+                i++;
+            } else {
+                utf_sequence_length = utf_sequence_number;
+            }
+            break;
+        }
+        tmp[utf_sequence_number] = str[i];
+        ++i;
+    }
+    return 0;
+}
+
+/* 3b. Negative control: loop-bound reassigned WITHOUT break must stay unproved */
+int c1_utils_utf8_loop_carried_reassign(const char *str, int i, int cond) {
+    int utf_sequence_length, utf_sequence_number;
+    char tmp[16];
+    utf_sequence_length = flb_utf8_len(str + i);
+    for (utf_sequence_number = 0; utf_sequence_number < utf_sequence_length; utf_sequence_number++) {
+        if (cond) {
+            utf_sequence_length = 100;
+        }
+        tmp[utf_sequence_number] = str[i];
+        ++i;
+    }
+    return 0;
+}
+
+/* 3c. Negative control: continue inside exiting branch may loop back with mutated bound */
+int c1_utils_utf8_continue_before_break(const char *str, int i, int cond, int other) {
+    int utf_sequence_length, utf_sequence_number;
+    char tmp[16];
+    utf_sequence_length = flb_utf8_len(str + i);
+    for (utf_sequence_number = 0; utf_sequence_number < utf_sequence_length; utf_sequence_number++) {
+        if (cond) {
+            utf_sequence_length = 100;
+            if (other) {
+                continue;
+            }
+            break;
+        }
+        tmp[utf_sequence_number] = str[i];
+        ++i;
+    }
+    return 0;
+}
+
+/* 3d. Negative control: break inside an INNER loop does not exit the outer loop */
+int c1_utils_utf8_inner_loop_break(const char *str, int i, int cond) {
+    int utf_sequence_length, utf_sequence_number, k;
+    char tmp[16];
+    utf_sequence_length = flb_utf8_len(str + i);
+    for (utf_sequence_number = 0; utf_sequence_number < utf_sequence_length; utf_sequence_number++) {
+        for (k = 0; k < 2; k++) {
+            if (cond) {
+                utf_sequence_length = 100;
+                break;
+            }
+        }
+        tmp[utf_sequence_number] = str[i];
+        ++i;
+    }
+    return 0;
+}
+
+/* 4. flb_engine_dispatch.c:204: (char *) CStyleCastExpr wrapping flb_input_chunk_flush */
+int c1_engine_dispatch_cast_flush(void *ic, void *evc) {
+    char *buf_data;
+    size_t buf_size;
+    buf_data = (char *) flb_input_chunk_flush(ic, &buf_size);
+    if (!buf_data) {
+        return -1;
+    }
+    flb_event_chunk_update(evc, buf_data, buf_size);
+    return 0;
+}
+
+/* 4b. Negative control: unguarded flb_input_chunk_flush must stay unproved */
+int c1_engine_dispatch_unguarded(void *ic, void *evc) {
+    char *buf_data;
+    size_t buf_size;
+    buf_data = (char *) flb_input_chunk_flush(ic, &buf_size);
+    flb_event_chunk_update(evc, buf_data, buf_size);
+    return 0;
+}
+
+/* 4c. Negative control: integer-to-pointer cast must NOT be treated as pointer-to-pointer BitCast */
+int c1_int_to_ptr_cast_stays_unproved(void *evc) {
+    char *buf_data;
+    size_t buf_size;
+    buf_data = (char *) long_ret_writer(&buf_size);
+    if (!buf_data) {
+        return -1;
+    }
+    flb_event_chunk_update(evc, buf_data, buf_size);
+    return 0;
+}
+"#;
+        let obs = observe(source, &contracts);
+        assert!(
+            !obs.contains_key("c1_snappy_bool_to_int"),
+            "widening _Bool -> int must preserve != 0: {:?}",
+            obs.get("c1_snappy_bool_to_int")
+        );
+        assert!(
+            obs.contains_key("c1_narrowing_int_stays_unproved"),
+            "narrowing ssize_t -> int must stay unproved"
+        );
+        assert!(
+            !obs.contains_key("c1_http_client_strchr_diff"),
+            "_Generic strchr + if (zone_id) must prove zone_id - out_host >= 0: {:?}",
+            obs.get("c1_http_client_strchr_diff")
+        );
+        assert!(
+            !obs.contains_key("c1_http_client_strchr_const_generic"),
+            "_Generic const strchr + if (zone_id) must prove zone_id - out_host >= 0: {:?}",
+            obs.get("c1_http_client_strchr_const_generic")
+        );
+        assert!(
+            obs.contains_key("c1_http_client_strchr_unguarded"),
+            "unguarded strchr result must stay unproved"
+        );
+        assert!(
+            !obs.contains_key("c1_utils_utf8_break_only_reassign"),
+            "loop-bound reassigned only before unconditional break must preserve upper bound: {:?}",
+            obs.get("c1_utils_utf8_break_only_reassign")
+        );
+        assert!(
+            obs.contains_key("c1_utils_utf8_loop_carried_reassign"),
+            "loop-carried reassignment of bound must stay unproved"
+        );
+        assert!(
+            obs.contains_key("c1_utils_utf8_continue_before_break"),
+            "branch with continue before break must stay unproved"
+        );
+        assert!(
+            obs.contains_key("c1_utils_utf8_inner_loop_break"),
+            "break in inner loop must not excuse outer loop bound reassignment"
+        );
+        assert!(
+            !obs.contains_key("c1_engine_dispatch_cast_flush"),
+            "pointer-to-pointer (char *) cast on flb_input_chunk_flush must preserve != null: {:?}",
+            obs.get("c1_engine_dispatch_cast_flush")
+        );
+        assert!(
+            obs.contains_key("c1_engine_dispatch_unguarded"),
+            "unguarded flb_input_chunk_flush must stay unproved"
+        );
+        assert!(
+            obs.contains_key("c1_int_to_ptr_cast_stays_unproved"),
+            "IntegralToPointer cast must stay unproved"
         );
     }
 }

@@ -139,7 +139,8 @@
         "cmt_encode_text_destroy",
         "cmt_gauge_get_val",
         "cmt_histogram_buckets_create_size",
-        "cmt_label_add"
+        "cmt_label_add",
+        "cmt_label_index_init"
       ],
       "module": "cmetrics/resource_codec_labels.qv",
       "package": "checkers/cmetrics-check"
@@ -751,6 +752,17 @@
       "module": "cmetrics/resource_codec_labels.qv",
       "parameters": [
         "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "cmt_label_index_init",
+      "module": "cmetrics/resource_codec_labels.qv",
+      "parameters": [
         "ptr<mut, u8>",
         "ptr<mut, u8>"
       ],

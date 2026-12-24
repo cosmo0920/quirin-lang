@@ -7,6 +7,23 @@
   "fluent_bit_revision": "da48bebbd878116853252914d9766491449e770f",
   "pinned": [
     {
+      "function": "XXH_INLINE_XXH3_64bits_reset",
+      "module": "cfl/resource_object.qv",
+      "contract_sha256": "27d4ae2503fa0de87345c1f730d42f4135f60f99564560b1fa12e4abe59f494e",
+      "pinned_at": "2026-12-24T14:06:06Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": []
+        }
+      ]
+    },
+    {
       "function": "cfl_arena_calloc",
       "module": "cfl/sds_lifetime.qv",
       "contract_sha256": "0e2ac02cb6cf2e4ac11a95a08d66cd1d08a501a0037739b087c0dac3e15400cc",

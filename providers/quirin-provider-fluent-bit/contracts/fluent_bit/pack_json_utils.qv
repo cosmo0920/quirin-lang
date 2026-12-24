@@ -655,3 +655,52 @@ contract {
     ensures normal resource_written(length);
     ensures normal resource_return_borrowed_from(node, nullable);
 };
+
+// Card C5 (N3 JSON parser helpers), audited at Fluent Bit
+// `da48bebbd878116853252914d9766491449e770f`:
+// - `json_skip_whitespace` (`src/flb_search_bulk.c:36-45`, `static`): advances
+//   `*offset` past ASCII whitespace in `json[0..size]` without allocating,
+//   freeing, or retaining any pointer; borrows all arguments.
+// - `json_tokenise` (`src/flb_pack.c:128-224`, `static`): bounded backing
+//   helper of `flb_json_tokenise` (`:226-229`); parses `js[0..len]` into
+//   `state->tokens` up to `limit` (may `flb_realloc` `state->tokens`, which
+//   stays owned by `state` and is released by `flb_pack_state_reset`); borrows
+//   all arguments.
+//
+// OMITTED, fail-closed:
+// - `json_cfl_kvlist_create` (`src/opentelemetry/flb_opentelemetry_logs_json.c:235-241`,
+//   `static`): accounts `OTEL_JSON_CFL_MAP_HEADER_SIZE` on `builder` and returns
+//   `cfl_kvlist_create_in(builder->arena)` (`lib/cfl/src/cfl_kvlist.c:94-116`),
+//   which returns a caller-owned heap list when `builder->arena == NULL` and an
+//   arena-kept block otherwise (in `flb_opentelemetry_logs_json.c`, `builder.arena`
+//   is always `output->arena`, `:1378-1382`, `:1413`, freed by `cfl_arena_destroy`
+//   at `:1506`, while error paths still call `cfl_kvlist_destroy`). Because the
+//   arena selector is a struct member `builder->arena` rather than a parameter's
+//   nullness (and `builder == NULL` is UB in `json_cfl_account`, `:93`),
+//   `resource_return_owned_unless` (C04.3.7) cannot state it (same limitation as
+//   `cfl_kvlist_create_like` in `cfl/variant_kvlist_sds.qv`), and `owned` /
+//   `interior` / `borrowed_from` each misstate arena custody or legitimate
+//   `cfl_kvlist_destroy` calls.
+extern fn json_skip_whitespace(json: ptr<const, u8>,
+                               size: usize,
+                               offset: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(json);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_borrowed(offset);
+    ensures normal resource_return_none();
+};
+
+extern fn json_tokenise(js: ptr<const, u8>,
+                        len: usize,
+                        state: ptr<mut, u8>,
+                        limit: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(js);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(state);
+    ensures normal resource_borrowed(limit);
+    ensures normal resource_return_none();
+};

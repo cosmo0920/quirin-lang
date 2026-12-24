@@ -410,6 +410,12 @@
       "pinned_at": "2026-10-25T18:10:00Z"
     },
     {
+      "function": "__builtin_isfinite",
+      "module": "libc/math.qv",
+      "contract_sha256": "7579e91da011255ca98c686b33a7e6f88adc0837b8f34a0f00771d5975be3fec",
+      "pinned_at": "2026-12-24T14:06:06Z"
+    },
+    {
       "function": "__errno_location",
       "module": "libc/errno.qv",
       "contract_sha256": "795dce6050f8be1df645fd724e93015ce3ffa9de4d61e4ef4bb9a353b0ec7fb4",
