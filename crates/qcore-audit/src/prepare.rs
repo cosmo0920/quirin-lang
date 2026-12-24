@@ -1858,7 +1858,7 @@ fn build_prepared_pipeline_manifest(
                 source_dirs: Vec::new(),
                 providers: options.bounds_providers.clone(),
                 contracts: Vec::new(),
-                show_unknown: false,
+                show_unknown: true,
                 use_default_providers: true,
             }),
         },
@@ -2875,6 +2875,7 @@ exit 1"#;
         assert_eq!(parallel.fail_on_severity.as_deref(), Some("high"));
         let bounds = loaded.stages.array_bounds.unwrap();
         assert!(bounds.enabled);
+        assert!(bounds.show_unknown);
         let _ = fs::remove_dir_all(&dir);
     }
 }

@@ -40,8 +40,8 @@ use crate::array_bounds_pass::format_providers;
 use crate::compile_db::{CompileEntry, compile_entries};
 
 /// Usage string for `quirin-audit --pipeline` / `quirin-audit pipeline`.
-pub const USAGE: &str = "quirin-audit --pipeline <MANIFEST.toml|MANIFEST.json> [--stage contracts|parallel-races|array-bounds]... [--output REPORT.json] [--verbose]
-       quirin-audit pipeline <MANIFEST.toml|MANIFEST.json> [--stage contracts|parallel-races|array-bounds]... [--output REPORT.json] [--verbose]";
+pub const USAGE: &str = "quirin-audit --pipeline <MANIFEST.toml|MANIFEST.json> [--stage contracts|parallel-races|array-bounds]... [--show-unknown] [--output REPORT.json] [--verbose]
+       quirin-audit pipeline <MANIFEST.toml|MANIFEST.json> [--stage contracts|parallel-races|array-bounds]... [--show-unknown] [--output REPORT.json] [--verbose]";
 
 /// Supported pipeline manifest schema identifier.
 pub const SCHEMA_V1: &str = "quirin-audit-pipeline-v1";
@@ -178,7 +178,7 @@ pub struct ArrayBoundsStageConfig {
     pub providers: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub contracts: Vec<PathBuf>,
-    #[serde(default)]
+    #[serde(default = "default_true")]
     pub show_unknown: bool,
     #[serde(default = "default_true")]
     pub use_default_providers: bool,
@@ -829,6 +829,7 @@ pub fn main(arguments: Vec<String>) -> ExitCode {
     let mut manifest_path: Option<PathBuf> = None;
     let mut stage_filter: BTreeSet<String> = BTreeSet::new();
     let mut output_override: Option<PathBuf> = None;
+    let mut show_unknown_override = false;
     let mut verbose = false;
 
     let mut i = 0;
@@ -861,6 +862,10 @@ pub fn main(arguments: Vec<String>) -> ExitCode {
                 output_override = Some(PathBuf::from(path));
                 i += 2;
             }
+            "--show-unknown" => {
+                show_unknown_override = true;
+                i += 1;
+            }
             "--verbose" => {
                 verbose = true;
                 i += 1;
@@ -892,13 +897,16 @@ pub fn main(arguments: Vec<String>) -> ExitCode {
         return ExitCode::FAILURE;
     };
 
-    let manifest = match load_manifest(&manifest_path) {
+    let mut manifest = match load_manifest(&manifest_path) {
         Ok(m) => m,
         Err(err) => {
             eprintln!("{err}");
             return ExitCode::FAILURE;
         }
     };
+    if show_unknown_override && let Some(ref mut bounds) = manifest.stages.array_bounds {
+        bounds.show_unknown = true;
+    }
 
     let report = match run_pipeline(&manifest_path, &manifest, &stage_filter, verbose) {
         Ok(r) => r,
