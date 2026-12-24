@@ -64,15 +64,15 @@ const WRITERS: &[(&str, &str, &[usize], RelationOp, i64)] = &[
         COMPRESS_PARSER,
         "flb_gzip_compress",
         &[3],
-        RelationOp::Eq,
-        0,
+        RelationOp::Ne,
+        -1,
     ),
     (
         COMPRESS_PARSER,
         "flb_zstd_compress",
         &[3],
-        RelationOp::Eq,
-        0,
+        RelationOp::Ne,
+        -1,
     ),
     (
         COMPRESS_PARSER,
@@ -156,10 +156,11 @@ fn admitted() -> Vec<(&'static str, &'static str)> {
              if (ret == -1) { return -1; } \
              sink_ptr(dispatch); return 0; }",
         ),
-        // Exact `flb_engine.c:1725-1736` idiom: `ret != sizeof(...) || dispatch == NULL`.
+        // Exact `flb_engine.c:1725-1736` idiom: `int ret` (narrowed from `ssize_t`)
+        // with `ret != sizeof(...) || dispatch == NULL`.
         (
             "flb_pipe_read_all_checked_sizeof_or_null",
-            "int subject(int fd) { void *dispatch; __PTRDIFF_TYPE__ ret; \
+            "int subject(int fd) { void *dispatch; int ret; \
              ret = flb_pipe_read_all(fd, &dispatch, sizeof(void *)); \
              if (ret != sizeof(void *) || dispatch == (void *)0) { return -1; } \
              sink_ptr(dispatch); return 0; }",

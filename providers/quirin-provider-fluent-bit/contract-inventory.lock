@@ -174,8 +174,8 @@
       "sha256": "cba90ee55c5685e548b9b2ff3d94763aaf1090536941e08bc48d419e87c4a787"
     },
     "fluent_bit/aws/aws_generator_locks_compress.qv": {
-      "clause_count": 37,
-      "declaration_count": 9,
+      "clause_count": 45,
+      "declaration_count": 10,
       "declarations": [
         {
           "clauses": 2,
@@ -274,13 +274,19 @@
             }
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 8,
+          "name": "flb_aws_imds_request",
+          "resource_mode": null,
+          "resource_table": "relational"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "9faa50db04e41c109edf92ee36b006f3e7986be49b3ff48f1a659b2364befd53"
+      "sha256": "16effbb3382b3afc5c9b47be5f5dc013d68bea6a474cd37555d5af4d4a2d6634"
     },
     "fluent_bit/blob.qv": {
       "clause_count": 61,
@@ -759,7 +765,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "ce8538dadaad2eb4f37b9d42d37f43a42effa6ccbc385501c5238d985136d337"
+      "sha256": "d99efdf789b01754176f511e6d83023364b570ae17a9b9f5597424a2d5b496f0"
     },
     "fluent_bit/config_format/cf_ra_cond_ext.qv": {
       "clause_count": 13,

@@ -722,7 +722,7 @@
       "function": "cmt_encode_msgpack_create",
       "module": "cmetrics/resource_codec_labels.qv",
       "contract_sha256": "4c69da4e94061cfd6abcce469d44ebf9ee9eb22eb3ca2df6c667c296432ece12",
-      "pinned_at": "2026-12-24T08:58:39Z",
+      "pinned_at": "2026-12-24T09:18:28Z",
       "identities": [
         {
           "reviewed_at": [
@@ -738,6 +738,27 @@
             },
             {
               "path": "src/cmt_encode_msgpack.c",
+              "kind": "definition",
+              "declaration_sha256": "4b8426b2c2532b46a74b02db0e30abd8e259da0ea11693940e25da58c4f5b2f9",
+              "body_sha256": "744874b55ccf7c7b366cc9b12b0d47daabe554f3074c448495ee1e3c72345b21"
+            }
+          ]
+        },
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/include/cmetrics/cmt_encode_msgpack.h",
+              "kind": "declaration",
+              "declaration_sha256": "4b8426b2c2532b46a74b02db0e30abd8e259da0ea11693940e25da58c4f5b2f9"
+            },
+            {
+              "path": "lib/cmetrics/src/cmt_encode_msgpack.c",
               "kind": "definition",
               "declaration_sha256": "4b8426b2c2532b46a74b02db0e30abd8e259da0ea11693940e25da58c4f5b2f9",
               "body_sha256": "744874b55ccf7c7b366cc9b12b0d47daabe554f3074c448495ee1e3c72345b21"
