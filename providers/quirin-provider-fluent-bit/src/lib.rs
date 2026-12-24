@@ -132,6 +132,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/aws/flb_aws_credentials_http.qv"),
     ),
     (
+        "fluent_bit/aws/flb_aws_credentials_process.qv",
+        include_str!("../contracts/fluent_bit/aws/flb_aws_credentials_process.qv"),
+    ),
+    (
         "fluent_bit/aws/flb_aws_credentials_profile.qv",
         include_str!("../contracts/fluent_bit/aws/flb_aws_credentials_profile.qv"),
     ),
@@ -146,6 +150,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     (
         "fluent_bit/aws/flb_aws_imds.qv",
         include_str!("../contracts/fluent_bit/aws/flb_aws_imds.qv"),
+    ),
+    (
+        "fluent_bit/aws/flb_aws_msk_iam.qv",
+        include_str!("../contracts/fluent_bit/aws/flb_aws_msk_iam.qv"),
     ),
     (
         "fluent_bit/aws/flb_aws_util.qv",
@@ -166,6 +174,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     (
         "fluent_bit/config_format/cf_ra_cond_ext.qv",
         include_str!("../contracts/fluent_bit/config_format/cf_ra_cond_ext.qv"),
+    ),
+    (
+        "fluent_bit/config_format/flb_cf_fluentbit.qv",
+        include_str!("../contracts/fluent_bit/config_format/flb_cf_fluentbit.qv"),
     ),
     (
         "fluent_bit/config_format/flb_cf_yaml.qv",
@@ -262,6 +274,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     (
         "fluent_bit/flb_filter.qv",
         include_str!("../contracts/fluent_bit/flb_filter.qv"),
+    ),
+    (
+        "fluent_bit/flb_fips.qv",
+        include_str!("../contracts/fluent_bit/flb_fips.qv"),
     ),
     (
         "fluent_bit/flb_fstore.qv",
@@ -566,6 +582,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     (
         "fluent_bit/flb_utils.qv",
         include_str!("../contracts/fluent_bit/flb_utils.qv"),
+    ),
+    (
+        "fluent_bit/flb_worker.qv",
+        include_str!("../contracts/fluent_bit/flb_worker.qv"),
     ),
     (
         "fluent_bit/flb_zstd.qv",

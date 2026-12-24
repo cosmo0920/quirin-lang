@@ -2,6 +2,33 @@
 
 module contract;
 
+// `flb_help_custom` (`src/flb_help.c:148-198`, prototype
+// `include/fluent-bit/flb_help.h:41`): packs custom-plugin help metadata into
+// a freshly allocated `msgpack_sbuffer` (`mp_sbuf.data`, nullable on OOM) with
+// no early returns (creating and destroying its temporary `config_map` at
+// `:183-189`), unconditionally writing `*out_buf = mp_sbuf.data` (`:194`) and
+// `*out_size = mp_sbuf.size` (`:195`) before returning `0` (`:197`). Borrows
+// `ins`.
+//
+// Fail-closed omission:
+// - `pack_str`: 4-way multi-TU name collision across `src/flb_help.c:46-50`
+//   (`static inline void pack_str(msgpack_packer *, char *)`),
+//   `src/wasm/inspect.c:57` (`static void pack_str(msgpack_packer *, const char *)`),
+//   `plugins/out_calyptia/calyptia.c:97` (`static void pack_str(msgpack_packer *, char *)`),
+//   and `lib/nghttp2-1.71.0/third-party/mruby/mrbgems/mruby-pack/src/pack.c:871`
+//   (6-parameter `pack_str(mrb_state *, mrb_value, mrb_value, mrb_int, int, unsigned int)`).
+extern fn flb_help_custom(ins: ptr<mut, u8>,
+                          out_buf: ptr<mut, ptr<mut, u8>>,
+                          out_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_out(out_buf, nullable);
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_written(out_size);
+    ensures normal resource_return_none();
+};
+
 // `flb_help_filter` (`src/flb_help.c:439-501`, prototype
 // `include/fluent-bit/flb_help.h:44`): packs filter-plugin help metadata into a
 // freshly allocated `msgpack_sbuffer` (`mp_sbuf.data`, nullable on OOM) with no

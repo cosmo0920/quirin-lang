@@ -90,6 +90,32 @@ contract {
     ensures normal resource_return_none();
 };
 
+// `flb_utils_url_split_sds` (`include/fluent-bit/flb_utils.h:85-86`,
+// `src/flb_utils.c:1742-1903`): splits `in_url` into four owned non-NULL
+// `flb_sds_t` out-params (`protocol`, `host`, `port` defaulted to `"80"`/`"443"`
+// and checked non-NULL at `:1862`, `uri` defaulted to `"/"` and checked
+// non-NULL at `:1876`), returning `0` after writing all four (`:1881-1886`),
+// or `-1` on any error after destroying all partial allocations and leaving
+// all four out-params untouched (`:1888-1902`).
+extern fn flb_utils_url_split_sds(in_url: ptr<const, u8>,
+                                  out_protocol: ptr<mut, ptr<mut, u8>>,
+                                  out_host: ptr<mut, ptr<mut, u8>>,
+                                  out_port: ptr<mut, ptr<mut, u8>>,
+                                  out_uri: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(in_url);
+    ensures normal resource_on_return(eq, 0, resource_out(out_protocol, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_protocol));
+    ensures normal resource_on_return(eq, 0, resource_out(out_host, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_host));
+    ensures normal resource_on_return(eq, 0, resource_out(out_port, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_port));
+    ensures normal resource_on_return(eq, 0, resource_out(out_uri, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_uri));
+    ensures normal resource_return_none();
+};
+
 extern fn flb_utils_uuid_v4_gen(buf: ptr<mut, u8>) -> i32
 contract {
     requires resource_contract_v1;

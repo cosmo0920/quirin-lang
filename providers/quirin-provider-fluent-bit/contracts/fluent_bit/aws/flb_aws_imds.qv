@@ -27,3 +27,26 @@ contract {
     ensures normal resource_on_return(ge, 0, resource_written(metadata_len));
     ensures normal resource_return_none();
 };
+
+// `flb_aws_imds_request_by_key` (`include/fluent-bit/aws/flb_aws_imds.h:105-106`,
+// `src/aws/flb_aws_imds.c:118-213`): performs an IMDS GET request, optionally
+// extracts JSON `key` (or falls back to `"NULL"` if undefined), destroys its
+// temporary HTTP client on every path, and returns `0` after writing owned
+// non-NULL `*metadata` (`flb_sds_t`) and `*metadata_len`, or negative
+// (`-1` / `-2`) on error leaving both untouched.
+extern fn flb_aws_imds_request_by_key(ctx: ptr<mut, u8>,
+                                      metadata_path: ptr<const, u8>,
+                                      metadata: ptr<mut, ptr<mut, u8>>,
+                                      metadata_len: ptr<mut, u8>,
+                                      key: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(metadata_path);
+    ensures normal resource_on_return(ge, 0, resource_out(metadata, nonnull));
+    ensures normal resource_on_return(lt, 0, resource_borrowed(metadata));
+    ensures normal resource_borrowed(metadata_len);
+    ensures normal resource_on_return(ge, 0, resource_written(metadata_len));
+    ensures normal resource_borrowed(key);
+    ensures normal resource_return_none();
+};

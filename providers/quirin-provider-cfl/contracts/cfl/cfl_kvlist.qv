@@ -56,3 +56,19 @@ contract {
     ensures normal resource_released(pair, nullable);
     ensures normal resource_return_none();
 };
+
+// Card K6, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `cfl_kvlist_print` (`lib/cfl/include/cfl/cfl_kvlist.h:103`,
+//   `lib/cfl/src/cfl_kvlist.c:707-760`): returns -1 if `fp == NULL || list == NULL`,
+//   otherwise formats `list` as JSON to `fp` using `fputc`, `print_json_string`
+//   (`cfl_kvlist.c:32-88`), and `cfl_variant_print` (`cfl_variant.c:135-207`,
+//   which calls `cfl_array_print` at `cfl_array.c:539-583` and recursively
+//   `cfl_kvlist_print`). Allocates nothing, frees nothing, retains nothing, and
+//   invokes no callbacks; borrows both `fp` and `list`.
+extern fn cfl_kvlist_print(fp: ptr<mut, u8>, list: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fp);
+    ensures normal resource_borrowed(list);
+    ensures normal resource_return_none();
+};

@@ -34,6 +34,39 @@ contract {
     ensures normal resource_return_none();
 };
 
+// `flb_crypto_init_from_rsa_components` (`src/flb_crypto.c:556-603`, prototype
+// `include/fluent-bit/flb_crypto.h:103-109`): zeroes caller-owned `context`
+// (`:574`), builds an `EVP_PKEY` in `context->key` by copying `modulus_bytes`
+// and `exponent_bytes` via `BN_bin2bn` in
+// `flb_crypto_build_rsa_public_key_from_components` (`:157-264`), and creates
+// `context->backend_context` via `EVP_PKEY_CTX_new` (`:590`). Cleans up via
+// `flb_crypto_cleanup(context)` on error (`:586`, `:594`). Neither `context`,
+// `modulus_bytes`, nor `exponent_bytes` is freed or retained; borrows all
+// arguments and returns status `i32`.
+//
+// Fail-closed omission:
+// - `flb_crypto_get_digest_algorithm_instance_by_id`: multi-TU `static` symbol
+//   collision across `src/flb_crypto.c:87-105`, `src/flb_hash.c:21-39`, and
+//   `src/flb_hmac.c:125-143`.
+extern fn flb_crypto_init_from_rsa_components(context: ptr<mut, u8>,
+                                              padding_type: i32,
+                                              digest_algorithm: i32,
+                                              modulus_bytes: ptr<mut, u8>,
+                                              modulus_len: usize,
+                                              exponent_bytes: ptr<mut, u8>,
+                                              exponent_len: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(padding_type);
+    ensures normal resource_borrowed(digest_algorithm);
+    ensures normal resource_borrowed(modulus_bytes);
+    ensures normal resource_borrowed(modulus_len);
+    ensures normal resource_borrowed(exponent_bytes);
+    ensures normal resource_borrowed(exponent_len);
+    ensures normal resource_return_none();
+};
+
 extern fn flb_crypto_sign_simple(key_type: i32,
                                  padding_type: i32,
                                  digest_algorithm: i32,

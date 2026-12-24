@@ -17,3 +17,35 @@ contract {
     ensures normal resource_borrowed(record);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card K2):
+// - `flb_condition_evaluate_ex` (`src/flb_conditionals.c:363-438`,
+//   `include/fluent-bit/flb_conditionals.h:101-103`): returns `FLB_TRUE` when
+//   `cond` is `NULL` (`:374-377`) and `FLB_FALSE` when `get_variant` is `NULL`
+//   (`:379-382`); otherwise iterates `cond->rules`, synchronously invoking
+//   `get_variant(rule, ctx)` (`:395`) during the call only without retaining
+//   `get_variant`, `cond`, or `ctx`, and evaluates each returned variant via
+//   `evaluate_rule` (`:280-361`, which destroys its temporary `flb_sds_t`
+//   before returning, `:359`). Borrows `cond`, `ctx`, and `get_variant`,
+//   invokes `get_variant(_, ctx)` or takes the NULL fallback, and returns an
+//   `i32` truth value. Under C04.19, `resource_callback_invoked_or_default` is
+//   withdrawn in `src/flb_conditionals.c` itself and enforced at external call
+//   sites (e.g. `src/flb_router_condition.c:307,435`).
+//
+// Omitted fail-closed in Card K2:
+// - `rule_create`: multi-TU name collision with different signatures between
+//   `src/flb_conditionals.c:57-173` (5 args returning
+//   `struct flb_condition_rule *`) and `plugins/filter_expect/expect.c:55-120`
+//   (3 args returning `struct flb_expect_rule *`).
+
+extern fn flb_condition_evaluate_ex(cond: ptr<mut, u8>,
+                                    ctx: ptr<mut, u8>,
+                                    get_variant: fnptr) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cond);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(get_variant);
+    ensures normal resource_callback_invoked_or_default(get_variant, _, ctx);
+    ensures normal resource_return_none();
+};

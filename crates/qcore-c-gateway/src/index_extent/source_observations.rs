@@ -76,6 +76,7 @@ pub(crate) fn collect(
                         local_types: BTreeMap::new(),
                         unsigned_locals: BTreeSet::new(),
                         unsigned_bit_widths: BTreeMap::new(),
+                        signed_bit_widths: BTreeMap::new(),
                         const_locals: BTreeMap::new(),
                         array_extents: BTreeMap::new(),
                         array_byte_sizes: BTreeMap::new(),
@@ -118,6 +119,8 @@ pub(crate) fn collect(
                             }
                             if let Some(bits) = unsigned_int_bit_width(&ty, written_ty) {
                                 review.unsigned_bit_widths.insert(id.to_owned(), bits);
+                            } else if let Some(bits) = signed_int_bit_width(&ty, written_ty) {
+                                review.signed_bit_widths.insert(id.to_owned(), bits);
                             }
                             Some(id.to_owned())
                         })
@@ -293,7 +296,7 @@ fn local_decls<'a>(
                 }
             }
             "UnaryOperator" if node["opcode"] == "&" => {
-                if let Some(id) = kids(node).next().and_then(lvalue_base_id) {
+                if let Some(id) = kids(node).next().and_then(direct_object_base_id) {
                     taken.insert(id);
                 }
             }
@@ -634,12 +637,17 @@ fn relation_impossible_in_refinement(rel: ReturnRelation, r: &IndexRefinement) -
 /// pointee type is `x`'s own.
 fn exact_address_actual(node: &Value) -> Option<&str> {
     let mut node = strip(node);
-    while matches!(kind(node), "ImplicitCastExpr" | "CStyleCastExpr")
-        && (node["castKind"] == "NoOp"
+    while matches!(kind(node), "ImplicitCastExpr" | "CStyleCastExpr") {
+        let inner = strip(kids(node).next()?);
+        let ok = node["castKind"] == "NoOp"
             || (node["castKind"] == "BitCast"
-                && matches!(qual(node).as_str(), "void *" | "unsigned char *" | "char *")))
-    {
-        node = strip(kids(node).next()?);
+                && (matches!(qual(node).as_str(), "void *" | "unsigned char *" | "char *")
+                    || (matches!(qual(node).as_str(), "void **" | "const void **")
+                        && qual(inner).matches('*').count() >= 2)));
+        if !ok {
+            break;
+        }
+        node = inner;
     }
     if kind(node) == "UnaryOperator" && node["opcode"] == "&" {
         let (id, decl_kind, _) = decl_ref(kids(node).next()?)?;
@@ -813,12 +821,27 @@ impl State {
             }
             self.statuses = next_statuses;
             // Propagate boolean-flag guarded initialization across branches:
-            // if one branch has `flag == false` (so `flag == true` is impossible
-            // there) and the other has `flag == true` (or already guards vars on
-            // `flag == true`), then after the join `flag == true` guarantees
-            // those vars are initialized.
+            // if one branch has `flag == !truth` (unreachable when `flag == truth`)
+            // and the other initializes `v` (either unconditionally or guarded by
+            // `flag == truth`), then after the join `flag == truth` guarantees `v`
+            // is initialized. If both branches are reachable when `flag == truth`,
+            // `v` is guaranteed iff BOTH branches guarantee `v` under `flag == truth`.
             let mut flag_candidates: BTreeSet<String> = self.known_bool.keys().cloned().collect();
             flag_candidates.extend(other.known_bool.keys().cloned());
+            for conj in self.guarded_init.keys().chain(other.guarded_init.keys()) {
+                if let [(key, _)] = conj.as_slice()
+                    && key.fields.is_empty()
+                    && !key.through_pointer
+                {
+                    flag_candidates.insert(key.base_id.clone());
+                }
+            }
+            let all_missing: BTreeSet<String> = self
+                .missing
+                .keys()
+                .chain(other.missing.keys())
+                .cloned()
+                .collect();
             let mut extra_guarded: BTreeMap<GuardConj, BTreeSet<String>> = BTreeMap::new();
             for flag in flag_candidates {
                 let key = GuardKey {
@@ -828,51 +851,29 @@ impl State {
                 };
                 for truth in [true, false] {
                     let conj = vec![(key.clone(), truth)];
-                    let s_val = self.known_bool.get(&flag).copied();
-                    let o_val = other.known_bool.get(&flag).copied();
-                    let s_inited: Option<BTreeSet<String>> = if s_val == Some(!truth) {
-                        None // unreachable when flag == truth
-                    } else if s_val == Some(truth) {
-                        Some(
-                            other
-                                .missing
-                                .keys()
-                                .filter(|v| !self.missing.contains_key(*v))
-                                .cloned()
-                                .collect(),
-                        )
-                    } else {
-                        self.guarded_init.get(&conj).cloned()
+                    let s_unreachable = self.known_bool.get(&flag).copied() == Some(!truth);
+                    let o_unreachable = other.known_bool.get(&flag).copied() == Some(!truth);
+                    let branch_inited = |st: &State| -> BTreeSet<String> {
+                        let guarded = st.guarded_init.get(&conj);
+                        all_missing
+                            .iter()
+                            .filter(|v| {
+                                !st.missing.contains_key(v.as_str())
+                                    || guarded.is_some_and(|g| g.contains(v.as_str()))
+                            })
+                            .cloned()
+                            .collect()
                     };
-                    let o_inited: Option<BTreeSet<String>> = if o_val == Some(!truth) {
-                        None // unreachable when flag == truth
-                    } else if o_val == Some(truth) {
-                        Some(
-                            self.missing
-                                .keys()
-                                .filter(|v| !other.missing.contains_key(*v))
-                                .cloned()
-                                .collect(),
-                        )
-                    } else {
-                        other.guarded_init.get(&conj).cloned()
-                    };
-                    let combined = match (s_inited, o_inited) {
-                        (Some(mut a), Some(b)) => {
-                            // A var is guaranteed on `flag == truth` if in branch A
-                            // it is in `a` (or not missing in A) AND in branch B it
-                            // is in `b` (or not missing in B).
-                            a.retain(|v| b.contains(v) || !other.missing.contains_key(v));
-                            for v in b {
-                                if !self.missing.contains_key(&v) {
-                                    a.insert(v);
-                                }
-                            }
+                    let combined = match (s_unreachable, o_unreachable) {
+                        (true, true) => BTreeSet::new(),
+                        (true, false) => branch_inited(&other),
+                        (false, true) => branch_inited(self),
+                        (false, false) => {
+                            let mut a = branch_inited(self);
+                            let b = branch_inited(&other);
+                            a.retain(|v| b.contains(v));
                             a
                         }
-                        (Some(a), None) => a,
-                        (None, Some(b)) => b,
-                        (None, None) => BTreeSet::new(),
                     };
                     if !combined.is_empty() {
                         extra_guarded.entry(conj).or_default().extend(combined);
@@ -1122,6 +1123,24 @@ fn lvalue_base_id(node: &Value) -> Option<&str> {
     None
 }
 
+/// Base local/parameter whose own storage is addressed by `&expr`.
+/// Unlike `lvalue_base_id`, stops at pointer dereference (`p->f` / `*p`)
+/// because `&p->f` takes the address of `(*p).f` (pointee memory), NOT the
+/// address of the local pointer variable `p` itself.
+fn direct_object_base_id(node: &Value) -> Option<&str> {
+    let node = operand(node);
+    if let Some((id, _, _)) = decl_ref(node) {
+        return Some(id);
+    }
+    match kind(node) {
+        "MemberExpr" if node["isArrow"].as_bool() == Some(false) => {
+            kids(node).next().and_then(direct_object_base_id)
+        }
+        "ArraySubscriptExpr" => kids(node).next().and_then(direct_object_base_id),
+        _ => None,
+    }
+}
+
 struct Review<'a> {
     contracts: &'a ResourceContracts,
     /// Sound intra-TU out-parameter write summaries inferred from static/local
@@ -1136,6 +1155,8 @@ struct Review<'a> {
     unsigned_locals: BTreeSet<String>,
     /// Upper-bound bit width for automatic unsigned integer locals/params (e.g. 64 for `uint64_t`).
     unsigned_bit_widths: BTreeMap<String, u32>,
+    /// Upper-bound bit width for automatic signed integer locals/params (e.g. 32 for `int`).
+    signed_bit_widths: BTreeMap<String, u32>,
     /// Exact constant values for non-address-taken `const`-qualified automatic integer locals.
     const_locals: BTreeMap<String, i128>,
     /// Constant element counts for automatic fixed-size arrays (`T a[N]`).
@@ -1347,6 +1368,8 @@ impl Review<'_> {
                 }
                 if let Some(bits) = unsigned_int_bit_width(&ty, &written_ty) {
                     self.unsigned_bit_widths.insert(id.to_owned(), bits);
+                } else if let Some(bits) = signed_int_bit_width(&ty, &written_ty) {
+                    self.signed_bit_widths.insert(id.to_owned(), bits);
                 }
                 let is_const_int = self.witnesses.contains(id)
                     && (is_const_int_type(&ty) || is_const_int_type(&written_ty));
@@ -1371,10 +1394,12 @@ impl Review<'_> {
                 for child in children {
                     self.walk(child, state);
                     self.save_status(id, status_operand(child), state);
-                    if self.witnesses.contains(id)
-                        && let Some(val) = signed_int_literal(child)
-                    {
-                        state.known_bool.insert(id.to_owned(), val != 0);
+                    if self.witnesses.contains(id) {
+                        if let Some(val) = signed_int_literal(child) {
+                            state.known_bool.insert(id.to_owned(), val != 0);
+                        } else if is_null_expr(child) {
+                            state.known_bool.insert(id.to_owned(), false);
+                        }
                     }
                     if is_const_int && let Some(val) = self.eval_refinement_bound(child) {
                         self.const_locals.insert(id.to_owned(), val);
@@ -1418,10 +1443,12 @@ impl Review<'_> {
                         .refinements
                         .retain(|k, _| !k.starts_with(&member_prefix));
                     self.save_status(id, status_operand(right), state);
-                    if self.witnesses.contains(id)
-                        && let Some(val) = signed_int_literal(right)
-                    {
-                        state.known_bool.insert(id.to_owned(), val != 0);
+                    if self.witnesses.contains(id) {
+                        if let Some(val) = signed_int_literal(right) {
+                            state.known_bool.insert(id.to_owned(), val != 0);
+                        } else if is_null_expr(right) {
+                            state.known_bool.insert(id.to_owned(), false);
+                        }
                     }
                     if let Some(mut r) = rhs_ref {
                         if self.unsigned_locals.contains(id) && r.lo.is_none() {
@@ -1829,6 +1856,41 @@ impl Review<'_> {
                     &self.witnesses,
                     state,
                 );
+                // Inductively verify pre-loop sentinel status invariants
+                // `(s != K) ==> initialized(v)` for witnesses `s` with exact
+                // pre-loop value `K` that are written inside the loop (e.g.
+                // `ret = -1; for (...) { if (...) ret = decode(..., &out); if (ret == -1) continue; use(out); }`).
+                if !state.missing.is_empty() && !contains_goto_or_label(body) {
+                    let mut candidates: BTreeSet<(String, i64, String)> = BTreeSet::new();
+                    for (s_id, r) in &after_init_pre_drop.refinements {
+                        if self.witnesses.contains(s_id)
+                            && let (Some(lo), Some(hi)) = (r.lo, r.hi)
+                            && lo == hi
+                            && let Ok(k) = i64::try_from(lo)
+                            && state
+                                .refinements
+                                .get(s_id)
+                                .is_none_or(|cur| cur.lo != Some(lo) || cur.hi != Some(hi))
+                        {
+                            for v_id in state.missing.keys() {
+                                if v_id != s_id {
+                                    candidates.insert((s_id.clone(), k, v_id.clone()));
+                                }
+                            }
+                        }
+                    }
+                    if !candidates.is_empty() {
+                        let verified = self.verify_for_sentinel_invariants(
+                            condition_variable,
+                            condition,
+                            increment,
+                            body,
+                            state,
+                            candidates,
+                        );
+                        install_sentinel_invariants(state, &verified);
+                    }
+                }
                 // The initializer of a `for` loop always executes before the
                 // first condition test (C11 §6.8.5.3), so variables initialized
                 // there remain initialized after the loop even on zero passes.
@@ -2125,6 +2187,25 @@ impl Review<'_> {
                         state.nul_terminated_max.remove(buf_id);
                     }
                 }
+                // C11 §7.22.4 / POSIX / `_Noreturn` functions never return to caller.
+                if matches!(
+                    callee.as_deref(),
+                    Some(
+                        "exit"
+                            | "_exit"
+                            | "_Exit"
+                            | "quick_exit"
+                            | "thrd_exit"
+                            | "abort"
+                            | "__assert_fail"
+                            | "pthread_exit"
+                    )
+                ) || children
+                    .first()
+                    .is_some_and(|c| qual(c).contains("noreturn"))
+                {
+                    state.returned = true;
+                }
             }
             _ => {
                 for child in children {
@@ -2244,17 +2325,102 @@ impl Review<'_> {
         }
     }
 
+    /// Greatest-fixed-point verification of inductive loop invariants
+    /// `I(s, K, v) := (s != K) ==> initialized(v)` for a `ForStmt` whose entry
+    /// satisfies `s == K` (base case holds vacuously).
+    fn verify_for_sentinel_invariants(
+        &mut self,
+        condition_variable: &Value,
+        condition: &Value,
+        increment: &Value,
+        body: &Value,
+        base_state: &State,
+        mut current: BTreeSet<(String, i64, String)>,
+    ) -> BTreeSet<(String, i64, String)> {
+        let saved_observations = self.observations.clone();
+        let saved_writes = self.writes.clone();
+        let saved_proved = self.proved_safe_writes.clone();
+        let saved_gotos = self.goto_targets.clone();
+        let saved_break = self.break_exit.clone();
+        let saved_continue = self.continue_exit.clone();
+
+        let mut verified = BTreeSet::new();
+        for _ in 0..4 {
+            let mut trial = base_state.clone();
+            install_sentinel_invariants(&mut trial, &current);
+            self.walk(condition_variable, &mut trial);
+            self.walk(condition, &mut trial);
+            let entry = trial.clone();
+            let saved = self.enter_loop();
+            let mut after_increment = entry.clone();
+            self.walk(increment, &mut after_increment);
+            trial.join(after_increment);
+            self.on_edge(condition, true, &mut trial);
+            self.walk(body, &mut trial);
+            let _break_exit = self.leave_loop(LoopKind::For, saved, &mut trial);
+            self.walk(increment, &mut trial);
+
+            let next: BTreeSet<(String, i64, String)> = current
+                .iter()
+                .filter(|(s_id, k, v_id)| {
+                    if trial.returned || !trial.missing.contains_key(v_id) {
+                        return true;
+                    }
+                    let k128 = i128::from(*k);
+                    if trial
+                        .refinements
+                        .get(s_id)
+                        .is_some_and(|r| r.lo == Some(k128) && r.hi == Some(k128))
+                    {
+                        return true;
+                    }
+                    let ne_k = ReturnRelation::new(RelationOp::Ne, *k);
+                    trial.statuses.get(s_id).is_some_and(|st| {
+                        st.written
+                            .iter()
+                            .any(|(wv, wrel)| wv == v_id && ne_k.implies(*wrel))
+                    })
+                })
+                .cloned()
+                .collect();
+
+            if next.is_empty() {
+                break;
+            }
+            if next == current {
+                verified = current;
+                break;
+            }
+            current = next;
+        }
+
+        self.observations = saved_observations;
+        self.writes = saved_writes;
+        self.proved_safe_writes = saved_proved;
+        self.goto_targets = saved_gotos;
+        self.break_exit = saved_break;
+        self.continue_exit = saved_continue;
+        verified
+    }
+
     /// Sound upper bound on iterations of `while (q != 0)` / `while (q > 0)`
-    /// when `q` is a protected unsigned local of known bit width `W <= 64`
-    /// unconditionally divided by constant `R >= 2` (or right-shifted by
-    /// `1 <= S < W`) once per iteration with no other writes and no
-    /// `continue`/`goto`/labels in `body`.
+    /// when `q` is a protected integer local of known bit width `W <= 64`
+    /// unconditionally divided by constant `R >= 2` (both signed and unsigned,
+    /// since C11 §6.5.5 integer division truncates toward zero) or right-shifted
+    /// by `1 <= S < W` (unsigned only) once per iteration with no other writes
+    /// and no `continue`/`goto`/labels in `body`.
     fn radix_division_loop_bound(&self, condition: &Value, body: &Value) -> Option<u32> {
         let q_id = extract_nonzero_var_condition(condition)?;
         if !self.witnesses.contains(q_id) {
             return None;
         }
-        let width_bits = *self.unsigned_bit_widths.get(q_id)?;
+        let (width_bits, is_signed) = if let Some(&bits) = self.unsigned_bit_widths.get(q_id) {
+            (bits, false)
+        } else if let Some(&bits) = self.signed_bit_widths.get(q_id) {
+            (bits, true)
+        } else {
+            return None;
+        };
         if contains_continue_goto_or_label(body) || kind(body) != "CompoundStmt" {
             return None;
         }
@@ -2262,7 +2428,9 @@ impl Review<'_> {
             return None;
         }
         for stmt in crate::typed_c_ast::children(body) {
-            if let Some(iters) = self.extract_unconditional_radix_step(stmt, q_id, width_bits) {
+            if let Some(iters) =
+                self.extract_unconditional_radix_step(stmt, q_id, width_bits, is_signed)
+            {
                 return Some(iters);
             }
         }
@@ -2274,7 +2442,15 @@ impl Review<'_> {
         stmt: &Value,
         q_id: &str,
         width_bits: u32,
+        is_signed: bool,
     ) -> Option<u32> {
+        let div_iters = |r: u128| {
+            if is_signed {
+                max_signed_radix_div_iters(width_bits, r)
+            } else {
+                max_radix_div_iters(width_bits, r)
+            }
+        };
         let s = strip(stmt);
         if kind(s) == "CompoundAssignOperator"
             && let [left, right] = crate::typed_c_ast::children(s)
@@ -2286,10 +2462,10 @@ impl Review<'_> {
                         .eval_refinement_bound(right)
                         .or_else(|| eval_const_int_expr(right))?;
                     if r >= 2 {
-                        return max_radix_div_iters(width_bits, r as u128);
+                        return div_iters(r as u128);
                     }
                 }
-                Some(">>=") => {
+                Some(">>=") if !is_signed => {
                     let shift = self
                         .eval_refinement_bound(right)
                         .or_else(|| eval_const_int_expr(right))?;
@@ -2316,10 +2492,10 @@ impl Review<'_> {
                             .eval_refinement_bound(rr)
                             .or_else(|| eval_const_int_expr(rr))?;
                         if r >= 2 {
-                            return max_radix_div_iters(width_bits, r as u128);
+                            return div_iters(r as u128);
                         }
                     }
-                    Some(">>") => {
+                    Some(">>") if !is_signed => {
                         let shift = self
                             .eval_refinement_bound(rr)
                             .or_else(|| eval_const_int_expr(rr))?;
@@ -2395,6 +2571,23 @@ impl Review<'_> {
                 Some((id.to_owned(), fact.relation))
             })
             .collect::<Vec<_>>();
+        if let Some(retaining) = self
+            .contracts
+            .retaining_contract(&name)
+            .filter(|r| !r.references_withdrawn && r.contract.parameters.len() == arguments.len())
+        {
+            for derived in &retaining.derived_outs {
+                if let Some(rel) = derived.nonnull_on_return
+                    && let Some(arg) = arguments.get(derived.slot)
+                    && let Some(id) = exact_address_actual(arg)
+                {
+                    let entry = (id.to_owned(), rel);
+                    if !written.contains(&entry) {
+                        written.push(entry);
+                    }
+                }
+            }
+        }
         if let Some(relational) = relational {
             for class in &relational.classes {
                 for (i, arg) in arguments.iter().enumerate() {
@@ -2456,6 +2649,28 @@ impl Review<'_> {
                 }
             }
             possible_returns = summary.possible_returns.clone();
+        }
+        // Close `written` under finite `possible_returns`: if only one value
+        // `k` in `possible_returns` fails `rel` (e.g. `possible_returns = {-1, 0}`
+        // and `rel = Eq(0)`), then `ret != k` implies `rel`.
+        if let Some(returns) = &possible_returns {
+            let mut extra_written = Vec::new();
+            for (id, rel) in &written {
+                let mut failing = returns
+                    .iter()
+                    .copied()
+                    .filter(|&v| !rel.holds(i128::from(v)));
+                if let Some(only_fail) = failing.next()
+                    && failing.next().is_none()
+                {
+                    let ne_rel = ReturnRelation::new(RelationOp::Ne, only_fail);
+                    let entry = (id.clone(), ne_rel);
+                    if !written.contains(&entry) && !extra_written.contains(&entry) {
+                        extra_written.push(entry);
+                    }
+                }
+            }
+            written.extend(extra_written);
         }
         // Under an implicit integer conversion (e.g. `int ret = ssize_fn(...)`),
         // `(int)x != -1` still implies `x != -1` in two's complement, while
@@ -4587,14 +4802,15 @@ void f1_radix_too_small_unknown(uint64_t num, const char *hex) {
     }
 }
 
-/* 5d. Control: signed quotient is NOT bounded by unsigned width -> stays Unknown. */
+/* 5d. Control: signed right-shift (`>>=`) is implementation-defined in C11 and
+   arithmetic shift of `-1` does not terminate -> stays Unknown. */
 void f1_radix_signed_unknown(long long num, const char *hex) {
     long long quotient = num;
     int i = 0;
     char tmp[32];
     while (quotient != 0) {
         tmp[i++] = hex[0];
-        quotient /= 16;
+        quotient >>= 4;
     }
 }
 
@@ -4633,6 +4849,392 @@ void f1_radix_conditional_div_unknown(uint64_t num, int cond, const char *hex) {
         assert!(
             obs.contains_key("f1_radix_conditional_div_unknown"),
             "conditional division must stay Unknown"
+        );
+    }
+
+    #[test]
+    fn j1_derived_nonnull_on_return_and_void_pp_cast() {
+        let contract_source = r#"
+module contract;
+
+extern fn wasm_malloc(module_inst: ptr<mut, u8>, size: u64, p_native: ptr<mut, ptr<mut, u8>>) -> u64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(module_inst);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_borrowed(p_native);
+    ensures normal resource_out_derived_nonnull_on_return(p_native, module_inst, nullable, ne, 0);
+    ensures normal resource_return_none();
+};
+"#;
+        let contracts = qcore_contract::contract_loader::load_resource_contract_sources(
+            &BTreeMap::from([("j1_wasm.qv".to_owned(), contract_source.to_owned())]),
+        )
+        .expect("load j1_wasm contract");
+        let source = r#"
+unsigned int wasm_malloc(void *module_inst, __SIZE_TYPE__ size, void **p_native);
+void use_ptr(char *p);
+void use_char(char c);
+
+/* 1a. wasm_copy_value pattern: `(void **) &native` + `if (offset != 0)`. */
+unsigned int j1_wasm_copy_ok(void *inst, __SIZE_TYPE__ len) {
+    unsigned int offset;
+    char *native;
+    offset = wasm_malloc(inst, len + 1, (void **) &native);
+    if (offset != 0) {
+        use_ptr(native);
+    }
+    return offset;
+}
+
+/* 1b. Control: unchecked use after wasm_malloc stays Unknown. */
+unsigned int j1_wasm_unchecked_unknown(void *inst, __SIZE_TYPE__ len) {
+    unsigned int offset;
+    char *native;
+    offset = wasm_malloc(inst, len + 1, (void **) &native);
+    use_ptr(native);
+    return offset;
+}
+
+/* 1c. Control: use on `offset == 0` branch stays Unknown. */
+unsigned int j1_wasm_zero_branch_unknown(void *inst, __SIZE_TYPE__ len) {
+    unsigned int offset;
+    char *native;
+    offset = wasm_malloc(inst, len + 1, (void **) &native);
+    if (offset == 0) {
+        use_ptr(native);
+    }
+    return offset;
+}
+
+/* 1d. Control: `(void **) &small_char` (not a pointer-to-pointer) stays Unknown. */
+unsigned int j1_wasm_non_ptr_cast_unknown(void *inst, __SIZE_TYPE__ len) {
+    unsigned int offset;
+    char small_char;
+    offset = wasm_malloc(inst, len + 1, (void **) &small_char);
+    if (offset != 0) {
+        use_char(small_char);
+    }
+    return offset;
+}
+"#;
+        let obs = observe(source, &contracts);
+        assert!(
+            !obs.contains_key("j1_wasm_copy_ok"),
+            "resource_out_derived_nonnull_on_return with (void **)&native must discharge: {:?}",
+            obs.get("j1_wasm_copy_ok")
+        );
+        assert!(
+            obs.contains_key("j1_wasm_unchecked_unknown"),
+            "unchecked use must stay Unknown"
+        );
+        assert!(
+            obs.contains_key("j1_wasm_zero_branch_unknown"),
+            "use on failure branch must stay Unknown"
+        );
+        assert!(
+            obs.contains_key("j1_wasm_non_ptr_cast_unknown"),
+            "(void **)&char must not peel as pointer-to-pointer"
+        );
+    }
+
+    #[test]
+    fn j1_two_level_pointer_guard_with_field_address_taken() {
+        let source = r#"
+struct ev { int fd; };
+struct ev_ctx { struct ev *events[4]; };
+struct ev_loop { int n_events; struct ev_ctx *data; };
+struct worker {
+    struct ev_loop *event_loop;
+    int mutex;
+    int control_channel[2];
+};
+void lock_mutex(int *m);
+void escape_worker(struct worker **w);
+void dispatch(struct ev *e);
+void side_effect(void);
+
+/* 2a. downstream_worker_thread pattern: `&worker->mutex` and
+   `&worker->control_channel[0]` take addresses of pointee fields, NOT of
+   the local pointer `worker` itself, so `worker->event_loop->n_events > 0`
+   correlates with `for (__i = 0; __i < worker->event_loop->n_events; ...)`. */
+void j1_two_level_ptr_ok(void *data) {
+    struct worker *worker;
+    struct ev *event;
+    worker = (struct worker *) data;
+    lock_mutex(&worker->mutex);
+    lock_mutex(&worker->control_channel[0]);
+    {
+        int __i;
+        struct ev_ctx *__ctx = worker->event_loop->data;
+        if (worker->event_loop->n_events > 0) {
+            event = __ctx->events[0];
+        }
+        for (__i = 0;
+             __i < worker->event_loop->n_events;
+             __i++, event = ((__i < worker->event_loop->n_events) ? __ctx->events[__i] : (void *) 0)) {
+            dispatch(event);
+        }
+    }
+}
+
+/* 2b. Control: `&worker` takes address of local `worker` itself -> stays Unknown. */
+void j1_worker_addr_taken_unknown(void *data) {
+    struct worker *worker;
+    struct ev *event;
+    worker = (struct worker *) data;
+    escape_worker(&worker);
+    {
+        int __i;
+        struct ev_ctx *__ctx = worker->event_loop->data;
+        if (worker->event_loop->n_events > 0) {
+            event = __ctx->events[0];
+        }
+        for (__i = 0; __i < worker->event_loop->n_events; __i++) {
+            dispatch(event);
+        }
+    }
+}
+
+/* 2c. Control: call between `if` and `for` invalidates `through_pointer` guard. */
+void j1_two_level_ptr_call_between_unknown(void *data) {
+    struct worker *worker;
+    struct ev *event;
+    worker = (struct worker *) data;
+    lock_mutex(&worker->mutex);
+    {
+        int __i;
+        struct ev_ctx *__ctx = worker->event_loop->data;
+        if (worker->event_loop->n_events > 0) {
+            event = __ctx->events[0];
+        }
+        side_effect();
+        for (__i = 0; __i < worker->event_loop->n_events; __i++) {
+            dispatch(event);
+        }
+    }
+}
+"#;
+        let obs = observe(source, &ResourceContracts::default());
+        assert!(
+            !obs.contains_key("j1_two_level_ptr_ok"),
+            "2-level pointer guard with &worker->field must discharge: {:?}",
+            obs.get("j1_two_level_ptr_ok")
+        );
+        assert!(
+            obs.contains_key("j1_worker_addr_taken_unknown"),
+            "address-taken local pointer &worker must stay Unknown"
+        );
+        assert!(
+            obs.contains_key("j1_two_level_ptr_call_between_unknown"),
+            "call between if and for must invalidate through_pointer guard"
+        );
+    }
+
+    #[test]
+    fn j1_correlated_sentinel_exit_if_else_if_chains() {
+        let source = r#"
+void my_exit(int code) __attribute__((noreturn));
+void use_help(void *buf, __SIZE_TYPE__ sz);
+void use_size(__SIZE_TYPE__ sz);
+
+static void fill_help(void **buf, __SIZE_TYPE__ *sz) {
+    *buf = (void *) 0;
+    *sz = 42;
+}
+
+static int decode_maybe(int ok, __SIZE_TYPE__ *out_sz) {
+    if (!ok) {
+        return -1;
+    }
+    *out_sz = 10;
+    return 0;
+}
+
+static int decode_always(__SIZE_TYPE__ *out_sz) {
+    *out_sz = 20;
+    return 0;
+}
+
+/* 4a. Pattern A (flb_help_plugin): `opt = NULL`, every branch that sets `opt`
+   initializes `help_buf` & `help_size`, omitted `else` keeps `opt == NULL`,
+   and `if (!opt) my_exit(1)` eliminates the omitted `else`. */
+void j1_pattern_a_help_plugin_ok(int type, void *a, void *b, void *c) {
+    void *opt = (void *) 0;
+    void *help_buf;
+    __SIZE_TYPE__ help_size;
+    if (type == 1) {
+        opt = a;
+        fill_help(&help_buf, &help_size);
+    } else if (type == 2) {
+        opt = b;
+        fill_help(&help_buf, &help_size);
+    } else if (type == 3) {
+        opt = c;
+        fill_help(&help_buf, &help_size);
+    }
+    if (!opt) {
+        my_exit(1);
+    }
+    use_help(help_buf, help_size);
+}
+
+/* 4b. Pattern A negative control: one branch sets `opt` WITHOUT initializing
+   `help_buf`/`help_size` -> stays Unknown. */
+void j1_pattern_a_missing_init_unknown(int type, void *a, void *b) {
+    void *opt = (void *) 0;
+    void *help_buf;
+    __SIZE_TYPE__ help_size;
+    if (type == 1) {
+        opt = a;
+        fill_help(&help_buf, &help_size);
+    } else if (type == 2) {
+        opt = b;
+    }
+    if (!opt) {
+        my_exit(1);
+    }
+    use_help(help_buf, help_size);
+}
+
+/* 4c. Pattern B (flb_parser_decoder_do): `ret = -1` before loop, `if/else if`
+   calls decoders that initialize `dec_size` on `ret != -1`, `if (ret == -1)`
+   continues/breaks, and `dec_size` is initialized on all non-sentinel `continue`
+   paths. */
+void j1_pattern_b_decoder_loop_ok(int n, int backend, int ok, int try_next, int do_next) {
+    int ret = -1;
+    __SIZE_TYPE__ dec_size;
+    int i;
+    for (i = 0; i < n; i++) {
+        if (backend == 1) {
+            ret = decode_maybe(ok, &dec_size);
+        } else if (backend == 2) {
+            ret = decode_always(&dec_size);
+        }
+        if (ret == -1) {
+            if (try_next) {
+                continue;
+            }
+            break;
+        }
+        use_size(dec_size);
+        dec_size = 0;
+        if (do_next) {
+            continue;
+        }
+        break;
+    }
+}
+
+/* 4d. Pattern B negative control: one branch sets `ret = 0` without
+   initializing `dec_size` -> stays Unknown. */
+void j1_pattern_b_missing_init_unknown(int n, int backend, int ok) {
+    int ret = -1;
+    __SIZE_TYPE__ dec_size;
+    int i;
+    for (i = 0; i < n; i++) {
+        if (backend == 1) {
+            ret = decode_maybe(ok, &dec_size);
+        } else if (backend == 2) {
+            ret = 0;
+        }
+        if (ret == -1) {
+            continue;
+        }
+        use_size(dec_size);
+    }
+}
+"#;
+        let obs = observe(source, &ResourceContracts::default());
+        assert!(
+            !obs.contains_key("j1_pattern_a_help_plugin_ok"),
+            "Pattern A sentinel-exit if/else-if chain must discharge: {:?}",
+            obs.get("j1_pattern_a_help_plugin_ok")
+        );
+        assert!(
+            obs.contains_key("j1_pattern_a_missing_init_unknown"),
+            "Pattern A with branch setting opt without init must stay Unknown"
+        );
+        assert!(
+            !obs.contains_key("j1_pattern_b_decoder_loop_ok"),
+            "Pattern B sentinel-exit decoder loop must discharge: {:?}",
+            obs.get("j1_pattern_b_decoder_loop_ok")
+        );
+        assert!(
+            obs.contains_key("j1_pattern_b_missing_init_unknown"),
+            "Pattern B with branch setting ret=0 without init must stay Unknown"
+        );
+    }
+
+    #[test]
+    fn j1_signed_radix_division_loop_bound_and_controls() {
+        let source = r#"
+/* 5a. chunk_header (lib/monkey/mk_server/mk_lib.c:645): signed `int quotient`,
+   `i = 1`, `char tmp[32]`, `quotient = quotient / 16` -> at most 8 iterations,
+   so `i` is in [1, 8] < 32. */
+void j1_chunk_header_signed_int_ok(int num, const char *hex) {
+    int i = 1;
+    int quotient = num;
+    char tmp[32];
+    while (quotient != 0) {
+        int remainder = quotient % 16;
+        tmp[i++] = hex[remainder & 15];
+        quotient = quotient / 16;
+    }
+}
+
+/* 5b. Signed 64-bit `/=` 16 -> at most 16 iterations -> fits in `char tmp[16]`. */
+void j1_signed_i64_div_assign_ok(long long num, const char *hex) {
+    int i = 0;
+    long long quotient = num;
+    char tmp[16];
+    while (quotient != 0) {
+        tmp[i++] = hex[0];
+        quotient /= 16;
+    }
+}
+
+/* 5c. Control: signed `int` `/ 16` starting at `i = 1` reaches `i = 8`, which
+   is out of bounds for `char tmp[8]` -> stays Unknown. */
+void j1_signed_int_too_small_unknown(int num, const char *hex) {
+    int i = 1;
+    int quotient = num;
+    char tmp[8];
+    while (quotient != 0) {
+        tmp[i++] = hex[0];
+        quotient = quotient / 16;
+    }
+}
+
+/* 5d. Control: signed `>>` is implementation-defined / non-terminating -> Unknown. */
+void j1_signed_shift_unknown(int num, const char *hex) {
+    int i = 0;
+    int quotient = num;
+    char tmp[32];
+    while (quotient != 0) {
+        tmp[i++] = hex[0];
+        quotient = quotient >> 4;
+    }
+}
+"#;
+        let obs = observe(source, &ResourceContracts::default());
+        assert!(
+            !obs.contains_key("j1_chunk_header_signed_int_ok"),
+            "signed int quotient = quotient / 16 into char[32] must discharge: {:?}",
+            obs.get("j1_chunk_header_signed_int_ok")
+        );
+        assert!(
+            !obs.contains_key("j1_signed_i64_div_assign_ok"),
+            "signed long long quotient /= 16 into char[16] must discharge: {:?}",
+            obs.get("j1_signed_i64_div_assign_ok")
+        );
+        assert!(
+            obs.contains_key("j1_signed_int_too_small_unknown"),
+            "i=1 + 8 iterations into char[8] must stay Unknown"
+        );
+        assert!(
+            obs.contains_key("j1_signed_shift_unknown"),
+            "signed right shift must stay Unknown"
         );
     }
 }
@@ -5090,6 +5692,20 @@ fn call_relation_writes_on_edge(
             }
         }
     }
+    if let Some(retaining) = contracts
+        .retaining_contract(&callee)
+        .filter(|r| !r.references_withdrawn && r.contract.parameters.len() == arguments.len())
+    {
+        for derived in &retaining.derived_outs {
+            if let Some(rel) = derived.nonnull_on_return
+                && edge.implies(rel)
+                && let Some(arg) = arguments.get(derived.slot)
+                && let Some(pidx) = direct_param_arg(arg, ptr_params)
+            {
+                out.push(pidx);
+            }
+        }
+    }
     if let Some(relational) = contracts.relational_contract(&callee)
         && relational.withdrawn.is_none()
         && let Some(contract) = relational.select(edge)
@@ -5145,6 +5761,23 @@ fn record_intra_tu_call_var_guard(
                 state
                     .var_guarded
                     .entry((id.to_owned(), fact.relation))
+                    .or_default()
+                    .insert(pidx);
+            }
+        }
+    }
+    if let Some(retaining) = contracts
+        .retaining_contract(&callee)
+        .filter(|r| !r.references_withdrawn && r.contract.parameters.len() == arguments.len())
+    {
+        for derived in &retaining.derived_outs {
+            if let Some(rel) = derived.nonnull_on_return
+                && let Some(arg) = arguments.get(derived.slot)
+                && let Some(pidx) = direct_param_arg(arg, ptr_params)
+            {
+                state
+                    .var_guarded
+                    .entry((id.to_owned(), rel))
                     .or_default()
                     .insert(pidx);
             }
@@ -5575,6 +6208,63 @@ fn unsigned_int_bit_width(canonical_ty: &str, written_ty: &str) -> Option<u32> {
         }
     };
     check(written_ty).or_else(|| check(canonical_ty))
+}
+
+fn install_sentinel_invariants(state: &mut State, invariants: &BTreeSet<(String, i64, String)>) {
+    for (s_id, k, v_id) in invariants {
+        let rel = ReturnRelation::new(RelationOp::Ne, *k);
+        let status = state
+            .statuses
+            .entry(s_id.clone())
+            .or_insert_with(|| CallStatus {
+                callee: String::new(),
+                relational: false,
+                outputs: Vec::new(),
+                written: Vec::new(),
+                possible_returns: None,
+            });
+        let entry = (v_id.clone(), rel);
+        if !status.written.contains(&entry) {
+            status.written.push(entry);
+        }
+    }
+}
+
+fn signed_int_bit_width(canonical_ty: &str, written_ty: &str) -> Option<u32> {
+    let check = |ty: &str| -> Option<u32> {
+        match normalize_c_type(ty) {
+            "int8_t" | "signed char" => Some(8),
+            "int16_t" | "short" | "short int" | "signed short" | "signed short int" => Some(16),
+            "int32_t" | "int" | "signed" | "signed int" => Some(32),
+            "int64_t"
+            | "long long"
+            | "long long int"
+            | "signed long long"
+            | "signed long long int"
+            | "long"
+            | "long int"
+            | "signed long"
+            | "signed long int"
+            | "ssize_t"
+            | "ptrdiff_t"
+            | "intptr_t" => Some(64),
+            _ => None,
+        }
+    };
+    check(written_ty).or_else(|| check(canonical_ty))
+}
+
+fn max_signed_radix_div_iters(width_bits: u32, radix: u128) -> Option<u32> {
+    if width_bits == 0 || width_bits > 64 || radix < 2 {
+        return None;
+    }
+    let mut max_abs = 1u128 << (width_bits - 1);
+    let mut iters = 0u32;
+    while max_abs > 0 {
+        max_abs /= radix;
+        iters += 1;
+    }
+    Some(iters)
 }
 
 fn max_radix_div_iters(width_bits: u32, radix: u128) -> Option<u32> {

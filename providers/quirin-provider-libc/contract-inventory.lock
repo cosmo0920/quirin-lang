@@ -1308,8 +1308,8 @@
       "sha256": "b9e737e80680311a952580686140571ee859b40816fbf8d88028fc0d04cdc240"
     },
     "libc/stdlib.qv": {
-      "clause_count": 137,
-      "declaration_count": 25,
+      "clause_count": 143,
+      "declaration_count": 26,
       "declarations": [
         {
           "clauses": 4,
@@ -1561,13 +1561,33 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "strncat",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "exact",
+                "nullable": false,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "6850aeb3f2a8eec92b9a2c28df7baff96d5dcbe19ae2ba385629fb9c06c20274"
+      "sha256": "f69b56b9f58b073e41843717ffecc1412f19602589a8ad9f9e2acdc2df90a400"
     },
     "libc/stream_path_helpers.qv": {
       "clause_count": 30,

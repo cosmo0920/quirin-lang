@@ -68,3 +68,46 @@ contract {
     ensures normal resource_borrowed(connection);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card K5):
+// - `flb_connection_setup` (`src/flb_connection.c:7-45`,
+//   `include/fluent-bit/flb_connection.h:198-203`): asserts `connection != NULL`,
+//   zeroes `*connection`, stores `connection->fd = socket` (`:18`),
+//   `connection->stream = stream` (`:20`, `&connection->stream->net` at `:35`),
+//   `connection->evl = event_loop` (`:22`), and `connection->coroutine = coroutine`
+//   (`:23`), unsets timeouts (`:41-42`), and returns `0`. Does not allocate or
+//   free `connection` or close `socket`; retains descriptor `socket` and
+//   pointers `stream`, `event_loop`, `coroutine` in `connection`.
+// - `flb_connection_reset_connection_timeout` (`src/flb_connection.c:226-251`,
+//   `include/fluent-bit/flb_connection.h:220`): asserts `connection != NULL`,
+//   updates `ts_connect_start` and `ts_connect_timeout` from `time(NULL)` and
+//   `connection->net`; borrows `connection`.
+
+extern fn flb_connection_setup(connection: ptr<mut, u8>,
+                               socket: i32,
+                               type: i32,
+                               stream: ptr<mut, u8>,
+                               event_loop: ptr<mut, u8>,
+                               coroutine: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(connection);
+    ensures normal resource_borrowed(socket);
+    ensures normal resource_kind(socket, descriptor);
+    ensures normal resource_retained_by(socket, connection);
+    ensures normal resource_borrowed(type);
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_retained_by(stream, connection);
+    ensures normal resource_borrowed(event_loop);
+    ensures normal resource_retained_by(event_loop, connection);
+    ensures normal resource_borrowed(coroutine);
+    ensures normal resource_retained_by(coroutine, connection);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_connection_reset_connection_timeout(connection: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(connection);
+    ensures normal resource_return_none();
+};

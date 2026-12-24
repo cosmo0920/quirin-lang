@@ -56,3 +56,33 @@ contract {
     ensures normal resource_borrowed(refresh_interval);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card K5):
+// - `env_preset` (`src/flb_env.c:50-75`, static): checks `getenv("HOSTNAME")`
+//   and, if unset and `gethostname(tmp, sizeof(tmp) - 1) == 0`, registers
+//   `"HOSTNAME"` via `flb_env_set(env, "HOSTNAME", tmp)`; returns `0`. Borrows
+//   `env`; no other parameters.
+// - `env_var_translate` (`src/flb_env.c:342-537`, static): returns `NULL` on
+//   `!value` (`:364-366`), `depth > ENV_MAX_DEFAULT_DEPTH` (`:368-372`), or
+//   allocation/append failure (destroying temporary `buf` and `def_exp`);
+//   otherwise expands `${...}` placeholders using `flb_env_get(env, ...)` and
+//   returns a fresh caller-owned `flb_sds_t` (or `NULL` if final `flb_sds_copy`
+//   fails). Borrows `env`, `value`, and `depth`.
+
+extern fn env_preset(env: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(env);
+    ensures normal resource_return_none();
+};
+
+extern fn env_var_translate(env: ptr<mut, u8>,
+                            value: ptr<const, u8>,
+                            depth: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(env);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(depth);
+    ensures normal resource_return_owned(nullable);
+};

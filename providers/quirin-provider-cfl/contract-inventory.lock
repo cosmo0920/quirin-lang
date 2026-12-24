@@ -92,8 +92,8 @@
       "sha256": "eb05f3e8549af6404216304219497964f795b882bbd17f298b2329dec428d4b1"
     },
     "cfl/cfl_kvlist.qv": {
-      "clause_count": 26,
-      "declaration_count": 6,
+      "clause_count": 30,
+      "declaration_count": 7,
       "declarations": [
         {
           "clauses": 4,
@@ -165,13 +165,25 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "cfl_kvlist_print",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "54bf2b333decda160f312fbfbc780f188591d5bcdac5c53fb37e2176c9e293f5"
+      "sha256": "5bfadbdd42b091c0b12ef521539fec6bed1b62c247b1ce68cdf55e70e393e942"
     },
     "cfl/cfl_list.qv": {
       "clause_count": 4,

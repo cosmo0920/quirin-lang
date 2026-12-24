@@ -37,3 +37,19 @@ contract {
     ensures normal resource_borrowed(max_split);
     ensures normal resource_return_none();
 };
+
+// `flb_slist_split_tokens` (`include/fluent-bit/flb_slist.h:40`,
+// `src/flb_slist.c:182-217`): extracts space/quote-delimited tokens from `str`
+// via `token_retrieve` into newly allocated `flb_sds_t` entries appended to
+// `list` (destroying `tmp` on `flb_slist_add_sds` error at `:192`), returning
+// `0` or `-1`. Borrows all arguments.
+extern fn flb_slist_split_tokens(list: ptr<mut, u8>,
+                                 str: ptr<const, u8>,
+                                 max_split: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(list);
+    ensures normal resource_borrowed(str);
+    ensures normal resource_borrowed(max_split);
+    ensures normal resource_return_none();
+};

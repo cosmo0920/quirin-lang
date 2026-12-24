@@ -46,6 +46,14 @@ contract {
 //   forwards it to `flb_output_new` (`:374`, `:203`) for the lifetime of the
 //   spawned trace pipeline, and starts an embedded engine via `flb_start`
 //   (`:231`) invoking output plugin `cb_init`.
+// - Fail-closed omission (Card K5): `trace_pipeline_stop`
+//   (`src/flb_chunk_trace.c:101-117`, static) destroys `pipeline->output_name`,
+//   calls `flb_stop(pipeline->flb)` (`:106`), signals and joins
+//   `pipeline->thread` (`:109-115`), and calls `flb_destroy(pipeline->flb)`
+//   (`:116`). Both `flb_stop` and `flb_destroy` are held under
+//   `resource_review_pending` in `lib_engine_thread.qv`, and `flb_destroy`
+//   runs `flb_engine_shutdown` and `flb_config_exit`, invoking registered
+//   plugin `cb_exit`/`cb_destroy` callbacks with unproven effects.
 
 extern fn trace_chunk_context_destroy(ctxt: ptr<mut, u8>) -> unit
 contract {

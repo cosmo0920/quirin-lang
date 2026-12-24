@@ -1789,6 +1789,35 @@
       ]
     },
     {
+      "function": "cfl_kvlist_print",
+      "module": "cfl/cfl_kvlist.qv",
+      "contract_sha256": "d4864a396d31de7fb652e04062395ca09fecb2ea2aa8a8fccfe1f591e73a11f3",
+      "pinned_at": "2026-12-24T18:48:49Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cfl/include/cfl/cfl_kvlist.h",
+              "kind": "declaration",
+              "declaration_sha256": "5f637309bbf41aecdc9e90228ae5a24d8af9df062fdc04c64a6f1fe96aa7e2f4"
+            },
+            {
+              "path": "lib/cfl/src/cfl_kvlist.c",
+              "kind": "definition",
+              "declaration_sha256": "5f637309bbf41aecdc9e90228ae5a24d8af9df062fdc04c64a6f1fe96aa7e2f4",
+              "body_sha256": "d49a032df072fd1a117dd4edb0566d5e89a9055d3417c51771edf459bcbcef3a"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "cfl_kvlist_remove",
       "module": "cfl/cfl_kvlist.qv",
       "contract_sha256": "228596274385c2674883667ab9aaf52349af42b5b31099f3fa9c910f38110322",

@@ -1,0 +1,29 @@
+// Contracts for src/config_format/flb_cf_fluentbit.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card K1)
+// (`src/config_format/flb_cf_fluentbit.c:837-879`,
+//  `include/fluent-bit/config_format/flb_cf_fluentbit.h:23-24`):
+// - `flb_cf_fluentbit_create`: when `cf == NULL` (`resource_literal_argument(cf, 0)`),
+//   allocates a fresh `struct flb_cf` via `flb_cf_create()` (`:846-854`), initializes
+//   a stack `local_ctx` copying `file_path` via `flb_sds_create` (`local_init`, `:310-364`),
+//   parses config via `read_config` (`:448-835`, copying all strings and releasing all
+//   temporaries), cleans up `local_ctx` (`local_exit`, `:366-386`), destroys the fresh
+//   `cf` on any failure path (`:858-860`, `:869-871`) and returns `NULL`, or returns
+//   the fresh owned `struct flb_cf *` on success. When `cf != NULL`, ownership of the
+//   return value aliases caller's `cf`, so calls with non-literal `cf` stay fail-closed.
+//   `file_path`, `buf`, and `size` are borrowed.
+extern fn flb_cf_fluentbit_create(cf: ptr<mut, u8>,
+                                  file_path: ptr<mut, u8>,
+                                  buf: ptr<mut, u8>,
+                                  size: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_literal_argument(cf, 0);
+    ensures normal resource_borrowed(cf);
+    ensures normal resource_borrowed(file_path);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_owned(nullable);
+};

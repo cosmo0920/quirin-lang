@@ -15,3 +15,22 @@ contract {
     ensures normal resource_borrowed(config);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card K5):
+// - `flb_config_task_map_resize` (`src/flb_config.c:1732-1774`,
+//   `include/fluent-bit/flb_config.h:416`): returns `0` immediately when
+//   `new_size == config->task_map_size` (`:1736-1738`); frees and clears
+//   `config->task_map` and returns `0` when `new_size == 0` (`:1740-1749`);
+//   otherwise allocates (`flb_calloc`) or reallocates (`flb_realloc`)
+//   `config->task_map`, zero-initializes newly added slots (`:1764-1768`),
+//   updates `config->task_map` and `config->task_map_size`, and returns `0`
+//   (or `-1` on allocation failure leaving `config->task_map` intact). Borrows
+//   `config` and `new_size`; invokes no callbacks.
+extern fn flb_config_task_map_resize(config: ptr<mut, u8>,
+                                     new_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(new_size);
+    ensures normal resource_return_none();
+};

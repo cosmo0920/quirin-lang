@@ -1,0 +1,15 @@
+// Contracts for src/flb_fips.c.
+
+module contract;
+
+// `fips_provider_is_active` (`src/flb_fips.c:51-67`, static, guarded by
+// `FLB_HAVE_OPENSSL` and `OPENSSL_VERSION_NUMBER >= 0x30000000L`): queries
+// `EVP_default_properties_is_fips_enabled(NULL)` (`:55`), fetches a temporary
+// `EVP_MD` for `"SHA256"` (`:59`) and frees it with `EVP_MD_free` (`:64`),
+// returning `FLB_TRUE` or `FLB_FALSE`. Takes no arguments and returns scalar
+// status `i32`.
+extern fn fips_provider_is_active() -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};

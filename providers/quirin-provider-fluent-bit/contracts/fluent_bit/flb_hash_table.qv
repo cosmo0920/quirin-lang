@@ -53,6 +53,32 @@ contract {
     ensures normal resource_return_none();
 };
 
+// `flb_hash_table_entry_free` (`src/flb_hash_table.c:85-97`, static inline):
+// unlinks `entry` from `entry->_head` and `entry->_head_parent`, decrements
+// `entry->table->count` and `ht->total_count`, frees `entry->key`, frees
+// `entry->val` when `entry->val && entry->val_size > 0`, and unconditionally
+// frees `entry` via `flb_free(entry)` (`:96`). Borrows `ht` and releases
+// non-null `entry`.
+extern fn flb_hash_table_entry_free(ht: ptr<mut, u8>,
+                                    entry: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ht);
+    ensures normal resource_released(entry, nonnull);
+    ensures normal resource_return_none();
+};
+
+// `flb_hash_table_evict_older` (`src/flb_hash_table.c:264-270`, static):
+// selects the oldest entry in `ht->entries` via `mk_list_entry_first` (`:268`)
+// and frees it via `flb_hash_table_entry_free(ht, entry)` (`:269`). Leaves
+// `ht` alive and caller-owned; borrows `ht`.
+extern fn flb_hash_table_evict_older(ht: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ht);
+    ensures normal resource_return_none();
+};
+
 // Core Fluent Bit engine, input-chunk, router, config-map, hash-table, and
 // scheduler helpers — resource-projection vocabulary version 1 (`resource_view`).
 //

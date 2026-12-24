@@ -103,3 +103,20 @@ contract {
     ensures normal resource_borrowed(size);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card K5):
+// - `flb_log_destroy` (`src/flb_log.c:1342-1367`,
+//   `include/fluent-bit/flb_log.h:182`): unconditionally dereferences `log`
+//   (signals termination, joins `log->tid`, destroys `log->evl`, `log->ch_mng`,
+//   sink fd, queues, mutexes, `log->worker->log_cache`, `log->worker`, and
+//   `log->metrics`) and frees `log` (`flb_free(log)` at `:1364`), returning `0`.
+//   Passes `config` only to `flb_log_pipeline_disable(config)` (`:877-895`),
+//   which borrows `config` without freeing it. Invokes no callbacks.
+extern fn flb_log_destroy(log: ptr<mut, u8>,
+                          config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(log, nonnull);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

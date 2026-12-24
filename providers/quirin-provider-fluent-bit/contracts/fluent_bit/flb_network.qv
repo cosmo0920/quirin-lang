@@ -291,3 +291,20 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card K5):
+// - `flb_net_socket_peer_address` (`src/flb_network.c:2384-2388`,
+//   `include/fluent-bit/flb_network.h:185-186`): delegates to static
+//   `net_socket_get_peer_address` (`src/flb_network.c:2113-2128`), which calls
+//   `getpeername(fd, (struct sockaddr *) address, &buffer_size)` and returns
+//   `0` or `-1`. Borrows `fd` and `output_buffer`; no custody transfer and no
+//   whole-object out-param write guarantee (`getpeername` writes only the
+//   protocol-specific address length).
+extern fn flb_net_socket_peer_address(fd: i32,
+                                      output_buffer: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_borrowed(output_buffer);
+    ensures normal resource_return_none();
+};

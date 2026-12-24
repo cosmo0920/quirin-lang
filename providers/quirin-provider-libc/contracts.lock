@@ -1708,6 +1708,12 @@
       "pinned_at": "2026-11-29T21:57:50Z"
     },
     {
+      "function": "strncat",
+      "module": "libc/stdlib.qv",
+      "contract_sha256": "05362a274e5c474b0b7f5cec73fd9be6e426a2b6870dbe67ff0c76a573516764",
+      "pinned_at": "2026-12-24T18:48:49Z"
+    },
+    {
       "function": "strncmp",
       "module": "libc/string.qv",
       "contract_sha256": "502ba704d738d3b0debce91b5a754edcf37b4e0348fbbfe8df8cb09040196ebc",

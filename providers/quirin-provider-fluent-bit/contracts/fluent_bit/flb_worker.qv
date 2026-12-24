@@ -1,0 +1,15 @@
+// Contracts for src/flb_worker.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card K5):
+// - `flb_worker_init` (`src/flb_worker.c:111-116`,
+//   `include/fluent-bit/flb_worker.h:51`): runs `FLB_TLS_INIT(flb_worker_ctx)`
+//   (`include/fluent-bit/flb_thread_storage.h:35` or `:49-54`, idempotent TLS
+//   key initialization) and returns `0`; `config` is unused and borrowed.
+extern fn flb_worker_init(config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

@@ -47,3 +47,15 @@ contract {
     ensures normal resource_borrowed(context);
     ensures normal resource_return_none();
 };
+
+// `flb_decompression_context_get_read_buffer_offset`
+// (`src/flb_compression.c:37-50`, static): returns `0` if `context == NULL`
+// (`:42-44`), else `(uintptr_t) context->read_buffer - (uintptr_t)
+// context->input_buffer` (`:46-49`). Pure read; borrows `context` and returns
+// scalar `usize`.
+extern fn flb_decompression_context_get_read_buffer_offset(context: ptr<mut, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_return_none();
+};

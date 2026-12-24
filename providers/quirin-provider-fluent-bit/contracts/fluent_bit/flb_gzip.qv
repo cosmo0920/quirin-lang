@@ -124,3 +124,27 @@ contract {
     ensures normal resource_on_return(ne, -1, resource_written(out_len));
     ensures normal resource_return_none();
 };
+
+// `flb_gzip_decompression_context_create` (`src/flb_gzip.c:1043-1054`,
+// prototype `include/fluent-bit/flb_gzip.h:43`): allocates a fresh zeroed
+// `struct flb_gzip_decompression_context` via `flb_calloc` (`:1047`) and
+// returns it (or `NULL` on OOM, `:1049-1053`), later released by
+// `flb_gzip_decompression_context_destroy` (`:1056-1072`).
+extern fn flb_gzip_decompression_context_create() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_owned(nullable);
+};
+
+// `flb_gzip_decompressor_process_header` (`src/flb_gzip.c:691-753`, static):
+// validates and copies the 10-byte gzip header from `context->read_buffer`
+// into `inner_context->gzip_header` (`:708-710`), advances
+// `context->read_buffer` / decrements `context->input_buffer_length`
+// (`:712-713`), computes `mz_crc32` (`:735`), and updates `context->state`.
+// Allocates and frees nothing; borrows `context` and returns status `i32`.
+extern fn flb_gzip_decompressor_process_header(context: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_return_none();
+};
