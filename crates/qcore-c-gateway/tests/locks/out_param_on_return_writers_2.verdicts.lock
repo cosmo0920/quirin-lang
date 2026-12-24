@@ -127,7 +127,7 @@
       "source_sha256": "928bcb5eafe05a7f4ce39481c7b6c213e454cd44aa607bf820c3d432b695b624",
       "verdict": "Unknown"
     },
-    "control_prom_label_iter_after_for": {
+    "control_prom_label_iter_for_exit_uninitialized": {
       "contracts": "writers_2",
       "contracts_sha256": "ac3ba15b927aa50929d6a6d49d7d06d4adca789bce04b1417398f92ac6a5d1a8",
       "diagnostics": [
@@ -135,7 +135,7 @@
       ],
       "entry": "subject",
       "rule_citation": null,
-      "source_sha256": "faab8334a141e7e4f9a86f75cc72059ff86b587903807c7192fd50b4acc02f60",
+      "source_sha256": "44bbc5ec9f2d028b5593deda560486a4af4db58eec3b59cdbbe73b70788dc5bf",
       "verdict": "Unknown"
     },
     "control_prom_label_iter_weaker_relation": {
@@ -163,8 +163,7 @@
   },
   "retired_cases": {
     "control_prom_label_iter_for_condition_not_read": {
-      "reason": "The for-condition edge is read since edd4ac7ab; the shape is now admitted as prom_label_iter_for_condition (user decision 2026-12-24)",
-      "rule_citation": "123"
+      "reason": "for-loop condition written-on-return edge is now proved by source_observations; promoted to admitted_prom_label_iter_for_condition and replaced by fail-closed control_prom_label_iter_for_exit_uninitialized"
     }
   },
   "schema_version": 1,

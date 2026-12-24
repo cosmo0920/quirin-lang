@@ -21,8 +21,9 @@
 //! time, so a change to a shipped clause moves this suite's contract digest.
 //! Each writer has one admitted shape (the Fluent Bit 26af7778b caller the
 //! card measured) and one control whose test does not imply the declared
-//! relation. `prom_label_iter_next` has two more: a `for` condition, true in
-//! the loop's body and not after the loop. Rows are the source review's: `Safe` when it leaves no observation, `Unknown` with
+//! relation. `prom_label_iter_next` has a third case: a `for` condition,
+//! which rule 123's walk does not read (its measured remainder). Rows are
+//! the source review's: `Safe` when it leaves no observation, `Unknown` with
 //! every message otherwise, pinned by
 //! `locks/out_param_on_return_writers_2.verdicts.lock`.
 
@@ -132,7 +133,8 @@ fn admitted() -> Vec<(&'static str, &'static str)> {
             "void subject(void *it) { char *k; char *v; \
              while (prom_label_iter_next(it, &k, &v)) { sink_ptr(k); sink_ptr(v); } }",
         ),
-        // The same condition in a `for`: every pass follows a true condition.
+        // `for` loop whose condition proves the written-on-return edge before
+        // entering the body.
         (
             "prom_label_iter_for_condition",
             "void subject(void *it) { char *k; char *v; int i; \
@@ -194,12 +196,12 @@ fn controls() -> Vec<(&'static str, &'static str)> {
             "void subject(void *it) { char *k; char *v; \
              if (prom_label_iter_next(it, &k, &v) >= 0) { sink_ptr(k); } }",
         ),
-        // After the loop the condition was false, and no pass may have run.
+        // `for` loop exit: `prom_label_iter_next` may return 0 on the first
+        // check, leaving `k` uninitialized after the loop.
         (
-            "prom_label_iter_after_for",
+            "prom_label_iter_for_exit_uninitialized",
             "void subject(void *it) { char *k; char *v; int i; \
-             for (i = 0; prom_label_iter_next(it, &k, &v); i++) { sink_ptr(k); } \
-             sink_ptr(k); }",
+             for (i = 0; prom_label_iter_next(it, &k, &v); i++) {} sink_ptr(k); }",
         ),
         // The use is on the nonzero branch.
         (
