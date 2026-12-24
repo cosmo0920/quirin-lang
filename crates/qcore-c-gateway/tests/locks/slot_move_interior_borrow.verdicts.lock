@@ -96,7 +96,7 @@
     },
     "external_metadata_caller_read_base": {
       "contracts": "external_metadata_base",
-      "contracts_sha256": "b3c80566db5a481711e30a36b9f1b0ea2a80d0284eb38373c2b2cbbd51e89d6d",
+      "contracts_sha256": "24b5cd5bfb98a75d7ddbb7d02eb8acbf1e513ddea73aac4414e38c300ea5a430",
       "diagnostics": [
         "call to uncontracted function `get_or_create_external_metadata_kvlist`"
       ],
@@ -107,7 +107,7 @@
     },
     "external_metadata_caller_read_tip": {
       "contracts": "external_metadata_tip",
-      "contracts_sha256": "bd092d115f00da79037dde490cae6899f61cc4f67a7df06a3997403b8bafb645",
+      "contracts_sha256": "499aef1d24f4d3a136fead9ebff9c79b81955373f46767c35b0c24daed9457b1",
       "diagnostics": [],
       "entry": "caller",
       "rule_citation": null,
@@ -116,7 +116,7 @@
     },
     "external_metadata_chain_base": {
       "contracts": "external_metadata_base",
-      "contracts_sha256": "b3c80566db5a481711e30a36b9f1b0ea2a80d0284eb38373c2b2cbbd51e89d6d",
+      "contracts_sha256": "24b5cd5bfb98a75d7ddbb7d02eb8acbf1e513ddea73aac4414e38c300ea5a430",
       "diagnostics": [
         "call to uncontracted function `get_or_create_external_metadata_kvlist`"
       ],
@@ -127,7 +127,7 @@
     },
     "external_metadata_chain_tip": {
       "contracts": "external_metadata_tip",
-      "contracts_sha256": "bd092d115f00da79037dde490cae6899f61cc4f67a7df06a3997403b8bafb645",
+      "contracts_sha256": "499aef1d24f4d3a136fead9ebff9c79b81955373f46767c35b0c24daed9457b1",
       "diagnostics": [
         "unmodeled call, aggregate or indirect access in return expression",
         "use of `otlp` after its object moved or its parent changed (interior-borrow-ended)"
@@ -139,7 +139,7 @@
     },
     "external_metadata_failure_falls_through_withdraws": {
       "contracts": "external_metadata_tip",
-      "contracts_sha256": "bd092d115f00da79037dde490cae6899f61cc4f67a7df06a3997403b8bafb645",
+      "contracts_sha256": "499aef1d24f4d3a136fead9ebff9c79b81955373f46767c35b0c24daed9457b1",
       "diagnostics": [
         "call to uncontracted function `get_or_create_external_metadata_kvlist`"
       ],
@@ -150,7 +150,7 @@
     },
     "external_metadata_failure_returns_child_withdraws": {
       "contracts": "external_metadata_tip",
-      "contracts_sha256": "bd092d115f00da79037dde490cae6899f61cc4f67a7df06a3997403b8bafb645",
+      "contracts_sha256": "499aef1d24f4d3a136fead9ebff9c79b81955373f46767c35b0c24daed9457b1",
       "diagnostics": [
         "call to uncontracted function `get_or_create_external_metadata_kvlist`"
       ],
@@ -161,7 +161,7 @@
     },
     "external_metadata_not_inserted_withdraws": {
       "contracts": "external_metadata_tip",
-      "contracts_sha256": "bd092d115f00da79037dde490cae6899f61cc4f67a7df06a3997403b8bafb645",
+      "contracts_sha256": "499aef1d24f4d3a136fead9ebff9c79b81955373f46767c35b0c24daed9457b1",
       "diagnostics": [
         "call to uncontracted function `get_or_create_external_metadata_kvlist`"
       ],
@@ -172,7 +172,7 @@
     },
     "external_metadata_owned_root_released_last": {
       "contracts": "external_metadata_tip",
-      "contracts_sha256": "bd092d115f00da79037dde490cae6899f61cc4f67a7df06a3997403b8bafb645",
+      "contracts_sha256": "499aef1d24f4d3a136fead9ebff9c79b81955373f46767c35b0c24daed9457b1",
       "diagnostics": [
         "use of `ok` after its object moved or its parent changed (interior-borrow-ended)",
         "use of `otlp` after its object moved or its parent changed (interior-borrow-ended)"
@@ -184,7 +184,7 @@
     },
     "external_metadata_pinned_body_chain": {
       "contracts": "external_metadata_tip",
-      "contracts_sha256": "bd092d115f00da79037dde490cae6899f61cc4f67a7df06a3997403b8bafb645",
+      "contracts_sha256": "499aef1d24f4d3a136fead9ebff9c79b81955373f46767c35b0c24daed9457b1",
       "diagnostics": [
         "unmodeled call, aggregate or indirect access in return expression",
         "use of `otlp` after its object moved or its parent changed (interior-borrow-ended)"
@@ -196,7 +196,7 @@
     },
     "external_metadata_pinned_body_itself": {
       "contracts": "external_metadata_tip",
-      "contracts_sha256": "bd092d115f00da79037dde490cae6899f61cc4f67a7df06a3997403b8bafb645",
+      "contracts_sha256": "499aef1d24f4d3a136fead9ebff9c79b81955373f46767c35b0c24daed9457b1",
       "diagnostics": [
         "UnknownAlias { variable: \"entry_kvlist\" }",
         "nullable resource `entry_kvlist` used by a non-null contract"
@@ -208,7 +208,7 @@
     },
     "external_metadata_pinned_body_keeps_declaration": {
       "contracts": "external_metadata_tip",
-      "contracts_sha256": "bd092d115f00da79037dde490cae6899f61cc4f67a7df06a3997403b8bafb645",
+      "contracts_sha256": "499aef1d24f4d3a136fead9ebff9c79b81955373f46767c35b0c24daed9457b1",
       "diagnostics": [],
       "entry": "caller",
       "rule_citation": null,
@@ -217,7 +217,7 @@
     },
     "external_metadata_release_borrowed_child_refused": {
       "contracts": "external_metadata_tip",
-      "contracts_sha256": "bd092d115f00da79037dde490cae6899f61cc4f67a7df06a3997403b8bafb645",
+      "contracts_sha256": "499aef1d24f4d3a136fead9ebff9c79b81955373f46767c35b0c24daed9457b1",
       "diagnostics": [
         "UnknownAlias { variable: \"otlp\" }"
       ],
@@ -228,7 +228,7 @@
     },
     "external_metadata_released_after_insert_withdraws": {
       "contracts": "external_metadata_tip",
-      "contracts_sha256": "bd092d115f00da79037dde490cae6899f61cc4f67a7df06a3997403b8bafb645",
+      "contracts_sha256": "499aef1d24f4d3a136fead9ebff9c79b81955373f46767c35b0c24daed9457b1",
       "diagnostics": [
         "call to uncontracted function `get_or_create_external_metadata_kvlist`"
       ],
@@ -239,7 +239,7 @@
     },
     "external_metadata_use_after_root_release_refused": {
       "contracts": "external_metadata_tip",
-      "contracts_sha256": "bd092d115f00da79037dde490cae6899f61cc4f67a7df06a3997403b8bafb645",
+      "contracts_sha256": "499aef1d24f4d3a136fead9ebff9c79b81955373f46767c35b0c24daed9457b1",
       "diagnostics": [
         "UnknownAlias { variable: \"otlp/root\" }",
         "use of `otlp` after its object moved or its parent changed (interior-borrow-ended)"

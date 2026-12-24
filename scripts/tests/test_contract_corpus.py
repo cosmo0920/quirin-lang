@@ -155,8 +155,11 @@ class CanonicalCorpus(unittest.TestCase):
         self.assertTrue(set(frame_effects.values()) <= names,
                         sorted(set(frame_effects.values()) - names))
         # Every other name the libc crate declares is a listed libc/POSIX name.
+        # The compiler builtins `<math.h>`'s `isfinite`/`isnan` macros expand to
+        # are no header declaration, so the generated list cannot hold them.
         owned -= set(effects) | set(frame_effects)
-        self.assertTrue(owned and owned <= names, sorted(owned - names))
+        self.assertEqual(sorted(owned - names), ["__builtin_isfinite", "__builtin_isnan"])
+        self.assertTrue(owned & names)
 
     def test_libc_placement_refuses_a_misplaced_or_unlisted_declaration(self):
         with tempfile.TemporaryDirectory() as temporary:

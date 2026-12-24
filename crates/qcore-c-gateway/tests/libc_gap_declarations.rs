@@ -379,6 +379,11 @@ fn the_module_index_names_exactly_the_cards_declarations() {
                 .split(READER_SHAPES_SECTION)
                 .next()
                 .unwrap_or_default()
+                // `math.qv` declares the `isfinite`/`isnan` builtins after
+                // this card's `sqrt`.
+                .split("// `__builtin_isfinite`:")
+                .next()
+                .unwrap_or_default()
         })
         .flat_map(|section| {
             section
