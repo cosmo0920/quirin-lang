@@ -21,9 +21,8 @@
 //! time, so a change to a shipped clause moves this suite's contract digest.
 //! Each writer has one admitted shape (the Fluent Bit 26af7778b caller the
 //! card measured) and one control whose test does not imply the declared
-//! relation. `prom_label_iter_next` has a third case: a `for` condition,
-//! which rule 123's walk does not read (its measured remainder). Rows are
-//! the source review's: `Safe` when it leaves no observation, `Unknown` with
+//! relation. `prom_label_iter_next` has two more: a `for` condition, true in
+//! the loop's body and not after the loop. Rows are the source review's: `Safe` when it leaves no observation, `Unknown` with
 //! every message otherwise, pinned by
 //! `locks/out_param_on_return_writers_2.verdicts.lock`.
 
@@ -133,6 +132,12 @@ fn admitted() -> Vec<(&'static str, &'static str)> {
             "void subject(void *it) { char *k; char *v; \
              while (prom_label_iter_next(it, &k, &v)) { sink_ptr(k); sink_ptr(v); } }",
         ),
+        // The same condition in a `for`: every pass follows a true condition.
+        (
+            "prom_label_iter_for_condition",
+            "void subject(void *it) { char *k; char *v; int i; \
+             for (i = 0; prom_label_iter_next(it, &k, &v); i++) { sink_ptr(k); } }",
+        ),
         // `pack_complex_metric_sample`
         // (`lib/cmetrics/src/cmt_encode_prometheus_remote_write.c:904-912`).
         (
@@ -189,11 +194,12 @@ fn controls() -> Vec<(&'static str, &'static str)> {
             "void subject(void *it) { char *k; char *v; \
              if (prom_label_iter_next(it, &k, &v) >= 0) { sink_ptr(k); } }",
         ),
-        // A `for` condition: the walk reads no edge of a `for` (remainder).
+        // After the loop the condition was false, and no pass may have run.
         (
-            "prom_label_iter_for_condition_not_read",
+            "prom_label_iter_after_for",
             "void subject(void *it) { char *k; char *v; int i; \
-             for (i = 0; prom_label_iter_next(it, &k, &v); i++) { sink_ptr(k); } }",
+             for (i = 0; prom_label_iter_next(it, &k, &v); i++) { sink_ptr(k); } \
+             sink_ptr(k); }",
         ),
         // The use is on the nonzero branch.
         (
@@ -426,7 +432,7 @@ fn verdict_lock_matches() {
             messages,
         );
     }
-    assert_eq!(session.len(), 15);
+    assert_eq!(session.len(), 16);
     session.verify_or_emit(include_str!(
         "locks/out_param_on_return_writers_2.verdicts.lock"
     ));

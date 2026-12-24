@@ -45,6 +45,15 @@
       "source_sha256": "a8b895dd7a4b407dd9635baa03e3565c6b26c352daae52f514680afe02fee445",
       "verdict": "Safe"
     },
+    "admitted_prom_label_iter_for_condition": {
+      "contracts": "writers_2",
+      "contracts_sha256": "ac3ba15b927aa50929d6a6d49d7d06d4adca789bce04b1417398f92ac6a5d1a8",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7b0410aca788223a21aef4638d4724cbdcfc7776de636d4ff4261d14bff47c83",
+      "verdict": "Safe"
+    },
     "admitted_prom_label_iter_while_condition": {
       "contracts": "writers_2",
       "contracts_sha256": "ac3ba15b927aa50929d6a6d49d7d06d4adca789bce04b1417398f92ac6a5d1a8",
@@ -118,7 +127,7 @@
       "source_sha256": "928bcb5eafe05a7f4ce39481c7b6c213e454cd44aa607bf820c3d432b695b624",
       "verdict": "Unknown"
     },
-    "control_prom_label_iter_for_condition_not_read": {
+    "control_prom_label_iter_after_for": {
       "contracts": "writers_2",
       "contracts_sha256": "ac3ba15b927aa50929d6a6d49d7d06d4adca789bce04b1417398f92ac6a5d1a8",
       "diagnostics": [
@@ -126,7 +135,7 @@
       ],
       "entry": "subject",
       "rule_citation": null,
-      "source_sha256": "7b0410aca788223a21aef4638d4724cbdcfc7776de636d4ff4261d14bff47c83",
+      "source_sha256": "faab8334a141e7e4f9a86f75cc72059ff86b587903807c7192fd50b4acc02f60",
       "verdict": "Unknown"
     },
     "control_prom_label_iter_weaker_relation": {
@@ -150,6 +159,12 @@
       "rule_citation": null,
       "source_sha256": "fdb499c69cc3d948e1c848a7478c2eb5387db9702e181b73fe71f41370b2c414",
       "verdict": "Unknown"
+    }
+  },
+  "retired_cases": {
+    "control_prom_label_iter_for_condition_not_read": {
+      "reason": "The for-condition edge is read since edd4ac7ab; the shape is now admitted as prom_label_iter_for_condition (user decision 2026-12-24)",
+      "rule_citation": "123"
     }
   },
   "schema_version": 1,
