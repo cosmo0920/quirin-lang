@@ -51,6 +51,7 @@
     },
     {
       "functions": [
+        "convert_otel_attrs",
         "ctr_attributes_create",
         "ctr_attributes_destroy",
         "ctr_create",
@@ -105,6 +106,17 @@
     "version": "0.1.0"
   },
   "functions": [
+    {
+      "arity": 2,
+      "function": "convert_otel_attrs",
+      "module": "ctraces/resource_mpack_core.qv",
+      "parameters": [
+        "usize",
+        "ptr<mut, ptr<mut, u8>>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
     {
       "arity": 0,
       "function": "ctr_attributes_create",

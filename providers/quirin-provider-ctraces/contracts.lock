@@ -7,6 +7,30 @@
   "fluent_bit_revision": "da48bebbd878116853252914d9766491449e770f",
   "pinned": [
     {
+      "function": "convert_otel_attrs",
+      "module": "ctraces/resource_mpack_core.qv",
+      "contract_sha256": "245c85a552457c97ea8460c28ef821b2c5f8f52b2baf6c346a88bf183eb605c9",
+      "pinned_at": "2026-12-24T14:23:09Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/ctraces/src/ctr_decode_opentelemetry.c",
+              "kind": "definition",
+              "declaration_sha256": "2c57d16894a0768cab0f50cb91c5873aa0dfe461c17a257fea8f3c6fab4140f7",
+              "body_sha256": "28160028e5cc4e70a24dbcd8380be6f199b332fbde2950bc80a9f2bc7f6d743c"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "ctr_attributes_create",
       "module": "ctraces/resource_mpack_core.qv",
       "contract_sha256": "1708771c9f97062f7f41ad3817a26d79afea23e2097cd3b19fcd7ee5cc0cf4bf",

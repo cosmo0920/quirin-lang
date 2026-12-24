@@ -290,3 +290,18 @@ contract {
     ensures normal resource_on_return(eq, 0, resource_written(result_kvlist));
     ensures normal resource_return_none();
 };
+
+// `convert_otel_attrs` (`lib/ctraces/src/ctr_decode_opentelemetry.c:403-462`):
+// allocates a temporary wrapper and a fresh `struct ctrace_attributes *` via
+// `ctr_attributes_create()`, copies each attribute key/value from `otel_attr`
+// into it (`convert_any_value`, copying strings and bytes with `CFL_FALSE`),
+// destroys both on error and returns `NULL`, or frees the wrapper and returns
+// the owned `struct ctrace_attributes *` (released by `ctr_attributes_destroy`).
+extern fn convert_otel_attrs(n_attributes: usize,
+                             otel_attr: ptr<mut, ptr<mut, u8>>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(n_attributes);
+    ensures normal resource_borrowed(otel_attr);
+    ensures normal resource_return_owned(nullable);
+};

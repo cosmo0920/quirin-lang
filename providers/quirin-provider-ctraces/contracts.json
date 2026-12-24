@@ -5,6 +5,6 @@
     "contracts/ctraces/builders_otel.qv": "9987a107e2eaa06722ad2fab592c88f24f70732946479579332e084bd145696f",
     "contracts/ctraces/context_lifetime.qv": "445a80e5afec23f80401a60f2ae6f3114e30f4f73806097c0400d917a1dcbe2a",
     "contracts/ctraces/mpack_string_out.qv": "cc83ed7eb0911364a697edf9f79e585ad6db8e423fc245adfe57c84984b38140",
-    "contracts/ctraces/resource_mpack_core.qv": "f34e4e18c1786c38f24ee464f133125aa8469906a1d075c1d9fc77dadc45dea9"
+    "contracts/ctraces/resource_mpack_core.qv": "4073e4057786feef09247fe2eaac4f97f9fd3bc7097e0d3afb4a9faff2e53a03"
   }
 }

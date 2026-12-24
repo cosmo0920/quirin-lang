@@ -2418,8 +2418,8 @@
       "sha256": "577424fcab220cf83114e9c24ee97cbcf2d444ad0f0b1fe8ddee9b9d7719985a"
     },
     "libc/time.qv": {
-      "clause_count": 41,
-      "declaration_count": 8,
+      "clause_count": 45,
+      "declaration_count": 9,
       "declarations": [
         {
           "clauses": 4,
@@ -2538,13 +2538,24 @@
             }
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "localtime",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "fc823b86b3ef37d80ce709156c4c69c5265b945cff7241a870e8cb832953efce"
+      "sha256": "af8f431aa6d225f112bdd32a1a2bd630d7670a60513dcbc9127182cb02afb461"
     },
     "libc/unistd.qv": {
       "clause_count": 150,

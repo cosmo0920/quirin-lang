@@ -1020,6 +1020,12 @@
       "pinned_at": "2026-12-22T07:44:47Z"
     },
     {
+      "function": "localtime",
+      "module": "libc/time.qv",
+      "contract_sha256": "062e4eb684a22173477d425c4016a533842db949a3401706ee7e76c768b5081d",
+      "pinned_at": "2026-12-24T14:23:06Z"
+    },
+    {
       "function": "localtime_r",
       "module": "libc/time.qv",
       "contract_sha256": "a0b09836999b13f7f2705676d7d5e38cf59f443f416c8eae64be1de74f3cad5a",

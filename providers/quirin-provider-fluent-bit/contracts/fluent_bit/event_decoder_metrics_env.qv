@@ -276,3 +276,125 @@ contract {
     ensures normal resource_callback_invoked(verify_char_func, _, _);
     ensures normal resource_return_none();
 };
+
+// `_flb_time_get` (`src/flb_time.c:51-74`): static helper wrapped by
+// `flb_time_get` (`:76-79`); returns `-1` for NULL `tm`, otherwise writes the
+// current time into `tm->tm` (value write; allocates, frees, and retains
+// nothing). Borrows `tm`; returns status `i32`.
+extern fn _flb_time_get(tm: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tm);
+    ensures normal resource_return_none();
+};
+
+// `flb_crypto_init` (`src/flb_crypto.c:266-321`): zeroes caller-owned `context`
+// and populates `context->key` and `context->backend_context` (later released
+// by `flb_crypto_cleanup`). `flb_crypto_import_pem_key` (`:107-154`) reads
+// `key[0..key_length)` via a temporary memory BIO freed before return (`:150`).
+// Neither `context` nor `key` is freed or retained; returns status `i32`.
+// (Note: on `EVP_PKEY_CTX_new` failure at `:304-312`, `flb_crypto_cleanup` does
+// not free `context->key` when `backend_context` is NULL; only caller-argument
+// custody is stated here, matching `flb_crypto_cleanup` in `crypto_hmac_utils.qv`.)
+extern fn flb_crypto_init(context: ptr<mut, u8>,
+                          padding_type: i32,
+                          digest_algorithm: i32,
+                          key_type: i32,
+                          key: ptr<mut, u8>,
+                          key_length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(padding_type);
+    ensures normal resource_borrowed(digest_algorithm);
+    ensures normal resource_borrowed(key_type);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(key_length);
+    ensures normal resource_return_none();
+};
+
+// `flb_crypto_transform` (`src/flb_crypto.c:341-422`): lazily initializes
+// `context->backend_context` for `operation` (sign/encrypt/decrypt) and runs
+// `EVP_PKEY_{sign,encrypt,decrypt}` reading `input_buffer[0..input_length)`
+// and writing into caller-provided `output_buffer` and `*output_length`.
+// Allocates/frees nothing visible to the caller and retains no pointer; borrows
+// all arguments and returns status `i32`.
+extern fn flb_crypto_transform(context: ptr<mut, u8>,
+                               operation: i32,
+                               input_buffer: ptr<mut, u8>,
+                               input_length: usize,
+                               output_buffer: ptr<mut, u8>,
+                               output_length: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(operation);
+    ensures normal resource_borrowed(input_buffer);
+    ensures normal resource_borrowed(input_length);
+    ensures normal resource_borrowed(output_buffer);
+    ensures normal resource_borrowed(output_length);
+    ensures normal resource_return_none();
+};
+
+// `flb_hash_table_compute_key_hash` (`src/flb_hash_table.c:56-83`): static
+// inline helper that hashes `key[0..key_len)` (allocating and freeing an
+// internal lowercase copy via `convert_string_to_lowercase`/`flb_free` when
+// `!case_sensitivity` and `key_len >= 63`), writing `*hash` on every path
+// returning `0` (`:77`, `:82`) and leaving `*hash` unwritten on `-1` (`:73`).
+// Borrows all arguments; returns status `i32`.
+extern fn flb_hash_table_compute_key_hash(hash: ptr<mut, u8>,
+                                          key: ptr<mut, u8>,
+                                          key_len: usize,
+                                          case_sensitivity: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(hash);
+    ensures normal resource_on_return(eq, 0, resource_written(hash));
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(key_len);
+    ensures normal resource_borrowed(case_sensitivity);
+    ensures normal resource_return_none();
+};
+
+// `flb_pack_double_to_str` (`src/flb_pack.c:1160-1213`): formats `val` into a
+// stack buffer `tmp[64]` (via `snprintf`, `yyjson_write_number`, or
+// `double_to_str_printf`) and copies the NUL-terminated result into `out_buf`
+// if it fits within `buf_size`. Never allocates, frees, or retains `out_buf`;
+// borrows all arguments and returns length or `-1`.
+extern fn flb_pack_double_to_str(val: f64,
+                                 out_buf: ptr<mut, u8>,
+                                 buf_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(val);
+    ensures normal resource_borrowed(out_buf);
+    ensures normal resource_borrowed(buf_size);
+    ensures normal resource_return_none();
+};
+
+// `input_log_append` (`src/flb_input_log.c:1658-1714`): static helper behind
+// `flb_input_log_append` (`ra_decoder_regex.qv:128-141`); optionally runs
+// `flb_processor_run_with_count` (freeing any newly allocated `out_buf != buf`
+// at `:1691-1693` and `:1709-1711`, never freeing caller `buf`) and appends by
+// copy via `input_log_append_output` (`:1707`). Borrows all arguments; returns
+// status `i32`.
+extern fn input_log_append(ins: ptr<mut, u8>,
+                           processor_starting_stage: usize,
+                           records: usize,
+                           exact_records: i32,
+                           tag: ptr<const, u8>,
+                           tag_len: usize,
+                           buf: ptr<const, u8>,
+                           buf_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(processor_starting_stage);
+    ensures normal resource_borrowed(records);
+    ensures normal resource_borrowed(exact_records);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(buf_size);
+    ensures normal resource_return_none();
+};
