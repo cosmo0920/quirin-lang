@@ -1318,16 +1318,17 @@ ensures normal resource_return_kind(KIND);
 ```
 
 - **Closed kind set:**
-  - In `resource_kind(p, KIND)`: `KIND` `MUST` be one of `descriptor`, `stream`, `directory`, `dynamic_library`, `regex`, or `thread_key`.
-  - In `resource_return_kind(KIND)`: `KIND` `MUST` be one of `descriptor`, `stream`, `directory`, `dynamic_library`, or `reference` ([C04.17](#c0417-reference-counts); note that `resource_kind(p, reference)` on a parameter rejects the module because parameter reference operations use `resource_reference_kept` and `resource_reference_dropped`, and in-place kinds `regex` / `thread_key` never appear on a return value).
+  - In `resource_kind(p, KIND)`: `KIND` `MUST` be one of `descriptor`, `stream`, `directory`, `dynamic_library`, `addrinfo`, `regex`, or `thread_key`.
+  - In `resource_return_kind(KIND)`: `KIND` `MUST` be one of `descriptor`, `stream`, `directory`, `dynamic_library`, `addrinfo`, or `reference` ([C04.17](#c0417-reference-counts); note that `resource_kind(p, reference)` on a parameter rejects the module because parameter reference operations use `resource_reference_kept` and `resource_reference_dropped`, and in-place kinds `regex` / `thread_key` never appear on a return value).
   - No kind is added to the grammar without an audited corpus consumer (for example, an `FTS *` kind remains withheld until `fts_open` is modeled).
+- **`addrinfo` (card ADDRINFO-RESOURCE-KIND):** the pointer-carried list `getaddrinfo` allocates and only `freeaddrinfo` releases. `getaddrinfo` delivers it through a return-code disposition ([C04.13](#c0413-return-code-dispositions)): `resource_on_return(eq, 0, resource_out(res, nonnull))` beside `resource_on_return(ne, 0, resource_borrowed(res))`. The one `resource_kind(res, addrinfo)` clause applies to every exit class whose mode bears custody and to no borrowed class; a kind on a parameter that is borrowed in **every** class rejects the module. A list a program builds itself out of heap nodes (Fluent Bit's `flb_net_translate_ares_addrinfo`) is heap memory, not an `addrinfo` resource, whatever its C type.
 - **Heap spelled solely by absence:** Any custody-bearing position with **no** kind clause has the **heap** kind. Writing `heap` explicitly as a kind identifier rejects the module so every meaning has a single canonical spelling. In `ResourceFunctionContract`, `parameter_kinds` (storing non-heap entries only) and `result_kind` are omitted from serialized JSON and diagnostic output whenever heap, keeping unkinded contracts byte-for-byte identical to pre-kind artifacts.
 
 | Contract position | Admitted non-heap kinds |
 |---|---|
-| `resource_owned`, `resource_consumed`, `resource_released` parameter | `descriptor`, `stream`, `directory`, `dynamic_library`; in-place kinds (`regex`, `thread_key`) on `resource_released` only ([C04.6.1](#c0461-in-place-kinds)) |
-| `resource_out` parameter | Pointer-carried kinds (`stream`, `directory`, `dynamic_library`); in-place kinds (`regex`, `thread_key`) as status-witnessed initializers ([C04.6.1](#c0461-in-place-kinds)); `descriptor` **only** via the canonical lowering of a descriptor slot cell ([C04.6.2](#c0462-descriptor-cells)) |
-| `resource_return_owned` result | `descriptor`, `stream`, `directory`, `dynamic_library`, `reference` (never an in-place kind) |
+| `resource_owned`, `resource_consumed`, `resource_released` parameter | `descriptor`, `stream`, `directory`, `dynamic_library`, `addrinfo`; in-place kinds (`regex`, `thread_key`) on `resource_released` only ([C04.6.1](#c0461-in-place-kinds)) |
+| `resource_out` parameter | Pointer-carried kinds (`stream`, `directory`, `dynamic_library`, `addrinfo`); in-place kinds (`regex`, `thread_key`) as status-witnessed initializers ([C04.6.1](#c0461-in-place-kinds)); `descriptor` **only** via the canonical lowering of a descriptor slot cell ([C04.6.2](#c0462-descriptor-cells)) |
+| `resource_return_owned` result | `descriptor`, `stream`, `directory`, `dynamic_library`, `addrinfo`, `reference` (never an in-place kind) |
 | `resource_borrowed` parameter | **None** (borrowed parameters carry no obligation), *except* an in-place kind's `use` position ([C04.6.1](#c0461-in-place-kinds)) and a retained descriptor's `descriptor` ([C04.14](#c0414-retained-pointers), whose retention carries the kind) |
 | `resource_stored`, `resource_removed` parameter; `resource_return_reallocated`, derived, or `none` result | **None** — parent/child containment cascades and `realloc` replacement are specified exclusively for heap allocations |
 
@@ -1336,7 +1337,7 @@ ensures normal resource_return_kind(KIND);
 `descriptor` is the sole integer-carried resource kind and the sole relaxation of [C04.1](#c041-abi-projection)'s pointer-only custody rule:
 
 - **ABI type and failure sentinel:** Every `descriptor`-kinded parameter or result `MUST` have type `i32`, representing a POSIX file descriptor whose error sentinel is `-1` and whose valid handles satisfy `fd >= 0`.
-- **Validity keywords (`sentinel` vs. `valid`):** Descriptor custody positions replace `nullable` / `nonnull` with **`sentinel`** (may equal `-1`) and **`valid`** (guaranteed `>= 0`). Using `nullable`/`nonnull` on a `descriptor` position, or using `sentinel`/`valid` on a heap or pointer-carried kind (`stream`, `directory`, `dynamic_library`, `reference`), rejects the entire module.
+- **Validity keywords (`sentinel` vs. `valid`):** Descriptor custody positions replace `nullable` / `nonnull` with **`sentinel`** (may equal `-1`) and **`valid`** (guaranteed `>= 0`). Using `nullable`/`nonnull` on a `descriptor` position, or using `sentinel`/`valid` on a heap or pointer-carried kind (`stream`, `directory`, `dynamic_library`, `addrinfo`, `reference`), rejects the entire module.
 
 ```qv
 extern fn open(file: ptr<const, u8>, oflag: i32) -> i32

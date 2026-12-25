@@ -300,3 +300,33 @@ fn every_other_placement_rejects_the_module() {
         assert!(error.contains(expected), "{label}: {error}\n{source}");
     }
 }
+
+/// Card ADDRINFO-RESOURCE-KIND: one kind clause covers every exit class whose
+/// mode bears custody and no borrowed one; a parameter borrowed in every
+/// class bears no custody, so a kind on it rejects the module.
+#[test]
+fn a_kind_on_a_return_code_disposition_names_a_custody_bearing_class() {
+    let declaration = |on_zero: &str| {
+        module(
+            "(o: ptr<mut, ptr<mut, u8>>) -> i32",
+            &format!(
+                "    ensures normal resource_on_return(eq, 0, {on_zero});\n    \
+                 ensures normal resource_on_return(ne, 0, resource_borrowed(o));\n    \
+                 ensures normal resource_kind(o, addrinfo);\n    \
+                 ensures normal resource_return_none();\n"
+            ),
+        )
+    };
+    let loaded = load(&declaration("resource_out(o, nonnull)")).expect("the out slot loads");
+    let classes = &loaded.relational_contract("k").expect("relational").classes;
+    assert_eq!(
+        classes[0].contract.parameter_kind(0),
+        ResourceKind::AddrInfo
+    );
+    assert_eq!(classes[1].contract.parameter_kind(0), ResourceKind::Heap);
+    let error = load(&declaration("resource_borrowed(o)")).expect_err("no class bears custody");
+    assert!(
+        error.contains("a kind names a custody-bearing parameter"),
+        "{error}"
+    );
+}

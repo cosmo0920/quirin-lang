@@ -5939,6 +5939,20 @@ through a raw `free` still report it (`SHAPE_VECTORS` rows
     `QCore.InPlaceMentionGuard.the_void_cast_getter_is_refused` restated for
     the kinded getter; `tests/thread_key_in_place.rs`;
     [report](../reports/archive/gateway-and-clang/cg25-thread-key-automatic-revisit/README.md).
+    (8) **Address lists** (card ADDRINFO-RESOURCE-KIND; qcore-schemas
+    `ResourceKind::AddrInfo`). `addrinfo` is pointer-carried: libc's
+    `getaddrinfo` delivers it through a return-code disposition (rule 11r) on
+    `0`, and only `freeaddrinfo` releases it. `free(res)` and
+    `freeaddrinfo(malloc(...))` discharge nothing and are
+    `KindMismatchedRelease` candidates; the failure return owns nothing. A
+    list the program builds from heap nodes stays heap
+    (`flb_net_translate_ares_addrinfo`), so a binding that may be either
+    kind refuses and is never accused. `descriptor_contract_binding` binds
+    the recorder's `addrinfo` identity, reading a relational declaration at
+    the exit class of the recorded result. **Do not** give a wrapper this
+    kind because its C type is `struct addrinfo *`. `QCore.ResourceKinds`,
+    `QCore.DescriptorOutBinding`; `tests/addrinfo_custody.rs`;
+    [report](../reports/addrinfo-resource-kind/README.md).
 
 <a id="constraint-11w"></a>
 

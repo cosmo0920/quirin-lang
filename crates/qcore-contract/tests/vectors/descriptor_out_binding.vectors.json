@@ -1,0 +1,218 @@
+{
+  "lean_audit": "AuditDescriptorOutBinding.lean",
+  "lean_module": "QCore.DescriptorOutBinding",
+  "module": "descriptor_out_binding",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "QCore.KindedCustody.Kind",
+          "name": "declared"
+        }
+      ],
+      "lean_fn": "observedKind",
+      "lean_output_type": "Option QCore.DescriptorNativeObservation.Kind",
+      "name": "observed_kind",
+      "output_kind": "ctor",
+      "vectors": [
+        {
+          "expected": "none",
+          "id": "heap",
+          "input": {
+            "declared": "heap"
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "fd"
+            ],
+            "ctor": "some"
+          },
+          "id": "descriptor",
+          "input": {
+            "declared": "descriptor"
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "file"
+            ],
+            "ctor": "some"
+          },
+          "id": "stream",
+          "input": {
+            "declared": "stream"
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "dir"
+            ],
+            "ctor": "some"
+          },
+          "id": "directory",
+          "input": {
+            "declared": "directory"
+          }
+        },
+        {
+          "expected": "none",
+          "id": "dynamicLibrary",
+          "input": {
+            "declared": "dynamicLibrary"
+          }
+        },
+        {
+          "expected": "none",
+          "id": "regex",
+          "input": {
+            "declared": "regex"
+          }
+        },
+        {
+          "expected": "none",
+          "id": "reference",
+          "input": {
+            "declared": "reference"
+          }
+        },
+        {
+          "expected": "none",
+          "id": "threadKey",
+          "input": {
+            "declared": "threadKey"
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "addrinfo"
+            ],
+            "ctor": "some"
+          },
+          "id": "addrInfo",
+          "input": {
+            "declared": "addrInfo"
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "QCore.DescriptorNativeObservation.Kind",
+          "name": "kind"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "count"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "QCore.DescriptorNativeObservation.Kind",
+          "name": "recorded"
+        },
+        {
+          "lean_kind": "int",
+          "lean_type": "Int",
+          "name": "identity"
+        }
+      ],
+      "lean_fn": "outSlotRow",
+      "lean_output_type": "Bool",
+      "name": "out_slot",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "one_list",
+          "input": {
+            "count": 1,
+            "identity": 4096,
+            "kind": "addrinfo",
+            "recorded": "addrinfo"
+          }
+        },
+        {
+          "expected": false,
+          "id": "no_list",
+          "input": {
+            "count": 0,
+            "identity": 4096,
+            "kind": "addrinfo",
+            "recorded": "addrinfo"
+          }
+        },
+        {
+          "expected": false,
+          "id": "two_lists",
+          "input": {
+            "count": 2,
+            "identity": 4096,
+            "kind": "addrinfo",
+            "recorded": "addrinfo"
+          }
+        },
+        {
+          "expected": false,
+          "id": "null_list",
+          "input": {
+            "count": 1,
+            "identity": 0,
+            "kind": "addrinfo",
+            "recorded": "addrinfo"
+          }
+        },
+        {
+          "expected": false,
+          "id": "another_kind",
+          "input": {
+            "count": 1,
+            "identity": 4096,
+            "kind": "addrinfo",
+            "recorded": "file"
+          }
+        },
+        {
+          "expected": false,
+          "id": "interface_list",
+          "input": {
+            "count": 1,
+            "identity": 4096,
+            "kind": "addrinfo",
+            "recorded": "ifaddrs"
+          }
+        },
+        {
+          "expected": true,
+          "id": "one_stream",
+          "input": {
+            "count": 1,
+            "identity": 4096,
+            "kind": "file",
+            "recorded": "file"
+          }
+        },
+        {
+          "expected": false,
+          "id": "list_at_a_stream_slot",
+          "input": {
+            "count": 1,
+            "identity": 4096,
+            "kind": "file",
+            "recorded": "addrinfo"
+          }
+        }
+      ]
+    }
+  ]
+}
