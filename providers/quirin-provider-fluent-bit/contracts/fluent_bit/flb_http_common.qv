@@ -520,3 +520,47 @@ contract {
     ensures normal resource_borrowed(request);
     ensures normal resource_return_borrowed_from(request, nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AF1):
+// - `flb_http_request_set_host` (`src/flb_http_common.c:607-616`,
+//   `include/fluent-bit/http_server/flb_http_common.h`): copies `host` into
+//   `request->host` via `cfl_sds_create(host)`; borrows `request` and `host`,
+//   returning `0` or `-1`.
+// - `flb_http_request_set_url` (`src/flb_http_common.c:627-793`): copies `url`
+//   into a temporary `local_url` SDS (destroyed on every return path), parses
+//   query/path/auth/port/host into `request`-owned SDS fields, and returns `0`
+//   or `-1`; borrows `request` and `url`.
+// - `flb_http_request_set_body` (`src/flb_http_common.c:874-907`): copies
+//   `body[0..body_length]` into `request->body` via `cfl_sds_create_len`,
+//   optionally compressing in place via `flb_http_request_compress_body`;
+//   borrows all arguments and returns `0` or `-1`.
+extern fn flb_http_request_set_host(request: ptr<mut, u8>,
+                                    host: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(request);
+    ensures normal resource_borrowed(host);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_request_set_url(request: ptr<mut, u8>,
+                                   url: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(request);
+    ensures normal resource_borrowed(url);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_request_set_body(request: ptr<mut, u8>,
+                                    body: ptr<mut, u8>,
+                                    body_length: usize,
+                                    compression_algorithm: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(request);
+    ensures normal resource_borrowed(body);
+    ensures normal resource_borrowed(body_length);
+    ensures normal resource_borrowed(compression_algorithm);
+    ensures normal resource_return_none();
+};

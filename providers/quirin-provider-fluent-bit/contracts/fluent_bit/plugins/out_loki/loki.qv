@@ -87,3 +87,110 @@ contract {
     ensures normal resource_borrowed(ctx);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `remove_mpa_entry_destroy` (`plugins/out_loki/loki.c:74-88`): guards
+//   `if (entry)`, destroys `entry->mpa`, unlinks `entry->_head` if not orphan,
+//   and calls `flb_free(entry)`. Releases nullable `entry`.
+// - `normalize_ra_key_name` (`plugins/out_loki/loki.c:145-167`): borrows `ctx`
+//   and `ra`; allocates a fresh `flb_sds_t` via `flb_sds_create_size(128)`,
+//   appends normalized key parts (destroying and nulling on error), and
+//   returns owned `name` or `NULL`.
+// - `pack_label_key` (`plugins/out_loki/loki.c:320-355`): packs and sanitizes
+//   `key[0..key_len]` into `mp_pck`; borrows all arguments.
+// - `pack_structured_metadata` (`plugins/out_loki/loki.c:520-544`): packs
+//   structured metadata into `mp_pck` and always returns `0` (`NULL`); borrows
+//   all arguments.
+// - `create_label_map_entry` (`plugins/out_loki/loki.c:602-676`) and
+//   `create_label_map_entries` (`:678-741`): populate `ctx->labels_list` from
+//   msgpack label maps, destroying all temporary SDS strings, lists, and
+//   `msgpack_unpacked` buffers on all paths; borrow all arguments.
+// - `read_label_map_path_file` (`plugins/out_loki/loki.c:743-810`): reads JSON
+//   file at `path` into temporary `buf` and packs via `flb_pack_json`, closing
+//   `fp` and freeing `buf` on all paths; on `0` writes owned nullable
+//   `msgp_buf` to `*out_buf` and size to `*out_size`; on `-1` leaves
+//   `*out_buf` unwritten.
+
+extern fn remove_mpa_entry_destroy(entry: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(entry, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn normalize_ra_key_name(ctx: ptr<mut, u8>,
+                                ra: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(ra);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn pack_label_key(mp_pck: ptr<mut, u8>,
+                         key: ptr<mut, u8>,
+                         key_len: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mp_pck);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(key_len);
+    ensures normal resource_return_none();
+};
+
+extern fn pack_structured_metadata(ctx: ptr<mut, u8>,
+                                   mp_pck: ptr<mut, u8>,
+                                   tag: ptr<mut, u8>,
+                                   tag_len: i32,
+                                   map: ptr<mut, u8>,
+                                   config: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(mp_pck);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};
+
+extern fn create_label_map_entry(ctx: ptr<mut, u8>,
+                                 list: ptr<mut, u8>,
+                                 val: ptr<mut, u8>,
+                                 ra_used: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(list);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_borrowed(ra_used);
+    ensures normal resource_return_none();
+};
+
+extern fn create_label_map_entries(ctx: ptr<mut, u8>,
+                                   msgpack_buf: ptr<mut, u8>,
+                                   msgpack_size: usize,
+                                   ra_used: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(msgpack_buf);
+    ensures normal resource_borrowed(msgpack_size);
+    ensures normal resource_borrowed(ra_used);
+    ensures normal resource_return_none();
+};
+
+extern fn read_label_map_path_file(ins: ptr<mut, u8>,
+                                   path: ptr<mut, u8>,
+                                   out_buf: ptr<mut, ptr<mut, u8>>,
+                                   out_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(path);
+    ensures normal resource_on_return(eq, 0, resource_out(out_buf, nullable));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_buf));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_return_none();
+};

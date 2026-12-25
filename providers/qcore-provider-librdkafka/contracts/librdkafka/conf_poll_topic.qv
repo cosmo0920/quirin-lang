@@ -463,3 +463,64 @@ contract {
     ensures normal resource_borrowed(true_or_false);
     ensures normal resource_return_owned(nullable);
 };
+
+// Card AF7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/librdkafka-2.15.0/src/rdkafka_broker.c`, `rdkafka_conf.c`,
+// `rdkafka_timer.c`):
+// - `rd_kafka_broker_name` (`rdkafka_broker.c:6020-6030`): locks
+//   `rkb->rkb_logname_lock`, formats `rkb->rkb_logname` into a thread-local
+//   static ring buffer `ret[reti]`, unlocks, and returns `ret[reti]`. Borrows
+//   `rkb`; returns non-owned TLS storage (`resource_return_none()`).
+// - `rd_kafka_conf_is_modified` (`rdkafka_conf.c:1996-2004`): looks up the
+//   global property `name` and returns `rd_bool_t` (`uint8_t` -> `u8`)
+//   indicating whether it was modified in `conf`. Borrows `conf` and `name`.
+// - `rd_kafka_broker_ApiVersion_supported` (`rdkafka_broker.c:305-312`,
+//   delegating to `rd_kafka_broker_ApiVersion_supported0` at `:250-292`):
+//   locks `rkb`, optionally writes scalar `*featuresp = rkb->rkb_features`,
+//   searches `rkb->rkb_ApiVersions`, unlocks, and returns `int16_t` (`i16`).
+//   Borrows all arguments (`int *featuresp` spelled `ptr<mut, u8>`).
+// - `rd_kafka_timer_stop` (`rdkafka_timer.c:123-144`): optionally locks `rkts`,
+//   unlinks `rtmr` from `rkts` if scheduled, zeroes `rtmr->rtmr_interval`,
+//   unlocks, and returns `1` or `0`. Allocates/frees/retains nothing; borrows
+//   all arguments.
+extern fn rd_kafka_broker_name(rkb: ptr<mut, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(rkb);
+    ensures normal resource_return_none();
+};
+
+extern fn rd_kafka_conf_is_modified(conf: ptr<const, u8>,
+                                    name: ptr<const, u8>) -> u8
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(conf);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_none();
+};
+
+extern fn rd_kafka_broker_ApiVersion_supported(rkb: ptr<mut, u8>,
+                                               ApiKey: i16,
+                                               minver: i16,
+                                               maxver: i16,
+                                               featuresp: ptr<mut, u8>) -> i16
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(rkb);
+    ensures normal resource_borrowed(ApiKey);
+    ensures normal resource_borrowed(minver);
+    ensures normal resource_borrowed(maxver);
+    ensures normal resource_borrowed(featuresp);
+    ensures normal resource_return_none();
+};
+
+extern fn rd_kafka_timer_stop(rkts: ptr<mut, u8>,
+                              rtmr: ptr<mut, u8>,
+                              lock: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(rkts);
+    ensures normal resource_borrowed(rtmr);
+    ensures normal resource_borrowed(lock);
+    ensures normal resource_return_none();
+};

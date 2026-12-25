@@ -40,6 +40,35 @@
       ]
     },
     {
+      "function": "yyjson_arr_get",
+      "module": "yyjson/inlines.qv",
+      "contract_sha256": "c53cd98520f40881c1d5dcba9996aa5c86547d74096842ffef503905775917ed",
+      "pinned_at": "2026-12-25T18:10:30Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/yyjson-0.13.0/src/yyjson.h",
+              "kind": "declaration",
+              "declaration_sha256": "11a2e5f7d9565fd5728f2f203dc27e0be3b350968bac9cdbc49070d40b6cc0d4"
+            },
+            {
+              "path": "lib/yyjson-0.13.0/src/yyjson.h",
+              "kind": "definition",
+              "declaration_sha256": "11a2e5f7d9565fd5728f2f203dc27e0be3b350968bac9cdbc49070d40b6cc0d4",
+              "body_sha256": "f9171c8e9966a0987026e823b2159ae003f05884d3b45dcc2d77ff98bf295f28"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "yyjson_arr_size",
       "module": "yyjson/inlines.qv",
       "contract_sha256": "36a3dd5562c6e9a242780129e81c8b15f058d6f58c152d55df928e6991212d4c",
@@ -487,6 +516,35 @@
       ]
     },
     {
+      "function": "yyjson_is_int",
+      "module": "yyjson/inlines.qv",
+      "contract_sha256": "7d29b53f11e25a79779b3cfe58fd83f888faa01d400094d5adf89c468b754db2",
+      "pinned_at": "2026-12-25T18:10:30Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/yyjson-0.13.0/src/yyjson.h",
+              "kind": "declaration",
+              "declaration_sha256": "2c8120a5f1ebfae733dd307156ff9548cfceb29d3c1dc81ff48540650e389f63"
+            },
+            {
+              "path": "lib/yyjson-0.13.0/src/yyjson.h",
+              "kind": "definition",
+              "declaration_sha256": "2c8120a5f1ebfae733dd307156ff9548cfceb29d3c1dc81ff48540650e389f63",
+              "body_sha256": "bc47e58a7e10fd9332f7636fb06067aa83d13c866dd791258a98afb2df4a09f4"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "yyjson_is_null",
       "module": "yyjson/inlines.qv",
       "contract_sha256": "afe91fba419fcff1944c2149d3ca790e57b5b7b43b1de873723185d19a40aa3f",
@@ -510,6 +568,35 @@
               "kind": "definition",
               "declaration_sha256": "27ce766ddfbf6716edf7396187ec8674687df069247e0e44fee3652814b75cbb",
               "body_sha256": "d119acfdefa4125f5fd486e2b164bb5d20a8822880906c8bf998c8b048611eb5"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "yyjson_is_num",
+      "module": "yyjson/inlines.qv",
+      "contract_sha256": "cde96cda3e41f15bdb4d624a6a0a5decfe0b37b9ddb756b108a3789a64d075f9",
+      "pinned_at": "2026-12-25T18:10:30Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/yyjson-0.13.0/src/yyjson.h",
+              "kind": "declaration",
+              "declaration_sha256": "b74f962a340f05ce9b086c965ae6b49aba024d1311ac2a9eddcf122c105a66aa"
+            },
+            {
+              "path": "lib/yyjson-0.13.0/src/yyjson.h",
+              "kind": "definition",
+              "declaration_sha256": "b74f962a340f05ce9b086c965ae6b49aba024d1311ac2a9eddcf122c105a66aa",
+              "body_sha256": "590c07f06e2ed09ed9d9718b2887597c57d9e2f087fe1ffdb53f74d477060468"
             }
           ]
         }
@@ -1063,6 +1150,35 @@
               "path": "lib/yyjson-0.13.0/src/yyjson.h",
               "kind": "declaration",
               "declaration_sha256": "d4451760d8e6e6775fc60b05a5b8a51dd222fbda756382b7bba159cbed2ffd7d"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "yyjson_obj_get",
+      "module": "yyjson/inlines.qv",
+      "contract_sha256": "cb83aacbfd65588463206bc540d811a6d649de1db19cd60af7bf0b09d0f05f5e",
+      "pinned_at": "2026-12-25T18:10:30Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/yyjson-0.13.0/src/yyjson.h",
+              "kind": "declaration",
+              "declaration_sha256": "c5749145b9d4d3dba63cd3ff7361f7912bbed1dbe0101f88e0cf6193ded441e4"
+            },
+            {
+              "path": "lib/yyjson-0.13.0/src/yyjson.h",
+              "kind": "definition",
+              "declaration_sha256": "c5749145b9d4d3dba63cd3ff7361f7912bbed1dbe0101f88e0cf6193ded441e4",
+              "body_sha256": "7b7228624419bcd00aac68c098c2c63b055950a5f6902a74df8d33ececc88707"
             }
           ]
         }

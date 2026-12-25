@@ -303,3 +303,60 @@ contract {
     ensures normal resource_borrowed(flags);
     ensures normal resource_return_none();
 };
+
+// `miniz_tinfl.c:751-757`: allocates and initializes a `tinfl_decompressor`
+// via `MZ_MALLOC`, owned by the caller (released by `tinfl_decompressor_free`
+// or `mz_free`).
+extern fn tinfl_decompressor_alloc() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_owned(nullable);
+};
+
+// `miniz_tinfl.c:759-762`: releases a `tinfl_decompressor` via `MZ_FREE(pDecomp)`;
+// NULL is a no-op.
+extern fn tinfl_decompressor_free(pDecomp: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(pDecomp, nullable);
+    ensures normal resource_return_none();
+};
+
+// `miniz_tinfl.c:673-709`: decompresses `pSrc_buf` into a freshly heap-allocated
+// buffer owned by the caller (released by `mz_free`), unconditionally writing
+// `*pOut_len` (`size_t *`).
+extern fn tinfl_decompress_mem_to_heap(
+    pSrc_buf: ptr<const, u8>,
+    src_buf_len: usize,
+    pOut_len: ptr<mut, u8>,
+    flags: i32
+) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pSrc_buf);
+    ensures normal resource_borrowed(src_buf_len);
+    ensures normal resource_borrowed(pOut_len);
+    ensures normal resource_written(pOut_len);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_return_owned(nullable);
+};
+
+// `miniz_tinfl.c:711-717`: decompresses `pSrc_buf` into caller-owned `pOut_buf`
+// using a stack-local `tinfl_decompressor`, returning decompressed byte count
+// or `TINFL_DECOMPRESS_MEM_TO_MEM_FAILED` on failure.
+extern fn tinfl_decompress_mem_to_mem(
+    pOut_buf: ptr<mut, u8>,
+    out_buf_len: usize,
+    pSrc_buf: ptr<const, u8>,
+    src_buf_len: usize,
+    flags: i32
+) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pOut_buf);
+    ensures normal resource_borrowed(out_buf_len);
+    ensures normal resource_borrowed(pSrc_buf);
+    ensures normal resource_borrowed(src_buf_len);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_return_none();
+};

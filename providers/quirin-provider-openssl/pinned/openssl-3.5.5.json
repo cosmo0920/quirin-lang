@@ -347,6 +347,18 @@
    "declaration": "int EVP_CIPHER_meth_set_cleanup(EVP_CIPHER *cipher, int (*cleanup)(EVP_CIPHER_CTX *))",
    "header": "/usr/include/openssl/evp.h"
   },
+  "EVP_CIPHER_meth_set_flags": {
+   "declaration": "int EVP_CIPHER_meth_set_flags(EVP_CIPHER *cipher, unsigned long flags)",
+   "header": "/usr/include/openssl/evp.h"
+  },
+  "EVP_CIPHER_meth_set_impl_ctx_size": {
+   "declaration": "int EVP_CIPHER_meth_set_impl_ctx_size(EVP_CIPHER *cipher, int ctx_size)",
+   "header": "/usr/include/openssl/evp.h"
+  },
+  "EVP_CIPHER_meth_set_iv_length": {
+   "declaration": "int EVP_CIPHER_meth_set_iv_length(EVP_CIPHER *cipher, int iv_len)",
+   "header": "/usr/include/openssl/evp.h"
+  },
   "EVP_DecodeBlock": {
    "declaration": "int EVP_DecodeBlock(unsigned char *t, const unsigned char *f, int n)",
    "header": "/usr/include/openssl/evp.h"
@@ -487,8 +499,16 @@
    "declaration": "int EVP_MD_meth_get_app_datasize(const EVP_MD *md)",
    "header": "/usr/include/openssl/evp.h"
   },
+  "EVP_MD_meth_get_flags": {
+   "declaration": "unsigned long EVP_MD_meth_get_flags(const EVP_MD *md)",
+   "header": "/usr/include/openssl/evp.h"
+  },
   "EVP_MD_meth_get_input_blocksize": {
    "declaration": "int EVP_MD_meth_get_input_blocksize(const EVP_MD *md)",
+   "header": "/usr/include/openssl/evp.h"
+  },
+  "EVP_MD_meth_get_result_size": {
+   "declaration": "int EVP_MD_meth_get_result_size(const EVP_MD *md)",
    "header": "/usr/include/openssl/evp.h"
   },
   "EVP_MD_meth_set_app_datasize": {
@@ -499,8 +519,16 @@
    "declaration": "int EVP_MD_meth_set_cleanup(EVP_MD *md, int (*cleanup)(EVP_MD_CTX *ctx))",
    "header": "/usr/include/openssl/evp.h"
   },
+  "EVP_MD_meth_set_flags": {
+   "declaration": "int EVP_MD_meth_set_flags(EVP_MD *md, unsigned long flags)",
+   "header": "/usr/include/openssl/evp.h"
+  },
   "EVP_MD_meth_set_input_blocksize": {
    "declaration": "int EVP_MD_meth_set_input_blocksize(EVP_MD *md, int blocksize)",
+   "header": "/usr/include/openssl/evp.h"
+  },
+  "EVP_MD_meth_set_result_size": {
+   "declaration": "int EVP_MD_meth_set_result_size(EVP_MD *md, int resultsize)",
    "header": "/usr/include/openssl/evp.h"
   },
   "EVP_MD_xof": {
@@ -673,6 +701,10 @@
   },
   "SSL_CTX_get_options": {
    "declaration": "uint64_t SSL_CTX_get_options(const SSL_CTX *ctx)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
+  "SSL_CTX_get_record_padding_callback_arg": {
+   "declaration": "void *SSL_CTX_get_record_padding_callback_arg(const SSL_CTX *ctx)",
    "header": "/usr/include/openssl/ssl.h"
   },
   "SSL_CTX_get_security_level": {
@@ -887,6 +919,10 @@
    "declaration": "uint64_t SSL_clear_options(SSL *s, uint64_t op)",
    "header": "/usr/include/openssl/ssl.h"
   },
+  "SSL_client_hello_isv2": {
+   "declaration": "int SSL_client_hello_isv2(SSL *s)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
   "SSL_connect": {
    "declaration": "int SSL_connect(SSL *ssl)",
    "header": "/usr/include/openssl/ssl.h"
@@ -939,6 +975,10 @@
    "declaration": "struct stack_st_X509_NAME *SSL_get_client_CA_list(const SSL *s)",
    "header": "/usr/include/openssl/ssl.h"
   },
+  "SSL_get_default_passwd_cb_userdata": {
+   "declaration": "void *SSL_get_default_passwd_cb_userdata(SSL *s)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
   "SSL_get_early_data_status": {
    "declaration": "int SSL_get_early_data_status(const SSL *s)",
    "header": "/usr/include/openssl/ssl.h"
@@ -963,8 +1003,16 @@
    "declaration": "int SSL_get_security_level(const SSL *s)",
    "header": "/usr/include/openssl/ssl.h"
   },
+  "SSL_get_srp_N": {
+   "declaration": "BIGNUM *SSL_get_srp_N(SSL *s)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
   "SSL_get_srp_g": {
    "declaration": "BIGNUM *SSL_get_srp_g(SSL *s)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
+  "SSL_get_srp_userinfo": {
+   "declaration": "char *SSL_get_srp_userinfo(SSL *s)",
    "header": "/usr/include/openssl/ssl.h"
   },
   "SSL_get_srp_username": {

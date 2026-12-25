@@ -45,3 +45,42 @@ contract {
     ensures normal resource_borrowed(emergency);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `fts_sanitizer_forget_unwound_frames`
+//   (`plugins/processor_fts/fts_runtime.c:55-63`): unpoisons unwound ASan
+//   stack frames after a protected Lua error; takes no arguments.
+// - `fts_runtime_initialize` (`plugins/processor_fts/fts_runtime.c:373-431`):
+//   resolves script path, creates `ctx->vm`, installs bounded allocator and
+//   policy; borrows `ctx` and `config`, returns `FLB_PROCESSOR_SUCCESS` or
+//   `FLB_PROCESSOR_FAILURE`.
+// - `fts_runtime_call` (`plugins/processor_fts/fts_runtime.c:459-517`):
+//   invokes the registered Lua callback with `data`, enforces budgets, and
+//   paces GC on error; borrows `ctx`, `data`, and `results`, returns Lua
+//   status code.
+
+extern fn fts_sanitizer_forget_unwound_frames() -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+extern fn fts_runtime_initialize(ctx: ptr<mut, u8>,
+                                 config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};
+
+extern fn fts_runtime_call(ctx: ptr<mut, u8>,
+                           data: ptr<mut, u8>,
+                           results: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(results);
+    ensures normal resource_return_none();
+};

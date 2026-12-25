@@ -109,3 +109,103 @@ contract {
     ensures normal resource_borrowed(len);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AF4,
+// `src/opentelemetry/flb_opentelemetry_metrics.c`, all single `static`
+// definitions across the tree):
+// - `get_metric_help_string` (`:251-287`): zeroes `*out_help` at entry; on `0`
+//   return, writes a freshly allocated non-NULL `flb_sds_t` into `*out_help`;
+//   on nonzero return, leaves `*out_help == NULL` with no ownership transferred.
+//   Borrows `metric_map`.
+// - `set_metric_unit` (`:289-324`): looks up `"unit"` in `metric_map`,
+//   destroys any prior `map->unit`, and sets `map->unit` to a fresh
+//   `cfl_sds_create_len` copy; borrows `map` and `metric_map`.
+// - `parse_datapoint_labels` (`:574-666`): zeroes `*out_count`, `*out_keys`,
+//   and `*out_values` at entry; on `0` return, writes caller-owned nullable
+//   `flb_sds_t *` arrays into `*out_keys` and `*out_values` (both `NULL` when
+//   empty) and sets `*out_count`; on nonzero return, destroys partial arrays
+//   and leaves `*out_keys == NULL` and `*out_values == NULL`. Borrows
+//   `attributes_object` and `out_count`.
+// - `check_label_layout` (`:668-739`): consumes `point_keys` on every return
+//   path via `destroy_label_arrays(point_label_count, point_keys, ...)` and
+//   reorders `point_values` in place without freeing `point_values` itself;
+//   releases nullable `point_keys` and borrows all other arguments.
+// - `append_common_datapoint_metadata` (`:1085-1130`): NULL-guarded; clones
+//   attributes, `startTimeUnixNano`, `flags`, and exemplars from `point_map`
+//   into `point_metadata` (destroying temporary `attributes` on failure).
+//   Borrows `point_metadata` and `point_map`.
+// - `clone_metric_metadata` (`:1132-1174`): looks up `"metadata"` in
+//   `metric_map` and clones it into `context`'s external metadata kvlist
+//   indexed by `kvlist_index` for `map`. Borrows all arguments.
+
+extern fn get_metric_help_string(metric_map: ptr<mut, u8>,
+                                 out_help: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(metric_map);
+    ensures normal resource_on_return(eq, 0, resource_out(out_help, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_help));
+    ensures normal resource_return_none();
+};
+
+extern fn set_metric_unit(map: ptr<mut, u8>,
+                          metric_map: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(metric_map);
+    ensures normal resource_return_none();
+};
+
+extern fn parse_datapoint_labels(attributes_object: ptr<mut, u8>,
+                                 out_count: ptr<mut, u8>,
+                                 out_keys: ptr<mut, ptr<mut, u8>>,
+                                 out_values: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(attributes_object);
+    ensures normal resource_borrowed(out_count);
+    ensures normal resource_on_return(eq, 0, resource_written(out_count));
+    ensures normal resource_on_return(eq, 0, resource_out(out_keys, nullable));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_keys));
+    ensures normal resource_on_return(eq, 0, resource_out(out_values, nullable));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_values));
+    ensures normal resource_return_none();
+};
+
+extern fn check_label_layout(expected_count: i32,
+                             expected_keys: ptr<mut, ptr<mut, u8>>,
+                             point_label_count: i32,
+                             point_keys: ptr<mut, ptr<mut, u8>>,
+                             point_values: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(expected_count);
+    ensures normal resource_borrowed(expected_keys);
+    ensures normal resource_borrowed(point_label_count);
+    ensures normal resource_released(point_keys, nullable);
+    ensures normal resource_borrowed(point_values);
+    ensures normal resource_return_none();
+};
+
+extern fn append_common_datapoint_metadata(point_metadata: ptr<mut, u8>,
+                                           point_map: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(point_metadata);
+    ensures normal resource_borrowed(point_map);
+    ensures normal resource_return_none();
+};
+
+extern fn clone_metric_metadata(context: ptr<mut, u8>,
+                                kvlist_index: ptr<mut, u8>,
+                                map: ptr<mut, u8>,
+                                metric_map: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(kvlist_index);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(metric_map);
+    ensures normal resource_return_none();
+};

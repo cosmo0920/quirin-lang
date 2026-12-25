@@ -224,3 +224,48 @@ contract {
     ensures normal resource_borrowed(config);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AF1):
+// - `flb_input_set_context` (`src/flb_input.c:2371-2374`,
+//   `include/fluent-bit/flb_input.h:488`): stores `context` into `in->context`;
+//   borrows `ins` and `context` and retains `context` in `ins`.
+// - `flb_input_ingestion_paused` (`src/flb_input.c:3219-3229`, static, unique
+//   across tree): pauses the ingress queue collector if enabled and sets the
+//   `ins->cmt_ingestion_paused` gauge to `1`; borrows `ins`.
+// - `flb_input_ingestion_resumed` (`src/flb_input.c:3231-3241`, static, unique
+//   across tree): resumes the ingress queue collector if enabled and sets the
+//   `ins->cmt_ingestion_paused` gauge to `0`; borrows `ins`.
+// - `flb_input_ingress_primitives_destroy` (`src/flb_input.c:96-104`, static,
+//   unique across tree): NULL-guarded; destroys `ins->ingress_queue_lock` and
+//   `ins->ingress_queue_space_available` in place without freeing `ins`;
+//   borrows `ins`.
+extern fn flb_input_set_context(ins: ptr<mut, u8>,
+                                context: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(context);
+    ensures normal resource_retained_by(context, ins);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_ingestion_paused(ins: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_ingestion_resumed(ins: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_ingress_primitives_destroy(ins: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_none();
+};

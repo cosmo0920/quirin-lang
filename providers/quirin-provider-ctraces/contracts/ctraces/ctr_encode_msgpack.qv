@@ -99,3 +99,17 @@ contract {
     ensures normal resource_released(buf, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/ctraces/src/ctr_encode_msgpack.c:143-149`, static, unique definition
+// across the tree):
+// - `pack_attributes`: reads `attr->kv` and encodes it into `writer` via
+//   `pack_kvlist`. Borrows `writer` and `attr`; returns void.
+extern fn pack_attributes(writer: ptr<mut, u8>,
+                          attr: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(writer);
+    ensures normal resource_borrowed(attr);
+    ensures normal resource_return_none();
+};

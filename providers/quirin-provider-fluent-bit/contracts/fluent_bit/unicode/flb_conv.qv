@@ -160,3 +160,17 @@ contract {
     ensures normal resource_borrowed(b4);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AF4,
+// `src/unicode/flb_conv.c:261-277`, `static inline`, unique):
+// - `store_coded_char`: writes the non-zero bytes of `code` sequentially to
+//   `dest` and returns the advanced interior pointer within `dest`. Borrows
+//   `dest` and `code`; returns a nullable interior pointer of `dest`.
+extern fn store_coded_char(dest: ptr<mut, u8>,
+                           code: u32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(dest);
+    ensures normal resource_borrowed(code);
+    ensures normal resource_return_interior(dest, nullable);
+};

@@ -128,3 +128,21 @@ contract {
     ensures normal resource_borrowed(in_size);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_decode_prometheus_remote_write.c:39-48`, static,
+// unique definition across the tree):
+// - `reserve_bytes`: checks whether `count * size` fits within
+//   `budget->remaining`, marking `budget->exceeded = 1` and returning `0` on
+//   overflow/exhaustion, or deducting `count * size` and returning `1`.
+//   Borrows `budget`, `count`, and `size`.
+extern fn reserve_bytes(budget: ptr<mut, u8>,
+                        count: usize,
+                        size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(budget);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_none();
+};

@@ -604,6 +604,7 @@
     {
       "functions": [
         "luaL_argerror",
+        "luaL_checkany",
         "luaL_checkinteger",
         "luaL_checklstring",
         "luaL_checknumber",
@@ -617,6 +618,7 @@
     {
       "functions": [
         "luaL_argerror",
+        "luaL_checkany",
         "luaL_checkinteger",
         "luaL_checklstring",
         "luaL_checknumber",
@@ -630,6 +632,7 @@
     {
       "functions": [
         "luaL_argerror",
+        "luaL_checkany",
         "luaL_checkinteger",
         "luaL_checklstring",
         "luaL_checknumber",
@@ -643,6 +646,7 @@
     {
       "functions": [
         "luaL_argerror",
+        "luaL_checkany",
         "luaL_checkinteger",
         "luaL_checklstring",
         "luaL_checknumber",
@@ -656,6 +660,7 @@
     {
       "functions": [
         "luaL_argerror",
+        "luaL_checkany",
         "luaL_checkinteger",
         "luaL_checklstring",
         "luaL_checknumber",
@@ -669,6 +674,7 @@
     {
       "functions": [
         "luaL_argerror",
+        "luaL_checkany",
         "luaL_checkinteger",
         "luaL_checklstring",
         "luaL_checknumber",
@@ -682,6 +688,7 @@
     {
       "functions": [
         "luaL_argerror",
+        "luaL_checkany",
         "luaL_checkinteger",
         "luaL_checklstring",
         "luaL_checknumber",
@@ -699,8 +706,10 @@
         "luaL_pushresult",
         "luaL_ref",
         "luaL_unref",
+        "lua_concat",
         "lua_createtable",
         "lua_getfield",
+        "lua_gettable",
         "lua_newuserdata",
         "lua_next",
         "lua_pushcclosure",
@@ -723,8 +732,10 @@
         "luaL_pushresult",
         "luaL_ref",
         "luaL_unref",
+        "lua_concat",
         "lua_createtable",
         "lua_getfield",
+        "lua_gettable",
         "lua_newuserdata",
         "lua_next",
         "lua_pushcclosure",
@@ -747,8 +758,10 @@
         "luaL_pushresult",
         "luaL_ref",
         "luaL_unref",
+        "lua_concat",
         "lua_createtable",
         "lua_getfield",
+        "lua_gettable",
         "lua_newuserdata",
         "lua_next",
         "lua_pushcclosure",
@@ -771,8 +784,10 @@
         "luaL_pushresult",
         "luaL_ref",
         "luaL_unref",
+        "lua_concat",
         "lua_createtable",
         "lua_getfield",
+        "lua_gettable",
         "lua_newuserdata",
         "lua_next",
         "lua_pushcclosure",
@@ -795,8 +810,10 @@
         "luaL_pushresult",
         "luaL_ref",
         "luaL_unref",
+        "lua_concat",
         "lua_createtable",
         "lua_getfield",
+        "lua_gettable",
         "lua_newuserdata",
         "lua_next",
         "lua_pushcclosure",
@@ -819,8 +836,10 @@
         "luaL_pushresult",
         "luaL_ref",
         "luaL_unref",
+        "lua_concat",
         "lua_createtable",
         "lua_getfield",
+        "lua_gettable",
         "lua_newuserdata",
         "lua_next",
         "lua_pushcclosure",
@@ -843,8 +862,10 @@
         "luaL_pushresult",
         "luaL_ref",
         "luaL_unref",
+        "lua_concat",
         "lua_createtable",
         "lua_getfield",
+        "lua_gettable",
         "lua_newuserdata",
         "lua_next",
         "lua_pushcclosure",
@@ -867,8 +888,10 @@
         "luaL_pushresult",
         "luaL_ref",
         "luaL_unref",
+        "lua_concat",
         "lua_createtable",
         "lua_getfield",
+        "lua_gettable",
         "lua_newuserdata",
         "lua_next",
         "lua_pushcclosure",
@@ -891,8 +914,10 @@
         "luaL_pushresult",
         "luaL_ref",
         "luaL_unref",
+        "lua_concat",
         "lua_createtable",
         "lua_getfield",
+        "lua_gettable",
         "lua_newuserdata",
         "lua_next",
         "lua_pushcclosure",
@@ -915,8 +940,10 @@
         "luaL_pushresult",
         "luaL_ref",
         "luaL_unref",
+        "lua_concat",
         "lua_createtable",
         "lua_getfield",
+        "lua_gettable",
         "lua_newuserdata",
         "lua_next",
         "lua_pushcclosure",
@@ -939,8 +966,10 @@
         "luaL_pushresult",
         "luaL_ref",
         "luaL_unref",
+        "lua_concat",
         "lua_createtable",
         "lua_getfield",
+        "lua_gettable",
         "lua_newuserdata",
         "lua_next",
         "lua_pushcclosure",
@@ -963,8 +992,10 @@
         "luaL_pushresult",
         "luaL_ref",
         "luaL_unref",
+        "lua_concat",
         "lua_createtable",
         "lua_getfield",
+        "lua_gettable",
         "lua_newuserdata",
         "lua_next",
         "lua_pushcclosure",
@@ -987,8 +1018,10 @@
         "luaL_pushresult",
         "luaL_ref",
         "luaL_unref",
+        "lua_concat",
         "lua_createtable",
         "lua_getfield",
+        "lua_gettable",
         "lua_newuserdata",
         "lua_next",
         "lua_pushcclosure",
@@ -1011,8 +1044,10 @@
         "luaL_pushresult",
         "luaL_ref",
         "luaL_unref",
+        "lua_concat",
         "lua_createtable",
         "lua_getfield",
+        "lua_gettable",
         "lua_newuserdata",
         "lua_next",
         "lua_pushcclosure",
@@ -1035,8 +1070,10 @@
         "luaL_pushresult",
         "luaL_ref",
         "luaL_unref",
+        "lua_concat",
         "lua_createtable",
         "lua_getfield",
+        "lua_gettable",
         "lua_newuserdata",
         "lua_next",
         "lua_pushcclosure",
@@ -1059,8 +1096,10 @@
         "luaL_pushresult",
         "luaL_ref",
         "luaL_unref",
+        "lua_concat",
         "lua_createtable",
         "lua_getfield",
+        "lua_gettable",
         "lua_newuserdata",
         "lua_next",
         "lua_pushcclosure",
@@ -1083,8 +1122,10 @@
         "luaL_pushresult",
         "luaL_ref",
         "luaL_unref",
+        "lua_concat",
         "lua_createtable",
         "lua_getfield",
+        "lua_gettable",
         "lua_newuserdata",
         "lua_next",
         "lua_pushcclosure",
@@ -1107,8 +1148,10 @@
         "luaL_pushresult",
         "luaL_ref",
         "luaL_unref",
+        "lua_concat",
         "lua_createtable",
         "lua_getfield",
+        "lua_gettable",
         "lua_newuserdata",
         "lua_next",
         "lua_pushcclosure",
@@ -1133,6 +1176,7 @@
         "lua_gethookcount",
         "lua_gethookmask",
         "lua_getinfo",
+        "lua_getlocal",
         "lua_getstack",
         "lua_getupvalue",
         "lua_pcall",
@@ -1151,6 +1195,7 @@
         "lua_gethookcount",
         "lua_gethookmask",
         "lua_getinfo",
+        "lua_getlocal",
         "lua_getstack",
         "lua_getupvalue",
         "lua_pcall",
@@ -1169,6 +1214,7 @@
         "lua_gethookcount",
         "lua_gethookmask",
         "lua_getinfo",
+        "lua_getlocal",
         "lua_getstack",
         "lua_getupvalue",
         "lua_pcall",
@@ -1187,6 +1233,7 @@
         "lua_gethookcount",
         "lua_gethookmask",
         "lua_getinfo",
+        "lua_getlocal",
         "lua_getstack",
         "lua_getupvalue",
         "lua_pcall",
@@ -1205,6 +1252,7 @@
         "lua_gethookcount",
         "lua_gethookmask",
         "lua_getinfo",
+        "lua_getlocal",
         "lua_getstack",
         "lua_getupvalue",
         "lua_pcall",
@@ -1223,6 +1271,7 @@
         "lua_gethookcount",
         "lua_gethookmask",
         "lua_getinfo",
+        "lua_getlocal",
         "lua_getstack",
         "lua_getupvalue",
         "lua_pcall",
@@ -1241,6 +1290,7 @@
         "lua_gethookcount",
         "lua_gethookmask",
         "lua_getinfo",
+        "lua_getlocal",
         "lua_getstack",
         "lua_getupvalue",
         "lua_pcall",
@@ -1309,6 +1359,17 @@
       "parameters": [
         "ptr<mut, u8>",
         "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "luaL_checkany",
+      "module": "luajit/error.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32"
       ],
       "result": "unit",
       "variadic": false
@@ -1501,6 +1562,17 @@
       "variadic": false
     },
     {
+      "arity": 2,
+      "function": "lua_concat",
+      "module": "luajit/table_alloc.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
       "arity": 3,
       "function": "lua_copy",
       "module": "luajit/stack.qv",
@@ -1623,6 +1695,18 @@
       "variadic": false
     },
     {
+      "arity": 3,
+      "function": "lua_getlocal",
+      "module": "luajit/call_debug.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "i32"
+      ],
+      "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
       "arity": 2,
       "function": "lua_getmetatable",
       "module": "luajit/push_raw.qv",
@@ -1643,6 +1727,17 @@
         "ptr<mut, u8>"
       ],
       "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "lua_gettable",
+      "module": "luajit/table_alloc.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32"
+      ],
+      "result": "unit",
       "variadic": false
     },
     {

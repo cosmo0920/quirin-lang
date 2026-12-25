@@ -81,3 +81,27 @@ contract {
     ensures normal resource_released(context, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AF3):
+// - `zstd_uncompress_unknown_size` (`src/flb_zstd.c:63-144`, `static`, unique
+//   across the tree): streaming decompression helper called by
+//   `flb_zstd_uncompress` when frame content size is unknown. Creates a
+//   temporary `ZSTD_DCtx`, allocates and grows `buf` via `flb_malloc`/
+//   `flb_realloc`, frees both on any error (`return -1`) without writing
+//   `*out_data`/`*out_len`, and on `return 0` frees `dctx` and writes the
+//   non-NULL owned `buf` to `*out_data` and decompressed length to `*out_len`.
+//   Borrows `in_data`, `in_len`, and `out_len`.
+extern fn zstd_uncompress_unknown_size(in_data: ptr<mut, u8>,
+                                       in_len: usize,
+                                       out_data: ptr<mut, ptr<mut, u8>>,
+                                       out_len: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(in_data);
+    ensures normal resource_borrowed(in_len);
+    ensures normal resource_on_return(eq, 0, resource_out(out_data, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_data));
+    ensures normal resource_borrowed(out_len);
+    ensures normal resource_on_return(eq, 0, resource_written(out_len));
+    ensures normal resource_return_none();
+};

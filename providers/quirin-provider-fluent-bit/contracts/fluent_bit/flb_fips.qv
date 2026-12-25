@@ -13,3 +13,17 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AF1):
+// - `flb_fips_init` (`src/flb_fips.c:70-227`,
+//   `include/fluent-bit/flb_fips.h:26`): NULL-checks `config`, reads scalar
+//   `config->fips_mode`, sets scalar `config->fips_mode_active`, and loads
+//   process-wide OpenSSL FIPS/base providers into file-static globals
+//   (unloading on error) under `fips_init_mutex`; borrows `config` and returns
+//   `0` or `-1`.
+extern fn flb_fips_init(config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

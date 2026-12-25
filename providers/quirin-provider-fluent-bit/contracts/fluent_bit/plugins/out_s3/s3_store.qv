@@ -233,3 +233,65 @@ contract {
     ensures normal resource_on_return(ne, 0, resource_owned(s3_file, nonnull));
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `buffer_size_reserve` (`plugins/out_s3/s3_store.c:78-115`): atomically
+//   reserves `bytes` against `ctx->current_buffer_size` and optionally writes
+//   scalar values to `*current_value` and `*new_value`; borrows all arguments.
+// - `quarantine_size_reserve` (`plugins/out_s3/s3_store.c:117-139`): atomically
+//   reserves `bytes` against `ctx->quarantine_buffer_size`; borrows all
+//   arguments.
+// - `buffer_size_release` (`plugins/out_s3/s3_store.c:141-153`): subtracts
+//   `bytes` from `ctx->current_buffer_size` via `counter_subtract`; borrows all
+//   arguments.
+// - `s3_store_under_travis_ci` (`plugins/out_s3/s3_store.c:155-163`): checks
+//   `getenv("CI")` and `getenv("TRAVIS")`, returning `FLB_TRUE` or `FLB_FALSE`.
+// - `restored_file_size_get` (`plugins/out_s3/s3_store.c:462-494`): temporarily
+//   brings `fsf->chunk` up if down, queries `cio_chunk_get_content_size`, and
+//   restores its down state; borrows `ctx` and `fsf`.
+
+extern fn buffer_size_reserve(ctx: ptr<mut, u8>,
+                              bytes: usize,
+                              current_value: ptr<mut, u8>,
+                              new_value: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_borrowed(current_value);
+    ensures normal resource_borrowed(new_value);
+    ensures normal resource_return_none();
+};
+
+extern fn quarantine_size_reserve(ctx: ptr<mut, u8>,
+                                  bytes: u64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_return_none();
+};
+
+extern fn buffer_size_release(ctx: ptr<mut, u8>,
+                              bytes: u64) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_return_none();
+};
+
+extern fn s3_store_under_travis_ci() -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+extern fn restored_file_size_get(ctx: ptr<mut, u8>,
+                                 fsf: ptr<mut, u8>) -> isize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(fsf);
+    ensures normal resource_return_none();
+};

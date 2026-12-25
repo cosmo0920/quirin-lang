@@ -128,3 +128,16 @@ contract {
     ensures normal resource_published(_new, head);
     ensures normal resource_return_none();
 };
+
+// Card AF7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cfl/include/cfl/cfl_list.h:234-247`):
+// - `cfl_list_cat(list, head)`: returns on `list == NULL || head == NULL`,
+//   otherwise splices the intrusive list elements of `list` onto the tail of
+//   `head`. Allocates and frees nothing; borrows `list` and `head`.
+extern fn cfl_list_cat(list: ptr<mut, u8>, head: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(list);
+    ensures normal resource_borrowed(head);
+    ensures normal resource_return_none();
+};

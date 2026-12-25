@@ -246,3 +246,17 @@ contract {
     ensures normal resource_released(instance, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cprofiles/src/cprof_encode_opentelemetry.c:856-910`, static, unique
+// definition across the tree):
+// - `destroy_profiles_dictionary`: leading `if (dict == NULL) return;`,
+//   destroys `mapping_table`, `location_table`, `function_table`,
+//   `link_table`, `string_table`, `attribute_table`, and `stack_table`, and
+//   calls `free(dict)`. Releases `dict` (`nullable`).
+extern fn destroy_profiles_dictionary(dict: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(dict, nullable);
+    ensures normal resource_return_none();
+};

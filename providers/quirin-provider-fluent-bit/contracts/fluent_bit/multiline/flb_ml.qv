@@ -205,3 +205,19 @@ contract {
     ensures normal resource_borrowed(config);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AF4,
+// `src/multiline/flb_ml.c:1513-1540`, external, unique):
+// - `flb_ml_stream_group_add_metadata`: returns `-1` when `group == NULL` or
+//   `metadata == NULL`; otherwise allocates a fresh entry, deep-copies
+//   `metadata` via `flb_ml_msgpack_object_deep_copy_convert` (freeing the
+//   entry on failure), and links it into `group->metadata_objects`, returning
+//   `0`. Borrows `group` and `metadata`.
+extern fn flb_ml_stream_group_add_metadata(group: ptr<mut, u8>,
+                                           metadata: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(group);
+    ensures normal resource_borrowed(metadata);
+    ensures normal resource_return_none();
+};

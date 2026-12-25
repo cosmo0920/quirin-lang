@@ -833,3 +833,65 @@ contract {
     ensures normal resource_borrowed(chunk_cobj);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AF2):
+// - `mp_cfl_to_msgpack` (`src/flb_mp.c:2362-2437`, static, unique): recursively
+//   serializes `var` into `mp_pck`/`mp_sbuf`; borrows all arguments and returns
+//   `0` or `-1`.
+// - `accessor_sub_pack` (`src/flb_mp.c:1885-1942`, static inline, unique):
+//   recursively packs unmatched msgpack keys/values into `mp_pck`; borrows all
+//   six arguments and returns `FLB_TRUE`/`FLB_FALSE`.
+// - `log_event_is_group_end` (`src/flb_mp.c:924-960`, static, unique): reads
+//   `data[0..bytes]` with a stack `mpack_reader_t` and returns `FLB_TRUE`/
+//   `FLB_FALSE`. Borrows both arguments.
+// - `encode_cfl_field` (`src/flb_mp.c:2579-2593`, static, unique): clears
+//   `buffer` and packs `obj` (or an empty map if `!obj`) via `mp_cfl_to_msgpack`;
+//   borrows all three arguments and returns `i32` status.
+
+extern fn mp_cfl_to_msgpack(var: ptr<mut, u8>,
+                            mp_sbuf: ptr<mut, u8>,
+                            mp_pck: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(var);
+    ensures normal resource_borrowed(mp_sbuf);
+    ensures normal resource_borrowed(mp_pck);
+    ensures normal resource_return_none();
+};
+
+extern fn accessor_sub_pack(mpa: ptr<mut, u8>,
+                            matched_indexes: ptr<mut, u8>,
+                            match_count: i32,
+                            mp_pck: ptr<mut, u8>,
+                            key: ptr<mut, u8>,
+                            val: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mpa);
+    ensures normal resource_borrowed(matched_indexes);
+    ensures normal resource_borrowed(match_count);
+    ensures normal resource_borrowed(mp_pck);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
+
+extern fn log_event_is_group_end(data: ptr<const, u8>,
+                                 bytes: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_return_none();
+};
+
+extern fn encode_cfl_field(obj: ptr<mut, u8>,
+                           buffer: ptr<mut, u8>,
+                           packer: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(obj);
+    ensures normal resource_borrowed(buffer);
+    ensures normal resource_borrowed(packer);
+    ensures normal resource_return_none();
+};

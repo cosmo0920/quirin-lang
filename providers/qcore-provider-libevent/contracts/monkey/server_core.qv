@@ -341,3 +341,65 @@ contract {
     ensures normal resource_borrowed(server);
     ensures normal resource_return_none();
 };
+
+// Card AF7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/monkey/mk_server/mk_lib.c`, `lib/monkey/mk_server/mk_http.c`):
+// - `mk_http_status` (`mk_lib.c:576-580`, `include/monkey/mk_lib.h:58`):
+//   assigns `req->headers.status = status` and returns `0`. Borrows `req` and
+//   `status`.
+// - `mk_http_header` (`mk_lib.c:583-623`, `include/monkey/mk_lib.h:59`):
+//   copies `key[0..key_len]` and `val[0..val_len]` into a freshly allocated
+//   header row buffer owned by `req->headers._extra_rows`; frees and retains
+//   no caller parameter. Returns `0` or `-1`.
+// - `mk_http_header_get` (`mk_http.c:1551-1579`, `include/monkey/mk_http.h`):
+//   looks up a known or extra header inside `req->session->parser` and returns
+//   a pointer borrowed from `req` or `NULL`. Borrows all arguments.
+// - `mk_http_keepalive_check` (`mk_http.c:1113-1144`, `include/monkey/mk_http.h`):
+//   reads/updates scalar keepalive fields on `cs`, `sr`, and `server` and
+//   returns `0` or `-1`; allocates/frees/retains nothing.
+extern fn mk_http_status(req: ptr<mut, u8>, status: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(req);
+    ensures normal resource_borrowed(status);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_http_header(req: ptr<mut, u8>,
+                         key: ptr<mut, u8>,
+                         key_len: i32,
+                         val: ptr<mut, u8>,
+                         val_len: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(req);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(key_len);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_borrowed(val_len);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_http_header_get(name: i32,
+                             req: ptr<mut, u8>,
+                             key: ptr<const, u8>,
+                             len: u32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(req);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_borrowed_from(req, nullable);
+};
+
+extern fn mk_http_keepalive_check(cs: ptr<mut, u8>,
+                                  sr: ptr<mut, u8>,
+                                  server: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cs);
+    ensures normal resource_borrowed(sr);
+    ensures normal resource_borrowed(server);
+    ensures normal resource_return_none();
+};

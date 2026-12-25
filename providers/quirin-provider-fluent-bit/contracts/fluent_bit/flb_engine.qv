@@ -86,3 +86,37 @@ contract {
     ensures normal resource_borrowed(status);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AF1):
+// - `flb_engine_evl_get` (`src/flb_engine.c:127-133`,
+//   `include/fluent-bit/flb_engine.h:76`): reads `FLB_TLS_GET(flb_engine_evl)`
+//   and returns the thread-local `struct mk_event_loop *`, not owned by the
+//   caller and not tied to a parameter (precedent: `flb_coro_get`).
+// - `flb_engine_failed` (`src/flb_engine.c:1178-1210`,
+//   `include/fluent-bit/flb_engine.h:73`): writes `FLB_ENGINE_FAILED` to
+//   `config->ch_notif[1]` (closing `config->ch_notif[1]` on write failure),
+//   sleeps 1s, and returns the write status; borrows `config`.
+// - `flb_engine_reschedule_retries` (`src/flb_engine.c:156-204`,
+//   `include/fluent-bit/flb_engine.h:84`): walks `config->inputs` tasks and
+//   retries, invalidating and immediately rescheduling retry timers via
+//   `flb_sched_request_invalidate`/`flb_sched_retry_now` (or scheduling
+//   deferred throttle wakeups); borrows `config` and invokes no callbacks.
+extern fn flb_engine_evl_get() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+extern fn flb_engine_failed(config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_engine_reschedule_retries(config: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

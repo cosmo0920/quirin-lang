@@ -19,9 +19,11 @@
         "wasm_runtime_instantiate",
         "wasm_runtime_is_import_func_linked",
         "wasm_runtime_is_wasi_mode",
+        "wasm_runtime_is_xip_file",
         "wasm_runtime_load",
         "wasm_runtime_malloc",
         "wasm_runtime_set_wasi_args_ex",
+        "wasm_runtime_terminate",
         "wasm_runtime_unload"
       ],
       "package": "checkers/wamr-check"
@@ -44,9 +46,11 @@
         "wasm_runtime_instantiate",
         "wasm_runtime_is_import_func_linked",
         "wasm_runtime_is_wasi_mode",
+        "wasm_runtime_is_xip_file",
         "wasm_runtime_load",
         "wasm_runtime_malloc",
         "wasm_runtime_set_wasi_args_ex",
+        "wasm_runtime_terminate",
         "wasm_runtime_unload"
       ],
       "package": "checkers/wamr-check"
@@ -69,9 +73,11 @@
         "wasm_runtime_instantiate",
         "wasm_runtime_is_import_func_linked",
         "wasm_runtime_is_wasi_mode",
+        "wasm_runtime_is_xip_file",
         "wasm_runtime_load",
         "wasm_runtime_malloc",
         "wasm_runtime_set_wasi_args_ex",
+        "wasm_runtime_terminate",
         "wasm_runtime_unload"
       ],
       "package": "checkers/wamr-check"
@@ -94,9 +100,11 @@
         "wasm_runtime_instantiate",
         "wasm_runtime_is_import_func_linked",
         "wasm_runtime_is_wasi_mode",
+        "wasm_runtime_is_xip_file",
         "wasm_runtime_load",
         "wasm_runtime_malloc",
         "wasm_runtime_set_wasi_args_ex",
+        "wasm_runtime_terminate",
         "wasm_runtime_unload"
       ],
       "package": "checkers/wamr-check"
@@ -119,9 +127,11 @@
         "wasm_runtime_instantiate",
         "wasm_runtime_is_import_func_linked",
         "wasm_runtime_is_wasi_mode",
+        "wasm_runtime_is_xip_file",
         "wasm_runtime_load",
         "wasm_runtime_malloc",
         "wasm_runtime_set_wasi_args_ex",
+        "wasm_runtime_terminate",
         "wasm_runtime_unload"
       ],
       "package": "checkers/wamr-check"
@@ -144,9 +154,11 @@
         "wasm_runtime_instantiate",
         "wasm_runtime_is_import_func_linked",
         "wasm_runtime_is_wasi_mode",
+        "wasm_runtime_is_xip_file",
         "wasm_runtime_load",
         "wasm_runtime_malloc",
         "wasm_runtime_set_wasi_args_ex",
+        "wasm_runtime_terminate",
         "wasm_runtime_unload"
       ],
       "package": "checkers/wamr-check"
@@ -169,9 +181,11 @@
         "wasm_runtime_instantiate",
         "wasm_runtime_is_import_func_linked",
         "wasm_runtime_is_wasi_mode",
+        "wasm_runtime_is_xip_file",
         "wasm_runtime_load",
         "wasm_runtime_malloc",
         "wasm_runtime_set_wasi_args_ex",
+        "wasm_runtime_terminate",
         "wasm_runtime_unload"
       ],
       "package": "checkers/wamr-check"
@@ -194,9 +208,11 @@
         "wasm_runtime_instantiate",
         "wasm_runtime_is_import_func_linked",
         "wasm_runtime_is_wasi_mode",
+        "wasm_runtime_is_xip_file",
         "wasm_runtime_load",
         "wasm_runtime_malloc",
         "wasm_runtime_set_wasi_args_ex",
+        "wasm_runtime_terminate",
         "wasm_runtime_unload"
       ],
       "package": "checkers/wamr-check"
@@ -219,9 +235,11 @@
         "wasm_runtime_instantiate",
         "wasm_runtime_is_import_func_linked",
         "wasm_runtime_is_wasi_mode",
+        "wasm_runtime_is_xip_file",
         "wasm_runtime_load",
         "wasm_runtime_malloc",
         "wasm_runtime_set_wasi_args_ex",
+        "wasm_runtime_terminate",
         "wasm_runtime_unload"
       ],
       "package": "checkers/wamr-check"
@@ -244,9 +262,11 @@
         "wasm_runtime_instantiate",
         "wasm_runtime_is_import_func_linked",
         "wasm_runtime_is_wasi_mode",
+        "wasm_runtime_is_xip_file",
         "wasm_runtime_load",
         "wasm_runtime_malloc",
         "wasm_runtime_set_wasi_args_ex",
+        "wasm_runtime_terminate",
         "wasm_runtime_unload"
       ],
       "package": "checkers/wamr-check"
@@ -269,9 +289,11 @@
         "wasm_runtime_instantiate",
         "wasm_runtime_is_import_func_linked",
         "wasm_runtime_is_wasi_mode",
+        "wasm_runtime_is_xip_file",
         "wasm_runtime_load",
         "wasm_runtime_malloc",
         "wasm_runtime_set_wasi_args_ex",
+        "wasm_runtime_terminate",
         "wasm_runtime_unload"
       ],
       "package": "checkers/wamr-check"
@@ -294,9 +316,11 @@
         "wasm_runtime_instantiate",
         "wasm_runtime_is_import_func_linked",
         "wasm_runtime_is_wasi_mode",
+        "wasm_runtime_is_xip_file",
         "wasm_runtime_load",
         "wasm_runtime_malloc",
         "wasm_runtime_set_wasi_args_ex",
+        "wasm_runtime_terminate",
         "wasm_runtime_unload"
       ],
       "package": "checkers/wamr-check"
@@ -319,9 +343,11 @@
         "wasm_runtime_instantiate",
         "wasm_runtime_is_import_func_linked",
         "wasm_runtime_is_wasi_mode",
+        "wasm_runtime_is_xip_file",
         "wasm_runtime_load",
         "wasm_runtime_malloc",
         "wasm_runtime_set_wasi_args_ex",
+        "wasm_runtime_terminate",
         "wasm_runtime_unload"
       ],
       "package": "checkers/wamr-check"
@@ -521,7 +547,9 @@
       "functions": [
         "wasm_runtime_addr_app_to_native",
         "wasm_runtime_addr_native_to_app",
+        "wasm_runtime_enlarge_memory",
         "wasm_runtime_get_app_addr_range",
+        "wasm_runtime_lookup_memory",
         "wasm_runtime_module_dup_data",
         "wasm_runtime_module_free",
         "wasm_runtime_module_malloc",
@@ -536,7 +564,9 @@
       "functions": [
         "wasm_runtime_addr_app_to_native",
         "wasm_runtime_addr_native_to_app",
+        "wasm_runtime_enlarge_memory",
         "wasm_runtime_get_app_addr_range",
+        "wasm_runtime_lookup_memory",
         "wasm_runtime_module_dup_data",
         "wasm_runtime_module_free",
         "wasm_runtime_module_malloc",
@@ -551,7 +581,9 @@
       "functions": [
         "wasm_runtime_addr_app_to_native",
         "wasm_runtime_addr_native_to_app",
+        "wasm_runtime_enlarge_memory",
         "wasm_runtime_get_app_addr_range",
+        "wasm_runtime_lookup_memory",
         "wasm_runtime_module_dup_data",
         "wasm_runtime_module_free",
         "wasm_runtime_module_malloc",
@@ -566,7 +598,9 @@
       "functions": [
         "wasm_runtime_addr_app_to_native",
         "wasm_runtime_addr_native_to_app",
+        "wasm_runtime_enlarge_memory",
         "wasm_runtime_get_app_addr_range",
+        "wasm_runtime_lookup_memory",
         "wasm_runtime_module_dup_data",
         "wasm_runtime_module_free",
         "wasm_runtime_module_malloc",
@@ -581,7 +615,9 @@
       "functions": [
         "wasm_runtime_addr_app_to_native",
         "wasm_runtime_addr_native_to_app",
+        "wasm_runtime_enlarge_memory",
         "wasm_runtime_get_app_addr_range",
+        "wasm_runtime_lookup_memory",
         "wasm_runtime_module_dup_data",
         "wasm_runtime_module_free",
         "wasm_runtime_module_malloc",
@@ -596,7 +632,9 @@
       "functions": [
         "wasm_runtime_addr_app_to_native",
         "wasm_runtime_addr_native_to_app",
+        "wasm_runtime_enlarge_memory",
         "wasm_runtime_get_app_addr_range",
+        "wasm_runtime_lookup_memory",
         "wasm_runtime_module_dup_data",
         "wasm_runtime_module_free",
         "wasm_runtime_module_malloc",

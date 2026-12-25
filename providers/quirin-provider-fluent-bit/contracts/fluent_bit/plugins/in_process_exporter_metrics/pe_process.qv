@@ -16,3 +16,23 @@ contract {
     quant live #ctx: flb_pe.process_regex_include_list |-> #released;
     quant live #ctx: flb_pe.process_regex_exclude_list |-> #released;
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `pe_process_init` (`plugins/in_process_exporter_metrics/pe_process.c:227-232`):
+//   configures process metrics on `ctx` and returns `0`; borrows `ctx`.
+// - `pe_process_update` (`plugins/in_process_exporter_metrics/pe_process.c:1188-1192`):
+//   collects and updates process metrics on `ctx` and returns `0`; borrows `ctx`.
+
+extern fn pe_process_init(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn pe_process_update(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};

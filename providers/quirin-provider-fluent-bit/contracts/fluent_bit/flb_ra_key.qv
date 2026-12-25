@@ -125,3 +125,38 @@ contract {
     ensures normal resource_borrowed(mp_pck);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AF2):
+// - `ra_key_val_id` (`src/flb_ra_key.c:108-134`, static, unique): read-only
+//   search for `ckey` in by-value `msgpack_object map` (projected as `record`);
+//   borrows both arguments and returns entry index or `-1`.
+// - `subkey_to_object` (`src/flb_ra_key.c:151-236`, static, unique): walks
+//   `subkeys` through `map`; on `return 0` writes borrowed pointers into `map`
+//   to `*out_key` (nullable when the terminal match is an array element) and
+//   `*out_val` (nonnull); on `-1` leaves both unwritten. Borrows all arguments.
+
+extern fn ra_key_val_id(ckey: ptr<mut, u8>,
+                        map: record) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ckey);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_return_none();
+};
+
+extern fn subkey_to_object(map: ptr<mut, u8>,
+                           subkeys: ptr<mut, u8>,
+                           out_key: ptr<mut, ptr<mut, u8>>,
+                           out_val: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(subkeys);
+    ensures normal resource_borrowed(out_key);
+    ensures normal resource_on_return(eq, 0, resource_written(out_key));
+    ensures normal resource_out_derived(out_key, map, nullable);
+    ensures normal resource_borrowed(out_val);
+    ensures normal resource_on_return(eq, 0, resource_written(out_val));
+    ensures normal resource_out_derived(out_val, map, nonnull);
+    ensures normal resource_return_none();
+};

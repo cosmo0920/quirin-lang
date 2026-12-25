@@ -2188,8 +2188,8 @@
       "sha256": "ca68fd35d557accac10dfb043d60e57fa096aeb97c53de09a38416e1f8c25303"
     },
     "monkey/server_core.qv": {
-      "clause_count": 141,
-      "declaration_count": 31,
+      "clause_count": 163,
+      "declaration_count": 35,
       "declarations": [
         {
           "clauses": 3,
@@ -2568,13 +2568,74 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "mk_http_status",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 7,
+          "name": "mk_http_header",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "mk_http_header_get",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "borrowed",
+                "nullable": true,
+                "parameter": 1
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "mk_http_keepalive_check",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "cfdd1d10dc94b3769d23ad0f5692435a54693d6635aee9e00b0e3a918a064837"
+      "sha256": "a463cb12d730407c53664d7c7d66809bd207e5f71917617201062ed7f7b93638"
     },
     "monkey/string.qv": {
       "clause_count": 3,

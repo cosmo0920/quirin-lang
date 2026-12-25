@@ -314,3 +314,18 @@ contract {
     ensures normal resource_written(result);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AF4,
+// `src/opentelemetry/flb_opentelemetry_otlp_json.c:183-204`, `static`, unique):
+// - `otlp_doc_to_sds`: serializes `doc` via `flb_json_mut_write[_pretty]` into
+//   a temporary `json_buffer`, copies it into a fresh `flb_sds_t` via
+//   `flb_sds_create_len`, frees `json_buffer`, and returns the owned `flb_sds_t`
+//   (or `NULL` on failure). Borrows `doc` and `pretty`.
+extern fn otlp_doc_to_sds(doc: ptr<mut, u8>,
+                          pretty: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(doc);
+    ensures normal resource_borrowed(pretty);
+    ensures normal resource_return_owned(nullable);
+};

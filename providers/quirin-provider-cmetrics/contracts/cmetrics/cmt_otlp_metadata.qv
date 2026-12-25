@@ -203,3 +203,28 @@ contract {
     ensures normal resource_borrowed(context);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_otlp_metadata.c`):
+// - `fingerprint_u64` (`:246-256`, static, unique definition across the tree):
+//   serializes `value` into an 8-byte little-endian stack buffer and feeds it
+//   to `cfl_hash_64bits_update(state, bytes, sizeof(bytes))`. Borrows `state`
+//   and `value`; returns void.
+// - `integer_bits` (`:755-761`, static, unique definition across the tree):
+//   reads `value->data.as_int64` or `value->data.as_uint64` as `uint64_t`
+//   without allocating or releasing. Borrows `value`; returns scalar `u64`.
+extern fn fingerprint_u64(state: ptr<mut, u8>,
+                          value: u64) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(state);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};
+
+extern fn integer_bits(value: ptr<mut, u8>) -> u64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};

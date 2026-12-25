@@ -219,3 +219,42 @@ contract {
     ensures normal resource_borrowed(pStmt);
     ensures normal resource_return_none();
 };
+
+// `vdbeapi.c:1448-1457`: returns a pointer into `pStmt`'s internal column
+// buffer for column `iCol` (valid until next step/reset/finalize).
+extern fn sqlite3_column_blob(pStmt: ptr<mut, u8>, iCol: i32) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pStmt);
+    ensures normal resource_borrowed(iCol);
+    ensures normal resource_return_interior(pStmt, nullable);
+};
+
+// `vdbeapi.c:1617-1619`: returns a pointer into `pStmt`'s internal column
+// name metadata for column `N` (NULL if out of range or OOM).
+extern fn sqlite3_column_name(pStmt: ptr<mut, u8>, N: i32) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pStmt);
+    ensures normal resource_borrowed(N);
+    ensures normal resource_return_interior(pStmt, nullable);
+};
+
+// `vdbeapi.c:2066-2068`: returns 1-based parameter index for named parameter
+// `zName` in `pStmt` (0 if not found).
+extern fn sqlite3_bind_parameter_index(pStmt: ptr<mut, u8>, zName: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pStmt);
+    ensures normal resource_borrowed(zName);
+    ensures normal resource_return_none();
+};
+
+// `vdbeapi.c:2183-2186`: returns 1 if `pStmt` is non-NULL and has been stepped
+// at least once without finishing or being reset, 0 otherwise.
+extern fn sqlite3_stmt_busy(pStmt: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pStmt);
+    ensures normal resource_return_none();
+};

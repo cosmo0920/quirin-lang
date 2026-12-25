@@ -16,3 +16,39 @@ contract {
     ensures normal resource_return_none();
     quant live #ctx: in_gpu_metrics.nvml_lib_handle |-> #released;
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `nvml_gpu_initialize` (`plugins/in_gpu_metrics/nvml_gpu.c:543-620`):
+//   loads libnvidia-ml via `dlopen`, resolves required/optional symbols, and
+//   initializes NVML, closing `ctx->nvml_lib_handle` on failure; borrows `ctx`
+//   and returns `0` or `-1`.
+// - `nvml_gpu_detect_cards` (`plugins/in_gpu_metrics/nvml_gpu.c:622-679`):
+//   enumerates NVML devices and registers cards into `ctx`; borrows `ctx` and
+//   returns `0` or `-1`.
+// - `nvml_gpu_collect_metrics` (`plugins/in_gpu_metrics/nvml_gpu.c:681-788`):
+//   queries NVML metrics for `card` into `ctx`'s gauges, destroying any
+//   temporary `fallback_card_id` SDS before returning; borrows `ctx` and
+//   `card`, returns `0` or `-1`.
+
+extern fn nvml_gpu_initialize(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn nvml_gpu_detect_cards(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn nvml_gpu_collect_metrics(ctx: ptr<mut, u8>,
+                                   card: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(card);
+    ensures normal resource_return_none();
+};

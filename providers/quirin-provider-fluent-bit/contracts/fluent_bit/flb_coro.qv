@@ -44,3 +44,17 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AF1):
+// - `flb_coro_set` (`src/flb_coro.c:52-55`,
+//   `include/fluent-bit/flb_coro.h:115`): stores unowned `coro` into
+//   thread-local `flb_coro_key` (`FLB_TLS_SET`, precedent:
+//   `flb_engine_evl_set` in `flb_engine.qv`); borrows `coro` and retains it
+//   in global/TLS state.
+extern fn flb_coro_set(coro: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(coro);
+    ensures normal resource_retained_by(coro, global);
+    ensures normal resource_return_none();
+};

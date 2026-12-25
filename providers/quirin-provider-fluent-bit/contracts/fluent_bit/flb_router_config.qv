@@ -112,3 +112,59 @@ contract {
     ensures normal resource_released(condition, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AF2):
+// - `variant_to_sds` (`src/flb_router_config.c:50-87`, static, unique):
+//   formats or copies `var` into a fresh caller-owned `flb_sds_t` (released
+//   by `flb_sds_destroy`) or returns `NULL`. Borrows `var`.
+// - `route_condition_rule_destroy` (`src/flb_router_config.c:258-281`, static,
+//   unique): dereferences `rule` unconditionally, destroys `field`/`op`/`value`/
+//   `values`, and calls `flb_free(rule)`. Releases nonnull `rule`.
+// - `route_outputs_destroy` (`src/flb_router_config.c:306-323`, static,
+//   unique): unlinks and frees every `struct flb_route_output` in
+//   `route->outputs` without freeing `route` itself. Borrows `route`.
+// - `input_routes_destroy` (`src/flb_router_config.c:363-401`, static,
+//   unique): returns early if `!input`, destroys `processors`, `routes`,
+//   `input_name`, and `plugin_name`, and calls `flb_free(input)`. Releases
+//   nullable `input`.
+// - `add_processor_properties` (`src/flb_router_config.c:420-462`, static,
+//   unique): copies non-`"name"` entries from `kvlist` into newly allocated
+//   `struct flb_route_processor_property` nodes linked onto
+//   `processor->properties`, freeing on OOM. Borrows both arguments.
+
+extern fn variant_to_sds(var: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(var);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn route_condition_rule_destroy(rule: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(rule, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn route_outputs_destroy(route: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(route);
+    ensures normal resource_return_none();
+};
+
+extern fn input_routes_destroy(input: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(input, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn add_processor_properties(processor: ptr<mut, u8>,
+                                   kvlist: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(processor);
+    ensures normal resource_borrowed(kvlist);
+    ensures normal resource_return_none();
+};

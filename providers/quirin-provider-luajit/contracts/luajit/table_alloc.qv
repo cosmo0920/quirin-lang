@@ -181,3 +181,23 @@ contract {
     ensures normal resource_borrowed(B);
     ensures normal resource_return_none();
 };
+
+// `lj_api.c:786-796`: pushes `t[k]` onto stack where `t` is at `idx` and `k`
+// is at stack top (may invoke `__index` metamethod).
+extern fn lua_gettable(L: ptr<mut, u8>, idx: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(idx);
+    ensures normal resource_return_none();
+};
+
+// `lj_api.c:760-782`: concatenates top `n` values on `L`'s stack (may allocate
+// or invoke `__concat` metamethod).
+extern fn lua_concat(L: ptr<mut, u8>, n: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(n);
+    ensures normal resource_return_none();
+};

@@ -918,3 +918,73 @@ contract {
     ensures normal resource_borrowed(blocksize);
     ensures normal resource_return_none();
 };
+
+// Card AF10-OpenSSL-Wave-13. EVP_MD_meth_get_result_size:
+// https://docs.openssl.org/3.5/man3/EVP_MD_meth_new/ (in `doc-snapshots.json`).
+// HISTORY (3.5): "The functions described here were added in OpenSSL 1.1."
+// DESCRIPTION (3.5): returns the digest result size configured on `md`. Pure
+// scalar field getter; borrows `md`, transfers or returns no custody, invokes
+// no callbacks.
+// Pinned prototype: `int EVP_MD_meth_get_result_size(const EVP_MD *md)`
+// (openssl/evp.h).
+extern fn EVP_MD_meth_get_result_size(md: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_borrowed(md);
+    ensures normal resource_return_none();
+};
+
+// Card AF10-OpenSSL-Wave-13. EVP_MD_meth_set_result_size:
+// https://docs.openssl.org/3.5/man3/EVP_MD_meth_new/ (in `doc-snapshots.json`).
+// HISTORY (3.5): "The functions described here were added in OpenSSL 1.1."
+// DESCRIPTION (3.5): sets the digest result size on `md` to `resultsize` and
+// returns 1. Pure scalar field setter; borrows `md` and `resultsize`,
+// transfers or returns no custody, invokes no callbacks.
+// Pinned prototype: `int EVP_MD_meth_set_result_size(EVP_MD *md, int resultsize)`
+// (openssl/evp.h).
+extern fn EVP_MD_meth_set_result_size(md: ptr<mut, u8>, resultsize: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_borrowed(md);
+    ensures normal resource_borrowed(resultsize);
+    ensures normal resource_return_none();
+};
+
+// Card AF10-OpenSSL-Wave-13. EVP_MD_meth_get_flags:
+// https://docs.openssl.org/3.5/man3/EVP_MD_meth_new/ (in `doc-snapshots.json`).
+// HISTORY (3.5): "The functions described here were added in OpenSSL 1.1."
+// DESCRIPTION (3.5): returns the flags bitmask configured on `md`. Pure scalar
+// field getter; borrows `md`, transfers or returns no custody, invokes no
+// callbacks.
+// Pinned prototype: `unsigned long EVP_MD_meth_get_flags(const EVP_MD *md)`
+// (openssl/evp.h).
+extern fn EVP_MD_meth_get_flags(md: ptr<const, u8>) -> u64
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_borrowed(md);
+    ensures normal resource_return_none();
+};
+
+// Card AF10-OpenSSL-Wave-13. EVP_MD_meth_set_flags:
+// https://docs.openssl.org/3.5/man3/EVP_MD_meth_new/ (in `doc-snapshots.json`).
+// HISTORY (3.5): "The functions described here were added in OpenSSL 1.1."
+// DESCRIPTION (3.5): sets the flags bitmask on `md` to `flags` and returns 1.
+// Pure scalar field setter; borrows `md` and `flags`, transfers or returns no
+// custody, invokes no callbacks.
+// Pinned prototype: `int EVP_MD_meth_set_flags(EVP_MD *md, unsigned long flags)`
+// (openssl/evp.h).
+extern fn EVP_MD_meth_set_flags(md: ptr<mut, u8>, flags: u64) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_borrowed(md);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_return_none();
+};

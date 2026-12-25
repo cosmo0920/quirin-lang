@@ -65,3 +65,128 @@ contract {
     ensures normal resource_borrowed(size);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AF4,
+// `src/config_format/flb_cf_yaml.c`, all single `static` definitions across the tree):
+// - `yaml_error_event_line` (`:446-479`): reads `event`, `state`, `ctx->includes`,
+//   and `ctx->event_file` for `flb_error` logging; borrows all arguments.
+// - `state_pop` (`:3227-3230`): 1-line wrapper returning
+//   `state_pop_with_cleanup(ctx, FLB_FALSE)`; borrows `ctx` and returns a nullable
+//   pointer borrowed from `ctx`.
+// - `state_push_section` (`:2888-2902`): calls `state_push(ctx, state_num)`, sets
+//   `state->section = section`, and returns `state`; borrows all arguments and
+//   returns a nullable pointer borrowed from `ctx`.
+// - `state_push_key` (`:2904-2928`): copies `key` via `flb_sds_create`, calls
+//   `state_push(ctx, state_num)` (destroying `skey` on failure), attaches `skey`
+//   with `HAS_KEY`, and returns `state`; borrows all arguments and returns a
+//   nullable pointer borrowed from `ctx`.
+// - `state_push_withvals` (`:3092-3115`): allocates `cfl_kvlist_create()`, calls
+//   `state_push(ctx, state_num)` (destroying `kvlist` on failure), attaches
+//   `kvlist` with `HAS_KEYVALS`, and returns `state`; `parent` is unused; borrows
+//   all arguments and returns a nullable pointer borrowed from `ctx`.
+// - `state_push_variant` (`:3038-3090`): allocates a `cfl_variant` wrapping a
+//   kvlist or array, calls `state_push(ctx, STATE_PLUGIN_VARIANT)` (destroying
+//   `variant` on failure), attaches `variant` to `state`, and returns `state`;
+//   `parent` is unused; borrows all arguments and returns a nullable pointer
+//   borrowed from `ctx`.
+// - `add_section_type` (`:359-403`): calls `flb_cf_section_create(conf, ...)`
+//   and stores the `conf`-owned section pointer in `state->cf_section`, returning
+//   `0` or `-1`; borrows `conf` and `state`, with `conf` retained by `state`.
+// - `print_current_properties` (`:753-779`): logs `state->keyvals` entries via
+//   `flb_debug`; borrows `state`.
+// - `state_create_section` (`:3141-3154`): calls `flb_cf_section_create(conf,
+//   name, 0)` and stores the `conf`-owned section pointer in `state->cf_section`,
+//   returning `0` or `-1`; borrows all arguments, with `conf` retained by `state`.
+
+extern fn yaml_error_event_line(ctx: ptr<mut, u8>,
+                                state: ptr<mut, u8>,
+                                event: ptr<mut, u8>,
+                                line: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(state);
+    ensures normal resource_borrowed(event);
+    ensures normal resource_borrowed(line);
+    ensures normal resource_return_none();
+};
+
+extern fn state_pop(ctx: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_borrowed_from(ctx, nullable);
+};
+
+extern fn state_push_section(ctx: ptr<mut, u8>,
+                             state_num: u32,
+                             section: u32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(state_num);
+    ensures normal resource_borrowed(section);
+    ensures normal resource_return_borrowed_from(ctx, nullable);
+};
+
+extern fn state_push_key(ctx: ptr<mut, u8>,
+                         state_num: u32,
+                         key: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(state_num);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_return_borrowed_from(ctx, nullable);
+};
+
+extern fn state_push_withvals(ctx: ptr<mut, u8>,
+                              parent: ptr<mut, u8>,
+                              state_num: u32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(parent);
+    ensures normal resource_borrowed(state_num);
+    ensures normal resource_return_borrowed_from(ctx, nullable);
+};
+
+extern fn state_push_variant(ctx: ptr<mut, u8>,
+                             parent: ptr<mut, u8>,
+                             is_kvlist: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(parent);
+    ensures normal resource_borrowed(is_kvlist);
+    ensures normal resource_return_borrowed_from(ctx, nullable);
+};
+
+extern fn add_section_type(conf: ptr<mut, u8>,
+                           state: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(conf);
+    ensures normal resource_borrowed(state);
+    ensures normal resource_retained_by(conf, state);
+    ensures normal resource_return_none();
+};
+
+extern fn print_current_properties(state: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(state);
+    ensures normal resource_return_none();
+};
+
+extern fn state_create_section(conf: ptr<mut, u8>,
+                               state: ptr<mut, u8>,
+                               name: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(conf);
+    ensures normal resource_borrowed(state);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_retained_by(conf, state);
+    ensures normal resource_return_none();
+};

@@ -297,3 +297,51 @@ contract {
     ensures normal resource_borrowed(dropped_events_count);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/ctraces/src/ctr_encode_opentelemetry.c`, static helpers with unique
+// definitions across the tree):
+// - `set_attributes_from_ctr` (`:553-560`): returns `NULL` when `attr == NULL`,
+//   otherwise delegates to `ctr_kvlist_to_otlp_kvpair_list(attr->kv)` which
+//   allocates an owned `Opentelemetry__Proto__Common__V1__KeyValue **` array
+//   or returns `NULL`. Borrows `attr`; returns owned nullable pointer.
+// - `get_attributes_count` (`:578-585`): returns `0` when `attr == NULL`,
+//   otherwise returns `cfl_kvlist_count(attr->kv)`. Borrows `attr`; returns
+//   scalar `usize`.
+// - `destroy_links` (`:1303-1320`): leading `if (links == NULL) return;`,
+//   destroys each non-NULL link element and calls `free(links)`. Releases
+//   `links` (`nullable`); borrows `count`.
+// - `destroy_spans` (`:1360-1373`): leading `if (spans == NULL) return;`,
+//   destroys each span element and calls `free(spans)`. Releases `spans`
+//   (`nullable`); borrows `count`.
+extern fn set_attributes_from_ctr(attr: ptr<mut, u8>) -> ptr<mut, ptr<mut, u8>>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(attr);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn get_attributes_count(attr: ptr<mut, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(attr);
+    ensures normal resource_return_none();
+};
+
+extern fn destroy_links(links: ptr<mut, ptr<mut, u8>>,
+                        count: usize) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(links, nullable);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_return_none();
+};
+
+extern fn destroy_spans(spans: ptr<mut, ptr<mut, u8>>,
+                        count: usize) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(spans, nullable);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_return_none();
+};

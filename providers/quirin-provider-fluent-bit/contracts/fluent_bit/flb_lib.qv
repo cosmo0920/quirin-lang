@@ -54,3 +54,16 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AF1):
+// - `flb_context_set` (`src/flb_lib.c:1071-1074`,
+//   `include/fluent-bit/flb_lib.h:110`): stores unowned `ctx` into
+//   thread-local `flb_lib_active_context` (`FLB_TLS_SET`, precedent:
+//   `flb_engine_evl_set`); borrows `ctx` and retains it in global/TLS state.
+extern fn flb_context_set(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_retained_by(ctx, global);
+    ensures normal resource_return_none();
+};

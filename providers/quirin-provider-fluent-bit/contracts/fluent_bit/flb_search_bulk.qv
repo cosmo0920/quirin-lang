@@ -44,3 +44,35 @@ contract {
     ensures normal resource_borrowed(offset);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AF3):
+// - `json_skip_value` (`src/flb_search_bulk.c:241-270`, `static`, unique
+//   across the tree): advances `*offset` past a JSON value (string, object,
+//   array, literal, or number) in `json[0..size]` up to recursion `depth`,
+//   returning `0` or `-1`. No allocations, frees, or pointer retention;
+//   borrows all arguments.
+// - `top_level_errors_is_false` (`src/flb_search_bulk.c:272-321`, `static`,
+//   unique across the tree): scans top-level keys of JSON object `json[0..size]`
+//   for `"errors": false`, returning `FLB_TRUE` or `FLB_FALSE`. No allocations,
+//   frees, or pointer retention; borrows `json` and `size`.
+extern fn json_skip_value(json: ptr<const, u8>,
+                          size: usize,
+                          offset: ptr<mut, u8>,
+                          depth: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(json);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_borrowed(offset);
+    ensures normal resource_borrowed(depth);
+    ensures normal resource_return_none();
+};
+
+extern fn top_level_errors_is_false(json: ptr<const, u8>,
+                                    size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(json);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_none();
+};

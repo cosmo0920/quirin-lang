@@ -222,3 +222,23 @@ contract {
     ensures normal resource_confined_writes(module_inst);
     ensures normal resource_return_none();
 };
+
+// `wasm_runtime_common.c:1003`: pure read-only check whether `buf[0..size)` is
+// an AoT XIP (execute-in-place) file.
+extern fn wasm_runtime_is_xip_file(buf: ptr<const, u8>, size: u32) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_none();
+};
+
+// `wasm_runtime_common.c:3225`: sets `"terminated by user"` exception on
+// `module_inst` without freeing `module_inst`.
+extern fn wasm_runtime_terminate(module_inst: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(module_inst);
+    ensures normal resource_confined_writes(module_inst);
+    ensures normal resource_return_none();
+};

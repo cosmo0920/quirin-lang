@@ -58,3 +58,18 @@ contract {
     ensures normal resource_borrowed(len);
     ensures normal resource_return_none();
 };
+
+// Card AF7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cfl/lib/xxhash/xxhash.h:6689-6702`, prototype `:1366`,
+// namespace-prefixed via `lib/cfl/include/cfl/cfl_hash.h:26,32` ->
+// `lib/cfl/lib/xxhash/xxh3.h:54` `#define XXH_INLINE_ALL` ->
+// `xxhash.h:392,496` `XXH_NAMESPACE = XXH_INLINE_`):
+// - `XXH_INLINE_XXH3_64bits_digest(state)`: pure read-only digest computation
+//   over `*state`; does not allocate, free, mutate, or retain `state`, and
+//   returns a scalar `XXH64_hash_t` (`uint64_t` -> `u64`).
+extern fn XXH_INLINE_XXH3_64bits_digest(state: ptr<const, u8>) -> u64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(state);
+    ensures normal resource_return_none();
+};

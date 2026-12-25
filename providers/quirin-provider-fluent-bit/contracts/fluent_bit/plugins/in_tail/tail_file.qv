@@ -159,3 +159,24 @@ contract {
     ensures normal resource_borrowed(context);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `flb_tail_pack_line_map` (`plugins/in_tail/tail_file.c:511-569`): repacks
+//   the msgpack map in `*data` (`*data_size` bytes) into
+//   `file->sl_log_event_encoder` with optional `path_key`/`offset_key`;
+//   borrows all arguments and returns `0` or `-1`.
+
+extern fn flb_tail_pack_line_map(time: ptr<mut, u8>,
+                                 data: ptr<mut, ptr<mut, u8>>,
+                                 data_size: ptr<mut, u8>,
+                                 file: ptr<mut, u8>,
+                                 processed_bytes: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(time);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(data_size);
+    ensures normal resource_borrowed(file);
+    ensures normal resource_borrowed(processed_bytes);
+    ensures normal resource_return_none();
+};

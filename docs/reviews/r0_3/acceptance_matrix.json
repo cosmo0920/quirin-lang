@@ -6769,7 +6769,7 @@
   ]
  },
  "corpus": {
-  "contract_modules": 523,
+  "contract_modules": 618,
   "contract_modules_pinned_by": "compiler/tests/qcore_contract_corpus.rs",
   "contract_clause_pin": {
    "const": "EXPECTED_CONTRACTS",
@@ -7085,7 +7085,7 @@
   "workspace_tests": 12252,
   "provider_tests": 245,
   "python_evidence_validator_tests": 939,
-  "lean_audits": 731,
+  "lean_audits": 733,
   "lean_audit_files": [
    "AuditAbiEnumConstPointer.lean",
    "AuditAddressArrowPlace.lean",
@@ -7220,6 +7220,7 @@
    "AuditContractRevisionMode.lean",
    "AuditContractSupersession.lean",
    "AuditContractTipMode.lean",
+   "AuditContractUnion.lean",
    "AuditContractViewProjection.lean",
    "AuditCopyBindSocketShape.lean",
    "AuditCorrelatedGuard.lean",
@@ -7308,6 +7309,7 @@
    "AuditDiagnosticOwnership.lean",
    "AuditDialectTargetIdentity.lean",
    "AuditDisjointFootprint.lean",
+   "AuditDistinctTypeDisjointness.lean",
    "AuditDuplicateTypedefReading.lean",
    "AuditElaborationCore.lean",
    "AuditElaboratorCallFootprints.lean",
@@ -7825,7 +7827,7 @@
   "cargo_clippy": "clean",
   "standing_gate": "full landing gate on 49c882aa6 (base 82bab189d): 14 steps exit 0; Rust 12252 passed, 0 failed, 27 ignored; providers 245; Python 939 tests; Lean 731 audits by a separate run",
   "full_language_conformance": false,
-  "measurement_provenance": "integrator_supplied (docs/reports/condvar-repeated-destroy/integration/gate.json)"
+  "measurement_provenance": "carried_from_previous_matrix: these numbers were NOT measured for this regeneration; pass --gate PATH with the standing-gate results of this checkpoint to replace them"
  },
  "named_followups": [
   {

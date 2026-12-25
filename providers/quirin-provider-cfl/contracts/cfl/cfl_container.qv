@@ -161,3 +161,35 @@ contract {
     ensures normal resource_retained_by(owner, kvlist);
     ensures normal resource_return_none();
 };
+
+// Card AF7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cfl/src/cfl_container.c`, prototypes in
+// `lib/cfl/include/cfl/cfl_container.h:53-56`):
+// - `cfl_container_move_variant_to_array` (`cfl_container.c:475-524`): returns
+//   -1 on NULL arguments, already-owned `variant`, cycle, or claim failure;
+//   otherwise stores the non-owning back-pointer `parent_array = array` on any
+//   child container of `variant`, sets `variant->owned = CFL_TRUE`, and
+//   returns 0. Allocates and frees nothing; `variant` retains `array`
+//   (`resource_retained_by(array, variant)`).
+// - `cfl_container_move_variant_to_kvlist` (`cfl_container.c:526-575`):
+//   symmetric for `kvlist`; stores `parent_kvlist = kvlist` on any child
+//   container of `variant`, sets `variant->owned = CFL_TRUE`, and returns 0.
+//   Allocates and frees nothing; `variant` retains `kvlist`
+//   (`resource_retained_by(kvlist, variant)`).
+extern fn cfl_container_move_variant_to_array(array: ptr<mut, u8>, variant: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(array);
+    ensures normal resource_borrowed(variant);
+    ensures normal resource_retained_by(array, variant);
+    ensures normal resource_return_none();
+};
+
+extern fn cfl_container_move_variant_to_kvlist(kvlist: ptr<mut, u8>, variant: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(kvlist);
+    ensures normal resource_borrowed(variant);
+    ensures normal resource_retained_by(kvlist, variant);
+    ensures normal resource_return_none();
+};

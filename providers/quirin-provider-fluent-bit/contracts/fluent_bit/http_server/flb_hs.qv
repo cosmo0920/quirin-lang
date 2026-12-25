@@ -177,3 +177,16 @@ contract {
     ensures normal resource_released(hs, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AF4,
+// `src/http_server/flb_hs.c:445-463`, `static`, unique):
+// - `flb_hs_state_destroy`: destroys embedded `hs->metrics`, `hs->metrics_v2`,
+//   and `hs->storage_metrics` buffers, frees `hs->health_metrics` list entries,
+//   and destroys `hs->health_metrics_lock` without freeing `hs` itself.
+//   Borrows `hs`.
+extern fn flb_hs_state_destroy(hs: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(hs);
+    ensures normal resource_return_none();
+};

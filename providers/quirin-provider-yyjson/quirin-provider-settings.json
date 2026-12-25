@@ -52,6 +52,7 @@
     },
     {
       "functions": [
+        "yyjson_arr_get",
         "yyjson_arr_size",
         "yyjson_doc_free",
         "yyjson_doc_get_read_size",
@@ -67,7 +68,9 @@
         "yyjson_get_uint",
         "yyjson_is_arr",
         "yyjson_is_bool",
+        "yyjson_is_int",
         "yyjson_is_null",
+        "yyjson_is_num",
         "yyjson_is_obj",
         "yyjson_is_str",
         "yyjson_mut_arr",
@@ -82,6 +85,7 @@
         "yyjson_mut_strcpy",
         "yyjson_mut_strncpy",
         "yyjson_mut_uint",
+        "yyjson_obj_get",
         "yyjson_obj_size"
       ],
       "module": "yyjson/inlines.qv",
@@ -89,6 +93,7 @@
     },
     {
       "functions": [
+        "yyjson_arr_get",
         "yyjson_arr_size",
         "yyjson_doc_free",
         "yyjson_doc_get_read_size",
@@ -104,7 +109,9 @@
         "yyjson_get_uint",
         "yyjson_is_arr",
         "yyjson_is_bool",
+        "yyjson_is_int",
         "yyjson_is_null",
+        "yyjson_is_num",
         "yyjson_is_obj",
         "yyjson_is_str",
         "yyjson_mut_arr",
@@ -119,6 +126,7 @@
         "yyjson_mut_strcpy",
         "yyjson_mut_strncpy",
         "yyjson_mut_uint",
+        "yyjson_obj_get",
         "yyjson_obj_size"
       ],
       "module": "yyjson/inlines.qv",
@@ -126,6 +134,7 @@
     },
     {
       "functions": [
+        "yyjson_arr_get",
         "yyjson_arr_size",
         "yyjson_doc_free",
         "yyjson_doc_get_read_size",
@@ -141,7 +150,9 @@
         "yyjson_get_uint",
         "yyjson_is_arr",
         "yyjson_is_bool",
+        "yyjson_is_int",
         "yyjson_is_null",
+        "yyjson_is_num",
         "yyjson_is_obj",
         "yyjson_is_str",
         "yyjson_mut_arr",
@@ -156,6 +167,7 @@
         "yyjson_mut_strcpy",
         "yyjson_mut_strncpy",
         "yyjson_mut_uint",
+        "yyjson_obj_get",
         "yyjson_obj_size"
       ],
       "module": "yyjson/inlines.qv",
@@ -163,6 +175,7 @@
     },
     {
       "functions": [
+        "yyjson_arr_get",
         "yyjson_arr_size",
         "yyjson_doc_free",
         "yyjson_doc_get_read_size",
@@ -178,7 +191,9 @@
         "yyjson_get_uint",
         "yyjson_is_arr",
         "yyjson_is_bool",
+        "yyjson_is_int",
         "yyjson_is_null",
+        "yyjson_is_num",
         "yyjson_is_obj",
         "yyjson_is_str",
         "yyjson_mut_arr",
@@ -193,6 +208,7 @@
         "yyjson_mut_strcpy",
         "yyjson_mut_strncpy",
         "yyjson_mut_uint",
+        "yyjson_obj_get",
         "yyjson_obj_size"
       ],
       "module": "yyjson/inlines.qv",
@@ -200,6 +216,7 @@
     },
     {
       "functions": [
+        "yyjson_arr_get",
         "yyjson_arr_size",
         "yyjson_doc_free",
         "yyjson_doc_get_read_size",
@@ -215,7 +232,9 @@
         "yyjson_get_uint",
         "yyjson_is_arr",
         "yyjson_is_bool",
+        "yyjson_is_int",
         "yyjson_is_null",
+        "yyjson_is_num",
         "yyjson_is_obj",
         "yyjson_is_str",
         "yyjson_mut_arr",
@@ -230,6 +249,7 @@
         "yyjson_mut_strcpy",
         "yyjson_mut_strncpy",
         "yyjson_mut_uint",
+        "yyjson_obj_get",
         "yyjson_obj_size"
       ],
       "module": "yyjson/inlines.qv",
@@ -237,6 +257,7 @@
     },
     {
       "functions": [
+        "yyjson_arr_get",
         "yyjson_arr_size",
         "yyjson_doc_free",
         "yyjson_doc_get_read_size",
@@ -252,7 +273,9 @@
         "yyjson_get_uint",
         "yyjson_is_arr",
         "yyjson_is_bool",
+        "yyjson_is_int",
         "yyjson_is_null",
+        "yyjson_is_num",
         "yyjson_is_obj",
         "yyjson_is_str",
         "yyjson_mut_arr",
@@ -267,6 +290,7 @@
         "yyjson_mut_strcpy",
         "yyjson_mut_strncpy",
         "yyjson_mut_uint",
+        "yyjson_obj_get",
         "yyjson_obj_size"
       ],
       "module": "yyjson/inlines.qv",
@@ -274,6 +298,7 @@
     },
     {
       "functions": [
+        "yyjson_arr_get",
         "yyjson_arr_size",
         "yyjson_doc_free",
         "yyjson_doc_get_read_size",
@@ -289,7 +314,9 @@
         "yyjson_get_uint",
         "yyjson_is_arr",
         "yyjson_is_bool",
+        "yyjson_is_int",
         "yyjson_is_null",
+        "yyjson_is_num",
         "yyjson_is_obj",
         "yyjson_is_str",
         "yyjson_mut_arr",
@@ -304,6 +331,7 @@
         "yyjson_mut_strcpy",
         "yyjson_mut_strncpy",
         "yyjson_mut_uint",
+        "yyjson_obj_get",
         "yyjson_obj_size"
       ],
       "module": "yyjson/inlines.qv",
@@ -311,6 +339,7 @@
     },
     {
       "functions": [
+        "yyjson_arr_get",
         "yyjson_arr_size",
         "yyjson_doc_free",
         "yyjson_doc_get_read_size",
@@ -326,7 +355,9 @@
         "yyjson_get_uint",
         "yyjson_is_arr",
         "yyjson_is_bool",
+        "yyjson_is_int",
         "yyjson_is_null",
+        "yyjson_is_num",
         "yyjson_is_obj",
         "yyjson_is_str",
         "yyjson_mut_arr",
@@ -341,6 +372,7 @@
         "yyjson_mut_strcpy",
         "yyjson_mut_strncpy",
         "yyjson_mut_uint",
+        "yyjson_obj_get",
         "yyjson_obj_size"
       ],
       "module": "yyjson/inlines.qv",
@@ -348,6 +380,7 @@
     },
     {
       "functions": [
+        "yyjson_arr_get",
         "yyjson_arr_size",
         "yyjson_doc_free",
         "yyjson_doc_get_read_size",
@@ -363,7 +396,9 @@
         "yyjson_get_uint",
         "yyjson_is_arr",
         "yyjson_is_bool",
+        "yyjson_is_int",
         "yyjson_is_null",
+        "yyjson_is_num",
         "yyjson_is_obj",
         "yyjson_is_str",
         "yyjson_mut_arr",
@@ -378,6 +413,7 @@
         "yyjson_mut_strcpy",
         "yyjson_mut_strncpy",
         "yyjson_mut_uint",
+        "yyjson_obj_get",
         "yyjson_obj_size"
       ],
       "module": "yyjson/inlines.qv",
@@ -385,6 +421,7 @@
     },
     {
       "functions": [
+        "yyjson_arr_get",
         "yyjson_arr_size",
         "yyjson_doc_free",
         "yyjson_doc_get_read_size",
@@ -400,7 +437,9 @@
         "yyjson_get_uint",
         "yyjson_is_arr",
         "yyjson_is_bool",
+        "yyjson_is_int",
         "yyjson_is_null",
+        "yyjson_is_num",
         "yyjson_is_obj",
         "yyjson_is_str",
         "yyjson_mut_arr",
@@ -415,6 +454,7 @@
         "yyjson_mut_strcpy",
         "yyjson_mut_strncpy",
         "yyjson_mut_uint",
+        "yyjson_obj_get",
         "yyjson_obj_size"
       ],
       "module": "yyjson/inlines.qv",
@@ -422,6 +462,7 @@
     },
     {
       "functions": [
+        "yyjson_arr_get",
         "yyjson_arr_size",
         "yyjson_doc_free",
         "yyjson_doc_get_read_size",
@@ -437,7 +478,9 @@
         "yyjson_get_uint",
         "yyjson_is_arr",
         "yyjson_is_bool",
+        "yyjson_is_int",
         "yyjson_is_null",
+        "yyjson_is_num",
         "yyjson_is_obj",
         "yyjson_is_str",
         "yyjson_mut_arr",
@@ -452,6 +495,7 @@
         "yyjson_mut_strcpy",
         "yyjson_mut_strncpy",
         "yyjson_mut_uint",
+        "yyjson_obj_get",
         "yyjson_obj_size"
       ],
       "module": "yyjson/inlines.qv",
@@ -459,6 +503,7 @@
     },
     {
       "functions": [
+        "yyjson_arr_get",
         "yyjson_arr_size",
         "yyjson_doc_free",
         "yyjson_doc_get_read_size",
@@ -474,7 +519,9 @@
         "yyjson_get_uint",
         "yyjson_is_arr",
         "yyjson_is_bool",
+        "yyjson_is_int",
         "yyjson_is_null",
+        "yyjson_is_num",
         "yyjson_is_obj",
         "yyjson_is_str",
         "yyjson_mut_arr",
@@ -489,6 +536,7 @@
         "yyjson_mut_strcpy",
         "yyjson_mut_strncpy",
         "yyjson_mut_uint",
+        "yyjson_obj_get",
         "yyjson_obj_size"
       ],
       "module": "yyjson/inlines.qv",
@@ -496,6 +544,7 @@
     },
     {
       "functions": [
+        "yyjson_arr_get",
         "yyjson_arr_size",
         "yyjson_doc_free",
         "yyjson_doc_get_read_size",
@@ -511,7 +560,9 @@
         "yyjson_get_uint",
         "yyjson_is_arr",
         "yyjson_is_bool",
+        "yyjson_is_int",
         "yyjson_is_null",
+        "yyjson_is_num",
         "yyjson_is_obj",
         "yyjson_is_str",
         "yyjson_mut_arr",
@@ -526,6 +577,7 @@
         "yyjson_mut_strcpy",
         "yyjson_mut_strncpy",
         "yyjson_mut_uint",
+        "yyjson_obj_get",
         "yyjson_obj_size"
       ],
       "module": "yyjson/inlines.qv",
@@ -533,6 +585,7 @@
     },
     {
       "functions": [
+        "yyjson_arr_get",
         "yyjson_arr_size",
         "yyjson_doc_free",
         "yyjson_doc_get_read_size",
@@ -548,7 +601,9 @@
         "yyjson_get_uint",
         "yyjson_is_arr",
         "yyjson_is_bool",
+        "yyjson_is_int",
         "yyjson_is_null",
+        "yyjson_is_num",
         "yyjson_is_obj",
         "yyjson_is_str",
         "yyjson_mut_arr",
@@ -563,6 +618,7 @@
         "yyjson_mut_strcpy",
         "yyjson_mut_strncpy",
         "yyjson_mut_uint",
+        "yyjson_obj_get",
         "yyjson_obj_size"
       ],
       "module": "yyjson/inlines.qv",
@@ -570,6 +626,7 @@
     },
     {
       "functions": [
+        "yyjson_arr_get",
         "yyjson_arr_size",
         "yyjson_doc_free",
         "yyjson_doc_get_read_size",
@@ -585,7 +642,9 @@
         "yyjson_get_uint",
         "yyjson_is_arr",
         "yyjson_is_bool",
+        "yyjson_is_int",
         "yyjson_is_null",
+        "yyjson_is_num",
         "yyjson_is_obj",
         "yyjson_is_str",
         "yyjson_mut_arr",
@@ -600,6 +659,7 @@
         "yyjson_mut_strcpy",
         "yyjson_mut_strncpy",
         "yyjson_mut_uint",
+        "yyjson_obj_get",
         "yyjson_obj_size"
       ],
       "module": "yyjson/inlines.qv",
@@ -637,6 +697,17 @@
         "usize"
       ],
       "result": "bool",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "yyjson_arr_get",
+      "module": "yyjson/inlines.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "usize"
+      ],
+      "result": "ptr<mut, u8>",
       "variadic": false
     },
     {
@@ -791,7 +862,27 @@
     },
     {
       "arity": 1,
+      "function": "yyjson_is_int",
+      "module": "yyjson/inlines.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "bool",
+      "variadic": false
+    },
+    {
+      "arity": 1,
       "function": "yyjson_is_null",
+      "module": "yyjson/inlines.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "bool",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "yyjson_is_num",
       "module": "yyjson/inlines.qv",
       "parameters": [
         "ptr<const, u8>"
@@ -980,6 +1071,17 @@
         "ptr<const, u8>",
         "ptr<mut, u8>",
         "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "yyjson_obj_get",
+      "module": "yyjson/inlines.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "ptr<const, u8>"
       ],
       "result": "ptr<mut, u8>",
       "variadic": false

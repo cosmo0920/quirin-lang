@@ -67,3 +67,68 @@ contract {
     ensures normal resource_borrowed(insert);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `metrics_map_convert_static_metric` (`plugins/processor_labels/labels.c:810-890`):
+//   promotes `map->metric` to a dynamic metric in `map->metrics` (destroying
+//   the newly allocated metric on failure); borrows all arguments and returns
+//   `FLB_TRUE` or `FLB_FALSE`.
+// - `metrics_map_update_label` (`plugins/processor_labels/labels.c:981-1004`),
+//   `metrics_map_insert_label` (`:1030-1061`),
+//   `metrics_map_upsert_label` (`:1063-1094`),
+//   `metrics_map_remove_label` (`:1096-1119`): mutate label names/values on
+//   `map` without freeing `map` or input strings; borrow all arguments and
+//   return `FLB_TRUE` or `FLB_FALSE`.
+
+extern fn metrics_map_convert_static_metric(map: ptr<mut, u8>,
+                                            label_index: usize,
+                                            label_value: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(label_index);
+    ensures normal resource_borrowed(label_value);
+    ensures normal resource_return_none();
+};
+
+extern fn metrics_map_update_label(map: ptr<mut, u8>,
+                                   label_name: ptr<mut, u8>,
+                                   label_value: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(label_name);
+    ensures normal resource_borrowed(label_value);
+    ensures normal resource_return_none();
+};
+
+extern fn metrics_map_insert_label(map: ptr<mut, u8>,
+                                   label_name: ptr<mut, u8>,
+                                   label_value: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(label_name);
+    ensures normal resource_borrowed(label_value);
+    ensures normal resource_return_none();
+};
+
+extern fn metrics_map_upsert_label(map: ptr<mut, u8>,
+                                   label_name: ptr<mut, u8>,
+                                   label_value: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(label_name);
+    ensures normal resource_borrowed(label_value);
+    ensures normal resource_return_none();
+};
+
+extern fn metrics_map_remove_label(map: ptr<mut, u8>,
+                                   label_name: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(label_name);
+    ensures normal resource_return_none();
+};

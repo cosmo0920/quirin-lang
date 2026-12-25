@@ -24,3 +24,22 @@ contract {
     ensures normal resource_released(opaque, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AF1):
+// - `flb_kafka_opaque_set` (`src/flb_kafka.c:240-254`,
+//   `include/fluent-bit/flb_kafka.h:53`): NULL-guarded on `opaque`; stores
+//   non-NULL `ptr` into `opaque->ptr` and non-NULL `msk_iam_ctx` into
+//   `opaque->msk_iam_ctx` (neither is freed by `flb_kafka_opaque_destroy`);
+//   borrows all arguments and retains `user_ptr` and `msk_iam_ctx` in `opaque`.
+extern fn flb_kafka_opaque_set(opaque: ptr<mut, u8>,
+                               user_ptr: ptr<mut, u8>,
+                               msk_iam_ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(opaque);
+    ensures normal resource_borrowed(user_ptr);
+    ensures normal resource_retained_by(user_ptr, opaque);
+    ensures normal resource_borrowed(msk_iam_ctx);
+    ensures normal resource_retained_by(msk_iam_ctx, opaque);
+    ensures normal resource_return_none();
+};

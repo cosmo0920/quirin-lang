@@ -289,3 +289,46 @@ contract {
     ensures normal resource_on_return(eq, 0, resource_written(out_tm));
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AF2):
+// - `flb_parser_typecast` (`src/flb_parser.c:2075-2172`,
+//   `include/fluent-bit/flb_parser.h:146`): looks up `key[0..key_len]` in
+//   `types[0..types_len]`, converts and packs `val[0..val_len]` into `pck`
+//   (freeing every temporary string copy on all paths), and returns `0`.
+//   Borrows all seven arguments.
+// - `tzif_parse_data` (`src/flb_parser.c:357-452`, static, unique): parses
+//   TZif data from `buf[0..size]` into caller-owned `struct tzif *tz`
+//   (cleaning up interior arrays via `tzif_destroy(tz)` on error). Borrows all
+//   four arguments and returns `0` or `-1`.
+
+extern fn flb_parser_typecast(key: ptr<const, u8>,
+                              key_len: i32,
+                              val: ptr<const, u8>,
+                              val_len: i32,
+                              pck: ptr<mut, u8>,
+                              types: ptr<mut, u8>,
+                              types_len: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(key_len);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_borrowed(val_len);
+    ensures normal resource_borrowed(pck);
+    ensures normal resource_borrowed(types);
+    ensures normal resource_borrowed(types_len);
+    ensures normal resource_return_none();
+};
+
+extern fn tzif_parse_data(buf: ptr<const, u8>,
+                          size: usize,
+                          time_size: i32,
+                          tz: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_borrowed(time_size);
+    ensures normal resource_borrowed(tz);
+    ensures normal resource_return_none();
+};

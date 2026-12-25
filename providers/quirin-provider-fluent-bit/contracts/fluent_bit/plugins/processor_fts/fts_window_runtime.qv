@@ -62,3 +62,15 @@ contract {
     ensures normal resource_borrowed(ctx);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `fts_window_register` (`plugins/processor_fts/fts_window_runtime.c:157-169`):
+//   registers `_recipe_window_configure` and `_recipe_window_request` closures
+//   on `ctx->vm->state`; borrows `ctx` and returns `0`.
+
+extern fn fts_window_register(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};

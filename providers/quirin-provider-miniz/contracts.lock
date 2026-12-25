@@ -854,6 +854,122 @@
           ]
         }
       ]
+    },
+    {
+      "function": "tinfl_decompress_mem_to_heap",
+      "module": "miniz/miniz.qv",
+      "contract_sha256": "bff25975a03ef2346915c46f0892368837a9b731e0df279da1b47e69b38d7439",
+      "pinned_at": "2026-12-25T18:10:30Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/miniz/miniz_tinfl.c",
+              "kind": "definition",
+              "declaration_sha256": "54542515152fde756f1accd919f1735ac90cd24511c1f774d0365cfe415c46e0",
+              "body_sha256": "f0fbdc048148b731a1d7d5e3efa828c5c125cf3b54128e412ae4f5c731bdd5a6"
+            },
+            {
+              "path": "lib/miniz/miniz_tinfl.h",
+              "kind": "declaration",
+              "declaration_sha256": "a47e9b73973a21eecadb401ca361e95bfce333f655e99591bb046a5929d6f1ac"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "tinfl_decompress_mem_to_mem",
+      "module": "miniz/miniz.qv",
+      "contract_sha256": "e50ba210c60e6bbd19d5e5c27c83c70cb9d4254c3f46053dabf8bbdc764d8593",
+      "pinned_at": "2026-12-25T18:10:30Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/miniz/miniz_tinfl.c",
+              "kind": "definition",
+              "declaration_sha256": "47ad967250c830e33550c456991f9535c3e8a82eef7c311a26599e694da4d4f2",
+              "body_sha256": "166411b28f6a9101da524bf4a72bb2315d1782be11dd1d470cc4d5096ff732d3"
+            },
+            {
+              "path": "lib/miniz/miniz_tinfl.h",
+              "kind": "declaration",
+              "declaration_sha256": "0737b1b4009d0e54a07a389cdaee3eca447905c24f942c5ca977baedf400263a"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "tinfl_decompressor_alloc",
+      "module": "miniz/miniz.qv",
+      "contract_sha256": "5099f1050f659f610bbb62f70476fd7b84c2c4b13bbb29a791dcfd00ac0aace8",
+      "pinned_at": "2026-12-25T18:10:30Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/miniz/miniz_tinfl.c",
+              "kind": "definition",
+              "declaration_sha256": "7dc37b8f6bbb3cda3044f3afd6737ddd2e9ba26768a0afc86cba712fd960e152",
+              "body_sha256": "2e894b9863f5a568c02bf6c7206ef8efa00b637f7dfbdf796dcac494dbaa2f66"
+            },
+            {
+              "path": "lib/miniz/miniz_tinfl.h",
+              "kind": "declaration",
+              "declaration_sha256": "7a3caaacfbdd4c5724043ed1a209b9ca5232abaf1a1aeec9121ade738d2b4343"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "tinfl_decompressor_free",
+      "module": "miniz/miniz.qv",
+      "contract_sha256": "a4fc8b3c7ec7ed7b5728f8a94be3722c459ff3e797d39d0642b10879158f19df",
+      "pinned_at": "2026-12-25T18:10:30Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/miniz/miniz_tinfl.c",
+              "kind": "definition",
+              "declaration_sha256": "f3613f07355f597b692180a3161df342e8e28524083d6f5d823b0ab255474465",
+              "body_sha256": "3ea4687f66d8140321d8628b11569d8aeacaaabb8fbe5750ba4ed6677292b541"
+            },
+            {
+              "path": "lib/miniz/miniz_tinfl.h",
+              "kind": "declaration",
+              "declaration_sha256": "930c6d1ae69638d8b6b7977b937f47bd01c4a33a1fd11b78702b6b51b13a8c3d"
+            }
+          ]
+        }
+      ]
     }
   ],
   "flexible": []

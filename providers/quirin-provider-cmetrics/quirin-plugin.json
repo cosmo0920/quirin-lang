@@ -68,7 +68,8 @@
         "cmt_decode_prometheus_remote_write_destroy",
         "create_map_label",
         "decode_histogram_time_series",
-        "decode_numerical_time_series"
+        "decode_numerical_time_series",
+        "reserve_bytes"
       ],
       "module": "cmetrics/cmt_decode_prometheus_remote_write.qv",
       "package": "checkers/cmetrics-check"
@@ -107,7 +108,9 @@
         "cmt_encode_opentelemetry_create",
         "cmt_encode_opentelemetry_destroy",
         "destroy_exemplar",
-        "get_legacy_metric_otlp_metadata_context"
+        "destroy_metric",
+        "get_legacy_metric_otlp_metadata_context",
+        "is_metric_empty"
       ],
       "module": "cmetrics/cmt_encode_opentelemetry.qv",
       "package": "checkers/cmetrics-check"
@@ -267,6 +270,8 @@
         "cmt_otlp_metadata_restore",
         "compare_ids",
         "find_point_id",
+        "fingerprint_u64",
+        "integer_bits",
         "legacy_child",
         "legacy_family",
         "legacy_type_root",
@@ -441,6 +446,7 @@
         "cmt_map_metric_get",
         "cmt_map_metric_get_val",
         "cmt_map_metrics_expire",
+        "destroy_label_list",
         "map_metric_get_unlocked",
         "metric_index_resize"
       ],

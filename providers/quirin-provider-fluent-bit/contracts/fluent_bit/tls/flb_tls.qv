@@ -257,3 +257,30 @@ contract {
     ensures normal resource_borrowed(session);
     ensures normal resource_return_borrowed_from(session, nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AF4,
+// `src/tls/flb_tls.c`, single `static inline` definitions across the tree):
+// - `io_tls_restore_event` (`:170-201`): returns `-1` when `connection == NULL`
+//   or `backup == NULL`; otherwise removes and/or re-adds `&connection->event`
+//   on `connection->evl` using scalar fields from `backup`, returning `0` or
+//   `-1`. Borrows `connection` and `backup`.
+// - `io_tls_event_switch` (`:204-228`): updates event mask on
+//   `&session->connection->event` via `mk_event_add` and sets priority,
+//   returning `0` or `-1`. Borrows `session` and `mask`.
+extern fn io_tls_restore_event(connection: ptr<mut, u8>,
+                               backup: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(connection);
+    ensures normal resource_borrowed(backup);
+    ensures normal resource_return_none();
+};
+
+extern fn io_tls_event_switch(session: ptr<mut, u8>,
+                              mask: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(session);
+    ensures normal resource_borrowed(mask);
+    ensures normal resource_return_none();
+};

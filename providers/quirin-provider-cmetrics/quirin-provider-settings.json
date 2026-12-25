@@ -67,7 +67,8 @@
         "cmt_decode_prometheus_remote_write_destroy",
         "create_map_label",
         "decode_histogram_time_series",
-        "decode_numerical_time_series"
+        "decode_numerical_time_series",
+        "reserve_bytes"
       ],
       "module": "cmetrics/cmt_decode_prometheus_remote_write.qv",
       "package": "checkers/cmetrics-check"
@@ -106,7 +107,9 @@
         "cmt_encode_opentelemetry_create",
         "cmt_encode_opentelemetry_destroy",
         "destroy_exemplar",
-        "get_legacy_metric_otlp_metadata_context"
+        "destroy_metric",
+        "get_legacy_metric_otlp_metadata_context",
+        "is_metric_empty"
       ],
       "module": "cmetrics/cmt_encode_opentelemetry.qv",
       "package": "checkers/cmetrics-check"
@@ -266,6 +269,8 @@
         "cmt_otlp_metadata_restore",
         "compare_ids",
         "find_point_id",
+        "fingerprint_u64",
+        "integer_bits",
         "legacy_child",
         "legacy_family",
         "legacy_type_root",
@@ -440,6 +445,7 @@
         "cmt_map_metric_get",
         "cmt_map_metric_get_val",
         "cmt_map_metrics_expire",
+        "destroy_label_list",
         "map_metric_get_unlocked",
         "metric_index_resize"
       ],
@@ -2645,6 +2651,26 @@
       "variadic": false
     },
     {
+      "arity": 1,
+      "function": "destroy_label_list",
+      "module": "cmetrics/resource_map.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "destroy_metric",
+      "module": "cmetrics/cmt_encode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
       "arity": 2,
       "function": "destroy_prometheus_label_list",
       "module": "cmetrics/cmt_encode_prometheus_remote_write.qv",
@@ -2729,6 +2755,17 @@
       "variadic": false
     },
     {
+      "arity": 2,
+      "function": "fingerprint_u64",
+      "module": "cmetrics/cmt_otlp_metadata.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u64"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
       "arity": 4,
       "function": "format_context_common",
       "module": "cmetrics/cmt_encode_splunk_hec.qv",
@@ -2785,6 +2822,26 @@
         "ptr<mut, ptr<mut, u8>>"
       ],
       "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "integer_bits",
+      "module": "cmetrics/cmt_otlp_metadata.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "u64",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "is_metric_empty",
+      "module": "cmetrics/cmt_encode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
       "variadic": false
     },
     {
@@ -3088,6 +3145,18 @@
         "ptr<mut, u8>"
       ],
       "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "reserve_bytes",
+      "module": "cmetrics/cmt_decode_prometheus_remote_write.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "usize",
+        "usize"
+      ],
+      "result": "i32",
       "variadic": false
     },
     {

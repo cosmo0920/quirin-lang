@@ -348,3 +348,37 @@ contract {
     ensures normal resource_borrowed(ca_file);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AF3):
+// - `flb_upstream_increment_total_connections_count`
+//   (`src/flb_upstream.c:1310-1334`, `static`, unique across the tree): walks
+//   `stream->parent_upstream` and increments `stream->cmt_total_connections`
+//   gauge when present; borrows `stream`, no custody transfer.
+// - `flb_upstream_decrement_total_connections_count`
+//   (`src/flb_upstream.c:1336-1360`, `static`, unique across the tree): walks
+//   `stream->parent_upstream` and decrements `stream->cmt_total_connections`
+//   gauge when present; borrows `stream`, no custody transfer.
+// - `flb_upstream_increment_busy_connections_count`
+//   (`src/flb_upstream.c:1376-1400`, `static`, unique across the tree): walks
+//   `stream->parent_upstream` and increments `stream->cmt_busy_connections`
+//   gauge when present; borrows `stream`, no custody transfer.
+extern fn flb_upstream_increment_total_connections_count(stream: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_upstream_decrement_total_connections_count(stream: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_upstream_increment_busy_connections_count(stream: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_return_none();
+};

@@ -58,3 +58,15 @@ contract {
     ensures normal resource_borrowed(worker);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AF3):
+// - `flb_worker_get` (`src/flb_worker.c:134-137`,
+//   `include/fluent-bit/flb_worker.h:52`): reads `FLB_TLS_GET(flb_worker_ctx)`
+//   and returns the thread-local `struct flb_worker *`, which is not owned by
+//   the caller and not tied to a parameter (precedent: `flb_sched_ctx_get` in
+//   `flb_scheduler.qv`).
+extern fn flb_worker_get() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};

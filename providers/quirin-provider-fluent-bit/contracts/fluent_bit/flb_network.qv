@@ -474,3 +474,59 @@ contract {
     ensures normal resource_borrowed(value);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AF2):
+// - `flb_net_free_translated_addrinfo` (`src/flb_network.c:751-772`, static,
+//   unique): if `input != NULL`, walks the `struct addrinfo` list freeing
+//   each `ai_addr` and node via `flb_free`. Releases nullable `input`.
+// - `flb_net_bind_address` (`src/flb_network.c:1296-1325`): resolves
+//   `source_addr` via `getaddrinfo`, copies the address to a stack buffer,
+//   calls `freeaddrinfo`, and calls `bind(fd, ...)`. Borrows both arguments.
+// - `flb_net_address_to_str` (`src/flb_network.c:2061-2092`): formats `addr`
+//   into `output_buffer` via `inet_ntop` (or writes an error string via
+//   `strncpy` on failure paths), unconditionally writing `output_buffer`.
+//   Borrows all four arguments.
+// - `net_bind_unix_long` (`src/flb_network.c:1839-1915`, static, unique,
+//   Linux `FLB_HAVE_UNIX_SOCKET` definition where `flb_sockfd_t` is `int`):
+//   duplicates `path` temporarily, frees it on all paths, binds `fd` in a
+//   short-lived child process, closes its internal fds, and returns `0`/`-1`.
+//   Borrows both arguments.
+
+extern fn flb_net_free_translated_addrinfo(input: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(input, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_net_bind_address(fd: i32,
+                               source_addr: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_borrowed(source_addr);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_net_address_to_str(family: i32,
+                                 addr: ptr<const, u8>,
+                                 output_buffer: ptr<mut, u8>,
+                                 output_buffer_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(family);
+    ensures normal resource_borrowed(addr);
+    ensures normal resource_borrowed(output_buffer);
+    ensures normal resource_written(output_buffer);
+    ensures normal resource_borrowed(output_buffer_size);
+    ensures normal resource_return_none();
+};
+
+extern fn net_bind_unix_long(fd: i32,
+                             path: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_borrowed(path);
+    ensures normal resource_return_none();
+};

@@ -155,3 +155,43 @@ contract {
     ensures normal resource_borrowed(check_for_key);
     ensures normal resource_return_borrowed_from(map, nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `ml_get_packer` (`plugins/filter_multiline/ml_concat.c:152-181`): scans
+//   `packers` for a matching `(partial_id, input_name, tag)` entry and returns
+//   a borrowed pointer to it or `NULL`; borrows all arguments.
+// - `ml_current_timestamp` (`plugins/filter_multiline/ml_concat.c:336-340`):
+//   returns current wall-clock time in milliseconds.
+// - `ml_append_complete_record` (`plugins/filter_multiline/ml_concat.c:443-508`):
+//   decodes completed records from `packer->log_encoder` and appends them to
+//   `log_encoder`; borrows `packer` and `log_encoder`.
+
+extern fn ml_get_packer(packers: ptr<mut, u8>,
+                        tag: ptr<const, u8>,
+                        input_name: ptr<mut, u8>,
+                        partial_id_str: ptr<mut, u8>,
+                        partial_id_size: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(packers);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(input_name);
+    ensures normal resource_borrowed(partial_id_str);
+    ensures normal resource_borrowed(partial_id_size);
+    ensures normal resource_return_borrowed_from(packers, nullable);
+};
+
+extern fn ml_current_timestamp() -> u64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+extern fn ml_append_complete_record(packer: ptr<mut, u8>,
+                                    log_encoder: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(packer);
+    ensures normal resource_borrowed(log_encoder);
+    ensures normal resource_return_none();
+};

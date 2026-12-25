@@ -240,3 +240,45 @@ contract {
     ensures normal resource_borrowed(v);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AF2):
+// - `processor_metrics_owner` (`src/flb_processor.c:91-110`, static, unique):
+//   returns the owner plugin name (`flb_input_name`/`flb_output_name`) or
+//   literal `"unknown"`; borrows `proc` and returns a pointer borrowed from
+//   `proc` (nullable).
+// - `processor_metrics_update` (`src/flb_processor.c:409-456`, static, unique):
+//   formats `pu->stage` into a stack buffer and updates `proc->cmt_*` counters
+//   using borrowed label pointers; allocates, frees, and retains nothing.
+//   Borrows all ten arguments.
+
+extern fn processor_metrics_owner(proc: ptr<mut, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(proc);
+    ensures normal resource_return_borrowed_from(proc, nullable);
+};
+
+extern fn processor_metrics_update(proc: ptr<mut, u8>,
+                                   pu: ptr<mut, u8>,
+                                   scope: ptr<const, u8>,
+                                   owner: ptr<const, u8>,
+                                   signal: ptr<const, u8>,
+                                   in_items: i32,
+                                   out_items: i32,
+                                   held_items: usize,
+                                   item_metrics_available: i32,
+                                   error: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(proc);
+    ensures normal resource_borrowed(pu);
+    ensures normal resource_borrowed(scope);
+    ensures normal resource_borrowed(owner);
+    ensures normal resource_borrowed(signal);
+    ensures normal resource_borrowed(in_items);
+    ensures normal resource_borrowed(out_items);
+    ensures normal resource_borrowed(held_items);
+    ensures normal resource_borrowed(item_metrics_available);
+    ensures normal resource_borrowed(error);
+    ensures normal resource_return_none();
+};

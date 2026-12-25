@@ -220,3 +220,16 @@ contract {
     ensures normal resource_borrowed(timer);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AF3):
+// - `schedule_request_promote` (`src/flb_scheduler.c:169-231`, `static`,
+//   unique across the tree): walks `&sched->requests_wait`, promotes ready
+//   requests to `&sched->requests` via `schedule_request_now` (returning failed
+//   promotions to `&sched->requests_wait`), and returns `0`. No allocations,
+//   frees, or callbacks; borrows `sched`.
+extern fn schedule_request_promote(sched: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(sched);
+    ensures normal resource_return_none();
+};

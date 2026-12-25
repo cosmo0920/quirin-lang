@@ -84,3 +84,13 @@ contract {
     ensures normal resource_borrowed(t);
     ensures normal resource_return_none();
 };
+
+// `lj_api.c:251-255`: checks whether argument `narg` is present on stack
+// (raises via `lj_err_arg` if missing; returns normally otherwise).
+extern fn luaL_checkany(L: ptr<mut, u8>, narg: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(narg);
+    ensures normal resource_return_none();
+};

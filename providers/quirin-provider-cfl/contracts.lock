@@ -24,6 +24,23 @@
       ]
     },
     {
+      "function": "XXH_INLINE_XXH3_64bits_digest",
+      "module": "cfl/xxhash.qv",
+      "contract_sha256": "d9a1a0807af98c8a8633010864baded6dd7f68c66de9eadb7728388115e4cc9f",
+      "pinned_at": "2026-12-25T18:09:51Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": []
+        }
+      ]
+    },
+    {
       "function": "XXH_INLINE_XXH3_64bits_reset",
       "module": "cfl/xxhash.qv",
       "contract_sha256": "27d4ae2503fa0de87345c1f730d42f4135f60f99564560b1fa12e4abe59f494e",
@@ -2145,6 +2162,64 @@
       ]
     },
     {
+      "function": "cfl_container_move_variant_to_array",
+      "module": "cfl/cfl_container.qv",
+      "contract_sha256": "748c6be7a2000feeee9c2e81347d6923042445c06dc6426c042c3eeba0560f24",
+      "pinned_at": "2026-12-25T18:09:51Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cfl/include/cfl/cfl_container.h",
+              "kind": "declaration",
+              "declaration_sha256": "5f7a0693281301afa0fb10dbe0cc7250487c06064a8365497cf85e9e459c6a66"
+            },
+            {
+              "path": "lib/cfl/src/cfl_container.c",
+              "kind": "definition",
+              "declaration_sha256": "5f7a0693281301afa0fb10dbe0cc7250487c06064a8365497cf85e9e459c6a66",
+              "body_sha256": "42267adb8001794409debf1b1dd14ad775aed611483752f320bea27ba915d3d7"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "cfl_container_move_variant_to_kvlist",
+      "module": "cfl/cfl_container.qv",
+      "contract_sha256": "d823da68b92924e5d6e74b8d6888582b182815d292fa07162f861d543cc70bd2",
+      "pinned_at": "2026-12-25T18:09:51Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cfl/include/cfl/cfl_container.h",
+              "kind": "declaration",
+              "declaration_sha256": "374a663c6042f204b5f3a0ecc1a7b2e14e32527e0a4b19b10e8bd15020e1aed4"
+            },
+            {
+              "path": "lib/cfl/src/cfl_container.c",
+              "kind": "definition",
+              "declaration_sha256": "374a663c6042f204b5f3a0ecc1a7b2e14e32527e0a4b19b10e8bd15020e1aed4",
+              "body_sha256": "2e2939aadb8ce49398dab589cc3df79334e45807287b41b344b24b87c0d8752d"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "cfl_container_release_variant",
       "module": "cfl/cfl_container.qv",
       "contract_sha256": "0ebe492f543f9e3acbb6f6bfe6286de8583a5cc26c988e8d734e9ee93ab51b1d",
@@ -3994,6 +4069,30 @@
               "kind": "definition",
               "declaration_sha256": "e77e5c5f9ff4b2ac1d61cc91df032f02d62a8b99d30e444edd485cad664afecd",
               "body_sha256": "b9a1dce89b66bbd3c88d8c0a07a9a27bdea658c75e46b18e90188a94fb196e4f"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "cfl_list_cat",
+      "module": "cfl/resource_list.qv",
+      "contract_sha256": "c2ef03f1f768efc62931ffa8a2f9fec67813a9d6218421ad8b7541d9e9a65fa0",
+      "pinned_at": "2026-12-25T18:09:51Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cfl/include/cfl/cfl_list.h",
+              "kind": "definition",
+              "declaration_sha256": "04e9282062aec9a2c4a9e9b1b7f309dc88748b8a750c0d42243917733085e5cb",
+              "body_sha256": "31ea0cb4d4598d417fe4fa6b32e4f8e0cdfae304c9014c9c8ebee29782f445fc"
             }
           ]
         }

@@ -287,3 +287,21 @@ contract {
     ensures normal resource_borrowed(force_refresh);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AF2):
+// - `oauth2_base64_url_encode` (`src/flb_oauth2.c:647-691`, static, unique):
+//   base64url-encodes `input[0..input_size]` into a fresh `flb_sds_t` stored
+//   in `*output` on `return 0` (non-NULL); on `-1` leaves `*output` untouched
+//   or NULL (no owned allocation). Borrows `input` and `input_size`.
+
+extern fn oauth2_base64_url_encode(input: ptr<const, u8>,
+                                   input_size: usize,
+                                   output: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(input);
+    ensures normal resource_borrowed(input_size);
+    ensures normal resource_on_return(eq, 0, resource_out(output, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(output));
+    ensures normal resource_return_none();
+};

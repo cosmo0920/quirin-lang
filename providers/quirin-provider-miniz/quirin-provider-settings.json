@@ -27,7 +27,11 @@
         "tdefl_compressor_alloc",
         "tdefl_compressor_free",
         "tdefl_create_comp_flags_from_zip_params",
-        "tdefl_get_adler32"
+        "tdefl_get_adler32",
+        "tinfl_decompress_mem_to_heap",
+        "tinfl_decompress_mem_to_mem",
+        "tinfl_decompressor_alloc",
+        "tinfl_decompressor_free"
       ],
       "module": "miniz/miniz.qv",
       "package": "checkers/miniz-check"
@@ -42,7 +46,7 @@
     "name": "quirin-provider-miniz",
     "namespace": "miniz",
     "published": {
-      "miniz/miniz.qv": "6d6ef186ea7cff7dc0fb4f217a829678ae4d30eb17b9536d0798372d7d51f04d"
+      "miniz/miniz.qv": "134be652a743eed541b4e923ab54a3d30dc93bdae67e6a135ff621bea6b1036f"
     },
     "resource_view": [
       "miniz/miniz.qv"
@@ -337,6 +341,51 @@
         "ptr<mut, u8>"
       ],
       "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 4,
+      "function": "tinfl_decompress_mem_to_heap",
+      "module": "miniz/miniz.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "usize",
+        "ptr<mut, u8>",
+        "i32"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 5,
+      "function": "tinfl_decompress_mem_to_mem",
+      "module": "miniz/miniz.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "usize",
+        "ptr<const, u8>",
+        "usize",
+        "i32"
+      ],
+      "result": "usize",
+      "variadic": false
+    },
+    {
+      "arity": 0,
+      "function": "tinfl_decompressor_alloc",
+      "module": "miniz/miniz.qv",
+      "parameters": [],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "tinfl_decompressor_free",
+      "module": "miniz/miniz.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
       "variadic": false
     }
   ],

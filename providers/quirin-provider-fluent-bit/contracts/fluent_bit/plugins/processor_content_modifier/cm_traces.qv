@@ -18,3 +18,19 @@ contract {
     ensures normal resource_borrowed(tag_len);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `traces_update_attributes`
+//   (`plugins/processor_content_modifier/cm_traces.c:461-479`): iterates
+//   `attributes` and updates matching keys in `traces_context`; borrows
+//   `traces_context` and `attributes`, returns `FLB_PROCESSOR_SUCCESS` or
+//   `FLB_PROCESSOR_FAILURE`.
+
+extern fn traces_update_attributes(traces_context: ptr<mut, u8>,
+                                   attributes: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(traces_context);
+    ensures normal resource_borrowed(attributes);
+    ensures normal resource_return_none();
+};

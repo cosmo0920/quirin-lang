@@ -154,3 +154,37 @@ contract {
     ensures normal resource_borrowed(mark);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `fts_push_empty_map` (`plugins/processor_fts/fts_values.c:374-377`):
+//   delegates to `fts_push_borrowed(l, &empty_value)`; borrows `l` and returns
+//   a Lua-GC-owned userdata pointer.
+// - `fts_register_values` (`plugins/processor_fts/fts_values.c:2061-2155`):
+//   registers metatables, helpers, and `package.loaded.fluentbit` into `l`;
+//   borrows `l` and returns `0` or `-1`.
+// - `fts_valid_utf8` (`plugins/processor_fts/fts_values.c:2157-2203`):
+//   read-only UTF-8 validation over `text[0..length)`; borrows `text` and
+//   `length`, returns `FLB_TRUE` or `FLB_FALSE`.
+
+extern fn fts_push_empty_map(l: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(l);
+    ensures normal resource_return_none();
+};
+
+extern fn fts_register_values(l: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(l);
+    ensures normal resource_return_none();
+};
+
+extern fn fts_valid_utf8(text: ptr<const, u8>,
+                         length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(text);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_return_none();
+};

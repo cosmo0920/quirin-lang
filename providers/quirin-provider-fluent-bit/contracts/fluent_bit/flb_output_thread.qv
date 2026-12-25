@@ -137,3 +137,15 @@ contract {
     ensures normal resource_borrowed(th_ins);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AF2):
+// - `upstream_thread_destroy` (`src/flb_output_thread.c:241-251`, static,
+//   unique): walks `&th_ins->upstreams` calling `flb_upstream_destroy` on
+//   each per-thread upstream without freeing `th_ins` itself. Borrows `th_ins`.
+
+extern fn upstream_thread_destroy(th_ins: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(th_ins);
+    ensures normal resource_return_none();
+};

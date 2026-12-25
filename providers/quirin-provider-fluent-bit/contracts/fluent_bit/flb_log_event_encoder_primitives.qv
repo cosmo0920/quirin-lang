@@ -253,3 +253,23 @@ contract {
     ensures normal resource_borrowed(value);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AF1):
+// - `flb_log_event_encoder_append_raw_msgpack`
+//   (`src/flb_log_event_encoder_primitives.c:460-471`,
+//   `include/fluent-bit/flb_log_event_encoder_primitives.h:156-159`): forwards
+//   directly to `flb_log_event_encoder_append_value`, copying
+//   `value_buffer[0..value_size]` into `context`'s target field sbuffer;
+//   borrows all arguments and returns an `int` status.
+extern fn flb_log_event_encoder_append_raw_msgpack(context: ptr<mut, u8>,
+                                                   target_field: i32,
+                                                   value_buffer: ptr<mut, u8>,
+                                                   value_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(target_field);
+    ensures normal resource_borrowed(value_buffer);
+    ensures normal resource_borrowed(value_size);
+    ensures normal resource_return_none();
+};

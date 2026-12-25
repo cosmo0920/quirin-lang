@@ -153,3 +153,16 @@ contract {
     ensures normal resource_borrowed(bucket_count);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_map.c:546-561`):
+// - `destroy_label_list`: iterates `label_list` safely, destroys each
+//   `label->name` via `cfl_sds_destroy`, unlinks `label->_head`, and frees
+//   each `struct cmt_map_label` node without freeing the embedded `struct
+//   cfl_list` head itself. Borrows `label_list`; returns void.
+extern fn destroy_label_list(label_list: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(label_list);
+    ensures normal resource_return_none();
+};

@@ -81,3 +81,15 @@ contract {
     ensures normal resource_borrowed(list);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AF3):
+// - `token_unescape` (`src/flb_slist.c:86-105`, `static inline`, unique across
+//   the tree): unescapes `\"` sequences in place within `token`, NUL-terminates
+//   the result, and returns the new length. No allocations, frees, or pointer
+//   retention; borrows `token`.
+extern fn token_unescape(token: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(token);
+    ensures normal resource_return_none();
+};

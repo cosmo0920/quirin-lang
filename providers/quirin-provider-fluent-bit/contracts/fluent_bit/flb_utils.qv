@@ -398,3 +398,34 @@ contract {
     ensures normal resource_on_return(ne, 0, resource_borrowed(out_port));
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AF3):
+// - `machine_id_read_and_sanitize` (`src/flb_utils.c:2292-2319`, `static`,
+//   unique across the tree): calls `flb_utils_read_file(path, &buf, &bytes)`,
+//   returning `-1` on failure without touching `*out_buf` or `*out_size`; on
+//   `0`, strips trailing spaces/newlines in place, writes the non-NULL owned
+//   `buf` to `*out_buf` and its sanitized length to `*out_size`. Borrows
+//   `path` and `out_size`.
+// - `flb_utils_set_daemon` (`src/flb_utils.c:214-245`,
+//   `include/fluent-bit/flb_utils.h:41`): forks into background mode (exiting
+//   parent or on error), sets umask/setsid/chdir, closes `stderr`/`stdout`,
+//   and returns `0`. `config` is unused and borrowed.
+extern fn machine_id_read_and_sanitize(path: ptr<mut, u8>,
+                                       out_buf: ptr<mut, ptr<mut, u8>>,
+                                       out_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(path);
+    ensures normal resource_on_return(eq, 0, resource_out(out_buf, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_buf));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_on_return(eq, 0, resource_written(out_size));
+    ensures normal resource_return_none();
+};
+
+extern fn flb_utils_set_daemon(config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

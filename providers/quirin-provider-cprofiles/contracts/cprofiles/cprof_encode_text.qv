@@ -121,3 +121,78 @@ contract {
     ensures normal resource_borrowed(profile);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cprofiles/src/cprof_encode_text.c`, static helpers with unique
+// definitions across the tree):
+// - `increment_indentation_level` (`:193-213`): advances
+//   `context->indentation_level` and updates `context->indentation_buffer` in
+//   place, returning `CPROF_ENCODE_TEXT_ALLOCATION_ERROR` or
+//   `CPROF_ENCODE_TEXT_SUCCESS`. Borrows `context`.
+// - `decrement_indentation_level` (`:215-228`): decrements
+//   `context->indentation_level` when positive and updates
+//   `context->indentation_buffer` in place, returning
+//   `CPROF_ENCODE_TEXT_SUCCESS`. Borrows `context`.
+// - `encode_section_header_with_count` (`:328-346`): appends formatted header
+//   into `context->output_buffer` via `cfl_sds_printf`. Borrows `context`,
+//   `label`, and `count`.
+// - `encode_int64_t` (`:431-460`): appends formatted signed 64-bit integer
+//   into `context->output_buffer` via `cfl_sds_printf`. Borrows `context`,
+//   `indent`, `prefix`, `suffix`, and `value`.
+// - `encode_bool` (`:692-728`): appends formatted boolean ("True"/"False")
+//   into `context->output_buffer` via `cfl_sds_printf`. Borrows `context`,
+//   `indent`, `prefix`, `suffix`, and `value`.
+extern fn increment_indentation_level(context: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_return_none();
+};
+
+extern fn decrement_indentation_level(context: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_return_none();
+};
+
+extern fn encode_section_header_with_count(context: ptr<mut, u8>,
+                                           label: ptr<const, u8>,
+                                           count: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(label);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_return_none();
+};
+
+extern fn encode_int64_t(context: ptr<mut, u8>,
+                         indent: i32,
+                         prefix: ptr<mut, u8>,
+                         suffix: ptr<mut, u8>,
+                         value: i64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(indent);
+    ensures normal resource_borrowed(prefix);
+    ensures normal resource_borrowed(suffix);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};
+
+extern fn encode_bool(context: ptr<mut, u8>,
+                      indent: i32,
+                      prefix: ptr<mut, u8>,
+                      suffix: ptr<mut, u8>,
+                      value: bool) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(indent);
+    ensures normal resource_borrowed(prefix);
+    ensures normal resource_borrowed(suffix);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};

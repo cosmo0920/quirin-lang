@@ -136,3 +136,21 @@ contract {
     ensures normal resource_borrowed(ins);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AF3):
+// - `record_unmatched_route_drop_metrics` (`src/flb_task.c:96-146`, `static`,
+//   unique across the tree): returns early on NULL `ins`/`ic`/`ins->config`/
+//   `router` or non-log chunks; otherwise adds dropped record and byte counts
+//   to `router->logs_drop_records_total` and `router->logs_drop_bytes_total`
+//   via `cmt_counter_add`. No allocations, frees, or pointer retention;
+//   borrows all three arguments.
+extern fn record_unmatched_route_drop_metrics(ins: ptr<mut, u8>,
+                                              ic: ptr<mut, u8>,
+                                              chunk_size: usize) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(ic);
+    ensures normal resource_borrowed(chunk_size);
+    ensures normal resource_return_none();
+};

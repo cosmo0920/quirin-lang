@@ -268,3 +268,25 @@ contract {
     ensures normal resource_borrowed(ic);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AF1):
+// - `flb_input_chunk_release_space` (`src/flb_input_chunk.c:523-729`, static,
+//   unique across tree): walks `input_plugin->chunks`, evicts eligible old
+//   chunks (never `new_input_chunk`, guarded by `flb_input_chunk_safe_delete`),
+//   subtracts `released_space` from `*required_space`, refreshes limits via
+//   `flb_input_chunk_set_limits(input_plugin)`, and returns `0`; borrows all
+//   arguments (`required_space` is `ssize_t *`, spelled `ptr<mut, u8>`).
+extern fn flb_input_chunk_release_space(new_input_chunk: ptr<mut, u8>,
+                                        input_plugin: ptr<mut, u8>,
+                                        output_plugin: ptr<mut, u8>,
+                                        required_space: ptr<mut, u8>,
+                                        release_scope: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(new_input_chunk);
+    ensures normal resource_borrowed(input_plugin);
+    ensures normal resource_borrowed(output_plugin);
+    ensures normal resource_borrowed(required_space);
+    ensures normal resource_borrowed(release_scope);
+    ensures normal resource_return_none();
+};

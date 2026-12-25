@@ -4,8 +4,8 @@
   "crate": "quirin-provider-mpack",
   "files": {
     "mpack/reader.qv": {
-      "clause_count": 57,
-      "declaration_count": 17,
+      "clause_count": 64,
+      "declaration_count": 19,
       "declarations": [
         {
           "clauses": 6,
@@ -191,17 +191,47 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "mpack_read_bytes_inplace",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "borrowed",
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "mpack_expect_str",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "de288c692b49efda4874523313f35b0d512d3c13db1e758fb164cd6ec43aa2c5"
+      "sha256": "0f2f20a10f6cb99dc637c24237c5216497ccb03705170b8628582231bd0471e6"
     },
     "mpack/writer.qv": {
-      "clause_count": 194,
-      "declaration_count": 55,
+      "clause_count": 201,
+      "declaration_count": 57,
       "declarations": [
         {
           "clauses": 4,
@@ -836,13 +866,36 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "mpack_start_bin",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "mpack_finish_str",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "112466496af33735094304aa92bf823f9966a6417eb11661b1ce69a7dd89ed0f"
+      "sha256": "3710cba1a9a7fbf0d455c6b2183f9dcaa495c0407c7c476cf73a7f860abd3d74"
     }
   },
   "outer_view": [],

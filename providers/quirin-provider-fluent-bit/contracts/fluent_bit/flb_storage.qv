@@ -185,3 +185,35 @@ contract {
     ensures normal resource_borrowed(out_name);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AF3):
+// - `metrics_append_general` (`src/flb_storage.c:87-129`, `static`, unique
+//   across the tree): queries `cio_stats_get(ctx->cio, &storage_st)` and packs
+//   general chunk counts into `mp_pck`. No allocations, frees, or pointer
+//   retention; borrows all three arguments.
+// - `metrics_append_input` (`src/flb_storage.c:131-342`, `static`, unique
+//   across the tree): walks `&ctx->inputs` and each input's `&i->chunks`,
+//   updates input storage gauges via `cmt_gauge_set`, and packs per-input
+//   storage metrics into `mp_pck`. No frees or pointer retention; borrows all
+//   three arguments.
+extern fn metrics_append_general(mp_pck: ptr<mut, u8>,
+                                 ctx: ptr<mut, u8>,
+                                 sm: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mp_pck);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(sm);
+    ensures normal resource_return_none();
+};
+
+extern fn metrics_append_input(mp_pck: ptr<mut, u8>,
+                               ctx: ptr<mut, u8>,
+                               sm: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mp_pck);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(sm);
+    ensures normal resource_return_none();
+};

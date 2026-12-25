@@ -608,8 +608,8 @@
       "sha256": "cf7b683de6a1d973a81aa9e68d2fc6f445e72670a1edc3fff0536f7fe9488161"
     },
     "cfl/cfl_container.qv": {
-      "clause_count": 52,
-      "declaration_count": 13,
+      "clause_count": 62,
+      "declaration_count": 15,
       "declarations": [
         {
           "clauses": 4,
@@ -752,13 +752,25 @@
           "name": "cfl_container_claim_kvlist",
           "resource_mode": null,
           "resource_table": "retaining"
+        },
+        {
+          "clauses": 5,
+          "name": "cfl_container_move_variant_to_array",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        },
+        {
+          "clauses": 5,
+          "name": "cfl_container_move_variant_to_kvlist",
+          "resource_mode": null,
+          "resource_table": "retaining"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "ad758578832672f4cdb4c2eff63d05d457802b5b213b7b281620770e6b726375"
+      "sha256": "0d065a3bb72717c62ea703ae7f204a6bdd455fc3a99f2a2f7c1704f87adc51b7"
     },
     "cfl/cfl_kv.qv": {
       "clause_count": 25,
@@ -1993,8 +2005,8 @@
       "sha256": "14912f23d0cbae78637415b9cabfa600cbc6d7b41704055d3db3b28979729634"
     },
     "cfl/resource_list.qv": {
-      "clause_count": 42,
-      "declaration_count": 9,
+      "clause_count": 46,
+      "declaration_count": 10,
       "declarations": [
         {
           "clauses": 6,
@@ -2136,13 +2148,25 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "cfl_list_cat",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "2b510fab5ba6d00038d2c7523825e8a5fc63c0fccafa76f95937040f7bc2a879"
+      "sha256": "127e8a46c9ce5071e52924dbc930a6a944f114058d976ecd6b40d2c1cc9c6079"
     },
     "cfl/sds_lifetime.qv": {
       "clause_count": 183,
@@ -2729,8 +2753,8 @@
       "sha256": "e0ad87ddc2776df603fc49604bcc7a2c1b4896b4b275977a052f5a89bf8ea75e"
     },
     "cfl/xxhash.qv": {
-      "clause_count": 12,
-      "declaration_count": 3,
+      "clause_count": 15,
+      "declaration_count": 4,
       "declarations": [
         {
           "clauses": 4,
@@ -2767,13 +2791,24 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "XXH_INLINE_XXH3_64bits_digest",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "c276eca0a1923ee2a659a91f0c75ec66938c1b721cc919090fa450d0e6aa0e31"
+      "sha256": "48a912b75a4f842b1949c9e7883ae590370228d7ae2eeb57ba38c74d009ee6ca"
     }
   },
   "outer_view": [],

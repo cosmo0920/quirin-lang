@@ -222,3 +222,15 @@ contract {
     ensures normal resource_borrowed(server);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AF4,
+// `src/http_server/flb_http_server.c:928-942`, `static`, unique):
+// - `flb_http_server_balancer_destroy`: NULL-guarded on `balancer`; destroys
+//   each `slots[i].lock` mutex, frees `balancer->slots`, and frees `balancer`.
+//   Releases nullable `balancer`.
+extern fn flb_http_server_balancer_destroy(balancer: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(balancer, nullable);
+    ensures normal resource_return_none();
+};

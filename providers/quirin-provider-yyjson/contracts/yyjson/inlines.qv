@@ -265,3 +265,39 @@ contract {
     ensures normal resource_borrowed(val);
     ensures normal resource_return_none();
 };
+
+// `yyjson.h:5411-5413`: returns true if `val` is non-NULL and a JSON integer value.
+extern fn yyjson_is_int(val: ptr<const, u8>) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
+
+// `yyjson.h:5419-5421`: returns true if `val` is non-NULL and a JSON number value.
+extern fn yyjson_is_num(val: ptr<const, u8>) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
+
+// `yyjson.h:5637-5649`: returns interior element pointer at index `idx` within
+// array `arr`'s document buffer (NULL if `arr` is not an array or out of bounds).
+extern fn yyjson_arr_get(arr: ptr<const, u8>, idx: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(arr);
+    ensures normal resource_borrowed(idx);
+    ensures normal resource_return_interior(arr, nullable);
+};
+
+// `yyjson.h:5727-5730`: returns interior value pointer for `key` within object
+// `obj`'s document buffer (NULL if not an object or key not found).
+extern fn yyjson_obj_get(obj: ptr<const, u8>, key: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(obj);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_return_interior(obj, nullable);
+};

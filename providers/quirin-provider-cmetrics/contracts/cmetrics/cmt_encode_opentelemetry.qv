@@ -46,3 +46,26 @@ contract {
     ensures normal resource_borrowed(map);
     ensures normal resource_return_borrowed_from(cmt, nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_encode_opentelemetry.c`):
+// - `destroy_metric` (`:2777-2830`, static, unique definition across the tree):
+//   leading `if (metric != NULL)` guard, releases `name`/`description`/`unit`,
+//   `metadata`, the active metric data union payload, and calls `free(metric)`.
+//   Releases `metric` (`nullable`).
+// - `is_metric_empty` (`:1745-1756`, static, unique definition across the
+//   tree): counts `cfl_list_size(&map->metrics)` plus `map->metric_static_set`
+//   and returns `(sample_count == 0)`. Borrows `map`; returns scalar `i32`.
+extern fn destroy_metric(metric: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(metric, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn is_metric_empty(map: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_return_none();
+};

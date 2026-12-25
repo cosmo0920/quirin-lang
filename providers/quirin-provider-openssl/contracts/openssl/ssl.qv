@@ -884,3 +884,72 @@ contract {
     ensures normal resource_borrowed(s);
     ensures normal resource_return_borrowed_from(s, nullable);
 };
+
+// Card AF10-OpenSSL-Wave-13. SSL_get_default_passwd_cb_userdata:
+// https://docs.openssl.org/3.5/man3/SSL_CTX_set_default_passwd_cb/ (in
+// `doc-snapshots.json`). No HISTORY entry names this function directly, so the
+// bound is `documented "3.5"`. DESCRIPTION (3.5): returns the userdata pointer
+// configured on `s` for the default password callback, or NULL if none is set.
+// Borrowed internal pointer owned by `s`; caller owes nothing and must not
+// free it. Invokes no callbacks.
+// Pinned prototype: `void *SSL_get_default_passwd_cb_userdata(SSL *s)`
+// (openssl/ssl.h).
+extern fn SSL_get_default_passwd_cb_userdata(s: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "3.5");
+    ensures normal resource_borrowed(s);
+    ensures normal resource_return_borrowed_from(s, nullable);
+};
+
+// Card AF10-OpenSSL-Wave-13. SSL_get_srp_N:
+// https://docs.openssl.org/3.5/man3/SSL_CTX_set_srp_password/ (also 3.0; in
+// `doc-snapshots.json`). HISTORY (3.5, 3.0): "These functions were added in
+// OpenSSL 1.0.1 and deprecated in OpenSSL 3.0." DESCRIPTION (3.5): returns the
+// SRP prime modulus `BIGNUM *` stored on `s`, or NULL if unset. Borrowed
+// internal pointer owned by `s`; caller owes nothing and must not free it.
+// Invokes no callbacks.
+// Pinned prototype: `BIGNUM *SSL_get_srp_N(SSL *s)` (openssl/ssl.h).
+extern fn SSL_get_srp_N(s: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.0.1");
+    ensures normal resource_borrowed(s);
+    ensures normal resource_return_borrowed_from(s, nullable);
+};
+
+// Card AF10-OpenSSL-Wave-13. SSL_get_srp_userinfo:
+// https://docs.openssl.org/3.5/man3/SSL_CTX_set_srp_password/ (also 3.0; in
+// `doc-snapshots.json`). HISTORY (3.5, 3.0): "These functions were added in
+// OpenSSL 1.0.1 and deprecated in OpenSSL 3.0." DESCRIPTION (3.5): returns the
+// SRP userinfo string stored on `s`, or NULL if unset. Borrowed internal
+// pointer owned by `s`; caller owes nothing and must not free it. Invokes no
+// callbacks.
+// Pinned prototype: `char *SSL_get_srp_userinfo(SSL *s)` (openssl/ssl.h).
+extern fn SSL_get_srp_userinfo(s: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.0.1");
+    ensures normal resource_borrowed(s);
+    ensures normal resource_return_borrowed_from(s, nullable);
+};
+
+// Card AF10-OpenSSL-Wave-13. SSL_client_hello_isv2:
+// https://docs.openssl.org/3.5/man3/SSL_CTX_set_client_hello_cb/ (in
+// `doc-snapshots.json`). HISTORY (3.5): "The SSL ClientHello callback,
+// SSL_client_hello_isv2(), ... were added in OpenSSL 1.1.1." DESCRIPTION
+// (3.5): returns 1 if the ClientHello was sent in SSLv2 format and 0
+// otherwise. Pure scalar query; borrows `s`, transfers or returns no custody,
+// invokes no callbacks.
+// Pinned prototype: `int SSL_client_hello_isv2(SSL *s)` (openssl/ssl.h).
+extern fn SSL_client_hello_isv2(s: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.1");
+    ensures normal resource_borrowed(s);
+    ensures normal resource_return_none();
+};

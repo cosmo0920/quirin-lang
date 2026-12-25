@@ -168,3 +168,58 @@ contract {
     ensures normal resource_borrowed(siglen);
     ensures normal resource_return_none();
 };
+
+// Card AF10-OpenSSL-Wave-13. EVP_CIPHER_meth_set_iv_length:
+// https://docs.openssl.org/3.5/man3/EVP_CIPHER_meth_new/ (in
+// `doc-snapshots.json`). HISTORY (3.5): "The functions described here were
+// added in OpenSSL 1.1.0." DESCRIPTION (3.5): sets the IV length on `cipher`
+// to `iv_len` and returns 1. Pure scalar field setter; borrows `cipher` and
+// `iv_len`, transfers or returns no custody, invokes no callbacks.
+// Pinned prototype: `int EVP_CIPHER_meth_set_iv_length(EVP_CIPHER *cipher, int iv_len)`
+// (openssl/evp.h).
+extern fn EVP_CIPHER_meth_set_iv_length(cipher: ptr<mut, u8>, iv_len: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_borrowed(cipher);
+    ensures normal resource_borrowed(iv_len);
+    ensures normal resource_return_none();
+};
+
+// Card AF10-OpenSSL-Wave-13. EVP_CIPHER_meth_set_flags:
+// https://docs.openssl.org/3.5/man3/EVP_CIPHER_meth_new/ (in
+// `doc-snapshots.json`). HISTORY (3.5): "The functions described here were
+// added in OpenSSL 1.1.0." DESCRIPTION (3.5): sets the flags bitmask on
+// `cipher` to `flags` and returns 1. Pure scalar field setter; borrows
+// `cipher` and `flags`, transfers or returns no custody, invokes no callbacks.
+// Pinned prototype: `int EVP_CIPHER_meth_set_flags(EVP_CIPHER *cipher, unsigned long flags)`
+// (openssl/evp.h).
+extern fn EVP_CIPHER_meth_set_flags(cipher: ptr<mut, u8>, flags: u64) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_borrowed(cipher);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_return_none();
+};
+
+// Card AF10-OpenSSL-Wave-13. EVP_CIPHER_meth_set_impl_ctx_size:
+// https://docs.openssl.org/3.5/man3/EVP_CIPHER_meth_new/ (in
+// `doc-snapshots.json`). HISTORY (3.5): "The functions described here were
+// added in OpenSSL 1.1.0." DESCRIPTION (3.5): sets the implementation context
+// size on `cipher` to `ctx_size` and returns 1. Pure scalar field setter;
+// borrows `cipher` and `ctx_size`, transfers or returns no custody, invokes no
+// callbacks.
+// Pinned prototype: `int EVP_CIPHER_meth_set_impl_ctx_size(EVP_CIPHER *cipher, int ctx_size)`
+// (openssl/evp.h).
+extern fn EVP_CIPHER_meth_set_impl_ctx_size(cipher: ptr<mut, u8>, ctx_size: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_borrowed(cipher);
+    ensures normal resource_borrowed(ctx_size);
+    ensures normal resource_return_none();
+};

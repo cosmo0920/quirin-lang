@@ -4422,6 +4422,30 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         DOC_1_0_2,
         Plain,
     ),
+    // Card AF10-OpenSSL-Wave-13.
+    entry(
+        "EVP_CIPHER_meth_set_flags",
+        "EVP_CIPHER_meth_new",
+        "3.5",
+        SINCE_1_1_0,
+        Plain,
+    ),
+    // Card AF10-OpenSSL-Wave-13.
+    entry(
+        "EVP_CIPHER_meth_set_impl_ctx_size",
+        "EVP_CIPHER_meth_new",
+        "3.5",
+        SINCE_1_1_0,
+        Plain,
+    ),
+    // Card AF10-OpenSSL-Wave-13.
+    entry(
+        "EVP_CIPHER_meth_set_iv_length",
+        "EVP_CIPHER_meth_new",
+        "3.5",
+        SINCE_1_1_0,
+        Plain,
+    ),
     // Card S6-OpenSSL-Batch.
     entry(
         "EVP_DecodeBlock",
@@ -4698,9 +4722,25 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         SINCE_1_1_0,
         Plain,
     ),
+    // Card AF10-OpenSSL-Wave-13.
+    entry(
+        "EVP_MD_meth_get_flags",
+        "EVP_MD_meth_new",
+        "3.5",
+        SINCE_1_1_0,
+        Plain,
+    ),
     // Card AE10-OpenSSL-Wave-12.
     entry(
         "EVP_MD_meth_get_input_blocksize",
+        "EVP_MD_meth_new",
+        "3.5",
+        SINCE_1_1_0,
+        Plain,
+    ),
+    // Card AF10-OpenSSL-Wave-13.
+    entry(
+        "EVP_MD_meth_get_result_size",
         "EVP_MD_meth_new",
         "3.5",
         SINCE_1_1_0,
@@ -4714,9 +4754,25 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         SINCE_1_1_0,
         Plain,
     ),
+    // Card AF10-OpenSSL-Wave-13.
+    entry(
+        "EVP_MD_meth_set_flags",
+        "EVP_MD_meth_new",
+        "3.5",
+        SINCE_1_1_0,
+        Plain,
+    ),
     // Card AE10-OpenSSL-Wave-12.
     entry(
         "EVP_MD_meth_set_input_blocksize",
+        "EVP_MD_meth_new",
+        "3.5",
+        SINCE_1_1_0,
+        Plain,
+    ),
+    // Card AF10-OpenSSL-Wave-13.
+    entry(
+        "EVP_MD_meth_set_result_size",
         "EVP_MD_meth_new",
         "3.5",
         SINCE_1_1_0,
@@ -4974,6 +5030,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         "3.5",
         SINCE_3_0_0,
         Plain,
+    ),
+    // Card AF10-OpenSSL-Wave-13.
+    entry(
+        "SSL_CTX_get_record_padding_callback_arg",
+        "SSL_CTX_set_record_padding_callback",
+        "3.5",
+        SINCE_1_1_1,
+        BorrowedResult(0, Nullable),
     ),
     // Card T6-OpenSSL-Batch.
     entry(
@@ -5419,6 +5483,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         SINCE_3_0_0,
         Plain,
     ),
+    // Card AF10-OpenSSL-Wave-13.
+    entry(
+        "SSL_client_hello_isv2",
+        "SSL_CTX_set_client_hello_cb",
+        "3.5",
+        SINCE_1_1_1,
+        Plain,
+    ),
     with(
         "SSL_connect",
         "SSL_connect",
@@ -5523,6 +5595,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         DOC_1_0_2,
         BorrowedResult(0, Nullable),
     ),
+    // Card AF10-OpenSSL-Wave-13.
+    entry(
+        "SSL_get_default_passwd_cb_userdata",
+        "SSL_CTX_set_default_passwd_cb",
+        "3.5",
+        DOC_3_5,
+        BorrowedResult(0, Nullable),
+    ),
     // Card AE10-OpenSSL-Wave-12.
     entry(
         "SSL_get_early_data_status",
@@ -5564,9 +5644,25 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         SINCE_1_1_0,
         Plain,
     ),
+    // Card AF10-OpenSSL-Wave-13.
+    entry(
+        "SSL_get_srp_N",
+        "SSL_CTX_set_srp_password",
+        "3.5",
+        SINCE_1_0_1,
+        BorrowedResult(0, Nullable),
+    ),
     // Card AE10-OpenSSL-Wave-12.
     entry(
         "SSL_get_srp_g",
+        "SSL_CTX_set_srp_password",
+        "3.5",
+        SINCE_1_0_1,
+        BorrowedResult(0, Nullable),
+    ),
+    // Card AF10-OpenSSL-Wave-13.
+    entry(
+        "SSL_get_srp_userinfo",
         "SSL_CTX_set_srp_password",
         "3.5",
         SINCE_1_0_1,

@@ -219,3 +219,47 @@ contract {
     ensures normal resource_borrowed(append_size);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `s3_tag_busy` (`plugins/out_s3/s3.c:194-208`): scans `ctx->upload_claims`
+//   for an active claim matching `tag[0..tag_len]`; borrows all arguments.
+// - `s3_get_credentials` (`plugins/out_s3/s3.c:223-233`): locks
+//   `ctx->files_mutex`, delegates to `provider_vtable->get_credentials`, and
+//   returns owned `struct flb_aws_credentials *` or `NULL`; borrows `provider`.
+// - `s3_refresh_credentials` (`plugins/out_s3/s3.c:235-245`): locks
+//   `ctx->files_mutex` and delegates to `provider_vtable->refresh`; borrows
+//   `provider`.
+// - `s3_format_is_columnar` (`plugins/out_s3/s3.c:578-582`): pure predicate
+//   checking whether `s3_format` is Parquet or Arrow; borrows `s3_format`.
+
+extern fn s3_tag_busy(ctx: ptr<mut, u8>,
+                      tag: ptr<const, u8>,
+                      tag_len: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_return_none();
+};
+
+extern fn s3_get_credentials(provider: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(provider);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn s3_refresh_credentials(provider: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(provider);
+    ensures normal resource_return_none();
+};
+
+extern fn s3_format_is_columnar(s3_format: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(s3_format);
+    ensures normal resource_return_none();
+};

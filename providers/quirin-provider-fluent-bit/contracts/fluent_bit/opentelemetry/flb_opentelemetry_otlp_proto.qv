@@ -167,3 +167,16 @@ contract {
     ensures normal resource_borrowed(size);
     ensures normal resource_return_interior(arena, nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AF4,
+// `src/opentelemetry/flb_opentelemetry_otlp_proto.c:1357-1388`, `static`, unique):
+// - `destroy_export_logs_arrays`: NULL-guarded on `export_logs`; frees internal
+//   `scope_log->log_records`, `resource_log->scope_logs`, and
+//   `export_logs->resource_logs` arrays without freeing `export_logs` itself
+//   (which is caller/stack-owned). Borrows `export_logs`.
+extern fn destroy_export_logs_arrays(export_logs: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(export_logs);
+    ensures normal resource_return_none();
+};

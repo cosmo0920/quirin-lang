@@ -102,3 +102,19 @@ contract {
     ensures normal resource_borrowed(len);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AF1):
+// - `flb_io_net_accept` (`src/flb_io.c:68-105`,
+//   `include/fluent-bit/flb_io.h:55`): closes any existing `connection->fd`,
+//   accepts a new socket into `connection->fd` (owned by `connection`), and
+//   optionally runs `flb_tls_session_create(connection->stream->tls_context,
+//   connection, coro)` (twin of `flb_io_net_connect`); borrows `connection`
+//   and `coro`, returning `0` or `-1`.
+extern fn flb_io_net_accept(connection: ptr<mut, u8>,
+                            coro: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(connection);
+    ensures normal resource_borrowed(coro);
+    ensures normal resource_return_none();
+};

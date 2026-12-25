@@ -80,3 +80,22 @@ contract {
     ensures normal resource_borrowed(links);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/ctraces/src/ctr_decode_opentelemetry.c:611-620`, static, unique
+// definition across the tree):
+// - `decode_opentelemetry_error`: releases `request` via
+//   `opentelemetry__proto__collector__trace__v1__export_trace_service_request__free_unpacked(request, NULL)`
+//   (NULL-safe) and releases `ctr` via `ctr_destroy(ctr)` (NULL-safe), then
+//   returns `result`. Releases `request` (`nullable`) and `ctr` (`nullable`);
+//   borrows `result`.
+extern fn decode_opentelemetry_error(request: ptr<mut, u8>,
+                                     ctr: ptr<mut, u8>,
+                                     result: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(request, nullable);
+    ensures normal resource_released(ctr, nullable);
+    ensures normal resource_borrowed(result);
+    ensures normal resource_return_none();
+};

@@ -37,3 +37,88 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AF3):
+// - `supervisor_close_notice_pipe` (`src/flb_supervisor.c:102-111`, `static`,
+//   unique across the tree): closes file-static `sv_notify_fd` when `!= -1`,
+//   resets `sv_notice_bytes`, and zeroes `sv_notice_buffer`. Takes no args.
+// - `supervisor_handle_notice` (`src/flb_supervisor.c:144-169`, `static`,
+//   unique across the tree): applies grace from `notice`, updates file-static
+//   shutdown deadlines, and logs via `supervisor_log`. Borrows `notice`.
+// - `supervisor_consume_notice` (`src/flb_supervisor.c:171-212`, `static`,
+//   unique across the tree): reads pending notices from `sv_notify_fd`,
+//   dispatches via `supervisor_handle_notice`, and closes on EOF/error. Takes
+//   no args.
+// - `supervisor_stop_child` (`src/flb_supervisor.c:334-385`, `static`, unique
+//   across the tree): signals `pid` with `signal`, waits via
+//   `supervisor_wait_child`/`waitpid` (writing `*status` on wait paths, not
+//   guaranteed on `ESRCH`), and escalates to `SIGKILL`. Borrows all args.
+// - `flb_supervisor_child_update_grace` (`src/flb_supervisor.c:268-273`,
+//   `:666-670`, `include/fluent-bit/flb_supervisor.h:14`): sends a stack-local
+//   notice struct over `sv_child_notify_fd` (or no-op on non-Unix). Borrows
+//   both integer arguments.
+// - `flb_supervisor_child_signal_shutdown` (`src/flb_supervisor.c:275-280`,
+//   `:672-676`, `include/fluent-bit/flb_supervisor.h:15`): sends a stack-local
+//   shutdown notice struct over `sv_child_notify_fd` (or no-op on non-Unix).
+//   Borrows both integer arguments.
+// - `flb_supervisor_requested` (`src/flb_supervisor.c:590-616`, `:650-655`,
+//   `include/fluent-bit/flb_supervisor.h:12`): scans `argv[1..argc-1]` for
+//   `--supervisor`/`-h`/`--help` (or returns `FLB_FALSE` on non-Unix). Borrows
+//   `argc` and `argv`.
+extern fn supervisor_close_notice_pipe() -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+extern fn supervisor_handle_notice(notice: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(notice);
+    ensures normal resource_return_none();
+};
+
+extern fn supervisor_consume_notice() -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+extern fn supervisor_stop_child(pid: i32,
+                                signal: i32,
+                                status: ptr<mut, u8>,
+                                timeout: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pid);
+    ensures normal resource_borrowed(signal);
+    ensures normal resource_borrowed(status);
+    ensures normal resource_borrowed(timeout);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_supervisor_child_update_grace(grace: i32,
+                                            grace_input: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(grace);
+    ensures normal resource_borrowed(grace_input);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_supervisor_child_signal_shutdown(grace: i32,
+                                               grace_input: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(grace);
+    ensures normal resource_borrowed(grace_input);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_supervisor_requested(argc: i32, argv: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(argc);
+    ensures normal resource_borrowed(argv);
+    ensures normal resource_return_none();
+};

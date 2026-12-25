@@ -143,3 +143,31 @@ contract {
     ensures normal resource_borrowed(p_app_end_offset);
     ensures normal resource_return_none();
 };
+
+// `wasm_memory.c:1729-1751`: enlarges `module_inst`'s default linear memory by
+// `inc_page_count` pages, returning true on success.
+extern fn wasm_runtime_enlarge_memory(
+    module_inst: ptr<mut, u8>,
+    inc_page_count: u64
+) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(module_inst);
+    ensures normal resource_confined_writes(module_inst);
+    ensures normal resource_borrowed(inc_page_count);
+    ensures normal resource_return_none();
+};
+
+// `wasm_memory.c:1801-1814`: looks up exported memory `name` in `module_inst`,
+// returning an interior `WASMMemoryInstance *` owned by `module_inst` (or NULL).
+extern fn wasm_runtime_lookup_memory(
+    module_inst: ptr<mut, u8>,
+    name: ptr<const, u8>
+) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(module_inst);
+    ensures normal resource_confined_writes(module_inst);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_interior(module_inst, nullable);
+};
