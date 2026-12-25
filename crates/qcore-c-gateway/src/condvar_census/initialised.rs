@@ -1786,7 +1786,7 @@ impl Reader<'_> {
             }
             live &= !(sure && tables.exits.contains(&text));
         }
-        self.escapes(id, range, &calls, &written, &mut kept, &mut state, role);
+        self.escapes(id, (range, role), &calls, &written, kept, &mut state);
         for (index, value) in &written {
             self.write(id, range, (*index, *value), &mut consumed, &mut state);
         }
@@ -1799,12 +1799,11 @@ impl Reader<'_> {
     fn escapes(
         &self,
         id: usize,
-        range: (usize, usize),
+        (range, role): ((usize, usize), Role),
         calls: &[Call],
         written: &[(usize, Option<usize>)],
-        kept: &mut BTreeSet<usize>,
+        mut kept: BTreeSet<usize>,
         state: &mut State,
-        role: Role,
     ) {
         let tokens = self.tokens(id);
         let names = self.names(id);

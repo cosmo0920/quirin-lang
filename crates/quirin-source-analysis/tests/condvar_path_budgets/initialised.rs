@@ -382,12 +382,12 @@ fn a_static_object_needs_an_initialiser_too() {
         &format!("{ready}static void end(void) {{ kill(&g); }}\n"),
         "end(); struct box b; DESTROY",
     );
-    assert_eq!(sites(&kill, "destroy", "kill")[0].0, true);
+    assert!(sites(&kill, "destroy", "kill")[0].0);
     let kill = census(
         &format!("{zero}static void end(void) {{ kill(&g); }}\n"),
         "end(); struct box b; DESTROY",
     );
-    assert_eq!(sites(&kill, "destroy", "kill")[0].0, false);
+    assert!(!sites(&kill, "destroy", "kill")[0].0);
 }
 
 /// Allocation, and what a pointer may stand for after it.
