@@ -216,3 +216,75 @@ contract {
     ensures normal resource_released(result, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AG4,
+// `src/opentelemetry/flb_opentelemetry_logs_proto.c`, all single `static`
+// definitions across the tree):
+// - `otel_pack_string` (`:182-185`): packs `str` into `mp_pck` via
+//   `msgpack_pack_str_with_body`; borrows `mp_pck` and `str`.
+// - `otel_pack_bool` (`:187-195`): packs `val` into `mp_pck` via
+//   `msgpack_pack_true`/`msgpack_pack_false`; borrows `mp_pck` and `val`.
+// - `otel_pack_int` (`:197-200`): packs `val` into `mp_pck` via
+//   `msgpack_pack_int64`; borrows `mp_pck` and `val`.
+// - `otel_pack_kvarray` (`:207-227`): packs `kv_array[0..kv_count)` as a
+//   msgpack map into `mp_pck`; borrows all arguments.
+// - `otel_pack_kvlist` (`:231-255`): packs `kv_list` as a msgpack map into
+//   `mp_pck`; borrows `mp_pck` and `kv_list`.
+// - `otlp_pack_any_value` (`:283-346`): recursively packs OTLP AnyValue `body`
+//   (or nil when `body == NULL`) into `mp_pck` without retaining pointers into
+//   `body`; borrows `mp_pck` and `body`.
+extern fn otel_pack_string(mp_pck: ptr<mut, u8>,
+                           str: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mp_pck);
+    ensures normal resource_borrowed(str);
+    ensures normal resource_return_none();
+};
+
+extern fn otel_pack_bool(mp_pck: ptr<mut, u8>,
+                         val: bool) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mp_pck);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
+
+extern fn otel_pack_int(mp_pck: ptr<mut, u8>,
+                        val: i64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mp_pck);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
+
+extern fn otel_pack_kvarray(mp_pck: ptr<mut, u8>,
+                            kv_array: ptr<mut, ptr<mut, u8>>,
+                            kv_count: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mp_pck);
+    ensures normal resource_borrowed(kv_array);
+    ensures normal resource_borrowed(kv_count);
+    ensures normal resource_return_none();
+};
+
+extern fn otel_pack_kvlist(mp_pck: ptr<mut, u8>,
+                           kv_list: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mp_pck);
+    ensures normal resource_borrowed(kv_list);
+    ensures normal resource_return_none();
+};
+
+extern fn otlp_pack_any_value(mp_pck: ptr<mut, u8>,
+                              body: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mp_pck);
+    ensures normal resource_borrowed(body);
+    ensures normal resource_return_none();
+};

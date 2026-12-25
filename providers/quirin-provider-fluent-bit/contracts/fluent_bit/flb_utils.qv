@@ -429,3 +429,51 @@ contract {
     ensures normal resource_borrowed(config);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AG3):
+// - `flb_utils_resolve_config_path` (`src/flb_utils.c:75-103`,
+//   `include/fluent-bit/flb_utils.h:73`): formats `conf_path`/`path` into
+//   caller buffer `buf[0..size]` and returns `buf`, `path`, or `NULL` (never
+//   allocates, frees, or retains pointers). Borrows all arguments.
+// - `flb_utils_write_str_raw` (`src/flb_utils.c:1323-1431`, `static`, unique
+//   across the tree): writes JSON-escaped UTF-8 from `str[0..str_len]` into
+//   `buf` starting at `*off`, updating `*off` on `FLB_TRUE` (non-zero) and
+//   returning `FLB_FALSE` (`0`) when `buf` is too small (exact mirror of
+//   `flb_utils_write_str`). Borrows all arguments.
+// - `flb_utils_get_os_name` (`src/flb_utils.c:2133-2150`,
+//   `include/fluent-bit/flb_utils.h`): returns a static string literal naming
+//   the host OS; no allocation or ownership transfer.
+extern fn flb_utils_resolve_config_path(path: ptr<const, u8>,
+                                        conf_path: ptr<const, u8>,
+                                        buf: ptr<mut, u8>,
+                                        size: usize) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(path);
+    ensures normal resource_borrowed(conf_path);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_utils_write_str_raw(buf: ptr<mut, u8>,
+                                  off: ptr<mut, u8>,
+                                  size: usize,
+                                  str: ptr<const, u8>,
+                                  str_len: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(off);
+    ensures normal resource_on_return(ne, 0, resource_written(off));
+    ensures normal resource_borrowed(size);
+    ensures normal resource_borrowed(str);
+    ensures normal resource_borrowed(str_len);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_utils_get_os_name() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};

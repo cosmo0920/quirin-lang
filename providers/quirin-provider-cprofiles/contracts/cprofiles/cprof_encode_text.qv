@@ -196,3 +196,83 @@ contract {
     ensures normal resource_borrowed(value);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cprofiles/src/cprof_encode_text.c`, static helpers with unique
+// definitions across the tree):
+// - `encode_item_header` (`:349-367`): appends formatted `"<indent><label> #<index> :\n"`
+//   into `context->output_buffer` via `cfl_sds_printf`. Borrows `context`,
+//   `label`, and `index`.
+// - `encode_attribute_index_array` (`:855-953`): formats `prefix`,
+//   `data_list[0..data_length)` (resolving attributes via `profile` in
+//   resolved mode) separated by `separator`, and `suffix` into
+//   `context->output_buffer`. Borrows all parameters.
+// - `encode_cfl_kvlist` (`:1178-1271`): formats `prefix`, each key/value pair
+//   of `data_list` separated by `separator`, and `suffix` into
+//   `context->output_buffer`. Borrows all parameters.
+// - `encode_cfl_variant` (`:1273-1372`): dispatches on `value->type` to format
+//   `prefix`, `value`, and `suffix` into `context->output_buffer`. Borrows all
+//   parameters.
+extern fn encode_item_header(context: ptr<mut, u8>,
+                             label: ptr<const, u8>,
+                             index: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(label);
+    ensures normal resource_borrowed(index);
+    ensures normal resource_return_none();
+};
+
+extern fn encode_attribute_index_array(context: ptr<mut, u8>,
+                                       indent: i32,
+                                       prefix: ptr<mut, u8>,
+                                       separator: ptr<mut, u8>,
+                                       suffix: ptr<mut, u8>,
+                                       profile: ptr<mut, u8>,
+                                       data_list: ptr<mut, u8>,
+                                       data_length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(indent);
+    ensures normal resource_borrowed(prefix);
+    ensures normal resource_borrowed(separator);
+    ensures normal resource_borrowed(suffix);
+    ensures normal resource_borrowed(profile);
+    ensures normal resource_borrowed(data_list);
+    ensures normal resource_borrowed(data_length);
+    ensures normal resource_return_none();
+};
+
+extern fn encode_cfl_kvlist(context: ptr<mut, u8>,
+                            indent: i32,
+                            prefix: ptr<mut, u8>,
+                            separator: ptr<mut, u8>,
+                            suffix: ptr<mut, u8>,
+                            data_list: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(indent);
+    ensures normal resource_borrowed(prefix);
+    ensures normal resource_borrowed(separator);
+    ensures normal resource_borrowed(suffix);
+    ensures normal resource_borrowed(data_list);
+    ensures normal resource_return_none();
+};
+
+extern fn encode_cfl_variant(context: ptr<mut, u8>,
+                             indent: i32,
+                             prefix: ptr<mut, u8>,
+                             suffix: ptr<mut, u8>,
+                             value: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(indent);
+    ensures normal resource_borrowed(prefix);
+    ensures normal resource_borrowed(suffix);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};

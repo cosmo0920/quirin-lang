@@ -329,3 +329,21 @@ contract {
     ensures normal resource_borrowed(pretty);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AG4,
+// `src/opentelemetry/flb_opentelemetry_otlp_json.c:326-380`, `static`, unique):
+// - `wrap_rendered_root_array_output`: returns `NULL` when `root_key == NULL`
+//   or `content == NULL`; otherwise allocates a fresh `flb_sds_t` via
+//   `flb_sds_create_size` and concatenates JSON wrapper delimiters, `root_key`,
+//   and `content` via `flb_sds_cat`, returning the caller-owned `flb_sds_t`
+//   (or `NULL` on OOM). Borrows `root_key`, `content`, and `pretty`.
+extern fn wrap_rendered_root_array_output(root_key: ptr<const, u8>,
+                                          content: ptr<mut, u8>,
+                                          pretty: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(root_key);
+    ensures normal resource_borrowed(content);
+    ensures normal resource_borrowed(pretty);
+    ensures normal resource_return_owned(nullable);
+};

@@ -67,3 +67,56 @@ contract {
     ensures normal resource_borrowed(config);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `sw_msgpack_pack_kv_str` (`plugins/out_skywalking/skywalking.c:136-144`):
+//   packs string key and string value into `pk`; borrows all arguments.
+// - `sw_msgpack_pack_kv_int64_t`
+//   (`plugins/out_skywalking/skywalking.c:146-152`): packs string key and
+//   `int64_t` value into `pk`; borrows all arguments.
+// - `sw_msgpack_pack_log_body`
+//   (`plugins/out_skywalking/skywalking.c:154-227`): allocates temporary
+//   `valid_log_entry`, `msgpack_sbuffer`, and `flb_sds_t` JSON buffer,
+//   destroying and freeing all of them on every path before returning; borrows
+//   all arguments.
+
+extern fn sw_msgpack_pack_kv_str(pk: ptr<mut, u8>,
+                                 key: ptr<const, u8>,
+                                 key_len: usize,
+                                 value: ptr<const, u8>,
+                                 value_len: usize) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pk);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(key_len);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(value_len);
+    ensures normal resource_return_none();
+};
+
+extern fn sw_msgpack_pack_kv_int64_t(pk: ptr<mut, u8>,
+                                     key: ptr<const, u8>,
+                                     key_len: usize,
+                                     value: i64) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pk);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(key_len);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};
+
+extern fn sw_msgpack_pack_log_body(pk: ptr<mut, u8>,
+                                   obj: ptr<mut, u8>,
+                                   obj_size: usize,
+                                   config: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pk);
+    ensures normal resource_borrowed(obj);
+    ensures normal resource_borrowed(obj_size);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

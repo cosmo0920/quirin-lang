@@ -307,3 +307,16 @@ contract {
     ensures normal resource_borrowed(config);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AG1):
+// - `flb_log_pipeline_disable` (`src/flb_log.c:877-895`,
+//   `include/fluent-bit/flb_log.h:189`): NULL-guarded on `config` and
+//   `config->log`; tears down internal `log->pipeline_queue` and closes
+//   `log->pipeline_ch` without freeing `config` or `config->log`; borrows
+//   `config`.
+extern fn flb_log_pipeline_disable(config: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

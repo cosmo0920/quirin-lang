@@ -155,3 +155,18 @@ contract {
     ensures normal resource_callback_registry_invoked(mp_pck, _, _, _);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AG1):
+// - `flb_help_build_json_schema` (`src/flb_help.c:738-884`,
+//   `include/fluent-bit/flb_help.h:47`): packs metadata for all registered
+//   plugins into a stack `msgpack_sbuffer` (creating/destroying temporary
+//   plugin instances via `build_plugin_help`), converts to a caller-owned JSON
+//   `flb_sds_t` via `flb_msgpack_raw_to_json_sds`, destroys the temporary
+//   sbuffer, and returns the `flb_sds_t` (or `NULL` on failure). Borrows
+//   `config`.
+extern fn flb_help_build_json_schema(config: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_owned(nullable);
+};

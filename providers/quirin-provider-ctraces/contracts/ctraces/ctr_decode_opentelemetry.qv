@@ -99,3 +99,26 @@ contract {
     ensures normal resource_borrowed(result);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/ctraces/src/ctr_decode_opentelemetry.c:341-401`, static, unique
+// definition across the tree):
+// - `convert_any_value`: NULL-guards `val`, dispatches on `val->value_case`
+//   to deep-copy the value into `ctr_val` (`convert_*_value` helpers copy
+//   strings/bytes with `CFL_FALSE`), and returns status `i32` (`0` or `-1`).
+//   `opentelemetry_decode_value_type` has non-negative enumerators `0..2`
+//   (`u32`). Borrows `ctr_val`, `value_type`, `key`, `val`, and `depth`.
+extern fn convert_any_value(ctr_val: ptr<mut, u8>,
+                            value_type: u32,
+                            key: ptr<mut, u8>,
+                            val: ptr<mut, u8>,
+                            depth: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctr_val);
+    ensures normal resource_borrowed(value_type);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_borrowed(depth);
+    ensures normal resource_return_none();
+};

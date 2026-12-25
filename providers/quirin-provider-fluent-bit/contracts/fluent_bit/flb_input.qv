@@ -269,3 +269,62 @@ contract {
     ensures normal resource_borrowed(ins);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AG1):
+// - `flb_input_ingress_primitives_init` (`src/flb_input.c:106-140`, static,
+//   unique across tree): initializes `ins->ingress_queue_lock` and
+//   `ins->ingress_queue_space_available` in place (cleaning up partial init on
+//   error); borrows `ins`, returns `0` or `-1`.
+// - `flb_input_channel_destroy` (`src/flb_input.c:2401-2412`,
+//   `include/fluent-bit/flb_input.h:901`): closes both ends of `in->channel`
+//   via `flb_pipe_close` and resets them to `FLB_UNINITIALIZED_SOCKET` without
+//   freeing `in`; borrows `ins`.
+// - `flb_input_collector_start` (`src/flb_input.c:2577-2597`,
+//   `include/fluent-bit/flb_input.h:896`): locates collector `coll_id` in
+//   `in->collectors` and calls `collector_start` (registering `coll->event` on
+//   `coll->evl` without invoking plugin callbacks); borrows `coll_id` and
+//   `ins`, returns `0` or `-1`.
+// - `flb_input_collectors_signal_start` (`src/flb_input.c:3096-3115`,
+//   `include/fluent-bit/flb_input.h:894`): rejects threaded instances and
+//   starts each collector on `ins` via `flb_input_collector_start`; borrows
+//   `ins`, returns `0` or `-1`.
+// - `flb_input_collectors_start` (`src/flb_input.c:3123-3149`,
+//   `include/fluent-bit/flb_input.h:895`): walks `config->inputs`, calling
+//   `flb_input_thread_collectors_signal_start` (pipe write) for threaded
+//   inputs and `flb_input_collectors_signal_start` for non-threaded inputs;
+//   borrows `config`, returns `0`.
+extern fn flb_input_ingress_primitives_init(ins: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_channel_destroy(ins: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_collector_start(coll_id: i32, ins: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(coll_id);
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_collectors_signal_start(ins: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_collectors_start(config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

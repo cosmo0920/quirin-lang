@@ -8,6 +8,7 @@
         "sqlite3_bind_null",
         "sqlite3_bind_parameter_count",
         "sqlite3_bind_parameter_index",
+        "sqlite3_bind_parameter_name",
         "sqlite3_bind_text",
         "sqlite3_clear_bindings",
         "sqlite3_column_blob",
@@ -20,9 +21,11 @@
         "sqlite3_column_text",
         "sqlite3_column_type",
         "sqlite3_data_count",
+        "sqlite3_db_handle",
         "sqlite3_finalize",
         "sqlite3_prepare_v2",
         "sqlite3_reset",
+        "sqlite3_sql",
         "sqlite3_step",
         "sqlite3_stmt_busy",
         "sqlite3_stmt_readonly"
@@ -38,6 +41,7 @@
         "sqlite3_bind_null",
         "sqlite3_bind_parameter_count",
         "sqlite3_bind_parameter_index",
+        "sqlite3_bind_parameter_name",
         "sqlite3_bind_text",
         "sqlite3_clear_bindings",
         "sqlite3_column_blob",
@@ -50,9 +54,11 @@
         "sqlite3_column_text",
         "sqlite3_column_type",
         "sqlite3_data_count",
+        "sqlite3_db_handle",
         "sqlite3_finalize",
         "sqlite3_prepare_v2",
         "sqlite3_reset",
+        "sqlite3_sql",
         "sqlite3_step",
         "sqlite3_stmt_busy",
         "sqlite3_stmt_readonly"
@@ -68,6 +74,7 @@
         "sqlite3_bind_null",
         "sqlite3_bind_parameter_count",
         "sqlite3_bind_parameter_index",
+        "sqlite3_bind_parameter_name",
         "sqlite3_bind_text",
         "sqlite3_clear_bindings",
         "sqlite3_column_blob",
@@ -80,9 +87,11 @@
         "sqlite3_column_text",
         "sqlite3_column_type",
         "sqlite3_data_count",
+        "sqlite3_db_handle",
         "sqlite3_finalize",
         "sqlite3_prepare_v2",
         "sqlite3_reset",
+        "sqlite3_sql",
         "sqlite3_step",
         "sqlite3_stmt_busy",
         "sqlite3_stmt_readonly"
@@ -98,6 +107,7 @@
         "sqlite3_bind_null",
         "sqlite3_bind_parameter_count",
         "sqlite3_bind_parameter_index",
+        "sqlite3_bind_parameter_name",
         "sqlite3_bind_text",
         "sqlite3_clear_bindings",
         "sqlite3_column_blob",
@@ -110,9 +120,11 @@
         "sqlite3_column_text",
         "sqlite3_column_type",
         "sqlite3_data_count",
+        "sqlite3_db_handle",
         "sqlite3_finalize",
         "sqlite3_prepare_v2",
         "sqlite3_reset",
+        "sqlite3_sql",
         "sqlite3_step",
         "sqlite3_stmt_busy",
         "sqlite3_stmt_readonly"
@@ -128,6 +140,7 @@
         "sqlite3_bind_null",
         "sqlite3_bind_parameter_count",
         "sqlite3_bind_parameter_index",
+        "sqlite3_bind_parameter_name",
         "sqlite3_bind_text",
         "sqlite3_clear_bindings",
         "sqlite3_column_blob",
@@ -140,9 +153,11 @@
         "sqlite3_column_text",
         "sqlite3_column_type",
         "sqlite3_data_count",
+        "sqlite3_db_handle",
         "sqlite3_finalize",
         "sqlite3_prepare_v2",
         "sqlite3_reset",
+        "sqlite3_sql",
         "sqlite3_step",
         "sqlite3_stmt_busy",
         "sqlite3_stmt_readonly"
@@ -158,6 +173,7 @@
         "sqlite3_bind_null",
         "sqlite3_bind_parameter_count",
         "sqlite3_bind_parameter_index",
+        "sqlite3_bind_parameter_name",
         "sqlite3_bind_text",
         "sqlite3_clear_bindings",
         "sqlite3_column_blob",
@@ -170,9 +186,11 @@
         "sqlite3_column_text",
         "sqlite3_column_type",
         "sqlite3_data_count",
+        "sqlite3_db_handle",
         "sqlite3_finalize",
         "sqlite3_prepare_v2",
         "sqlite3_reset",
+        "sqlite3_sql",
         "sqlite3_step",
         "sqlite3_stmt_busy",
         "sqlite3_stmt_readonly"
@@ -188,6 +206,7 @@
         "sqlite3_bind_null",
         "sqlite3_bind_parameter_count",
         "sqlite3_bind_parameter_index",
+        "sqlite3_bind_parameter_name",
         "sqlite3_bind_text",
         "sqlite3_clear_bindings",
         "sqlite3_column_blob",
@@ -200,9 +219,11 @@
         "sqlite3_column_text",
         "sqlite3_column_type",
         "sqlite3_data_count",
+        "sqlite3_db_handle",
         "sqlite3_finalize",
         "sqlite3_prepare_v2",
         "sqlite3_reset",
+        "sqlite3_sql",
         "sqlite3_step",
         "sqlite3_stmt_busy",
         "sqlite3_stmt_readonly"
@@ -218,6 +239,7 @@
         "sqlite3_bind_null",
         "sqlite3_bind_parameter_count",
         "sqlite3_bind_parameter_index",
+        "sqlite3_bind_parameter_name",
         "sqlite3_bind_text",
         "sqlite3_clear_bindings",
         "sqlite3_column_blob",
@@ -230,9 +252,11 @@
         "sqlite3_column_text",
         "sqlite3_column_type",
         "sqlite3_data_count",
+        "sqlite3_db_handle",
         "sqlite3_finalize",
         "sqlite3_prepare_v2",
         "sqlite3_reset",
+        "sqlite3_sql",
         "sqlite3_step",
         "sqlite3_stmt_busy",
         "sqlite3_stmt_readonly"
@@ -248,6 +272,7 @@
         "sqlite3_bind_null",
         "sqlite3_bind_parameter_count",
         "sqlite3_bind_parameter_index",
+        "sqlite3_bind_parameter_name",
         "sqlite3_bind_text",
         "sqlite3_clear_bindings",
         "sqlite3_column_blob",
@@ -260,9 +285,11 @@
         "sqlite3_column_text",
         "sqlite3_column_type",
         "sqlite3_data_count",
+        "sqlite3_db_handle",
         "sqlite3_finalize",
         "sqlite3_prepare_v2",
         "sqlite3_reset",
+        "sqlite3_sql",
         "sqlite3_step",
         "sqlite3_stmt_busy",
         "sqlite3_stmt_readonly"
@@ -278,6 +305,7 @@
         "sqlite3_bind_null",
         "sqlite3_bind_parameter_count",
         "sqlite3_bind_parameter_index",
+        "sqlite3_bind_parameter_name",
         "sqlite3_bind_text",
         "sqlite3_clear_bindings",
         "sqlite3_column_blob",
@@ -290,9 +318,11 @@
         "sqlite3_column_text",
         "sqlite3_column_type",
         "sqlite3_data_count",
+        "sqlite3_db_handle",
         "sqlite3_finalize",
         "sqlite3_prepare_v2",
         "sqlite3_reset",
+        "sqlite3_sql",
         "sqlite3_step",
         "sqlite3_stmt_busy",
         "sqlite3_stmt_readonly"
@@ -308,6 +338,7 @@
         "sqlite3_bind_null",
         "sqlite3_bind_parameter_count",
         "sqlite3_bind_parameter_index",
+        "sqlite3_bind_parameter_name",
         "sqlite3_bind_text",
         "sqlite3_clear_bindings",
         "sqlite3_column_blob",
@@ -320,9 +351,11 @@
         "sqlite3_column_text",
         "sqlite3_column_type",
         "sqlite3_data_count",
+        "sqlite3_db_handle",
         "sqlite3_finalize",
         "sqlite3_prepare_v2",
         "sqlite3_reset",
+        "sqlite3_sql",
         "sqlite3_step",
         "sqlite3_stmt_busy",
         "sqlite3_stmt_readonly"
@@ -338,6 +371,7 @@
         "sqlite3_bind_null",
         "sqlite3_bind_parameter_count",
         "sqlite3_bind_parameter_index",
+        "sqlite3_bind_parameter_name",
         "sqlite3_bind_text",
         "sqlite3_clear_bindings",
         "sqlite3_column_blob",
@@ -350,9 +384,11 @@
         "sqlite3_column_text",
         "sqlite3_column_type",
         "sqlite3_data_count",
+        "sqlite3_db_handle",
         "sqlite3_finalize",
         "sqlite3_prepare_v2",
         "sqlite3_reset",
+        "sqlite3_sql",
         "sqlite3_step",
         "sqlite3_stmt_busy",
         "sqlite3_stmt_readonly"
@@ -369,6 +405,7 @@
         "sqlite3_errmsg",
         "sqlite3_errstr",
         "sqlite3_extended_errcode",
+        "sqlite3_extended_result_codes",
         "sqlite3_get_autocommit",
         "sqlite3_last_insert_rowid",
         "sqlite3_libversion",
@@ -390,6 +427,7 @@
         "sqlite3_errmsg",
         "sqlite3_errstr",
         "sqlite3_extended_errcode",
+        "sqlite3_extended_result_codes",
         "sqlite3_get_autocommit",
         "sqlite3_last_insert_rowid",
         "sqlite3_libversion",
@@ -411,6 +449,7 @@
         "sqlite3_errmsg",
         "sqlite3_errstr",
         "sqlite3_extended_errcode",
+        "sqlite3_extended_result_codes",
         "sqlite3_get_autocommit",
         "sqlite3_last_insert_rowid",
         "sqlite3_libversion",
@@ -432,6 +471,7 @@
         "sqlite3_errmsg",
         "sqlite3_errstr",
         "sqlite3_extended_errcode",
+        "sqlite3_extended_result_codes",
         "sqlite3_get_autocommit",
         "sqlite3_last_insert_rowid",
         "sqlite3_libversion",
@@ -453,6 +493,7 @@
         "sqlite3_errmsg",
         "sqlite3_errstr",
         "sqlite3_extended_errcode",
+        "sqlite3_extended_result_codes",
         "sqlite3_get_autocommit",
         "sqlite3_last_insert_rowid",
         "sqlite3_libversion",
@@ -474,6 +515,7 @@
         "sqlite3_errmsg",
         "sqlite3_errstr",
         "sqlite3_extended_errcode",
+        "sqlite3_extended_result_codes",
         "sqlite3_get_autocommit",
         "sqlite3_last_insert_rowid",
         "sqlite3_libversion",
@@ -495,6 +537,7 @@
         "sqlite3_errmsg",
         "sqlite3_errstr",
         "sqlite3_extended_errcode",
+        "sqlite3_extended_result_codes",
         "sqlite3_get_autocommit",
         "sqlite3_last_insert_rowid",
         "sqlite3_libversion",
@@ -609,6 +652,17 @@
         "ptr<const, u8>"
       ],
       "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "sqlite3_bind_parameter_name",
+      "module": "sqlite/stmt.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32"
+      ],
+      "result": "ptr<const, u8>",
       "variadic": false
     },
     {
@@ -776,6 +830,16 @@
     },
     {
       "arity": 1,
+      "function": "sqlite3_db_handle",
+      "module": "sqlite/stmt.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
       "function": "sqlite3_errcode",
       "module": "sqlite/db.qv",
       "parameters": [
@@ -810,6 +874,17 @@
       "module": "sqlite/db.qv",
       "parameters": [
         "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "sqlite3_extended_result_codes",
+      "module": "sqlite/db.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32"
       ],
       "result": "i32",
       "variadic": false
@@ -914,6 +989,16 @@
         "ptr<mut, u8>"
       ],
       "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "sqlite3_sql",
+      "module": "sqlite/stmt.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<const, u8>",
       "variadic": false
     },
     {

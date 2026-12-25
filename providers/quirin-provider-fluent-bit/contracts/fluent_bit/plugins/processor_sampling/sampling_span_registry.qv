@@ -76,3 +76,24 @@ contract {
     ensures normal resource_borrowed(reg);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `sampling_span_registry_delete_entry` (`plugins/processor_sampling/sampling_span_registry.c:76-121`):
+//   removes `t_entry` from `reg->ht`; on `-1`, leaves `t_entry` untouched;
+//   on `0`, unlinks `t_entry`, destroys its `hex_trace_id`, `trace_id`, and
+//   `span_list` entries (optionally destroying spans), and calls
+//   `flb_free(t_entry)`. Borrows `ctx`, `reg`, and `delete_spans`.
+
+extern fn sampling_span_registry_delete_entry(ctx: ptr<mut, u8>,
+                                              reg: ptr<mut, u8>,
+                                              t_entry: ptr<mut, u8>,
+                                              delete_spans: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(reg);
+    ensures normal resource_borrowed(t_entry);
+    ensures normal resource_released_on_return(t_entry, eq, 0, nonnull);
+    ensures normal resource_borrowed(delete_spans);
+    ensures normal resource_return_none();
+};

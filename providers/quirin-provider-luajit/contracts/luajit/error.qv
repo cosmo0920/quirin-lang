@@ -94,3 +94,14 @@ contract {
     ensures normal resource_borrowed(narg);
     ensures normal resource_return_none();
 };
+
+// `lj_api.c:390-401`: returns numeric argument `idx` or `def` if nil/absent
+// (raises via `lj_err_argt` if not a number).
+extern fn luaL_optnumber(L: ptr<mut, u8>, idx: i32, def: f64) -> f64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(idx);
+    ensures normal resource_borrowed(def);
+    ensures normal resource_return_none();
+};

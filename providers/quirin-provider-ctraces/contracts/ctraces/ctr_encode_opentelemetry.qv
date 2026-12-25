@@ -345,3 +345,41 @@ contract {
     ensures normal resource_borrowed(count);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/ctraces/src/ctr_encode_opentelemetry.c`, static destructors with
+// unique definitions across the tree):
+// - `destroy_scope_span` (`:1391-1406`): no leading NULL guard (dereferences
+//   `scope_span->schema_url` immediately); destroys `scope` and `spans`, and
+//   calls `free(scope_span)`. Releases `scope_span` (`nonnull`).
+// - `destroy_scope_spans` (`:1408-1420`): no leading NULL guard; destroys
+//   each `scope_spans[0..count)` via `destroy_scope_span` and calls
+//   `free(scope_spans)`. Releases `scope_spans` (`nonnull`); borrows `count`.
+// - `destroy_resource_spans` (`:1422-1442`): no leading NULL guard; destroys
+//   each `rs[0..resource_span_count)` (`resource`, `scope_spans`, and
+//   `free(resource_span)`) and calls `free(rs)`. Releases `rs` (`nonnull`);
+//   borrows `resource_span_count`.
+extern fn destroy_scope_span(scope_span: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(scope_span, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn destroy_scope_spans(scope_spans: ptr<mut, ptr<mut, u8>>,
+                              count: usize) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(scope_spans, nonnull);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_return_none();
+};
+
+extern fn destroy_resource_spans(rs: ptr<mut, ptr<mut, u8>>,
+                                 resource_span_count: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(rs, nonnull);
+    ensures normal resource_borrowed(resource_span_count);
+    ensures normal resource_return_none();
+};

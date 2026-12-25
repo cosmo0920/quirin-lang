@@ -41,3 +41,30 @@ contract {
     ensures normal resource_borrowed(ctx);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `flb_kube_pod_association_init` (`plugins/filter_kubernetes/kube_meta.c:2287-2314`):
+//   creates `ctx->aws_pod_association_tls` and `ctx->aws_pod_association_upstream`,
+//   destroying the TLS context on upstream creation failure; borrows `ctx` and
+//   `config`, returns `0` or `-1`.
+// - `flb_kube_meta_init` (`plugins/filter_kubernetes/kube_meta.c:2437-2521`):
+//   initializes Kubernetes metadata networking and connectivity probes for `ctx`,
+//   freeing any temporary `meta_buf`; borrows `ctx` and `config`, returns `0` or `-1`.
+
+extern fn flb_kube_pod_association_init(ctx: ptr<mut, u8>,
+                                        config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_kube_meta_init(ctx: ptr<mut, u8>,
+                             config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

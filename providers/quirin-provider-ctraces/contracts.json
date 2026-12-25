@@ -4,15 +4,15 @@
   "contracts": {
     "contracts/ctraces/builders_otel.qv": "9987a107e2eaa06722ad2fab592c88f24f70732946479579332e084bd145696f",
     "contracts/ctraces/context_lifetime.qv": "445a80e5afec23f80401a60f2ae6f3114e30f4f73806097c0400d917a1dcbe2a",
-    "contracts/ctraces/ctr_decode_opentelemetry.qv": "cdc3596192f31945b7f2745e29edb12148a30b632c8aba98483bd28be39cf089",
+    "contracts/ctraces/ctr_decode_opentelemetry.qv": "59aab1fad55ae0e4091bb371e26bc8c70fe4a053c100b28c2fbfc42242bdc90b",
     "contracts/ctraces/ctr_encode_msgpack.qv": "b405a8d5f385b2467530d766bbad3850f0736bd20d9a297f4fb458748cfacbe0",
-    "contracts/ctraces/ctr_encode_opentelemetry.qv": "b687121999b9ca958632adeeff8c7b05d74e4c92c226e95f5de6457b315e56fd",
-    "contracts/ctraces/ctr_encode_text.qv": "90f7a0c2a37966cbf51150c4402e86abe87adb53ba5fc429d6ceb6e2e5b1a7ff",
+    "contracts/ctraces/ctr_encode_opentelemetry.qv": "70e1d68c4e79f701b6a0c8142778295b650de5474857cdc373c171b626f57ce4",
+    "contracts/ctraces/ctr_encode_text.qv": "ff59575e3bf89481221e12890c0d30aa6dbf579e1cfa71e6aed5b30013f0dd4c",
     "contracts/ctraces/ctr_id.qv": "8e5ca2dbb2c2124732d28f9d816a9645e86bde127e346a31f92d577b8d4f7980",
     "contracts/ctraces/ctr_random.qv": "c9a9d799d873c70e98469273a7946162e0ba80a01d6b17d89bfd34264ed4abc2",
     "contracts/ctraces/ctr_resource.qv": "9e3ac4405ad71343662405de9db78e1ca72604b053751183e322fcdea78f581e",
     "contracts/ctraces/ctr_span.qv": "e93b9903803124c95819fcec23886c0118042b7ef74ce7dec0b5c89885499d69",
     "contracts/ctraces/mpack_string_out.qv": "cc83ed7eb0911364a697edf9f79e585ad6db8e423fc245adfe57c84984b38140",
-    "contracts/ctraces/resource_mpack_core.qv": "f2751825c65240c7857854bdecee3a88587d33cddd5e3a5e03ca32c6689aee96"
+    "contracts/ctraces/resource_mpack_core.qv": "b8112ed9bdc5139a40af7e0ea61accb652ef14ab8382a275c8b66343a1e82948"
   }
 }

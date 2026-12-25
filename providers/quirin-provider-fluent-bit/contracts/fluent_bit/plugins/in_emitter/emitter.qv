@@ -18,3 +18,40 @@ contract {
     ensures normal resource_borrowed(data);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `em_chunk_create` (`plugins/in_emitter/emitter.c:77-101`): allocates a
+//   `struct em_chunk`, frees it if `flb_sds_create_len` fails, and links it
+//   into `ctx->chunks`; borrows `tag`, `tag_len`, and `ctx`, returns a
+//   nullable pointer borrowed from `ctx`.
+// - `in_emitter_add_record` (`plugins/in_emitter/emitter.c:186-336`): copies
+//   `tag` and `buf_data` into the emitter ring buffer or queued `em_chunk`;
+//   borrows all arguments and returns `0`, `-1`, or `FLB_EMITTER_BUSY`.
+
+extern fn em_chunk_create(tag: ptr<const, u8>,
+                          tag_len: i32,
+                          ctx: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_borrowed_from(ctx, nullable);
+};
+
+extern fn in_emitter_add_record(tag: ptr<const, u8>,
+                                tag_len: i32,
+                                buf_data: ptr<const, u8>,
+                                buf_size: usize,
+                                in_ins: ptr<mut, u8>,
+                                i_ins: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_borrowed(buf_data);
+    ensures normal resource_borrowed(buf_size);
+    ensures normal resource_borrowed(in_ins);
+    ensures normal resource_borrowed(i_ins);
+    ensures normal resource_return_none();
+};

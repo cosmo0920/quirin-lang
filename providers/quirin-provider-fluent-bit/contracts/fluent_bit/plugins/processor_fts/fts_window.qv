@@ -124,3 +124,36 @@ contract {
     ensures normal resource_borrowed(window);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `fts_window_poll` (`plugins/processor_fts/fts_window.c:540-604`): closes
+//   due open windows, expires closed markers, discards or releases ready
+//   batches via `emit`/`drop`, and frees completed internal entries; borrows
+//   all arguments.
+// - `fts_window_stop` (`plugins/processor_fts/fts_window.c:606-633`): aborts
+//   any active transaction, marks `window->stopped = 1`, notifies `drop`, and
+//   frees all internal entries without freeing `window`; borrows all arguments.
+
+extern fn fts_window_poll(window: ptr<mut, u8>,
+                          emit: ptr<mut, u8>,
+                          drop: ptr<mut, u8>,
+                          data: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(window);
+    ensures normal resource_borrowed(emit);
+    ensures normal resource_borrowed(drop);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_return_none();
+};
+
+extern fn fts_window_stop(window: ptr<mut, u8>,
+                          drop: ptr<mut, u8>,
+                          data: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(window);
+    ensures normal resource_borrowed(drop);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_return_none();
+};

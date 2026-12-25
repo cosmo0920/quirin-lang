@@ -72,3 +72,25 @@ contract {
     ensures normal resource_released(text, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_encode_splunk_hec.c:336-405`, static, unique
+// definition across the tree):
+// - `format_metric_labels`: appends static labels from
+//   `context->cmt->static_labels` and metric labels from `map->label_keys` /
+//   `metric->labels` into `*buf` via `cfl_sds_cat_safe`
+//   (`resource_slot_moved(buf, nullable)`). Borrows `context`, `buf`, `map`,
+//   and `metric`.
+extern fn format_metric_labels(context: ptr<mut, u8>,
+                               buf: ptr<mut, ptr<mut, u8>>,
+                               map: ptr<mut, u8>,
+                               metric: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_slot_moved(buf, nullable);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(metric);
+    ensures normal resource_return_none();
+};

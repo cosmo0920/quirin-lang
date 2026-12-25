@@ -263,12 +263,36 @@
    "declaration": "BIGNUM *BN_signed_native2bn(const unsigned char *s, int len, BIGNUM *ret)",
    "header": "/usr/include/openssl/bn.h"
   },
+  "DH_meth_get0_name": {
+   "declaration": "const char *DH_meth_get0_name(const DH_METHOD *dhm)",
+   "header": "/usr/include/openssl/dh.h"
+  },
+  "DH_meth_get_flags": {
+   "declaration": "int DH_meth_get_flags(const DH_METHOD *dhm)",
+   "header": "/usr/include/openssl/dh.h"
+  },
   "DH_meth_set_finish": {
    "declaration": "int DH_meth_set_finish(DH_METHOD *dhm, int (*finish)(DH *))",
    "header": "/usr/include/openssl/dh.h"
   },
+  "DH_meth_set_flags": {
+   "declaration": "int DH_meth_set_flags(DH_METHOD *dhm, int flags)",
+   "header": "/usr/include/openssl/dh.h"
+  },
+  "DSA_meth_get0_name": {
+   "declaration": "const char *DSA_meth_get0_name(const DSA_METHOD *dsam)",
+   "header": "/usr/include/openssl/dsa.h"
+  },
+  "DSA_meth_get_flags": {
+   "declaration": "int DSA_meth_get_flags(const DSA_METHOD *dsam)",
+   "header": "/usr/include/openssl/dsa.h"
+  },
   "DSA_meth_set_finish": {
    "declaration": "int DSA_meth_set_finish(DSA_METHOD *dsam, int (*finish)(DSA *))",
+   "header": "/usr/include/openssl/dsa.h"
+  },
+  "DSA_meth_set_flags": {
+   "declaration": "int DSA_meth_set_flags(DSA_METHOD *dsam, int flags)",
    "header": "/usr/include/openssl/dsa.h"
   },
   "EC_KEY_METHOD_set_init": {
@@ -643,8 +667,20 @@
    "declaration": "void PKCS12_free(PKCS12 *a)",
    "header": "/usr/include/openssl/pkcs12.h"
   },
+  "RSA_meth_get0_name": {
+   "declaration": "const char *RSA_meth_get0_name(const RSA_METHOD *meth)",
+   "header": "/usr/include/openssl/rsa.h"
+  },
+  "RSA_meth_get_flags": {
+   "declaration": "int RSA_meth_get_flags(const RSA_METHOD *meth)",
+   "header": "/usr/include/openssl/rsa.h"
+  },
   "RSA_meth_set_finish": {
    "declaration": "int RSA_meth_set_finish(RSA_METHOD *rsa, int (*finish)(RSA *rsa))",
+   "header": "/usr/include/openssl/rsa.h"
+  },
+  "RSA_meth_set_flags": {
+   "declaration": "int RSA_meth_set_flags(RSA_METHOD *meth, int flags)",
    "header": "/usr/include/openssl/rsa.h"
   },
   "SSL_CTX_add_client_custom_ext": {
@@ -749,6 +785,10 @@
   },
   "SSL_CTX_set_block_padding": {
    "declaration": "int SSL_CTX_set_block_padding(SSL_CTX *ctx, size_t block_size)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
+  "SSL_CTX_set_block_padding_ex": {
+   "declaration": "int SSL_CTX_set_block_padding_ex(SSL_CTX *ctx, size_t app_block_size, size_t hs_block_size)",
    "header": "/usr/include/openssl/ssl.h"
   },
   "SSL_CTX_set_cert_cb": {
@@ -919,6 +959,10 @@
    "declaration": "uint64_t SSL_clear_options(SSL *s, uint64_t op)",
    "header": "/usr/include/openssl/ssl.h"
   },
+  "SSL_client_hello_get0_legacy_version": {
+   "declaration": "unsigned int SSL_client_hello_get0_legacy_version(SSL *s)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
   "SSL_client_hello_isv2": {
    "declaration": "int SSL_client_hello_isv2(SSL *s)",
    "header": "/usr/include/openssl/ssl.h"
@@ -1057,6 +1101,10 @@
   },
   "SSL_set_block_padding": {
    "declaration": "int SSL_set_block_padding(SSL *ssl, size_t block_size)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
+  "SSL_set_block_padding_ex": {
+   "declaration": "int SSL_set_block_padding_ex(SSL *ssl, size_t app_block_size, size_t hs_block_size)",
    "header": "/usr/include/openssl/ssl.h"
   },
   "SSL_set_cert_cb": {

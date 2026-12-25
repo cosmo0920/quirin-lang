@@ -109,7 +109,9 @@
         "lua_toboolean",
         "lua_tocfunction",
         "lua_tointeger",
+        "lua_tointegerx",
         "lua_tonumber",
+        "lua_tonumberx",
         "lua_topointer",
         "lua_tothread",
         "lua_touserdata",
@@ -130,7 +132,9 @@
         "lua_toboolean",
         "lua_tocfunction",
         "lua_tointeger",
+        "lua_tointegerx",
         "lua_tonumber",
+        "lua_tonumberx",
         "lua_topointer",
         "lua_tothread",
         "lua_touserdata",
@@ -151,7 +155,9 @@
         "lua_toboolean",
         "lua_tocfunction",
         "lua_tointeger",
+        "lua_tointegerx",
         "lua_tonumber",
+        "lua_tonumberx",
         "lua_topointer",
         "lua_tothread",
         "lua_touserdata",
@@ -172,7 +178,9 @@
         "lua_toboolean",
         "lua_tocfunction",
         "lua_tointeger",
+        "lua_tointegerx",
         "lua_tonumber",
+        "lua_tonumberx",
         "lua_topointer",
         "lua_tothread",
         "lua_touserdata",
@@ -193,7 +201,9 @@
         "lua_toboolean",
         "lua_tocfunction",
         "lua_tointeger",
+        "lua_tointegerx",
         "lua_tonumber",
+        "lua_tonumberx",
         "lua_topointer",
         "lua_tothread",
         "lua_touserdata",
@@ -214,7 +224,9 @@
         "lua_toboolean",
         "lua_tocfunction",
         "lua_tointeger",
+        "lua_tointegerx",
         "lua_tonumber",
+        "lua_tonumberx",
         "lua_topointer",
         "lua_tothread",
         "lua_touserdata",
@@ -235,7 +247,9 @@
         "lua_toboolean",
         "lua_tocfunction",
         "lua_tointeger",
+        "lua_tointegerx",
         "lua_tonumber",
+        "lua_tonumberx",
         "lua_topointer",
         "lua_tothread",
         "lua_touserdata",
@@ -256,7 +270,9 @@
         "lua_toboolean",
         "lua_tocfunction",
         "lua_tointeger",
+        "lua_tointegerx",
         "lua_tonumber",
+        "lua_tonumberx",
         "lua_topointer",
         "lua_tothread",
         "lua_touserdata",
@@ -277,7 +293,9 @@
         "lua_toboolean",
         "lua_tocfunction",
         "lua_tointeger",
+        "lua_tointegerx",
         "lua_tonumber",
+        "lua_tonumberx",
         "lua_topointer",
         "lua_tothread",
         "lua_touserdata",
@@ -298,7 +316,9 @@
         "lua_toboolean",
         "lua_tocfunction",
         "lua_tointeger",
+        "lua_tointegerx",
         "lua_tonumber",
+        "lua_tonumberx",
         "lua_topointer",
         "lua_tothread",
         "lua_touserdata",
@@ -319,7 +339,9 @@
         "lua_toboolean",
         "lua_tocfunction",
         "lua_tointeger",
+        "lua_tointegerx",
         "lua_tonumber",
+        "lua_tonumberx",
         "lua_topointer",
         "lua_tothread",
         "lua_touserdata",
@@ -610,6 +632,7 @@
         "luaL_checknumber",
         "luaL_checktype",
         "luaL_error",
+        "luaL_optnumber",
         "lua_error"
       ],
       "module": "luajit/error.qv",
@@ -624,6 +647,7 @@
         "luaL_checknumber",
         "luaL_checktype",
         "luaL_error",
+        "luaL_optnumber",
         "lua_error"
       ],
       "module": "luajit/error.qv",
@@ -638,6 +662,7 @@
         "luaL_checknumber",
         "luaL_checktype",
         "luaL_error",
+        "luaL_optnumber",
         "lua_error"
       ],
       "module": "luajit/error.qv",
@@ -652,6 +677,7 @@
         "luaL_checknumber",
         "luaL_checktype",
         "luaL_error",
+        "luaL_optnumber",
         "lua_error"
       ],
       "module": "luajit/error.qv",
@@ -666,6 +692,7 @@
         "luaL_checknumber",
         "luaL_checktype",
         "luaL_error",
+        "luaL_optnumber",
         "lua_error"
       ],
       "module": "luajit/error.qv",
@@ -680,6 +707,7 @@
         "luaL_checknumber",
         "luaL_checktype",
         "luaL_error",
+        "luaL_optnumber",
         "lua_error"
       ],
       "module": "luajit/error.qv",
@@ -694,6 +722,7 @@
         "luaL_checknumber",
         "luaL_checktype",
         "luaL_error",
+        "luaL_optnumber",
         "lua_error"
       ],
       "module": "luajit/error.qv",
@@ -1181,6 +1210,7 @@
         "lua_getupvalue",
         "lua_pcall",
         "lua_sethook",
+        "lua_setlocal",
         "lua_setupvalue"
       ],
       "module": "luajit/call_debug.qv",
@@ -1200,6 +1230,7 @@
         "lua_getupvalue",
         "lua_pcall",
         "lua_sethook",
+        "lua_setlocal",
         "lua_setupvalue"
       ],
       "module": "luajit/call_debug.qv",
@@ -1219,6 +1250,7 @@
         "lua_getupvalue",
         "lua_pcall",
         "lua_sethook",
+        "lua_setlocal",
         "lua_setupvalue"
       ],
       "module": "luajit/call_debug.qv",
@@ -1238,6 +1270,7 @@
         "lua_getupvalue",
         "lua_pcall",
         "lua_sethook",
+        "lua_setlocal",
         "lua_setupvalue"
       ],
       "module": "luajit/call_debug.qv",
@@ -1257,6 +1290,7 @@
         "lua_getupvalue",
         "lua_pcall",
         "lua_sethook",
+        "lua_setlocal",
         "lua_setupvalue"
       ],
       "module": "luajit/call_debug.qv",
@@ -1276,6 +1310,7 @@
         "lua_getupvalue",
         "lua_pcall",
         "lua_sethook",
+        "lua_setlocal",
         "lua_setupvalue"
       ],
       "module": "luajit/call_debug.qv",
@@ -1295,6 +1330,7 @@
         "lua_getupvalue",
         "lua_pcall",
         "lua_sethook",
+        "lua_setlocal",
         "lua_setupvalue"
       ],
       "module": "luajit/call_debug.qv",
@@ -1482,6 +1518,18 @@
         "ptr<mut, u8>"
       ],
       "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "luaL_optnumber",
+      "module": "luajit/error.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32",
+        "f64"
+      ],
+      "result": "f64",
       "variadic": false
     },
     {
@@ -2112,6 +2160,18 @@
       "variadic": false
     },
     {
+      "arity": 3,
+      "function": "lua_setlocal",
+      "module": "luajit/call_debug.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "i32"
+      ],
+      "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
       "arity": 2,
       "function": "lua_setmetatable",
       "module": "luajit/push_raw.qv",
@@ -2201,6 +2261,18 @@
     },
     {
       "arity": 3,
+      "function": "lua_tointegerx",
+      "module": "luajit/inspect.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32",
+        "ptr<mut, u8>"
+      ],
+      "result": "isize",
+      "variadic": false
+    },
+    {
+      "arity": 3,
       "function": "lua_tolstring",
       "module": "luajit/table_alloc.qv",
       "parameters": [
@@ -2218,6 +2290,18 @@
       "parameters": [
         "ptr<mut, u8>",
         "i32"
+      ],
+      "result": "f64",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "lua_tonumberx",
+      "module": "luajit/inspect.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32",
+        "ptr<mut, u8>"
       ],
       "result": "f64",
       "variadic": false

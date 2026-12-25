@@ -73,3 +73,58 @@ contract {
     ensures normal resource_borrowed(state);
     ensures normal resource_return_none();
 };
+
+// Card AG7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cfl/lib/xxhash/xxhash.h`, namespace-prefixed via
+// `lib/cfl/include/cfl/cfl_hash.h:26` -> `xxh3.h:54` `#define XXH_INLINE_ALL`
+// -> `xxhash.h:485-492` `XXH_NAMESPACE = XXH_INLINE_`):
+// - `XXH_INLINE_XXH3_64bits_withSeed` (`xxhash.h:6295-6299`, prototype `:1183`):
+//   delegates to `XXH3_64bits_internal` with static `XXH3_kSecret`; pure
+//   read-only hash over `input[0..length]` with `seed`. Borrows all arguments;
+//   returns scalar `XXH64_hash_t` (`u64`).
+// - `XXH_INLINE_XXH3_64bits_withSecret` (`xxhash.h:6288-6292`, prototype `:1226`):
+//   delegates to `XXH3_64bits_internal` using `secret[0..secretSize]`; pure
+//   read-only hash over `data[0..len]`. Does not allocate, free, mutate, or
+//   retain `data` or `secret`; returns scalar `XXH64_hash_t` (`u64`).
+// - `XXH_INLINE_XXH3_copyState` (`xxhash.h:6415-6419`, prototype `:1256`):
+//   copies `*src_state` into `*dst_state` via `XXH_memcpy`; allocates, frees,
+//   and retains nothing. Borrows both arguments.
+// - `XXH_INLINE_XXH3_64bits_reset_withSeed` (`xxhash.h:6469-6477`, prototype
+//   `:1299`): returns `XXH_ERROR` when `statePtr == NULL`, otherwise initializes
+//   `*statePtr` in place with `seed` (or delegates to `XXH3_64bits_reset` when
+//   `seed == 0`) using internal `customSecret` or static `XXH3_kSecret`. Does
+//   not allocate, free, or retain `statePtr`; returns `XXH_errorcode` (`u32`).
+extern fn XXH_INLINE_XXH3_64bits_withSeed(input: ptr<const, u8>, length: usize, seed: u64) -> u64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(input);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_borrowed(seed);
+    ensures normal resource_return_none();
+};
+
+extern fn XXH_INLINE_XXH3_64bits_withSecret(data: ptr<const, u8>, len: usize, secret: ptr<const, u8>, secretSize: usize) -> u64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(secret);
+    ensures normal resource_borrowed(secretSize);
+    ensures normal resource_return_none();
+};
+
+extern fn XXH_INLINE_XXH3_copyState(dst_state: ptr<mut, u8>, src_state: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(dst_state);
+    ensures normal resource_borrowed(src_state);
+    ensures normal resource_return_none();
+};
+
+extern fn XXH_INLINE_XXH3_64bits_reset_withSeed(statePtr: ptr<mut, u8>, seed: u64) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(statePtr);
+    ensures normal resource_borrowed(seed);
+    ensures normal resource_return_none();
+};

@@ -301,3 +301,36 @@ contract {
     ensures normal resource_borrowed(key);
     ensures normal resource_return_interior(obj, nullable);
 };
+
+// `yyjson.h:5415-5417`: returns true if `val` is non-NULL and a JSON real number.
+extern fn yyjson_is_real(val: ptr<const, u8>) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
+
+// `yyjson.h:5732-5744`: returns interior value pointer for length-delimited
+// `key` (`key_len` bytes) within object `obj`'s document buffer (NULL if not
+// an object or key not found).
+extern fn yyjson_obj_getn(
+    obj: ptr<const, u8>,
+    key: ptr<const, u8>,
+    key_len: usize
+) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(obj);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(key_len);
+    ensures normal resource_return_interior(obj, nullable);
+};
+
+// `yyjson.h:5949-5951`: returns `doc ? doc->root : NULL` (interior mutable
+// root value owned by `doc`).
+extern fn yyjson_mut_doc_get_root(doc: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(doc);
+    ensures normal resource_return_interior(doc, nullable);
+};

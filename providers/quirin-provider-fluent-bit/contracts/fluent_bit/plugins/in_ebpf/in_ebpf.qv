@@ -34,3 +34,39 @@ contract {
     quant live #in_context: flb_in_ebpf_context.log_encoder |-> #released;
     quant live #in_context: flb_in_ebpf_context.traces |-> #released;
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `trace_register` (`plugins/in_ebpf/in_ebpf.c:26-75`): registers a BPF trace
+//   handler and ring buffer in `ctx->traces`. On `0`, `ctx->traces` assumes
+//   ownership of `skel` (released via `skel_destroy` in `in_ebpf_exit`); on
+//   `-1`, `ctx->trace_count` is not incremented and the caller retains `skel`.
+// - `trace_setup` (`plugins/in_ebpf/in_ebpf.c:77-121`): opens, attaches, and
+//   registers the named BPF trace, destroying `skel` on every error path;
+//   borrows `ctx` and `trace_name`, returns `0` or `-1`.
+
+extern fn trace_register(ctx: ptr<mut, u8>,
+                         name: ptr<const, u8>,
+                         skel: ptr<mut, u8>,
+                         obj: ptr<mut, u8>,
+                         skel_destroy: ptr<mut, u8>,
+                         handler: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(skel);
+    ensures normal resource_released_on_return(skel, eq, 0, nullable);
+    ensures normal resource_borrowed(obj);
+    ensures normal resource_borrowed(skel_destroy);
+    ensures normal resource_borrowed(handler);
+    ensures normal resource_return_none();
+};
+
+extern fn trace_setup(ctx: ptr<mut, u8>,
+                      trace_name: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(trace_name);
+    ensures normal resource_return_none();
+};

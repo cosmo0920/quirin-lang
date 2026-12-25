@@ -258,3 +258,31 @@ contract {
     ensures normal resource_borrowed(pStmt);
     ensures normal resource_return_none();
 };
+
+// `vdbeapi.c:2124-2126`: returns `pStmt ? ((Vdbe*)pStmt)->db : 0` (interior
+// `sqlite3 *` handle associated with `pStmt`, never freed by caller).
+extern fn sqlite3_db_handle(pStmt: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pStmt);
+    ensures normal resource_return_interior(pStmt, nullable);
+};
+
+// `vdbeapi.c:2051-2055`: returns interior UTF-8 parameter name pointer from
+// `pStmt`'s `pVList` for 1-based parameter `i` (NULL if out of range or unnamed).
+extern fn sqlite3_bind_parameter_name(pStmt: ptr<mut, u8>, i: i32) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pStmt);
+    ensures normal resource_borrowed(i);
+    ensures normal resource_return_interior(pStmt, nullable);
+};
+
+// `vdbeapi.c:2247-2250`: returns `p ? p->zSql : 0` (interior SQL text owned
+// by `pStmt`, valid until `pStmt` is finalized).
+extern fn sqlite3_sql(pStmt: ptr<mut, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pStmt);
+    ensures normal resource_return_interior(pStmt, nullable);
+};

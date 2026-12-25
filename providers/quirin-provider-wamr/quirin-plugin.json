@@ -545,10 +545,14 @@
     {
       "module": "wamr/memory.qv",
       "functions": [
+        "wasm_memory_get_bytes_per_page",
+        "wasm_memory_get_cur_page_count",
+        "wasm_memory_get_max_page_count",
         "wasm_runtime_addr_app_to_native",
         "wasm_runtime_addr_native_to_app",
         "wasm_runtime_enlarge_memory",
         "wasm_runtime_get_app_addr_range",
+        "wasm_runtime_get_default_memory",
         "wasm_runtime_lookup_memory",
         "wasm_runtime_module_dup_data",
         "wasm_runtime_module_free",
@@ -562,10 +566,14 @@
     {
       "module": "wamr/memory.qv",
       "functions": [
+        "wasm_memory_get_bytes_per_page",
+        "wasm_memory_get_cur_page_count",
+        "wasm_memory_get_max_page_count",
         "wasm_runtime_addr_app_to_native",
         "wasm_runtime_addr_native_to_app",
         "wasm_runtime_enlarge_memory",
         "wasm_runtime_get_app_addr_range",
+        "wasm_runtime_get_default_memory",
         "wasm_runtime_lookup_memory",
         "wasm_runtime_module_dup_data",
         "wasm_runtime_module_free",
@@ -579,10 +587,14 @@
     {
       "module": "wamr/memory.qv",
       "functions": [
+        "wasm_memory_get_bytes_per_page",
+        "wasm_memory_get_cur_page_count",
+        "wasm_memory_get_max_page_count",
         "wasm_runtime_addr_app_to_native",
         "wasm_runtime_addr_native_to_app",
         "wasm_runtime_enlarge_memory",
         "wasm_runtime_get_app_addr_range",
+        "wasm_runtime_get_default_memory",
         "wasm_runtime_lookup_memory",
         "wasm_runtime_module_dup_data",
         "wasm_runtime_module_free",
@@ -596,10 +608,14 @@
     {
       "module": "wamr/memory.qv",
       "functions": [
+        "wasm_memory_get_bytes_per_page",
+        "wasm_memory_get_cur_page_count",
+        "wasm_memory_get_max_page_count",
         "wasm_runtime_addr_app_to_native",
         "wasm_runtime_addr_native_to_app",
         "wasm_runtime_enlarge_memory",
         "wasm_runtime_get_app_addr_range",
+        "wasm_runtime_get_default_memory",
         "wasm_runtime_lookup_memory",
         "wasm_runtime_module_dup_data",
         "wasm_runtime_module_free",
@@ -613,10 +629,14 @@
     {
       "module": "wamr/memory.qv",
       "functions": [
+        "wasm_memory_get_bytes_per_page",
+        "wasm_memory_get_cur_page_count",
+        "wasm_memory_get_max_page_count",
         "wasm_runtime_addr_app_to_native",
         "wasm_runtime_addr_native_to_app",
         "wasm_runtime_enlarge_memory",
         "wasm_runtime_get_app_addr_range",
+        "wasm_runtime_get_default_memory",
         "wasm_runtime_lookup_memory",
         "wasm_runtime_module_dup_data",
         "wasm_runtime_module_free",
@@ -630,10 +650,14 @@
     {
       "module": "wamr/memory.qv",
       "functions": [
+        "wasm_memory_get_bytes_per_page",
+        "wasm_memory_get_cur_page_count",
+        "wasm_memory_get_max_page_count",
         "wasm_runtime_addr_app_to_native",
         "wasm_runtime_addr_native_to_app",
         "wasm_runtime_enlarge_memory",
         "wasm_runtime_get_app_addr_range",
+        "wasm_runtime_get_default_memory",
         "wasm_runtime_lookup_memory",
         "wasm_runtime_module_dup_data",
         "wasm_runtime_module_free",

@@ -10,3 +10,16 @@ contract {
     ensures normal resource_borrowed(symbol);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AG2):
+// - `flb_plugin_proxy_destroy` (`src/flb_plugin_proxy.c:649-656`, static,
+//   unique): frees `proxy->def`, destroys `proxy->api`, closes
+//   `proxy->dso_handler` via `dlclose`, unlinks `&proxy->_head`, and calls
+//   `flb_free(proxy)`. Unpublishes `_head` and releases nonnull `proxy`.
+extern fn flb_plugin_proxy_destroy(proxy: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_unpublished(proxy, _head);
+    ensures normal resource_released(proxy, nonnull);
+    ensures normal resource_return_none();
+};

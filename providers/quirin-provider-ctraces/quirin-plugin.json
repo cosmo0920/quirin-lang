@@ -45,6 +45,7 @@
     },
     {
       "functions": [
+        "convert_any_value",
         "ctr_decode_opentelemetry_create",
         "ctr_decode_opentelemetry_destroy",
         "ctr_scope_span_set_scope",
@@ -84,7 +85,10 @@
         "ctr_variant_to_otlp_any_value",
         "destroy_events",
         "destroy_links",
+        "destroy_resource_spans",
         "destroy_scope",
+        "destroy_scope_span",
+        "destroy_scope_spans",
         "destroy_span",
         "destroy_spans",
         "get_attributes_count",
@@ -104,7 +108,8 @@
     {
       "functions": [
         "ctr_encode_text_create",
-        "ctr_encode_text_destroy"
+        "ctr_encode_text_destroy",
+        "format_attributes"
       ],
       "module": "ctraces/ctr_encode_text.qv",
       "package": "checkers/ctraces-check"
@@ -183,6 +188,7 @@
     },
     {
       "functions": [
+        "check_payload_length",
         "convert_otel_attrs",
         "ctr_attributes_count",
         "ctr_attributes_create",

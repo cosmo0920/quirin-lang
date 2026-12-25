@@ -99,3 +99,52 @@ contract {
     ensures normal resource_borrowed(out_size);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `validate_parquet_compression` (`plugins/out_gcs/gcs.c:63-74`): pure
+//   switch check on `compression_type`; borrows `compression_type`.
+// - `get_predefined_acl` (`plugins/out_gcs/gcs.c:76-107`): borrows
+//   `canned_acl` and returns a static string literal or `NULL`.
+// - `gcs_under_test_mode` (`plugins/out_gcs/gcs.c:117-128`): checks
+//   `FLB_GCS_PLUGIN_UNDER_TEST` env var and returns `FLB_TRUE`/`FLB_FALSE`.
+// - `gcs_setenv` (`plugins/out_gcs/gcs.c:130-137`): wraps `_putenv_s`/`setenv`
+//   and borrows `key` and `val`.
+// - `mock_gcs_call_increment_counter` (`plugins/out_gcs/gcs.c:139-152`):
+//   formats env var name and incremented counter in stack buffers and updates
+//   via `gcs_setenv`; borrows `api`.
+
+extern fn validate_parquet_compression(compression_type: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(compression_type);
+    ensures normal resource_return_none();
+};
+
+extern fn get_predefined_acl(canned_acl: ptr<const, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(canned_acl);
+    ensures normal resource_return_none();
+};
+
+extern fn gcs_under_test_mode() -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+extern fn gcs_setenv(key: ptr<const, u8>,
+                     val: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
+
+extern fn mock_gcs_call_increment_counter(api: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(api);
+    ensures normal resource_return_none();
+};

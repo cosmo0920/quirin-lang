@@ -128,3 +128,41 @@ contract {
     ensures normal resource_borrowed(error);
     ensures normal resource_return_none();
 };
+
+// Card AG7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/librdkafka-2.15.0/src/rdkafka_error.c:168-180`, prototypes in
+// `rdkafka.h:878-898`):
+// - `rd_kafka_error_code` (`rdkafka_error.c:168-170`, `rdkafka.h:878`):
+//   returns `error ? error->code : RD_KAFKA_RESP_ERR_NO_ERROR`. Pure read;
+//   borrows `error`; returns signed enum `rd_kafka_resp_err_t` (`i32`).
+// - `rd_kafka_error_name` (`rdkafka_error.c:172-174`, `rdkafka.h:889`):
+//   returns `error ? rd_kafka_err2name(error->code) : ""`; `rd_kafka_err2name`
+//   (`rdkafka.c:815-827`) returns a static table entry or thread-local buffer,
+//   never allocating or pointing into `error`. Borrows `error`;
+//   `resource_return_none()`.
+// - `rd_kafka_error_string` (`rdkafka_error.c:176-180`, `rdkafka.h:898`):
+//   returns `""` if `!error`, else `error->errstr ? error->errstr :
+//   rd_kafka_err2str(error->code)`. Never NULL; when `error->errstr` is set,
+//   the returned pointer is borrowed from `error` and invalidated by
+//   `rd_kafka_error_destroy(error)`. Borrows `error`;
+//   `resource_return_borrowed_from(error, nonnull)`.
+extern fn rd_kafka_error_code(error: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(error);
+    ensures normal resource_return_none();
+};
+
+extern fn rd_kafka_error_name(error: ptr<const, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(error);
+    ensures normal resource_return_none();
+};
+
+extern fn rd_kafka_error_string(error: ptr<const, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(error);
+    ensures normal resource_return_borrowed_from(error, nonnull);
+};

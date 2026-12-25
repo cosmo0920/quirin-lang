@@ -249,3 +249,19 @@ contract {
     ensures normal resource_borrowed(entry_object);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AG4,
+// `src/opentelemetry/flb_opentelemetry_utils.c:921-1102`, `static`, unique):
+// - `convert_otlp_anyvalue_wrapper_to_cfl_variant`: unwraps `wrapper_object`
+//   via `flb_otel_utils_json_payload_get_wrapped_value`, clones its value into
+//   a freshly heap-allocated `struct cfl_variant *` (copying strings/bytes with
+//   `referenced = CFL_FALSE`, freeing temporary base64 decode buffers at `:989`,
+//   and destroying partial containers on error), and returns the caller-owned
+//   variant (freed by `cfl_variant_destroy`) or `NULL`. Borrows
+//   `wrapper_object`.
+extern fn convert_otlp_anyvalue_wrapper_to_cfl_variant(wrapper_object: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(wrapper_object);
+    ensures normal resource_return_owned(nullable);
+};

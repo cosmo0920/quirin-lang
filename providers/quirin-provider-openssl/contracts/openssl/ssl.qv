@@ -953,3 +953,41 @@ contract {
     ensures normal resource_borrowed(s);
     ensures normal resource_return_none();
 };
+
+// Card AG10-OpenSSL-Wave-14. SSL_client_hello_get0_legacy_version:
+// https://docs.openssl.org/3.5/man3/SSL_CTX_set_client_hello_cb/ (in
+// `doc-snapshots.json`). Documented in 3.5 (HISTORY does not name this
+// function verbatim). DESCRIPTION (3.5): returns the legacy_version field of
+// the ClientHello on `s`. Pure scalar query; borrows `s`, transfers or returns
+// no custody, invokes no callbacks.
+// Pinned prototype: `unsigned int SSL_client_hello_get0_legacy_version(SSL *s)`
+// (openssl/ssl.h).
+extern fn SSL_client_hello_get0_legacy_version(s: ptr<mut, u8>) -> u32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "3.5");
+    ensures normal resource_borrowed(s);
+    ensures normal resource_return_none();
+};
+
+// Card AG10-OpenSSL-Wave-14. SSL_set_block_padding_ex:
+// https://docs.openssl.org/3.5/man3/SSL_CTX_set_record_padding_callback/ (in
+// `doc-snapshots.json`). HISTORY (3.5): "The functions
+// SSL_set_block_padding_ex() and SSL_CTX_set_block_padding_ex() were added in
+// OpenSSL 3.4." DESCRIPTION (3.5): configures separate application and
+// handshake record block padding sizes on `ssl`. Pure scalar field setter;
+// borrows `ssl`, `app_block_size`, and `hs_block_size`, transfers or returns
+// no custody, invokes no callbacks.
+// Pinned prototype: `int SSL_set_block_padding_ex(SSL *ssl, size_t app_block_size, size_t hs_block_size)`
+// (openssl/ssl.h).
+extern fn SSL_set_block_padding_ex(ssl: ptr<mut, u8>, app_block_size: usize, hs_block_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "3.4.0");
+    ensures normal resource_borrowed(ssl);
+    ensures normal resource_borrowed(app_block_size);
+    ensures normal resource_borrowed(hs_block_size);
+    ensures normal resource_return_none();
+};

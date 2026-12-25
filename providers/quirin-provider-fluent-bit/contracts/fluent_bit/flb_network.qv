@@ -530,3 +530,46 @@ contract {
     ensures normal resource_borrowed(path);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AG2):
+// - `flb_net_dns_lookup_context_drop` (`src/flb_network.c:708-729`, static,
+//   unique): marks `lookup_context->dropped = FLB_TRUE`, removes any
+//   registered event, moves `&lookup_context->_head` onto
+//   `&lookup_context->dns_ctx->lookups_drop` for deferred teardown, and
+//   invalidates `dns_timer` without freeing `lookup_context`. Borrows
+//   `lookup_context`.
+// - `flb_net_host_set` (`src/flb_network.c:163-225`): unconditionally zeros
+//   `*host` (`memset`), parses `address` relative to `plugin_name`, populates
+//   freshly allocated `flb_sds_t`/`flb_uri` fields on `host`, and returns `0`
+//   or `-1`. Borrows all arguments and unconditionally writes `host`.
+// - `flb_net_dns_lookup_context_destroy` (`src/flb_network.c:701-706`, static,
+//   unique): unlinks `&lookup_context->_head`, calls
+//   `ares_destroy(lookup_context->ares_channel)`, and calls
+//   `flb_free(lookup_context)`. Unpublishes `_head` and releases nonnull
+//   `lookup_context`.
+extern fn flb_net_dns_lookup_context_drop(lookup_context: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(lookup_context);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_net_host_set(plugin_name: ptr<const, u8>,
+                           host: ptr<mut, u8>,
+                           address: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(plugin_name);
+    ensures normal resource_borrowed(host);
+    ensures normal resource_written(host);
+    ensures normal resource_borrowed(address);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_net_dns_lookup_context_destroy(lookup_context: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_unpublished(lookup_context, _head);
+    ensures normal resource_released(lookup_context, nonnull);
+    ensures normal resource_return_none();
+};

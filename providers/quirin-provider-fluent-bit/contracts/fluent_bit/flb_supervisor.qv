@@ -122,3 +122,21 @@ contract {
     ensures normal resource_borrowed(argv);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AG3):
+// - `supervisor_prepare_args` (`src/flb_supervisor.c:559-588`, `static`,
+//   unique across the tree): allocates a `char **` array via `flb_calloc`,
+//   copies non-`--supervisor` pointers from `argv`, writes `*out_argv = copy`
+//   and returns the non-negative count `j >= 0` on success, or returns `-1` on
+//   OOM without writing `*out_argv`. Borrows `argc` and `argv`.
+extern fn supervisor_prepare_args(argc: i32,
+                                  argv: ptr<mut, u8>,
+                                  out_argv: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(argc);
+    ensures normal resource_borrowed(argv);
+    ensures normal resource_on_return(ge, 0, resource_out(out_argv, nonnull));
+    ensures normal resource_on_return(lt, 0, resource_borrowed(out_argv));
+    ensures normal resource_return_none();
+};

@@ -223,3 +223,159 @@ contract {
     ensures normal resource_borrowed(ctx_size);
     ensures normal resource_return_none();
 };
+
+// Card AG10-OpenSSL-Wave-14. RSA_meth_get0_name:
+// https://docs.openssl.org/3.5/man3/RSA_meth_new/ (in `doc-snapshots.json`).
+// HISTORY (3.5): "Other functions described here were added in OpenSSL 1.1.0."
+// DESCRIPTION (3.5): returns an internal pointer to the name of `meth`, or
+// NULL if unset. Borrowed pointer owned by `meth`; caller owes nothing and
+// must not free it. Invokes no callbacks.
+// Pinned prototype: `const char *RSA_meth_get0_name(const RSA_METHOD *meth)`
+// (openssl/rsa.h).
+extern fn RSA_meth_get0_name(meth: ptr<const, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_borrowed(meth);
+    ensures normal resource_return_borrowed_from(meth, nullable);
+};
+
+// Card AG10-OpenSSL-Wave-14. RSA_meth_get_flags:
+// https://docs.openssl.org/3.5/man3/RSA_meth_new/ (in `doc-snapshots.json`).
+// HISTORY (3.5): "Other functions described here were added in OpenSSL 1.1.0."
+// DESCRIPTION (3.5): returns the flags bitmask of `meth`. Pure scalar field
+// getter; borrows `meth`, transfers or returns no custody, invokes no
+// callbacks.
+// Pinned prototype: `int RSA_meth_get_flags(const RSA_METHOD *meth)`
+// (openssl/rsa.h).
+extern fn RSA_meth_get_flags(meth: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_borrowed(meth);
+    ensures normal resource_return_none();
+};
+
+// Card AG10-OpenSSL-Wave-14. RSA_meth_set_flags:
+// https://docs.openssl.org/3.5/man3/RSA_meth_new/ (in `doc-snapshots.json`).
+// HISTORY (3.5): "Other functions described here were added in OpenSSL 1.1.0."
+// DESCRIPTION (3.5): sets the flags bitmask on `meth` to `flags` and returns
+// 1. Pure scalar field setter; borrows `meth` and `flags`, transfers or
+// returns no custody, invokes no callbacks.
+// Pinned prototype: `int RSA_meth_set_flags(RSA_METHOD *meth, int flags)`
+// (openssl/rsa.h).
+extern fn RSA_meth_set_flags(meth: ptr<mut, u8>, flags: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_borrowed(meth);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_return_none();
+};
+
+// Card AG10-OpenSSL-Wave-14. DSA_meth_get0_name:
+// https://docs.openssl.org/3.5/man3/DSA_meth_new/ (in `doc-snapshots.json`).
+// HISTORY (3.5): "The functions described here were added in OpenSSL 1.1.0."
+// DESCRIPTION (3.5): returns an internal pointer to the name of `dsam`, or
+// NULL if unset. Borrowed pointer owned by `dsam`; caller owes nothing and
+// must not free it. Invokes no callbacks.
+// Pinned prototype: `const char *DSA_meth_get0_name(const DSA_METHOD *dsam)`
+// (openssl/dsa.h).
+extern fn DSA_meth_get0_name(dsam: ptr<const, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_borrowed(dsam);
+    ensures normal resource_return_borrowed_from(dsam, nullable);
+};
+
+// Card AG10-OpenSSL-Wave-14. DSA_meth_get_flags:
+// https://docs.openssl.org/3.5/man3/DSA_meth_new/ (in `doc-snapshots.json`).
+// HISTORY (3.5): "The functions described here were added in OpenSSL 1.1.0."
+// DESCRIPTION (3.5): returns the flags bitmask of `dsam`. Pure scalar field
+// getter; borrows `dsam`, transfers or returns no custody, invokes no
+// callbacks.
+// Pinned prototype: `int DSA_meth_get_flags(const DSA_METHOD *dsam)`
+// (openssl/dsa.h).
+extern fn DSA_meth_get_flags(dsam: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_borrowed(dsam);
+    ensures normal resource_return_none();
+};
+
+// Card AG10-OpenSSL-Wave-14. DSA_meth_set_flags:
+// https://docs.openssl.org/3.5/man3/DSA_meth_new/ (in `doc-snapshots.json`).
+// HISTORY (3.5): "The functions described here were added in OpenSSL 1.1.0."
+// DESCRIPTION (3.5): sets the flags bitmask on `dsam` to `flags` and returns
+// 1. Pure scalar field setter; borrows `dsam` and `flags`, transfers or
+// returns no custody, invokes no callbacks.
+// Pinned prototype: `int DSA_meth_set_flags(DSA_METHOD *dsam, int flags)`
+// (openssl/dsa.h).
+extern fn DSA_meth_set_flags(dsam: ptr<mut, u8>, flags: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_borrowed(dsam);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_return_none();
+};
+
+// Card AG10-OpenSSL-Wave-14. DH_meth_get0_name:
+// https://docs.openssl.org/3.5/man3/DH_meth_new/ (in `doc-snapshots.json`).
+// HISTORY (3.5): "The functions described here were added in OpenSSL 1.1.0."
+// DESCRIPTION (3.5): returns an internal pointer to the name of `dhm`, or
+// NULL if unset. Borrowed pointer owned by `dhm`; caller owes nothing and
+// must not free it. Invokes no callbacks.
+// Pinned prototype: `const char *DH_meth_get0_name(const DH_METHOD *dhm)`
+// (openssl/dh.h).
+extern fn DH_meth_get0_name(dhm: ptr<const, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_borrowed(dhm);
+    ensures normal resource_return_borrowed_from(dhm, nullable);
+};
+
+// Card AG10-OpenSSL-Wave-14. DH_meth_get_flags:
+// https://docs.openssl.org/3.5/man3/DH_meth_new/ (in `doc-snapshots.json`).
+// HISTORY (3.5): "The functions described here were added in OpenSSL 1.1.0."
+// DESCRIPTION (3.5): returns the flags bitmask of `dhm`. Pure scalar field
+// getter; borrows `dhm`, transfers or returns no custody, invokes no
+// callbacks.
+// Pinned prototype: `int DH_meth_get_flags(const DH_METHOD *dhm)`
+// (openssl/dh.h).
+extern fn DH_meth_get_flags(dhm: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_borrowed(dhm);
+    ensures normal resource_return_none();
+};
+
+// Card AG10-OpenSSL-Wave-14. DH_meth_set_flags:
+// https://docs.openssl.org/3.5/man3/DH_meth_new/ (in `doc-snapshots.json`).
+// HISTORY (3.5): "The functions described here were added in OpenSSL 1.1.0."
+// DESCRIPTION (3.5): sets the flags bitmask on `dhm` to `flags` and returns
+// 1. Pure scalar field setter; borrows `dhm` and `flags`, transfers or
+// returns no custody, invokes no callbacks.
+// Pinned prototype: `int DH_meth_set_flags(DH_METHOD *dhm, int flags)`
+// (openssl/dh.h).
+extern fn DH_meth_set_flags(dhm: ptr<mut, u8>, flags: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_borrowed(dhm);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_return_none();
+};

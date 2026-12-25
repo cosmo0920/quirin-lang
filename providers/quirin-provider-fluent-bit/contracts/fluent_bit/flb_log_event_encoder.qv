@@ -229,3 +229,38 @@ contract {
     ensures normal resource_released_if_heap(context, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AG1):
+// - `flb_log_event_encoder_set_metadata_from_raw_msgpack`
+//   (`include/fluent-bit/flb_log_event_encoder_metadata_macros.h:150-171`,
+//   `static inline`): resets `&context->metadata`, copies
+//   `value_buffer[0..value_size]` via
+//   `flb_log_event_encoder_append_metadata_raw_msgpack`, and flushes
+//   `&context->metadata`; borrows all arguments, returns an `int` status.
+// - `flb_log_event_encoder_set_body_from_raw_msgpack`
+//   (`include/fluent-bit/flb_log_event_encoder_body_macros.h:151-172`,
+//   `static inline`): resets `&context->body`, copies
+//   `value_buffer[0..value_size]` via
+//   `flb_log_event_encoder_append_body_raw_msgpack`, and flushes
+//   `&context->body`; borrows all arguments, returns an `int` status.
+extern fn flb_log_event_encoder_set_metadata_from_raw_msgpack(context: ptr<mut, u8>,
+                                                              value_buffer: ptr<mut, u8>,
+                                                              value_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(value_buffer);
+    ensures normal resource_borrowed(value_size);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_log_event_encoder_set_body_from_raw_msgpack(context: ptr<mut, u8>,
+                                                          value_buffer: ptr<mut, u8>,
+                                                          value_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(value_buffer);
+    ensures normal resource_borrowed(value_size);
+    ensures normal resource_return_none();
+};

@@ -190,3 +190,43 @@ contract {
     ensures normal resource_retained_by(conf, state);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AG4,
+// `src/config_format/flb_cf_yaml.c`, all single `static` definitions across the tree):
+// - `state_variant_parse_scalar` (`:2976-3011`): parses scalar YAML `event`
+//   into a freshly heap-allocated `struct cfl_variant *` via
+//   `cfl_variant_create_from_*` (freed by `cfl_variant_destroy`) or `NULL`.
+//   Borrows `event`.
+// - `state_push_list` (`:3118-3139`): allocates `cfl_array_create(4)`, calls
+//   `state_push(ctx, STATE_PLUGIN_VAL_LIST)` (destroying `values` on failure),
+//   attaches `values` with `HAS_VALUES`, and returns `state` (owned by `ctx`,
+//   nullable). Borrows `ctx`.
+// - `state_create_group` (`:3156-3170`): calls `flb_cf_group_create(conf,
+//   state->cf_section, name, strlen(name))` and stores the `conf`-owned group
+//   pointer in `state->cf_group`, returning `YAML_SUCCESS` or `-1`. Borrows
+//   `conf`, `state`, and `name`, with `conf` retained by `state`.
+extern fn state_variant_parse_scalar(event: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(event);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn state_push_list(ctx: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_borrowed_from(ctx, nullable);
+};
+
+extern fn state_create_group(conf: ptr<mut, u8>,
+                             state: ptr<mut, u8>,
+                             name: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(conf);
+    ensures normal resource_borrowed(state);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_retained_by(conf, state);
+    ensures normal resource_return_none();
+};

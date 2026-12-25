@@ -9,7 +9,7 @@
       "provider": "qcore.cmetrics",
       "contract": {
         "manifest": "../../../providers/quirin-provider-cmetrics/contracts.json",
-        "sha256": "6e0daf4dbbdf2353224d75ff5add5b987fdbc527670fcfa31cc94c1a89413da5",
+        "sha256": "19a34c3a5d5132af57295434a5d6cafe226e5b474c9615ce86235682efad302d",
         "owner": "qcore.cmetrics",
         "path": "contracts/cmetrics/counter_reset.qv"
       }

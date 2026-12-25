@@ -71,3 +71,22 @@ contract {
     ensures normal resource_borrowed(properties);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AG2):
+// - `flb_oauth2_jwt_parse` (`src/flb_oauth2_jwt.c:641-745`): parses
+//   `token[0..token_len]` into caller-provided `jwt` (zeroed via `memset` and
+//   populated with fresh `flb_sds_t`/decoded buffers on `FLB_OAUTH2_JWT_OK == 0`,
+//   cleaning interior fields via `flb_oauth2_jwt_destroy(jwt)` on failure
+//   without freeing `jwt` itself). Borrows all arguments; writes `jwt` on
+//   `return 0`.
+extern fn flb_oauth2_jwt_parse(token: ptr<const, u8>,
+                               token_len: usize,
+                               jwt: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(token);
+    ensures normal resource_borrowed(token_len);
+    ensures normal resource_borrowed(jwt);
+    ensures normal resource_on_return(eq, 0, resource_written(jwt));
+    ensures normal resource_return_none();
+};

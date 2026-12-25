@@ -58,10 +58,78 @@
       ]
     },
     {
+      "function": "XXH_INLINE_XXH3_64bits_reset_withSeed",
+      "module": "cfl/xxhash.qv",
+      "contract_sha256": "39af01374a7ed4e29ba9fd9246fe7c832119dddc824d90e11492f219c04b32f4",
+      "pinned_at": "2026-12-25T23:23:56Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": []
+        }
+      ]
+    },
+    {
       "function": "XXH_INLINE_XXH3_64bits_update",
       "module": "cfl/xxhash.qv",
       "contract_sha256": "7a21b299e9d4ae147c9b9987efc65a66e087db8bcb344263a800fce2eb185d9e",
       "pinned_at": "2026-12-24T16:21:00Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": []
+        }
+      ]
+    },
+    {
+      "function": "XXH_INLINE_XXH3_64bits_withSecret",
+      "module": "cfl/xxhash.qv",
+      "contract_sha256": "8280b7b625797800cd2cc047e34199ab9e66fa2891d4a4cdbd6e1128c80248b3",
+      "pinned_at": "2026-12-25T23:23:56Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": []
+        }
+      ]
+    },
+    {
+      "function": "XXH_INLINE_XXH3_64bits_withSeed",
+      "module": "cfl/xxhash.qv",
+      "contract_sha256": "4b7f080ace9fbc206875e51b4e069836d6437692e3a42b4f6fc68c14df2cda25",
+      "pinned_at": "2026-12-25T23:23:56Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": []
+        }
+      ]
+    },
+    {
+      "function": "XXH_INLINE_XXH3_copyState",
+      "module": "cfl/xxhash.qv",
+      "contract_sha256": "8bfb3d07f44c646261563a91bffc2dce25dd2e4216bb86260c5ab68d00e15be3",
+      "pinned_at": "2026-12-25T23:23:56Z",
       "identities": [
         {
           "reviewed_at": [

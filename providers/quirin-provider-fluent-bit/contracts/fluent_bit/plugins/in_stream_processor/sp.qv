@@ -18,3 +18,22 @@ contract {
     ensures normal resource_return_none();
     quant live #data: sp_ctx.tag |-> #released;
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `in_stream_processor_add_chunk` (`plugins/in_stream_processor/sp.c:43-61`):
+//   allocates a `struct sp_chunk` and queues `buf_data` into `ctx->chunks`
+//   (later freed by `cb_chunks_append`). On `0`, `buf_data` ownership is
+//   transferred to `ctx->chunks`; on `-1`, `buf_data` is untouched and
+//   remains borrowed. Borrows `buf_size` and `ins`.
+
+extern fn in_stream_processor_add_chunk(buf_data: ptr<mut, u8>,
+                                        buf_size: usize,
+                                        ins: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf_data);
+    ensures normal resource_released_on_return(buf_data, eq, 0, nullable);
+    ensures normal resource_borrowed(buf_size);
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_none();
+};

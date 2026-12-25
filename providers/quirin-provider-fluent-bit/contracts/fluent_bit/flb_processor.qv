@@ -282,3 +282,34 @@ contract {
     ensures normal resource_borrowed(error);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AG2):
+// - `flb_processors_load_from_config_format_group`
+//   (`src/flb_processor.c:3075-3127`): fetches `logs`/`metrics`/`traces`/
+//   `profiles` variants from `g->properties` and delegates each to
+//   `load_from_config_format_group(proc, ...)`, returning `0` or `-1`. Borrows
+//   `proc` and `g`.
+// - `flb_processor_instance_check_properties`
+//   (`src/flb_processor.c:3334-3402`): temporarily unlinks any `"condition"`
+//   property, creates and validates `config_map` via
+//   `flb_config_map_create`/`flb_config_map_properties_check`, restores
+//   `"condition"` on every path, destroys `config_map` on failure or stores it
+//   on `ins->config_map` on success, and returns `0` or `-1`. Borrows `ins`
+//   and `config`.
+extern fn flb_processors_load_from_config_format_group(proc: ptr<mut, u8>,
+                                                       g: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(proc);
+    ensures normal resource_borrowed(g);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_processor_instance_check_properties(ins: ptr<mut, u8>,
+                                                  config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

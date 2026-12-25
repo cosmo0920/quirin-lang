@@ -25,3 +25,44 @@ contract {
     ensures normal resource_borrowed(length);
     ensures normal resource_return_borrowed_from(object, nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AG1):
+// - `flb_json_tree_root` (`include/fluent-bit/flb_json_tree.h:75-78`,
+//   `:275-279`, `static inline`): returns the root `struct flb_json_node *`
+//   borrowed from `tree` (or `NULL` when empty/yyjson disabled).
+// - `flb_json_node_get_str` (`include/fluent-bit/flb_json_tree.h:176-179`,
+//   `:365-369`, `static inline`): returns the string value borrowed from
+//   `node` (or `NULL` when not a string/yyjson disabled).
+// - `flb_json_node_key_value` (`include/fluent-bit/flb_json_tree.h:238-246`,
+//   `:409-413`, `static inline`): returns the value node adjacent to `key`
+//   borrowed from `key` (or `NULL` when `key == NULL`/yyjson disabled).
+// - `flb_json_tree_destroy` (`src/flb_json.c:1910-1913`, `:1923-1926`,
+//   `include/fluent-bit/flb_json_tree.h:47`): calls `yyjson_doc_free`
+//   (null-safe) or no-op when yyjson is disabled, releasing `tree`.
+extern fn flb_json_tree_root(tree: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tree);
+    ensures normal resource_return_borrowed_from(tree, nullable);
+};
+
+extern fn flb_json_node_get_str(node: ptr<mut, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(node);
+    ensures normal resource_return_borrowed_from(node, nullable);
+};
+
+extern fn flb_json_node_key_value(key: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(key);
+    ensures normal resource_return_borrowed_from(key, nullable);
+};
+
+extern fn flb_json_tree_destroy(tree: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(tree, nullable);
+    ensures normal resource_return_none();
+};

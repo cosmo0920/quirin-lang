@@ -237,3 +237,18 @@ contract {
     ensures normal resource_borrowed(result);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AG4,
+// `src/opentelemetry/flb_opentelemetry_logs_json.c:885-905`, `static`, unique):
+// - `json_identifier_valid`: checks that JSON string `value` is either empty
+//   or consists of `length` hexadecimal digits, returning `FLB_TRUE` or
+//   `FLB_FALSE`. Allocates, frees, and retains nothing; borrows `value` and
+//   `length`.
+extern fn json_identifier_valid(value: ptr<mut, u8>,
+                                length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_return_none();
+};

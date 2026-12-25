@@ -28,3 +28,28 @@ contract {
     ensures normal resource_borrowed(cf);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AG2):
+// - `flb_reload_watchdog_cleanup` (`src/flb_reload.c:484-498`, static, unique):
+//   returns early if `!watchdog_ctx`, sets `watchdog_ctx->should_stop = 1`,
+//   joins `watchdog_ctx->tid`, and calls `flb_free(watchdog_ctx)`. Releases
+//   nullable `watchdog_ctx`.
+// - `flb_reload_reconstruct_cf` (`src/flb_reload.c:347-386`): deep-copies
+//   `src_cf->sections`, `src_cf->env`, and `src_cf->metas` into `dest_cf` via
+//   `recreate_cf_section`, `flb_cf_env_var_add`, and `flb_kv_item_create_len`,
+//   returning `0` or `-1`. Borrows `src_cf` and `dest_cf`.
+extern fn flb_reload_watchdog_cleanup(watchdog_ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(watchdog_ctx, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_reload_reconstruct_cf(src_cf: ptr<mut, u8>,
+                                    dest_cf: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(src_cf);
+    ensures normal resource_borrowed(dest_cf);
+    ensures normal resource_return_none();
+};

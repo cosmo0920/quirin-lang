@@ -43,3 +43,24 @@ contract {
     ensures normal resource_released(plugin, nonnull);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AG2):
+// - `flb_plugin_create` (`src/flb_plugin.c:183-199`): allocates
+//   `struct flb_plugins` via `flb_malloc`, initializes its `input`/`processor`/
+//   `filter`/`output` lists, and returns the caller-owned nullable context.
+// - `flb_plugin_destroy` (`src/flb_plugin.c:522-549`): dereferences
+//   `&ctx->input` unconditionally, destroys every entry in `ctx->input`/
+//   `processor`/`filter`/`output` via `destroy_plugin`, and calls
+//   `flb_free(ctx)`. Releases nonnull `ctx`.
+extern fn flb_plugin_create() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_plugin_destroy(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ctx, nonnull);
+    ensures normal resource_return_none();
+};

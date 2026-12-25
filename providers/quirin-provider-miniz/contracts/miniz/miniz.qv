@@ -360,3 +360,50 @@ contract {
     ensures normal resource_borrowed(flags);
     ensures normal resource_return_none();
 };
+
+// `miniz_tdef.c:1437-1450`: compresses `pSrc_buf` into a freshly heap-allocated
+// buffer owned by the caller (released by `mz_free`), unconditionally writing
+// `*pOut_len` (`size_t *`) whenever `pOut_len` is non-NULL.
+extern fn tdefl_compress_mem_to_heap(
+    pSrc_buf: ptr<const, u8>,
+    src_buf_len: usize,
+    pOut_len: ptr<mut, u8>,
+    flags: i32
+) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pSrc_buf);
+    ensures normal resource_borrowed(src_buf_len);
+    ensures normal resource_borrowed(pOut_len);
+    ensures normal resource_written(pOut_len);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_return_owned(nullable);
+};
+
+// `miniz_zip.c:4734-4737`: returns `pZip ? pZip->m_total_files : 0` (`mz_uint`).
+extern fn mz_zip_reader_get_num_files(pZip: ptr<mut, u8>) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pZip);
+    ensures normal resource_return_none();
+};
+
+// `miniz_zip.c:1169-1201`: checks central-directory metadata for `file_index`
+// and returns `MZ_TRUE`/`MZ_FALSE` (`mz_bool` = `int`).
+extern fn mz_zip_reader_is_file_a_directory(pZip: ptr<mut, u8>, file_index: u32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pZip);
+    ensures normal resource_borrowed(file_index);
+    ensures normal resource_return_none();
+};
+
+// `miniz_zip.c:1119-1131`: checks central-directory encryption bit flags for
+// `file_index` and returns `MZ_TRUE`/`MZ_FALSE` (`mz_bool` = `int`).
+extern fn mz_zip_reader_is_file_encrypted(pZip: ptr<mut, u8>, file_index: u32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pZip);
+    ensures normal resource_borrowed(file_index);
+    ensures normal resource_return_none();
+};

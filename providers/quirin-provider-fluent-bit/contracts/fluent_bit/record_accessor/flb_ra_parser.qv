@@ -140,3 +140,16 @@ contract {
     ensures normal resource_borrowed(key);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AG4,
+// `src/record_accessor/flb_ra_parser.c:83-96`, `static`, unique):
+// - `ra_parser_subentry_destroy_all`: iterates `list` safely, unlinks each
+//   `struct flb_ra_subentry`, destroys `entry->str` when
+//   `entry->type == FLB_RA_PARSER_STRING`, and frees `entry` without freeing
+//   `list` itself. Borrows `list`.
+extern fn ra_parser_subentry_destroy_all(list: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(list);
+    ensures normal resource_return_none();
+};

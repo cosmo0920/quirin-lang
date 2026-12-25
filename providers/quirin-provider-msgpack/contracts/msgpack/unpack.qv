@@ -138,3 +138,47 @@ contract {
     ensures normal resource_borrowed(size);
     ensures normal resource_return_none();
 };
+
+// Card AG7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/msgpack-c/src/unpack.c:429-504`, `include/msgpack/unpack.h:211-249`):
+// - `msgpack_unpacker_expand_buffer` (`unpack.c:429-504`, `unpack.h:217`):
+//   rewinds or grows `mpac->buffer` internally via `realloc`/`malloc` (freeing
+//   or transferring the old buffer cleanly on failure or success), never frees
+//   `mpac`, and returns `bool`. Borrows `mpac` and `size`.
+// - `msgpack_unpacker_reserve_buffer` (`unpack.h:219-223`): static inline
+//   returning `true` when `mpac->free >= size`, else delegating to
+//   `msgpack_unpacker_expand_buffer(mpac, size)`. Borrows `mpac` and `size`.
+// - `msgpack_unpacker_message_size` (`unpack.h:241-244`): static inline
+//   returning `mpac->parsed - mpac->off + mpac->used`. Pure read; borrows
+//   `mpac`.
+// - `msgpack_unpacker_parsed_size` (`unpack.h:246-249`): static inline
+//   returning `mpac->parsed`. Pure read; borrows `mpac`.
+extern fn msgpack_unpacker_expand_buffer(mpac: ptr<mut, u8>, size: usize) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mpac);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_none();
+};
+
+extern fn msgpack_unpacker_reserve_buffer(mpac: ptr<mut, u8>, size: usize) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mpac);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_none();
+};
+
+extern fn msgpack_unpacker_message_size(mpac: ptr<const, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mpac);
+    ensures normal resource_return_none();
+};
+
+extern fn msgpack_unpacker_parsed_size(mpac: ptr<const, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mpac);
+    ensures normal resource_return_none();
+};

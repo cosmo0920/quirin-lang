@@ -60,3 +60,30 @@ contract {
     ensures normal resource_borrowed(ctx);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `fleet_config_filename` (`plugins/in_calyptia_fleet/in_calyptia_fleet.c:211-237`):
+//   builds a fresh `flb_sds_t` path for `fname` under the base fleet directory,
+//   destroying intermediate SDS on format failure; borrows `ctx` and `fname`,
+//   returns an owned nullable `flb_sds_t`.
+// - `time_fleet_config_filename` (`plugins/in_calyptia_fleet/in_calyptia_fleet.c:537-557`):
+//   builds a fresh `flb_sds_t` timestamped config path, destroying intermediate
+//   SDS on failure; borrows `ctx` and `t`, returns an owned nullable `flb_sds_t`.
+
+extern fn fleet_config_filename(ctx: ptr<mut, u8>,
+                                fname: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(fname);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn time_fleet_config_filename(ctx: ptr<mut, u8>,
+                                     t: i64) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(t);
+    ensures normal resource_return_owned(nullable);
+};

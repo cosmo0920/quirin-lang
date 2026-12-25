@@ -3,6 +3,7 @@
     {
       "functions": [
         "yyjson_read_opts",
+        "yyjson_version",
         "yyjson_write_opts"
       ],
       "module": "yyjson/doc.qv",
@@ -11,6 +12,7 @@
     {
       "functions": [
         "yyjson_read_opts",
+        "yyjson_version",
         "yyjson_write_opts"
       ],
       "module": "yyjson/doc.qv",
@@ -72,10 +74,12 @@
         "yyjson_is_null",
         "yyjson_is_num",
         "yyjson_is_obj",
+        "yyjson_is_real",
         "yyjson_is_str",
         "yyjson_mut_arr",
         "yyjson_mut_arr_add_val",
         "yyjson_mut_bool",
+        "yyjson_mut_doc_get_root",
         "yyjson_mut_doc_set_root",
         "yyjson_mut_null",
         "yyjson_mut_obj",
@@ -86,6 +90,7 @@
         "yyjson_mut_strncpy",
         "yyjson_mut_uint",
         "yyjson_obj_get",
+        "yyjson_obj_getn",
         "yyjson_obj_size"
       ],
       "module": "yyjson/inlines.qv",
@@ -113,10 +118,12 @@
         "yyjson_is_null",
         "yyjson_is_num",
         "yyjson_is_obj",
+        "yyjson_is_real",
         "yyjson_is_str",
         "yyjson_mut_arr",
         "yyjson_mut_arr_add_val",
         "yyjson_mut_bool",
+        "yyjson_mut_doc_get_root",
         "yyjson_mut_doc_set_root",
         "yyjson_mut_null",
         "yyjson_mut_obj",
@@ -127,6 +134,7 @@
         "yyjson_mut_strncpy",
         "yyjson_mut_uint",
         "yyjson_obj_get",
+        "yyjson_obj_getn",
         "yyjson_obj_size"
       ],
       "module": "yyjson/inlines.qv",
@@ -154,10 +162,12 @@
         "yyjson_is_null",
         "yyjson_is_num",
         "yyjson_is_obj",
+        "yyjson_is_real",
         "yyjson_is_str",
         "yyjson_mut_arr",
         "yyjson_mut_arr_add_val",
         "yyjson_mut_bool",
+        "yyjson_mut_doc_get_root",
         "yyjson_mut_doc_set_root",
         "yyjson_mut_null",
         "yyjson_mut_obj",
@@ -168,6 +178,7 @@
         "yyjson_mut_strncpy",
         "yyjson_mut_uint",
         "yyjson_obj_get",
+        "yyjson_obj_getn",
         "yyjson_obj_size"
       ],
       "module": "yyjson/inlines.qv",
@@ -195,10 +206,12 @@
         "yyjson_is_null",
         "yyjson_is_num",
         "yyjson_is_obj",
+        "yyjson_is_real",
         "yyjson_is_str",
         "yyjson_mut_arr",
         "yyjson_mut_arr_add_val",
         "yyjson_mut_bool",
+        "yyjson_mut_doc_get_root",
         "yyjson_mut_doc_set_root",
         "yyjson_mut_null",
         "yyjson_mut_obj",
@@ -209,6 +222,7 @@
         "yyjson_mut_strncpy",
         "yyjson_mut_uint",
         "yyjson_obj_get",
+        "yyjson_obj_getn",
         "yyjson_obj_size"
       ],
       "module": "yyjson/inlines.qv",
@@ -236,10 +250,12 @@
         "yyjson_is_null",
         "yyjson_is_num",
         "yyjson_is_obj",
+        "yyjson_is_real",
         "yyjson_is_str",
         "yyjson_mut_arr",
         "yyjson_mut_arr_add_val",
         "yyjson_mut_bool",
+        "yyjson_mut_doc_get_root",
         "yyjson_mut_doc_set_root",
         "yyjson_mut_null",
         "yyjson_mut_obj",
@@ -250,6 +266,7 @@
         "yyjson_mut_strncpy",
         "yyjson_mut_uint",
         "yyjson_obj_get",
+        "yyjson_obj_getn",
         "yyjson_obj_size"
       ],
       "module": "yyjson/inlines.qv",
@@ -277,10 +294,12 @@
         "yyjson_is_null",
         "yyjson_is_num",
         "yyjson_is_obj",
+        "yyjson_is_real",
         "yyjson_is_str",
         "yyjson_mut_arr",
         "yyjson_mut_arr_add_val",
         "yyjson_mut_bool",
+        "yyjson_mut_doc_get_root",
         "yyjson_mut_doc_set_root",
         "yyjson_mut_null",
         "yyjson_mut_obj",
@@ -291,6 +310,7 @@
         "yyjson_mut_strncpy",
         "yyjson_mut_uint",
         "yyjson_obj_get",
+        "yyjson_obj_getn",
         "yyjson_obj_size"
       ],
       "module": "yyjson/inlines.qv",
@@ -318,10 +338,12 @@
         "yyjson_is_null",
         "yyjson_is_num",
         "yyjson_is_obj",
+        "yyjson_is_real",
         "yyjson_is_str",
         "yyjson_mut_arr",
         "yyjson_mut_arr_add_val",
         "yyjson_mut_bool",
+        "yyjson_mut_doc_get_root",
         "yyjson_mut_doc_set_root",
         "yyjson_mut_null",
         "yyjson_mut_obj",
@@ -332,6 +354,7 @@
         "yyjson_mut_strncpy",
         "yyjson_mut_uint",
         "yyjson_obj_get",
+        "yyjson_obj_getn",
         "yyjson_obj_size"
       ],
       "module": "yyjson/inlines.qv",
@@ -359,10 +382,12 @@
         "yyjson_is_null",
         "yyjson_is_num",
         "yyjson_is_obj",
+        "yyjson_is_real",
         "yyjson_is_str",
         "yyjson_mut_arr",
         "yyjson_mut_arr_add_val",
         "yyjson_mut_bool",
+        "yyjson_mut_doc_get_root",
         "yyjson_mut_doc_set_root",
         "yyjson_mut_null",
         "yyjson_mut_obj",
@@ -373,6 +398,7 @@
         "yyjson_mut_strncpy",
         "yyjson_mut_uint",
         "yyjson_obj_get",
+        "yyjson_obj_getn",
         "yyjson_obj_size"
       ],
       "module": "yyjson/inlines.qv",
@@ -400,10 +426,12 @@
         "yyjson_is_null",
         "yyjson_is_num",
         "yyjson_is_obj",
+        "yyjson_is_real",
         "yyjson_is_str",
         "yyjson_mut_arr",
         "yyjson_mut_arr_add_val",
         "yyjson_mut_bool",
+        "yyjson_mut_doc_get_root",
         "yyjson_mut_doc_set_root",
         "yyjson_mut_null",
         "yyjson_mut_obj",
@@ -414,6 +442,7 @@
         "yyjson_mut_strncpy",
         "yyjson_mut_uint",
         "yyjson_obj_get",
+        "yyjson_obj_getn",
         "yyjson_obj_size"
       ],
       "module": "yyjson/inlines.qv",
@@ -441,10 +470,12 @@
         "yyjson_is_null",
         "yyjson_is_num",
         "yyjson_is_obj",
+        "yyjson_is_real",
         "yyjson_is_str",
         "yyjson_mut_arr",
         "yyjson_mut_arr_add_val",
         "yyjson_mut_bool",
+        "yyjson_mut_doc_get_root",
         "yyjson_mut_doc_set_root",
         "yyjson_mut_null",
         "yyjson_mut_obj",
@@ -455,6 +486,7 @@
         "yyjson_mut_strncpy",
         "yyjson_mut_uint",
         "yyjson_obj_get",
+        "yyjson_obj_getn",
         "yyjson_obj_size"
       ],
       "module": "yyjson/inlines.qv",
@@ -482,10 +514,12 @@
         "yyjson_is_null",
         "yyjson_is_num",
         "yyjson_is_obj",
+        "yyjson_is_real",
         "yyjson_is_str",
         "yyjson_mut_arr",
         "yyjson_mut_arr_add_val",
         "yyjson_mut_bool",
+        "yyjson_mut_doc_get_root",
         "yyjson_mut_doc_set_root",
         "yyjson_mut_null",
         "yyjson_mut_obj",
@@ -496,6 +530,7 @@
         "yyjson_mut_strncpy",
         "yyjson_mut_uint",
         "yyjson_obj_get",
+        "yyjson_obj_getn",
         "yyjson_obj_size"
       ],
       "module": "yyjson/inlines.qv",
@@ -523,10 +558,12 @@
         "yyjson_is_null",
         "yyjson_is_num",
         "yyjson_is_obj",
+        "yyjson_is_real",
         "yyjson_is_str",
         "yyjson_mut_arr",
         "yyjson_mut_arr_add_val",
         "yyjson_mut_bool",
+        "yyjson_mut_doc_get_root",
         "yyjson_mut_doc_set_root",
         "yyjson_mut_null",
         "yyjson_mut_obj",
@@ -537,6 +574,7 @@
         "yyjson_mut_strncpy",
         "yyjson_mut_uint",
         "yyjson_obj_get",
+        "yyjson_obj_getn",
         "yyjson_obj_size"
       ],
       "module": "yyjson/inlines.qv",
@@ -564,10 +602,12 @@
         "yyjson_is_null",
         "yyjson_is_num",
         "yyjson_is_obj",
+        "yyjson_is_real",
         "yyjson_is_str",
         "yyjson_mut_arr",
         "yyjson_mut_arr_add_val",
         "yyjson_mut_bool",
+        "yyjson_mut_doc_get_root",
         "yyjson_mut_doc_set_root",
         "yyjson_mut_null",
         "yyjson_mut_obj",
@@ -578,6 +618,7 @@
         "yyjson_mut_strncpy",
         "yyjson_mut_uint",
         "yyjson_obj_get",
+        "yyjson_obj_getn",
         "yyjson_obj_size"
       ],
       "module": "yyjson/inlines.qv",
@@ -605,10 +646,12 @@
         "yyjson_is_null",
         "yyjson_is_num",
         "yyjson_is_obj",
+        "yyjson_is_real",
         "yyjson_is_str",
         "yyjson_mut_arr",
         "yyjson_mut_arr_add_val",
         "yyjson_mut_bool",
+        "yyjson_mut_doc_get_root",
         "yyjson_mut_doc_set_root",
         "yyjson_mut_null",
         "yyjson_mut_obj",
@@ -619,6 +662,7 @@
         "yyjson_mut_strncpy",
         "yyjson_mut_uint",
         "yyjson_obj_get",
+        "yyjson_obj_getn",
         "yyjson_obj_size"
       ],
       "module": "yyjson/inlines.qv",
@@ -646,10 +690,12 @@
         "yyjson_is_null",
         "yyjson_is_num",
         "yyjson_is_obj",
+        "yyjson_is_real",
         "yyjson_is_str",
         "yyjson_mut_arr",
         "yyjson_mut_arr_add_val",
         "yyjson_mut_bool",
+        "yyjson_mut_doc_get_root",
         "yyjson_mut_doc_set_root",
         "yyjson_mut_null",
         "yyjson_mut_obj",
@@ -660,6 +706,7 @@
         "yyjson_mut_strncpy",
         "yyjson_mut_uint",
         "yyjson_obj_get",
+        "yyjson_obj_getn",
         "yyjson_obj_size"
       ],
       "module": "yyjson/inlines.qv",
@@ -902,6 +949,16 @@
     },
     {
       "arity": 1,
+      "function": "yyjson_is_real",
+      "module": "yyjson/inlines.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "bool",
+      "variadic": false
+    },
+    {
+      "arity": 1,
       "function": "yyjson_is_str",
       "module": "yyjson/inlines.qv",
       "parameters": [
@@ -950,6 +1007,16 @@
         "ptr<mut, u8>"
       ],
       "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "yyjson_mut_doc_get_root",
+      "module": "yyjson/inlines.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
       "variadic": false
     },
     {
@@ -1087,6 +1154,18 @@
       "variadic": false
     },
     {
+      "arity": 3,
+      "function": "yyjson_obj_getn",
+      "module": "yyjson/inlines.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "ptr<const, u8>",
+        "usize"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
       "arity": 1,
       "function": "yyjson_obj_size",
       "module": "yyjson/inlines.qv",
@@ -1108,6 +1187,14 @@
         "ptr<mut, u8>"
       ],
       "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 0,
+      "function": "yyjson_version",
+      "module": "yyjson/doc.qv",
+      "parameters": [],
+      "result": "u32",
       "variadic": false
     },
     {

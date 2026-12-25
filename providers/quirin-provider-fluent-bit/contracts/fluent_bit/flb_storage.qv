@@ -217,3 +217,29 @@ contract {
     ensures normal resource_borrowed(sm);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AG3):
+// - `flb_storage_input_create` (`src/flb_storage.c:527-622`,
+//   `include/fluent-bit/flb_storage.h:80`): creates or reconciles the Chunk I/O
+//   stream for `in_ins` under `cio`, allocates `struct flb_storage_input`, and
+//   attaches it to `in_ins->storage` (released by `flb_storage_input_destroy`).
+//   Borrows `cio` and `in_ins`; returns `0` or `-1`.
+// - `storage_contexts_create` (`src/flb_storage.c:641-661`, `static`, unique
+//   across the tree): iterates `&config->inputs` and calls
+//   `flb_storage_input_create(config->cio, in)` for each input, returning the
+//   count or `-1`. Borrows `config`.
+extern fn flb_storage_input_create(cio: ptr<mut, u8>,
+                                   in_ins: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cio);
+    ensures normal resource_borrowed(in_ins);
+    ensures normal resource_return_none();
+};
+
+extern fn storage_contexts_create(config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

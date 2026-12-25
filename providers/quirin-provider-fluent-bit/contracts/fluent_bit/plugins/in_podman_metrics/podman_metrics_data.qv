@@ -91,3 +91,42 @@ contract {
     ensures normal resource_borrowed(ctx);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `read_from_file` (`plugins/in_podman_metrics/podman_metrics_data.c:36-55`):
+//   opens `path`, reads a `uint64_t` counter, closes `fp`, and returns the
+//   value or `UINT64_MAX`; borrows `ctx` and `path`.
+// - `read_key_value_from_file` (`plugins/in_podman_metrics/podman_metrics_data.c:63-107`):
+//   scans `path` for `key`, frees temporary `getline` buffer and closes `fp`
+//   on all paths; borrows `ctx`, `path`, and `key`.
+// - `name_starts_with` (`plugins/in_podman_metrics/podman_metrics_data.c:455-465`):
+//   pure prefix comparison between `s` and `str`; borrows both arguments.
+
+extern fn read_from_file(ctx: ptr<mut, u8>,
+                         path: ptr<mut, u8>) -> u64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(path);
+    ensures normal resource_return_none();
+};
+
+extern fn read_key_value_from_file(ctx: ptr<mut, u8>,
+                                   path: ptr<mut, u8>,
+                                   key: ptr<mut, u8>) -> u64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(path);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_return_none();
+};
+
+extern fn name_starts_with(s: ptr<mut, u8>,
+                           str: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(str);
+    ensures normal resource_return_none();
+};

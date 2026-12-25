@@ -4066,8 +4066,8 @@
       "sha256": "a5c50cab0c769ec8bec04839185fefed0781c7d8578d9f6ea5e7c1fc4958337e"
     },
     "librdkafka/list_error.qv": {
-      "clause_count": 36,
-      "declaration_count": 11,
+      "clause_count": 45,
+      "declaration_count": 14,
       "declarations": [
         {
           "clauses": 4,
@@ -4229,13 +4229,53 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "rd_kafka_error_code",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "rd_kafka_error_name",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "rd_kafka_error_string",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "borrowed",
+                "nullable": false,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "644a295730ab604805587ae392a6365df3e4621e94eb5b1129fd437ad2235c60"
+      "sha256": "8ee5210e62fd4dd198692ca96f68300d1b0347eb4fe27943fa768e72115c3443"
     },
     "librdkafka/log_caller_frame.qv": {
       "clause_count": 24,
@@ -6208,8 +6248,8 @@
       "sha256": "7ccb4192a6b3bb3da8e91c81489a354f4d33b41c7c9c1e66950f8b1b45a92717"
     },
     "librdkafka/topic_partition_constructors.qv": {
-      "clause_count": 24,
-      "declaration_count": 6,
+      "clause_count": 27,
+      "declaration_count": 7,
       "declarations": [
         {
           "clauses": 3,
@@ -6300,6 +6340,17 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "rd_kafka_topic_partition_get_leader_epoch",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
@@ -6319,7 +6370,7 @@
           }
         ]
       },
-      "sha256": "9fc0f682735316874ecd3d5a2765e208187f4997f3435124be15852f19dfebd9"
+      "sha256": "bfec9d5160c24670dfc01036b9bace268c5aa9101a7bfd466a244393597f120b"
     },
     "librdkafka/typed_queue.qv": {
       "clause_count": 10,

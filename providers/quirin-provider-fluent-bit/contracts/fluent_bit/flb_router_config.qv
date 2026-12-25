@@ -168,3 +168,31 @@ contract {
     ensures normal resource_borrowed(kvlist);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AG2):
+// - `flb_router_config_parse` (`src/flb_router_config.c:1282-1323`): parses
+//   `&cf->inputs` into caller-provided `input_routes` via
+//   `parse_input_section`, cleaning up `input_routes` via
+//   `flb_router_routes_destroy` on error without freeing `cf`, `input_routes`,
+//   or `config`, and returning `0` or `-1`. Borrows all three arguments.
+// - `flb_router_apply_config` (`src/flb_router_config.c:1514-1612`): walks
+//   `&config->input_routes` and connects matching inputs/outputs via
+//   `flb_router_connect_direct`, never freeing `config` and invoking no plugin
+//   callbacks; returns `0`. Borrows `config`.
+extern fn flb_router_config_parse(cf: ptr<mut, u8>,
+                                  input_routes: ptr<mut, u8>,
+                                  config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cf);
+    ensures normal resource_borrowed(input_routes);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_router_apply_config(config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

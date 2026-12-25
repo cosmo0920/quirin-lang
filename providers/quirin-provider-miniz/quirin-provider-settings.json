@@ -23,6 +23,10 @@
         "mz_uncompress",
         "mz_uncompress2",
         "mz_version",
+        "mz_zip_reader_get_num_files",
+        "mz_zip_reader_is_file_a_directory",
+        "mz_zip_reader_is_file_encrypted",
+        "tdefl_compress_mem_to_heap",
         "tdefl_compress_mem_to_mem",
         "tdefl_compressor_alloc",
         "tdefl_compressor_free",
@@ -46,7 +50,7 @@
     "name": "quirin-provider-miniz",
     "namespace": "miniz",
     "published": {
-      "miniz/miniz.qv": "134be652a743eed541b4e923ab54a3d30dc93bdae67e6a135ff621bea6b1036f"
+      "miniz/miniz.qv": "114a4559b73b660c530fd8f89cb5172d38cbeee32c193323f69cde6457cdb257"
     },
     "resource_view": [
       "miniz/miniz.qv"
@@ -287,6 +291,51 @@
       "module": "miniz/miniz.qv",
       "parameters": [],
       "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "mz_zip_reader_get_num_files",
+      "module": "miniz/miniz.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "mz_zip_reader_is_file_a_directory",
+      "module": "miniz/miniz.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u32"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "mz_zip_reader_is_file_encrypted",
+      "module": "miniz/miniz.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u32"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 4,
+      "function": "tdefl_compress_mem_to_heap",
+      "module": "miniz/miniz.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "usize",
+        "ptr<mut, u8>",
+        "i32"
+      ],
+      "result": "ptr<mut, u8>",
       "variadic": false
     },
     {

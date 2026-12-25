@@ -332,3 +332,59 @@ contract {
     ensures normal resource_borrowed(tz);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AG2):
+// - `flb_parser_load_parser_definitions` (`src/flb_parser.c:1221-1425`): reads
+//   `cf->parsers`, registers each parser on `config` via
+//   `flb_parser_create_with_time_zone`, frees temporary strings on every path,
+//   and returns `0` or `-1`. Borrows `cfg`, `cf`, and `config`.
+// - `flb_parser_load_multiline_parser_definitions`
+//   (`src/flb_parser.c:1562-1694`): reads `cf->multiline_parsers`, registers
+//   each multiline parser on `config` via `flb_ml_parser_create`, frees
+//   temporary strings (and any failed `ml_parser`) on error, and returns `0`
+//   or `-1`. Borrows `cfg`, `cf`, and `config`.
+// - `flb_parser_exit` (`src/flb_parser.c:1121-1135`): destroys every parser
+//   linked in `&config->parsers` via `flb_parser_destroy` and calls
+//   `flb_ml_exit(config)` without freeing `config` itself. Borrows `config`.
+// - `flb_parser_conf_file` (`src/flb_parser.c:1718-1764`): opens `file` into
+//   a fresh `struct flb_cf *`, loads parser and multiline parser definitions
+//   into `config`, destroys `cf` on error or links `cf` into
+//   `&config->cf_parsers_list` on success, and returns `0` or `-1`. Borrows
+//   `file` and `config`.
+extern fn flb_parser_load_parser_definitions(cfg: ptr<const, u8>,
+                                             cf: ptr<mut, u8>,
+                                             config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cfg);
+    ensures normal resource_borrowed(cf);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_parser_load_multiline_parser_definitions(cfg: ptr<const, u8>,
+                                                       cf: ptr<mut, u8>,
+                                                       config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cfg);
+    ensures normal resource_borrowed(cf);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_parser_exit(config: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_parser_conf_file(file: ptr<const, u8>,
+                               config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(file);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

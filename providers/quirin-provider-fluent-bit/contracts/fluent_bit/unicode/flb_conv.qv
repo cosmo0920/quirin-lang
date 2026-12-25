@@ -174,3 +174,30 @@ contract {
     ensures normal resource_borrowed(code);
     ensures normal resource_return_interior(dest, nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AG4,
+// `src/unicode/flb_conv.c:236-256`, `static`, unique):
+// - `collect_char_as_int`: unconditionally initializes `*b1 = *b2 = *b3 = *b4 = 0`,
+//   reads `len` bytes (`1..4`) from `*src_ptr` into `*b1..*b4` (advancing
+//   `*src_ptr` on valid `len`, or returning `0` on invalid `len`), and returns
+//   the packed `u32` character code. Borrows all arguments and writes `b1..b4`.
+extern fn collect_char_as_int(src_ptr: ptr<mut, ptr<const, u8>>,
+                              len: i32,
+                              b1: ptr<mut, u8>,
+                              b2: ptr<mut, u8>,
+                              b3: ptr<mut, u8>,
+                              b4: ptr<mut, u8>) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(src_ptr);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(b1);
+    ensures normal resource_borrowed(b2);
+    ensures normal resource_borrowed(b3);
+    ensures normal resource_borrowed(b4);
+    ensures normal resource_written(b1);
+    ensures normal resource_written(b2);
+    ensures normal resource_written(b3);
+    ensures normal resource_written(b4);
+    ensures normal resource_return_none();
+};

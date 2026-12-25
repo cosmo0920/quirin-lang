@@ -358,8 +358,8 @@
       "sha256": "bf6fccdddc86944e6c7ced34db3c20b1522e828194a0920d344b80be72599032"
     },
     "msgpack/unpack.qv": {
-      "clause_count": 39,
-      "declaration_count": 11,
+      "clause_count": 53,
+      "declaration_count": 15,
       "declarations": [
         {
           "clauses": 3,
@@ -504,13 +504,59 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "msgpack_unpacker_expand_buffer",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "msgpack_unpacker_reserve_buffer",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "msgpack_unpacker_message_size",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "msgpack_unpacker_parsed_size",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "f8d36522519b2e0bdad6f0f1aea1907100bd79a5879640e3cb66ec1cb877f83d"
+      "sha256": "5dfe4a3641e780210bc48c751225c628d5b0e2f713e40ffe89ec24b3d9234ee4"
     }
   },
   "outer_view": [],

@@ -447,3 +447,19 @@ contract {
     ensures normal resource_borrowed(opts);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/ctraces/src/ctr_mpack_utils.c:36-45`, static, unique definition across
+// the tree):
+// - `check_payload_length`: checks `reader->fill == NULL && length > (size_t)
+//   (reader->end - reader->data)`, flags `mpack_error_invalid` on overflow,
+//   and returns `CTR_MPACK_ENGINE_ERROR` or `CTR_MPACK_SUCCESS`. Borrows
+//   `reader` and `length`.
+extern fn check_payload_length(reader: ptr<mut, u8>,
+                               length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_return_none();
+};

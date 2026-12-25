@@ -60,3 +60,66 @@ contract {
     ensures normal resource_borrowed(size);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `headers_set_common` (`plugins/out_vivo_exporter/vivo_http.c:107-132`):
+//   sets standard JSON/CORS headers on `response`; borrows `response` and
+//   `ctx`.
+// - `headers_set` (`plugins/out_vivo_exporter/vivo_http.c:134-152`): calls
+//   `headers_set_common` and sets NDJSON/CORS expose headers on `response`;
+//   borrows `response` and `vs`.
+// - `header_number` (`plugins/out_vivo_exporter/vivo_http.c:154-161`):
+//   formats `value` into a stack buffer and sets header `name` on `response`;
+//   borrows all arguments.
+// - `encoding_quality` (`plugins/out_vivo_exporter/vivo_http.c:164-187`):
+//   pure HTTP qvalue parser over `[start, end)`; borrows `start` and `end`.
+// - `response_encoding` (`plugins/out_vivo_exporter/vivo_http.c:190-266`):
+//   parses `accept-encoding` header on `request` against `ctx->compress`
+//   without allocating; borrows `request` and `ctx`.
+
+extern fn headers_set_common(response: ptr<mut, u8>,
+                             ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(response);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn headers_set(response: ptr<mut, u8>,
+                      vs: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(response);
+    ensures normal resource_borrowed(vs);
+    ensures normal resource_return_none();
+};
+
+extern fn header_number(response: ptr<mut, u8>,
+                        name: ptr<const, u8>,
+                        value: u64) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(response);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};
+
+extern fn encoding_quality(start: ptr<const, u8>,
+                           end: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(start);
+    ensures normal resource_borrowed(end);
+    ensures normal resource_return_none();
+};
+
+extern fn response_encoding(request: ptr<mut, u8>,
+                            ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(request);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};

@@ -20,6 +20,7 @@
         "cmt_cat_histogram",
         "cmt_cat_summary",
         "cmt_cat_untyped",
+        "init_family",
         "label_keys_match",
         "sample_labels_match"
       ],
@@ -47,6 +48,7 @@
         "cmt_decode_opentelemetry_destroy",
         "cmt_decode_opentelemetry_set_resource_budget",
         "decode_exponential_histogram_data_point_list",
+        "decode_metric_unit",
         "decode_numerical_data_point_list",
         "validate_resource_expansion"
       ],
@@ -107,6 +109,7 @@
         "cfl_variant_string_to_otlp_any_value",
         "cmt_encode_opentelemetry_create",
         "cmt_encode_opentelemetry_destroy",
+        "destroy_data_point",
         "destroy_exemplar",
         "destroy_metric",
         "get_legacy_metric_otlp_metadata_context",
@@ -140,6 +143,7 @@
     },
     {
       "functions": [
+        "append_metric_to_timeseries",
         "calculate_label_set_hash",
         "cmt_destroy_prometheus_remote_write_context",
         "cmt_encode_prometheus_remote_write_create",
@@ -147,6 +151,7 @@
         "destroy_prometheus_label_list",
         "destroy_prometheus_sample_list",
         "pack_basic_metric_sample",
+        "pack_metric_metadata",
         "render_remote_write_context_to_sds"
       ],
       "module": "cmetrics/cmt_encode_prometheus_remote_write.qv",
@@ -158,6 +163,7 @@
         "cmt_encode_splunk_hec_destroy",
         "double_to_string",
         "format_context_common",
+        "format_metric_labels",
         "format_metric_name"
       ],
       "module": "cmetrics/cmt_encode_splunk_hec.qv",

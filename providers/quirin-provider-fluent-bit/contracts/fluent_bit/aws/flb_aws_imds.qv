@@ -76,3 +76,18 @@ contract {
     ensures normal resource_borrowed(key);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AG4,
+// `src/aws/flb_aws_imds.c:327-370`, `static`, unique):
+// - `refresh_imds_v2_token`: requests an IMDSv2 token via
+//   `ec2_imds_client->client_vtable->request` (sole production implementation
+//   `flb_aws_client_request`), replaces `ctx->imds_v2_token` with a freshly
+//   copied `flb_sds_t` after destroying the previous token, destroys the
+//   temporary HTTP client `c` on every path, and returns `0` or `-1`. Borrows
+//   `ctx`.
+extern fn refresh_imds_v2_token(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};

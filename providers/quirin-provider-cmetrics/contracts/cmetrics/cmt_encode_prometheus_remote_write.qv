@@ -154,3 +154,36 @@ contract {
     ensures normal resource_borrowed(entry_count);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_encode_prometheus_remote_write.c`, unique definitions
+// across the tree):
+// - `append_metric_to_timeseries` (`:688-733`): grows
+//   `time_series->data.samples` as needed via `realloc`, allocates a fresh
+//   `Prometheus__Sample` owned by `time_series`, copies scalar value and
+//   timestamp from `metric`, and returns status `i32`. Borrows `time_series`
+//   and `metric`.
+// - `pack_metric_metadata` (`:608-686`): allocates a fresh
+//   `struct cmt_prometheus_metric_metadata`, copies `fqname`/`description`/
+//   `unit` via `cfl_sds_create` (freeing partial allocations on error), and
+//   links it into `context->metadata_entries`; `metric` is unused. Borrows
+//   `context`, `map`, and `metric`; returns status `i32`.
+extern fn append_metric_to_timeseries(time_series: ptr<mut, u8>,
+                                      metric: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(time_series);
+    ensures normal resource_borrowed(metric);
+    ensures normal resource_return_none();
+};
+
+extern fn pack_metric_metadata(context: ptr<mut, u8>,
+                               map: ptr<mut, u8>,
+                               metric: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(metric);
+    ensures normal resource_return_none();
+};

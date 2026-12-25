@@ -233,3 +233,53 @@ contract {
     ensures normal resource_borrowed(sched);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AG3):
+// - `flb_sched_ctx_set` (`src/flb_scheduler.c:50-53`,
+//   `include/fluent-bit/flb_scheduler.h:181`): stores unowned `sched` into
+//   thread-local `flb_sched_ctx` (`FLB_TLS_SET`, precedent: `flb_coro_set` in
+//   `flb_coro.qv`); borrows `sched` and retains it in global/TLS state.
+// - `schedule_request_now` (`src/flb_scheduler.c:118-151`, `static`, unique
+//   across the tree): registers `&timer->event` via `mk_event_timeout_create`
+//   and on success (`0`) links `&request->_head` into `&config->sched->requests`
+//   (transferring ownership of `request` to the scheduler); on failure (`-1`)
+//   leaves `request` unlinked for caller cleanup. Borrows `seconds`, `timer`,
+//   and `config`.
+// - `flb_sched_request_create` (`src/flb_scheduler.c:268-323`,
+//   `include/fluent-bit/flb_scheduler.h:143`): allocates a scheduler-owned
+//   timer and request node holding non-owning `request->data = data`, queues
+//   it via `schedule_request_wait` or `schedule_request_now` (cleaning up
+//   `timer` and `request` on `schedule_request_now` failure), and returns
+//   `seconds` or `-1` (peer of `flb_sched_retry_now`). Borrows all arguments.
+extern fn flb_sched_ctx_set(sched: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(sched);
+    ensures normal resource_retained_by(sched, global);
+    ensures normal resource_return_none();
+};
+
+extern fn schedule_request_now(seconds: i32,
+                               timer: ptr<mut, u8>,
+                               request: ptr<mut, u8>,
+                               config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(seconds);
+    ensures normal resource_borrowed(timer);
+    ensures normal resource_borrowed(request);
+    ensures normal resource_released_on_return(request, eq, 0, nonnull);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_sched_request_create(config: ptr<mut, u8>,
+                                   data: ptr<mut, u8>,
+                                   tries: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(tries);
+    ensures normal resource_return_none();
+};

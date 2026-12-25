@@ -263,3 +263,46 @@ contract {
     ensures normal resource_borrowed(s3_format);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `enable_arrow_format` (`plugins/out_s3/s3.c:505-516`): sets Arrow format
+//   and PutObject mode on `ctx` (or logs an error if compiled without Arrow);
+//   borrows `ctx`.
+// - `validate_format_compression` (`plugins/out_s3/s3.c:546-570`): pure
+//   scalar codec validation for Parquet/Arrow; borrows `s3_format` and
+//   `compression_type`.
+// - `s3_format_to_aws_compress_format` (`plugins/out_s3/s3.c:595-604`): pure
+//   scalar enum mapping; borrows `s3_format`.
+// - `get_content_encoding_header` (`plugins/out_s3/s3.c:606-639`): borrows
+//   `compression_type` and returns a pointer to a static `flb_aws_header` or
+//   `NULL`.
+
+extern fn enable_arrow_format(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn validate_format_compression(s3_format: i32,
+                                      compression_type: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(s3_format);
+    ensures normal resource_borrowed(compression_type);
+    ensures normal resource_return_none();
+};
+
+extern fn s3_format_to_aws_compress_format(s3_format: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(s3_format);
+    ensures normal resource_return_none();
+};
+
+extern fn get_content_encoding_header(compression_type: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(compression_type);
+    ensures normal resource_return_none();
+};

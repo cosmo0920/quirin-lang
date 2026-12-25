@@ -60,3 +60,24 @@ contract {
     ensures normal resource_borrowed(config);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AG3):
+// - `create_node` (`src/flb_upstream_ha.c:111-319`, `static`, unique across
+//   the tree): extracts node properties from `cf`/`s`, translates env vars via
+//   `config->env`, builds a `struct flb_hash_table`, passes `name`/`host`/
+//   `port`/`ht` to `flb_upstream_node_create` (which consumes them even on
+//   failure), destroys all temporary TLS strings on every path, and returns
+//   the caller-owned `struct flb_upstream_node *` (released by
+//   `flb_upstream_node_destroy`) or `NULL`. Borrows all arguments.
+extern fn create_node(id: i32,
+                      cf: ptr<mut, u8>,
+                      s: ptr<mut, u8>,
+                      config: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(id);
+    ensures normal resource_borrowed(cf);
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_owned(nullable);
+};

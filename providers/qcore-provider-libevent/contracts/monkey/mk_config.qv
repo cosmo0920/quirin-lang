@@ -63,3 +63,17 @@ contract {
     ensures normal resource_borrowed(server);
     ensures normal resource_return_none();
 };
+
+// Card AG7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/monkey/mk_server/mk_config.c:651-671`, prototype
+// `lib/monkey/include/monkey/mk_config.h:229`):
+// - `mk_config_sanity_check`: returns immediately when `!server->path_conf_root`,
+//   otherwise probes `O_NOATIME` on `server->path_conf_root`, updates
+//   `server->open_flags`, and immediately closes `fd`. Allocates, frees, and
+//   retains nothing; borrows `server`.
+extern fn mk_config_sanity_check(server: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(server);
+    ensures normal resource_return_none();
+};

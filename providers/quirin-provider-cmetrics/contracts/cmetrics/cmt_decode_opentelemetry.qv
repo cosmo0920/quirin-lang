@@ -165,3 +165,18 @@ contract {
     ensures normal resource_borrowed(bytes);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_decode_opentelemetry.c:311-332`, static, unique
+// definition across the tree):
+// - `decode_metric_unit`: NULL-guards `map`, destroys any prior `map->unit`,
+//   duplicates non-empty `unit` via `cfl_sds_create`, and returns status `i32`.
+//   Borrows `map` and `unit_str`.
+extern fn decode_metric_unit(map: ptr<mut, u8>,
+                             unit_str: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(unit_str);
+    ensures normal resource_return_none();
+};

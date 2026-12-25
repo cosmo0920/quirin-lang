@@ -290,3 +290,96 @@ contract {
     ensures normal resource_borrowed(release_scope);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AG1):
+// - `flb_input_chunk_release_space_compound` (`src/flb_input_chunk.c:1005-1076`,
+//   `include/fluent-bit/flb_input_chunk.h:187`): unconditionally writes
+//   `*local_release_requirement` (`size_t *`, spelled `ptr<mut, u8>`), evicts
+//   older chunks via `flb_input_chunk_release_space` /
+//   `sb_release_output_queue_space` without freeing `new_input_chunk` or
+//   `output_plugin`, and returns `0`; borrows all arguments.
+// - `flb_input_chunk_write_header_v2` (`src/flb_input_chunk.c:1765-2072`,
+//   `include/fluent-bit/flb_input_chunk.h:151`): serializes tag and direct
+//   routes into temporary buffers (freed on all paths), writes metadata into
+//   `chunk` via `cio_meta_write`, and returns `0` or `-1`; borrows all
+//   arguments.
+// - `flb_input_chunk_get_direct_routes` (`src/flb_input_chunk.c:2099-2404`,
+//   `include/fluent-bit/flb_input_chunk.h:159`): parses direct-route metadata
+//   from `ic`; on `return 0` writes caller-owned (or `NULL` when absent/empty)
+//   `*routes` (freed by `flb_input_chunk_destroy_direct_routes`) and writes
+//   `*route_count` (`int *`, spelled `ptr<mut, u8>`); on `return != 0` (`-1`
+//   or `-2`) destroys any temporary array and leaves `*routes` unowned.
+// - `flb_input_chunk_destroy_corrupted` (`src/flb_input_chunk.c:2575-2652`,
+//   `include/fluent-bit/flb_input_chunk.h:113`): subtracts output sizes,
+//   removes hash-table entries, destroys optional trace, closes `ic->chunk`,
+//   unlinks `&ic->_head`, frees `ic->routes_mask` and `ic`, and returns `0`.
+// - `flb_input_chunk_set_up_down` (`src/flb_input_chunk.c:3047-3071`,
+//   `include/fluent-bit/flb_input_chunk.h:178`): recalculates
+//   `ic->in->mem_chunks_size` and calls `cio_chunk_down(ic->chunk)` if over
+//   memory limit; borrows `ic`, returns `FLB_FALSE` or `FLB_TRUE`.
+extern fn flb_input_chunk_release_space_compound(new_input_chunk: ptr<mut, u8>,
+                                                 output_plugin: ptr<mut, u8>,
+                                                 required_space: usize,
+                                                 local_release_requirement: ptr<mut, u8>,
+                                                 release_local_space: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(new_input_chunk);
+    ensures normal resource_borrowed(output_plugin);
+    ensures normal resource_borrowed(required_space);
+    ensures normal resource_borrowed(local_release_requirement);
+    ensures normal resource_written(local_release_requirement);
+    ensures normal resource_borrowed(release_local_space);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_chunk_write_header_v2(chunk: ptr<mut, u8>,
+                                          event_type: i32,
+                                          tag: ptr<mut, u8>,
+                                          tag_len: i32,
+                                          routes: ptr<const, u8>,
+                                          route_count: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(chunk);
+    ensures normal resource_borrowed(event_type);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_borrowed(routes);
+    ensures normal resource_borrowed(route_count);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_chunk_get_direct_routes(ic: ptr<mut, u8>,
+                                            routes: ptr<mut, ptr<mut, u8>>,
+                                            route_count: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ic);
+    ensures normal resource_on_return(eq, 0, resource_out(routes, nullable));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(routes));
+    ensures normal resource_borrowed(route_count);
+    ensures normal resource_on_return(eq, 0, resource_written(route_count));
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_chunk_destroy_corrupted(ic: ptr<mut, u8>,
+                                            tag_buf: ptr<const, u8>,
+                                            tag_len: i32,
+                                            del: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_unpublished(ic, _head);
+    ensures normal resource_released(ic, nonnull);
+    ensures normal resource_borrowed(tag_buf);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_borrowed(del);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_chunk_set_up_down(ic: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ic);
+    ensures normal resource_return_none();
+};

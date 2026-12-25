@@ -120,3 +120,29 @@ contract {
     ensures normal resource_borrowed(config);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AG1):
+// - `flb_engine_flush_timer_reset` (`src/flb_engine.c:321-361`, static, unique
+//   across tree): destroys and recreates the timeout event `&config->event_flush`
+//   on `config->evl` for `interval` (falling back to `flush_adaptive_current_interval`
+//   on error); borrows `config` and `interval`, returns `0` or `-1`.
+// - `flb_engine_adaptive_flush_update` (`src/flb_engine.c:399-468`, static,
+//   unique across tree): computes backpressure via read-only
+//   `flb_engine_get_chunk_backpressure_percent`, updates scalar adaptive flush
+//   state on `config`, and resets the flush timer via
+//   `flb_engine_flush_timer_reset`; borrows `config`.
+extern fn flb_engine_flush_timer_reset(config: ptr<mut, u8>,
+                                       interval: f64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(interval);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_engine_adaptive_flush_update(config: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

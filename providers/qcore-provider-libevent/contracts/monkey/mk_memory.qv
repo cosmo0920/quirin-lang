@@ -15,3 +15,17 @@ contract {
     ensures normal resource_borrowed(p);
     ensures normal resource_return_none();
 };
+
+// Card AG7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/monkey/mk_core/mk_memory.c:86-90`, prototype
+// `lib/monkey/include/monkey/mk_core/mk_memory.h:114`):
+// - `mk_ptr_set`: assigns `p->data = data; p->len = strlen(data);`. Borrows
+//   `p` and `data`, retaining `data` in `p`.
+extern fn mk_ptr_set(p: ptr<mut, u8>, data: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(p);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_retained_by(data, p);
+    ensures normal resource_return_none();
+};

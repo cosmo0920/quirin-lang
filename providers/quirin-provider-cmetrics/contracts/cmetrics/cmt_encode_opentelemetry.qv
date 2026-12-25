@@ -69,3 +69,22 @@ contract {
     ensures normal resource_borrowed(map);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_encode_opentelemetry.c:2284-2300`, static, unique
+// definition across the tree):
+// - `destroy_data_point`: dispatches by `data_point_type` to the
+//   arena-backed data-point interior teardown helpers
+//   (`destroy_numerical_data_point`, `destroy_summary_data_point`,
+//   `destroy_histogram_data_point`, `destroy_exponential_histogram_data_point`),
+//   which release interior `attributes`/`exemplars` allocations without
+//   freeing `data_point` itself (arena-owned). Borrows `data_point` and
+//   `data_point_type`.
+extern fn destroy_data_point(data_point: ptr<mut, u8>,
+                             data_point_type: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(data_point);
+    ensures normal resource_borrowed(data_point_type);
+    ensures normal resource_return_none();
+};

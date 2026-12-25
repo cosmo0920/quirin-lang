@@ -5,6 +5,7 @@
       "module": "yyjson/doc.qv",
       "functions": [
         "yyjson_read_opts",
+        "yyjson_version",
         "yyjson_write_opts"
       ],
       "package": "checkers/yyjson-check"
@@ -13,6 +14,7 @@
       "module": "yyjson/doc.qv",
       "functions": [
         "yyjson_read_opts",
+        "yyjson_version",
         "yyjson_write_opts"
       ],
       "package": "checkers/yyjson-check"
@@ -74,10 +76,12 @@
         "yyjson_is_null",
         "yyjson_is_num",
         "yyjson_is_obj",
+        "yyjson_is_real",
         "yyjson_is_str",
         "yyjson_mut_arr",
         "yyjson_mut_arr_add_val",
         "yyjson_mut_bool",
+        "yyjson_mut_doc_get_root",
         "yyjson_mut_doc_set_root",
         "yyjson_mut_null",
         "yyjson_mut_obj",
@@ -88,6 +92,7 @@
         "yyjson_mut_strncpy",
         "yyjson_mut_uint",
         "yyjson_obj_get",
+        "yyjson_obj_getn",
         "yyjson_obj_size"
       ],
       "package": "checkers/yyjson-check"
@@ -115,10 +120,12 @@
         "yyjson_is_null",
         "yyjson_is_num",
         "yyjson_is_obj",
+        "yyjson_is_real",
         "yyjson_is_str",
         "yyjson_mut_arr",
         "yyjson_mut_arr_add_val",
         "yyjson_mut_bool",
+        "yyjson_mut_doc_get_root",
         "yyjson_mut_doc_set_root",
         "yyjson_mut_null",
         "yyjson_mut_obj",
@@ -129,6 +136,7 @@
         "yyjson_mut_strncpy",
         "yyjson_mut_uint",
         "yyjson_obj_get",
+        "yyjson_obj_getn",
         "yyjson_obj_size"
       ],
       "package": "checkers/yyjson-check"
@@ -156,10 +164,12 @@
         "yyjson_is_null",
         "yyjson_is_num",
         "yyjson_is_obj",
+        "yyjson_is_real",
         "yyjson_is_str",
         "yyjson_mut_arr",
         "yyjson_mut_arr_add_val",
         "yyjson_mut_bool",
+        "yyjson_mut_doc_get_root",
         "yyjson_mut_doc_set_root",
         "yyjson_mut_null",
         "yyjson_mut_obj",
@@ -170,6 +180,7 @@
         "yyjson_mut_strncpy",
         "yyjson_mut_uint",
         "yyjson_obj_get",
+        "yyjson_obj_getn",
         "yyjson_obj_size"
       ],
       "package": "checkers/yyjson-check"
@@ -197,10 +208,12 @@
         "yyjson_is_null",
         "yyjson_is_num",
         "yyjson_is_obj",
+        "yyjson_is_real",
         "yyjson_is_str",
         "yyjson_mut_arr",
         "yyjson_mut_arr_add_val",
         "yyjson_mut_bool",
+        "yyjson_mut_doc_get_root",
         "yyjson_mut_doc_set_root",
         "yyjson_mut_null",
         "yyjson_mut_obj",
@@ -211,6 +224,7 @@
         "yyjson_mut_strncpy",
         "yyjson_mut_uint",
         "yyjson_obj_get",
+        "yyjson_obj_getn",
         "yyjson_obj_size"
       ],
       "package": "checkers/yyjson-check"
@@ -238,10 +252,12 @@
         "yyjson_is_null",
         "yyjson_is_num",
         "yyjson_is_obj",
+        "yyjson_is_real",
         "yyjson_is_str",
         "yyjson_mut_arr",
         "yyjson_mut_arr_add_val",
         "yyjson_mut_bool",
+        "yyjson_mut_doc_get_root",
         "yyjson_mut_doc_set_root",
         "yyjson_mut_null",
         "yyjson_mut_obj",
@@ -252,6 +268,7 @@
         "yyjson_mut_strncpy",
         "yyjson_mut_uint",
         "yyjson_obj_get",
+        "yyjson_obj_getn",
         "yyjson_obj_size"
       ],
       "package": "checkers/yyjson-check"
@@ -279,10 +296,12 @@
         "yyjson_is_null",
         "yyjson_is_num",
         "yyjson_is_obj",
+        "yyjson_is_real",
         "yyjson_is_str",
         "yyjson_mut_arr",
         "yyjson_mut_arr_add_val",
         "yyjson_mut_bool",
+        "yyjson_mut_doc_get_root",
         "yyjson_mut_doc_set_root",
         "yyjson_mut_null",
         "yyjson_mut_obj",
@@ -293,6 +312,7 @@
         "yyjson_mut_strncpy",
         "yyjson_mut_uint",
         "yyjson_obj_get",
+        "yyjson_obj_getn",
         "yyjson_obj_size"
       ],
       "package": "checkers/yyjson-check"
@@ -320,10 +340,12 @@
         "yyjson_is_null",
         "yyjson_is_num",
         "yyjson_is_obj",
+        "yyjson_is_real",
         "yyjson_is_str",
         "yyjson_mut_arr",
         "yyjson_mut_arr_add_val",
         "yyjson_mut_bool",
+        "yyjson_mut_doc_get_root",
         "yyjson_mut_doc_set_root",
         "yyjson_mut_null",
         "yyjson_mut_obj",
@@ -334,6 +356,7 @@
         "yyjson_mut_strncpy",
         "yyjson_mut_uint",
         "yyjson_obj_get",
+        "yyjson_obj_getn",
         "yyjson_obj_size"
       ],
       "package": "checkers/yyjson-check"
@@ -361,10 +384,12 @@
         "yyjson_is_null",
         "yyjson_is_num",
         "yyjson_is_obj",
+        "yyjson_is_real",
         "yyjson_is_str",
         "yyjson_mut_arr",
         "yyjson_mut_arr_add_val",
         "yyjson_mut_bool",
+        "yyjson_mut_doc_get_root",
         "yyjson_mut_doc_set_root",
         "yyjson_mut_null",
         "yyjson_mut_obj",
@@ -375,6 +400,7 @@
         "yyjson_mut_strncpy",
         "yyjson_mut_uint",
         "yyjson_obj_get",
+        "yyjson_obj_getn",
         "yyjson_obj_size"
       ],
       "package": "checkers/yyjson-check"
@@ -402,10 +428,12 @@
         "yyjson_is_null",
         "yyjson_is_num",
         "yyjson_is_obj",
+        "yyjson_is_real",
         "yyjson_is_str",
         "yyjson_mut_arr",
         "yyjson_mut_arr_add_val",
         "yyjson_mut_bool",
+        "yyjson_mut_doc_get_root",
         "yyjson_mut_doc_set_root",
         "yyjson_mut_null",
         "yyjson_mut_obj",
@@ -416,6 +444,7 @@
         "yyjson_mut_strncpy",
         "yyjson_mut_uint",
         "yyjson_obj_get",
+        "yyjson_obj_getn",
         "yyjson_obj_size"
       ],
       "package": "checkers/yyjson-check"
@@ -443,10 +472,12 @@
         "yyjson_is_null",
         "yyjson_is_num",
         "yyjson_is_obj",
+        "yyjson_is_real",
         "yyjson_is_str",
         "yyjson_mut_arr",
         "yyjson_mut_arr_add_val",
         "yyjson_mut_bool",
+        "yyjson_mut_doc_get_root",
         "yyjson_mut_doc_set_root",
         "yyjson_mut_null",
         "yyjson_mut_obj",
@@ -457,6 +488,7 @@
         "yyjson_mut_strncpy",
         "yyjson_mut_uint",
         "yyjson_obj_get",
+        "yyjson_obj_getn",
         "yyjson_obj_size"
       ],
       "package": "checkers/yyjson-check"
@@ -484,10 +516,12 @@
         "yyjson_is_null",
         "yyjson_is_num",
         "yyjson_is_obj",
+        "yyjson_is_real",
         "yyjson_is_str",
         "yyjson_mut_arr",
         "yyjson_mut_arr_add_val",
         "yyjson_mut_bool",
+        "yyjson_mut_doc_get_root",
         "yyjson_mut_doc_set_root",
         "yyjson_mut_null",
         "yyjson_mut_obj",
@@ -498,6 +532,7 @@
         "yyjson_mut_strncpy",
         "yyjson_mut_uint",
         "yyjson_obj_get",
+        "yyjson_obj_getn",
         "yyjson_obj_size"
       ],
       "package": "checkers/yyjson-check"
@@ -525,10 +560,12 @@
         "yyjson_is_null",
         "yyjson_is_num",
         "yyjson_is_obj",
+        "yyjson_is_real",
         "yyjson_is_str",
         "yyjson_mut_arr",
         "yyjson_mut_arr_add_val",
         "yyjson_mut_bool",
+        "yyjson_mut_doc_get_root",
         "yyjson_mut_doc_set_root",
         "yyjson_mut_null",
         "yyjson_mut_obj",
@@ -539,6 +576,7 @@
         "yyjson_mut_strncpy",
         "yyjson_mut_uint",
         "yyjson_obj_get",
+        "yyjson_obj_getn",
         "yyjson_obj_size"
       ],
       "package": "checkers/yyjson-check"
@@ -566,10 +604,12 @@
         "yyjson_is_null",
         "yyjson_is_num",
         "yyjson_is_obj",
+        "yyjson_is_real",
         "yyjson_is_str",
         "yyjson_mut_arr",
         "yyjson_mut_arr_add_val",
         "yyjson_mut_bool",
+        "yyjson_mut_doc_get_root",
         "yyjson_mut_doc_set_root",
         "yyjson_mut_null",
         "yyjson_mut_obj",
@@ -580,6 +620,7 @@
         "yyjson_mut_strncpy",
         "yyjson_mut_uint",
         "yyjson_obj_get",
+        "yyjson_obj_getn",
         "yyjson_obj_size"
       ],
       "package": "checkers/yyjson-check"
@@ -607,10 +648,12 @@
         "yyjson_is_null",
         "yyjson_is_num",
         "yyjson_is_obj",
+        "yyjson_is_real",
         "yyjson_is_str",
         "yyjson_mut_arr",
         "yyjson_mut_arr_add_val",
         "yyjson_mut_bool",
+        "yyjson_mut_doc_get_root",
         "yyjson_mut_doc_set_root",
         "yyjson_mut_null",
         "yyjson_mut_obj",
@@ -621,6 +664,7 @@
         "yyjson_mut_strncpy",
         "yyjson_mut_uint",
         "yyjson_obj_get",
+        "yyjson_obj_getn",
         "yyjson_obj_size"
       ],
       "package": "checkers/yyjson-check"
@@ -648,10 +692,12 @@
         "yyjson_is_null",
         "yyjson_is_num",
         "yyjson_is_obj",
+        "yyjson_is_real",
         "yyjson_is_str",
         "yyjson_mut_arr",
         "yyjson_mut_arr_add_val",
         "yyjson_mut_bool",
+        "yyjson_mut_doc_get_root",
         "yyjson_mut_doc_set_root",
         "yyjson_mut_null",
         "yyjson_mut_obj",
@@ -662,6 +708,7 @@
         "yyjson_mut_strncpy",
         "yyjson_mut_uint",
         "yyjson_obj_get",
+        "yyjson_obj_getn",
         "yyjson_obj_size"
       ],
       "package": "checkers/yyjson-check"

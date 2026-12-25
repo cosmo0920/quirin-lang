@@ -37,3 +37,20 @@ contract {
     ensures normal resource_released(conn, nonnull);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `syslog_conn_add` (`plugins/in_syslog/syslog_conn.c:172-218`): allocates
+//   a `struct syslog_conn` wrapper, frees partial allocations on error, and
+//   on success links it into `ctx->connections` and attaches it to
+//   `connection->user_data` (released by `syslog_conn_drop` or
+//   `syslog_conn_exit`); borrows `connection` and `ctx`, returns non-owning
+//   `conn` or `NULL`.
+
+extern fn syslog_conn_add(connection: ptr<mut, u8>,
+                          ctx: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(connection);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};

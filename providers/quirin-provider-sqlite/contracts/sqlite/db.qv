@@ -144,3 +144,13 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_return_none();
 };
+
+// `main.c:4211-4219`: enables or disables extended result codes on `db` under
+// `db->mutex` without changing ownership.
+extern fn sqlite3_extended_result_codes(db: ptr<mut, u8>, onoff: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(db);
+    ensures normal resource_borrowed(onoff);
+    ensures normal resource_return_none();
+};

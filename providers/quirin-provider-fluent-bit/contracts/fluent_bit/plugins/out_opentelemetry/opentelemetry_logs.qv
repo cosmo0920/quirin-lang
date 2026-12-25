@@ -28,3 +28,47 @@ contract {
     ensures normal resource_borrowed(val);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `get_otlp_group_metadata`
+//   (`plugins/out_opentelemetry/opentelemetry_logs.c:103-163`): validates OTLP
+//   group metadata via record accessors, destroying every temporary
+//   `flb_ra_value` on all paths, and writes `*resource_id` and `*scope_id` on
+//   `0`; borrows all arguments.
+// - `dropped_attribute_count`
+//   (`plugins/out_opentelemetry/opentelemetry_logs.c:178-193`): reads
+//   `dropped_attributes_count` from `object` without allocating; borrows
+//   `object`.
+// - `group_dropped_attribute_count`
+//   (`plugins/out_opentelemetry/opentelemetry_logs.c:195-202`): looks up
+//   `kind` in `body` and delegates to `dropped_attribute_count`; borrows
+//   `body` and `kind`.
+
+extern fn get_otlp_group_metadata(ctx: ptr<mut, u8>,
+                                  event: ptr<mut, u8>,
+                                  resource_id: ptr<mut, u8>,
+                                  scope_id: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(event);
+    ensures normal resource_borrowed(resource_id);
+    ensures normal resource_borrowed(scope_id);
+    ensures normal resource_return_none();
+};
+
+extern fn dropped_attribute_count(object: ptr<mut, u8>) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(object);
+    ensures normal resource_return_none();
+};
+
+extern fn group_dropped_attribute_count(body: ptr<mut, u8>,
+                                        kind: ptr<const, u8>) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(body);
+    ensures normal resource_borrowed(kind);
+    ensures normal resource_return_none();
+};

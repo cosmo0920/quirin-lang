@@ -132,3 +132,47 @@ contract {
     ensures normal resource_borrowed(label_name);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `metrics_data_point_transform_label_value` (`plugins/processor_labels/labels.c:707-727`):
+//   locates the label at `label_index` in `metric->labels` and applies
+//   `transformer`; borrows all arguments and returns `FLB_TRUE`/`FLB_FALSE`.
+// - `metrics_map_transform_label_value` (`plugins/processor_labels/labels.c:956-978`):
+//   applies `metrics_data_point_transform_label_value` across `map->metrics`;
+//   borrows all arguments and returns `FLB_TRUE`/`FLB_FALSE`.
+// - `metrics_map_transform_label` (`plugins/processor_labels/labels.c:1006-1029`):
+//   resolves `label_name` in `map` and transforms its values via
+//   `metrics_map_transform_label_value`; borrows all arguments.
+
+extern fn metrics_data_point_transform_label_value(metric: ptr<mut, u8>,
+                                                   label_index: usize,
+                                                   transformer: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(metric);
+    ensures normal resource_borrowed(label_index);
+    ensures normal resource_borrowed(transformer);
+    ensures normal resource_return_none();
+};
+
+extern fn metrics_map_transform_label_value(map: ptr<mut, u8>,
+                                            label_index: usize,
+                                            transformer: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(label_index);
+    ensures normal resource_borrowed(transformer);
+    ensures normal resource_return_none();
+};
+
+extern fn metrics_map_transform_label(map: ptr<mut, u8>,
+                                      label_name: ptr<mut, u8>,
+                                      transformer: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(label_name);
+    ensures normal resource_borrowed(transformer);
+    ensures normal resource_return_none();
+};

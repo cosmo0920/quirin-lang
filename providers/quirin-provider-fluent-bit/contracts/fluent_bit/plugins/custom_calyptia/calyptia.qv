@@ -38,3 +38,17 @@ contract {
     ensures normal resource_borrowed(ctx);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `set_fleet_input_properties` (`plugins/custom_calyptia/calyptia.c:193-244`):
+//   copies fleet configuration properties from `ctx` onto `fleet` via
+//   `flb_input_set_property`; borrows `ctx` and `fleet`, returns `0` or `-1`.
+
+extern fn set_fleet_input_properties(ctx: ptr<mut, u8>,
+                                     fleet: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(fleet);
+    ensures normal resource_return_none();
+};

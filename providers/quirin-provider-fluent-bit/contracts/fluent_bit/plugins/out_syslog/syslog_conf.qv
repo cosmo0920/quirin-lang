@@ -52,3 +52,14 @@ contract {
     ensures normal resource_released(ctx, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `is_valid_sd_name_character` (`plugins/out_syslog/syslog_conf.c:63-74`):
+//   pure ASCII range and delimiter check on `value`; borrows `value`.
+
+extern fn is_valid_sd_name_character(value: u8) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};

@@ -234,3 +234,17 @@ contract {
     ensures normal resource_released(balancer, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AG4,
+// `src/http_server/flb_http_server.c:1020-1049`, `static`, unique):
+// - `flb_http_server_handoff_detach`: returns immediately when
+//   `server->handoff == NULL`; otherwise locks `slot->lock`, closes queued
+//   sockets and frees `slot->queue`, removes `&slot->event` from
+//   `server->event_loop`, and destroys `slot->channel` without freeing
+//   `server` or `slot`. Borrows `server`.
+extern fn flb_http_server_handoff_detach(server: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(server);
+    ensures normal resource_return_none();
+};

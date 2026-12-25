@@ -697,8 +697,8 @@
       "sha256": "6635b0d4037c727251abe9cbd3907bb925b628bc9fd6a1d5d0b3f25073f245a9"
     },
     "monkey/mk_config.qv": {
-      "clause_count": 16,
-      "declaration_count": 5,
+      "clause_count": 19,
+      "declaration_count": 6,
       "declarations": [
         {
           "clauses": 4,
@@ -759,13 +759,24 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "mk_config_sanity_check",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "db5b19022d8a83945d936a92f408739dae328fc98aa153d594d8dceb4b09864f"
+      "sha256": "1d7677af15e6a782e3daac09e39125a4604250d07984567fa590aa11e36c0168"
     },
     "monkey/mk_event.qv": {
       "clause_count": 23,
@@ -1255,8 +1266,8 @@
       "sha256": "5e9c6b46ea378f93e46b6ba776fa5134a9b98406f5e38b1dae2eae1f8447d6f5"
     },
     "monkey/mk_memory.qv": {
-      "clause_count": 6,
-      "declaration_count": 2,
+      "clause_count": 11,
+      "declaration_count": 3,
       "declarations": [
         {
           "clauses": 3,
@@ -1279,13 +1290,19 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "mk_ptr_set",
+          "resource_mode": null,
+          "resource_table": "retaining"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "fb86a1655444327e5a825d6c5118e57763c626d21e0a50a2697eeb9fb4c99c8c"
+      "sha256": "c10939c25bac4f3e543106de82648089aaa8ad2e0c6c37065f5a465ffef25eb7"
     },
     "monkey/mk_rconf.qv": {
       "clause_count": 24,
@@ -2188,8 +2205,8 @@
       "sha256": "ca68fd35d557accac10dfb043d60e57fa096aeb97c53de09a38416e1f8c25303"
     },
     "monkey/server_core.qv": {
-      "clause_count": 163,
-      "declaration_count": 35,
+      "clause_count": 170,
+      "declaration_count": 37,
       "declarations": [
         {
           "clauses": 3,
@@ -2629,13 +2646,36 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "mk_server_capacity",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "mk_sched_send_signal",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "a463cb12d730407c53664d7c7d66809bd207e5f71917617201062ed7f7b93638"
+      "sha256": "7161161cd59fa05a4b902980b7e07c1abe55476586079863d735cd3f55cdd2eb"
     },
     "monkey/string.qv": {
       "clause_count": 3,

@@ -382,3 +382,52 @@ contract {
     ensures normal resource_borrowed(stream);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AG3):
+// - `flb_upstream_queue_get` (`src/flb_upstream.c:226-270`,
+//   `include/fluent-bit/flb_upstream.h:100`): returns `&u->queue` (single-thread
+//   or init fallback) or the thread-local `&th_u->queue` whose
+//   `parent_upstream == u` (or `NULL`). No allocations, frees, or pointer
+//   retention; borrows `u` and returns a nullable non-owning pointer tied to `u`.
+// - `flb_upstream_list_set` (`src/flb_upstream.c:272-275`,
+//   `include/fluent-bit/flb_upstream.h:101`): stores unowned `list` into
+//   thread-local `flb_upstream_list_key` (`FLB_TLS_SET`, precedent:
+//   `flb_coro_set` in `flb_coro.qv`); borrows `list` and retains it in
+//   global/TLS state.
+// - `flb_upstream_list_get` (`src/flb_upstream.c:277-280`,
+//   `include/fluent-bit/flb_upstream.h:102`): reads
+//   `FLB_TLS_GET(flb_upstream_list_key)` and returns the unowned thread-local
+//   list pointer (precedent: `flb_sched_ctx_get`, `flb_worker_get`).
+// - `create_conn` (`src/flb_upstream.c:704-775`, `static`, unique across the
+//   tree): creates a new `struct flb_connection` via `flb_connection_create`,
+//   links it into `uq->busy_queue`, connects via `flb_io_net_connect`, destroys
+//   it on failure via `prepare_destroy_conn_safe` returning `NULL`, or returns
+//   the caller-managed connection (released via `flb_upstream_conn_release`,
+//   matching `flb_upstream_conn_get`). Borrows `u`.
+extern fn flb_upstream_queue_get(u: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(u);
+    ensures normal resource_return_borrowed_from(u, nullable);
+};
+
+extern fn flb_upstream_list_set(list: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(list);
+    ensures normal resource_retained_by(list, global);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_upstream_list_get() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+extern fn create_conn(u: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(u);
+    ensures normal resource_return_owned(nullable);
+};

@@ -403,3 +403,27 @@ contract {
     ensures normal resource_borrowed(server);
     ensures normal resource_return_none();
 };
+
+// Card AG7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/monkey/mk_server/mk_server.c:51-91`, `mk_scheduler.c:862-884`,
+// prototypes in `include/monkey/mk_server.h:69`, `mk_scheduler.h:345`):
+// - `mk_server_capacity`: queries/adjusts `RLIMIT_NOFILE` against
+//   `server->fd_limit` (or returns `INT_MAX` on `_WIN32`); allocates, frees,
+//   and retains nothing. Borrows `server`; returns `unsigned int` (`u32`).
+// - `mk_sched_send_signal`: writes `val` to `worker->signal_channel_w` via
+//   `write`/`send` and returns `1` or `0`; allocates, frees, and retains
+//   nothing. Borrows `worker` and `val`.
+extern fn mk_server_capacity(server: ptr<mut, u8>) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(server);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_sched_send_signal(worker: ptr<mut, u8>, val: u64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(worker);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};

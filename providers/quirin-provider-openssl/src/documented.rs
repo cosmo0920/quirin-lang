@@ -3102,6 +3102,7 @@ const SINCE_3_0_0: &str = "resource_library_version(openssl, since \"3.0.0\")";
 const SINCE_0_9_7: &str = "resource_library_version(openssl, since \"0.9.7\")";
 const SINCE_1_1_1: &str = "resource_library_version(openssl, since \"1.1.1\")";
 const SINCE_3_2_0: &str = "resource_library_version(openssl, since \"3.2.0\")";
+const SINCE_3_4_0: &str = "resource_library_version(openssl, since \"3.4.0\")";
 // Card OPENSSL-REMAINING-HANDSHAKE-SETTERS.
 const SINCE_1_0_1: &str = "resource_library_version(openssl, since \"1.0.1\")";
 const SINCE_3_5_0: &str = "resource_library_version(openssl, since \"3.5.0\")";
@@ -4339,6 +4340,54 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         Constructor,
         &[Premise::NullArgument(2)],
     ),
+    // Card AG10-OpenSSL-Wave-14.
+    entry(
+        "DH_meth_get0_name",
+        "DH_meth_new",
+        "3.5",
+        SINCE_1_1_0,
+        BorrowedResult(0, Nullable),
+    ),
+    // Card AG10-OpenSSL-Wave-14.
+    entry(
+        "DH_meth_get_flags",
+        "DH_meth_new",
+        "3.5",
+        SINCE_1_1_0,
+        Plain,
+    ),
+    // Card AG10-OpenSSL-Wave-14.
+    entry(
+        "DH_meth_set_flags",
+        "DH_meth_new",
+        "3.5",
+        SINCE_1_1_0,
+        Plain,
+    ),
+    // Card AG10-OpenSSL-Wave-14.
+    entry(
+        "DSA_meth_get0_name",
+        "DSA_meth_new",
+        "3.5",
+        SINCE_1_1_0,
+        BorrowedResult(0, Nullable),
+    ),
+    // Card AG10-OpenSSL-Wave-14.
+    entry(
+        "DSA_meth_get_flags",
+        "DSA_meth_new",
+        "3.5",
+        SINCE_1_1_0,
+        Plain,
+    ),
+    // Card AG10-OpenSSL-Wave-14.
+    entry(
+        "DSA_meth_set_flags",
+        "DSA_meth_new",
+        "3.5",
+        SINCE_1_1_0,
+        Plain,
+    ),
     with(
         "ENGINE_by_id",
         "ENGINE_add",
@@ -4917,6 +4966,30 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         Release(0, Nullable),
         PKCS12_FREED,
     ),
+    // Card AG10-OpenSSL-Wave-14.
+    entry(
+        "RSA_meth_get0_name",
+        "RSA_meth_new",
+        "3.5",
+        SINCE_1_1_0,
+        BorrowedResult(0, Nullable),
+    ),
+    // Card AG10-OpenSSL-Wave-14.
+    entry(
+        "RSA_meth_get_flags",
+        "RSA_meth_new",
+        "3.5",
+        SINCE_1_1_0,
+        Plain,
+    ),
+    // Card AG10-OpenSSL-Wave-14.
+    entry(
+        "RSA_meth_set_flags",
+        "RSA_meth_new",
+        "3.5",
+        SINCE_1_1_0,
+        Plain,
+    ),
     with(
         "SSL_CTX_add_client_custom_ext",
         "SSL_extension_supported",
@@ -5119,6 +5192,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         "SSL_CTX_set_record_padding_callback",
         "3.5",
         SINCE_1_1_1,
+        Plain,
+    ),
+    // Card AG10-OpenSSL-Wave-14.
+    entry(
+        "SSL_CTX_set_block_padding_ex",
+        "SSL_CTX_set_record_padding_callback",
+        "3.5",
+        SINCE_3_4_0,
         Plain,
     ),
     entry(
@@ -5483,6 +5564,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         SINCE_3_0_0,
         Plain,
     ),
+    // Card AG10-OpenSSL-Wave-14.
+    entry(
+        "SSL_client_hello_get0_legacy_version",
+        "SSL_CTX_set_client_hello_cb",
+        "3.5",
+        DOC_3_5,
+        Plain,
+    ),
     // Card AF10-OpenSSL-Wave-13.
     entry(
         "SSL_client_hello_isv2",
@@ -5745,6 +5834,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         "SSL_CTX_set_record_padding_callback",
         "3.5",
         SINCE_1_1_1,
+        Plain,
+    ),
+    // Card AG10-OpenSSL-Wave-14.
+    entry(
+        "SSL_set_block_padding_ex",
+        "SSL_CTX_set_record_padding_callback",
+        "3.5",
+        SINCE_3_4_0,
         Plain,
     ),
     entry(

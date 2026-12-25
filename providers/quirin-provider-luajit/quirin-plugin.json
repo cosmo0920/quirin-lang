@@ -111,7 +111,9 @@
         "lua_toboolean",
         "lua_tocfunction",
         "lua_tointeger",
+        "lua_tointegerx",
         "lua_tonumber",
+        "lua_tonumberx",
         "lua_topointer",
         "lua_tothread",
         "lua_touserdata",
@@ -132,7 +134,9 @@
         "lua_toboolean",
         "lua_tocfunction",
         "lua_tointeger",
+        "lua_tointegerx",
         "lua_tonumber",
+        "lua_tonumberx",
         "lua_topointer",
         "lua_tothread",
         "lua_touserdata",
@@ -153,7 +157,9 @@
         "lua_toboolean",
         "lua_tocfunction",
         "lua_tointeger",
+        "lua_tointegerx",
         "lua_tonumber",
+        "lua_tonumberx",
         "lua_topointer",
         "lua_tothread",
         "lua_touserdata",
@@ -174,7 +180,9 @@
         "lua_toboolean",
         "lua_tocfunction",
         "lua_tointeger",
+        "lua_tointegerx",
         "lua_tonumber",
+        "lua_tonumberx",
         "lua_topointer",
         "lua_tothread",
         "lua_touserdata",
@@ -195,7 +203,9 @@
         "lua_toboolean",
         "lua_tocfunction",
         "lua_tointeger",
+        "lua_tointegerx",
         "lua_tonumber",
+        "lua_tonumberx",
         "lua_topointer",
         "lua_tothread",
         "lua_touserdata",
@@ -216,7 +226,9 @@
         "lua_toboolean",
         "lua_tocfunction",
         "lua_tointeger",
+        "lua_tointegerx",
         "lua_tonumber",
+        "lua_tonumberx",
         "lua_topointer",
         "lua_tothread",
         "lua_touserdata",
@@ -237,7 +249,9 @@
         "lua_toboolean",
         "lua_tocfunction",
         "lua_tointeger",
+        "lua_tointegerx",
         "lua_tonumber",
+        "lua_tonumberx",
         "lua_topointer",
         "lua_tothread",
         "lua_touserdata",
@@ -258,7 +272,9 @@
         "lua_toboolean",
         "lua_tocfunction",
         "lua_tointeger",
+        "lua_tointegerx",
         "lua_tonumber",
+        "lua_tonumberx",
         "lua_topointer",
         "lua_tothread",
         "lua_touserdata",
@@ -279,7 +295,9 @@
         "lua_toboolean",
         "lua_tocfunction",
         "lua_tointeger",
+        "lua_tointegerx",
         "lua_tonumber",
+        "lua_tonumberx",
         "lua_topointer",
         "lua_tothread",
         "lua_touserdata",
@@ -300,7 +318,9 @@
         "lua_toboolean",
         "lua_tocfunction",
         "lua_tointeger",
+        "lua_tointegerx",
         "lua_tonumber",
+        "lua_tonumberx",
         "lua_topointer",
         "lua_tothread",
         "lua_touserdata",
@@ -321,7 +341,9 @@
         "lua_toboolean",
         "lua_tocfunction",
         "lua_tointeger",
+        "lua_tointegerx",
         "lua_tonumber",
+        "lua_tonumberx",
         "lua_topointer",
         "lua_tothread",
         "lua_touserdata",
@@ -612,6 +634,7 @@
         "luaL_checknumber",
         "luaL_checktype",
         "luaL_error",
+        "luaL_optnumber",
         "lua_error"
       ],
       "package": "checkers/luajit-check"
@@ -626,6 +649,7 @@
         "luaL_checknumber",
         "luaL_checktype",
         "luaL_error",
+        "luaL_optnumber",
         "lua_error"
       ],
       "package": "checkers/luajit-check"
@@ -640,6 +664,7 @@
         "luaL_checknumber",
         "luaL_checktype",
         "luaL_error",
+        "luaL_optnumber",
         "lua_error"
       ],
       "package": "checkers/luajit-check"
@@ -654,6 +679,7 @@
         "luaL_checknumber",
         "luaL_checktype",
         "luaL_error",
+        "luaL_optnumber",
         "lua_error"
       ],
       "package": "checkers/luajit-check"
@@ -668,6 +694,7 @@
         "luaL_checknumber",
         "luaL_checktype",
         "luaL_error",
+        "luaL_optnumber",
         "lua_error"
       ],
       "package": "checkers/luajit-check"
@@ -682,6 +709,7 @@
         "luaL_checknumber",
         "luaL_checktype",
         "luaL_error",
+        "luaL_optnumber",
         "lua_error"
       ],
       "package": "checkers/luajit-check"
@@ -696,6 +724,7 @@
         "luaL_checknumber",
         "luaL_checktype",
         "luaL_error",
+        "luaL_optnumber",
         "lua_error"
       ],
       "package": "checkers/luajit-check"
@@ -1183,6 +1212,7 @@
         "lua_getupvalue",
         "lua_pcall",
         "lua_sethook",
+        "lua_setlocal",
         "lua_setupvalue"
       ],
       "package": "checkers/luajit-check"
@@ -1202,6 +1232,7 @@
         "lua_getupvalue",
         "lua_pcall",
         "lua_sethook",
+        "lua_setlocal",
         "lua_setupvalue"
       ],
       "package": "checkers/luajit-check"
@@ -1221,6 +1252,7 @@
         "lua_getupvalue",
         "lua_pcall",
         "lua_sethook",
+        "lua_setlocal",
         "lua_setupvalue"
       ],
       "package": "checkers/luajit-check"
@@ -1240,6 +1272,7 @@
         "lua_getupvalue",
         "lua_pcall",
         "lua_sethook",
+        "lua_setlocal",
         "lua_setupvalue"
       ],
       "package": "checkers/luajit-check"
@@ -1259,6 +1292,7 @@
         "lua_getupvalue",
         "lua_pcall",
         "lua_sethook",
+        "lua_setlocal",
         "lua_setupvalue"
       ],
       "package": "checkers/luajit-check"
@@ -1278,6 +1312,7 @@
         "lua_getupvalue",
         "lua_pcall",
         "lua_sethook",
+        "lua_setlocal",
         "lua_setupvalue"
       ],
       "package": "checkers/luajit-check"
@@ -1297,6 +1332,7 @@
         "lua_getupvalue",
         "lua_pcall",
         "lua_sethook",
+        "lua_setlocal",
         "lua_setupvalue"
       ],
       "package": "checkers/luajit-check"

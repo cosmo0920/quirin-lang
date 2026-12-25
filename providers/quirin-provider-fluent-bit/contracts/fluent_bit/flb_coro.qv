@@ -58,3 +58,17 @@ contract {
     ensures normal resource_retained_by(coro, global);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AG1):
+// - `flb_coro_create` (`include/fluent-bit/flb_coro.h:125-137`, `static FLB_INLINE`,
+//   unique across tree): allocates `struct flb_coro` via `flb_calloc`, stores
+//   unowned `coro->data = data`, and returns the caller-owned coroutine
+//   (released by `flb_coro_destroy`) or `NULL` on OOM; retains `data` on
+//   `result` when non-NULL (C04.14.2).
+extern fn flb_coro_create(data: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(data);
+    ensures normal resource_retained_by(data, result, nullable);
+    ensures normal resource_return_owned(nullable);
+};
