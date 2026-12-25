@@ -4015,8 +4015,8 @@
       "sha256": "a5c50cab0c769ec8bec04839185fefed0781c7d8578d9f6ea5e7c1fc4958337e"
     },
     "librdkafka/list_error.qv": {
-      "clause_count": 24,
-      "declaration_count": 7,
+      "clause_count": 36,
+      "declaration_count": 11,
       "declarations": [
         {
           "clauses": 4,
@@ -4130,13 +4130,61 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "rd_kafka_error_copy",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "rd_kafka_error_is_fatal",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "rd_kafka_error_is_retriable",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "rd_kafka_error_txn_requires_abort",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "fcee33d51e71054ed5ce35c77609b97de806388ee97c042e594813dcad238d84"
+      "sha256": "644a295730ab604805587ae392a6365df3e4621e94eb5b1129fd437ad2235c60"
     },
     "librdkafka/log_caller_frame.qv": {
       "clause_count": 24,

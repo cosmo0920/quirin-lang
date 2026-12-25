@@ -179,3 +179,57 @@ contract {
     ensures normal resource_borrowed(needs_sync);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `s3_store_buffer_put` (`plugins/out_s3/s3_store.c:296-460`): appends
+//   `data[0..bytes]` to `s3_file` (creating and registering a new `s3_file` on
+//   `ctx->stream_active` when `s3_file == NULL`), freeing temporary filenames
+//   and rolling back on error; borrows all arguments.
+// - `s3_store_file_quarantine` (`plugins/out_s3/s3_store.c:817-863`): copies
+//   `s3_file` into `ctx->stream_quarantine` (freeing temporary `buf` on all
+//   paths) and tail-calls `s3_store_file_delete(ctx, s3_file)`; releases
+//   nonnull `s3_file` on `0` and leaves nonnull `s3_file` owned on non-zero
+//   return.
+// - `s3_store_file_delete` (`plugins/out_s3/s3_store.c:870-934`): retires and
+//   removes `s3_file` from the store, destroying interior SDS fields and
+//   calling `flb_free(s3_file)` on `0`; leaves nonnull `s3_file` intact and
+//   owned on `-1`.
+
+extern fn s3_store_buffer_put(ctx: ptr<mut, u8>,
+                              s3_file: ptr<mut, u8>,
+                              tag: ptr<const, u8>,
+                              tag_len: i32,
+                              data: ptr<mut, u8>,
+                              bytes: usize,
+                              file_first_log_time: i64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(s3_file);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_borrowed(file_first_log_time);
+    ensures normal resource_return_none();
+};
+
+extern fn s3_store_file_quarantine(ctx: ptr<mut, u8>,
+                                   s3_file: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_on_return(eq, 0, resource_released(s3_file, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_owned(s3_file, nonnull));
+    ensures normal resource_return_none();
+};
+
+extern fn s3_store_file_delete(ctx: ptr<mut, u8>,
+                               s3_file: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_on_return(eq, 0, resource_released(s3_file, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_owned(s3_file, nonnull));
+    ensures normal resource_return_none();
+};

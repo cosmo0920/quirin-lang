@@ -257,3 +257,49 @@ contract {
     ensures normal resource_borrowed(strategy);
     ensures normal resource_return_none();
 };
+
+// `miniz_tdef.c:1584-1587`: allocates a `tdefl_compressor` via `MZ_MALLOC`,
+// owned by the caller (released by `tdefl_compressor_free` or `mz_free`).
+extern fn tdefl_compressor_alloc() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_owned(nullable);
+};
+
+// `miniz_tdef.c:1589-1592`: releases a `tdefl_compressor` via `MZ_FREE(pComp)`;
+// NULL is a no-op.
+extern fn tdefl_compressor_free(pComp: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(pComp, nullable);
+    ensures normal resource_return_none();
+};
+
+// `miniz_tdef.c:1385-1388`: returns `d->m_adler32` (`mz_uint32`) without
+// modifying ownership.
+extern fn tdefl_get_adler32(d: ptr<mut, u8>) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(d);
+    ensures normal resource_return_none();
+};
+
+// `miniz_tdef.c:1452-1463`: compresses `pSrc_buf` into caller-owned `pOut_buf`
+// using a non-expandable `tdefl_output_buffer` and a temporary compressor freed
+// before return, returning compressed byte count or 0 on failure.
+extern fn tdefl_compress_mem_to_mem(
+    pOut_buf: ptr<mut, u8>,
+    out_buf_len: usize,
+    pSrc_buf: ptr<const, u8>,
+    src_buf_len: usize,
+    flags: i32
+) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pOut_buf);
+    ensures normal resource_borrowed(out_buf_len);
+    ensures normal resource_borrowed(pSrc_buf);
+    ensures normal resource_borrowed(src_buf_len);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_return_none();
+};

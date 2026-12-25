@@ -103,3 +103,81 @@ contract {
     ensures normal resource_borrowed(record);
     ensures normal resource_return_borrowed_from(record, nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AE3):
+// - `flb_router_signal_from_chunk` (`src/flb_router_condition.c:255-273`):
+//   reads `chunk->type` and maps it to a `FLB_ROUTER_SIGNAL_*` bitmask (or 0).
+//   Pure read; borrows `chunk`.
+// - `flb_condition_eval_metrics` (`src/flb_router_condition.c:316-325`):
+//   ignores all arguments and returns `FLB_FALSE`. Borrows all arguments.
+// - `flb_condition_eval_traces` (`src/flb_router_condition.c:327-336`):
+//   ignores all arguments and returns `FLB_FALSE`. Borrows all arguments.
+// - `flb_route_condition_eval` (`src/flb_router_condition.c:338-377`):
+//   dispatches by signal to `flb_condition_eval_{logs,metrics,traces}` and
+//   returns `FLB_TRUE`/`FLB_FALSE`. Borrows all arguments.
+// - `flb_router_path_should_route` (`src/flb_router_condition.c:379-402`):
+//   prepares log chunk context when `chunk->type == FLB_EVENT_TYPE_LOGS` and
+//   delegates to `flb_route_condition_eval`. Borrows all arguments.
+// - `flb_router_condition_evaluate_record` (`src/flb_router_condition.c:413-436`):
+//   compiles/fetches `route`'s condition and evaluates `record` via
+//   `flb_condition_evaluate_ex(compiled, record, route_logs_get_variant)`.
+//   Borrows `route` and `record`.
+extern fn flb_router_signal_from_chunk(chunk: ptr<mut, u8>) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(chunk);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_condition_eval_metrics(chunk: ptr<mut, u8>,
+                                     context: ptr<mut, u8>,
+                                     route: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(chunk);
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(route);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_condition_eval_traces(chunk: ptr<mut, u8>,
+                                    context: ptr<mut, u8>,
+                                    route: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(chunk);
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(route);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_route_condition_eval(chunk: ptr<mut, u8>,
+                                   context: ptr<mut, u8>,
+                                   route: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(chunk);
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(route);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_router_path_should_route(chunk: ptr<mut, u8>,
+                                       context: ptr<mut, u8>,
+                                       path: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(chunk);
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(path);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_router_condition_evaluate_record(route: ptr<mut, u8>,
+                                               record: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(route);
+    ensures normal resource_borrowed(record);
+    ensures normal resource_return_none();
+};

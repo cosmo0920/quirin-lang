@@ -88,3 +88,64 @@ contract {
     ensures normal resource_borrowed(list);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AE1,
+// `src/multiline/flb_ml_parser.c`,
+// `include/fluent-bit/multiline/flb_ml_parser.h`):
+// - `flb_ml_parser_get` (`:232-245`, header `:76`): walks
+//   `&ctx->multiline_parsers`, compares `ml_parser->name` against `name` via
+//   `strcasecmp`, and returns the matching `ctx`-owned `struct flb_ml_parser *`
+//   or `NULL`. Borrows `ctx` and `name`; returns a nullable pointer borrowed
+//   from `ctx`.
+// - `flb_ml_parser_instance_has_data` (`:247-265`, header `:83`): read-only
+//   traversal of `ins->streams` and each stream's `groups` checking
+//   `st_group->mp_sbuf.size > 0`; returns `FLB_TRUE` or `FLB_FALSE`. Borrows
+//   `ins`.
+// - `flb_ml_parser_instance_create` (`:267-318`, header `:78`): looks up
+//   `name` via `flb_ml_parser_get(ml->config, name)`, allocates
+//   `struct flb_ml_parser_ins`, copies `key_content`/`key_pattern`/`key_group`
+//   via `flb_sds_create`, and links `ins` into `ml`'s active group via
+//   `flb_ml_group_add_parser(ml, ins)` (destroyed by `flb_ml_destroy` ->
+//   `flb_ml_group_destroy` -> `flb_ml_parser_instance_destroy`); frees `ins`
+//   and returns `NULL` on failure. Borrows `ml` and `name`; returns a nullable
+//   pointer borrowed from `ml`.
+// - `flb_ml_parser_instance_set` (`:321-346`, header `:80`): replaces
+//   `p->key_content`, `p->key_pattern`, or `p->key_group` with a fresh
+//   `flb_sds_create(val)` copy (destroying any previous `flb_sds_t`), returning
+//   `0` or `-1` on unknown `prop`. Borrows `p`, `prop`, and `val`.
+
+extern fn flb_ml_parser_get(ctx: ptr<mut, u8>,
+                            name: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_borrowed_from(ctx, nullable);
+};
+
+extern fn flb_ml_parser_instance_has_data(ins: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_ml_parser_instance_create(ml: ptr<mut, u8>,
+                                        name: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ml);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_borrowed_from(ml, nullable);
+};
+
+extern fn flb_ml_parser_instance_set(p: ptr<mut, u8>,
+                                     prop: ptr<mut, u8>,
+                                     val: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(p);
+    ensures normal resource_borrowed(prop);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};

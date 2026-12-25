@@ -95,3 +95,68 @@ contract {
     ensures normal resource_borrowed(size);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `rotation_suffix_char_is_hex` (`plugins/out_file/file_rotate.c:202-206`):
+//   pure ASCII hex digit predicate; borrows `c`.
+// - `is_valid_rotation_filename` (`plugins/out_file/file_rotate.c:214-279`):
+//   validates rotation suffix format on `filename` against `pattern`; borrows
+//   both arguments.
+// - `file_rotate_compress` (`plugins/out_file/file_rotate.c:288-385`): streams
+//   gzip-compressed chunks from `src_path` to `dst_path`, closing both `FILE`
+//   handles and freeing `in_buf` and `out_buf` on all paths; borrows all
+//   arguments and returns `0` or `-1`.
+// - `file_rotate_candidate_cmp` (`plugins/out_file/file_rotate.c:392-405`):
+//   `qsort` comparator comparing two `struct file_rotate_candidate` entries;
+//   borrows `a` and `b`.
+// - `file_rotate_trim` (`plugins/out_file/file_rotate.c:450-549`): scans
+//   `directory`, removes oldest rotated files beyond `rot->max_files`, closes
+//   the directory handle, and frees all candidate SDS paths and `candidates`
+//   on all paths; borrows all arguments and returns `0` or `-1`.
+
+extern fn rotation_suffix_char_is_hex(c: u8) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_return_none();
+};
+
+extern fn is_valid_rotation_filename(filename: ptr<const, u8>,
+                                     pattern: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(filename);
+    ensures normal resource_borrowed(pattern);
+    ensures normal resource_return_none();
+};
+
+extern fn file_rotate_compress(rot: ptr<mut, u8>,
+                               src_path: ptr<const, u8>,
+                               dst_path: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(rot);
+    ensures normal resource_borrowed(src_path);
+    ensures normal resource_borrowed(dst_path);
+    ensures normal resource_return_none();
+};
+
+extern fn file_rotate_candidate_cmp(a: ptr<const, u8>,
+                                    b: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(a);
+    ensures normal resource_borrowed(b);
+    ensures normal resource_return_none();
+};
+
+extern fn file_rotate_trim(rot: ptr<mut, u8>,
+                           directory: ptr<const, u8>,
+                           base_filename: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(rot);
+    ensures normal resource_borrowed(directory);
+    ensures normal resource_borrowed(base_filename);
+    ensures normal resource_return_none();
+};

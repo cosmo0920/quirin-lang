@@ -8,6 +8,7 @@
         "sqlite3_bind_int",
         "sqlite3_bind_int64",
         "sqlite3_bind_null",
+        "sqlite3_bind_parameter_count",
         "sqlite3_bind_text",
         "sqlite3_clear_bindings",
         "sqlite3_column_bytes",
@@ -21,7 +22,8 @@
         "sqlite3_finalize",
         "sqlite3_prepare_v2",
         "sqlite3_reset",
-        "sqlite3_step"
+        "sqlite3_step",
+        "sqlite3_stmt_readonly"
       ],
       "package": "checkers/sqlite-check"
     },
@@ -32,6 +34,7 @@
         "sqlite3_bind_int",
         "sqlite3_bind_int64",
         "sqlite3_bind_null",
+        "sqlite3_bind_parameter_count",
         "sqlite3_bind_text",
         "sqlite3_clear_bindings",
         "sqlite3_column_bytes",
@@ -45,7 +48,8 @@
         "sqlite3_finalize",
         "sqlite3_prepare_v2",
         "sqlite3_reset",
-        "sqlite3_step"
+        "sqlite3_step",
+        "sqlite3_stmt_readonly"
       ],
       "package": "checkers/sqlite-check"
     },
@@ -56,6 +60,7 @@
         "sqlite3_bind_int",
         "sqlite3_bind_int64",
         "sqlite3_bind_null",
+        "sqlite3_bind_parameter_count",
         "sqlite3_bind_text",
         "sqlite3_clear_bindings",
         "sqlite3_column_bytes",
@@ -69,7 +74,8 @@
         "sqlite3_finalize",
         "sqlite3_prepare_v2",
         "sqlite3_reset",
-        "sqlite3_step"
+        "sqlite3_step",
+        "sqlite3_stmt_readonly"
       ],
       "package": "checkers/sqlite-check"
     },
@@ -80,6 +86,7 @@
         "sqlite3_bind_int",
         "sqlite3_bind_int64",
         "sqlite3_bind_null",
+        "sqlite3_bind_parameter_count",
         "sqlite3_bind_text",
         "sqlite3_clear_bindings",
         "sqlite3_column_bytes",
@@ -93,7 +100,8 @@
         "sqlite3_finalize",
         "sqlite3_prepare_v2",
         "sqlite3_reset",
-        "sqlite3_step"
+        "sqlite3_step",
+        "sqlite3_stmt_readonly"
       ],
       "package": "checkers/sqlite-check"
     },
@@ -104,6 +112,7 @@
         "sqlite3_bind_int",
         "sqlite3_bind_int64",
         "sqlite3_bind_null",
+        "sqlite3_bind_parameter_count",
         "sqlite3_bind_text",
         "sqlite3_clear_bindings",
         "sqlite3_column_bytes",
@@ -117,7 +126,8 @@
         "sqlite3_finalize",
         "sqlite3_prepare_v2",
         "sqlite3_reset",
-        "sqlite3_step"
+        "sqlite3_step",
+        "sqlite3_stmt_readonly"
       ],
       "package": "checkers/sqlite-check"
     },
@@ -128,6 +138,7 @@
         "sqlite3_bind_int",
         "sqlite3_bind_int64",
         "sqlite3_bind_null",
+        "sqlite3_bind_parameter_count",
         "sqlite3_bind_text",
         "sqlite3_clear_bindings",
         "sqlite3_column_bytes",
@@ -141,7 +152,8 @@
         "sqlite3_finalize",
         "sqlite3_prepare_v2",
         "sqlite3_reset",
-        "sqlite3_step"
+        "sqlite3_step",
+        "sqlite3_stmt_readonly"
       ],
       "package": "checkers/sqlite-check"
     },
@@ -152,6 +164,7 @@
         "sqlite3_bind_int",
         "sqlite3_bind_int64",
         "sqlite3_bind_null",
+        "sqlite3_bind_parameter_count",
         "sqlite3_bind_text",
         "sqlite3_clear_bindings",
         "sqlite3_column_bytes",
@@ -165,7 +178,8 @@
         "sqlite3_finalize",
         "sqlite3_prepare_v2",
         "sqlite3_reset",
-        "sqlite3_step"
+        "sqlite3_step",
+        "sqlite3_stmt_readonly"
       ],
       "package": "checkers/sqlite-check"
     },
@@ -176,6 +190,7 @@
         "sqlite3_bind_int",
         "sqlite3_bind_int64",
         "sqlite3_bind_null",
+        "sqlite3_bind_parameter_count",
         "sqlite3_bind_text",
         "sqlite3_clear_bindings",
         "sqlite3_column_bytes",
@@ -189,7 +204,8 @@
         "sqlite3_finalize",
         "sqlite3_prepare_v2",
         "sqlite3_reset",
-        "sqlite3_step"
+        "sqlite3_step",
+        "sqlite3_stmt_readonly"
       ],
       "package": "checkers/sqlite-check"
     },
@@ -200,6 +216,7 @@
         "sqlite3_bind_int",
         "sqlite3_bind_int64",
         "sqlite3_bind_null",
+        "sqlite3_bind_parameter_count",
         "sqlite3_bind_text",
         "sqlite3_clear_bindings",
         "sqlite3_column_bytes",
@@ -213,7 +230,8 @@
         "sqlite3_finalize",
         "sqlite3_prepare_v2",
         "sqlite3_reset",
-        "sqlite3_step"
+        "sqlite3_step",
+        "sqlite3_stmt_readonly"
       ],
       "package": "checkers/sqlite-check"
     },
@@ -224,6 +242,7 @@
         "sqlite3_bind_int",
         "sqlite3_bind_int64",
         "sqlite3_bind_null",
+        "sqlite3_bind_parameter_count",
         "sqlite3_bind_text",
         "sqlite3_clear_bindings",
         "sqlite3_column_bytes",
@@ -237,7 +256,8 @@
         "sqlite3_finalize",
         "sqlite3_prepare_v2",
         "sqlite3_reset",
-        "sqlite3_step"
+        "sqlite3_step",
+        "sqlite3_stmt_readonly"
       ],
       "package": "checkers/sqlite-check"
     },
@@ -248,6 +268,7 @@
         "sqlite3_bind_int",
         "sqlite3_bind_int64",
         "sqlite3_bind_null",
+        "sqlite3_bind_parameter_count",
         "sqlite3_bind_text",
         "sqlite3_clear_bindings",
         "sqlite3_column_bytes",
@@ -261,7 +282,8 @@
         "sqlite3_finalize",
         "sqlite3_prepare_v2",
         "sqlite3_reset",
-        "sqlite3_step"
+        "sqlite3_step",
+        "sqlite3_stmt_readonly"
       ],
       "package": "checkers/sqlite-check"
     },
@@ -272,6 +294,7 @@
         "sqlite3_bind_int",
         "sqlite3_bind_int64",
         "sqlite3_bind_null",
+        "sqlite3_bind_parameter_count",
         "sqlite3_bind_text",
         "sqlite3_clear_bindings",
         "sqlite3_column_bytes",
@@ -285,7 +308,8 @@
         "sqlite3_finalize",
         "sqlite3_prepare_v2",
         "sqlite3_reset",
-        "sqlite3_step"
+        "sqlite3_step",
+        "sqlite3_stmt_readonly"
       ],
       "package": "checkers/sqlite-check"
     },
@@ -301,6 +325,8 @@
         "sqlite3_extended_errcode",
         "sqlite3_get_autocommit",
         "sqlite3_last_insert_rowid",
+        "sqlite3_libversion",
+        "sqlite3_libversion_number",
         "sqlite3_limit",
         "sqlite3_total_changes",
         "sqlite3_total_changes64",
@@ -320,6 +346,8 @@
         "sqlite3_extended_errcode",
         "sqlite3_get_autocommit",
         "sqlite3_last_insert_rowid",
+        "sqlite3_libversion",
+        "sqlite3_libversion_number",
         "sqlite3_limit",
         "sqlite3_total_changes",
         "sqlite3_total_changes64",
@@ -339,6 +367,8 @@
         "sqlite3_extended_errcode",
         "sqlite3_get_autocommit",
         "sqlite3_last_insert_rowid",
+        "sqlite3_libversion",
+        "sqlite3_libversion_number",
         "sqlite3_limit",
         "sqlite3_total_changes",
         "sqlite3_total_changes64",
@@ -358,6 +388,8 @@
         "sqlite3_extended_errcode",
         "sqlite3_get_autocommit",
         "sqlite3_last_insert_rowid",
+        "sqlite3_libversion",
+        "sqlite3_libversion_number",
         "sqlite3_limit",
         "sqlite3_total_changes",
         "sqlite3_total_changes64",
@@ -377,6 +409,8 @@
         "sqlite3_extended_errcode",
         "sqlite3_get_autocommit",
         "sqlite3_last_insert_rowid",
+        "sqlite3_libversion",
+        "sqlite3_libversion_number",
         "sqlite3_limit",
         "sqlite3_total_changes",
         "sqlite3_total_changes64",
@@ -396,6 +430,8 @@
         "sqlite3_extended_errcode",
         "sqlite3_get_autocommit",
         "sqlite3_last_insert_rowid",
+        "sqlite3_libversion",
+        "sqlite3_libversion_number",
         "sqlite3_limit",
         "sqlite3_total_changes",
         "sqlite3_total_changes64",
@@ -415,6 +451,8 @@
         "sqlite3_extended_errcode",
         "sqlite3_get_autocommit",
         "sqlite3_last_insert_rowid",
+        "sqlite3_libversion",
+        "sqlite3_libversion_number",
         "sqlite3_limit",
         "sqlite3_total_changes",
         "sqlite3_total_changes64",

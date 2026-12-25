@@ -105,3 +105,25 @@ contract {
     ensures normal resource_borrowed(L);
     ensures normal resource_return_none();
 };
+
+// `lj_debug.c:542-553` (`[-0, +0, -]`): populates `ar->i_ci` for call stack
+// `level` and returns 1 if valid, 0 otherwise.
+extern fn lua_getstack(L: ptr<mut, u8>, level: i32, ar: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(level);
+    ensures normal resource_borrowed(ar);
+    ensures normal resource_return_none();
+};
+
+// `lj_api.c:896-906` (`[-0, +(0|1), -]`): pushes upvalue `n` of closure at
+// `funcindex` and returns interior name pointer owned by `L` (or NULL).
+extern fn lua_getupvalue(L: ptr<mut, u8>, funcindex: i32, n: i32) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(funcindex);
+    ensures normal resource_borrowed(n);
+    ensures normal resource_return_interior(L, nullable);
+};

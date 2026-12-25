@@ -140,3 +140,18 @@ contract {
     ensures normal resource_borrowed(partial_id_size);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `ml_get_key` (`plugins/filter_multiline/ml_concat.c:34-71`): scans
+//   `map->via.map.ptr` for an exact key match against `check_for_key` and
+//   returns a borrowed pointer to the matching `msgpack_object_kv` entry or
+//   `NULL`; borrows `map` and `check_for_key`.
+
+extern fn ml_get_key(map: ptr<mut, u8>,
+                     check_for_key: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(check_for_key);
+    ensures normal resource_return_borrowed_from(map, nullable);
+};

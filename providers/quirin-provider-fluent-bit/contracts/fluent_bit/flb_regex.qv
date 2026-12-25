@@ -85,3 +85,21 @@ contract {
     ensures normal resource_borrowed(result);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AE3):
+// - `flb_regex_init` (`src/flb_regex.c:155-158`,
+//   `include/fluent-bit/flb_regex.h:46`): delegates to `onig_init()` and
+//   returns its scalar status.
+// - `flb_regex_exit` (`src/flb_regex.c:324-327`,
+//   `include/fluent-bit/flb_regex.h:64`): delegates to `onig_end()`.
+extern fn flb_regex_init() -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+extern fn flb_regex_exit() -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};

@@ -36,3 +36,23 @@ contract {
     ensures normal resource_borrowed(count);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `produce_message` (`plugins/out_kafka/kafka.c:152-550`): formats and
+//   enqueues a record via `rd_kafka_produce` (`RD_KAFKA_MSG_F_COPY`),
+//   destroying temporary `mp_sbuf`, `s`, `raw_key`, and Avro/Protobuf buffers
+//   on every path; borrows all arguments and returns `FLB_OK`/`FLB_RETRY`/
+//   `FLB_ERROR`.
+
+extern fn produce_message(tm: ptr<mut, u8>,
+                          map: ptr<mut, u8>,
+                          ctx: ptr<mut, u8>,
+                          config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tm);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

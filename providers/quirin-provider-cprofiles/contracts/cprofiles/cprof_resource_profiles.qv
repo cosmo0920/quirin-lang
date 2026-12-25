@@ -26,3 +26,32 @@ contract {
     ensures normal resource_released(instance, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cprofiles/src/cprof_scope_profiles.c`):
+// - `cprof_scope_profiles_create` (`:24-47`): allocates
+//   `struct cprof_scope_profiles` via `calloc`, duplicates `schema_url` via
+//   `cfl_sds_create` when non-NULL (freeing `instance` and returning `NULL`
+//   otherwise), initializes `profiles`, links `&instance->_head` into
+//   `&resource_profiles->scope_profiles` (released by
+//   `cprof_resource_profiles_destroy` at `cprof_resource_profiles.c:63-72`),
+//   and returns the child pointer or `NULL`. Borrows `resource_profiles` and
+//   `schema_url`.
+// - `cprof_scope_profiles_destroy` (`:50-81`): leading `if (instance != NULL)`,
+//   unlinks `_head` if not orphan, destroys `schema_url`, `scope`, and
+//   `profiles`, and frees `instance`; releases `instance` (`nullable`).
+extern fn cprof_scope_profiles_create(resource_profiles: ptr<mut, u8>,
+                                      schema_url: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(resource_profiles);
+    ensures normal resource_borrowed(schema_url);
+    ensures normal resource_return_borrowed_from(resource_profiles, nullable);
+};
+
+extern fn cprof_scope_profiles_destroy(instance: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(instance, nullable);
+    ensures normal resource_return_none();
+};

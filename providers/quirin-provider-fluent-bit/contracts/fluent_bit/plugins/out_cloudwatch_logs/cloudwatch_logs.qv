@@ -48,3 +48,15 @@ contract {
     ensures normal resource_released(entity, nonnull);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `new_buffer` (`plugins/out_cloudwatch_logs/cloudwatch_logs.c:418-453`):
+//   allocates `struct cw_flush` and its interior `out_buf`, `tmp_buf`, and
+//   `events` buffers, calling `cw_flush_destroy(buf)` on any allocation
+//   failure; returns owned `buf` or `NULL`.
+
+extern fn new_buffer() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_owned(nullable);
+};

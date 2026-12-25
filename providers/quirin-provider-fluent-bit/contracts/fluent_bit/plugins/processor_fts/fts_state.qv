@@ -69,3 +69,65 @@ contract {
     ensures normal resource_borrowed(state);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `fts_state_savepoint` (`plugins/processor_fts/fts_state.c:204-214`):
+//   snapshots item rollback counters on `state` (no-op on `NULL`); borrows
+//   `state`.
+// - `fts_state_rollback_item` (`plugins/processor_fts/fts_state.c:216-243`):
+//   rolls back the current item's provisional overlay entry or value on
+//   `state` (no-op on `NULL`); borrows `state`.
+// - `fts_state_decide` (`plugins/processor_fts/fts_state.c:268-361`):
+//   evaluates dedupe/rate-limit state for `key` against `state`, updating
+//   `*work` and storing any newly allocated overlay entry in `state->overlay`;
+//   borrows all arguments and returns a status code.
+// - `fts_state_register` (`plugins/processor_fts/fts_state.c:401-412`):
+//   registers state configure/decide Lua closures with `ctx` as lightuserdata
+//   upvalue on `ctx->vm->state` and returns `0`; borrows `ctx`.
+// - `fts_state_metrics_initialize` (`plugins/processor_fts/fts_state.c:431-464`):
+//   attaches cmetrics gauge/counters to `data` (`struct cmt *`), caches
+//   non-owning pointers on `ctx`, and returns `0` or `-1`; borrows `ctx` and
+//   `data`.
+
+extern fn fts_state_savepoint(state: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(state);
+    ensures normal resource_return_none();
+};
+
+extern fn fts_state_rollback_item(state: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(state);
+    ensures normal resource_return_none();
+};
+
+extern fn fts_state_decide(state: ptr<mut, u8>,
+                           key: ptr<const, u8>,
+                           length: usize,
+                           work: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(state);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_borrowed(work);
+    ensures normal resource_return_none();
+};
+
+extern fn fts_state_register(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn fts_state_metrics_initialize(ctx: ptr<mut, u8>,
+                                       data: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_return_none();
+};

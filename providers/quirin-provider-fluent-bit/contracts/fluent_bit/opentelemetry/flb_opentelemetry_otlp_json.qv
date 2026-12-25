@@ -248,3 +248,69 @@ contract {
     ensures normal resource_written(result);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AE1,
+// `src/opentelemetry/flb_opentelemetry_otlp_json.c`,
+// `include/fluent-bit/flb_opentelemetry.h`):
+// - `flb_opentelemetry_metrics_msgpack_to_otlp_json` (`:3344-3412`, header
+//   `:312`) and `flb_opentelemetry_metrics_msgpack_to_otlp_json_pretty`
+//   (`:3414-3484`, header `:316`): decode msgpack `data[0..size]` into
+//   temporary `struct cmt *` contexts (each destroyed via `cmt_destroy`),
+//   render each into OTLP JSON, accumulate into a fresh caller-owned
+//   `flb_sds_t` (destroying temporaries on every error path), write `*result`
+//   on all paths, and return the owned `flb_sds_t` or `NULL`.
+// - `flb_opentelemetry_traces_msgpack_to_otlp_json` (`:3966-4034`, header
+//   `:301`) and `flb_opentelemetry_traces_msgpack_to_otlp_json_pretty`
+//   (`:4036-4104`, header `:305`): decode msgpack `data[0..size]` into
+//   temporary `struct ctrace *` contexts (each destroyed via `ctr_destroy`),
+//   render each into OTLP JSON, accumulate into a fresh caller-owned
+//   `flb_sds_t` (destroying temporaries on every error path), write `*result`
+//   on all paths, and return the owned `flb_sds_t` or `NULL`.
+
+extern fn flb_opentelemetry_metrics_msgpack_to_otlp_json(data: ptr<const, u8>,
+                                                         size: usize,
+                                                         result: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_borrowed(result);
+    ensures normal resource_written(result);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_opentelemetry_metrics_msgpack_to_otlp_json_pretty(data: ptr<const, u8>,
+                                                                size: usize,
+                                                                result: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_borrowed(result);
+    ensures normal resource_written(result);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_opentelemetry_traces_msgpack_to_otlp_json(data: ptr<const, u8>,
+                                                        size: usize,
+                                                        result: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_borrowed(result);
+    ensures normal resource_written(result);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_opentelemetry_traces_msgpack_to_otlp_json_pretty(data: ptr<const, u8>,
+                                                               size: usize,
+                                                               result: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_borrowed(result);
+    ensures normal resource_written(result);
+    ensures normal resource_return_owned(nullable);
+};

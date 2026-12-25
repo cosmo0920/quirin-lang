@@ -92,3 +92,21 @@ contract {
     ensures normal resource_borrowed(L);
     ensures normal resource_return_none();
 };
+
+// `lj_api.c:136-141` (`[-0, +0, -]`): returns pointer to static `LUA_VERSION_NUM`.
+extern fn lua_version(L: ptr<mut, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_return_none();
+};
+
+// `lj_err.c:1121-1126` (`[-0, +0, -]`): sets `G(L)->panic` and returns previous
+// panic function pointer.
+extern fn lua_atpanic(L: ptr<mut, u8>, panicf: fnptr) -> fnptr
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(panicf);
+    ensures normal resource_return_none();
+};

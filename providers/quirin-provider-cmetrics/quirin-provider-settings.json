@@ -62,6 +62,7 @@
     },
     {
       "functions": [
+        "cmt_decode_prometheus_remote_write_create",
         "cmt_decode_prometheus_remote_write_create_with_budget",
         "cmt_decode_prometheus_remote_write_destroy",
         "create_map_label",
@@ -84,6 +85,7 @@
     },
     {
       "functions": [
+        "cmt_encode_cloudwatch_emf_create",
         "cmt_encode_cloudwatch_emf_destroy",
         "pack_metrics"
       ],
@@ -159,6 +161,8 @@
     },
     {
       "functions": [
+        "cmt_encode_influx_create",
+        "cmt_encode_influx_destroy",
         "cmt_encode_text_create",
         "cmt_encode_text_destroy"
       ],
@@ -174,6 +178,7 @@
     },
     {
       "functions": [
+        "cmt_exp_histogram_create",
         "cmt_exp_histogram_destroy",
         "cmt_exp_histogram_set_default",
         "exp_histogram_get_metric"
@@ -291,6 +296,7 @@
     },
     {
       "functions": [
+        "cmt_untyped_create",
         "cmt_untyped_get_val",
         "cmt_untyped_set"
       ],
@@ -958,6 +964,18 @@
       "variadic": false
     },
     {
+      "arity": 3,
+      "function": "cmt_decode_prometheus_remote_write_create",
+      "module": "cmetrics/cmt_decode_prometheus_remote_write.qv",
+      "parameters": [
+        "ptr<mut, ptr<mut, u8>>",
+        "ptr<mut, u8>",
+        "usize"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
       "arity": 4,
       "function": "cmt_decode_prometheus_remote_write_create_with_budget",
       "module": "cmetrics/cmt_decode_prometheus_remote_write.qv",
@@ -1050,9 +1068,42 @@
       "variadic": false
     },
     {
+      "arity": 4,
+      "function": "cmt_encode_cloudwatch_emf_create",
+      "module": "cmetrics/cmt_encode_cloudwatch_emf.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, ptr<mut, u8>>",
+        "ptr<mut, u8>",
+        "i32"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
       "arity": 1,
       "function": "cmt_encode_cloudwatch_emf_destroy",
       "module": "cmetrics/cmt_encode_cloudwatch_emf.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "cmt_encode_influx_create",
+      "module": "cmetrics/cmt_encode_text.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "cmt_encode_influx_destroy",
+      "module": "cmetrics/cmt_encode_text.qv",
       "parameters": [
         "ptr<mut, u8>"
       ],
@@ -1194,6 +1245,22 @@
         "ptr<mut, u8>"
       ],
       "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 7,
+      "function": "cmt_exp_histogram_create",
+      "module": "cmetrics/cmt_exp_histogram.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "i32",
+        "ptr<mut, ptr<mut, u8>>"
+      ],
+      "result": "ptr<mut, u8>",
       "variadic": false
     },
     {
@@ -2371,6 +2438,22 @@
         "u64"
       ],
       "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 7,
+      "function": "cmt_untyped_create",
+      "module": "cmetrics/cmt_untyped.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "i32",
+        "ptr<mut, ptr<mut, u8>>"
+      ],
+      "result": "ptr<mut, u8>",
       "variadic": false
     },
     {

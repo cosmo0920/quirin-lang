@@ -177,3 +177,85 @@ contract {
     ensures normal resource_borrowed(an_item);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `process_and_send`
+//   (`plugins/out_cloudwatch_logs/cloudwatch_api.c:1645-1679`): dispatches log
+//   or metric event processing, flushes remaining events, and resets `buf`;
+//   borrows all arguments and returns event count or `-1`.
+// - `get_or_create_log_stream`
+//   (`plugins/out_cloudwatch_logs/cloudwatch_api.c:1681-1747`): looks up or
+//   creates a `struct log_stream` owned by `ctx->streams` /
+//   `ctx->worker_streams`, freeing partial allocations on error, and returns a
+//   nullable pointer borrowed from `ctx`.
+// - `create_log_group`
+//   (`plugins/out_cloudwatch_logs/cloudwatch_api.c:1888-1995`),
+//   `create_log_stream` (`:2069-2166`), and `put_log_events` (`:2171-2256`):
+//   perform AWS CloudWatch Logs HTTP requests, destroying temporary SDS bodies,
+//   error strings, and HTTP clients on all paths; borrow all arguments and
+//   return `0` or `-1`.
+
+extern fn process_and_send(ctx: ptr<mut, u8>,
+                           input_plugin: ptr<const, u8>,
+                           buf: ptr<mut, u8>,
+                           tag: ptr<mut, u8>,
+                           data: ptr<const, u8>,
+                           bytes: usize,
+                           event_type: i32,
+                           config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(input_plugin);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_borrowed(event_type);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};
+
+extern fn get_or_create_log_stream(ctx: ptr<mut, u8>,
+                                   stream_name: ptr<mut, u8>,
+                                   group_name: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(stream_name);
+    ensures normal resource_borrowed(group_name);
+    ensures normal resource_return_borrowed_from(ctx, nullable);
+};
+
+extern fn create_log_group(ctx: ptr<mut, u8>,
+                           stream: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_return_none();
+};
+
+extern fn create_log_stream(ctx: ptr<mut, u8>,
+                            stream: ptr<mut, u8>,
+                            can_retry: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_borrowed(can_retry);
+    ensures normal resource_return_none();
+};
+
+extern fn put_log_events(ctx: ptr<mut, u8>,
+                         buf: ptr<mut, u8>,
+                         stream: ptr<mut, u8>,
+                         payload_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_borrowed(payload_size);
+    ensures normal resource_return_none();
+};

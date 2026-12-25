@@ -358,8 +358,8 @@
       "sha256": "bf6fccdddc86944e6c7ced34db3c20b1522e828194a0920d344b80be72599032"
     },
     "msgpack/unpack.qv": {
-      "clause_count": 13,
-      "declaration_count": 3,
+      "clause_count": 25,
+      "declaration_count": 7,
       "declarations": [
         {
           "clauses": 3,
@@ -399,13 +399,65 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "msgpack_unpacker_new",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "msgpack_unpacker_free",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": false
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "msgpack_unpacker_destroy",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "msgpack_unpacker_reset",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "3f4fad0f7edb44ff2fa5b72f18458f1164f80f1868d24568ad47966b5484fca5"
+      "sha256": "dbeb151ebcb6bae1fa20b278dc54f5fc2296417ddb99532d86250227777c87b2"
     }
   },
   "outer_view": [],

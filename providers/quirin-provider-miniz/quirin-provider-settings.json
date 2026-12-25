@@ -23,7 +23,11 @@
         "mz_uncompress",
         "mz_uncompress2",
         "mz_version",
-        "tdefl_create_comp_flags_from_zip_params"
+        "tdefl_compress_mem_to_mem",
+        "tdefl_compressor_alloc",
+        "tdefl_compressor_free",
+        "tdefl_create_comp_flags_from_zip_params",
+        "tdefl_get_adler32"
       ],
       "module": "miniz/miniz.qv",
       "package": "checkers/miniz-check"
@@ -38,7 +42,7 @@
     "name": "quirin-provider-miniz",
     "namespace": "miniz",
     "published": {
-      "miniz/miniz.qv": "2a4cc41c0013c3f1417625c0858b4fc092e8ca14fd5d3c6153d085947b26d8bd"
+      "miniz/miniz.qv": "6d6ef186ea7cff7dc0fb4f217a829678ae4d30eb17b9536d0798372d7d51f04d"
     },
     "resource_view": [
       "miniz/miniz.qv"
@@ -282,6 +286,38 @@
       "variadic": false
     },
     {
+      "arity": 5,
+      "function": "tdefl_compress_mem_to_mem",
+      "module": "miniz/miniz.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "usize",
+        "ptr<const, u8>",
+        "usize",
+        "i32"
+      ],
+      "result": "usize",
+      "variadic": false
+    },
+    {
+      "arity": 0,
+      "function": "tdefl_compressor_alloc",
+      "module": "miniz/miniz.qv",
+      "parameters": [],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "tdefl_compressor_free",
+      "module": "miniz/miniz.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
       "arity": 3,
       "function": "tdefl_create_comp_flags_from_zip_params",
       "module": "miniz/miniz.qv",
@@ -289,6 +325,16 @@
         "i32",
         "i32",
         "i32"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "tdefl_get_adler32",
+      "module": "miniz/miniz.qv",
+      "parameters": [
+        "ptr<mut, u8>"
       ],
       "result": "u32",
       "variadic": false

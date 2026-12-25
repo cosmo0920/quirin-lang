@@ -145,3 +145,63 @@ contract {
     ensures normal resource_borrowed(obj);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AE1,
+// `src/multiline/flb_ml.c`, `include/fluent-bit/multiline/flb_ml.h`):
+// - `flb_ml_create` (`:914-966`, header `:300`): allocates a heap-owned
+//   `struct flb_ml` via `flb_calloc`, copies `name` via `flb_sds_create`,
+//   stores non-owning `ml->config = ctx`, initializes embedded log event
+//   decoder/encoder (destroying `ml` via `flb_ml_destroy` and returning `NULL`
+//   on failure), and returns the caller-owned `ml` (freed by `flb_ml_destroy`).
+//   Borrows `ctx` and `name`; returns a nullable owned pointer.
+// - `flb_ml_parsers_init` (`:975-995`, header `:329`): walks
+//   `ctx->multiline_parsers`, resolves `ml_parser->parser_name` via
+//   `flb_parser_get(ml_parser->parser_name, ctx)` and stores the non-owning
+//   parser pointer in `ml_parser->parser`. Borrows `ctx`; returns `0` or `-1`.
+// - `flb_deduplication_list_purge` (`:1228-1243`): walks `deduplication_list`,
+//   unlinks and `free`s every `struct flb_deduplication_list_entry` without
+//   freeing the caller-owned list head itself. Borrows `deduplication_list`;
+//   returns `unit`.
+// - `flb_ml_init` (`:1843-1853`, header `:368`): calls
+//   `flb_ml_parser_builtin_create(config)` and returns `0` or `-1`. Borrows
+//   `config`.
+// - `flb_ml_exit` (`:1855-1859`, header `:369`): calls
+//   `flb_ml_parser_destroy_all(&config->multiline_parsers)` and returns `0`.
+//   Borrows `config`.
+
+extern fn flb_ml_create(ctx: ptr<mut, u8>,
+                        name: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_ml_parsers_init(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_deduplication_list_purge(deduplication_list: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(deduplication_list);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_ml_init(config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_ml_exit(config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

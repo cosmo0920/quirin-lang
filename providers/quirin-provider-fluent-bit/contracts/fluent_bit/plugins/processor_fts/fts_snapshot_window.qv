@@ -83,3 +83,33 @@ contract {
     ensures normal resource_borrowed(window);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `fts_snapshot_window_get` (`plugins/processor_fts/fts_snapshot_window.c:246-268`):
+//   looks up `key` in `window`, optionally writes `*samples` and decrements
+//   `*work`, and returns a borrowed `const struct cfl_variant *` owned by
+//   `window` or `NULL`; borrows all arguments.
+// - `fts_snapshot_window_bytes` (`plugins/processor_fts/fts_snapshot_window.c:502-505`):
+//   read-only accessor returning `window ? window->bytes : 0`; borrows `window`.
+
+extern fn fts_snapshot_window_get(window: ptr<mut, u8>,
+                                  key: ptr<const, u8>,
+                                  length: usize,
+                                  samples: ptr<mut, u8>,
+                                  work: ptr<mut, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(window);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_borrowed(samples);
+    ensures normal resource_borrowed(work);
+    ensures normal resource_return_borrowed_from(window, nullable);
+};
+
+extern fn fts_snapshot_window_bytes(window: ptr<mut, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(window);
+    ensures normal resource_return_none();
+};

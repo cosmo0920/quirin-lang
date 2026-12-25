@@ -382,3 +382,68 @@ contract {
     ensures normal resource_borrowed(url);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/ctraces/src/ctr_attributes.c`, `ctr_link.c`, `ctr_version.c`, and
+// `ctraces.c`):
+// - `ctr_attributes_count` (`ctr_attributes.c:53-56`): returns
+//   `cfl_kvlist_count(attr->kv)` as `i32`. Borrows `attr`.
+// - `ctr_link_set_attributes` (`ctr_link.c:104-117`): returns `-1` if `attr`
+//   is NULL without taking ownership; otherwise destroys any distinct prior
+//   `link->attr`, stores `link->attr = attr` (released by `ctr_link_destroy`),
+//   and returns `0`. Borrows `link`; consumes `attr` on `0` and leaves it
+//   owned by caller on nonzero.
+// - `ctr_version` (`ctr_version.c:23-26`): returns static string literal
+//   `CTR_VERSION_STR` (`resource_return_none()`).
+// - `ctr_opts_init` (`ctraces.c:22-25`): zeroes `*opts` via `memset`. Borrows
+//   `opts`.
+// - `ctr_opts_set` (`ctraces.c:27-33`): no-op ignoring `opts`, `value`, and
+//   `val`. Borrows all three arguments.
+// - `ctr_opts_exit` (`ctraces.c:35-40`): NULL-guarded no-op. Borrows `opts`.
+extern fn ctr_attributes_count(attr: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(attr);
+    ensures normal resource_return_none();
+};
+
+extern fn ctr_link_set_attributes(link: ptr<mut, u8>,
+                                  attr: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(link);
+    ensures normal resource_on_return(eq, 0, resource_consumed(attr, nullable));
+    ensures normal resource_on_return(ne, 0, resource_owned(attr, nullable));
+    ensures normal resource_return_none();
+};
+
+extern fn ctr_version() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+extern fn ctr_opts_init(opts: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(opts);
+    ensures normal resource_return_none();
+};
+
+extern fn ctr_opts_set(opts: ptr<mut, u8>,
+                       value: i32,
+                       val: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(opts);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
+
+extern fn ctr_opts_exit(opts: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(opts);
+    ensures normal resource_return_none();
+};

@@ -65,3 +65,35 @@ contract {
     ensures normal resource_borrowed(throttle);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AE3):
+// - `flb_output_throttle_init` (`src/flb_output_throttle.c:68-90`): validates
+//   arguments, zeroes `throttle`, sets scalar fields, and initializes
+//   `throttle->lock` via `pthread_mutex_init`; returns `0` or `-1`. Borrows
+//   all arguments.
+// - `flb_output_throttle_success` (`src/flb_output_throttle.c:197-212`): locks
+//   `throttle->lock`, resets `throttle->consecutive_rounds` when ready and
+//   generation matches, and unlocks. Borrows all arguments.
+extern fn flb_output_throttle_init(throttle: ptr<mut, u8>,
+                                   enabled: i32,
+                                   base_ms: u64,
+                                   cap_ms: u64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(throttle);
+    ensures normal resource_borrowed(enabled);
+    ensures normal resource_borrowed(base_ms);
+    ensures normal resource_borrowed(cap_ms);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_output_throttle_success(throttle: ptr<mut, u8>,
+                                      now_ms: u64,
+                                      generation: u64) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(throttle);
+    ensures normal resource_borrowed(now_ms);
+    ensures normal resource_borrowed(generation);
+    ensures normal resource_return_none();
+};

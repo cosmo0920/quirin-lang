@@ -49,3 +49,36 @@ contract {
     ensures normal resource_released(mst, nonnull);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AE1,
+// `src/multiline/flb_ml_stream.c`, `include/fluent-bit/multiline/flb_ml.h`):
+// - `flb_ml_stream_group_get` (`:91-135`, header `:364`): returns the default
+//   or matching `struct flb_ml_stream_group` in `&mst->groups`, or allocates
+//   and links a new one via `stream_group_create(mst, name, len)` (freed by
+//   `flb_ml_stream_destroy`), returning `NULL` if `FLB_ML_MAX_GROUPS` is
+//   reached or allocation fails. Borrows `parser_i`, `mst`, and `group_name`;
+//   returns a nullable pointer borrowed from `mst`.
+// - `flb_ml_stream_get` (`:279-293`, header `:361`): walks `&parser->streams`
+//   and returns the `struct flb_ml_stream` matching `stream_id` or `NULL`.
+//   Borrows `parser` and `stream_id`; returns a nullable pointer borrowed from
+//   `parser`.
+
+extern fn flb_ml_stream_group_get(parser_i: ptr<mut, u8>,
+                                  mst: ptr<mut, u8>,
+                                  group_name: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(parser_i);
+    ensures normal resource_borrowed(mst);
+    ensures normal resource_borrowed(group_name);
+    ensures normal resource_return_borrowed_from(mst, nullable);
+};
+
+extern fn flb_ml_stream_get(parser: ptr<mut, u8>,
+                            stream_id: u64) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(parser);
+    ensures normal resource_borrowed(stream_id);
+    ensures normal resource_return_borrowed_from(parser, nullable);
+};

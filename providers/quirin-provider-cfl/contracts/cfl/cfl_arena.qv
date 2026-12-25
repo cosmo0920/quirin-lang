@@ -214,3 +214,60 @@ contract {
     ensures normal resource_borrowed(payload_capacity);
     ensures normal resource_return_borrowed_from(arena, nullable);
 };
+
+// Card AE7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cfl/src/cfl_arena.c`, prototypes in `lib/cfl/src/cfl_arena_internal.h`):
+// - `cfl_arena_free_external` (`cfl_arena.c:681-728`, `cfl_arena_internal.h:24-25`):
+//   no-op if `arena == NULL || pointer == NULL`; otherwise unlinks the
+//   arena-owned external slab from `arena->external` and either caches it on
+//   `arena` or frees the slab via `arena->free_fn`, without freeing `arena`.
+//   Borrows `arena` and `pointer` (which is arena-borrowed from
+//   `cfl_arena_alloc_external`).
+// - `cfl_arena_free_variant` (`cfl_arena.c:775-779`, `cfl_arena_internal.h:28-29`):
+//   delegates to `arena_reusable_free(arena, &arena->free_variants, pointer,
+//   size)`, recycling the arena-borrowed variant slab onto `arena->free_variants`.
+// - `cfl_arena_free_kvpair` (`cfl_arena.c:787-791`, `cfl_arena_internal.h:32-33`):
+//   delegates to `arena_reusable_free(arena, &arena->free_kvpairs, pointer,
+//   size)`, recycling the arena-borrowed kvpair slab onto `arena->free_kvpairs`.
+// - `cfl_arena_free_sds` (`cfl_arena.c:869-882`, `cfl_arena_internal.h:38-40`):
+//   validates `allocation_class` in `1..=CFL_ARENA_SDS_CLASS_COUNT` and
+//   delegates to `arena_reusable_free(arena, &arena->free_sds[index], pointer,
+//   allocation_size)`.
+extern fn cfl_arena_free_external(arena: ptr<mut, u8>, pointer: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(arena);
+    ensures normal resource_borrowed(pointer);
+    ensures normal resource_return_none();
+};
+
+extern fn cfl_arena_free_variant(arena: ptr<mut, u8>, pointer: ptr<mut, u8>, size: usize) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(arena);
+    ensures normal resource_borrowed(pointer);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_none();
+};
+
+extern fn cfl_arena_free_kvpair(arena: ptr<mut, u8>, pointer: ptr<mut, u8>, size: usize) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(arena);
+    ensures normal resource_borrowed(pointer);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_none();
+};
+
+extern fn cfl_arena_free_sds(arena: ptr<mut, u8>,
+                             pointer: ptr<mut, u8>,
+                             allocation_class: u8,
+                             allocation_size: usize) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(arena);
+    ensures normal resource_borrowed(pointer);
+    ensures normal resource_borrowed(allocation_class);
+    ensures normal resource_borrowed(allocation_size);
+    ensures normal resource_return_none();
+};

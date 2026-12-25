@@ -130,3 +130,17 @@ contract {
     ensures normal resource_borrowed(db);
     ensures normal resource_return_none();
 };
+
+// `main.c:98`: returns static `sqlite3_version[]` string constant.
+extern fn sqlite3_libversion() -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+// `main.c:111`: returns `SQLITE_VERSION_NUMBER` integer constant.
+extern fn sqlite3_libversion_number() -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};

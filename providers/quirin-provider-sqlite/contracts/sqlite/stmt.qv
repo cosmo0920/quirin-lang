@@ -201,3 +201,21 @@ contract {
     ensures normal resource_borrowed(pStmt);
     ensures normal resource_return_none();
 };
+
+// `vdbeapi.c:2040-2043`: returns number of bindable host parameters (`p->nVar`,
+// or 0 if `pStmt` is NULL).
+extern fn sqlite3_bind_parameter_count(pStmt: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pStmt);
+    ensures normal resource_return_none();
+};
+
+// `vdbeapi.c:2132-2134`: returns `p->readOnly` (1 if `pStmt` is NULL or
+// read-only, 0 otherwise).
+extern fn sqlite3_stmt_readonly(pStmt: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pStmt);
+    ensures normal resource_return_none();
+};

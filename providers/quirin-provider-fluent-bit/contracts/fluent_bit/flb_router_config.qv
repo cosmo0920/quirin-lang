@@ -75,3 +75,40 @@ contract {
     ensures normal resource_borrowed(signals);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AE3):
+// - `flb_router_routes_destroy` (`src/flb_router_config.c:403-418`): returns
+//   early if `!input_routes`; unlinks and destroys every `struct flb_input_routes`
+//   entry in `input_routes` without freeing the list head itself. Borrows
+//   `input_routes`.
+// - `flb_router_condition_create` (`src/flb_router_config.c:827-840`):
+//   delegates to `parse_condition`, optionally writing a static error literal
+//   or `NULL` to `*error` when `error != NULL`, and returns the caller-owned
+//   nullable `struct flb_route_condition *` (released by
+//   `flb_router_condition_destroy`). Borrows all arguments.
+// - `flb_router_condition_destroy` (`src/flb_router_config.c:842-845`):
+//   delegates directly to `route_condition_destroy(condition)` (nullable).
+extern fn flb_router_routes_destroy(input_routes: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(input_routes);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_router_condition_create(variant: ptr<mut, u8>,
+                                      signals: u32,
+                                      error: ptr<mut, ptr<const, u8>>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(variant);
+    ensures normal resource_borrowed(signals);
+    ensures normal resource_borrowed(error);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_router_condition_destroy(condition: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(condition, nullable);
+    ensures normal resource_return_none();
+};

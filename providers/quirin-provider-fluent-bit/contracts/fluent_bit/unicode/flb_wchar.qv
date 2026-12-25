@@ -142,3 +142,56 @@ contract {
     ensures normal resource_borrowed(len);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AE2,
+// `src/unicode/flb_wchar.c`, unique `static` definitions across the tree):
+// - `flb_single_byte_verifystr` (`:199-209`): scans `s[0..len)` with `memchr`
+//   for NUL and returns the valid byte count; borrows `s` and `len`.
+// - `flb_sjis_dsplen` (`:281-291`): inspects `*s` (delegating ASCII to
+//   `flb_ascii_dsplen`) and returns display width; borrows `s`.
+// - `flb_sjis_verifystr` (`:329-332`): delegates to `flb_legacy_verifystr`
+//   with `flb_sjis_verifychar`; borrows `s` and `len`.
+// - `flb_gb18030_mblen` (`:436-447`): inspects `s[0]` (and `s[1]` when high
+//   bit set) to return character length `1`, `2`, or `4`; borrows `s`.
+// - `flb_gb18030_verifychar` (`:467-505`): validates 1-, 2-, or 4-byte GB18030
+//   sequence in `s[0..len)`; borrows `s` and `len`.
+extern fn flb_single_byte_verifystr(s: ptr<const, u8>,
+                                    len: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_sjis_dsplen(s: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(s);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_sjis_verifystr(s: ptr<const, u8>,
+                             len: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_gb18030_mblen(s: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(s);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_gb18030_verifychar(s: ptr<const, u8>,
+                                 len: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};

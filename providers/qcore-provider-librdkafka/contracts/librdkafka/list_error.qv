@@ -88,3 +88,43 @@ contract {
     ensures normal resource_borrowed(hdr);
     ensures normal resource_return_none();
 };
+
+// Card AE7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/librdkafka-2.15.0/src/rdkafka_error.c`):
+// - `rd_kafka_error_copy` (`rdkafka_error.c:77-97`): allocates a fresh
+//   `rd_kafka_error_t` (plus inline `errstr` copy) via `rd_malloc`, copies
+//   fields from `src`, and returns the owned error handle (released by
+//   `rd_kafka_error_destroy`). Borrows `src`.
+// - `rd_kafka_error_is_fatal` (`rdkafka_error.c:185-187`): returns
+//   `error && error->fatal ? 1 : 0`. Borrows `error`.
+// - `rd_kafka_error_is_retriable` (`rdkafka_error.c:189-191`): returns
+//   `error && error->retriable ? 1 : 0`. Borrows `error`.
+// - `rd_kafka_error_txn_requires_abort` (`rdkafka_error.c:193-195`): returns
+//   `error && error->txn_requires_abort ? 1 : 0`. Borrows `error`.
+extern fn rd_kafka_error_copy(src: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(src);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn rd_kafka_error_is_fatal(error: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(error);
+    ensures normal resource_return_none();
+};
+
+extern fn rd_kafka_error_is_retriable(error: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(error);
+    ensures normal resource_return_none();
+};
+
+extern fn rd_kafka_error_txn_requires_abort(error: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(error);
+    ensures normal resource_return_none();
+};

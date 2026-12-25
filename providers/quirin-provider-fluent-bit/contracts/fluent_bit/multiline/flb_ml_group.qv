@@ -28,3 +28,18 @@ contract {
     ensures normal resource_borrowed(ml);
     ensures normal resource_return_borrowed_from(ml, nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AE1,
+// `src/multiline/flb_ml_group.c:73-87`,
+// `include/fluent-bit/multiline/flb_ml_group.h:28`):
+// - `flb_ml_group_destroy`: dereferences `group` unconditionally
+//   (`&group->parsers` `:80`), destroys every linked parser instance via
+//   `flb_ml_parser_instance_destroy`, unlinks `&group->_head`, and calls
+//   `flb_free(group)`. Releases non-null `group`; returns `unit`.
+
+extern fn flb_ml_group_destroy(group: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(group, nonnull);
+    ensures normal resource_return_none();
+};

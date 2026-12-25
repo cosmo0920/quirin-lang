@@ -35,3 +35,21 @@ contract {
     ensures normal resource_borrowed(context);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cprofiles/src/cprof_decode_msgpack.c:254-284`):
+// - `unpack_profile_profile_id` (static, unique definition across the tree):
+//   NULL-guards `reader` and `user_data`, consumes a binary tag into a local
+//   `cfl_sds_t value`, copies `sizeof(profile->profile_id)` bytes into
+//   `profile->profile_id`, and always frees `value` via `cfl_sds_destroy`
+//   before returning status `i32`. Borrows `reader`, `index`, and `user_data`.
+extern fn unpack_profile_profile_id(reader: ptr<mut, u8>,
+                                    index: usize,
+                                    user_data: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(index);
+    ensures normal resource_borrowed(user_data);
+    ensures normal resource_return_none();
+};

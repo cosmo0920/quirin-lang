@@ -233,3 +233,35 @@ contract {
     ensures normal resource_borrowed(val);
     ensures normal resource_return_none();
 };
+
+// `yyjson.h:5399-5401`: returns true if `val` is non-NULL and a JSON boolean value.
+extern fn yyjson_is_bool(val: ptr<const, u8>) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
+
+// `yyjson.h:5423-5425`: returns true if `val` is non-NULL and a JSON string value.
+extern fn yyjson_is_str(val: ptr<const, u8>) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
+
+// `yyjson.h:5427-5429`: returns true if `val` is non-NULL and a JSON array value.
+extern fn yyjson_is_arr(val: ptr<const, u8>) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
+
+// `yyjson.h:5431-5433`: returns true if `val` is non-NULL and a JSON object value.
+extern fn yyjson_is_obj(val: ptr<const, u8>) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};

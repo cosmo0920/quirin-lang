@@ -550,6 +550,122 @@
       ]
     },
     {
+      "function": "cfl_arena_free_external",
+      "module": "cfl/cfl_arena.qv",
+      "contract_sha256": "971653ad557f9803e7ff07ad00da4bf0eecd4c9f99f92536e3993b94076160ae",
+      "pinned_at": "2026-12-25T17:42:45Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cfl/src/cfl_arena.c",
+              "kind": "definition",
+              "declaration_sha256": "9bf82889187e28d746db2876f4531fb1a7bbaff2c50054c25192de2f0dac75de",
+              "body_sha256": "1a7f2d94d70062030a51a7dfc4fb1700b299c9adeb1344de33e1ef5a7d459781"
+            },
+            {
+              "path": "lib/cfl/src/cfl_arena_internal.h",
+              "kind": "declaration",
+              "declaration_sha256": "9bf82889187e28d746db2876f4531fb1a7bbaff2c50054c25192de2f0dac75de"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "cfl_arena_free_kvpair",
+      "module": "cfl/cfl_arena.qv",
+      "contract_sha256": "c320ab4cfa6a93b6894dc040bd9df323dec486e931c1e5b82741c6d3034c9c9f",
+      "pinned_at": "2026-12-25T17:42:45Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cfl/src/cfl_arena.c",
+              "kind": "definition",
+              "declaration_sha256": "acec55f6c72fb3ad3a2f229277df087bb34acc8c1ff0e201dfe39b8ee69c6f48",
+              "body_sha256": "e4f424ecc7b3d7eb8963466640073fd1800b11977f12a9d7b704a3dc16c93f3f"
+            },
+            {
+              "path": "lib/cfl/src/cfl_arena_internal.h",
+              "kind": "declaration",
+              "declaration_sha256": "acec55f6c72fb3ad3a2f229277df087bb34acc8c1ff0e201dfe39b8ee69c6f48"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "cfl_arena_free_sds",
+      "module": "cfl/cfl_arena.qv",
+      "contract_sha256": "8c14b880d5fa2c8866817f8358abec27bea6215aa4635d698bfc8a4f8d94b84a",
+      "pinned_at": "2026-12-25T17:42:45Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cfl/src/cfl_arena.c",
+              "kind": "definition",
+              "declaration_sha256": "c18dfb76971352c909eccc3c020268f0f80a159954ec0b1d3cd781ba566b8760",
+              "body_sha256": "6070892160bf4fd4c0a14c093fcaa1710682d87350ee14f4213ed90f831391bf"
+            },
+            {
+              "path": "lib/cfl/src/cfl_arena_internal.h",
+              "kind": "declaration",
+              "declaration_sha256": "c18dfb76971352c909eccc3c020268f0f80a159954ec0b1d3cd781ba566b8760"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "cfl_arena_free_variant",
+      "module": "cfl/cfl_arena.qv",
+      "contract_sha256": "f1a7b477391cffaca013c8f71195cf832410d944f993b68f18748fdda58e7a4e",
+      "pinned_at": "2026-12-25T17:42:45Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cfl/src/cfl_arena.c",
+              "kind": "definition",
+              "declaration_sha256": "3ffa444fe4d1a3b6cc1559b4c74d7002aa47858e6414c174af01360927454f9f",
+              "body_sha256": "2e37a13635ed99d9310ebe8c1527a66a26490c13adc7181328973f8e1d0fcd31"
+            },
+            {
+              "path": "lib/cfl/src/cfl_arena_internal.h",
+              "kind": "declaration",
+              "declaration_sha256": "3ffa444fe4d1a3b6cc1559b4c74d7002aa47858e6414c174af01360927454f9f"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "cfl_arena_large_object_threshold",
       "module": "cfl/cfl_arena.qv",
       "contract_sha256": "d00f1aa9190f5d73eff886cdb1a23c458e246a7bae97ce965b360643b5576366",

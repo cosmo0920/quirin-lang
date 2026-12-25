@@ -91,6 +91,10 @@
    "declaration": "int BIO_free(BIO *a)",
    "header": "/usr/include/openssl/bio.h"
   },
+  "BIO_get_new_index": {
+   "declaration": "int BIO_get_new_index(void)",
+   "header": "/usr/include/openssl/bio.h"
+  },
   "BIO_meth_set_callback_ctrl": {
    "declaration": "int BIO_meth_set_callback_ctrl(BIO_METHOD *biom, long (*callback_ctrl)(BIO *, int, BIO_info_cb *))",
    "header": "/usr/include/openssl/bio.h"
@@ -479,8 +483,24 @@
    "declaration": "int EVP_MD_is_a(const EVP_MD *md, const char *name)",
    "header": "/usr/include/openssl/evp.h"
   },
+  "EVP_MD_meth_get_app_datasize": {
+   "declaration": "int EVP_MD_meth_get_app_datasize(const EVP_MD *md)",
+   "header": "/usr/include/openssl/evp.h"
+  },
+  "EVP_MD_meth_get_input_blocksize": {
+   "declaration": "int EVP_MD_meth_get_input_blocksize(const EVP_MD *md)",
+   "header": "/usr/include/openssl/evp.h"
+  },
+  "EVP_MD_meth_set_app_datasize": {
+   "declaration": "int EVP_MD_meth_set_app_datasize(EVP_MD *md, int datasize)",
+   "header": "/usr/include/openssl/evp.h"
+  },
   "EVP_MD_meth_set_cleanup": {
    "declaration": "int EVP_MD_meth_set_cleanup(EVP_MD *md, int (*cleanup)(EVP_MD_CTX *ctx))",
+   "header": "/usr/include/openssl/evp.h"
+  },
+  "EVP_MD_meth_set_input_blocksize": {
+   "declaration": "int EVP_MD_meth_set_input_blocksize(EVP_MD *md, int blocksize)",
    "header": "/usr/include/openssl/evp.h"
   },
   "EVP_MD_xof": {
@@ -645,6 +665,10 @@
   },
   "SSL_CTX_get_cert_store": {
    "declaration": "X509_STORE *SSL_CTX_get_cert_store(const SSL_CTX *)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
+  "SSL_CTX_get_default_passwd_cb_userdata": {
+   "declaration": "void *SSL_CTX_get_default_passwd_cb_userdata(SSL_CTX *ctx)",
    "header": "/usr/include/openssl/ssl.h"
   },
   "SSL_CTX_get_options": {
@@ -895,8 +919,16 @@
    "declaration": "X509 *SSL_get0_peer_certificate(const SSL *s)",
    "header": "/usr/include/openssl/ssl.h"
   },
+  "SSL_get0_security_ex_data": {
+   "declaration": "void *SSL_get0_security_ex_data(const SSL *s)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
   "SSL_get1_peer_certificate": {
    "declaration": "X509 *SSL_get1_peer_certificate(const SSL *s)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
+  "SSL_get_async_status": {
+   "declaration": "int SSL_get_async_status(SSL *s, int *status)",
    "header": "/usr/include/openssl/ssl.h"
   },
   "SSL_get_certificate": {
@@ -905,6 +937,10 @@
   },
   "SSL_get_client_CA_list": {
    "declaration": "struct stack_st_X509_NAME *SSL_get_client_CA_list(const SSL *s)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
+  "SSL_get_early_data_status": {
+   "declaration": "int SSL_get_early_data_status(const SSL *s)",
    "header": "/usr/include/openssl/ssl.h"
   },
   "SSL_get_error": {
@@ -919,8 +955,20 @@
    "declaration": "struct evp_pkey_st *SSL_get_privatekey(const SSL *ssl)",
    "header": "/usr/include/openssl/ssl.h"
   },
+  "SSL_get_record_padding_callback_arg": {
+   "declaration": "void *SSL_get_record_padding_callback_arg(const SSL *ssl)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
   "SSL_get_security_level": {
    "declaration": "int SSL_get_security_level(const SSL *s)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
+  "SSL_get_srp_g": {
+   "declaration": "BIGNUM *SSL_get_srp_g(SSL *s)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
+  "SSL_get_srp_username": {
+   "declaration": "char *SSL_get_srp_username(SSL *s)",
    "header": "/usr/include/openssl/ssl.h"
   },
   "SSL_is_server": {

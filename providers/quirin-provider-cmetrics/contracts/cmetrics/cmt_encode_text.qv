@@ -110,3 +110,25 @@ contract {
     ensures normal resource_released(text, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_encode_influx.c:420-479`):
+// - `cmt_encode_influx_create` (`:420-474`): allocates a `cfl_sds_t` via
+//   `cfl_sds_create_size(1024)` (returning `NULL` on allocation failure),
+//   formats all six metric lists of `cmt` into `buf`, and returns the owned
+//   SDS buffer (released by `cmt_encode_influx_destroy`). Borrows `cmt`.
+// - `cmt_encode_influx_destroy` (`:476-479`): delegates to NULL-guarded
+//   `cfl_sds_destroy(text)`; releases `text` (`nullable`).
+extern fn cmt_encode_influx_create(cmt: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmt);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn cmt_encode_influx_destroy(text: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(text, nullable);
+    ensures normal resource_return_none();
+};

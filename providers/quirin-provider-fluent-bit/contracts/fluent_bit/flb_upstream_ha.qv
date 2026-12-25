@@ -43,3 +43,20 @@ contract {
     ensures normal resource_consumed(node, nonnull);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AE4):
+// - `flb_upstream_ha_from_file` (`src/flb_upstream_ha.c:322-481`,
+//   `include/fluent-bit/flb_upstream_ha.h:39-40`): resolves `file` against
+//   `config->conf_path`, parses the config file into a temporary `flb_cf`,
+//   builds `struct flb_upstream_ha *` and its nodes, destroys `cf` on every
+//   path and destroys partial `ups` on every failure path, returning the
+//   caller-owned `struct flb_upstream_ha *` (released by
+//   `flb_upstream_ha_destroy`) or `NULL`. Borrows `file` and `config`.
+extern fn flb_upstream_ha_from_file(file: ptr<const, u8>,
+                                    config: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(file);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_owned(nullable);
+};

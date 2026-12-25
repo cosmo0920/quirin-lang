@@ -102,3 +102,25 @@ contract {
     ensures normal resource_borrowed(window);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `fts_window_poll_visits` (`plugins/processor_fts/fts_window.c:636-639`):
+//   read-only accessor returning `window != NULL ? window->poll_visits : 0`;
+//   borrows `window`.
+// - `fts_window_bytes` (`plugins/processor_fts/fts_window.c:649-652`):
+//   read-only accessor returning `window != NULL ? window->bytes : 0`;
+//   borrows `window`.
+
+extern fn fts_window_poll_visits(window: ptr<mut, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(window);
+    ensures normal resource_return_none();
+};
+
+extern fn fts_window_bytes(window: ptr<mut, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(window);
+    ensures normal resource_return_none();
+};

@@ -30,3 +30,29 @@ contract {
     ensures normal resource_borrowed(out_val);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_untyped.c:26-85`):
+// - `cmt_untyped_create`: validates `ns`, `subsystem`, `name`, `help`, allocates
+//   `struct cmt_untyped` via `calloc`, links `&untyped->_head` into
+//   `&cmt->untypeds`, initializes `opts` and `map` (destroying `untyped` on
+//   failure), and returns the `cmt`-owned pointer or `NULL`. Borrows all
+//   parameters.
+extern fn cmt_untyped_create(cmt: ptr<mut, u8>,
+                             ns: ptr<mut, u8>,
+                             subsystem: ptr<mut, u8>,
+                             name: ptr<mut, u8>,
+                             help: ptr<mut, u8>,
+                             label_count: i32,
+                             label_keys: ptr<mut, ptr<mut, u8>>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmt);
+    ensures normal resource_borrowed(ns);
+    ensures normal resource_borrowed(subsystem);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(help);
+    ensures normal resource_borrowed(label_count);
+    ensures normal resource_borrowed(label_keys);
+    ensures normal resource_return_borrowed_from(cmt, nullable);
+};

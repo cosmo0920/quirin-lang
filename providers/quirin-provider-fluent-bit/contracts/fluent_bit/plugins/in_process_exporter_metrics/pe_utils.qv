@@ -29,3 +29,58 @@ contract {
     ensures normal resource_borrowed(out_val);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `pe_utils_file_read_uint64` (`plugins/in_process_exporter_metrics/pe_utils.c:68-130`):
+//   composes the path in a temporary `flb_sds_t` (destroyed on every path),
+//   opens/reads/closes the file, parses into `*out_val`, and returns `0` or
+//   `-1`; borrows all arguments.
+// - `pe_utils_file_read_lines` (`plugins/in_process_exporter_metrics/pe_utils.c:136-184`):
+//   initializes `list`, opens/reads/closes the file, appends lines via
+//   `flb_slist_add` (destroying `list` on error), and returns `0` or `-1`;
+//   borrows all arguments.
+// - `pe_utils_path_scan` (`plugins/in_process_exporter_metrics/pe_utils.c:186-260`):
+//   runs `glob`, frees `globbuf` on every post-glob path, populates `list` via
+//   `flb_slist_create`/`flb_slist_add` (destroying `list` on error), and
+//   returns `0` or `-1`; borrows all arguments.
+
+extern fn pe_utils_file_read_uint64(mount: ptr<const, u8>,
+                                    path: ptr<const, u8>,
+                                    join_a: ptr<const, u8>,
+                                    join_b: ptr<const, u8>,
+                                    out_val: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mount);
+    ensures normal resource_borrowed(path);
+    ensures normal resource_borrowed(join_a);
+    ensures normal resource_borrowed(join_b);
+    ensures normal resource_borrowed(out_val);
+    ensures normal resource_return_none();
+};
+
+extern fn pe_utils_file_read_lines(mount: ptr<const, u8>,
+                                   path: ptr<const, u8>,
+                                   list: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mount);
+    ensures normal resource_borrowed(path);
+    ensures normal resource_borrowed(list);
+    ensures normal resource_return_none();
+};
+
+extern fn pe_utils_path_scan(ctx: ptr<mut, u8>,
+                             mount: ptr<const, u8>,
+                             path: ptr<const, u8>,
+                             expected: i32,
+                             list: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(mount);
+    ensures normal resource_borrowed(path);
+    ensures normal resource_borrowed(expected);
+    ensures normal resource_borrowed(list);
+    ensures normal resource_return_none();
+};

@@ -18,7 +18,8 @@
       "functions": [
         "cprof_decode_msgpack_create",
         "cprof_decode_msgpack_destroy",
-        "unpack_context"
+        "unpack_context",
+        "unpack_profile_profile_id"
       ],
       "module": "cprofiles/cprof_decode_msgpack.qv",
       "package": "checkers/cprofiles-check"
@@ -27,7 +28,8 @@
       "functions": [
         "cprof_decode_msgpack_create",
         "cprof_decode_msgpack_destroy",
-        "unpack_context"
+        "unpack_context",
+        "unpack_profile_profile_id"
       ],
       "module": "cprofiles/cprof_decode_msgpack.qv",
       "package": "checkers/cprofiles-check"
@@ -594,6 +596,9 @@
         "cprof_function_destroy",
         "cprof_link_create",
         "cprof_link_destroy",
+        "cprof_location_add_attribute",
+        "cprof_location_create",
+        "cprof_location_destroy",
         "cprof_profile_add_comment",
         "cprof_profile_add_location_index",
         "cprof_profile_create",
@@ -611,6 +616,9 @@
         "cprof_function_destroy",
         "cprof_link_create",
         "cprof_link_destroy",
+        "cprof_location_add_attribute",
+        "cprof_location_create",
+        "cprof_location_destroy",
         "cprof_profile_add_comment",
         "cprof_profile_add_location_index",
         "cprof_profile_create",
@@ -628,6 +636,9 @@
         "cprof_function_destroy",
         "cprof_link_create",
         "cprof_link_destroy",
+        "cprof_location_add_attribute",
+        "cprof_location_create",
+        "cprof_location_destroy",
         "cprof_profile_add_comment",
         "cprof_profile_add_location_index",
         "cprof_profile_create",
@@ -645,6 +656,9 @@
         "cprof_function_destroy",
         "cprof_link_create",
         "cprof_link_destroy",
+        "cprof_location_add_attribute",
+        "cprof_location_create",
+        "cprof_location_destroy",
         "cprof_profile_add_comment",
         "cprof_profile_add_location_index",
         "cprof_profile_create",
@@ -662,6 +676,9 @@
         "cprof_function_destroy",
         "cprof_link_create",
         "cprof_link_destroy",
+        "cprof_location_add_attribute",
+        "cprof_location_create",
+        "cprof_location_destroy",
         "cprof_profile_add_comment",
         "cprof_profile_add_location_index",
         "cprof_profile_create",
@@ -692,7 +709,9 @@
     {
       "functions": [
         "cprof_resource_profiles_create",
-        "cprof_resource_profiles_destroy"
+        "cprof_resource_profiles_destroy",
+        "cprof_scope_profiles_create",
+        "cprof_scope_profiles_destroy"
       ],
       "module": "cprofiles/cprof_resource_profiles.qv",
       "package": "checkers/cprofiles-check"
@@ -700,7 +719,9 @@
     {
       "functions": [
         "cprof_resource_profiles_create",
-        "cprof_resource_profiles_destroy"
+        "cprof_resource_profiles_destroy",
+        "cprof_scope_profiles_create",
+        "cprof_scope_profiles_destroy"
       ],
       "module": "cprofiles/cprof_resource_profiles.qv",
       "package": "checkers/cprofiles-check"
@@ -1157,6 +1178,37 @@
     },
     {
       "arity": 2,
+      "function": "cprof_location_add_attribute",
+      "module": "cprofiles/cprof_profile.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u64"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "cprof_location_create",
+      "module": "cprofiles/cprof_profile.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "cprof_location_destroy",
+      "module": "cprofiles/cprof_profile.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
       "function": "cprof_mapping_add_attribute",
       "module": "cprofiles/cprof_mapping.qv",
       "parameters": [
@@ -1585,6 +1637,27 @@
       "variadic": false
     },
     {
+      "arity": 2,
+      "function": "cprof_scope_profiles_create",
+      "module": "cprofiles/cprof_resource_profiles.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "cprof_scope_profiles_destroy",
+      "module": "cprofiles/cprof_resource_profiles.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
       "arity": 0,
       "function": "cprof_version",
       "module": "cprofiles/cprofiles.qv",
@@ -1919,6 +1992,18 @@
       "function": "unpack_context",
       "module": "cprofiles/cprof_decode_msgpack.qv",
       "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "unpack_profile_profile_id",
+      "module": "cprofiles/cprof_decode_msgpack.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "usize",
         "ptr<mut, u8>"
       ],
       "result": "i32",

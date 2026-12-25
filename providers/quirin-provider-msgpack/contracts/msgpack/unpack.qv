@@ -54,3 +54,45 @@ contract {
     ensures normal resource_borrowed(off);
     ensures normal resource_return_none();
 };
+
+// Card AE7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/msgpack-c/src/unpack.c`):
+// - `msgpack_unpacker_new` (`unpack.c:408-421`): `malloc`s a
+//   `msgpack_unpacker` and initializes it via `msgpack_unpacker_init` (freeing
+//   `mpac` on failure); returns owned nullable handle (released by
+//   `msgpack_unpacker_free`). Borrows `initial_buffer_size`.
+// - `msgpack_unpacker_free` (`unpack.c:423-427`): calls
+//   `msgpack_unpacker_destroy(mpac)` without a leading NULL guard (`nonnull`)
+//   and `free(mpac)`.
+// - `msgpack_unpacker_destroy` (`unpack.c:401-406`): frees `mpac->z`,
+//   `mpac->ctx`, and decrements `mpac->buffer` refcount without freeing `mpac`
+//   itself. Borrows `mpac`.
+// - `msgpack_unpacker_reset` (`unpack.c:554-559`): resets `mpac->ctx` and
+//   `mpac->parsed = 0` without allocating or freeing. Borrows `mpac`.
+extern fn msgpack_unpacker_new(initial_buffer_size: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(initial_buffer_size);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn msgpack_unpacker_free(mpac: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(mpac, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn msgpack_unpacker_destroy(mpac: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mpac);
+    ensures normal resource_return_none();
+};
+
+extern fn msgpack_unpacker_reset(mpac: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mpac);
+    ensures normal resource_return_none();
+};

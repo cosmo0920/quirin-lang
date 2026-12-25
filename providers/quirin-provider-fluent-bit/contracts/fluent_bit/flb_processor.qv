@@ -161,3 +161,82 @@ contract {
     ensures normal resource_borrowed(val);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AE3):
+// - `flb_processor_log_hold` (`src/flb_processor.c:339-362`): validates hold
+//   state on `ins`, increments `log_held_delta`/`log_held_current`, optionally
+//   updates interior cmetrics counters/gauges, and returns `0` or `-1` via
+//   `processor_hold_error`. Borrows `ins` and `records`.
+// - `flb_processor_log_release` (`src/flb_processor.c:386-389`): delegates to
+//   `processor_log_settle(ins, records, FLB_FALSE)`. Borrows `ins` and `records`.
+// - `flb_processor_log_discard` (`src/flb_processor.c:391-394`): delegates to
+//   `processor_log_settle(ins, records, FLB_TRUE)`. Borrows `ins` and `records`.
+// - `flb_processor_get_global_config_map` (`src/flb_processor.c:691-694`):
+//   allocates a config map list via `flb_config_map_create(config,
+//   processor_global_properties)`. Borrows `config` and returns a caller-owned
+//   nullable `struct mk_list *`.
+// - `flb_processor_create` (`src/flb_processor.c:772-798`): allocates
+//   `struct flb_processor` via `flb_calloc`, stores non-owning `config` and
+//   `source_plugin_instance` pointers (ignoring `name`), initializes list
+//   heads, and returns the caller-owned nullable processor. Borrows all args.
+// - `flb_processor_unit_set_property_str` (`src/flb_processor.c:1330-1348`):
+//   creates a temporary `cfl_variant` from `v`, passes it to
+//   `flb_processor_unit_set_property(pu, k, val)`, destroys the temporary
+//   variant, and returns status `i32`. Borrows all arguments.
+extern fn flb_processor_log_hold(ins: ptr<mut, u8>,
+                                 records: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(records);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_processor_log_release(ins: ptr<mut, u8>,
+                                    records: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(records);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_processor_log_discard(ins: ptr<mut, u8>,
+                                    records: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(records);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_processor_get_global_config_map(config: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_processor_create(config: ptr<mut, u8>,
+                               name: ptr<mut, u8>,
+                               source_plugin_instance: ptr<mut, u8>,
+                               source_plugin_type: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(source_plugin_instance);
+    ensures normal resource_borrowed(source_plugin_type);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_processor_unit_set_property_str(pu: ptr<mut, u8>,
+                                              k: ptr<const, u8>,
+                                              v: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pu);
+    ensures normal resource_borrowed(k);
+    ensures normal resource_borrowed(v);
+    ensures normal resource_return_none();
+};

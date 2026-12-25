@@ -52,3 +52,15 @@ contract {
     ensures normal resource_borrowed(channel);
     ensures normal resource_return_none();
 };
+
+// Card AE7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/monkey/mk_server/mk_stream.c:322-340`):
+// - `mk_channel_clean`: iterates `&channel->streams`, releases each owned
+//   stream and its inputs without freeing `channel` itself, and returns `0`.
+//   Borrows `channel`.
+extern fn mk_channel_clean(channel: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(channel);
+    ensures normal resource_return_none();
+};

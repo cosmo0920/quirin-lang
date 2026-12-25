@@ -75,3 +75,26 @@ contract {
     ensures normal resource_on_return(eq, 0, resource_written(out_len));
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AE4):
+// - `flb_snappy_uncompress_framed_data` (`src/flb_snappy.c:233-237`,
+//   `include/fluent-bit/flb_snappy.h:54-55`): delegates directly to
+//   `flb_snappy_uncompress_bounded(out_data, out_len, in_data, in_len, SIZE_MAX)`.
+//   On `0`, writes a fresh non-NULL `flb_malloc` buffer to `*out_data` and its
+//   length to `*out_len`; on non-zero error, frees any internal buffer and
+//   transfers no custody through `out_data`. Borrows `in_data`, `in_len`, and
+//   `out_len`.
+extern fn flb_snappy_uncompress_framed_data(in_data: ptr<mut, u8>,
+                                            in_len: usize,
+                                            out_data: ptr<mut, ptr<mut, u8>>,
+                                            out_len: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(in_data);
+    ensures normal resource_borrowed(in_len);
+    ensures normal resource_on_return(eq, 0, resource_out(out_data, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_data));
+    ensures normal resource_borrowed(out_len);
+    ensures normal resource_on_return(eq, 0, resource_written(out_len));
+    ensures normal resource_return_none();
+};

@@ -886,3 +886,45 @@ contract {
     ensures normal resource_borrowed(writer);
     ensures normal resource_return_none();
 };
+
+// Card AE7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/mpack-amalgamation-1.1.1/src/mpack/mpack.c:2765-2779`, prototypes in
+// `lib/mpack-amalgamation-1.1.1/src/mpack/mpack.h:3798-3852`):
+// - `mpack_build_array` (`mpack.c:2769-2771`, `mpack.h:3798`): delegates to
+//   `mpack_builder_build(writer, mpack_type_array)`, pushing an open array
+//   build onto `writer->builder` (internal builder pages owned by `writer`).
+//   Borrows `writer`.
+// - `mpack_build_map` (`mpack.c:2765-2767`, `mpack.h:3838`): delegates to
+//   `mpack_builder_build(writer, mpack_type_map)`. Borrows `writer`.
+// - `mpack_complete_array` (`mpack.c:2777-2779`, `mpack.h:3845`): delegates to
+//   `mpack_builder_complete(writer, mpack_type_array)`, resolving and freeing
+//   internal builder pages when completing the outermost build. Borrows `writer`.
+// - `mpack_complete_map` (`mpack.c:2773-2775`, `mpack.h:3852`): delegates to
+//   `mpack_builder_complete(writer, mpack_type_map)`. Borrows `writer`.
+extern fn mpack_build_array(writer: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(writer);
+    ensures normal resource_return_none();
+};
+
+extern fn mpack_build_map(writer: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(writer);
+    ensures normal resource_return_none();
+};
+
+extern fn mpack_complete_array(writer: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(writer);
+    ensures normal resource_return_none();
+};
+
+extern fn mpack_complete_map(writer: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(writer);
+    ensures normal resource_return_none();
+};

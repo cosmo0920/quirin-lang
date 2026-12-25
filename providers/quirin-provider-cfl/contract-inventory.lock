@@ -70,8 +70,8 @@
       "sha256": "6b55faa8ebff9ff4b25611ca52f52ad07a530976c6063854c6f3c98c5d192bf3"
     },
     "cfl/cfl_arena.qv": {
-      "clause_count": 71,
-      "declaration_count": 18,
+      "clause_count": 91,
+      "declaration_count": 22,
       "declarations": [
         {
           "clauses": 3,
@@ -358,13 +358,65 @@
             }
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "cfl_arena_free_external",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "cfl_arena_free_variant",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "cfl_arena_free_kvpair",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "cfl_arena_free_sds",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "da2bbe3a745654240d2dd4ab325a03e79d689cbdb9ce000481e3f7e52d413202"
+      "sha256": "17abcca303ec66b8fbe267ac05a4409e6ce7fbdad620109c3b10506d4611fd3f"
     },
     "cfl/cfl_array.qv": {
       "clause_count": 50,

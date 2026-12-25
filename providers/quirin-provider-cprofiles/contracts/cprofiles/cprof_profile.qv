@@ -127,3 +127,38 @@ contract {
     ensures normal resource_released(instance, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cprofiles/src/cprof_location.c`):
+// - `cprof_location_create` (`:23-38`): allocates `struct cprof_location` via
+//   `calloc`, initializes `lines`, links `&instance->_head` into
+//   `&profile->locations` (released by `cprof_profile_destroy` at
+//   `cprof_profile.c:165-175`), and returns the child pointer or `NULL`.
+// - `cprof_location_add_attribute` (`:40-73`): allocates or grows
+//   `location->attributes` via `calloc`/`realloc`, appends `attribute`, and
+//   returns `0` or `-1`. Borrows `location` and `attribute`.
+// - `cprof_location_destroy` (`:75-105`): leading `if (instance != NULL)`,
+//   unlinks `_head` if not orphan, frees `attributes` and `lines`, and frees
+//   `instance`; releases `instance` (`nullable`).
+extern fn cprof_location_create(profile: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(profile);
+    ensures normal resource_return_borrowed_from(profile, nullable);
+};
+
+extern fn cprof_location_add_attribute(location: ptr<mut, u8>,
+                                       attribute: u64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(location);
+    ensures normal resource_borrowed(attribute);
+    ensures normal resource_return_none();
+};
+
+extern fn cprof_location_destroy(instance: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(instance, nullable);
+    ensures normal resource_return_none();
+};

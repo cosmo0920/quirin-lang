@@ -26,3 +26,54 @@ contract {
     ensures normal resource_borrowed(outcome);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `fts_recipe_register` (`plugins/processor_fts/fts_recipe.c:126-130`):
+//   loads embedded Lua recipe helpers into `l` via `fts_load_helpers`; borrows
+//   `l`.
+// - `fts_recipe_metric_names` (`plugins/processor_fts/fts_recipe.c:217-252`):
+//   refreshes Lua registry metric-name lookup tables on `ctx->vm->state` from
+//   `items[0..count]` and returns `0` or `-1`; borrows all arguments.
+// - `fts_recipe_initialize` (`plugins/processor_fts/fts_recipe.c:442-476`):
+//   registers recipe/state/window helpers on `l` and compiles the recipe
+//   policy into `ctx->policy_ref`; borrows `l` and `ctx`.
+// - `fts_recipe_metrics_initialize` (`plugins/processor_fts/fts_recipe.c:496-533`):
+//   attaches the recipe outcomes cmetrics counter to the parent processor's
+//   `cmt` context and delegates to `fts_state_metrics_initialize`; borrows
+//   `ins` and `ctx`.
+
+extern fn fts_recipe_register(l: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(l);
+    ensures normal resource_return_none();
+};
+
+extern fn fts_recipe_metric_names(ctx: ptr<mut, u8>,
+                                  items: ptr<mut, u8>,
+                                  count: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(items);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_return_none();
+};
+
+extern fn fts_recipe_initialize(l: ptr<mut, u8>,
+                                ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(l);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn fts_recipe_metrics_initialize(ins: ptr<mut, u8>,
+                                        ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};

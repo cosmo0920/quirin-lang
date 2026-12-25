@@ -47,3 +47,14 @@ contract {
     ensures normal resource_borrowed(config);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AE4):
+// - `flb_worker_log_level` (`src/flb_worker.c:171-175`,
+//   `include/fluent-bit/flb_worker.h:61`): reads `worker->log_ctx->level` and
+//   returns it. No allocations, frees, or pointer retention; borrows `worker`.
+extern fn flb_worker_log_level(worker: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(worker);
+    ensures normal resource_return_none();
+};

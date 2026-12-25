@@ -30,3 +30,49 @@ contract {
     ensures normal resource_return_none();
     quant live #ctx: blob_ctx.db |-> #released;
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `blob_db_file_exists` (`plugins/in_blob/blob_db.c:137-162`): binds `path`
+//   to `ctx->stmt_get_file`, writes `*id` on `SQLITE_ROW`, clears/resets the
+//   prepared statement, and returns `FLB_TRUE`, `FLB_FALSE`, or `-1`; borrows
+//   all arguments.
+// - `blob_db_file_insert` (`plugins/in_blob/blob_db.c:164-196`): binds `path`,
+//   `size`, and current timestamp to `ctx->stmt_insert_file`, steps/clears/
+//   resets the statement on every path, and returns the inserted row ID or
+//   `-1`; borrows all arguments.
+// - `blob_db_file_delete` (`plugins/in_blob/blob_db.c:198-221`): binds `id`
+//   to `ctx->stmt_delete_file`, steps/clears/resets the statement, and
+//   returns `0` or `-1`; borrows all arguments.
+
+extern fn blob_db_file_exists(ctx: ptr<mut, u8>,
+                              path: ptr<mut, u8>,
+                              id: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(path);
+    ensures normal resource_borrowed(id);
+    ensures normal resource_return_none();
+};
+
+extern fn blob_db_file_insert(ctx: ptr<mut, u8>,
+                              path: ptr<mut, u8>,
+                              size: usize) -> i64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(path);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_none();
+};
+
+extern fn blob_db_file_delete(ctx: ptr<mut, u8>,
+                              id: u64,
+                              path: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(id);
+    ensures normal resource_borrowed(path);
+    ensures normal resource_return_none();
+};

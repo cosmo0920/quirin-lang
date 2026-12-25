@@ -4164,6 +4164,8 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         },
         BIO_FREED,
     ),
+    // Card AE10-OpenSSL-Wave-12.
+    entry("BIO_get_new_index", "BIO_meth_new", "3.5", SINCE_1_1_0, Plain),
     meth(
         "BIO_meth_set_callback_ctrl",
         "bio_method_st.meth_callback_ctrl",
@@ -4688,6 +4690,38 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
     ),
     // Card AD10-OpenSSL-Wave-11.
     entry("EVP_MD_is_a", "EVP_DigestInit", "3.5", DOC_3_5, Plain),
+    // Card AE10-OpenSSL-Wave-12.
+    entry(
+        "EVP_MD_meth_get_app_datasize",
+        "EVP_MD_meth_new",
+        "3.5",
+        SINCE_1_1_0,
+        Plain,
+    ),
+    // Card AE10-OpenSSL-Wave-12.
+    entry(
+        "EVP_MD_meth_get_input_blocksize",
+        "EVP_MD_meth_new",
+        "3.5",
+        SINCE_1_1_0,
+        Plain,
+    ),
+    // Card AE10-OpenSSL-Wave-12.
+    entry(
+        "EVP_MD_meth_set_app_datasize",
+        "EVP_MD_meth_new",
+        "3.5",
+        SINCE_1_1_0,
+        Plain,
+    ),
+    // Card AE10-OpenSSL-Wave-12.
+    entry(
+        "EVP_MD_meth_set_input_blocksize",
+        "EVP_MD_meth_new",
+        "3.5",
+        SINCE_1_1_0,
+        Plain,
+    ),
     // Card AD10-OpenSSL-Wave-11.
     entry("EVP_MD_xof", "EVP_DigestInit", "3.5", DOC_3_5, Plain),
     with(
@@ -4923,6 +4957,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         "SSL_CTX_set_cert_store",
         "1.0.2",
         DOC_1_0_2,
+        BorrowedResult(0, Nullable),
+    ),
+    // Card AE10-OpenSSL-Wave-12.
+    entry(
+        "SSL_CTX_get_default_passwd_cb_userdata",
+        "SSL_CTX_set_default_passwd_cb",
+        "3.5",
+        SINCE_1_1_0,
         BorrowedResult(0, Nullable),
     ),
     // Card S6-OpenSSL-Batch.
@@ -5444,12 +5486,28 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         SINCE_3_0_0,
         BorrowedResult(0, Nullable),
     ),
+    // Card AE10-OpenSSL-Wave-12.
+    entry(
+        "SSL_get0_security_ex_data",
+        "SSL_CTX_set_security_level",
+        "3.5",
+        SINCE_1_1_0,
+        BorrowedResult(0, Nullable),
+    ),
     entry(
         "SSL_get1_peer_certificate",
         "SSL_get_peer_certificate",
         "3.5",
         SINCE_3_0_0,
         CountedConstructor,
+    ),
+    // Card AE10-OpenSSL-Wave-12.
+    entry(
+        "SSL_get_async_status",
+        "SSL_set_async_callback",
+        "3.5",
+        SINCE_3_0_0,
+        Plain,
     ),
     entry(
         "SSL_get_certificate",
@@ -5464,6 +5522,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         "1.0.2",
         DOC_1_0_2,
         BorrowedResult(0, Nullable),
+    ),
+    // Card AE10-OpenSSL-Wave-12.
+    entry(
+        "SSL_get_early_data_status",
+        "SSL_read_early_data",
+        "3.5",
+        SINCE_1_1_1,
+        Plain,
     ),
     entry("SSL_get_error", "SSL_get_error", "1.0.2", DOC_1_0_2, Plain),
     // Card T6-OpenSSL-Batch.
@@ -5482,6 +5548,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         DOC_3_0,
         BorrowedResult(0, Nullable),
     ),
+    // Card AE10-OpenSSL-Wave-12.
+    entry(
+        "SSL_get_record_padding_callback_arg",
+        "SSL_CTX_set_record_padding_callback",
+        "3.5",
+        SINCE_1_1_1,
+        BorrowedResult(0, Nullable),
+    ),
     // Card T6-OpenSSL-Batch.
     entry(
         "SSL_get_security_level",
@@ -5489,6 +5563,22 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         "3.5",
         SINCE_1_1_0,
         Plain,
+    ),
+    // Card AE10-OpenSSL-Wave-12.
+    entry(
+        "SSL_get_srp_g",
+        "SSL_CTX_set_srp_password",
+        "3.5",
+        SINCE_1_0_1,
+        BorrowedResult(0, Nullable),
+    ),
+    // Card AE10-OpenSSL-Wave-12.
+    entry(
+        "SSL_get_srp_username",
+        "SSL_CTX_set_srp_password",
+        "3.5",
+        SINCE_1_0_1,
+        BorrowedResult(0, Nullable),
     ),
     // Card W4-OpenSSL-Batch.
     entry(

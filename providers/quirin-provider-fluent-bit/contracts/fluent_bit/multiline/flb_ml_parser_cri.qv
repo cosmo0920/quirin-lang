@@ -18,3 +18,20 @@ contract {
     ensures normal resource_borrowed(config);
     ensures normal resource_return_borrowed_from(config, nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AE1,
+// `src/multiline/flb_ml_parser_cri.c:50-79`,
+// `include/fluent-bit/multiline/flb_ml_parser.h:87`):
+// - `flb_ml_parser_cri`: creates the underlying CRI `flb_parser` via
+//   `cri_parser_create(config)` (owned by `config->parsers`) and registers the
+//   `"cri"` `flb_ml_parser` via `flb_ml_parser_create(config, ..., parser,
+//   NULL)` (linked into `config->multiline_parsers`). Returns `NULL` on
+//   failure while any registered parser remains owned by `config`. Borrows
+//   `config` and returns a nullable pointer borrowed from `config`.
+
+extern fn flb_ml_parser_cri(config: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_borrowed_from(config, nullable);
+};

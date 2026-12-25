@@ -777,3 +777,110 @@ contract {
     ensures normal resource_borrowed(s);
     ensures normal resource_return_none();
 };
+
+// Card AE10-OpenSSL-Wave-12. SSL_get0_security_ex_data:
+// https://docs.openssl.org/3.5/man3/SSL_CTX_set_security_level/ (also 1.1.1;
+// in `doc-snapshots.json`). HISTORY (3.5, 1.1.1): "These functions were added
+// in OpenSSL 1.1.0." DESCRIPTION (3.5): returns the extra data pointer set on
+// `s` for the security callback, or NULL if none is set. Borrowed internal
+// pointer owned by `s`; caller owes nothing and must not free it. Invokes no
+// callbacks.
+// Pinned prototype: `void *SSL_get0_security_ex_data(const SSL *s)`
+// (openssl/ssl.h).
+extern fn SSL_get0_security_ex_data(s: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_borrowed(s);
+    ensures normal resource_return_borrowed_from(s, nullable);
+};
+
+// Card AE10-OpenSSL-Wave-12. SSL_get_async_status:
+// https://docs.openssl.org/3.5/man3/SSL_set_async_callback/ (also 3.0; in
+// `doc-snapshots.json`). HISTORY (3.5, 3.0): "SSL_get_async_status() were
+// first added to OpenSSL 3.0." DESCRIPTION (3.5): writes the current async
+// status for `s` into `*status` and returns 1 on success or 0 on failure.
+// Borrows `s` and `status`; transfers or returns no custody, invokes no
+// callbacks.
+// Pinned prototype: `int SSL_get_async_status(SSL *s, int *status)`
+// (openssl/ssl.h).
+extern fn SSL_get_async_status(s: ptr<mut, u8>, status: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "3.0.0");
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(status);
+    ensures normal resource_return_none();
+};
+
+// Card AE10-OpenSSL-Wave-12. SSL_get_early_data_status:
+// https://docs.openssl.org/3.5/man3/SSL_read_early_data/ (also 1.1.1; in
+// `doc-snapshots.json`). HISTORY (3.5, 1.1.1): "All of the functions described
+// above were added in OpenSSL 1.1.1." DESCRIPTION (3.5): returns the early
+// data status code (`SSL_EARLY_DATA_NOT_SENT`, `SSL_EARLY_DATA_REJECTED`, or
+// `SSL_EARLY_DATA_ACCEPTED`) for `s`. Pure scalar getter; borrows `s`,
+// transfers or returns no custody, invokes no callbacks.
+// Pinned prototype: `int SSL_get_early_data_status(const SSL *s)`
+// (openssl/ssl.h).
+extern fn SSL_get_early_data_status(s: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.1");
+    ensures normal resource_borrowed(s);
+    ensures normal resource_return_none();
+};
+
+// Card AE10-OpenSSL-Wave-12. SSL_get_record_padding_callback_arg:
+// https://docs.openssl.org/3.5/man3/SSL_CTX_set_record_padding_callback/ (also
+// 1.1.1; in `doc-snapshots.json`). HISTORY (3.5, 1.1.1): "The record padding
+// API was added for TLS 1.3 support in OpenSSL 1.1.1." DESCRIPTION (3.5):
+// returns the record padding callback argument stored on `ssl`, or NULL if
+// none is set. Borrowed internal pointer owned by `ssl`; caller owes nothing
+// and must not free it. Invokes no callbacks.
+// Pinned prototype: `void *SSL_get_record_padding_callback_arg(const SSL *ssl)`
+// (openssl/ssl.h).
+extern fn SSL_get_record_padding_callback_arg(ssl: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.1");
+    ensures normal resource_borrowed(ssl);
+    ensures normal resource_return_borrowed_from(ssl, nullable);
+};
+
+// Card AE10-OpenSSL-Wave-12. SSL_get_srp_g:
+// https://docs.openssl.org/3.5/man3/SSL_CTX_set_srp_password/ (also 3.0; in
+// `doc-snapshots.json`). HISTORY (3.5, 3.0): "These functions were added in
+// OpenSSL 1.0.1 and deprecated in OpenSSL 3.0." DESCRIPTION (3.5): returns the
+// SRP generator `BIGNUM *` stored on `s`, or NULL if unset. Borrowed internal
+// pointer owned by `s`; caller owes nothing and must not free it. Invokes no
+// callbacks.
+// Pinned prototype: `BIGNUM *SSL_get_srp_g(SSL *s)` (openssl/ssl.h).
+extern fn SSL_get_srp_g(s: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.0.1");
+    ensures normal resource_borrowed(s);
+    ensures normal resource_return_borrowed_from(s, nullable);
+};
+
+// Card AE10-OpenSSL-Wave-12. SSL_get_srp_username:
+// https://docs.openssl.org/3.5/man3/SSL_CTX_set_srp_password/ (also 3.0; in
+// `doc-snapshots.json`). HISTORY (3.5, 3.0): "These functions were added in
+// OpenSSL 1.0.1 and deprecated in OpenSSL 3.0." DESCRIPTION (3.5): returns the
+// SRP username string stored on `s`, or NULL if unset. Borrowed internal
+// pointer owned by `s`; caller owes nothing and must not free it. Invokes no
+// callbacks.
+// Pinned prototype: `char *SSL_get_srp_username(SSL *s)` (openssl/ssl.h).
+extern fn SSL_get_srp_username(s: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.0.1");
+    ensures normal resource_borrowed(s);
+    ensures normal resource_return_borrowed_from(s, nullable);
+};

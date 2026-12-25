@@ -175,3 +175,85 @@ contract {
     ensures normal resource_borrowed(session);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AE2):
+// - `flb_tls_net_read` (`src/tls/flb_tls.c:775-820`): loops on
+//   `tls->api->net_read` (`tls_net_read` at `src/tls/openssl.c:1931-2011`) and
+//   `tls_net_wait` without allocating, freeing, or retaining any argument;
+//   borrows `session`, `buf`, and `len`, returning bytes read or `-1`.
+// - `flb_tls_net_read_async` (`src/tls/flb_tls.c:822-905`): drives async
+//   `tls->api->net_read` with coroutine yields, unconditionally clears
+//   `session->connection->coroutine = NULL` before every return (`:882`), and
+//   restores the event loop entry; borrows `co`, `session`, `buf`, and `len`.
+// - `flb_tls_net_write` (`src/tls/flb_tls.c:1045-1158`): writes `data[0..len)`
+//   via `tls->api->net_write` (`tls_net_write` at `src/tls/openssl.c:2038-2122`),
+//   unconditionally writes `*out_len` on every exit (`:1071`, `:1083`, `:1136`,
+//   `:1147`), and borrows all arguments.
+// - `flb_tls_net_write_async` (`src/tls/flb_tls.c:1160-1292`): async write loop
+//   that clears `session->connection->coroutine = NULL` and writes `*out_len`
+//   on every exit (`:1190`, `:1199`, `:1212`, `:1221`, `:1234`, `:1250`,
+//   `:1259`, `:1273`); borrows all arguments.
+// - `flb_tls_session_get_alpn` (`src/tls/flb_tls.c:1544-1551`,
+//   `tls_session_alpn_get` at `src/tls/openssl.c:1878-1907`): returns `NULL`
+//   when `session->ptr == NULL`, or a borrowed pointer to the inline
+//   `backend_session->alpn` buffer owned by `session`.
+extern fn flb_tls_net_read(session: ptr<mut, u8>,
+                           buf: ptr<mut, u8>,
+                           len: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(session);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_tls_net_read_async(co: ptr<mut, u8>,
+                                 session: ptr<mut, u8>,
+                                 buf: ptr<mut, u8>,
+                                 len: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(co);
+    ensures normal resource_borrowed(session);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_tls_net_write(session: ptr<mut, u8>,
+                            data: ptr<const, u8>,
+                            len: usize,
+                            out_len: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(session);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(out_len);
+    ensures normal resource_written(out_len);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_tls_net_write_async(co: ptr<mut, u8>,
+                                  session: ptr<mut, u8>,
+                                  data: ptr<const, u8>,
+                                  len: usize,
+                                  out_len: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(co);
+    ensures normal resource_borrowed(session);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(out_len);
+    ensures normal resource_written(out_len);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_tls_session_get_alpn(session: ptr<mut, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(session);
+    ensures normal resource_return_borrowed_from(session, nullable);
+};

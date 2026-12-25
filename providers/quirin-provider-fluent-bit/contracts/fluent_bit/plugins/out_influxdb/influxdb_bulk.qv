@@ -105,3 +105,21 @@ contract {
     ensures normal resource_borrowed(separator);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `influxdb_escape` (`plugins/out_influxdb/influxdb_bulk.c:31-44`): escapes
+//   `str[0..size]` into caller-supplied `out` without allocating or freeing;
+//   borrows all arguments and returns the written byte count.
+
+extern fn influxdb_escape(out: ptr<mut, u8>,
+                          str: ptr<const, u8>,
+                          size: i32,
+                          quote: bool) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(out);
+    ensures normal resource_borrowed(str);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_borrowed(quote);
+    ensures normal resource_return_none();
+};

@@ -123,3 +123,40 @@ contract {
     ensures normal resource_borrowed(len);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AE2):
+// - `format_byte_sequence_for_display` (`src/unicode/flb_conv.c:43-67`,
+//   static): formats up to 16 bytes of `mbstr` as hex into caller-owned `buf`
+//   via `snprintf`; no heap allocation, release, or pointer retention.
+// - `flb_mb_radix_conv` (`src/unicode/flb_conv.c:152-219`, static inline):
+//   pure radix-tree table lookup over `rt->chars32`/`rt->chars16`; borrows all
+//   arguments and returns scalar `u32`.
+extern fn format_byte_sequence_for_display(buf: ptr<mut, u8>,
+                                           buf_size: usize,
+                                           mbstr: ptr<const, u8>,
+                                           str_len: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(buf_size);
+    ensures normal resource_borrowed(mbstr);
+    ensures normal resource_borrowed(str_len);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_mb_radix_conv(rt: ptr<const, u8>,
+                            l: i32,
+                            b1: u8,
+                            b2: u8,
+                            b3: u8,
+                            b4: u8) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(rt);
+    ensures normal resource_borrowed(l);
+    ensures normal resource_borrowed(b1);
+    ensures normal resource_borrowed(b2);
+    ensures normal resource_borrowed(b3);
+    ensures normal resource_borrowed(b4);
+    ensures normal resource_return_none();
+};

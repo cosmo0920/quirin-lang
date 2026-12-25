@@ -109,3 +109,22 @@ contract {
     ensures normal resource_released(cmt, nonnull);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_decode_prometheus_remote_write.c:1282-1286`):
+// - `cmt_decode_prometheus_remote_write_create`: delegates directly to
+//   `cmt_decode_prometheus_remote_write_create_with_budget` with the default
+//   budget; writes nonnull owned `struct cmt *` into `*out_cmt` on `0` and
+//   leaves `*out_cmt` untouched on nonzero error. Borrows `in_buf` and
+//   `in_size`.
+extern fn cmt_decode_prometheus_remote_write_create(out_cmt: ptr<mut, ptr<mut, u8>>,
+                                                    in_buf: ptr<mut, u8>,
+                                                    in_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_on_return(eq, 0, resource_out(out_cmt, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_cmt));
+    ensures normal resource_borrowed(in_buf);
+    ensures normal resource_borrowed(in_size);
+    ensures normal resource_return_none();
+};

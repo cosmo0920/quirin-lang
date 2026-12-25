@@ -178,6 +178,7 @@
     {
       "functions": [
         "convert_otel_attrs",
+        "ctr_attributes_count",
         "ctr_attributes_create",
         "ctr_attributes_destroy",
         "ctr_create",
@@ -190,6 +191,7 @@
         "ctr_link_create",
         "ctr_link_create_with_cid",
         "ctr_link_destroy",
+        "ctr_link_set_attributes",
         "ctr_link_set_dropped_attr_count",
         "ctr_link_set_flags",
         "ctr_link_set_trace_state",
@@ -204,11 +206,15 @@
         "ctr_mpack_consume_uint64_tag",
         "ctr_mpack_peek_array_length",
         "ctr_mpack_peek_type",
+        "ctr_opts_exit",
+        "ctr_opts_init",
+        "ctr_opts_set",
         "ctr_resource_set_dropped_attr_count",
         "ctr_scope_span_destroy",
         "ctr_scope_span_set_schema_url",
         "ctr_span_destroy",
         "ctr_span_event_add_ts",
+        "ctr_version",
         "unpack_cfl_kvlist"
       ],
       "module": "ctraces/resource_mpack_core.qv",

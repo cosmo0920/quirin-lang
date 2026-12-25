@@ -163,3 +163,18 @@ contract {
     requires resource_library_version(openssl, since "3.2.0");
     ensures normal resource_return_none();
 };
+
+// Card AE10-OpenSSL-Wave-12. BIO_get_new_index:
+// https://docs.openssl.org/3.5/man3/BIO_meth_new/ (also 1.1.1; in
+// `doc-snapshots.json`). HISTORY (3.5): "All the other functions described here
+// were added in OpenSSL 1.1.0." DESCRIPTION (3.5): generates a new unique index
+// value for custom BIO types (or -1 on error). Takes no arguments, allocates or
+// frees nothing, invokes no callbacks, and returns no custody.
+// Pinned prototype: `int BIO_get_new_index(void)` (openssl/bio.h).
+extern fn BIO_get_new_index() -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_return_none();
+};

@@ -39,3 +39,27 @@ contract {
     ensures normal resource_released(server, nonnull);
     ensures normal resource_return_none();
 };
+
+// Card AE7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/monkey/mk_server/mk_config.c`):
+// - `mk_config_listen_check_busy` (`mk_config.c:142-159`): walks
+//   `&server->listeners`, probes each listener via `mk_socket_connect`,
+//   immediately closes `fd` when `fd != -1`, and returns `MK_TRUE`/`MK_FALSE`.
+//   Borrows `server`.
+// - `mk_config_signature` (`mk_config.c:499-518`): formats
+//   `server->server_signature` and `server->server_signature_header` in place
+//   via `snprintf` and records `server->server_signature_header_len`. Borrows
+//   `server`.
+extern fn mk_config_listen_check_busy(server: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(server);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_config_signature(server: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(server);
+    ensures normal resource_return_none();
+};

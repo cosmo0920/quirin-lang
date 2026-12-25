@@ -194,3 +194,31 @@ contract {
     ensures normal resource_borrowed(func_name);
     ensures normal resource_return_none();
 };
+
+// `wasm_runtime_common.c:618-638`: initializes global WAMR runtime state with
+// reference counting.
+extern fn wasm_runtime_init() -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+// `wasm_runtime_common.c:1784-1787`: returns `module_inst->module` (interior
+// pointer owned by the caller's module/instance).
+extern fn wasm_runtime_get_module(module_inst: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(module_inst);
+    ensures normal resource_confined_writes(module_inst);
+    ensures normal resource_return_interior(module_inst, nullable);
+};
+
+// `wasm_runtime_common.c:4126-4145`: reads `wasi_ctx->exit_code` from
+// `module_inst`.
+extern fn wasm_runtime_get_wasi_exit_code(module_inst: ptr<mut, u8>) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(module_inst);
+    ensures normal resource_confined_writes(module_inst);
+    ensures normal resource_return_none();
+};

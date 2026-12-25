@@ -200,8 +200,8 @@
       "sha256": "de288c692b49efda4874523313f35b0d512d3c13db1e758fb164cd6ec43aa2c5"
     },
     "mpack/writer.qv": {
-      "clause_count": 182,
-      "declaration_count": 51,
+      "clause_count": 194,
+      "declaration_count": 55,
       "declarations": [
         {
           "clauses": 4,
@@ -792,13 +792,57 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "mpack_build_array",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "mpack_build_map",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "mpack_complete_array",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "mpack_complete_map",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "ebd075608c00dbd142d8de09171dfd2ff8884b5228c316010ca8efe015dda40c"
+      "sha256": "112466496af33735094304aa92bf823f9966a6417eb11661b1ce69a7dd89ed0f"
     }
   },
   "outer_view": [],

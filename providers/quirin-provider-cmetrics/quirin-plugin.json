@@ -63,6 +63,7 @@
     },
     {
       "functions": [
+        "cmt_decode_prometheus_remote_write_create",
         "cmt_decode_prometheus_remote_write_create_with_budget",
         "cmt_decode_prometheus_remote_write_destroy",
         "create_map_label",
@@ -85,6 +86,7 @@
     },
     {
       "functions": [
+        "cmt_encode_cloudwatch_emf_create",
         "cmt_encode_cloudwatch_emf_destroy",
         "pack_metrics"
       ],
@@ -160,6 +162,8 @@
     },
     {
       "functions": [
+        "cmt_encode_influx_create",
+        "cmt_encode_influx_destroy",
         "cmt_encode_text_create",
         "cmt_encode_text_destroy"
       ],
@@ -175,6 +179,7 @@
     },
     {
       "functions": [
+        "cmt_exp_histogram_create",
         "cmt_exp_histogram_destroy",
         "cmt_exp_histogram_set_default",
         "exp_histogram_get_metric"
@@ -292,6 +297,7 @@
     },
     {
       "functions": [
+        "cmt_untyped_create",
         "cmt_untyped_get_val",
         "cmt_untyped_set"
       ],

@@ -315,3 +315,36 @@ contract {
     ensures normal resource_retained_by(gauge_instance, stream);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AE4):
+// - `flb_upstream_init` (`src/flb_upstream.c:283-287`,
+//   `include/fluent-bit/flb_upstream.h:104`): runs
+//   `FLB_TLS_INIT(flb_upstream_list_key)` (idempotent TLS key initialization)
+//   and returns `void`.
+// - `flb_upstream_proxy_tls_setup` (`src/flb_upstream.c:439-471`,
+//   `include/fluent-bit/flb_upstream.h:119-121`): returns `0` if `!u ||
+//   !u->proxy_tls_context`; otherwise builds a replacement `struct flb_tls *`
+//   via `flb_tls_create` (which copies/uses `ca_path` and `ca_file` without
+//   taking ownership), destroys the prior `u->proxy_tls_context`, installs the
+//   new context on `u`, and returns `0` (or `-1` on `flb_tls_create` failure).
+//   Borrows all arguments.
+extern fn flb_upstream_init() -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+extern fn flb_upstream_proxy_tls_setup(u: ptr<mut, u8>,
+                                       verify: i32,
+                                       verify_hostname: i32,
+                                       ca_path: ptr<const, u8>,
+                                       ca_file: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(u);
+    ensures normal resource_borrowed(verify);
+    ensures normal resource_borrowed(verify_hostname);
+    ensures normal resource_borrowed(ca_path);
+    ensures normal resource_borrowed(ca_file);
+    ensures normal resource_return_none();
+};

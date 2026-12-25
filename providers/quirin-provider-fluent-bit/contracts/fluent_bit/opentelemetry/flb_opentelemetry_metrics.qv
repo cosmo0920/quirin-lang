@@ -74,3 +74,38 @@ contract {
     ensures normal resource_released(values, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AE1,
+// `src/opentelemetry/flb_opentelemetry_metrics.c`,
+// `include/fluent-bit/flb_opentelemetry.h:287`):
+// - `check_histogram_bounds_order` (`:1852-1867`, `static`, unique across the
+//   tree): returns `-1` if `bounds == NULL` or any adjacent pair satisfies
+//   `bounds[index - 1] >= bounds[index]`, otherwise returns `0`. Pure
+//   read-only scan; borrows `bounds` and `count`.
+// - `flb_opentelemetry_metrics_json_to_cmt` (`:3776-3875`, header `:287`):
+//   initializes caller-owned `context_list` via `cfl_list_init`, packs JSON
+//   `body[0..len]` to a temporary msgpack buffer, allocates a temporary
+//   `kvlist_index` hash table, decodes each `resourceMetrics` entry into
+//   `context_list` (cleaning up `context_list` via `destroy_context_list` on
+//   error), and always frees `kvlist_index`, `msgpack_body`, and `result_set`
+//   before returning status. Borrows `context_list`, `body`, and `len`.
+
+extern fn check_histogram_bounds_order(bounds: ptr<mut, u8>,
+                                       count: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(bounds);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_opentelemetry_metrics_json_to_cmt(context_list: ptr<mut, u8>,
+                                                body: ptr<const, u8>,
+                                                len: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context_list);
+    ensures normal resource_borrowed(body);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};

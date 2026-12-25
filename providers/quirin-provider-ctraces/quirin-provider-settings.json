@@ -177,6 +177,7 @@
     {
       "functions": [
         "convert_otel_attrs",
+        "ctr_attributes_count",
         "ctr_attributes_create",
         "ctr_attributes_destroy",
         "ctr_create",
@@ -189,6 +190,7 @@
         "ctr_link_create",
         "ctr_link_create_with_cid",
         "ctr_link_destroy",
+        "ctr_link_set_attributes",
         "ctr_link_set_dropped_attr_count",
         "ctr_link_set_flags",
         "ctr_link_set_trace_state",
@@ -203,11 +205,15 @@
         "ctr_mpack_consume_uint64_tag",
         "ctr_mpack_peek_array_length",
         "ctr_mpack_peek_type",
+        "ctr_opts_exit",
+        "ctr_opts_init",
+        "ctr_opts_set",
         "ctr_resource_set_dropped_attr_count",
         "ctr_scope_span_destroy",
         "ctr_scope_span_set_schema_url",
         "ctr_span_destroy",
         "ctr_span_event_add_ts",
+        "ctr_version",
         "unpack_cfl_kvlist"
       ],
       "module": "ctraces/resource_mpack_core.qv",
@@ -272,6 +278,16 @@
         "ptr<mut, u8>"
       ],
       "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ctr_attributes_count",
+      "module": "ctraces/resource_mpack_core.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
       "variadic": false
     },
     {
@@ -669,6 +685,17 @@
     },
     {
       "arity": 2,
+      "function": "ctr_link_set_attributes",
+      "module": "ctraces/resource_mpack_core.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
       "function": "ctr_link_set_dropped_attr_count",
       "module": "ctraces/resource_mpack_core.qv",
       "parameters": [
@@ -873,6 +900,38 @@
         "ptr<mut, u8>"
       ],
       "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ctr_opts_exit",
+      "module": "ctraces/resource_mpack_core.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ctr_opts_init",
+      "module": "ctraces/resource_mpack_core.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ctr_opts_set",
+      "module": "ctraces/resource_mpack_core.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32",
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
       "variadic": false
     },
     {
@@ -1595,6 +1654,14 @@
       "parameters": [
         "ptr<mut, u8>"
       ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 0,
+      "function": "ctr_version",
+      "module": "ctraces/resource_mpack_core.qv",
+      "parameters": [],
       "result": "ptr<mut, u8>",
       "variadic": false
     },

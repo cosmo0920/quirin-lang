@@ -24,3 +24,18 @@ contract {
     ensures normal resource_borrowed(ctx);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `pgsql_start_connections` (`plugins/out_pgsql/pgsql_connections.c:88-115`):
+//   opens `ctx->min_pool_size` connections into `ctx->conn_queue`, leaving
+//   nonnull `ctx` owned by the caller on `0`; if any `pgsql_create_connection`
+//   returns `NULL`, calls `pgsql_conf_destroy(ctx)` (releasing nonnull `ctx`)
+//   and returns `-1`.
+
+extern fn pgsql_start_connections(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_on_return(eq, 0, resource_owned(ctx, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_released(ctx, nonnull));
+    ensures normal resource_return_none();
+};

@@ -206,3 +206,17 @@ contract {
     ensures normal resource_borrowed(retry);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AE4):
+// - `flb_sched_timer_invalidate` (`src/flb_scheduler.c:894-902`,
+//   `include/fluent-bit/flb_scheduler.h:173`): disables the timer callback via
+//   `flb_sched_timer_cb_disable(timer)`, marks `timer->active = FLB_FALSE`,
+//   and moves `timer->_head` onto `timer->sched->timers_drop` for deferred
+//   cleanup by `flb_sched_timer_cleanup`. Does not free `timer` or invoke any
+//   callback; borrows `timer`.
+extern fn flb_sched_timer_invalidate(timer: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(timer);
+    ensures normal resource_return_none();
+};

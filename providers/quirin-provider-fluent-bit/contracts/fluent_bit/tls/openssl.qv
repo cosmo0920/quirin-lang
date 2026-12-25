@@ -58,3 +58,76 @@ contract {
     ensures normal resource_borrowed(ctx);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AE2):
+// - `tls_context_destroy` (`src/tls/openssl.c:240-280`, static): unconditionally
+//   locks `ctx->mutex` (`:244`), frees `ctx->ctx`, `ctx->alpn`, platform
+//   handles, unlocks, and releases `ctx` via `flb_free(ctx)` (`:279`). Nonnull
+//   destructor pairing with `tls_context_create`.
+// - `tls_context_alpn_set` (`src/tls/openssl.c:315-456`): copies `alpn` into a
+//   wire-format buffer (`flb_calloc`), frees the temporary `strdup` copy on
+//   every path, replaces `ctx->alpn` on success or frees `new_alpn` on error;
+//   borrows `ctx_backend` and `alpn`.
+// - `parse_proto_version` (`src/tls/openssl.c:1324-1350`, static): pure lookup
+//   of `proto_ver` against a stack table; borrows `proto_ver`.
+// - `tls_set_minmax_proto` (`src/tls/openssl.c:1358-1409`, static): parses
+//   `min_version`/`max_version` and updates OpenSSL `SSL_CTX` protocol options;
+//   borrows `tls`, `min_version`, and `max_version`.
+// - `tls_set_ciphers` (`src/tls/openssl.c:1411-1427`, static): locks
+//   `ctx->mutex`, calls `SSL_CTX_set_cipher_list`, and unlocks; borrows `tls`
+//   and `ciphers`.
+// - `setup_hostname_validation` (`src/tls/openssl.c:2124-2152`): checks
+//   `host_is_ip_literal` into a stack buffer and configures OpenSSL
+//   `X509_VERIFY_PARAM` via `X509_VERIFY_PARAM_set1_{ip_asc,host}` (both copy
+//   the string); borrows `session` and `hostname`.
+extern fn tls_context_destroy(ctx_backend: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ctx_backend, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn tls_context_alpn_set(ctx_backend: ptr<mut, u8>,
+                               alpn: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx_backend);
+    ensures normal resource_borrowed(alpn);
+    ensures normal resource_return_none();
+};
+
+extern fn parse_proto_version(proto_ver: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(proto_ver);
+    ensures normal resource_return_none();
+};
+
+extern fn tls_set_minmax_proto(tls: ptr<mut, u8>,
+                               min_version: ptr<const, u8>,
+                               max_version: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tls);
+    ensures normal resource_borrowed(min_version);
+    ensures normal resource_borrowed(max_version);
+    ensures normal resource_return_none();
+};
+
+extern fn tls_set_ciphers(tls: ptr<mut, u8>,
+                          ciphers: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tls);
+    ensures normal resource_borrowed(ciphers);
+    ensures normal resource_return_none();
+};
+
+extern fn setup_hostname_validation(session: ptr<mut, u8>,
+                                    hostname: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(session);
+    ensures normal resource_borrowed(hostname);
+    ensures normal resource_return_none();
+};

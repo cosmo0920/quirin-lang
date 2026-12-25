@@ -848,3 +848,73 @@ contract {
     requires resource_library_version(openssl, documented "3.5");
     ensures normal resource_return_none();
 };
+
+// Card AE10-OpenSSL-Wave-12. EVP_MD_meth_get_app_datasize:
+// https://docs.openssl.org/3.5/man3/EVP_MD_meth_new/ (in `doc-snapshots.json`).
+// HISTORY (3.5): "The functions described here were added in OpenSSL 1.1."
+// DESCRIPTION (3.5): returns the application data size configured on `md`. Pure
+// scalar field getter; borrows `md`, transfers or returns no custody, invokes
+// no callbacks.
+// Pinned prototype: `int EVP_MD_meth_get_app_datasize(const EVP_MD *md)`
+// (openssl/evp.h).
+extern fn EVP_MD_meth_get_app_datasize(md: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_borrowed(md);
+    ensures normal resource_return_none();
+};
+
+// Card AE10-OpenSSL-Wave-12. EVP_MD_meth_get_input_blocksize:
+// https://docs.openssl.org/3.5/man3/EVP_MD_meth_new/ (in `doc-snapshots.json`).
+// HISTORY (3.5): "The functions described here were added in OpenSSL 1.1."
+// DESCRIPTION (3.5): returns the input block size configured on `md`. Pure
+// scalar field getter; borrows `md`, transfers or returns no custody, invokes
+// no callbacks.
+// Pinned prototype: `int EVP_MD_meth_get_input_blocksize(const EVP_MD *md)`
+// (openssl/evp.h).
+extern fn EVP_MD_meth_get_input_blocksize(md: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_borrowed(md);
+    ensures normal resource_return_none();
+};
+
+// Card AE10-OpenSSL-Wave-12. EVP_MD_meth_set_app_datasize:
+// https://docs.openssl.org/3.5/man3/EVP_MD_meth_new/ (in `doc-snapshots.json`).
+// HISTORY (3.5): "The functions described here were added in OpenSSL 1.1."
+// DESCRIPTION (3.5): sets the application data size on `md` to `datasize` and
+// returns 1. Pure scalar field setter; borrows `md` and `datasize`, transfers
+// or returns no custody, invokes no callbacks.
+// Pinned prototype: `int EVP_MD_meth_set_app_datasize(EVP_MD *md, int datasize)`
+// (openssl/evp.h).
+extern fn EVP_MD_meth_set_app_datasize(md: ptr<mut, u8>, datasize: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_borrowed(md);
+    ensures normal resource_borrowed(datasize);
+    ensures normal resource_return_none();
+};
+
+// Card AE10-OpenSSL-Wave-12. EVP_MD_meth_set_input_blocksize:
+// https://docs.openssl.org/3.5/man3/EVP_MD_meth_new/ (in `doc-snapshots.json`).
+// HISTORY (3.5): "The functions described here were added in OpenSSL 1.1."
+// DESCRIPTION (3.5): sets the input block size on `md` to `blocksize` and
+// returns 1. Pure scalar field setter; borrows `md` and `blocksize`, transfers
+// or returns no custody, invokes no callbacks.
+// Pinned prototype: `int EVP_MD_meth_set_input_blocksize(EVP_MD *md, int blocksize)`
+// (openssl/evp.h).
+extern fn EVP_MD_meth_set_input_blocksize(md: ptr<mut, u8>, blocksize: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_borrowed(md);
+    ensures normal resource_borrowed(blocksize);
+    ensures normal resource_return_none();
+};

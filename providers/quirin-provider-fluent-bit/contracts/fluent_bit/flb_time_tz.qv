@@ -15,3 +15,44 @@ contract {
     ensures normal resource_borrowed(iana_zone);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AE4):
+// - `flb_time_windows_zone_to_iana` (`src/flb_time_tz.c:573-590`,
+//   `include/fluent-bit/flb_time.h:179`): returns `NULL` if `windows_zone == NULL`
+//   or not found, else `(*res)->iana` pointing to a string literal in the
+//   file-static `windows_iana_timezones[]` table (indexed once via
+//   `pthread_once`). Borrows `windows_zone`; static-storage result.
+// - `flb_time_windows_zone_to_utc_offset` (`src/flb_time_tz.c:611-629`,
+//   `include/fluent-bit/flb_time.h:181`): returns `-1` if either arg is `NULL`
+//   or not found, else writes `(*res)->utc_offset` into `*offset` and returns
+//   `0`. Borrows `windows_zone` and `offset`.
+// - `flb_time_iana_zone_to_utc_offset` (`src/flb_time_tz.c:631-649`,
+//   `include/fluent-bit/flb_time.h:182`): symmetric IANA lookup writing
+//   `*offset` on `0` return and returning `-1` on miss or `NULL` args. Borrows
+//   `iana_zone` and `offset`.
+extern fn flb_time_windows_zone_to_iana(windows_zone: ptr<const, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(windows_zone);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_time_windows_zone_to_utc_offset(windows_zone: ptr<const, u8>,
+                                              offset: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(windows_zone);
+    ensures normal resource_borrowed(offset);
+    ensures normal resource_on_return(eq, 0, resource_written(offset));
+    ensures normal resource_return_none();
+};
+
+extern fn flb_time_iana_zone_to_utc_offset(iana_zone: ptr<const, u8>,
+                                           offset: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(iana_zone);
+    ensures normal resource_borrowed(offset);
+    ensures normal resource_on_return(eq, 0, resource_written(offset));
+    ensures normal resource_return_none();
+};

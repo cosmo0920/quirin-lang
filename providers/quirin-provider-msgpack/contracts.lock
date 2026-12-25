@@ -1332,6 +1332,122 @@
           ]
         }
       ]
+    },
+    {
+      "function": "msgpack_unpacker_destroy",
+      "module": "msgpack/unpack.qv",
+      "contract_sha256": "203af5636ddc50ee03c4bec12370253f573b411a49cc97ec69fb3f009ede375b",
+      "pinned_at": "2026-12-25T17:42:45Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/msgpack-c/include/msgpack/unpack.h",
+              "kind": "declaration",
+              "declaration_sha256": "b4fc8e0e70ab4100e4b55b06b0fcd59f5b2c63c9c98441b5320ca2d9463c2de6"
+            },
+            {
+              "path": "lib/msgpack-c/src/unpack.c",
+              "kind": "definition",
+              "declaration_sha256": "b4cc330acffba7596384114c97030cbcfcfaec8d088b8805f53d152b0e0fad7a",
+              "body_sha256": "71d506141108bcd013d91651fa33bf378b853003316e75f26c432cbd3ad75386"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "msgpack_unpacker_free",
+      "module": "msgpack/unpack.qv",
+      "contract_sha256": "d698d93a98ba72130bfaaf2445a31400f629fb010c3e27f14c63b1dd42ece541",
+      "pinned_at": "2026-12-25T17:42:45Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/msgpack-c/include/msgpack/unpack.h",
+              "kind": "declaration",
+              "declaration_sha256": "ba2e787f581457e44ede5faa1e95c498549d18c6123fb0d2045dda17ab148a52"
+            },
+            {
+              "path": "lib/msgpack-c/src/unpack.c",
+              "kind": "definition",
+              "declaration_sha256": "3a2fc9249e43844eb0097b7f6e939f4d245c11ef8edb2a6eb4f875197842be4f",
+              "body_sha256": "1bc778e08a0a2f117d8f0b45d6132521e6a117c4bd9bc67ac23d1181ad4fc760"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "msgpack_unpacker_new",
+      "module": "msgpack/unpack.qv",
+      "contract_sha256": "8a357d96bd8983846cddb0d99c1daafe7b6d0d7e06fefc8c55e3316dfd82f3eb",
+      "pinned_at": "2026-12-25T17:42:45Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/msgpack-c/include/msgpack/unpack.h",
+              "kind": "declaration",
+              "declaration_sha256": "0a1baeb187ed0852c29f9c7c92592db994441c0228243dff1ca25c590cc1bcea"
+            },
+            {
+              "path": "lib/msgpack-c/src/unpack.c",
+              "kind": "definition",
+              "declaration_sha256": "0fb2de1eef15da8467854134f077b5190f539737314ae6c82f159457b5073481",
+              "body_sha256": "ae8f839ac53384a5676e3f2f01132481b17711b67efa2e42c4021994a88062ef"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "msgpack_unpacker_reset",
+      "module": "msgpack/unpack.qv",
+      "contract_sha256": "97e1b53f42aabf577ff58840b57fd4491a15e1cc6824e48175d80ed9f3a65229",
+      "pinned_at": "2026-12-25T17:42:45Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/msgpack-c/include/msgpack/unpack.h",
+              "kind": "declaration",
+              "declaration_sha256": "3ac3d65f404907cace3759426519c7d5b42aa62421ff250f1442966ad28fcae2"
+            },
+            {
+              "path": "lib/msgpack-c/src/unpack.c",
+              "kind": "definition",
+              "declaration_sha256": "a48386c5301b507d9f48af70133173b5d6d6c14efbcddc29b52146787fdc2441",
+              "body_sha256": "059c814c8cb5030777dbf4d8ff8deff7b0da974b68e49fa37591859c7f7f021e"
+            }
+          ]
+        }
+      ]
     }
   ],
   "flexible": []

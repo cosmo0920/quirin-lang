@@ -76,3 +76,30 @@ contract {
     ensures normal resource_borrowed(fw);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AE2):
+// - `wasm_copy_value` (`src/wasm/flb_wasm.c:459-475`, static): allocates a
+//   WASM-internal linear-memory offset via `wasm_runtime_module_malloc`,
+//   copies `value[0..length)` and a trailing NUL into module memory, and
+//   returns the `uint32_t` module offset (or `0`); borrows `fw`, `value`, and
+//   `length`.
+// - `flb_wasm_destroy_all` (`src/wasm/flb_wasm.c:594-608`): iterates
+//   `ctx->wasm_list` and calls `flb_wasm_destroy` on each list entry without
+//   freeing `ctx` itself; borrows `ctx` and returns the destroyed count.
+extern fn wasm_copy_value(fw: ptr<mut, u8>,
+                          value: ptr<const, u8>,
+                          length: usize) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fw);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_wasm_destroy_all(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};

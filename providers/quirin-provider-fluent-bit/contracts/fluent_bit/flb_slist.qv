@@ -53,3 +53,31 @@ contract {
     ensures normal resource_borrowed(max_split);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AE4):
+// - `flb_slist_add_n` (`src/flb_slist.c:34-52`,
+//   `include/fluent-bit/flb_slist.h:34`): allocates a `struct flb_slist_entry`,
+//   copies `len` bytes of `str` into a new `flb_sds_t` via `flb_sds_create_len`
+//   (freeing `e` on failure), and appends `&e->_head` to `head`. Borrows all
+//   arguments; returns `0` or `-1`.
+// - `flb_slist_dump` (`src/flb_slist.c:315-325`,
+//   `include/fluent-bit/flb_slist.h:42`): iterates `list` and prints each
+//   entry's `str` via `printf`. No allocations, frees, or pointer retention;
+//   borrows `list`.
+extern fn flb_slist_add_n(head: ptr<mut, u8>,
+                          str: ptr<const, u8>,
+                          len: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(head);
+    ensures normal resource_borrowed(str);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_slist_dump(list: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(list);
+    ensures normal resource_return_none();
+};

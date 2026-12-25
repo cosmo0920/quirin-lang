@@ -37,3 +37,37 @@ contract {
     ensures normal resource_borrowed(cache);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AE3):
+// - `flb_oauth2_jwt_status_message` (`src/flb_oauth2_jwt.c:73-111`): maps
+//   integer status codes to static string literals. Borrows `status` and
+//   returns a non-owned literal pointer.
+// - `flb_oauth2_jwt_get_config_map` (`src/flb_oauth2_jwt.c:1637-1644`):
+//   allocates a config map list via `flb_config_map_create(config,
+//   oauth2_jwt_config_map)`. Borrows `config` and returns a caller-owned
+//   nullable `struct mk_list *`.
+// - `flb_oauth2_jwt_properties_check` (`src/flb_oauth2_jwt.c:1652-1694`):
+//   read-only scan of `properties` checking `oauth2.validate` consistency and
+//   logging with `name`; returns `0` or `-1`. Borrows `name` and `properties`.
+extern fn flb_oauth2_jwt_status_message(status: i32) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(status);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_oauth2_jwt_get_config_map(config: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_oauth2_jwt_properties_check(name: ptr<const, u8>,
+                                          properties: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(properties);
+    ensures normal resource_return_none();
+};

@@ -99,3 +99,39 @@ contract {
     ensures normal resource_borrowed(value);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `chronicle_label_exists` (`plugins/out_chronicle/chronicle_conf.c:112-127`):
+//   scans `ctx->labels` for a matching key; borrows `ctx` and `key`, returns
+//   `FLB_TRUE` or `FLB_FALSE`.
+// - `chronicle_configure_labels`
+//   (`plugins/out_chronicle/chronicle_conf.c:129-167`): parses
+//   `ctx->label_properties` and appends labels owned by `ctx->labels`; borrows
+//   `ctx` and returns `0` or `-1`.
+// - `chronicle_api_configure`
+//   (`plugins/out_chronicle/chronicle_conf.c:325-392`): populates interior
+//   `ctx->location`, `ctx->uri`, and `ctx->endpoint` SDS strings owned by
+//   `ctx`; borrows `ctx` and returns `0` or `-1`.
+
+extern fn chronicle_label_exists(ctx: ptr<mut, u8>,
+                                 key: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_return_none();
+};
+
+extern fn chronicle_configure_labels(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn chronicle_api_configure(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};

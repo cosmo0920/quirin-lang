@@ -58,3 +58,17 @@ contract {
     ensures normal resource_borrowed(ml_parser);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AE1,
+// `src/multiline/flb_ml_rule.c:148-158`,
+// `include/fluent-bit/multiline/flb_ml_rule.h:33`):
+// - `flb_ml_rule_destroy_all`: walks `&ml_parser->regex_rules` and calls
+//   `flb_ml_rule_destroy(rule)` on each linked rule without freeing
+//   `ml_parser` itself. Borrows `ml_parser`; returns `unit`.
+
+extern fn flb_ml_rule_destroy_all(ml_parser: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ml_parser);
+    ensures normal resource_return_none();
+};

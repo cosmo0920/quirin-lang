@@ -125,3 +125,20 @@ contract {
     ensures normal resource_borrowed(out_buf);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AE4):
+// - `flb_mysql_unquote_string` (`src/flb_unescape.c:338-387`,
+//   `include/fluent-bit/flb_unescape.h:25`): reads `*unesc_buf` once (`:345`)
+//   and writes the MySQL-unquoted bytes and trailing NUL into that caller-owned
+//   buffer without allocating, freeing, or mutating `*unesc_buf`. Borrows all
+//   arguments; returns written byte count.
+extern fn flb_mysql_unquote_string(buf: ptr<mut, u8>,
+                                   buf_len: i32,
+                                   unesc_buf: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(buf_len);
+    ensures normal resource_borrowed(unesc_buf);
+    ensures normal resource_return_none();
+};

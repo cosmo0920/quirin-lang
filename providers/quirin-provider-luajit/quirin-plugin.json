@@ -489,12 +489,14 @@
         "luaJIT_setmode",
         "luaL_newstate",
         "luaL_openlibs",
+        "lua_atpanic",
         "lua_close",
         "lua_gc",
         "lua_getallocf",
         "lua_isyieldable",
         "lua_setallocf",
-        "lua_status"
+        "lua_status",
+        "lua_version"
       ],
       "package": "checkers/luajit-check"
     },
@@ -504,12 +506,14 @@
         "luaJIT_setmode",
         "luaL_newstate",
         "luaL_openlibs",
+        "lua_atpanic",
         "lua_close",
         "lua_gc",
         "lua_getallocf",
         "lua_isyieldable",
         "lua_setallocf",
-        "lua_status"
+        "lua_status",
+        "lua_version"
       ],
       "package": "checkers/luajit-check"
     },
@@ -519,12 +523,14 @@
         "luaJIT_setmode",
         "luaL_newstate",
         "luaL_openlibs",
+        "lua_atpanic",
         "lua_close",
         "lua_gc",
         "lua_getallocf",
         "lua_isyieldable",
         "lua_setallocf",
-        "lua_status"
+        "lua_status",
+        "lua_version"
       ],
       "package": "checkers/luajit-check"
     },
@@ -534,12 +540,14 @@
         "luaJIT_setmode",
         "luaL_newstate",
         "luaL_openlibs",
+        "lua_atpanic",
         "lua_close",
         "lua_gc",
         "lua_getallocf",
         "lua_isyieldable",
         "lua_setallocf",
-        "lua_status"
+        "lua_status",
+        "lua_version"
       ],
       "package": "checkers/luajit-check"
     },
@@ -549,12 +557,14 @@
         "luaJIT_setmode",
         "luaL_newstate",
         "luaL_openlibs",
+        "lua_atpanic",
         "lua_close",
         "lua_gc",
         "lua_getallocf",
         "lua_isyieldable",
         "lua_setallocf",
-        "lua_status"
+        "lua_status",
+        "lua_version"
       ],
       "package": "checkers/luajit-check"
     },
@@ -564,12 +574,14 @@
         "luaJIT_setmode",
         "luaL_newstate",
         "luaL_openlibs",
+        "lua_atpanic",
         "lua_close",
         "lua_gc",
         "lua_getallocf",
         "lua_isyieldable",
         "lua_setallocf",
-        "lua_status"
+        "lua_status",
+        "lua_version"
       ],
       "package": "checkers/luajit-check"
     },
@@ -579,12 +591,14 @@
         "luaJIT_setmode",
         "luaL_newstate",
         "luaL_openlibs",
+        "lua_atpanic",
         "lua_close",
         "lua_gc",
         "lua_getallocf",
         "lua_isyieldable",
         "lua_setallocf",
-        "lua_status"
+        "lua_status",
+        "lua_version"
       ],
       "package": "checkers/luajit-check"
     },
@@ -1121,6 +1135,8 @@
         "lua_gethookcount",
         "lua_gethookmask",
         "lua_getinfo",
+        "lua_getstack",
+        "lua_getupvalue",
         "lua_pcall",
         "lua_sethook",
         "lua_setupvalue"
@@ -1137,6 +1153,8 @@
         "lua_gethookcount",
         "lua_gethookmask",
         "lua_getinfo",
+        "lua_getstack",
+        "lua_getupvalue",
         "lua_pcall",
         "lua_sethook",
         "lua_setupvalue"
@@ -1153,6 +1171,8 @@
         "lua_gethookcount",
         "lua_gethookmask",
         "lua_getinfo",
+        "lua_getstack",
+        "lua_getupvalue",
         "lua_pcall",
         "lua_sethook",
         "lua_setupvalue"
@@ -1169,6 +1189,8 @@
         "lua_gethookcount",
         "lua_gethookmask",
         "lua_getinfo",
+        "lua_getstack",
+        "lua_getupvalue",
         "lua_pcall",
         "lua_sethook",
         "lua_setupvalue"
@@ -1185,6 +1207,8 @@
         "lua_gethookcount",
         "lua_gethookmask",
         "lua_getinfo",
+        "lua_getstack",
+        "lua_getupvalue",
         "lua_pcall",
         "lua_sethook",
         "lua_setupvalue"
@@ -1201,6 +1225,8 @@
         "lua_gethookcount",
         "lua_gethookmask",
         "lua_getinfo",
+        "lua_getstack",
+        "lua_getupvalue",
         "lua_pcall",
         "lua_sethook",
         "lua_setupvalue"
@@ -1217,6 +1243,8 @@
         "lua_gethookcount",
         "lua_gethookmask",
         "lua_getinfo",
+        "lua_getstack",
+        "lua_getupvalue",
         "lua_pcall",
         "lua_sethook",
         "lua_setupvalue"

@@ -33,3 +33,27 @@ contract {
     ensures normal resource_borrowed(log_context);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AE1,
+// `src/opentelemetry/flb_opentelemetry_traces.c:1067-1119`,
+// `include/fluent-bit/flb_opentelemetry.h:290`):
+// - `flb_opentelemetry_json_traces_to_ctrace`: initializes `*error_status = 0`
+//   when non-NULL, converts JSON `body[0..len]` to a temporary msgpack buffer
+//   via `flb_pack_json`, unpacks it, builds a fresh caller-owned
+//   `struct ctrace *` via `process_root_msgpack` (`ctr_create(NULL)`,
+//   destroying `ctr` on error), releases the temporary msgpack buffer and
+//   `msgpack_unpacked` on all paths, and returns the owned `ctr` or `NULL`
+//   (writing `*error_status` when non-NULL). Borrows `body`, `len`, and
+//   `error_status`; writes `error_status`; returns a nullable owned pointer.
+
+extern fn flb_opentelemetry_json_traces_to_ctrace(body: ptr<const, u8>,
+                                                  len: usize,
+                                                  error_status: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(body);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(error_status);
+    ensures normal resource_written(error_status);
+    ensures normal resource_return_owned(nullable);
+};

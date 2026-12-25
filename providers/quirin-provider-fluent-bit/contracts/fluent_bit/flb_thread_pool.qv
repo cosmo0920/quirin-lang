@@ -35,3 +35,35 @@ contract {
     ensures normal resource_released(tp, nonnull);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AE4):
+// - `flb_tp_thread_stop` (`src/flb_thread_pool.c:176-179`,
+//   `include/fluent-bit/flb_thread_pool.h:67`): stub returning `0`; borrows
+//   `tp` and `th`.
+// - `flb_tp_thread_stop_all` (`src/flb_thread_pool.c:181-204`,
+//   `include/fluent-bit/flb_thread_pool.h:68`): iterates `&tp->list_threads`,
+//   invokes `flb_tp_thread_stop(tp, th)` on running threads, and returns `0`;
+//   borrows `tp`.
+// - `flb_tp_thread_destroy` (`src/flb_thread_pool.c:206-209`,
+//   `include/fluent-bit/flb_thread_pool.h:69`): zero-argument stub returning
+//   `0`.
+extern fn flb_tp_thread_stop(tp: ptr<mut, u8>, th: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tp);
+    ensures normal resource_borrowed(th);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_tp_thread_stop_all(tp: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tp);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_tp_thread_destroy() -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};

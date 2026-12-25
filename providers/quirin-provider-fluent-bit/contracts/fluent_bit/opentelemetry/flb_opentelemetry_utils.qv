@@ -230,3 +230,22 @@ contract {
     ensures normal resource_borrowed(object);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AE1,
+// `src/opentelemetry/flb_opentelemetry_utils.c:829-874`, `static`, unique
+// across the tree):
+// - `clone_kvlist_entry_from_otlp_json`: validates `target` and `entry_object`,
+//   deep-clones the `"value"` entry via
+//   `convert_otlp_anyvalue_wrapper_to_cfl_variant`, and inserts it into
+//   `target` via `cfl_kvlist_insert_s` (destroying `value_instance` via
+//   `cfl_variant_destroy` if insertion fails), returning `0` or `-1`. Borrows
+//   `target` and `entry_object`.
+
+extern fn clone_kvlist_entry_from_otlp_json(target: ptr<mut, u8>,
+                                            entry_object: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(target);
+    ensures normal resource_borrowed(entry_object);
+    ensures normal resource_return_none();
+};

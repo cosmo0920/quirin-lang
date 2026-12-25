@@ -339,3 +339,62 @@ contract {
     ensures normal resource_borrowed(perms);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AE4):
+// - `flb_utils_print_setup` (`src/flb_utils.c:248-309`,
+//   `include/fluent-bit/flb_utils.h:44`): logs general settings, inputs,
+//   filters, outputs, and collectors from `config` via `flb_info`. No
+//   allocations, frees, or pointer retention; borrows `config`.
+// - `flb_utils_time_split` (`src/flb_utils.c:852-888`,
+//   `include/fluent-bit/flb_utils.h:60`): parses `seconds[.nanoseconds]` from
+//   `time` via `strtol`, writing `*sec` and `*nsec` on `0` return and
+//   returning `-1` on parse/range error. Borrows `time`, `sec`, and `nsec`.
+// - `flb_utils_proxy_url_split` (`src/flb_utils.c:1911-2130`,
+//   `include/fluent-bit/flb_utils.h:68-70`): splits `in_url` into heap-allocated
+//   components. On `0`, writes non-NULL owned `protocol`, `host`, and `port`
+//   into `*out_protocol`, `*out_host`, and `*out_port`, and nullable owned
+//   `username`/`password` into `*out_username`/`*out_password` when those
+//   out-pointers are non-NULL (freeing unused `username`/`password` when their
+//   out-pointers are `NULL`, `:2096-2108`). On `-1`, frees all partial
+//   allocations (`:2112-2128`) and leaves all five out-params untouched.
+extern fn flb_utils_print_setup(config: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_utils_time_split(time: ptr<const, u8>,
+                               sec: ptr<mut, u8>,
+                               nsec: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(time);
+    ensures normal resource_borrowed(sec);
+    ensures normal resource_borrowed(nsec);
+    ensures normal resource_on_return(eq, 0, resource_written(sec));
+    ensures normal resource_on_return(eq, 0, resource_written(nsec));
+    ensures normal resource_return_none();
+};
+
+extern fn flb_utils_proxy_url_split(in_url: ptr<const, u8>,
+                                    out_protocol: ptr<mut, ptr<mut, u8>>,
+                                    out_username: ptr<mut, ptr<mut, u8>>,
+                                    out_password: ptr<mut, ptr<mut, u8>>,
+                                    out_host: ptr<mut, ptr<mut, u8>>,
+                                    out_port: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(in_url);
+    ensures normal resource_on_return(eq, 0, resource_out(out_protocol, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_protocol));
+    ensures normal resource_on_return(eq, 0, resource_out(out_username, nullable));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_username));
+    ensures normal resource_on_return(eq, 0, resource_out(out_password, nullable));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_password));
+    ensures normal resource_on_return(eq, 0, resource_out(out_host, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_host));
+    ensures normal resource_on_return(eq, 0, resource_out(out_port, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_port));
+    ensures normal resource_return_none();
+};
