@@ -1,0 +1,1167 @@
+{
+  "lean_audit": "AuditEventLoopConcurrency.lean",
+  "lean_module": "QCore.EventLoopConcurrency",
+  "module": "event_loop_concurrency",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 15,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "RegState",
+          "name": "reg_state"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "LoopState",
+          "name": "loop_state"
+        }
+      ],
+      "lean_fn": "decideFree",
+      "lean_output_type": "FreeDecision",
+      "name": "free_decision",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "safe",
+          "id": "free_unregistered_live",
+          "input": {
+            "loop_state": "live",
+            "reg_state": "unregistered"
+          }
+        },
+        {
+          "expected": "safe",
+          "id": "free_unregistered_destroyed",
+          "input": {
+            "loop_state": "destroyed",
+            "reg_state": "unregistered"
+          }
+        },
+        {
+          "expected": "safe",
+          "id": "free_unregistered_unknown",
+          "input": {
+            "loop_state": "unknown",
+            "reg_state": "unregistered"
+          }
+        },
+        {
+          "expected": "unsafeUseAfterRelease",
+          "id": "free_registeredSameLoop_live",
+          "input": {
+            "loop_state": "live",
+            "reg_state": "registeredSameLoop"
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "free_registeredSameLoop_destroyed",
+          "input": {
+            "loop_state": "destroyed",
+            "reg_state": "registeredSameLoop"
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "free_registeredSameLoop_unknown",
+          "input": {
+            "loop_state": "unknown",
+            "reg_state": "registeredSameLoop"
+          }
+        },
+        {
+          "expected": "unsafeUseAfterRelease",
+          "id": "free_registeredOtherLoop_live",
+          "input": {
+            "loop_state": "live",
+            "reg_state": "registeredOtherLoop"
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "free_registeredOtherLoop_destroyed",
+          "input": {
+            "loop_state": "destroyed",
+            "reg_state": "registeredOtherLoop"
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "free_registeredOtherLoop_unknown",
+          "input": {
+            "loop_state": "unknown",
+            "reg_state": "registeredOtherLoop"
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "free_loopDangling_live",
+          "input": {
+            "loop_state": "live",
+            "reg_state": "loopDangling"
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "free_loopDangling_destroyed",
+          "input": {
+            "loop_state": "destroyed",
+            "reg_state": "loopDangling"
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "free_loopDangling_unknown",
+          "input": {
+            "loop_state": "unknown",
+            "reg_state": "loopDangling"
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "free_unknown_live",
+          "input": {
+            "loop_state": "live",
+            "reg_state": "unknown"
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "free_unknown_destroyed",
+          "input": {
+            "loop_state": "destroyed",
+            "reg_state": "unknown"
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "free_unknown_unknown",
+          "input": {
+            "loop_state": "unknown",
+            "reg_state": "unknown"
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 45,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "RegState",
+          "name": "reg_state"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "EventOp",
+          "name": "event_op"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "SeatStatus",
+          "name": "seat_status"
+        }
+      ],
+      "lean_fn": "decideRegisterTransition",
+      "lean_output_type": "TransitionDecision",
+      "name": "register_transition",
+      "output_ctor_arities": {
+        "capacityFull": 1,
+        "ok": 1,
+        "refuseUnknown": 1,
+        "unsafeViolation": 2
+      },
+      "output_kind": "ctor",
+      "vectors": [
+        {
+          "expected": {
+            "args": [
+              "registeredSameLoop"
+            ],
+            "ctor": "ok"
+          },
+          "id": "trans_unregistered_add_available",
+          "input": {
+            "event_op": "add",
+            "reg_state": "unregistered",
+            "seat_status": "available"
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "unregistered"
+            ],
+            "ctor": "capacityFull"
+          },
+          "id": "trans_unregistered_add_full",
+          "input": {
+            "event_op": "add",
+            "reg_state": "unregistered",
+            "seat_status": "full"
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "unknown"
+            ],
+            "ctor": "refuseUnknown"
+          },
+          "id": "trans_unregistered_add_unknown",
+          "input": {
+            "event_op": "add",
+            "reg_state": "unregistered",
+            "seat_status": "unknown"
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "unregistered"
+            ],
+            "ctor": "ok"
+          },
+          "id": "trans_unregistered_del_available",
+          "input": {
+            "event_op": "del",
+            "reg_state": "unregistered",
+            "seat_status": "available"
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "unregistered"
+            ],
+            "ctor": "ok"
+          },
+          "id": "trans_unregistered_del_full",
+          "input": {
+            "event_op": "del",
+            "reg_state": "unregistered",
+            "seat_status": "full"
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "unregistered"
+            ],
+            "ctor": "ok"
+          },
+          "id": "trans_unregistered_del_unknown",
+          "input": {
+            "event_op": "del",
+            "reg_state": "unregistered",
+            "seat_status": "unknown"
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "unregistered"
+            ],
+            "ctor": "ok"
+          },
+          "id": "trans_unregistered_loopDestroy_available",
+          "input": {
+            "event_op": "loopDestroy",
+            "reg_state": "unregistered",
+            "seat_status": "available"
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "unregistered"
+            ],
+            "ctor": "ok"
+          },
+          "id": "trans_unregistered_loopDestroy_full",
+          "input": {
+            "event_op": "loopDestroy",
+            "reg_state": "unregistered",
+            "seat_status": "full"
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "unregistered"
+            ],
+            "ctor": "ok"
+          },
+          "id": "trans_unregistered_loopDestroy_unknown",
+          "input": {
+            "event_op": "loopDestroy",
+            "reg_state": "unregistered",
+            "seat_status": "unknown"
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "registeredSameLoop"
+            ],
+            "ctor": "refuseUnknown"
+          },
+          "id": "trans_registeredSameLoop_add_available",
+          "input": {
+            "event_op": "add",
+            "reg_state": "registeredSameLoop",
+            "seat_status": "available"
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "registeredSameLoop"
+            ],
+            "ctor": "refuseUnknown"
+          },
+          "id": "trans_registeredSameLoop_add_full",
+          "input": {
+            "event_op": "add",
+            "reg_state": "registeredSameLoop",
+            "seat_status": "full"
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "registeredSameLoop"
+            ],
+            "ctor": "refuseUnknown"
+          },
+          "id": "trans_registeredSameLoop_add_unknown",
+          "input": {
+            "event_op": "add",
+            "reg_state": "registeredSameLoop",
+            "seat_status": "unknown"
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "unregistered"
+            ],
+            "ctor": "ok"
+          },
+          "id": "trans_registeredSameLoop_del_available",
+          "input": {
+            "event_op": "del",
+            "reg_state": "registeredSameLoop",
+            "seat_status": "available"
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "unregistered"
+            ],
+            "ctor": "ok"
+          },
+          "id": "trans_registeredSameLoop_del_full",
+          "input": {
+            "event_op": "del",
+            "reg_state": "registeredSameLoop",
+            "seat_status": "full"
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "unregistered"
+            ],
+            "ctor": "ok"
+          },
+          "id": "trans_registeredSameLoop_del_unknown",
+          "input": {
+            "event_op": "del",
+            "reg_state": "registeredSameLoop",
+            "seat_status": "unknown"
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "loopDangling"
+            ],
+            "ctor": "ok"
+          },
+          "id": "trans_registeredSameLoop_loopDestroy_available",
+          "input": {
+            "event_op": "loopDestroy",
+            "reg_state": "registeredSameLoop",
+            "seat_status": "available"
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "loopDangling"
+            ],
+            "ctor": "ok"
+          },
+          "id": "trans_registeredSameLoop_loopDestroy_full",
+          "input": {
+            "event_op": "loopDestroy",
+            "reg_state": "registeredSameLoop",
+            "seat_status": "full"
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "loopDangling"
+            ],
+            "ctor": "ok"
+          },
+          "id": "trans_registeredSameLoop_loopDestroy_unknown",
+          "input": {
+            "event_op": "loopDestroy",
+            "reg_state": "registeredSameLoop",
+            "seat_status": "unknown"
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "registeredOtherLoop"
+            ],
+            "ctor": "refuseUnknown"
+          },
+          "id": "trans_registeredOtherLoop_add_available",
+          "input": {
+            "event_op": "add",
+            "reg_state": "registeredOtherLoop",
+            "seat_status": "available"
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "registeredOtherLoop"
+            ],
+            "ctor": "refuseUnknown"
+          },
+          "id": "trans_registeredOtherLoop_add_full",
+          "input": {
+            "event_op": "add",
+            "reg_state": "registeredOtherLoop",
+            "seat_status": "full"
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "registeredOtherLoop"
+            ],
+            "ctor": "refuseUnknown"
+          },
+          "id": "trans_registeredOtherLoop_add_unknown",
+          "input": {
+            "event_op": "add",
+            "reg_state": "registeredOtherLoop",
+            "seat_status": "unknown"
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "registeredOtherLoop"
+            ],
+            "ctor": "refuseUnknown"
+          },
+          "id": "trans_registeredOtherLoop_del_available",
+          "input": {
+            "event_op": "del",
+            "reg_state": "registeredOtherLoop",
+            "seat_status": "available"
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "registeredOtherLoop"
+            ],
+            "ctor": "refuseUnknown"
+          },
+          "id": "trans_registeredOtherLoop_del_full",
+          "input": {
+            "event_op": "del",
+            "reg_state": "registeredOtherLoop",
+            "seat_status": "full"
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "registeredOtherLoop"
+            ],
+            "ctor": "refuseUnknown"
+          },
+          "id": "trans_registeredOtherLoop_del_unknown",
+          "input": {
+            "event_op": "del",
+            "reg_state": "registeredOtherLoop",
+            "seat_status": "unknown"
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "registeredOtherLoop"
+            ],
+            "ctor": "ok"
+          },
+          "id": "trans_registeredOtherLoop_loopDestroy_available",
+          "input": {
+            "event_op": "loopDestroy",
+            "reg_state": "registeredOtherLoop",
+            "seat_status": "available"
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "registeredOtherLoop"
+            ],
+            "ctor": "ok"
+          },
+          "id": "trans_registeredOtherLoop_loopDestroy_full",
+          "input": {
+            "event_op": "loopDestroy",
+            "reg_state": "registeredOtherLoop",
+            "seat_status": "full"
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "registeredOtherLoop"
+            ],
+            "ctor": "ok"
+          },
+          "id": "trans_registeredOtherLoop_loopDestroy_unknown",
+          "input": {
+            "event_op": "loopDestroy",
+            "reg_state": "registeredOtherLoop",
+            "seat_status": "unknown"
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "loopDangling"
+            ],
+            "ctor": "refuseUnknown"
+          },
+          "id": "trans_loopDangling_add_available",
+          "input": {
+            "event_op": "add",
+            "reg_state": "loopDangling",
+            "seat_status": "available"
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "loopDangling"
+            ],
+            "ctor": "refuseUnknown"
+          },
+          "id": "trans_loopDangling_add_full",
+          "input": {
+            "event_op": "add",
+            "reg_state": "loopDangling",
+            "seat_status": "full"
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "loopDangling"
+            ],
+            "ctor": "refuseUnknown"
+          },
+          "id": "trans_loopDangling_add_unknown",
+          "input": {
+            "event_op": "add",
+            "reg_state": "loopDangling",
+            "seat_status": "unknown"
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "loopDangling",
+              "danglingLoopHandle"
+            ],
+            "ctor": "unsafeViolation"
+          },
+          "id": "trans_loopDangling_del_available",
+          "input": {
+            "event_op": "del",
+            "reg_state": "loopDangling",
+            "seat_status": "available"
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "loopDangling",
+              "danglingLoopHandle"
+            ],
+            "ctor": "unsafeViolation"
+          },
+          "id": "trans_loopDangling_del_full",
+          "input": {
+            "event_op": "del",
+            "reg_state": "loopDangling",
+            "seat_status": "full"
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "loopDangling",
+              "danglingLoopHandle"
+            ],
+            "ctor": "unsafeViolation"
+          },
+          "id": "trans_loopDangling_del_unknown",
+          "input": {
+            "event_op": "del",
+            "reg_state": "loopDangling",
+            "seat_status": "unknown"
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "loopDangling"
+            ],
+            "ctor": "refuseUnknown"
+          },
+          "id": "trans_loopDangling_loopDestroy_available",
+          "input": {
+            "event_op": "loopDestroy",
+            "reg_state": "loopDangling",
+            "seat_status": "available"
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "loopDangling"
+            ],
+            "ctor": "refuseUnknown"
+          },
+          "id": "trans_loopDangling_loopDestroy_full",
+          "input": {
+            "event_op": "loopDestroy",
+            "reg_state": "loopDangling",
+            "seat_status": "full"
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "loopDangling"
+            ],
+            "ctor": "refuseUnknown"
+          },
+          "id": "trans_loopDangling_loopDestroy_unknown",
+          "input": {
+            "event_op": "loopDestroy",
+            "reg_state": "loopDangling",
+            "seat_status": "unknown"
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "unknown"
+            ],
+            "ctor": "refuseUnknown"
+          },
+          "id": "trans_unknown_add_available",
+          "input": {
+            "event_op": "add",
+            "reg_state": "unknown",
+            "seat_status": "available"
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "unknown"
+            ],
+            "ctor": "refuseUnknown"
+          },
+          "id": "trans_unknown_add_full",
+          "input": {
+            "event_op": "add",
+            "reg_state": "unknown",
+            "seat_status": "full"
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "unknown"
+            ],
+            "ctor": "refuseUnknown"
+          },
+          "id": "trans_unknown_add_unknown",
+          "input": {
+            "event_op": "add",
+            "reg_state": "unknown",
+            "seat_status": "unknown"
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "unknown"
+            ],
+            "ctor": "refuseUnknown"
+          },
+          "id": "trans_unknown_del_available",
+          "input": {
+            "event_op": "del",
+            "reg_state": "unknown",
+            "seat_status": "available"
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "unknown"
+            ],
+            "ctor": "refuseUnknown"
+          },
+          "id": "trans_unknown_del_full",
+          "input": {
+            "event_op": "del",
+            "reg_state": "unknown",
+            "seat_status": "full"
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "unknown"
+            ],
+            "ctor": "refuseUnknown"
+          },
+          "id": "trans_unknown_del_unknown",
+          "input": {
+            "event_op": "del",
+            "reg_state": "unknown",
+            "seat_status": "unknown"
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "unknown"
+            ],
+            "ctor": "refuseUnknown"
+          },
+          "id": "trans_unknown_loopDestroy_available",
+          "input": {
+            "event_op": "loopDestroy",
+            "reg_state": "unknown",
+            "seat_status": "available"
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "unknown"
+            ],
+            "ctor": "refuseUnknown"
+          },
+          "id": "trans_unknown_loopDestroy_full",
+          "input": {
+            "event_op": "loopDestroy",
+            "reg_state": "unknown",
+            "seat_status": "full"
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              "unknown"
+            ],
+            "ctor": "refuseUnknown"
+          },
+          "id": "trans_unknown_loopDestroy_unknown",
+          "input": {
+            "event_op": "loopDestroy",
+            "reg_state": "unknown",
+            "seat_status": "unknown"
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 36,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "AccessKind",
+          "name": "access_kind"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "ChannelOrderStatus",
+          "name": "channel_order"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "LockStatus",
+          "name": "lock_status"
+        }
+      ],
+      "lean_fn": "decideRace",
+      "lean_output_type": "RaceDecision",
+      "name": "race_decision",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "raceFree",
+          "id": "race_readRead_ordered_commonLock",
+          "input": {
+            "access_kind": "readRead",
+            "channel_order": "ordered",
+            "lock_status": "commonLock"
+          }
+        },
+        {
+          "expected": "raceFree",
+          "id": "race_readRead_ordered_noCommonLock",
+          "input": {
+            "access_kind": "readRead",
+            "channel_order": "ordered",
+            "lock_status": "noCommonLock"
+          }
+        },
+        {
+          "expected": "raceFree",
+          "id": "race_readRead_ordered_unknown",
+          "input": {
+            "access_kind": "readRead",
+            "channel_order": "ordered",
+            "lock_status": "unknown"
+          }
+        },
+        {
+          "expected": "raceFree",
+          "id": "race_readRead_unordered_commonLock",
+          "input": {
+            "access_kind": "readRead",
+            "channel_order": "unordered",
+            "lock_status": "commonLock"
+          }
+        },
+        {
+          "expected": "raceFree",
+          "id": "race_readRead_unordered_noCommonLock",
+          "input": {
+            "access_kind": "readRead",
+            "channel_order": "unordered",
+            "lock_status": "noCommonLock"
+          }
+        },
+        {
+          "expected": "raceFree",
+          "id": "race_readRead_unordered_unknown",
+          "input": {
+            "access_kind": "readRead",
+            "channel_order": "unordered",
+            "lock_status": "unknown"
+          }
+        },
+        {
+          "expected": "raceFree",
+          "id": "race_readRead_unknown_commonLock",
+          "input": {
+            "access_kind": "readRead",
+            "channel_order": "unknown",
+            "lock_status": "commonLock"
+          }
+        },
+        {
+          "expected": "raceFree",
+          "id": "race_readRead_unknown_noCommonLock",
+          "input": {
+            "access_kind": "readRead",
+            "channel_order": "unknown",
+            "lock_status": "noCommonLock"
+          }
+        },
+        {
+          "expected": "raceFree",
+          "id": "race_readRead_unknown_unknown",
+          "input": {
+            "access_kind": "readRead",
+            "channel_order": "unknown",
+            "lock_status": "unknown"
+          }
+        },
+        {
+          "expected": "raceFree",
+          "id": "race_readWrite_ordered_commonLock",
+          "input": {
+            "access_kind": "readWrite",
+            "channel_order": "ordered",
+            "lock_status": "commonLock"
+          }
+        },
+        {
+          "expected": "raceFree",
+          "id": "race_readWrite_ordered_noCommonLock",
+          "input": {
+            "access_kind": "readWrite",
+            "channel_order": "ordered",
+            "lock_status": "noCommonLock"
+          }
+        },
+        {
+          "expected": "raceFree",
+          "id": "race_readWrite_ordered_unknown",
+          "input": {
+            "access_kind": "readWrite",
+            "channel_order": "ordered",
+            "lock_status": "unknown"
+          }
+        },
+        {
+          "expected": "raceFree",
+          "id": "race_readWrite_unordered_commonLock",
+          "input": {
+            "access_kind": "readWrite",
+            "channel_order": "unordered",
+            "lock_status": "commonLock"
+          }
+        },
+        {
+          "expected": "dataRace",
+          "id": "race_readWrite_unordered_noCommonLock",
+          "input": {
+            "access_kind": "readWrite",
+            "channel_order": "unordered",
+            "lock_status": "noCommonLock"
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "race_readWrite_unordered_unknown",
+          "input": {
+            "access_kind": "readWrite",
+            "channel_order": "unordered",
+            "lock_status": "unknown"
+          }
+        },
+        {
+          "expected": "raceFree",
+          "id": "race_readWrite_unknown_commonLock",
+          "input": {
+            "access_kind": "readWrite",
+            "channel_order": "unknown",
+            "lock_status": "commonLock"
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "race_readWrite_unknown_noCommonLock",
+          "input": {
+            "access_kind": "readWrite",
+            "channel_order": "unknown",
+            "lock_status": "noCommonLock"
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "race_readWrite_unknown_unknown",
+          "input": {
+            "access_kind": "readWrite",
+            "channel_order": "unknown",
+            "lock_status": "unknown"
+          }
+        },
+        {
+          "expected": "raceFree",
+          "id": "race_writeRead_ordered_commonLock",
+          "input": {
+            "access_kind": "writeRead",
+            "channel_order": "ordered",
+            "lock_status": "commonLock"
+          }
+        },
+        {
+          "expected": "raceFree",
+          "id": "race_writeRead_ordered_noCommonLock",
+          "input": {
+            "access_kind": "writeRead",
+            "channel_order": "ordered",
+            "lock_status": "noCommonLock"
+          }
+        },
+        {
+          "expected": "raceFree",
+          "id": "race_writeRead_ordered_unknown",
+          "input": {
+            "access_kind": "writeRead",
+            "channel_order": "ordered",
+            "lock_status": "unknown"
+          }
+        },
+        {
+          "expected": "raceFree",
+          "id": "race_writeRead_unordered_commonLock",
+          "input": {
+            "access_kind": "writeRead",
+            "channel_order": "unordered",
+            "lock_status": "commonLock"
+          }
+        },
+        {
+          "expected": "dataRace",
+          "id": "race_writeRead_unordered_noCommonLock",
+          "input": {
+            "access_kind": "writeRead",
+            "channel_order": "unordered",
+            "lock_status": "noCommonLock"
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "race_writeRead_unordered_unknown",
+          "input": {
+            "access_kind": "writeRead",
+            "channel_order": "unordered",
+            "lock_status": "unknown"
+          }
+        },
+        {
+          "expected": "raceFree",
+          "id": "race_writeRead_unknown_commonLock",
+          "input": {
+            "access_kind": "writeRead",
+            "channel_order": "unknown",
+            "lock_status": "commonLock"
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "race_writeRead_unknown_noCommonLock",
+          "input": {
+            "access_kind": "writeRead",
+            "channel_order": "unknown",
+            "lock_status": "noCommonLock"
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "race_writeRead_unknown_unknown",
+          "input": {
+            "access_kind": "writeRead",
+            "channel_order": "unknown",
+            "lock_status": "unknown"
+          }
+        },
+        {
+          "expected": "raceFree",
+          "id": "race_writeWrite_ordered_commonLock",
+          "input": {
+            "access_kind": "writeWrite",
+            "channel_order": "ordered",
+            "lock_status": "commonLock"
+          }
+        },
+        {
+          "expected": "raceFree",
+          "id": "race_writeWrite_ordered_noCommonLock",
+          "input": {
+            "access_kind": "writeWrite",
+            "channel_order": "ordered",
+            "lock_status": "noCommonLock"
+          }
+        },
+        {
+          "expected": "raceFree",
+          "id": "race_writeWrite_ordered_unknown",
+          "input": {
+            "access_kind": "writeWrite",
+            "channel_order": "ordered",
+            "lock_status": "unknown"
+          }
+        },
+        {
+          "expected": "raceFree",
+          "id": "race_writeWrite_unordered_commonLock",
+          "input": {
+            "access_kind": "writeWrite",
+            "channel_order": "unordered",
+            "lock_status": "commonLock"
+          }
+        },
+        {
+          "expected": "dataRace",
+          "id": "race_writeWrite_unordered_noCommonLock",
+          "input": {
+            "access_kind": "writeWrite",
+            "channel_order": "unordered",
+            "lock_status": "noCommonLock"
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "race_writeWrite_unordered_unknown",
+          "input": {
+            "access_kind": "writeWrite",
+            "channel_order": "unordered",
+            "lock_status": "unknown"
+          }
+        },
+        {
+          "expected": "raceFree",
+          "id": "race_writeWrite_unknown_commonLock",
+          "input": {
+            "access_kind": "writeWrite",
+            "channel_order": "unknown",
+            "lock_status": "commonLock"
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "race_writeWrite_unknown_noCommonLock",
+          "input": {
+            "access_kind": "writeWrite",
+            "channel_order": "unknown",
+            "lock_status": "noCommonLock"
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "race_writeWrite_unknown_unknown",
+          "input": {
+            "access_kind": "writeWrite",
+            "channel_order": "unknown",
+            "lock_status": "unknown"
+          }
+        }
+      ]
+    }
+  ]
+}

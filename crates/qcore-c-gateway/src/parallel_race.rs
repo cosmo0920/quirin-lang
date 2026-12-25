@@ -378,6 +378,24 @@ struct FlowState {
     loop_fresh_allocs: BTreeSet<String>,
     /// Declared receiver struct/typedef type per variable name (`reload -> "struct reload_ctx"`).
     var_types: BTreeMap<String, String>,
+    /// Channel/pipe handles on which a send *may* have occurred on some path
+    /// reaching this program point (joined by union).
+    may_sent_channels: BTreeSet<String>,
+    /// Channel/pipe handles on which a receive is guaranteed on every path
+    /// reaching this program point (joined by intersection).
+    must_received_channels: BTreeSet<String>,
+    /// Non-loop accesses recorded on paths reaching this point, mapped to the
+    /// `may_sent_channels` set that was active when the access occurred.
+    pre_send_accesses: BTreeMap<usize, BTreeSet<String>>,
+    /// Event loops on which `mk_event_wait` / `event_wait` has executed on
+    /// every path reaching this point (joined by intersection).
+    waited_loops: BTreeSet<String>,
+    /// Event handles removed via `mk_event_del` (joined by union, fail-closed).
+    deleted_loop_events: BTreeSet<String>,
+    /// Active `mk_event_foreach(ev_var, loop_key)` context while walking its body.
+    active_foreach_event: Option<(String, String)>,
+    /// Simple pointer/handle aliases for thread-id containers (`thi.th <-> th`).
+    tid_handle_aliases: BTreeMap<String, BTreeSet<String>>,
 }
 
 impl FlowState {
@@ -386,6 +404,20 @@ impl FlowState {
             .retain(|lock| other.must_held_locks.contains(lock));
         self.checked_joined
             .retain(|tid| other.checked_joined.contains(tid));
+        self.must_received_channels
+            .retain(|ch| other.must_received_channels.contains(ch));
+        self.waited_loops
+            .retain(|lp| other.waited_loops.contains(lp));
+        self.may_sent_channels
+            .extend(other.may_sent_channels.iter().cloned());
+        self.deleted_loop_events
+            .extend(other.deleted_loop_events.iter().cloned());
+        for (acc_idx, other_may_sent) in &other.pre_send_accesses {
+            self.pre_send_accesses
+                .entry(*acc_idx)
+                .and_modify(|existing| existing.extend(other_may_sent.iter().cloned()))
+                .or_insert_with(|| other_may_sent.clone());
+        }
         for (root, workers) in &other.spawned_roots {
             self.spawned_roots
                 .entry(root.clone())
@@ -409,6 +441,25 @@ impl FlowState {
             .extend(other.loop_fresh_allocs.iter().cloned());
         for (k, v) in &other.var_types {
             self.var_types.entry(k.clone()).or_insert_with(|| v.clone());
+        }
+        for (k, v) in &other.tid_handle_aliases {
+            self.tid_handle_aliases
+                .entry(k.clone())
+                .or_default()
+                .extend(v.iter().cloned());
+        }
+    }
+
+    fn record_joined_tid(&mut self, tid: String) {
+        self.checked_joined.insert(tid.clone());
+        // If `tid` is `prefix.field` and `prefix` aliases another handle `alt`,
+        // also mark `alt.field` as joined (e.g. `thi->th = th; pthread_join(thi->th->tid, NULL)`).
+        if let Some((prefix, suffix)) = tid.rsplit_once('.')
+            && let Some(alts) = self.tid_handle_aliases.get(prefix)
+        {
+            for alt in alts {
+                self.checked_joined.insert(format!("{alt}.{suffix}"));
+            }
         }
     }
 
@@ -563,6 +614,16 @@ fn walk_block(
                     {
                         then_state.remove_failed_worker(&failed_root, &failed_entry, &failed_tid);
                     }
+                    if let Some((ev_var, loop_key)) = &state.active_foreach_event
+                        && state.waited_loops.contains(loop_key)
+                        && let Some(ch_key) = foreach_matched_channel_in_condition(
+                            cond_tokens,
+                            ev_var,
+                            &state.deleted_loop_events,
+                        )
+                    {
+                        then_state.must_received_channels.insert(ch_key);
+                    }
                     let (next_after_then, then_exited) = walk_single_stmt(
                         tokens,
                         close_cond + 1,
@@ -605,6 +666,33 @@ fn walk_block(
                         }
                         idx = next_after_then;
                     }
+                    continue;
+                }
+            }
+            "mk_event_foreach" => {
+                if tokens.get(idx + 1).is_some_and(|t| t.text == "(")
+                    && let Some(close_cond) = matching(tokens, idx + 1, "(", ")")
+                {
+                    let args = split_call_args(&tokens[idx + 2..close_cond]);
+                    let ev_var = args.first().and_then(|a| extract_simple_ident(a));
+                    let loop_key = args.get(1).and_then(|a| extract_channel_key(a));
+                    let mut loop_state = state.clone();
+                    loop_state.loop_fresh_allocs.clear();
+                    let saved_foreach = loop_state.active_foreach_event.clone();
+                    loop_state.active_foreach_event = ev_var.zip(loop_key);
+                    let (next, _) = walk_single_stmt(
+                        tokens,
+                        close_cond + 1,
+                        function,
+                        contracts,
+                        true,
+                        &mut loop_state,
+                        gotos,
+                        summary,
+                    );
+                    loop_state.active_foreach_event = saved_foreach;
+                    state.join_with(&loop_state);
+                    idx = next;
                     continue;
                 }
             }
@@ -808,6 +896,21 @@ fn scan_expr_tokens(
         {
             state.param_aliases.insert(lhs.clone());
         }
+        if let (Some(lhs_key), Some(rhs_key)) =
+            (extract_lhs_tid_key(&tokens[..eq_pos]), extract_tid_key(rhs))
+            && lhs_key != rhs_key
+        {
+            state
+                .tid_handle_aliases
+                .entry(lhs_key.clone())
+                .or_default()
+                .insert(rhs_key.clone());
+            state
+                .tid_handle_aliases
+                .entry(rhs_key)
+                .or_default()
+                .insert(lhs_key);
+        }
         if in_loop
             && rhs.iter().any(|t| {
                 matches!(
@@ -850,6 +953,11 @@ fn scan_expr_tokens(
                 || contracts.join_of(callee).is_some()
                 || contracts.lock_of(callee).is_some()
                 || contracts.unlock_of(callee).is_some()
+                || contracts.channel_send_of(callee).is_some()
+                || contracts.channel_recv_of(callee).is_some()
+                || contracts.channel_create_of(callee).is_some()
+                || contracts.event_wait_of(callee).is_some()
+                || is_builtin_channel_or_event_callee(callee)
                 || is_release_callee(callee);
 
             // Check if this is an indirect call via struct member (`x->cb(...)`).
@@ -913,9 +1021,9 @@ fn scan_expr_tokens(
                     || arg_root
                         .as_ref()
                         .is_some_and(|r| state.loop_fresh_allocs.contains(r));
-                let assigned_lhs =
-                    (i >= 2 && tokens[i - 1].text == "=" && is_ident(&tokens[i - 2].text))
-                        .then(|| tokens[i - 2].text.clone());
+                let assigned_lhs = (i >= 2 && tokens[i - 1].text == "=")
+                    .then(|| extract_lhs_tid_key(&tokens[..i - 1]))
+                    .flatten();
                 let tid = match (&assigned_lhs, return_tid_field) {
                     (Some(lhs), Some(field)) => Some(format!("{lhs}.{field}")),
                     _ => None,
@@ -950,8 +1058,29 @@ fn scan_expr_tokens(
             }
 
             if contracts.is_start_worker(callee) {
-                for (root, workers) in std::mem::take(&mut state.deferred_roots) {
+                let deferred = std::mem::take(&mut state.deferred_roots);
+                let total_deferred: usize = deferred.values().map(BTreeSet::len).sum();
+                let single_worker = if total_deferred == 1 {
+                    deferred.iter().next().and_then(|(root, workers)| {
+                        workers
+                            .iter()
+                            .next()
+                            .map(|(entry, tid)| (root.clone(), entry.clone(), tid.clone()))
+                    })
+                } else {
+                    None
+                };
+                for (root, workers) in deferred {
                     state.spawned_roots.entry(root).or_default().extend(workers);
+                }
+                if let Some((arg_root, entry, tid)) = single_worker
+                    && i >= 2
+                    && tokens[i - 1].text == "="
+                    && is_ident(&tokens[i - 2].text)
+                {
+                    state
+                        .spawn_result_roots
+                        .insert(tokens[i - 2].text.clone(), (arg_root, entry, tid));
                 }
                 i = close_paren + 1;
                 continue;
@@ -1011,11 +1140,117 @@ fn scan_expr_tokens(
 
             if let Some(tid_idx) = contracts.join_of(callee) {
                 if let Some(tid) = args.get(tid_idx).and_then(|a| extract_tid_key(a)) {
-                    state.checked_joined.insert(tid);
+                    state.record_joined_tid(tid);
                 } else {
                     summary.unmodeled_reasons.insert(format!(
                         "unreadable join thread-id argument to `{callee}` at line {call_line}"
                     ));
+                }
+                i = close_paren + 1;
+                continue;
+            }
+
+            // Channel / event-loop creation and registration bindings.
+            if let Some((r_idx, w_idx, ev_idx)) = contracts
+                .channel_create_of(callee)
+                .or_else(|| (callee == "mk_event_channel_create").then_some((1, 2, Some(3))))
+            {
+                let r_key = args.get(r_idx).and_then(|a| extract_channel_key(a));
+                let w_key = args.get(w_idx).and_then(|a| extract_channel_key(a));
+                let ev_key = ev_idx
+                    .and_then(|idx| args.get(idx))
+                    .and_then(|a| extract_channel_key(a));
+                if let (Some(rk), Some(wk)) = (&r_key, &w_key)
+                    && rk != wk
+                {
+                    summary.channel_aliases.push((wk.clone(), rk.clone()));
+                }
+                if let (Some(rk), Some(ek)) = (&r_key, &ev_key)
+                    && rk != ek
+                {
+                    summary.channel_aliases.push((ek.clone(), rk.clone()));
+                } else if let (Some(wk), Some(ek)) = (&w_key, &ev_key)
+                    && wk != ek
+                {
+                    summary.channel_aliases.push((ek.clone(), wk.clone()));
+                }
+                if let Some(ek) = ev_key {
+                    state.deleted_loop_events.remove(&ek);
+                }
+                i = close_paren + 1;
+                continue;
+            }
+
+            if callee == "mk_event_add" {
+                let fd_key = args.get(1).and_then(|a| extract_channel_key(a));
+                let ev_key = args.get(4).and_then(|a| extract_channel_key(a));
+                if let (Some(fk), Some(ek)) = (&fd_key, &ev_key)
+                    && fk != ek
+                {
+                    summary.channel_aliases.push((ek.clone(), fk.clone()));
+                }
+                if let Some(ek) = ev_key {
+                    state.deleted_loop_events.remove(&ek);
+                }
+                i = close_paren + 1;
+                continue;
+            }
+
+            if callee == "mk_event_del" {
+                if let Some(ev_key) = args.get(1).and_then(|a| extract_channel_key(a)) {
+                    state.deleted_loop_events.insert(ev_key);
+                }
+                i = close_paren + 1;
+                continue;
+            }
+
+            if let Some(loop_idx) = contracts
+                .event_wait_of(callee)
+                .or_else(|| matches!(callee, "mk_event_wait" | "mk_event_wait_2").then_some(0))
+            {
+                if let Some(loop_key) = args.get(loop_idx).and_then(|a| extract_channel_key(a)) {
+                    state.waited_loops.insert(loop_key);
+                }
+                i = close_paren + 1;
+                continue;
+            }
+
+            // Directional channel/pipe SEND (`flb_pipe_w`, `mk_pipe_w`, `mk_event_inject`,
+            // or contracted `channel_send`). Fail-closed: unreadable handles do not stamp.
+            if let Some(ch_idx) = contracts.channel_send_of(callee).or(match callee {
+                "flb_pipe_w" | "mk_pipe_w" => Some(0),
+                "mk_event_inject" => Some(1),
+                _ => None,
+            }) {
+                if let Some(ch_key) = args.get(ch_idx).and_then(|a| extract_channel_key(a)) {
+                    if in_loop {
+                        summary.loop_sent_channels.insert(ch_key.clone());
+                    } else {
+                        *summary.sent_channels.entry(ch_key.clone()).or_insert(0) += 1;
+                        if !state.may_sent_channels.contains(&ch_key) {
+                            for (&acc_idx, acc_may_sent) in &state.pre_send_accesses {
+                                if !acc_may_sent.contains(&ch_key)
+                                    && let Some(acc) = summary.accesses.get_mut(acc_idx)
+                                {
+                                    acc.before_send_channels.insert(ch_key.clone());
+                                }
+                            }
+                        }
+                    }
+                    state.may_sent_channels.insert(ch_key);
+                }
+                i = close_paren + 1;
+                continue;
+            }
+
+            // Directional channel/pipe RECEIVE (`flb_pipe_r`, `mk_pipe_r`, or contracted
+            // `channel_recv`). Fail-closed: unreadable handles do not establish receipt.
+            if let Some(ch_idx) = contracts
+                .channel_recv_of(callee)
+                .or_else(|| matches!(callee, "flb_pipe_r" | "mk_pipe_r").then_some(0))
+            {
+                if let Some(ch_key) = args.get(ch_idx).and_then(|a| extract_channel_key(a)) {
+                    state.must_received_channels.insert(ch_key);
                 }
                 i = close_paren + 1;
                 continue;
@@ -1090,6 +1325,7 @@ fn scan_expr_tokens(
                     let is_write = is_write_context(tokens, i, after);
                     let live_worker_entries = state.live_concurrent_entries(root);
                     let after_spawn_before_join = !live_worker_entries.is_empty();
+                    let acc_idx = summary.accesses.len();
                     summary.accesses.push(FieldAccess {
                         function: function.to_owned(),
                         line: tokens[i].line,
@@ -1105,7 +1341,14 @@ fn scan_expr_tokens(
                         after_spawn_before_join,
                         live_worker_entries,
                         is_shared_root: state.is_shared_root(root),
+                        before_send_channels: BTreeSet::new(),
+                        must_received_channels: state.must_received_channels.clone(),
                     });
+                    if !in_loop {
+                        state
+                            .pre_send_accesses
+                            .insert(acc_idx, state.may_sent_channels.clone());
+                    }
                 }
                 i = after;
                 continue;
@@ -1386,47 +1629,172 @@ fn extract_descriptor_spawns(
     }
 }
 
-/// Extract a thread-id key from `&tid`, `tid`, `&ctx->tid`, `ctx->tid`, or
-/// `&runtime->workers[i].thread`.
+/// Extract a thread-id key from `&tid`, `tid`, `&ctx->tid`, `ctx->tid`,
+/// `thi->th->tid`, `(pthread_t) th->tid`, or `&runtime->workers[i].thread`.
 fn extract_tid_key(arg: &[Token]) -> Option<String> {
     let mut slice = arg;
-    while slice.first().is_some_and(|t| t.text == "&") {
-        slice = &slice[1..];
+    loop {
+        if slice.first().is_some_and(|t| t.text == "&") {
+            slice = &slice[1..];
+            continue;
+        }
+        if slice.first().is_some_and(|t| t.text == "(")
+            && let Some(close) = matching(slice, 0, "(", ")")
+            && close + 1 < slice.len()
+        {
+            slice = &slice[close + 1..];
+            continue;
+        }
+        break;
     }
-    if slice.len() == 1 && is_ident(&slice[0].text) {
-        return Some(slice[0].text.clone());
+    if slice.is_empty() || !is_ident(&slice[0].text) {
+        return None;
     }
-    if slice.len() == 4
-        && is_ident(&slice[0].text)
-        && slice[1].text == "-"
-        && slice[2].text == ">"
-        && is_ident(&slice[3].text)
-    {
-        return Some(format!("{}.{}", slice[0].text, slice[3].text));
+    let mut parts = vec![slice[0].text.as_str()];
+    let mut pos = 1usize;
+    while pos < slice.len() {
+        if slice[pos].text == "-"
+            && slice.get(pos + 1).is_some_and(|t| t.text == ">")
+            && let Some(field) = slice.get(pos + 2)
+            && is_ident(&field.text)
+        {
+            parts.push(field.text.as_str());
+            pos += 3;
+        } else if slice[pos].text == "."
+            && let Some(field) = slice.get(pos + 1)
+            && is_ident(&field.text)
+        {
+            parts.push(field.text.as_str());
+            pos += 2;
+        } else if slice[pos].text == "["
+            && let Some(close_br) = matching(slice, pos, "[", "]")
+        {
+            pos = close_br + 1;
+        } else {
+            return None;
+        }
     }
-    if slice.len() == 3
-        && is_ident(&slice[0].text)
-        && slice[1].text == "."
-        && is_ident(&slice[2].text)
-    {
-        return Some(format!("{}.{}", slice[0].text, slice[2].text));
+    Some(parts.join("."))
+}
+
+/// Extract the LHS target key before `=` (handling both plain `th = ...`,
+/// typed declarations `struct flb_tp_thread *th = ...`, and struct-member
+/// assignments `thi->th = ...`).
+fn extract_lhs_tid_key(lhs_tokens: &[Token]) -> Option<String> {
+    if lhs_tokens.is_empty() {
+        return None;
     }
-    // `&base->field[idx].member` -> `base.field.member`
-    if slice.len() >= 6
-        && is_ident(&slice[0].text)
-        && slice[1].text == "-"
-        && slice[2].text == ">"
-        && is_ident(&slice[3].text)
-        && let Some(dot_pos) = slice.iter().rposition(|t| t.text == ".")
-        && let Some(member) = slice.get(dot_pos + 1)
-        && is_ident(&member.text)
-    {
-        return Some(format!(
-            "{}.{}.{}",
-            slice[0].text, slice[3].text, member.text
-        ));
+    if let Some(key) = extract_tid_key(lhs_tokens) {
+        return Some(key);
     }
-    None
+    // Fall back to the final identifier for typed declarations (`struct T *th`).
+    let last = lhs_tokens.last()?;
+    is_ident(&last.text).then(|| last.text.clone())
+}
+
+/// Extract a canonical channel/pipe/event handle key from an argument expression
+/// such as `&ctx->ch_event[0]`, `ctx->ch_event[1]`, `&ctx->event`, `ctx->evl`,
+/// or `ch[1]`. Fail-closed: returns `None` for literals, `NULL`, function calls,
+/// dynamic array subscripts (`ch[i]`), or complex expressions.
+fn extract_channel_key(arg: &[Token]) -> Option<String> {
+    let mut slice = arg;
+    loop {
+        if slice.first().is_some_and(|t| t.text == "&") {
+            slice = &slice[1..];
+            continue;
+        }
+        if slice.first().is_some_and(|t| t.text == "(")
+            && let Some(close) = matching(slice, 0, "(", ")")
+            && close + 1 < slice.len()
+        {
+            slice = &slice[close + 1..];
+            continue;
+        }
+        break;
+    }
+    if slice.is_empty() || !is_ident(&slice[0].text) {
+        return None;
+    }
+    if matches!(slice[0].text.as_str(), "NULL" | "SIG_IGN" | "SIG_DFL") {
+        return None;
+    }
+    let mut last_field = slice[0].text.as_str();
+    let mut pos = 1usize;
+    while pos < slice.len() {
+        if slice[pos].text == "-"
+            && slice.get(pos + 1).is_some_and(|t| t.text == ">")
+            && let Some(field) = slice.get(pos + 2)
+            && is_ident(&field.text)
+        {
+            last_field = field.text.as_str();
+            pos += 3;
+        } else if slice[pos].text == "."
+            && let Some(field) = slice.get(pos + 1)
+            && is_ident(&field.text)
+        {
+            last_field = field.text.as_str();
+            pos += 2;
+        } else if slice[pos].text == "["
+            && let Some(close_br) = matching(slice, pos, "[", "]")
+            && close_br + 1 == slice.len()
+            && close_br == pos + 2
+            && matches!(slice[pos + 1].text.as_str(), "0" | "1")
+        {
+            pos = close_br + 1;
+        } else {
+            return None;
+        }
+    }
+    Some(last_field.to_owned())
+}
+
+fn is_builtin_channel_or_event_callee(callee: &str) -> bool {
+    matches!(
+        callee,
+        "mk_event_channel_create"
+            | "mk_event_add"
+            | "mk_event_del"
+            | "mk_event_inject"
+            | "mk_event_wait"
+            | "mk_event_wait_2"
+            | "flb_pipe_w"
+            | "flb_pipe_r"
+            | "mk_pipe_w"
+            | "mk_pipe_r"
+    )
+}
+
+/// Detect an event-dispatch guard inside `mk_event_foreach(ev_var, loop)`:
+/// `ev_var == &ctx->event` or `ev_var->fd == ctx->ch_event[0]` (or reversed).
+fn foreach_matched_channel_in_condition(
+    cond: &[Token],
+    ev_var: &str,
+    deleted_events: &BTreeSet<String>,
+) -> Option<String> {
+    let eq_pos = (0..cond.len().saturating_sub(1))
+        .find(|&i| cond[i].text == "=" && cond[i + 1].text == "=")?;
+    let lhs = &cond[..eq_pos];
+    let rhs = &cond[eq_pos + 2..];
+    let is_ev_expr = |s: &[Token]| {
+        (s.len() == 1 && s[0].text == ev_var)
+            || (s.len() == 4
+                && s[0].text == ev_var
+                && s[1].text == "-"
+                && s[2].text == ">"
+                && s[3].text == "fd")
+    };
+    let target = if is_ev_expr(lhs) {
+        rhs
+    } else if is_ev_expr(rhs) {
+        lhs
+    } else {
+        return None;
+    };
+    let ch_key = extract_channel_key(target)?;
+    if deleted_events.contains(&ch_key) {
+        return None;
+    }
+    Some(ch_key)
 }
 
 /// Extract the lock field name from `&ctx->lock`, `&ctx.lock`, `ctx->lock`,
@@ -2667,6 +3035,382 @@ int test_shared_ctx_racy(void) {
         assert!(racy.diagnostics.iter().any(|d| matches!(
             &d.kind,
             ParallelDiagnosticKind::UnsynchronizedRace { field, .. } if field == "res_b"
+        )));
+    }
+
+    #[test]
+    fn mk_event_channel_and_pipe_handoff_is_safe_and_post_foreach_is_unsafe() {
+        let contracts = builtin_parallel_contracts().unwrap();
+        let safe_pipe_src = r#"
+static void *event_worker(void *arg) {
+    struct flb_ctx *ctx = arg;
+    struct mk_event *event;
+    int val;
+    mk_event_wait(ctx->evl);
+    mk_event_foreach(event, ctx->evl) {
+        flb_pipe_r(ctx->ch_event[0], &val, sizeof(val));
+        int x = ctx->payload;
+    }
+    return 0;
+}
+
+int start_with_pipe(struct flb_ctx *ctx) {
+    pthread_t tid;
+    int val = 1;
+    mk_event_channel_create(ctx->evl, &ctx->ch_event[0], &ctx->ch_event[1], &ctx->event);
+    pthread_create(&tid, 0, event_worker, ctx);
+    ctx->payload = 42;
+    flb_pipe_w(ctx->ch_event[1], &val, sizeof(val));
+    pthread_join(tid, 0);
+    return 0;
+}
+"#;
+        let safe_pipe =
+            analyze_c_units_parallel(&[("ev_pipe.c".into(), safe_pipe_src.into())], &contracts);
+        assert_eq!(
+            safe_pipe.verdict,
+            ParallelVerdict::Safe,
+            "ordered mk_event_channel + flb_pipe_w -> mk_event_wait + flb_pipe_r must be Safe: {:?}",
+            safe_pipe.diagnostics
+        );
+
+        let safe_inject_src = r#"
+static void *inject_worker(void *arg) {
+    struct flb_ctx *ctx = arg;
+    struct mk_event *event;
+    mk_event_wait(ctx->evl);
+    mk_event_foreach(event, ctx->evl) {
+        if (event == &ctx->event) {
+            int x = ctx->payload;
+        }
+    }
+    return 0;
+}
+
+int start_with_inject(struct flb_ctx *ctx) {
+    pthread_t tid;
+    mk_event_channel_create(ctx->evl, &ctx->ch_event[0], &ctx->ch_event[1], &ctx->event);
+    pthread_create(&tid, 0, inject_worker, ctx);
+    ctx->payload = 99;
+    mk_event_inject(ctx->evl, &ctx->event, 1, 0);
+    pthread_join(tid, 0);
+    return 0;
+}
+"#;
+        let safe_inject =
+            analyze_c_units_parallel(&[("ev_inj.c".into(), safe_inject_src.into())], &contracts);
+        assert_eq!(
+            safe_inject.verdict,
+            ParallelVerdict::Safe,
+            "ordered mk_event_inject -> mk_event_wait + mk_event_foreach guard must be Safe: {:?}",
+            safe_inject.diagnostics
+        );
+
+        // Accessing `ctx->payload` AFTER `mk_event_foreach` (which may run 0 times)
+        // must NOT assume `flb_pipe_r` executed -> Unsafe.
+        let after_foreach_src = r#"
+static void *after_foreach_worker(void *arg) {
+    struct flb_ctx *ctx = arg;
+    struct mk_event *event;
+    int val;
+    mk_event_wait(ctx->evl);
+    mk_event_foreach(event, ctx->evl) {
+        flb_pipe_r(ctx->ch_event[0], &val, sizeof(val));
+    }
+    int y = ctx->payload;
+    return 0;
+}
+
+int start_after_foreach(struct flb_ctx *ctx) {
+    pthread_t tid;
+    int val = 1;
+    pthread_create(&tid, 0, after_foreach_worker, ctx);
+    ctx->payload = 42;
+    flb_pipe_w(ctx->ch_event[1], &val, sizeof(val));
+    pthread_join(tid, 0);
+    return 0;
+}
+"#;
+        let after_foreach = analyze_c_units_parallel(
+            &[("ev_after.c".into(), after_foreach_src.into())],
+            &contracts,
+        );
+        assert_eq!(after_foreach.verdict, ParallelVerdict::Unsafe);
+    }
+
+    #[test]
+    fn asymmetric_startup_pipe_with_unordered_teardown_write_stays_unsafe() {
+        // Mirrors `flb_lib.c:924` vs `:983`: startup pipe orders worker's initial
+        // `ctx->status = 1` before master's post-recv read, but does NOT order
+        // worker's subsequent loop/teardown access against master's teardown write.
+        let contracts = builtin_parallel_contracts().unwrap();
+        let src = r#"
+static void flb_lib_worker(void *data) {
+    struct flb_ctx *ctx = data;
+    int val = 1;
+    ctx->status = 1;
+    flb_pipe_w(ctx->ch_manager[1], &val, sizeof(val));
+    while (ctx->status == 1) {
+        int running = ctx->status;
+    }
+}
+
+int flb_start_and_stop(struct flb_ctx *ctx) {
+    int val;
+    flb_worker_create(flb_lib_worker, ctx, &ctx->tid, ctx->config);
+    flb_pipe_r(ctx->ch_manager[0], &val, sizeof(val));
+    int started = ctx->status;
+    ctx->status = 0;
+    pthread_join(ctx->tid, 0);
+    return started;
+}
+"#;
+        let report = analyze_c_units_parallel(&[("flb_lib.c".into(), src.into())], &contracts);
+        assert_eq!(
+            report.verdict,
+            ParallelVerdict::Unsafe,
+            "asymmetric startup-only pipe must NOT suppress unordered teardown race: {:?}",
+            report.diagnostics
+        );
+        assert!(report.diagnostics.iter().any(|d| matches!(
+            &d.kind,
+            ParallelDiagnosticKind::UnsynchronizedRace { field, .. } if field == "status"
+        )));
+    }
+
+    #[test]
+    fn unsynchronized_error_path_write_without_lock_stays_unsafe() {
+        // Mirrors `flb_chunk_trace.c:292`: write on an error path when lock is not held.
+        let contracts = builtin_parallel_contracts().unwrap();
+        let src = r#"
+static void *trace_worker(void *arg) {
+    struct flb_chunk_trace *t = arg;
+    pthread_mutex_lock(&t->lock);
+    t->active = 1;
+    pthread_mutex_unlock(&t->lock);
+    return 0;
+}
+
+int trace_update(struct flb_chunk_trace *t, int err) {
+    pthread_t tid;
+    pthread_create(&tid, 0, trace_worker, t);
+    if (err) {
+        t->active = 0;
+        pthread_join(tid, 0);
+        return -1;
+    }
+    pthread_mutex_lock(&t->lock);
+    t->active = 2;
+    pthread_mutex_unlock(&t->lock);
+    pthread_join(tid, 0);
+    return 0;
+}
+"#;
+        let report =
+            analyze_c_units_parallel(&[("flb_chunk_trace.c".into(), src.into())], &contracts);
+        assert_eq!(report.verdict, ParallelVerdict::Unsafe);
+        assert!(report.diagnostics.iter().any(|d| matches!(
+            &d.kind,
+            ParallelDiagnosticKind::UnsynchronizedRace { field, .. } if field == "active"
+        )));
+    }
+
+    #[test]
+    fn unknown_or_unmatched_channel_handle_and_loop_send_stay_unsafe_fail_closed() {
+        let contracts = builtin_parallel_contracts().unwrap();
+
+        // 1. Unmatched channel handles (`ch_a` vs `ch_b`) -> Unsafe.
+        let unmatched_src = r#"
+static void *w_unmatched(void *arg) {
+    struct flb_ctx *ctx = arg;
+    int val;
+    flb_pipe_r(ctx->ch_b[0], &val, sizeof(val));
+    int x = ctx->payload;
+    return 0;
+}
+int m_unmatched(struct flb_ctx *ctx) {
+    pthread_t tid;
+    int val = 1;
+    pthread_create(&tid, 0, w_unmatched, ctx);
+    ctx->payload = 7;
+    flb_pipe_w(ctx->ch_a[1], &val, sizeof(val));
+    pthread_join(tid, 0);
+    return 0;
+}
+"#;
+        let r1 =
+            analyze_c_units_parallel(&[("unmatched.c".into(), unmatched_src.into())], &contracts);
+        assert_eq!(r1.verdict, ParallelVerdict::Unsafe);
+
+        // 2. Unreadable channel handle (`get_fd(ctx)`) -> fail-closed Unsafe.
+        let unreadable_src = r#"
+static void *w_unreadable(void *arg) {
+    struct flb_ctx *ctx = arg;
+    int val;
+    flb_pipe_r(get_fd(ctx), &val, sizeof(val));
+    int x = ctx->payload;
+    return 0;
+}
+int m_unreadable(struct flb_ctx *ctx) {
+    pthread_t tid;
+    int val = 1;
+    pthread_create(&tid, 0, w_unreadable, ctx);
+    ctx->payload = 7;
+    flb_pipe_w(get_fd(ctx), &val, sizeof(val));
+    pthread_join(tid, 0);
+    return 0;
+}
+"#;
+        let r2 = analyze_c_units_parallel(
+            &[("unreadable.c".into(), unreadable_src.into())],
+            &contracts,
+        );
+        assert_eq!(r2.verdict, ParallelVerdict::Unsafe);
+
+        // 3. Dynamic array subscript (`ch[i]`) -> fail-closed Unsafe.
+        let dyn_idx_src = r#"
+static void *w_dyn(void *arg) {
+    struct flb_ctx *ctx = arg;
+    int val;
+    int i = 0;
+    flb_pipe_r(ctx->ch[i], &val, sizeof(val));
+    int x = ctx->payload;
+    return 0;
+}
+int m_dyn(struct flb_ctx *ctx) {
+    pthread_t tid;
+    int val = 1;
+    int i = 1;
+    pthread_create(&tid, 0, w_dyn, ctx);
+    ctx->payload = 7;
+    flb_pipe_w(ctx->ch[i], &val, sizeof(val));
+    pthread_join(tid, 0);
+    return 0;
+}
+"#;
+        let r3 = analyze_c_units_parallel(&[("dyn.c".into(), dyn_idx_src.into())], &contracts);
+        assert_eq!(r3.verdict, ParallelVerdict::Unsafe);
+
+        // 4. Send inside a loop -> fail-closed Unsafe (iteration 2 write can race
+        //    with iteration 1 read).
+        let loop_send_src = r#"
+static void *w_loop(void *arg) {
+    struct flb_ctx *ctx = arg;
+    int val;
+    flb_pipe_r(ctx->ch[0], &val, sizeof(val));
+    int x = ctx->payload;
+    return 0;
+}
+int m_loop(struct flb_ctx *ctx) {
+    pthread_t tid;
+    int val = 1;
+    int n;
+    pthread_create(&tid, 0, w_loop, ctx);
+    for (n = 0; n < 4; n++) {
+        ctx->payload = n;
+        flb_pipe_w(ctx->ch[1], &val, sizeof(val));
+    }
+    pthread_join(tid, 0);
+    return 0;
+}
+"#;
+        let r4 = analyze_c_units_parallel(&[("loop.c".into(), loop_send_src.into())], &contracts);
+        assert_eq!(r4.verdict, ParallelVerdict::Unsafe);
+    }
+
+    #[test]
+    fn conditional_pthread_join_struct_member_tid_before_destroy_is_safe_and_pre_join_is_unsafe() {
+        // Mirrors `flb_input_thread.c:671-672`: conditional error teardown joining
+        // `th->tid` (or `thi->th->tid`) before `input_thread_instance_destroy(thi)`.
+        let contracts = builtin_parallel_contracts().unwrap();
+        let safe_cond_src = r#"
+static void input_worker(void *arg) {
+    struct thi *thi = arg;
+    thi->ready = 1;
+}
+
+int init_input_thread(struct thi *thi, void *cfg, int err) {
+    struct flb_tp_thread *th;
+    int ret;
+    th = flb_tp_thread_create(thi->tp, input_worker, thi, cfg);
+    if (!th) {
+        input_thread_instance_destroy(thi);
+        return -1;
+    }
+    ret = flb_tp_thread_start(thi->tp, th);
+    if (ret != 0) {
+        input_thread_instance_destroy(thi);
+        return -1;
+    }
+    if (err) {
+        pthread_join(th->tid, NULL);
+        input_thread_instance_destroy(thi);
+        return -1;
+    }
+    return 0;
+}
+"#;
+        let safe_cond =
+            analyze_c_units_parallel(&[("in_th_cond.c".into(), safe_cond_src.into())], &contracts);
+        assert_eq!(
+            safe_cond.verdict,
+            ParallelVerdict::Safe,
+            "conditional pthread_join(th->tid, NULL) before destroy must be Safe: {:?}",
+            safe_cond.diagnostics
+        );
+
+        let safe_nested_src = r#"
+static void input_worker(void *arg) {
+    struct thi *thi = arg;
+    thi->ready = 1;
+}
+
+int init_nested_tid(struct thi *thi, void *cfg) {
+    thi->th = flb_tp_thread_create(thi->tp, input_worker, thi, cfg);
+    if (!thi->th) {
+        input_thread_instance_destroy(thi);
+        return -1;
+    }
+    flb_tp_thread_start(thi->tp, thi->th);
+    pthread_join(thi->th->tid, NULL);
+    input_thread_instance_destroy(thi);
+    return 0;
+}
+"#;
+        let safe_nested = analyze_c_units_parallel(
+            &[("in_th_nested.c".into(), safe_nested_src.into())],
+            &contracts,
+        );
+        assert_eq!(
+            safe_nested.verdict,
+            ParallelVerdict::Safe,
+            "nested struct-member pthread_join(thi->th->tid, NULL) before destroy must be Safe: {:?}",
+            safe_nested.diagnostics
+        );
+
+        let pre_join_destroy_src = r#"
+static void input_worker(void *arg) {
+    struct thi *thi = arg;
+    thi->ready = 1;
+}
+
+int bad_destroy_before_join(struct thi *thi, void *cfg) {
+    struct flb_tp_thread *th;
+    th = flb_tp_thread_create(thi->tp, input_worker, thi, cfg);
+    flb_tp_thread_start(thi->tp, th);
+    input_thread_instance_destroy(thi);
+    pthread_join(th->tid, NULL);
+    return 0;
+}
+"#;
+        let bad = analyze_c_units_parallel(
+            &[("in_th_bad.c".into(), pre_join_destroy_src.into())],
+            &contracts,
+        );
+        assert_eq!(bad.verdict, ParallelVerdict::Unsafe);
+        assert!(bad.diagnostics.iter().any(|d| matches!(
+            &d.kind,
+            ParallelDiagnosticKind::FreeBeforeJoin { target } if target == "thi"
         )));
     }
 }

@@ -257,6 +257,7 @@ import QCore.ErrorPayload
 import QCore.ErrorRegion
 import QCore.EventCompositionContext
 import QCore.EventDriven
+import QCore.EventLoopConcurrency
 import QCore.EventObservation
 import QCore.EventPayloadBoundary
 import QCore.EventRemovalWrapper
@@ -807,6 +808,7 @@ import QCore.Vectors.ConstScalarCursorVectors
 import QCore.Vectors.CustodyFreeCopyVectors
 import QCore.Vectors.DerivedNullPremiseAndLiteralFallbackVectors
 import QCore.Vectors.DuplicateTypedefReadingVectors
+import QCore.Vectors.EventLoopConcurrencyVectors
 import QCore.Vectors.FieldInvarianceAcrossCallVectors
 import QCore.Vectors.FunctionLinkerParityVectors
 import QCore.Vectors.FunctionTypedefAbiVectors
