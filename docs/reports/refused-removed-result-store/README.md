@@ -137,4 +137,26 @@ the `Unknown` arm, the `Removed` arm), `legacy_c.rs` (`RefusedWrites`,
 
 ## Gate
 
-GATE_TABLE
+Scoped card gate on `e9344ca74`
+(`gate_scope.py --base 8d1b6b17a`, logs in the worktree's `private/gate/`):
+**exit 1**, from failures the base already has.
+
+| Step | Exit | Counts |
+|---|---|---|
+| submodules, fmt, clippy | 0 | |
+| lean | 0 | 734 audits |
+| python | 1 | 939 tests, 4 failed |
+| rust-suite | 101 | 854 units; 12,332 passed, 6 failed, 27 ignored |
+| both reevaluation probes | 0 | |
+| Windows-target Clippy (gateway lib, both suites) | 0 | |
+| LLP64 fixture scan | 0 | 0 found |
+
+The Python failures are `test_the_census_covers_the_suite` and three tests of
+`test_gateway_verdicts.py`, for suites with no lock that this card does not own.
+Five Rust failures are `verdict_lock_matches` in `cg22_callback_open_actuals`,
+`onigmo_user_crate_fixtures`, `openssl_nonnull_argument_premise`,
+`retention_descriptor` and `source_review_unknown_sweep`: every difference is a
+contract digest, no verdict or diagnostic. The sixth,
+`bounds_contract::the_reserved_spellings_are_unused_by_tracked_contracts`
+(`flb_opentelemetry_metrics.qv` uses `result_set`), fails identically on a clean
+export of the base.
