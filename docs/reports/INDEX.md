@@ -1032,6 +1032,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fq7-integration](fq7-integration/README.md) | FQ7-INTEGRATION: R12H-NARROW and FQ-26 to FQ-29 |
 
+| [fq75-other-adjacency-write-readers](fq75-other-adjacency-write-readers/README.md) | FQ75-OTHER-ADJACENCY-WRITE-READERS |
+
 | [fq8-integration](fq8-integration/README.md) | FQ8-INTEGRATION: FQ-30 to FQ-34 |
 
 | [fq9-integration](fq9-integration/README.md) | FQ9-INTEGRATION: FQ-35 to FQ-39 |

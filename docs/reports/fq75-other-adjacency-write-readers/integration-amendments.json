@@ -1,0 +1,40 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FQ75-OTHER-ADJACENCY-WRITE-READERS",
+ "base": "8d1b6b17a",
+ "measured_tip": "836bb19ef",
+ "increment_paragraph": "**FQ75-OTHER-ADJACENCY-WRITE-READERS** (2026-12-26; base `8d1b6b17a`; gateway rules 10o, 13y and 72 amended). Three readers that found a write only by the token next to the name now also refuse every parenthesised write: rule 13y's rebinding check (`legacy_callback_route::rebound`), rule 72's caller roots (`owned_out_member::caller_roots`) and the loop-owner census's instance and plugin readers (`loop_owner_coro_plugin`, `loop_owner_instance::assignments`). Each miss reached an approval at the base. Rule 13y's check also missed plain `x += 1` and `x++`, because its body arrives one token per character; it now reads the fused stream too. The shared group reader reads a step or a compound assignment after a controlling expression or a cast (`if (c) (x)++`). `QCore.OtherAdjacencyWriteReaders` (16 audited theorems) is bound by `other_adjacency_write_readers.vectors.json` (53 rows). The locked suite `fq75_other_adjacency_write_readers` (45 cases) moves 20 fixtures Safe to Unknown, 19 unfounded and one lost precision; three loop-owner census controls failed at the base. A static census of Fluent Bit `1a9b0d532` finds no input whose decision changes. ([report](../../reports/fq75-other-adjacency-write-readers/README.md))",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "FQ75-OTHER-ADJACENCY-WRITE-READERS",
+   "operation": "retire",
+   "why": "DISCHARGED. legacy_callback_route::rebound (rule 13y, read by rule 15w), owned_out_member::caller_roots (rule 72) and loop_owner_coro_plugin (with loop_owner_instance::assignments) refuse every parenthesised write, a monotone refusal; rebound also reads plain compound assignments and steps, which it had missed. A control per reader fails at the base and passes at the tip (tests/fq75_other_adjacency_write_readers.rs, 45 locked cases, 20 moved Safe to Unknown; three nc_a_parenthesised_* tests in quirin-source-analysis/tests/loop_owner_coro_plugin.rs). Lean QCore.OtherAdjacencyWriteReaders. Static census of Fluent Bit 1a9b0d532: no changed decision.",
+   "source": "docs/reports/fq75-other-adjacency-write-readers/README.md"
+  },
+  {
+   "id": "FQ75-MEMBER-PATH-ADJACENCY-WRITE-READERS",
+   "operation": "register",
+   "title": "Member-path and counting readers find writes by token adjacency only",
+   "text": "FQ75-OTHER-ADJACENCY-WRITE-READERS searched qcore-c-gateway/src for further readers that miss `( x ) = v` or `( b->f ) = v`. Left as found, each fail-open in principle, reachability not measured: legacy_retained_by.rs:365 (path_stable_with, rule 12t; it also misses `*=`, `/=`, `%=`, `<<=`, `>>=`), legacy_member_move_out.rs:168 (stated_admitted), legacy_counted_users.rs:780 (counter_write) and :1393 (steps), legacy_slot_move_borrow.rs:1157 (assignments), condvar_census.rs:1226 and :1804, condvar_census/stop_paths.rs:484, :655 and :723, loop_owner_holder_opaque.rs:113 (is_assignment), array_bounds.rs:1965, :1999 and :2083, parallel_race.rs:1362 (is_write_context). DISCHARGE: per reader, a fixture showing whether the miss reaches a verdict, then lexical_nested_assignment::written_in_parentheses (names) or member_written_around (members) as a further refusal, with a control and a measured re-pin.",
+   "source": "docs/reports/fq75-other-adjacency-write-readers/README.md",
+   "recorded_by": "FQ75-OTHER-ADJACENCY-WRITE-READERS"
+  },
+  {
+   "id": "LOOP-OWNER-ASSIGNMENTS-PLAIN-STEPS",
+   "operation": "register",
+   "title": "The loop-owner census does not read a plain step or compound assignment of a local as an assignment",
+   "text": "loop_owner_instance::assignments lists `x = v` and, since FQ75-OTHER-ADJACENCY-WRITE-READERS, the parenthesised writes, but no plain `x ++`, `-- x` or `x op= v`, so a parameter or instance stepped that way still counts as unassigned or assigned once; and loop_owner_coro_plugin::untyped_member does not read `& b->flags` as a possible write. Fail-open in principle. loop_owner_property_keys.rs reads one index that is stepped on purpose, so the function cannot simply list steps. DISCHARGE: a separate stepped check at each caller that needs an unwritten name, with a census control per premise.",
+   "source": "docs/reports/fq75-other-adjacency-write-readers/README.md",
+   "recorded_by": "FQ75-OTHER-ADJACENCY-WRITE-READERS"
+  },
+  {
+   "id": "GROUP-WRITE-READER-OVER-REFUSALS",
+   "operation": "register",
+   "title": "The group write reader takes some reads for writes",
+   "text": "Precision only, each a refusal. lexical_nested_assignment::parenthesised_writes takes `if (p) ++q;`, `(p) >= 1` (COMPOUND_HEADS[3..] holds `>`) and `(p) - -1` for writes of p, in the never-bound closure and FQ-75's readers; legacy_callback_route::rebound takes `x == y` for a write of x (an unfused `= =`). DISCHARGE: narrow each reading with the matching Lean amendment (QCore.OtherAdjacencyWriteReaders.strictGroupWrites is the first form) and a measured re-pin; no Unknown moves to Safe without it.",
+   "source": "docs/reports/fq75-other-adjacency-write-readers/README.md",
+   "recorded_by": "FQ75-OTHER-ADJACENCY-WRITE-READERS"
+  }
+ ]
+}
