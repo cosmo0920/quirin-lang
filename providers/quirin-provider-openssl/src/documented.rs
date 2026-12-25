@@ -4159,6 +4159,10 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
     entry("BN_bn2binpad", "BN_bn2bin", "1.1.1", DOC_1_1_1, Plain),
     // Card X10-OpenSSL-Wave-5.
     entry("BN_bn2lebinpad", "BN_bn2bin", "1.1.1", DOC_1_1_1, Plain),
+    // Card Z10-OpenSSL-Wave-7.
+    entry("BN_bn2mpi", "BN_bn2bin", "1.0.2", DOC_1_0_2, Plain),
+    // Card Z10-OpenSSL-Wave-7.
+    entry("BN_bn2nativepad", "BN_bn2bin", "1.1.1", DOC_1_1_1, Plain),
     // Card T6-OpenSSL-Batch.
     entry("BN_clear", "BN_new", "1.0.2", DOC_1_0_2, Plain),
     // Card W4-OpenSSL-Batch: not reference counted; "If a is NULL, nothing is
@@ -4545,6 +4549,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
             sentence: "If ctx is NULL nothing is done.",
         },
         SSL_CTX_FREED,
+    ),
+    // Card Z10-OpenSSL-Wave-7.
+    entry(
+        "SSL_CTX_get0_CA_list",
+        "SSL_CTX_set0_CA_list",
+        "1.1.1",
+        DOC_1_1_1,
+        BorrowedResult(0, Nullable),
     ),
     // Card X10-OpenSSL-Wave-5.
     entry(
@@ -5005,6 +5017,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
             KEY_FREED[10],
         ],
     ),
+    // Card Z10-OpenSSL-Wave-7.
+    entry(
+        "SSL_check_private_key",
+        "SSL_CTX_use_certificate",
+        "1.0.2",
+        DOC_1_0_2,
+        Plain,
+    ),
     // Card T6-OpenSSL-Batch.
     entry(
         "SSL_clear_options",
@@ -5037,6 +5057,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         Plain,
         HANDSHAKE,
     ),
+    // Card Z10-OpenSSL-Wave-7.
+    entry(
+        "SSL_extension_supported",
+        "SSL_extension_supported",
+        "1.1.1",
+        DOC_1_1_1,
+        Plain,
+    ),
     with(
         "SSL_free",
         "SSL_free",
@@ -5047,6 +5075,22 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
             sentence: "If ssl is NULL nothing is done.",
         },
         SSL_FREED,
+    ),
+    // Card Z10-OpenSSL-Wave-7.
+    entry(
+        "SSL_get0_CA_list",
+        "SSL_CTX_set0_CA_list",
+        "1.1.1",
+        DOC_1_1_1,
+        BorrowedResult(0, Nullable),
+    ),
+    // Card Z10-OpenSSL-Wave-7.
+    entry(
+        "SSL_get0_peer_CA_list",
+        "SSL_CTX_set0_CA_list",
+        "1.1.1",
+        DOC_1_1_1,
+        BorrowedResult(0, Nullable),
     ),
     // Card S6-OpenSSL-Batch.
     entry(
@@ -5119,6 +5163,22 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         EX_DATA_ONLY,
     ),
     with("SSL_read", "SSL_read", "1.0.2", DOC_1_0_2, Plain, HANDSHAKE),
+    // Card Z10-OpenSSL-Wave-7.
+    entry(
+        "SSL_rstate_string",
+        "SSL_state_string",
+        "1.0.2",
+        DOC_1_0_2,
+        Plain,
+    ),
+    // Card Z10-OpenSSL-Wave-7.
+    entry(
+        "SSL_rstate_string_long",
+        "SSL_state_string",
+        "1.0.2",
+        DOC_1_0_2,
+        Plain,
+    ),
     with(
         "SSL_set_accept_state",
         "SSL_set_connect_state",
@@ -5552,6 +5612,8 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         SINCE_1_1_0,
         Plain,
     ),
+    // Card Z10-OpenSSL-Wave-7.
+    entry("X509_cmp", "X509_cmp", "1.1.1", DOC_1_1_1, Plain),
     with(
         "X509_free",
         "X509_new",
@@ -5577,6 +5639,22 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         "1.1.1",
         DOC_1_1_1,
         BorrowedResult(0, Nullable),
+    ),
+    // Card Z10-OpenSSL-Wave-7.
+    entry(
+        "X509_issuer_and_serial_cmp",
+        "X509_cmp",
+        "1.1.1",
+        DOC_1_1_1,
+        Plain,
+    ),
+    // Card Z10-OpenSSL-Wave-7.
+    entry(
+        "X509_issuer_name_cmp",
+        "X509_cmp",
+        "1.1.1",
+        DOC_1_1_1,
+        Plain,
     ),
     with(
         "X509_new",

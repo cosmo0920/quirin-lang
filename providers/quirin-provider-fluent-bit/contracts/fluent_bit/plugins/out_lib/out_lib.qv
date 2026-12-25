@@ -1,0 +1,17 @@
+// Contracts for plugins/out_lib/out_lib.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `out_lib_exit` (`plugins/out_lib/out_lib.c:224-230`): ignores `config`,
+//   calls `flb_free(data)` (safe on `NULL`), and returns `0`. Releases
+//   nullable `data`.
+
+extern fn out_lib_exit(data: ptr<mut, u8>,
+                       config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(data, nullable);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

@@ -169,6 +169,7 @@
     },
     {
       "functions": [
+        "cmt_filter_with_label_pair",
         "filter_context_fqname",
         "filter_context_label_key_value",
         "metrics_check_label_value_existence"
@@ -195,7 +196,12 @@
     },
     {
       "functions": [
-        "cmt_label_index_init"
+        "cmt_label_index_append",
+        "cmt_label_index_destroy",
+        "cmt_label_index_init",
+        "cmt_label_index_lookup",
+        "cmt_label_index_reserve",
+        "cmt_label_index_reserved_capacity"
       ],
       "module": "cmetrics/cmt_label_index.qv",
       "package": "checkers/cmetrics-check"
@@ -1101,6 +1107,19 @@
       "variadic": false
     },
     {
+      "arity": 4,
+      "function": "cmt_filter_with_label_pair",
+      "module": "cmetrics/cmt_filter.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "ptr<const, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
       "arity": 5,
       "function": "cmt_gauge_add",
       "module": "cmetrics/resource_metrics.qv",
@@ -1289,6 +1308,29 @@
       "variadic": false
     },
     {
+      "arity": 4,
+      "function": "cmt_label_index_append",
+      "module": "cmetrics/cmt_label_index.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "cmt_label_index_destroy",
+      "module": "cmetrics/cmt_label_index.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
       "arity": 2,
       "function": "cmt_label_index_init",
       "module": "cmetrics/cmt_label_index.qv",
@@ -1297,6 +1339,40 @@
         "ptr<mut, u8>"
       ],
       "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "cmt_label_index_lookup",
+      "module": "cmetrics/cmt_label_index.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "cmt_label_index_reserve",
+      "module": "cmetrics/cmt_label_index.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "usize"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "cmt_label_index_reserved_capacity",
+      "module": "cmetrics/cmt_label_index.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "usize"
+      ],
+      "result": "usize",
       "variadic": false
     },
     {

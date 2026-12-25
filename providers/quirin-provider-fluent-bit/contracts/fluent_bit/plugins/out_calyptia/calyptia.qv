@@ -1,0 +1,84 @@
+// Contracts for plugins/out_calyptia/calyptia.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `get_agent_metadata` (`plugins/out_calyptia/calyptia.c:178-318`): borrows
+//   `ctx`; packs agent metadata into a local `msgpack_sbuffer`, destroys the
+//   temporary `conf` SDS and `mp_sbuf`, and returns an owned JSON `flb_sds_t`
+//   or `NULL`.
+// - `calyptia_http_do` (`plugins/out_calyptia/calyptia.c:320-413`): borrows
+//   `ctx`, `c`, and `action_type`; appends headers to `c`, runs `flb_http_do`,
+//   and returns a status code without releasing `ctx` or `c`.
+// - `get_agent_info` (`plugins/out_calyptia/calyptia.c:415-473`): borrows
+//   `buf`, `size`, and `k`; parses JSON via `flb_pack_json`, frees the
+//   temporary msgpack buffer and unpacker on all paths, and returns an owned
+//   `flb_sds_t` value or `NULL`.
+// - `store_session_set` (`plugins/out_calyptia/calyptia.c:476-517`): borrows
+//   `ctx`, `buf`, and `size`; encodes `buf` to msgpack, stores it in `ctx->fs`,
+//   and frees the temporary `mp_buf` on every path.
+// - `debug_payload` (`plugins/out_calyptia/calyptia.c:876-893`): borrows
+//   `ctx`, `data`, and `bytes`; decodes a temporary `struct cmt`, formats text,
+//   and destroys both temporaries before returning.
+// - `calyptia_ctx_destroy` (`plugins/out_calyptia/calyptia.c:895-933`):
+//   returns immediately when `!ctx`, otherwise destroys `u`, `agent_id`,
+//   `agent_token`, `env`, `metrics_endpoint`, `trace_endpoint`, `fs`,
+//   `kv_labels`, and calls `flb_free(ctx)`. Releases nullable `ctx`.
+
+extern fn get_agent_metadata(ctx: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn calyptia_http_do(ctx: ptr<mut, u8>,
+                           c: ptr<mut, u8>,
+                           action_type: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(c);
+    ensures normal resource_borrowed(action_type);
+    ensures normal resource_return_none();
+};
+
+extern fn get_agent_info(buf: ptr<mut, u8>,
+                         size: usize,
+                         k: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_borrowed(k);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn store_session_set(ctx: ptr<mut, u8>,
+                            buf: ptr<mut, u8>,
+                            size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_none();
+};
+
+extern fn debug_payload(ctx: ptr<mut, u8>,
+                        data: ptr<mut, u8>,
+                        bytes: usize) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_return_none();
+};
+
+extern fn calyptia_ctx_destroy(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ctx, nullable);
+    ensures normal resource_return_none();
+};

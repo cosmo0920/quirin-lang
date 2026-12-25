@@ -763,3 +763,62 @@ contract {
     ensures normal resource_borrowed(value);
     ensures normal resource_return_none();
 };
+
+// Card Z8, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// across `lib/mpack-amalgamation-1.1.1/src/mpack/` and the vendored copies
+// under `lib/{cmetrics,ctraces,cprofiles}/lib/mpack/src/mpack/`:
+// - `mpack_tag_bytes` (`mpack.h:2464-2473` / `:1808-1817`): asserts `tag->type`
+//   is str/bin/ext and returns `tag->v.l` (`uint32_t`). Borrows `tag`; scalar.
+// - `mpack_write_u8` (`mpack.c:1865-1876` / `:1651-1662`, `mpack.h:3594` /
+//   `:2795`): encodes a `uint8_t` via `mpack_encode_fixuint`/`mpack_encode_u8`
+//   into `writer`. Borrows `writer` and `value`; returns `unit`.
+// - `mpack_write_float` (`mpack.c:2026-2029` / `:1811-1814`, `mpack.h:3621` /
+//   `:2821`): encodes a `float` via `mpack_encode_float` into `writer`.
+//   Borrows `writer` and `value`; returns `unit`.
+// - `mpack_write_ext` (`mpack.c:2265-2270` / `:2031-2036`, `mpack.h:3971` /
+//   `:3053`): calls `mpack_start_ext`, `mpack_write_bytes`, `mpack_finish_ext`,
+//   copying `count` bytes from `data` into `writer`. Borrows all arguments.
+// - `mpack_write_bytes` (`mpack.c:2273-2277` / `:2039-2043`, `mpack.h:4039` /
+//   `:3121`): tracks and writes `count` raw bytes from `data` via
+//   `mpack_write_native(writer, data, count)`. Borrows all arguments.
+extern fn mpack_tag_bytes(tag: ptr<mut, u8>) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_return_none();
+};
+
+extern fn mpack_write_u8(writer: ptr<mut, u8>, value: u8) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(writer);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};
+
+extern fn mpack_write_float(writer: ptr<mut, u8>, value: f32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(writer);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};
+
+extern fn mpack_write_ext(writer: ptr<mut, u8>, exttype: i8, data: ptr<const, u8>, count: u32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(writer);
+    ensures normal resource_borrowed(exttype);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_return_none();
+};
+
+extern fn mpack_write_bytes(writer: ptr<mut, u8>, data: ptr<const, u8>, count: usize) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(writer);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_return_none();
+};

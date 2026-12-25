@@ -65,3 +65,35 @@ contract {
     ensures normal resource_callback_member_invoked(ctx, cio_options.log_cb, ctx, _, _, _, _);
     ensures normal resource_return_none();
 };
+
+// Card Z7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/chunkio/src/chunkio.c`, prototypes in
+// `lib/chunkio/include/chunkio/chunkio.h`):
+// - `cio_create` (`chunkio.c:84-207`, `chunkio.h:127`): validates `options`
+//   (using stack defaults when `NULL`), allocates `struct cio_ctx` via
+//   `calloc`, copies string options via `strdup`, sets `ctx->options.log_cb`
+//   from `options->log_cb`, checks `root_path` / user / group /
+//   `realloc_size_hint` (which may invoke `cio_options.log_cb` on error and
+//   clean up `ctx` before returning `NULL`), and returns the owned `ctx` or
+//   `NULL`. Borrows `options`.
+// - `cio_load` (`chunkio.c:209-219`, `chunkio.h:129`): when
+//   `ctx->options.root_path` is set, delegates to
+//   `cio_scan_streams(ctx, chunk_extension)` (which may invoke
+//   `cio_options.log_cb` via `ctx`); otherwise returns `0`. Borrows `ctx` and
+//   `chunk_extension`.
+extern fn cio_create(options: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(options);
+    ensures normal resource_callback_member_invoked(options, cio_options.log_cb, _, _, _, _, _);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn cio_load(ctx: ptr<mut, u8>, chunk_extension: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(chunk_extension);
+    ensures normal resource_callback_member_invoked(ctx, cio_options.log_cb, ctx, _, _, _, _);
+    ensures normal resource_return_none();
+};

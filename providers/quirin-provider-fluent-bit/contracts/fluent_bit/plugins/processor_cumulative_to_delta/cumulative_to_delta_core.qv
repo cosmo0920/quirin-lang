@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: Apache-2.0
+// Contracts for plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `flb_cumulative_to_delta_ctx_create`
+//   (`plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:1762-1792`):
+//   allocates `struct flb_cumulative_to_delta_ctx` via `flb_calloc` and its
+//   `series_table` via `flb_hash_table_create`, freeing `context` and
+//   returning `NULL` on error, or returning a fresh heap-owned context on
+//   success. Borrows `initial_value_mode`, `drop_on_reset`, and
+//   `processor_start_timestamp`.
+// - `flb_cumulative_to_delta_ctx_destroy`
+//   (`plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:1794-1816`):
+//   returns immediately if `context == NULL`, otherwise destroys all tracked
+//   series entries and `context->series_table`, and calls `flb_free(context)`.
+//   Releases nullable `context`.
+// - `flb_cumulative_to_delta_ctx_process`
+//   (`plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:1818-1869`):
+//   runs GC/eviction on `context` and converts cumulative counters, histograms,
+//   and exponential histograms in `metrics_context` in place without freeing
+//   either argument. Borrows `context` and `metrics_context`.
+// - `flb_cumulative_to_delta_ctx_configure`
+//   (`plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:1871-1914`):
+//   validates limits and updates scalar fields on `context` without allocating
+//   or freeing. Borrows `context`, `max_staleness_seconds`, and `max_series`.
+
+extern fn flb_cumulative_to_delta_ctx_create(initial_value_mode: i32,
+                                             drop_on_reset: i32,
+                                             processor_start_timestamp: u64) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(initial_value_mode);
+    ensures normal resource_borrowed(drop_on_reset);
+    ensures normal resource_borrowed(processor_start_timestamp);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_cumulative_to_delta_ctx_destroy(context: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(context, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_cumulative_to_delta_ctx_process(context: ptr<mut, u8>,
+                                              metrics_context: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(metrics_context);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_cumulative_to_delta_ctx_configure(context: ptr<mut, u8>,
+                                                max_staleness_seconds: i32,
+                                                max_series: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(max_staleness_seconds);
+    ensures normal resource_borrowed(max_series);
+    ensures normal resource_return_none();
+};

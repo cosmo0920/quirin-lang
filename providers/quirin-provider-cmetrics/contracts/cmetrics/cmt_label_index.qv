@@ -18,3 +18,76 @@ contract {
     ensures normal resource_retained_by(map, index);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_label_index.c`):
+// - `cmt_label_index_reserved_capacity` (`:163-183`): pure capacity computation
+//   reading `index->count` and `index->capacity` (NULL-safe for `index`),
+//   returning `size_t`. Borrows `index` and `count`.
+// - `cmt_label_index_reserve` (`:185-199`): computes required capacity and
+//   resizes `index->entries` in place (owned by `index`, freed later via
+//   `cmt_label_index_destroy`), returning `0` or `-1`. Borrows `index` and
+//   `count`.
+// - `cmt_label_index_destroy` (`:201-208`): frees `index->entries` and zeroes
+//   the caller-owned `struct cmt_label_index` fields without freeing `index`
+//   itself. Borrows `index`; returns void.
+// - `cmt_label_index_lookup` (`:210-237`): probes `index->entries` for `name`;
+//   on `CMT_TRUE` (nonzero) writes `*position = entry->position` (scalar); on
+//   `CMT_FALSE` (`0`) leaves `*position` untouched. Borrows all parameters.
+// - `cmt_label_index_append` (`:239-269`): allocates `struct cmt_map_label`
+//   and duplicates `name` via `cfl_sds_create`, inserts `label->name` into
+//   `index` (retaining a pointer derived from `map` in `index`), links `label`
+//   into `map->label_keys`, and writes `*position` on `0` (cleaning up on
+//   failure and returning `-1`).
+
+extern fn cmt_label_index_reserved_capacity(index: ptr<mut, u8>,
+                                            count: usize) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(index);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_label_index_reserve(index: ptr<mut, u8>,
+                                  count: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(index);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_label_index_destroy(index: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(index);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_label_index_lookup(index: ptr<mut, u8>,
+                                 name: ptr<const, u8>,
+                                 position: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(index);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(position);
+    ensures normal resource_on_return(ne, 0, resource_written(position));
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_label_index_append(index: ptr<mut, u8>,
+                                 map: ptr<mut, u8>,
+                                 name: ptr<const, u8>,
+                                 position: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(index);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_retained_by(map, index);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(position);
+    ensures normal resource_on_return(eq, 0, resource_written(position));
+    ensures normal resource_return_none();
+};

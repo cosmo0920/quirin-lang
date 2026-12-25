@@ -22,3 +22,16 @@ contract {
     ensures normal resource_released(context, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cprofiles/src/cprof_decode_msgpack.c:2160-2176`):
+// - `unpack_context`: NULL-guards `context` and delegates to
+//   `cprof_mpack_unpack_map(&context->reader, callbacks, context->inner_context)`
+//   with stack-local callbacks, returning status `int` without taking or
+//   releasing ownership of `context`.
+extern fn unpack_context(context: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_return_none();
+};

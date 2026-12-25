@@ -1,0 +1,20 @@
+// SPDX-License-Identifier: Apache-2.0
+// Contracts for plugins/in_stream_processor/sp.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `cb_sp_exit` (`plugins/in_stream_processor/sp.c:146-156`): dereferences
+//   `data` unconditionally, flushes pending chunks via `cb_chunks_append`,
+//   destroys `ctx->tag` via `flb_sds_destroy`, calls `flb_free(ctx)`, and
+//   returns `0`.
+
+extern fn cb_sp_exit(data: ptr<mut, u8>,
+                     config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(data, nonnull);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+    quant live #data: sp_ctx.tag |-> #released;
+};

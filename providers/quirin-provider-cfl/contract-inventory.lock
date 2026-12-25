@@ -431,12 +431,72 @@
       "sha256": "cf7b683de6a1d973a81aa9e68d2fc6f445e72670a1edc3fff0536f7fe9488161"
     },
     "cfl/cfl_container.qv": {
-      "clause_count": 4,
-      "declaration_count": 1,
+      "clause_count": 24,
+      "declaration_count": 6,
       "declarations": [
         {
           "clauses": 4,
           "name": "cfl_container_array_contains_variant",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "cfl_container_array_contains_array",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "cfl_container_array_contains_kvlist",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "cfl_container_kvlist_contains_array",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "cfl_container_kvlist_contains_kvlist",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "cfl_container_kvlist_contains_variant",
           "resource_mode": {
             "parameters": [
               "borrowed",
@@ -451,7 +511,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "54b26b6094220867a20bd211a26965cc335325e278c99a38007bcb6e636eb0ef"
+      "sha256": "39c51a5f565c2e1fdd1bed38414e513bf856a9ee11e23c8b6b1a611a6b207ac8"
     },
     "cfl/cfl_kv.qv": {
       "clause_count": 25,

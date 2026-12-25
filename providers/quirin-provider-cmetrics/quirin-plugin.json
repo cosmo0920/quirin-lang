@@ -170,6 +170,7 @@
     },
     {
       "functions": [
+        "cmt_filter_with_label_pair",
         "filter_context_fqname",
         "filter_context_label_key_value",
         "metrics_check_label_value_existence"
@@ -196,7 +197,12 @@
     },
     {
       "functions": [
-        "cmt_label_index_init"
+        "cmt_label_index_append",
+        "cmt_label_index_destroy",
+        "cmt_label_index_init",
+        "cmt_label_index_lookup",
+        "cmt_label_index_reserve",
+        "cmt_label_index_reserved_capacity"
       ],
       "module": "cmetrics/cmt_label_index.qv",
       "package": "checkers/cmetrics-check"

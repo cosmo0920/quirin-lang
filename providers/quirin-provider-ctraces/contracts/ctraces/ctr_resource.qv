@@ -55,3 +55,20 @@ contract {
     ensures normal resource_released(res, nonnull);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/ctraces/src/ctr_resource.c:60-73`):
+// - `ctr_resource_set_attributes`: if `!res || !attr` returns `-1` leaving
+//   `attr` owned by the caller; otherwise destroys any prior `res->attr` (when
+//   `res->attr != attr`), stores `res->attr = attr` (freed by
+//   `ctr_resource_destroy`), and returns `0`. Borrows `res`; consumes `attr`
+//   on `0` and leaves `attr` owned on nonzero.
+extern fn ctr_resource_set_attributes(res: ptr<mut, u8>,
+                                      attr: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(res);
+    ensures normal resource_on_return(eq, 0, resource_consumed(attr, nullable));
+    ensures normal resource_on_return(ne, 0, resource_owned(attr, nullable));
+    ensures normal resource_return_none();
+};

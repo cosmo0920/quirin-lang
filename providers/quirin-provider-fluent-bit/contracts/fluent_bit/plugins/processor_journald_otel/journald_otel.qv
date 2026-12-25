@@ -1,0 +1,51 @@
+// SPDX-License-Identifier: Apache-2.0
+// Contracts for plugins/processor_journald_otel/journald_otel.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `jo_array_clone` (`plugins/processor_journald_otel/journald_otel.c:99-125`):
+//   allocates a fresh `struct cfl_array` via `cfl_array_create` and deep-clones
+//   every entry, destroying partial allocations and returning `NULL` on error.
+//   Borrows `array` and returns a fresh heap-owned nullable array.
+// - `jo_kvlist_clone` (`plugins/processor_journald_otel/journald_otel.c:127-157`):
+//   allocates a fresh `struct cfl_kvlist` via `cfl_kvlist_create` and
+//   deep-clones every pair, destroying partial allocations and returning `NULL`
+//   on error. Borrows `kvlist` and returns a fresh heap-owned nullable kvlist.
+// - `jo_variant_clone` (`plugins/processor_journald_otel/journald_otel.c:164-212`):
+//   deep-clones `var` into a fresh `struct cfl_variant`, destroying partial
+//   allocations and returning `NULL` on error. Borrows `var` and returns a
+//   fresh heap-owned nullable variant.
+// - `map_object` (`plugins/processor_journald_otel/journald_otel.c:246-264`):
+//   takes ownership of nullable `map` on every path: returns `NULL` when
+//   `!map`, otherwise wraps `map` in a newly allocated `struct cfl_object` or
+//   destroys `map` (and `object` if allocated) and returns `NULL` on failure.
+//   Consumes nullable `map` and returns a fresh heap-owned nullable object.
+
+extern fn jo_array_clone(array: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(array);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn jo_kvlist_clone(kvlist: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(kvlist);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn jo_variant_clone(var: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(var);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn map_object(map: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_consumed(map, nullable);
+    ensures normal resource_return_owned(nullable);
+};

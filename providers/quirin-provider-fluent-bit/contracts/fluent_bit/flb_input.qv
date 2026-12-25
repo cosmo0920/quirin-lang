@@ -155,3 +155,53 @@ contract {
     ensures normal resource_borrowed(ins_id);
     ensures normal resource_return_borrowed_from(config, nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card Z6):
+// - `flb_input_get_global_config_map` (`src/flb_input.c:265-268`): delegates
+//   to `flb_config_map_create(config, input_global_properties)`, borrowing
+//   `config` and returning a caller-owned `struct mk_list *` or `NULL`.
+// - `flb_input_log_check` (`src/flb_input.c:342-349`): read-only comparison
+//   of `ins->log_level` against `l`; borrows `ins` and `l`.
+// - `flb_input_coro_prepare_destroy` (`src/flb_input.c:786-793`): moves
+//   `input_coro->_head` from `input_coro_list` to
+//   `ins->input_coro_list_destroy` for deferred cleanup in
+//   `flb_input_coro_finished`; borrows `input_coro`.
+// - `flb_input_get_cmt_instance` (`src/flb_input.c:1215-1218`): returns
+//   `(void *)ins->cmt`, borrowed from `ins` (nullable).
+// - `flb_input_coro_id_get` (`src/flb_input.c:1466-1480`): increments and
+//   wraps scalar `ins->input_coro_id`; borrows `ins`.
+extern fn flb_input_get_global_config_map(config: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_input_log_check(ins: ptr<mut, u8>, l: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(l);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_coro_prepare_destroy(input_coro: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(input_coro);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_get_cmt_instance(ins: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_borrowed_from(ins, nullable);
+};
+
+extern fn flb_input_coro_id_get(ins: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_none();
+};

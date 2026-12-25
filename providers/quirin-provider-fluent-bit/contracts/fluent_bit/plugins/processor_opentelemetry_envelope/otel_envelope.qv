@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: Apache-2.0
+// Contracts for plugins/processor_opentelemetry_envelope/otel_envelope.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `envelop_init`
+//   (`plugins/processor_opentelemetry_envelope/otel_envelope.c:59-148`):
+//   allocates a group-start `struct flb_mp_chunk_record` with OTLP metadata
+//   and links it into `list` before `active_record`, or destroys all partial
+//   allocations and returns `NULL` on error. Borrows `list` and
+//   `active_record`; returns a nullable pointer borrowed from `list`.
+// - `envelop_end`
+//   (`plugins/processor_opentelemetry_envelope/otel_envelope.c:151-171`):
+//   allocates a group-end `struct flb_mp_chunk_record` and links it into
+//   `list` after `active_record` (or returns immediately if allocation fails).
+//   Borrows `list` and `active_record`.
+// - `metrics_add_kvlist`
+//   (`plugins/processor_opentelemetry_envelope/otel_envelope.c:218-255`):
+//   ensures nested empty kvlists exist under `kvlist` for `kv1` and optional
+//   `sub_kv1`/`sub_kv2` without taking ownership of or freeing any argument.
+//   Borrows `kvlist`, `kv1`, `sub_kv1`, and `sub_kv2`.
+
+extern fn envelop_init(list: ptr<mut, u8>,
+                       active_record: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(list);
+    ensures normal resource_borrowed(active_record);
+    ensures normal resource_return_borrowed_from(list, nullable);
+};
+
+extern fn envelop_end(list: ptr<mut, u8>,
+                      active_record: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(list);
+    ensures normal resource_borrowed(active_record);
+    ensures normal resource_return_none();
+};
+
+extern fn metrics_add_kvlist(kvlist: ptr<mut, u8>,
+                             kv1: ptr<mut, u8>,
+                             sub_kv1: ptr<mut, u8>,
+                             sub_kv2: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(kvlist);
+    ensures normal resource_borrowed(kv1);
+    ensures normal resource_borrowed(sub_kv1);
+    ensures normal resource_borrowed(sub_kv2);
+    ensures normal resource_return_none();
+};

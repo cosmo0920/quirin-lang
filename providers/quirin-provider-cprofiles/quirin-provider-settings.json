@@ -17,7 +17,8 @@
     {
       "functions": [
         "cprof_decode_msgpack_create",
-        "cprof_decode_msgpack_destroy"
+        "cprof_decode_msgpack_destroy",
+        "unpack_context"
       ],
       "module": "cprofiles/cprof_decode_msgpack.qv",
       "package": "checkers/cprofiles-check"
@@ -25,7 +26,8 @@
     {
       "functions": [
         "cprof_decode_msgpack_create",
-        "cprof_decode_msgpack_destroy"
+        "cprof_decode_msgpack_destroy",
+        "unpack_context"
       ],
       "module": "cprofiles/cprof_decode_msgpack.qv",
       "package": "checkers/cprofiles-check"
@@ -70,7 +72,11 @@
         "destroy_mapping",
         "destroy_resource_profiles",
         "destroy_sample",
-        "dict_add_string"
+        "dict_add_string",
+        "dict_build_function",
+        "dict_build_link",
+        "dict_build_location",
+        "dict_build_mapping"
       ],
       "module": "cprofiles/cprof_encode_opentelemetry.qv",
       "package": "checkers/cprofiles-check"
@@ -83,7 +89,11 @@
         "destroy_mapping",
         "destroy_resource_profiles",
         "destroy_sample",
-        "dict_add_string"
+        "dict_add_string",
+        "dict_build_function",
+        "dict_build_link",
+        "dict_build_location",
+        "dict_build_mapping"
       ],
       "module": "cprofiles/cprof_encode_opentelemetry.qv",
       "package": "checkers/cprofiles-check"
@@ -96,7 +106,11 @@
         "destroy_mapping",
         "destroy_resource_profiles",
         "destroy_sample",
-        "dict_add_string"
+        "dict_add_string",
+        "dict_build_function",
+        "dict_build_link",
+        "dict_build_location",
+        "dict_build_mapping"
       ],
       "module": "cprofiles/cprof_encode_opentelemetry.qv",
       "package": "checkers/cprofiles-check"
@@ -109,7 +123,11 @@
         "destroy_mapping",
         "destroy_resource_profiles",
         "destroy_sample",
-        "dict_add_string"
+        "dict_add_string",
+        "dict_build_function",
+        "dict_build_link",
+        "dict_build_location",
+        "dict_build_mapping"
       ],
       "module": "cprofiles/cprof_encode_opentelemetry.qv",
       "package": "checkers/cprofiles-check"
@@ -122,7 +140,11 @@
         "destroy_mapping",
         "destroy_resource_profiles",
         "destroy_sample",
-        "dict_add_string"
+        "dict_add_string",
+        "dict_build_function",
+        "dict_build_link",
+        "dict_build_location",
+        "dict_build_mapping"
       ],
       "module": "cprofiles/cprof_encode_opentelemetry.qv",
       "package": "checkers/cprofiles-check"
@@ -135,7 +157,11 @@
         "destroy_mapping",
         "destroy_resource_profiles",
         "destroy_sample",
-        "dict_add_string"
+        "dict_add_string",
+        "dict_build_function",
+        "dict_build_link",
+        "dict_build_location",
+        "dict_build_mapping"
       ],
       "module": "cprofiles/cprof_encode_opentelemetry.qv",
       "package": "checkers/cprofiles-check"
@@ -148,7 +174,11 @@
         "destroy_mapping",
         "destroy_resource_profiles",
         "destroy_sample",
-        "dict_add_string"
+        "dict_add_string",
+        "dict_build_function",
+        "dict_build_link",
+        "dict_build_location",
+        "dict_build_mapping"
       ],
       "module": "cprofiles/cprof_encode_opentelemetry.qv",
       "package": "checkers/cprofiles-check"
@@ -160,7 +190,8 @@
         "encode_bytes",
         "encode_int64_string_ref",
         "encode_location_reference_array",
-        "encode_uint64_t"
+        "encode_uint64_t",
+        "print_profile"
       ],
       "module": "cprofiles/cprof_encode_text.qv",
       "package": "checkers/cprofiles-check"
@@ -172,7 +203,8 @@
         "encode_bytes",
         "encode_int64_string_ref",
         "encode_location_reference_array",
-        "encode_uint64_t"
+        "encode_uint64_t",
+        "print_profile"
       ],
       "module": "cprofiles/cprof_encode_text.qv",
       "package": "checkers/cprofiles-check"
@@ -184,7 +216,8 @@
         "encode_bytes",
         "encode_int64_string_ref",
         "encode_location_reference_array",
-        "encode_uint64_t"
+        "encode_uint64_t",
+        "print_profile"
       ],
       "module": "cprofiles/cprof_encode_text.qv",
       "package": "checkers/cprofiles-check"
@@ -196,7 +229,8 @@
         "encode_bytes",
         "encode_int64_string_ref",
         "encode_location_reference_array",
-        "encode_uint64_t"
+        "encode_uint64_t",
+        "print_profile"
       ],
       "module": "cprofiles/cprof_encode_text.qv",
       "package": "checkers/cprofiles-check"
@@ -208,7 +242,8 @@
         "encode_bytes",
         "encode_int64_string_ref",
         "encode_location_reference_array",
-        "encode_uint64_t"
+        "encode_uint64_t",
+        "print_profile"
       ],
       "module": "cprofiles/cprof_encode_text.qv",
       "package": "checkers/cprofiles-check"
@@ -220,7 +255,8 @@
         "encode_bytes",
         "encode_int64_string_ref",
         "encode_location_reference_array",
-        "encode_uint64_t"
+        "encode_uint64_t",
+        "print_profile"
       ],
       "module": "cprofiles/cprof_encode_text.qv",
       "package": "checkers/cprofiles-check"
@@ -1440,6 +1476,58 @@
       "variadic": false
     },
     {
+      "arity": 3,
+      "function": "dict_build_function",
+      "module": "cprofiles/cprof_encode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "usize"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "dict_build_link",
+      "module": "cprofiles/cprof_encode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 7,
+      "function": "dict_build_location",
+      "module": "cprofiles/cprof_encode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "usize",
+        "ptr<const, u8>",
+        "usize",
+        "ptr<const, u8>",
+        "usize"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 5,
+      "function": "dict_build_mapping",
+      "module": "cprofiles/cprof_encode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "usize",
+        "ptr<const, u8>",
+        "usize"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
       "arity": 7,
       "function": "encode_bytes",
       "module": "cprofiles/cprof_encode_text.qv",
@@ -1506,6 +1594,26 @@
       "module": "cprofiles/cmt_variant_utils.qv",
       "parameters": [
         "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "print_profile",
+      "module": "cprofiles/cprof_encode_text.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "unpack_context",
+      "module": "cprofiles/cprof_decode_msgpack.qv",
+      "parameters": [
         "ptr<mut, u8>"
       ],
       "result": "i32",

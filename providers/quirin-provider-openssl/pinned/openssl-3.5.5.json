@@ -187,6 +187,14 @@
    "declaration": "int BN_bn2lebinpad(const BIGNUM *a, unsigned char *to, int tolen)",
    "header": "/usr/include/openssl/bn.h"
   },
+  "BN_bn2mpi": {
+   "declaration": "int BN_bn2mpi(const BIGNUM *a, unsigned char *to)",
+   "header": "/usr/include/openssl/bn.h"
+  },
+  "BN_bn2nativepad": {
+   "declaration": "int BN_bn2nativepad(const BIGNUM *a, unsigned char *to, int tolen)",
+   "header": "/usr/include/openssl/bn.h"
+  },
   "BN_clear": {
    "declaration": "void BN_clear(BIGNUM *a)",
    "header": "/usr/include/openssl/bn.h"
@@ -467,6 +475,10 @@
    "declaration": "void SSL_CTX_free(SSL_CTX *)",
    "header": "/usr/include/openssl/ssl.h"
   },
+  "SSL_CTX_get0_CA_list": {
+   "declaration": "const struct stack_st_X509_NAME *SSL_CTX_get0_CA_list(const SSL_CTX *ctx)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
   "SSL_CTX_get0_certificate": {
    "declaration": "X509 *SSL_CTX_get0_certificate(const SSL_CTX *ctx)",
    "header": "/usr/include/openssl/ssl.h"
@@ -687,6 +699,10 @@
    "declaration": "int SSL_CTX_use_certificate_chain_file(SSL_CTX *ctx, const char *file)",
    "header": "/usr/include/openssl/ssl.h"
   },
+  "SSL_check_private_key": {
+   "declaration": "int SSL_check_private_key(const SSL *ctx)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
   "SSL_clear_options": {
    "declaration": "uint64_t SSL_clear_options(SSL *s, uint64_t op)",
    "header": "/usr/include/openssl/ssl.h"
@@ -703,8 +719,20 @@
    "declaration": "int SSL_do_handshake(SSL *s)",
    "header": "/usr/include/openssl/ssl.h"
   },
+  "SSL_extension_supported": {
+   "declaration": "int SSL_extension_supported(unsigned int ext_type)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
   "SSL_free": {
    "declaration": "void SSL_free(SSL *ssl)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
+  "SSL_get0_CA_list": {
+   "declaration": "const struct stack_st_X509_NAME *SSL_get0_CA_list(const SSL *s)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
+  "SSL_get0_peer_CA_list": {
+   "declaration": "const struct stack_st_X509_NAME *SSL_get0_peer_CA_list(const SSL *s)",
    "header": "/usr/include/openssl/ssl.h"
   },
   "SSL_get0_peer_certificate": {
@@ -749,6 +777,14 @@
   },
   "SSL_read": {
    "declaration": "int SSL_read(SSL *ssl, void *buf, int num)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
+  "SSL_rstate_string": {
+   "declaration": "const char *SSL_rstate_string(const SSL *s)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
+  "SSL_rstate_string_long": {
+   "declaration": "const char *SSL_rstate_string_long(const SSL *s)",
    "header": "/usr/include/openssl/ssl.h"
   },
   "SSL_set_accept_state": {
@@ -1039,6 +1075,10 @@
    "declaration": "int X509_STORE_unlock(X509_STORE *xs)",
    "header": "/usr/include/openssl/x509_vfy.h"
   },
+  "X509_cmp": {
+   "declaration": "int X509_cmp(const X509 *a, const X509 *b)",
+   "header": "/usr/include/openssl/x509.h"
+  },
   "X509_free": {
    "declaration": "void X509_free(X509 *a)",
    "header": "/usr/include/openssl/x509.h"
@@ -1049,6 +1089,14 @@
   },
   "X509_get_subject_name": {
    "declaration": "X509_NAME *X509_get_subject_name(const X509 *a)",
+   "header": "/usr/include/openssl/x509.h"
+  },
+  "X509_issuer_and_serial_cmp": {
+   "declaration": "int X509_issuer_and_serial_cmp(const X509 *a, const X509 *b)",
+   "header": "/usr/include/openssl/x509.h"
+  },
+  "X509_issuer_name_cmp": {
+   "declaration": "int X509_issuer_name_cmp(const X509 *a, const X509 *b)",
    "header": "/usr/include/openssl/x509.h"
   },
   "X509_new": {

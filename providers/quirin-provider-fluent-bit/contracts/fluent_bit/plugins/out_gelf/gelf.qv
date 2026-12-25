@@ -1,0 +1,79 @@
+// Contracts for plugins/out_gelf/gelf.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `gelf_send_udp_datagram` (`plugins/out_gelf/gelf.c:127-143`): borrows
+//   `ctx`, `msg`, and `msg_size`; sends a UDP datagram on `ctx->fd` and closes
+//   `ctx->fd` on send failure without releasing `ctx` or `msg`.
+// - `gelf_send_udp_chunked` (`plugins/out_gelf/gelf.c:159-198`): borrows
+//   `ctx`, `msg`, and `msg_size`; copies chunks into `ctx->pckt_buf` and
+//   transmits via `gelf_send_udp_datagram`.
+// - `gelf_send_udp` (`plugins/out_gelf/gelf.c:210-246`): borrows `ctx`, `msg`,
+//   and `msg_size`; optionally compresses `msg` into a temporary `zdata` buffer
+//   which is freed before returning.
+// - `inject_tag` (`plugins/out_gelf/gelf.c:248-280`): borrows `map`,
+//   `event_chunk`, `ctx`, and `out_size`; packs a new msgpack map with the
+//   tag appended into a `msgpack_sbuffer` and transfers ownership of
+//   `sbuf.data` via `*out_buf` (nullable) while returning `0`.
+// - `cb_gelf_exit` (`plugins/out_gelf/gelf.c:556-585`): returns `0` when
+//   `data == NULL`, otherwise destroys `u`, closes `fd`, destroys `udp_mutex`
+//   and all five `fields.*` SDS strings, and frees `pckt_buf` and `ctx`.
+//   Releases nullable `data`; borrows `config`.
+
+extern fn gelf_send_udp_datagram(ctx: ptr<mut, u8>,
+                                 msg: ptr<const, u8>,
+                                 msg_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(msg);
+    ensures normal resource_borrowed(msg_size);
+    ensures normal resource_return_none();
+};
+
+extern fn gelf_send_udp_chunked(ctx: ptr<mut, u8>,
+                                msg: ptr<mut, u8>,
+                                msg_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(msg);
+    ensures normal resource_borrowed(msg_size);
+    ensures normal resource_return_none();
+};
+
+extern fn gelf_send_udp(ctx: ptr<mut, u8>,
+                        msg: ptr<mut, u8>,
+                        msg_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(msg);
+    ensures normal resource_borrowed(msg_size);
+    ensures normal resource_return_none();
+};
+
+extern fn inject_tag(map: ptr<mut, u8>,
+                     event_chunk: ptr<mut, u8>,
+                     ctx: ptr<mut, u8>,
+                     out_buf: ptr<mut, ptr<mut, u8>>,
+                     out_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(event_chunk);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_out(out_buf, nullable);
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_return_none();
+};
+
+extern fn cb_gelf_exit(data: ptr<mut, u8>,
+                       config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(data, nullable);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

@@ -447,6 +447,26 @@ pub struct ResourceFunctionContract {
     /// contracts remain byte-identical.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub conditional_releases: Vec<ConditionalReleaseEffect>,
+    /// Card U11 / Z1 (§C04.24.2 / §C04.32, `QCore.StructFieldArenaReturn`):
+    /// `resource_return_arena_or_owned(base.field, nullable|nonnull)` clause
+    /// declaring that the callee returns a fresh heap-owned allocation when
+    /// `base->field` is proved `NULL`, an arena-borrowed handle tied to `base`
+    /// when `base->field` is proved non-null, and refuses fail-closed when
+    /// `base` or `base->field` nullness is undecided or mutated. Omitted when
+    /// `None` so existing serialized contracts remain byte-identical.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub struct_field_arena_return: Option<StructFieldArenaReturnEffect>,
+}
+
+/// Card U11 / Z1 (§C04.24.2 / §C04.32, `QCore.StructFieldArenaReturn`):
+/// `resource_return_arena_or_owned(base.field, nullable|nonnull)` effect on a
+/// `ResourceFunctionContract`, dispatching return custody on the nullness of
+/// `base_param->field_name`.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct StructFieldArenaReturnEffect {
+    pub base_param: usize,
+    pub field_name: String,
+    pub nullable: bool,
 }
 
 /// Card U15 / Y1 (§C04.25.2 / §C04.31, `QCore.ConditionalRelease`):
@@ -725,6 +745,9 @@ impl std::fmt::Debug for ResourceFunctionContract {
         if !self.conditional_releases.is_empty() {
             debug.field("conditional_releases", &self.conditional_releases);
         }
+        if let Some(effect) = &self.struct_field_arena_return {
+            debug.field("struct_field_arena_return", effect);
+        }
         debug.finish()
     }
 }
@@ -755,6 +778,7 @@ impl ResourceFunctionContract {
             event_registrations: Vec::new(),
             callback_return_outs: Vec::new(),
             conditional_releases: Vec::new(),
+            struct_field_arena_return: None,
         }
     }
 
@@ -799,6 +823,9 @@ impl ResourceFunctionContract {
         // Card U15 / Y1 (§C04.25.2 / §C04.31): no derived summary states
         // return-correlated conditional release custody.
         projection.conditional_releases.clear();
+        // Card U11 / Z1 (§C04.24.2 / §C04.32): no derived summary states
+        // struct-field arena-conditional return custody.
+        projection.struct_field_arena_return = None;
         projection
     }
 
@@ -1047,6 +1074,17 @@ impl ResourceFunctionContract {
         conditional_releases.sort();
         conditional_releases.dedup();
 
+        let struct_field_arena_return = match (
+            &self.struct_field_arena_return,
+            &other.struct_field_arena_return,
+        ) {
+            (None, x) | (x, None) => x.clone(),
+            (Some(left), Some(right)) if left == right => Some(left.clone()),
+            (Some(_), Some(_)) => {
+                return Err(ContractUnionConflict::StructFieldArenaReturnConflict);
+            }
+        };
+
         Ok(Self {
             parameters: self.parameters.clone(),
             result: self.result,
@@ -1067,6 +1105,7 @@ impl ResourceFunctionContract {
             event_registrations,
             callback_return_outs,
             conditional_releases,
+            struct_field_arena_return,
         })
     }
 }
@@ -1115,6 +1154,7 @@ pub enum ContractUnionConflict {
     ConditionalReleaseConflict {
         parameter: usize,
     },
+    StructFieldArenaReturnConflict,
 }
 
 impl std::fmt::Display for ContractUnionConflict {
@@ -1174,6 +1214,12 @@ impl std::fmt::Display for ContractUnionConflict {
                 write!(
                     f,
                     "conflicting conditional-release effect on parameter {parameter}"
+                )
+            }
+            Self::StructFieldArenaReturnConflict => {
+                write!(
+                    f,
+                    "conflicting struct-field arena-conditional return effect"
                 )
             }
         }
@@ -3756,5 +3802,62 @@ mod contract_union_tests {
             a.try_union(&conflicting_guard),
             Err(ContractUnionConflict::ConditionalReleaseConflict { parameter: 0 })
         );
+    }
+
+    #[test]
+    fn struct_field_arena_return_union_serde_and_projection_fail_closed() {
+        let mut a = borrowed_two_param();
+        let eff = StructFieldArenaReturnEffect {
+            base_param: 0,
+            field_name: "arena".to_owned(),
+            nullable: true,
+        };
+        a.struct_field_arena_return = Some(eff.clone());
+
+        let b = borrowed_two_param();
+        let merged = a
+            .try_union(&b)
+            .expect("compatible struct_field_arena_return must union");
+        assert_eq!(merged, b.try_union(&a).expect("union must be commutative"));
+        assert_eq!(merged.struct_field_arena_return, Some(eff.clone()));
+        assert!(
+            merged
+                .custody_projection()
+                .struct_field_arena_return
+                .is_none()
+        );
+
+        // Identical clauses union cleanly.
+        assert_eq!(a.try_union(&a).expect("identical clauses must union"), a);
+
+        // Any mismatch (nullability, field name, or base_param) conflicts fail-closed.
+        let mut conflicting_null = borrowed_two_param();
+        conflicting_null.struct_field_arena_return = Some(StructFieldArenaReturnEffect {
+            nullable: false,
+            ..eff.clone()
+        });
+        assert_eq!(
+            a.try_union(&conflicting_null),
+            Err(ContractUnionConflict::StructFieldArenaReturnConflict)
+        );
+
+        let mut conflicting_field = borrowed_two_param();
+        conflicting_field.struct_field_arena_return = Some(StructFieldArenaReturnEffect {
+            field_name: "pool".to_owned(),
+            ..eff.clone()
+        });
+        assert_eq!(
+            a.try_union(&conflicting_field),
+            Err(ContractUnionConflict::StructFieldArenaReturnConflict)
+        );
+
+        // Backward-compatible serde: `None` omits the field; `Some` round-trips.
+        let plain_json = serde_json::to_string(&b).expect("plain contract serializes");
+        assert!(!plain_json.contains("struct_field_arena_return"));
+        let a_json = serde_json::to_string(&a).expect("effectful contract serializes");
+        assert!(a_json.contains("struct_field_arena_return"));
+        let roundtrip: ResourceFunctionContract =
+            serde_json::from_str(&a_json).expect("effectful contract deserializes");
+        assert_eq!(roundtrip, a);
     }
 }

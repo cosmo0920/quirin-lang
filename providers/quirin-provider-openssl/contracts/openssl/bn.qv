@@ -183,3 +183,45 @@ contract {
     ensures normal resource_borrowed(tolen);
     ensures normal resource_return_none();
 };
+
+// Card Z10-OpenSSL-Wave-7. BN_bn2mpi:
+// https://docs.openssl.org/1.0.2/man3/BN_bn2bin/ (also 1.1.1, 3.5; in
+// `doc-snapshots.json`). Twin of BN_bn2bin: HISTORY (1.0.2) notes it was added
+// in SSLeay 0.9.0, so the bound is the oldest OpenSSL series checked (`1.0.2`).
+// DESCRIPTION (3.5): converts the value of `a` into OpenSSL's MPI format and
+// stores it at `to` (or returns the required byte length when `to` is NULL).
+// Borrows `a` and `to`; allocates or frees nothing, transfers no custody, and
+// invokes no callbacks.
+// Pinned prototype: `int BN_bn2mpi(const BIGNUM *a, unsigned char *to)`
+// (openssl/bn.h).
+extern fn BN_bn2mpi(a: ptr<const, u8>, to: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.0.2");
+    ensures normal resource_borrowed(a);
+    ensures normal resource_borrowed(to);
+    ensures normal resource_return_none();
+};
+
+// Card Z10-OpenSSL-Wave-7. BN_bn2nativepad:
+// https://docs.openssl.org/1.1.1/man3/BN_bn2bin/ (also 3.5; in
+// `doc-snapshots.json`). Twin of BN_bn2binpad and BN_bn2lebinpad: no HISTORY
+// entry names its introduction, so the bound is the oldest series checked that
+// documents it (`1.1.1`). DESCRIPTION (3.5): converts the absolute value of
+// `a` into native-endian form padded with zeroes to `tolen` bytes and stores
+// it at `to`, returning `tolen` on success or -1 on error. Borrows `a`, `to`,
+// and `tolen`; allocates or frees nothing, transfers no custody, and invokes
+// no callbacks.
+// Pinned prototype: `int BN_bn2nativepad(const BIGNUM *a, unsigned char *to, int tolen)`
+// (openssl/bn.h).
+extern fn BN_bn2nativepad(a: ptr<const, u8>, to: ptr<mut, u8>, tolen: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(a);
+    ensures normal resource_borrowed(to);
+    ensures normal resource_borrowed(tolen);
+    ensures normal resource_return_none();
+};

@@ -413,3 +413,17 @@ contract {
     ensures normal resource_borrowed(ch);
     ensures normal resource_return_borrowed_from(ch, nullable);
 };
+
+// Card Z7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/chunkio/src/cio_chunk.c:462-472`, prototype in
+// `lib/chunkio/include/chunkio/cio_chunk.h:83`): iterates `st->chunks` safely
+// and closes each chunk via `cio_chunk_close(ch, CIO_FALSE)` (which may invoke
+// `cio_options.log_cb` via `ch->ctx` during file unmap). Does not free `st`
+// itself; borrows `st`.
+extern fn cio_chunk_close_stream(st: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(st);
+    ensures normal resource_callback_member_invoked(st, cio_options.log_cb, _, _, _, _, _);
+    ensures normal resource_return_none();
+};

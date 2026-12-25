@@ -1,0 +1,62 @@
+// SPDX-License-Identifier: Apache-2.0
+// Contracts for plugins/filter_nightfall/nightfall_api.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `build_request_body` (`plugins/filter_nightfall/nightfall_api.c:39-205`):
+//   walks `data` using temporary stack and payload lists (freed on every exit
+//   path), serializes the request via `flb_msgpack_raw_to_json_sds`, and
+//   destroys temporary buffers before returning a fresh heap-owned `flb_sds_t`
+//   or `NULL` on failure. Borrows `ctx` and `data`.
+// - `process_response` (`plugins/filter_nightfall/nightfall_api.c:368-461`):
+//   parses JSON `resp`, cleans up temporary buffers on every path, and on `0`
+//   transfers the heap-owned `mp_sbuf.data` buffer (nullable) via `*to_redact`
+//   and writes `*to_redact_size` and `*is_sensitive`; leaves `*to_redact`
+//   untouched on non-zero failure.
+// - `scan_log` (`plugins/filter_nightfall/nightfall_api.c:464-536`): builds
+//   and sends the HTTP scan request, cleans up `body`, `client`, and `u_conn`
+//   on every path, and delegates response parsing to `process_response`: on
+//   `0`, transfers the heap-owned nullable `*to_redact` buffer; on non-zero
+//   failure, leaves `to_redact` borrowed.
+
+extern fn build_request_body(ctx: ptr<mut, u8>,
+                             data: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn process_response(resp: ptr<const, u8>,
+                           resp_size: usize,
+                           to_redact: ptr<mut, ptr<mut, u8>>,
+                           to_redact_size: ptr<mut, u8>,
+                           is_sensitive: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(resp);
+    ensures normal resource_borrowed(resp_size);
+    ensures normal resource_on_return(eq, 0, resource_out(to_redact, nullable));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(to_redact));
+    ensures normal resource_borrowed(to_redact_size);
+    ensures normal resource_borrowed(is_sensitive);
+    ensures normal resource_return_none();
+};
+
+extern fn scan_log(ctx: ptr<mut, u8>,
+                   data: ptr<mut, u8>,
+                   to_redact: ptr<mut, ptr<mut, u8>>,
+                   to_redact_size: ptr<mut, u8>,
+                   is_sensitive: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_on_return(eq, 0, resource_out(to_redact, nullable));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(to_redact));
+    ensures normal resource_borrowed(to_redact_size);
+    ensures normal resource_borrowed(is_sensitive);
+    ensures normal resource_return_none();
+};

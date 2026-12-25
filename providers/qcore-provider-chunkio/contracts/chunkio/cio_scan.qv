@@ -1,0 +1,32 @@
+// Contracts for lib/chunkio/src/cio_scan.c.
+
+module contract;
+
+// Card Z7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/chunkio/src/cio_scan.c`, prototypes in
+// `lib/chunkio/include/chunkio/cio_scan.h`):
+// - `cio_scan_streams` (`cio_scan.c:129-163`, fallback `:165-170`,
+//   `cio_scan.h:25`): opens `ctx->options.root_path` with `opendir`, logs via
+//   `cio_log_debug`/`cio_log_error` (`cio_options.log_cb`), registers
+//   discovered subdirectories as streams and scans their files, closes `dir`,
+//   and returns `0` or `-1`. Borrows `ctx` and `chunk_extension`.
+// - `cio_scan_dump` (`cio_scan.c:173-193`, `cio_scan.h:26`): logs via
+//   `cio_log_info(ctx, ...)` (`cio_options.log_cb`), iterates `ctx->streams`,
+//   and dispatches to `cio_memfs_scan_dump` or `cio_file_scan_dump`. Borrows
+//   `ctx`.
+extern fn cio_scan_streams(ctx: ptr<mut, u8>, chunk_extension: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(chunk_extension);
+    ensures normal resource_callback_member_invoked(ctx, cio_options.log_cb, ctx, _, _, _, _);
+    ensures normal resource_return_none();
+};
+
+extern fn cio_scan_dump(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_callback_member_invoked(ctx, cio_options.log_cb, _, _, _, _, _);
+    ensures normal resource_return_none();
+};

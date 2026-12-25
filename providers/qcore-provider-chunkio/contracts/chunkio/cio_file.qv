@@ -153,3 +153,36 @@ contract {
     ensures normal resource_borrowed(cf);
     ensures normal resource_return_none();
 };
+
+// Card Z7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/chunkio/src/cio_file.c`, prototypes in
+// `lib/chunkio/include/chunkio/cio_file.h`):
+// - `cio_file_close` (`cio_file.c:1247-1277`, `cio_file.h:65`): if
+//   `ch->backend` is non-NULL, unmaps via `munmap_file(ch->ctx, ch)`, closes
+//   the native descriptor via `cio_file_native_close`, optionally deletes the
+//   backing file when `delete == CIO_TRUE` (logging via `cio_log_error` on
+//   failure), and frees `cf->path` and `cf`. Does not free `ch` itself;
+//   borrows `ch` and `delete`, and may invoke `cio_options.log_cb` via
+//   `ch->ctx`.
+// - `cio_file_scan_dump` (`cio_file.c:1663-1718`, `cio_file.h:74`): iterates
+//   `st->chunks`, temporarily brings down file chunks up via `cio_file_up` and
+//   back down via `cio_file_down` (which may invoke `cio_options.log_cb`),
+//   optionally verifies CRC32, and prints metadata to `stdout`. Borrows `ctx`
+//   and `st`.
+extern fn cio_file_close(ch: ptr<mut, u8>, delete: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_borrowed(delete);
+    ensures normal resource_callback_member_invoked(ch, cio_options.log_cb, _, _, _, _, _);
+    ensures normal resource_return_none();
+};
+
+extern fn cio_file_scan_dump(ctx: ptr<mut, u8>, st: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(st);
+    ensures normal resource_callback_member_invoked(ctx, cio_options.log_cb, _, _, _, _, _);
+    ensures normal resource_return_none();
+};

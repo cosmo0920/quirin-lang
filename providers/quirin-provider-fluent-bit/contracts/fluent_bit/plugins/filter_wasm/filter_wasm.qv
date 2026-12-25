@@ -1,0 +1,64 @@
+// SPDX-License-Identifier: Apache-2.0
+// Contracts for plugins/filter_wasm/filter_wasm.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `wasm_encode_result` (`plugins/filter_wasm/filter_wasm.c:63-121`):
+//   optionally packs JSON `value` into a temporary `packed` buffer, unpacks
+//   and encodes the map into `encoder`, and destroys `unpacked` and frees
+//   `packed` on every exit path without freeing any argument. Borrows `ctx`,
+//   `encoder`, `event`, `value`, and `length`.
+// - `filter_wasm_config_read` (`plugins/filter_wasm/filter_wasm.c:375-408`):
+//   populates `ctx` via `flb_filter_config_map_set` and validates scalar and
+//   string settings without allocating or freeing any argument. Borrows `ctx`,
+//   `f_ins`, and `config`.
+// - `delete_wasm_config` (`plugins/filter_wasm/filter_wasm.c:410-417`):
+//   returns immediately if `!ctx`, otherwise calls `flb_free(ctx)`. Releases
+//   nullable `ctx`.
+// - `cb_wasm_exit` (`plugins/filter_wasm/filter_wasm.c:558-576`): returns `0`
+//   immediately if `!data`, otherwise destroys `ctx->wasm` and `ctx->wasm_conf`
+//   if non-NULL and calls `delete_wasm_config(ctx)`. Releases nullable `data`
+//   and borrows `config`.
+
+extern fn wasm_encode_result(ctx: ptr<mut, u8>,
+                             encoder: ptr<mut, u8>,
+                             event: ptr<mut, u8>,
+                             value: ptr<mut, u8>,
+                             length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(encoder);
+    ensures normal resource_borrowed(event);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_return_none();
+};
+
+extern fn filter_wasm_config_read(ctx: ptr<mut, u8>,
+                                  f_ins: ptr<mut, u8>,
+                                  config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(f_ins);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};
+
+extern fn delete_wasm_config(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ctx, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn cb_wasm_exit(data: ptr<mut, u8>,
+                       config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(data, nullable);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

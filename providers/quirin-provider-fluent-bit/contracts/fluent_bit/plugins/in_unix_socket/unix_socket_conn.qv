@@ -1,0 +1,18 @@
+// SPDX-License-Identifier: Apache-2.0
+// Contracts for plugins/in_unix_socket/unix_socket_conn.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `unix_socket_conn_del` (`plugins/in_unix_socket/unix_socket_conn.c:437-459`):
+//   dereferences `conn` unconditionally, resets `&conn->pack_state` when in
+//   JSON mode, releases `conn->connection`, unlinks `conn` from the active
+//   list, frees `conn->buf_data`, calls `flb_free(conn)`, and returns `0`.
+
+extern fn unix_socket_conn_del(conn: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(conn, nonnull);
+    ensures normal resource_return_none();
+    quant live #conn: unix_socket_conn.buf_data |-> #released;
+};

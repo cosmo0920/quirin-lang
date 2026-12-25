@@ -100,8 +100,8 @@
       "sha256": "8f9a7260b77d33071f7177099b69954ea2d1adbe45f41f6cddcc14801b5d25b2"
     },
     "mpack/writer.qv": {
-      "clause_count": 142,
-      "declaration_count": 40,
+      "clause_count": 164,
+      "declaration_count": 45,
       "declarations": [
         {
           "clauses": 4,
@@ -564,13 +564,75 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "mpack_tag_bytes",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "mpack_write_u8",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "mpack_write_float",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "mpack_write_ext",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "mpack_write_bytes",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "596778a64fbd013bf10de6e9c847275ebdc7a9160d0125c1d32e5ca10870cd4a"
+      "sha256": "7374c83729c6fe5274eca340d8cfa494b23723f3a4f94895fef455918b8745b3"
     }
   },
   "outer_view": [],

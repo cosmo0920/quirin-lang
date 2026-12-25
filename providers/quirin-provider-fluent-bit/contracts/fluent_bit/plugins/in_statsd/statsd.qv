@@ -1,0 +1,20 @@
+// SPDX-License-Identifier: Apache-2.0
+// Contracts for plugins/in_statsd/statsd.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `cb_statsd_exit` (`plugins/in_statsd/statsd.c:392-405`): dereferences
+//   `data` unconditionally, destroys `ctx->log_encoder` if non-NULL, closes
+//   `ctx->server_fd`, frees `ctx->buf`, calls `flb_free(ctx)`, and returns `0`.
+
+extern fn cb_statsd_exit(data: ptr<mut, u8>,
+                         config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(data, nonnull);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+    quant live #data: flb_statsd.log_encoder |-> #released;
+    quant live #data: flb_statsd.buf |-> #released;
+};

@@ -1,0 +1,35 @@
+// SPDX-License-Identifier: Apache-2.0
+// Contracts for plugins/processor_metrics_selector/selector.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `delete_metrics_rules`
+//   (`plugins/processor_metrics_selector/selector.c:40-45`): destroys
+//   `ctx->name_regex` if non-NULL without freeing `ctx`. Borrows `ctx`.
+// - `cb_selector_init`
+//   (`plugins/processor_metrics_selector/selector.c:228-242`): creates a
+//   `struct selector_ctx` via `create_context` and stores it in
+//   `processor_instance->context`, returning failure when allocation or rule
+//   setup fails. Borrows `processor_instance`, `source_plugin_instance`,
+//   `source_plugin_type`, and `config`.
+
+extern fn delete_metrics_rules(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn cb_selector_init(processor_instance: ptr<mut, u8>,
+                           source_plugin_instance: ptr<mut, u8>,
+                           source_plugin_type: i32,
+                           config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(processor_instance);
+    ensures normal resource_borrowed(source_plugin_instance);
+    ensures normal resource_borrowed(source_plugin_type);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

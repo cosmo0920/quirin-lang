@@ -424,14 +424,35 @@ impl Parser<'_> {
         let [base, "-", ">", field] = texts else {
             return None;
         };
-        let store = crate::aggregate_store::admitted_field(
+        if let Some(store) = crate::aggregate_store::admitted_field(
             base,
             field,
             &self.store_bases,
             &self.typed_model,
             &self.typed_types,
-        )?;
-        store.pointer_field.then_some(store.place)
+        ) {
+            return store.pointer_field.then_some(store.place);
+        }
+        // Card U11 / Z1 (§C04.24.2 / §C04.32): when a contract in scope
+        // dispatches on `base->field` (`struct_field_arena_return`), allow
+        // null tests on a declared record-pointer formal/local whose
+        // single-pointer or `void *` field matches `field`.
+        if is_identifier(base)
+            && is_identifier(field)
+            && self.contracts.functions().values().any(|contract| {
+                contract
+                    .struct_field_arena_return
+                    .as_ref()
+                    .is_some_and(|effect| effect.field_name == *field)
+            })
+            && let Some(crate::typed_field_access::DeclaredType::RecordPointer(tag)) =
+                self.typed_types.declared_type(base)
+            && (self.typed_model.single_pointer_field(tag, field)
+                || self.typed_model.void_pointer_field(tag, field))
+        {
+            return Some(format!("{base}->{field}"));
+        }
+        None
     }
 
     /// C02-P-ALIAS: the pointer-inequality guard a branch condition expresses.

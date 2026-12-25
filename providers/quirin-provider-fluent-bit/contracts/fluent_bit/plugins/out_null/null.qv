@@ -1,0 +1,34 @@
+// SPDX-License-Identifier: Apache-2.0
+// Contracts for plugins/out_null/null.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `cb_null_init` (`plugins/out_null/null.c:34-102`): borrows `ins`,
+//   `config`, and `data` (`config` and `data` unused); allocates
+//   `struct flb_null`, loads config map (freeing `ctx` on failure), parses
+//   format and date options, attaches `ctx` to `ins` via
+//   `flb_output_set_context`, and returns `0` or `-1`.
+// - `cb_null_exit` (`plugins/out_null/null.c:163-173`): returns `0` when
+//   `data` is `NULL`; otherwise calls `flb_free(ctx)` and returns `0`.
+//   Releases nullable `data` and borrows `config`.
+
+extern fn cb_null_init(ins: ptr<mut, u8>,
+                       config: ptr<mut, u8>,
+                       data: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_return_none();
+};
+
+extern fn cb_null_exit(data: ptr<mut, u8>,
+                       config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(data, nullable);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

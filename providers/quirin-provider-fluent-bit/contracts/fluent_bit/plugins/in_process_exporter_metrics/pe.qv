@@ -1,0 +1,22 @@
+// SPDX-License-Identifier: Apache-2.0
+// Contracts for plugins/in_process_exporter_metrics/pe.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `in_pe_exit` (`plugins/in_process_exporter_metrics/pe.c:96-109`): returns
+//   `0` when `data` is `NULL`; otherwise calls `pe_process_exit(ctx)` and
+//   `flb_pe_config_destroy(ctx)`, releasing nullable `data` and its owned
+//   regexes and `cmt`, and returns `0`.
+
+extern fn in_pe_exit(data: ptr<mut, u8>,
+                     config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(data, nullable);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+    quant live #data: flb_pe.cmt |-> #released;
+    quant live #data: flb_pe.process_regex_include_list |-> #released;
+    quant live #data: flb_pe.process_regex_exclude_list |-> #released;
+};

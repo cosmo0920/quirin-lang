@@ -92,3 +92,62 @@ contract {
     ensures normal resource_borrowed(k);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card Z6):
+// - `set_log_level` (`src/flb_config.c:835-865`, static, unique across tree):
+//   null-safe on `v_str`; parses log level string and updates scalar
+//   `config->verbose`; borrows `config` and `v_str`, returns `0` or `-1`.
+// - `variant_as_bool` (`src/flb_config.c:1052-1090`, static, unique across
+//   tree): parses bool/int/uint/string `cfl_variant` (destroying any
+//   temporary `flb_env_var_translate` sds before returning) and writes `*out`
+//   when returning `0`; borrows `config`, `v`, and `out`.
+// - `variant_as_int` (`src/flb_config.c:1093-1137`, static, unique across
+//   tree): parses int/uint/string `cfl_variant` (destroying any temporary
+//   `flb_env_var_translate` sds on all paths) and writes `*out` when
+//   returning `0`; borrows `config`, `v`, and `out`.
+// - `config_apply_telemetry_block` (`src/flb_config.c:1239-1304`, static,
+//   unique across tree): validates `telemetry` via
+//   `telemetry_logs_tag_records`, `variant_as_bool`, and `variant_as_int`
+//   and updates scalar telemetry settings on `config`; borrows `config` and
+//   `telemetry`.
+extern fn set_log_level(config: ptr<mut, u8>,
+                        v_str: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(v_str);
+    ensures normal resource_return_none();
+};
+
+extern fn variant_as_bool(config: ptr<mut, u8>,
+                          v: ptr<mut, u8>,
+                          out: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(v);
+    ensures normal resource_borrowed(out);
+    ensures normal resource_on_return(eq, 0, resource_written(out));
+    ensures normal resource_return_none();
+};
+
+extern fn variant_as_int(config: ptr<mut, u8>,
+                         v: ptr<mut, u8>,
+                         out: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(v);
+    ensures normal resource_borrowed(out);
+    ensures normal resource_on_return(eq, 0, resource_written(out));
+    ensures normal resource_return_none();
+};
+
+extern fn config_apply_telemetry_block(config: ptr<mut, u8>,
+                                       telemetry: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(telemetry);
+    ensures normal resource_return_none();
+};

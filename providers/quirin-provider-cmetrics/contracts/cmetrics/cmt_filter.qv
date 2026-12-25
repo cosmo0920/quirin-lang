@@ -61,3 +61,22 @@ contract {
     ensures normal resource_borrowed(label_value);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_filter.c:651-682`):
+// - `cmt_filter_with_label_pair`: NULL-guards `dst`, `src`, `label_key`, and
+//   `label_value`, then delegates to `filter_context_label_key_value`, which
+//   copies matching metrics into `dst` and cleans up temporary structures on
+//   every exit path. Borrows all four parameters; returns status `i32`.
+extern fn cmt_filter_with_label_pair(dst: ptr<mut, u8>,
+                                     src: ptr<mut, u8>,
+                                     label_key: ptr<const, u8>,
+                                     label_value: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(dst);
+    ensures normal resource_borrowed(src);
+    ensures normal resource_borrowed(label_key);
+    ensures normal resource_borrowed(label_value);
+    ensures normal resource_return_none();
+};

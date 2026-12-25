@@ -1,0 +1,18 @@
+// SPDX-License-Identifier: Apache-2.0
+// Contracts for plugins/processor_cumulative_to_delta/cumulative_to_delta.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `parse_initial_value_mode`
+//   (`plugins/processor_cumulative_to_delta/cumulative_to_delta.c:40-68`):
+//   inspects `context->initial_value` and `context->drop_first` and updates
+//   `context->initial_value_mode` in place without allocating or freeing.
+//   Borrows `context`.
+
+extern fn parse_initial_value_mode(context: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_return_none();
+};

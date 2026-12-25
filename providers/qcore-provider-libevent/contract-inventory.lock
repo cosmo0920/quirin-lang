@@ -1041,6 +1041,50 @@
       "premises": {},
       "sha256": "2b100e515526bef70046bee4cf0179c09d593f334c3b39e7bd9f8147801e79bb"
     },
+    "monkey/mk_kernel.qv": {
+      "clause_count": 10,
+      "declaration_count": 3,
+      "declarations": [
+        {
+          "clauses": 2,
+          "name": "mk_kernel_version",
+          "resource_mode": {
+            "parameters": [],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "mk_kernel_features",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "mk_kernel_features_print",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "c900152e9142d8687f34842ec512f1c2ecfe8146d6340410b8039f81be2c2730"
+    },
     "monkey/mk_list.qv": {
       "clause_count": 3,
       "declaration_count": 1,
@@ -1221,8 +1265,8 @@
       "sha256": "85cbe080ddd275d9a75fa713eaf758d2b3b693d121e3e3f0d53860f00216beec"
     },
     "monkey/mk_socket.qv": {
-      "clause_count": 35,
-      "declaration_count": 9,
+      "clause_count": 51,
+      "declaration_count": 12,
       "declarations": [
         {
           "clauses": 3,
@@ -1338,13 +1382,61 @@
             "result_kind": "descriptor"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "mk_socket_connect",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            },
+            "result_kind": "descriptor"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "mk_socket_reset",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 7,
+          "name": "mk_socket_server",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            },
+            "result_kind": "descriptor"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "efb503edcc2d78203eabd2a0d55d5e601ec96373caa086737fe775acf007c15f"
+      "sha256": "21124b7a867edfed84c485e8ba595313e5d61342957c454331c89406a80f3876"
     },
     "monkey/mk_stream.qv": {
       "clause_count": 10,
@@ -1598,8 +1690,8 @@
       "sha256": "ff9b84cdb06162a36eb70f8b976583b76a98a7dbb4cba5ce8393a03a8676f831"
     },
     "monkey/mk_utils.qv": {
-      "clause_count": 11,
-      "declaration_count": 4,
+      "clause_count": 23,
+      "declaration_count": 8,
       "declarations": [
         {
           "clauses": 3,
@@ -1642,13 +1734,55 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 2,
+          "name": "mk_utils_get_system_core_count",
+          "resource_mode": {
+            "parameters": [],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 2,
+          "name": "mk_utils_get_system_page_size",
+          "resource_mode": {
+            "parameters": [],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "mk_utils_hex2int",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "mk_utils_gen_hash",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "5ab64e2ddfddef5c73e9bbde3631f194e7fad373d9407d131d1045e5faaf6ec1"
+      "sha256": "aeb319761cefaabeaeb50acd2c6a5275d68572ec947af46d72a5c220a374999a"
     },
     "monkey/native_platform_matrix.qv": {
       "clause_count": 70,
@@ -2673,6 +2807,7 @@
     "monkey/mk_http_parser.qv",
     "monkey/mk_http_thread.qv",
     "monkey/mk_iov.qv",
+    "monkey/mk_kernel.qv",
     "monkey/mk_list.qv",
     "monkey/mk_memory.qv",
     "monkey/mk_rconf.qv",

@@ -1403,6 +1403,13 @@ impl EntryCustody {
         if contract.parameters.len() != parameters.len() {
             return None;
         }
+        // Card U11 / Z1 (§C04.24.2 / §C04.32): a struct-field
+        // arena-conditional return cannot be seeded with a single entry
+        // custody without splitting on the runtime nullness of `base->field`;
+        // fail closed.
+        if contract.struct_field_arena_return.is_some() {
+            return None;
+        }
         let base = first_free_site(cfg);
         let mut custody = Self {
             allow_self_init_frame: false,
@@ -3706,6 +3713,7 @@ pub(super) fn transfer(
             contract,
             ..
         } if matches!(contract.result, ResourceReturnMode::ArenaOrOwned { .. })
+            || contract.struct_field_arena_return.is_some()
     );
     let is_ptr_handoff_call = matches!(
         &node.instruction,
@@ -3731,6 +3739,16 @@ pub(super) fn transfer(
     for name in rebound_names(&node.instruction) {
         output.guarded_nonnull.remove(name);
         output.guarded_null.remove(name);
+        if !output.guarded_nonnull.is_empty() || !output.guarded_null.is_empty() {
+            let arrow_prefix = format!("{name}->");
+            let dot_prefix = format!("{name}.");
+            output
+                .guarded_nonnull
+                .retain(|k| !k.starts_with(&arrow_prefix) && !k.starts_with(&dot_prefix));
+            output
+                .guarded_null
+                .retain(|k| !k.starts_with(&arrow_prefix) && !k.starts_with(&dot_prefix));
+        }
         if !is_arena_or_owned_call {
             if let LegacyInstruction::Alias {
                 destination,
@@ -7730,12 +7748,181 @@ pub(super) fn apply_contract_call(
             }
         }
         ResourceReturnMode::None => {
-            // The result carries no custody, so the destination holds no
-            // resource afterwards. Dropping the binding — rather than leaving
-            // the previous one in place — keeps a stale alias from covering for
-            // a resource the assignment actually dropped.
-            if let Some(destination) = destination {
-                state.pointers.remove(destination);
+            if let Some(effect) = &contract.struct_field_arena_return {
+                // Card U11 / Z1 (§C04.24.2 / §C04.32): dispatch on the static
+                // nullness of `base` and `base->field` via the Lean-verified
+                // `resolve_struct_field_arena` decision table
+                // (`QCore.StructFieldArenaReturn`).
+                use qcore_contract::struct_field_arena::{
+                    BasePtrState, FieldArenaState, StructFieldArenaDecision,
+                    resolve_struct_field_arena,
+                };
+                let arg = arguments.get(effect.base_param).and_then(Option::as_deref);
+                let base_state = match arg {
+                    None => BasePtrState::Unknown,
+                    Some("0") => BasePtrState::Null,
+                    Some(source) if source.starts_with('&') => BasePtrState::NonNull,
+                    Some(source) => {
+                        if let Some(pointer) = state.pointers.get(source) {
+                            if pointer.targets.is_empty() && !pointer.unknown && pointer.may_be_null
+                            {
+                                BasePtrState::Null
+                            } else if !pointer.unknown
+                                && !pointer.targets.is_empty()
+                                && !pointer.may_be_null
+                                && !pointer
+                                    .targets
+                                    .iter()
+                                    .any(|site| state.nullable_sites.contains(site))
+                            {
+                                BasePtrState::NonNull
+                            } else {
+                                BasePtrState::Unknown
+                            }
+                        } else if state.guarded_null.contains(source) {
+                            BasePtrState::Null
+                        } else if state.guarded_nonnull.contains(source) {
+                            BasePtrState::NonNull
+                        } else {
+                            BasePtrState::Unknown
+                        }
+                    }
+                };
+                let field_place = match arg {
+                    Some(source) if source.starts_with('&') => {
+                        let local = &source[1..];
+                        Some(format!("{local}.{}", effect.field_name))
+                    }
+                    Some(source) if source != "0" => {
+                        Some(format!("{source}->{}", effect.field_name))
+                    }
+                    _ => None,
+                };
+                let field_state = match field_place.as_deref() {
+                    None => FieldArenaState::Unknown,
+                    Some(place) => {
+                        if let Some(pointer) = state.pointers.get(place) {
+                            if pointer.targets.is_empty() && !pointer.unknown && pointer.may_be_null
+                            {
+                                FieldArenaState::ProvedNull
+                            } else if !pointer.unknown
+                                && !pointer.targets.is_empty()
+                                && !pointer.may_be_null
+                                && !pointer
+                                    .targets
+                                    .iter()
+                                    .any(|site| state.nullable_sites.contains(site))
+                            {
+                                FieldArenaState::ProvedNonNull
+                            } else {
+                                FieldArenaState::Unknown
+                            }
+                        } else if state.guarded_null.contains(place) {
+                            FieldArenaState::ProvedNull
+                        } else if state.guarded_nonnull.contains(place) {
+                            FieldArenaState::ProvedNonNull
+                        } else {
+                            FieldArenaState::Unknown
+                        }
+                    }
+                };
+                match resolve_struct_field_arena(
+                    effect.base_param,
+                    0,
+                    base_state,
+                    field_state,
+                    effect.nullable,
+                ) {
+                    StructFieldArenaDecision::ReturnOwned { nullable } => {
+                        let (Some(destination), Some(site)) = (destination, sites.next()) else {
+                            report_unsupported_contract(function, line, called, diagnostics);
+                            finalize_ptr_nullness_handoffs(
+                                function,
+                                line,
+                                called,
+                                None,
+                                contract.result,
+                                &pending_handoff_sites,
+                                state,
+                                diagnostics,
+                            );
+                            return;
+                        };
+                        create_resource(state, destination, site, nullable);
+                        state.arena_borrowed.remove(destination);
+                    }
+                    StructFieldArenaDecision::ReturnArenaBorrowed { nullable, .. } => {
+                        let _ = sites.next();
+                        if let Some(destination) =
+                            destination.filter(|place| is_indirect_place(place))
+                        {
+                            let base = field_place
+                                .as_deref()
+                                .and_then(|place| state.pointers.get(place))
+                                .or_else(|| {
+                                    arg.filter(|s| !s.starts_with('&'))
+                                        .and_then(|base| state.pointers.get(base))
+                                })
+                                .cloned()
+                                .unwrap_or(AbstractPointer {
+                                    unknown: true,
+                                    ..AbstractPointer::default()
+                                });
+                            diagnostics.insert(LegacyDiagnostic {
+                                function: function.to_owned(),
+                                line,
+                                kind: LegacyDiagnosticKind::UnknownAlias {
+                                    variable: destination.to_owned(),
+                                },
+                            });
+                            mark_unresolved_effect(state, &base);
+                        } else if let Some(destination) = destination {
+                            let base = field_place
+                                .as_deref()
+                                .and_then(|place| state.pointers.get(place))
+                                .or_else(|| {
+                                    arg.filter(|s| !s.starts_with('&'))
+                                        .and_then(|base| state.pointers.get(base))
+                                })
+                                .cloned();
+                            let derived = derive_pointer(
+                                base.as_ref(),
+                                DerivedExtent::Borrowed,
+                                nullable,
+                                false,
+                            );
+                            state.pointers.insert(destination.to_owned(), derived);
+                            state.arena_borrowed.insert(destination.to_owned(), line);
+                        }
+                    }
+                    StructFieldArenaDecision::RefuseUnknown => {
+                        let _ = sites.next();
+                        let field_desc =
+                            field_place.as_deref().unwrap_or(effect.field_name.as_str());
+                        diagnostics.insert(LegacyDiagnostic {
+                            function: function.to_owned(),
+                            line,
+                            kind: LegacyDiagnosticKind::Unsupported {
+                                description: format!(
+                                    "struct-field-arena-nullness-undecided: nullness of `{field_desc}` at `{called}` is unknown"
+                                ),
+                            },
+                        });
+                        state.unmodeled = true;
+                        if let Some(destination) = destination {
+                            state.pointers.remove(destination);
+                            state.arena_borrowed.remove(destination);
+                        }
+                    }
+                }
+            } else {
+                // The result carries no custody, so the destination holds no
+                // resource afterwards. Dropping the binding — rather than leaving
+                // the previous one in place — keeps a stale alias from covering for
+                // a resource the assignment actually dropped.
+                if let Some(destination) = destination {
+                    state.pointers.remove(destination);
+                }
             }
         }
         ResourceReturnMode::Owned { nullable } => {
@@ -8034,6 +8221,38 @@ pub(super) fn apply_contract_call(
                 });
                 state.unmodeled = true;
             }
+        }
+    }
+
+    // Card U11 / Z1 (§C04.24.2 / §C04.32, `QCore.StructFieldArenaReturn` &
+    // Card S3 §C04.27): invalidate guarded struct-field nullness facts rooted
+    // at any call argument unless `contract.field_unchanged` proves that exact
+    // single-level field invariant across the call.
+    if !state.guarded_null.is_empty() || !state.guarded_nonnull.is_empty() {
+        for (param_idx, arg) in arguments.iter().enumerate() {
+            let Some(base) = arg.as_deref() else {
+                continue;
+            };
+            let prefix = if let Some(local) = base.strip_prefix('&') {
+                format!("{local}.")
+            } else if base != "0" {
+                format!("{base}->")
+            } else {
+                continue;
+            };
+            let preserved = |field: &str| {
+                contract.field_unchanged.iter().any(|effect| {
+                    effect.param_index == param_idx
+                        && effect.field_path.len() == 1
+                        && effect.field_path[0] == field
+                })
+            };
+            state
+                .guarded_null
+                .retain(|key| key.strip_prefix(&prefix).is_none_or(preserved));
+            state
+                .guarded_nonnull
+                .retain(|key| key.strip_prefix(&prefix).is_none_or(preserved));
         }
     }
 }

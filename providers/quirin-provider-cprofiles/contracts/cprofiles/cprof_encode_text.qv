@@ -109,3 +109,15 @@ contract {
     ensures normal resource_borrowed(data_length);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cprofiles/src/cprof_encode_text.c:2869-2932`):
+// - `print_profile`: read-only debug printer that traverses `profile->samples`,
+//   `profile->sample_type`, and `profile->string_table` and prints via
+//   `printf`. Borrows `profile`; returns void.
+extern fn print_profile(profile: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(profile);
+    ensures normal resource_return_none();
+};

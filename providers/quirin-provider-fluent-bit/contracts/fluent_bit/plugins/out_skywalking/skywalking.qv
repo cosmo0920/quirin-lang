@@ -1,0 +1,69 @@
+// SPDX-License-Identifier: Apache-2.0
+// Contracts for plugins/out_skywalking/skywalking.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `sw_output_ctx_destroy` (`plugins/out_skywalking/skywalking.c:34-46`):
+//   returns immediately when `ctx` is `NULL`; otherwise destroys `ctx->u` if
+//   non-NULL, destroys `ctx->http_scheme` and `ctx->uri`, and calls
+//   `flb_free(ctx)`. Releases nullable `ctx`.
+// - `cb_sw_init` (`plugins/out_skywalking/skywalking.c:48-119`): borrows
+//   `ins`, `config`, and `data` (`data` unused); allocates
+//   `struct flb_output_sw`, loads config map, configures endpoint and
+//   upstream (destroying `ctx` on any error), attaches `ctx` to `ins` via
+//   `flb_output_set_context`, and returns `0` or `-1`.
+// - `sw_format` (`plugins/out_skywalking/skywalking.c:229-295`): borrows
+//   `ctx`, `data`, `bytes`, and `config`; returns `-1` without modifying
+//   `*buf` or `*buf_len` on decoder initialization failure or JSON conversion
+//   failure; on `0` return writes a fresh non-NULL owned `flb_sds_t` into
+//   `*buf` and its byte length into `*buf_len`.
+// - `cb_sw_exit` (`plugins/out_skywalking/skywalking.c:392-400`): delegates
+//   `data` to `sw_output_ctx_destroy` (which handles `NULL`) and returns `0`.
+//   Releases nullable `data` and borrows `config`.
+
+extern fn sw_output_ctx_destroy(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ctx, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn cb_sw_init(ins: ptr<mut, u8>,
+                     config: ptr<mut, u8>,
+                     data: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_return_none();
+};
+
+extern fn sw_format(ctx: ptr<mut, u8>,
+                    data: ptr<const, u8>,
+                    bytes: usize,
+                    buf: ptr<mut, ptr<mut, u8>>,
+                    buf_len: ptr<mut, u8>,
+                    config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_on_return(ne, -1, resource_out(buf, nonnull));
+    ensures normal resource_on_return(eq, -1, resource_borrowed(buf));
+    ensures normal resource_borrowed(buf_len);
+    ensures normal resource_on_return(ne, -1, resource_written(buf_len));
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};
+
+extern fn cb_sw_exit(data: ptr<mut, u8>,
+                     config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(data, nullable);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

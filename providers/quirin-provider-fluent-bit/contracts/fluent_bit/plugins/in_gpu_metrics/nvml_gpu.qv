@@ -1,0 +1,18 @@
+// SPDX-License-Identifier: Apache-2.0
+// Contracts for plugins/in_gpu_metrics/nvml_gpu.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `nvml_gpu_shutdown` (`plugins/in_gpu_metrics/nvml_gpu.c:790-805`):
+//   borrows `ctx`, invokes `f_nvml_shutdown` when initialized, closes
+//   `ctx->nvml_lib_handle` via `dlclose` and clears it to `NULL` if non-NULL,
+//   and resets global NVML symbol pointers.
+
+extern fn nvml_gpu_shutdown(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+    quant live #ctx: in_gpu_metrics.nvml_lib_handle |-> #released;
+};

@@ -8,3 +8,58 @@ contract {
     ensures normal resource_borrowed(config);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card Z6):
+// - `flb_engine_evl_init` (`src/flb_engine.c:122-125`): initializes the
+//   engine event-loop TLS key once via `pthread_once`; no parameters, no
+//   custody transfer.
+// - `flb_engine_destroy_tasks` (`src/flb_engine.c:140-154`): walks `tasks`
+//   with `mk_list_foreach_safe` and calls `flb_task_destroy(task, FLB_FALSE)`
+//   on each entry, leaving the caller's list head `tasks` intact; borrows
+//   `tasks` and returns the destroyed count.
+// - `flb_engine_adaptive_flush_target_level` (`src/flb_engine.c:363-377`):
+//   read-only comparison of `pressure` against `config->flush_adaptive_*`
+//   thresholds; borrows `config` and `pressure`.
+// - `flb_engine_adaptive_flush_interval` (`src/flb_engine.c:379-397`):
+//   read-only computation of clamped adaptive flush interval from `config`
+//   and `level`; borrows `config` and `level`.
+// - `flb_engine_stop_ingestion` (`src/flb_engine.c:2049-2056`): updates
+//   scalar shutdown flags on `config` and calls `flb_input_pause_all(config)`;
+//   borrows `config`.
+extern fn flb_engine_evl_init() -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+extern fn flb_engine_destroy_tasks(tasks: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tasks);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_engine_adaptive_flush_target_level(config: ptr<mut, u8>,
+                                                 pressure: f64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(pressure);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_engine_adaptive_flush_interval(config: ptr<mut, u8>,
+                                             level: i32) -> f64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(level);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_engine_stop_ingestion(config: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

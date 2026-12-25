@@ -1,0 +1,31 @@
+// Contracts for plugins/out_flowcounter/out_flowcounter.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `output_fcount` (`plugins/out_flowcounter/out_flowcounter.c:101-117`):
+//   borrows `f`, `ctx`, and `buf`; prints formatted flow counts to `f` via
+//   `fprintf` without allocating or releasing any resource.
+// - `out_fcount_exit` (`plugins/out_flowcounter/out_flowcounter.c:263-274`):
+//   returns `0` immediately when `!data`, otherwise frees `ctx->buf` and
+//   `ctx` via `flb_free`; borrows `config`. Releases nullable `data`.
+
+extern fn output_fcount(f: ptr<mut, u8>,
+                        ctx: ptr<mut, u8>,
+                        buf: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(f);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_return_none();
+};
+
+extern fn out_fcount_exit(data: ptr<mut, u8>,
+                          config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(data, nullable);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

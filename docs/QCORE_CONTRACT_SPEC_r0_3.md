@@ -519,6 +519,7 @@ Every `resource_contract_v1` declaration `MUST` contain **exactly one** result c
 | `resource_return_slot_pointee(s)` | Slot pointee result (`C04.3.6`): returns `*s` after the call, or `NULL`, owning nothing; `s` is a slot the same declaration moves (`C04.15`). |
 | `resource_return_owned_unless(p, n)` | Owned-unless result (`C04.3.7`): a fresh object the caller owns when the argument at `p` is NULL, otherwise a fresh block the object `p` designates (an arena) keeps; `n` governs `NULL` on both arms. |
 | `resource_return_arena_or_owned(arena, n)` | Arena-conditional return custody ([C04.24](#c0424-arena-conditional-return)): returns a fresh heap-owned allocation when `arena` is proven `NULL`, an arena-borrowed handle (invalidated on `arena` release; direct `free` is `Unsafe`) when `arena` is proven non-null, and refuses fail-closed (`Unknown`) when `arena`'s nullness is undecided. |
+| `resource_return_arena_or_owned(base.field, n)` | Struct-field arena-conditional return custody ([C04.32](#c0432-struct-field-arena-return)): returns a fresh heap-owned allocation when `base` is proven non-null and `base->field` is proven `NULL`, an arena-borrowed handle (direct `free` is `Unsafe`) when `base` and `base->field` are proven non-null, and refuses fail-closed (`Unknown`) when `base` or `base->field` nullness is undecided or mutated across an intervening call. |
 
 For `resource_return_reallocated(p, n)`, an analyzer `MUST` preserve both outcome branches until a branch condition resolves whether the returned pointer is `NULL`. Treating an untested `realloc` return as having unconditionally freed `p`, or reducing reallocation to `net_allocations == 0` without replacing `p`'s identity, is unsound and forbidden. The predicate does not say whether the callee reads its other parameters before or after it frees `p`'s object, so an analyzer `MUST` refuse (`Unknown`, never `Unsafe`) a call one of whose other actuals mentions a name bound to the identity the actual at `p` holds (gateway rule 109, `QCore.ReallocCoActual`, card `FLB-SDS-REALLOC-CONTRACTS`; Fluent Bit's `flb_sds_cat` reads its source after growing).
 
@@ -3599,6 +3600,36 @@ At every call site carrying `ConditionalReleaseEffect { param_index, return_rela
 4. **Untested, discarded, overwritten, or incomparable return (`ReturnKnowledge::Untested`):** `ReleaseOutcome::RefuseUnknown` — the pending conditional release fails closed as `Unknown` (`conditional-release-result-untested`) regardless of whether the caller frees `p` or exits without freeing.
 
 **Implementation & Provenance.** `qcore_schemas::contract::ConditionalReleaseEffect`, `crates/qcore-contract/src/conditional_release.rs`, `crates/qcore-contract/src/contract_loader.rs`, `crates/qcore-contract/src/extern_bridge.rs`, `crates/qcore-c-gateway/src/legacy_classify.rs`, `crates/qcore-c-gateway/src/legacy_descriptor_custody.rs`, `crates/qcore-c-gateway/src/legacy_transfer.rs`, `crates/qcore-c-gateway/src/callback_contracts.rs`, `crates/qcore-c-gateway/src/contract_clause_standing.rs`, `crates/qcore-c-gateway/src/legacy_correlated_guard.rs`. Lean model: `QCore.ConditionalRelease` (`proof/QCore/ConditionalRelease.lean`, `proof/AuditConditionalRelease.lean`, `proof/QCore/Vectors/ConditionalReleaseVectors.lean`). Cards: `U15`, `Y1`.
+
+<a id="c0432-struct-field-arena-return"></a>
+#### C04.32. Struct-field arena-conditional return custody (`resource_return_arena_or_owned(base.field, ...)`)
+
+Constructors that accept a builder or context struct pointer and dispatch allocation between the heap and an arena stored in a struct field (such as Fluent Bit OpenTelemetry's `json_cfl_kvlist_create`, `otel_cfl_kvlist_create`, `otel_cfl_kvlist_create_compact`, and sibling `json_cfl_*` / `otel_cfl_*` functions dispatching on `builder->arena != NULL`) are declared with (cross-referenced as `§C04.24.2` in Card `U11`):
+
+```qcore
+ensures normal resource_borrowed(builder);
+ensures normal resource_return_arena_or_owned(builder.arena, nullable);
+// or `nonnull`
+```
+
+##### Placement rules (total-or-reject)
+
+* The declaration's return type MUST be a pointer type (`ptr<...>`).
+* `base.field` MUST be a single-level ASCII C/QCore identifier path (`base` and `field` valid identifiers, no nested dots).
+* `base` MUST name an existing parameter with a depth-one pointer type (`ptr<mut, T>` or `ptr<const, T>` where `T` is not `ptr<...>`) and parameter custody mode `resource_borrowed(base)`.
+* Nullability MUST be `nullable` or `nonnull`.
+* The clause is the declaration's sole return-custody clause (combining it with `resource_return_none()`, `resource_return_owned(...)`, or another `resource_return_*` clause is rejected).
+* Bare `resource_return_arena_or_owned(arena, nullable|nonnull)` without a `.` retains its §C04.24 parameter-level semantics.
+
+##### Mandatory consumer semantics (strictly gated, fail-closed)
+
+At every call site carrying `StructFieldArenaReturnEffect { base_param, field_name, nullable }`, the consumer classifies `base`'s nullness (`BasePtrState`: `NonNull`, `Null`, `Unknown`) and `base->field`'s nullness (`FieldArenaState`: `ProvedNull`, `ProvedNonNull`, `MutatedAcrossCall`, `Unknown`) and evaluates `qcore_contract::struct_field_arena::resolve_struct_field_arena` (mirroring `QCore.StructFieldArenaReturn.resolveStructFieldArena`, decision vectors pinned in `struct_field_arena.vectors.json`):
+
+1. **`base` proved non-null and `base->field` proved `NULL` (`ReturnOwned { nullable }`):** mints a fresh heap-owned allocation (identical to `resource_return_owned(nullable|nonnull)`). Destroying before exit is `Safe`; dropping without destroying is `Unsafe` (`Leak`); double-destroy or use-after-destroy is `Unsafe`.
+2. **`base` proved non-null and `base->field` proved non-null (`ReturnArenaBorrowed`):** returns an arena-borrowed handle tied to `base` / `base->field` with no caller `free` obligation. Dropping without destroying is `Safe`; destroying directly is `Unsafe` (`InvalidRelease`); using after arena release is `Unsafe` (`UseAfterRelease`).
+3. **`base` `NULL`/unknown, or `base->field` unknown or mutated across an intervening call without `resource_field_unchanged(base, field)` (`RefuseUnknown`):** fails closed as `Unknown` (`struct-field-arena-nullness-undecided`).
+
+**Implementation & Provenance.** `qcore_schemas::contract::StructFieldArenaReturnEffect`, `crates/qcore-contract/src/struct_field_arena.rs`, `crates/qcore-contract/src/contract_loader.rs`, `crates/qcore-contract/src/extern_bridge.rs`, `crates/qcore-c-gateway/src/legacy_classify.rs`, `crates/qcore-c-gateway/src/legacy_transfer.rs`, `crates/qcore-c-gateway/src/callback_contracts.rs`, `crates/qcore-c-gateway/src/contract_clause_standing.rs`, `crates/qcore-c-gateway/src/legacy_correlated_guard.rs`. Lean model: `QCore.StructFieldArenaReturn` (`proof/QCore/StructFieldArenaReturn.lean`, `proof/AuditStructFieldArenaReturn.lean`, `proof/QCore/Vectors/StructFieldArenaReturnVectors.lean`). Cards: `U11`, `Z1`.
 
 
 # Part III — Contract Governance, Trust Standing, and Bundle Lifecycle

@@ -134,3 +134,56 @@ contract {
     ensures normal resource_borrowed(queue);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card Z6):
+// - `flb_output_throttle_wakeup_cancel` (`src/flb_output.c:240-255`):
+//   null-safe on `ins` and `ins->throttle_wakeup`; clears
+//   `ins->throttle_wakeup` and `ins->throttle_wakeup_pending` and destroys
+//   the interior timer via `flb_sched_timer_cb_destroy`; borrows `ins`.
+// - `flb_output_get_global_config_map` (`src/flb_output.c:424-427`):
+//   delegates to `flb_config_map_create(config, output_global_properties)`,
+//   borrowing `config` and returning a caller-owned `struct mk_list *` or
+//   `NULL`.
+// - `flb_output_flush_prepare_destroy` (`src/flb_output.c:530-547`): moves
+//   `out_flush->_head` onto `flush_list_destroy` (locking/unlocking
+//   `th_ins->flush_mutex` when threaded) for deferred cleanup in
+//   `flb_output_flush_finished`; borrows `out_flush`.
+// - `flb_output_task_singleplex_complete` (`src/flb_output.c:737-750`): if
+//   `queue->in_progress` is non-empty, unlinks and frees the first
+//   `flb_task_enqueued` node while leaving `queue` intact; borrows `queue`.
+// - `flb_output_get_cmt_instance` (`src/flb_output.c:1908-1911`): returns
+//   `(void *)ins->cmt`, borrowed from `ins` (nullable).
+extern fn flb_output_throttle_wakeup_cancel(ins: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_output_get_global_config_map(config: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_output_flush_prepare_destroy(out_flush: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(out_flush);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_output_task_singleplex_complete(queue: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(queue);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_output_get_cmt_instance(ins: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_borrowed_from(ins, nullable);
+};

@@ -2014,12 +2014,20 @@ impl Parser<'_> {
                 {
                     arguments[parameter] = Some("0".to_owned());
                 }
-                // Card U3 (§C04.24): preserve null pointer constants and
-                // structural non-heap addresses (`&local`, `&parent->field`,
-                // `&local.field`) at `arena_param` so transfer can dispatch
-                // cleanly between heap-owned, region-borrowed, and fail-closed
+                // Card U3 (§C04.24) & Card U11 / Z1 (§C04.24.2 / §C04.32):
+                // preserve null pointer constants and structural non-heap
+                // addresses (`&local`, `&parent->field`, `&local.field`) at
+                // `arena_param` / `base_param` so transfer can dispatch cleanly
+                // between heap-owned, region-borrowed, and fail-closed
                 // `Unknown`.
-                if let ResourceReturnMode::ArenaOrOwned { arena_param, .. } = contract.result
+                let arena_base_param = match contract.result {
+                    ResourceReturnMode::ArenaOrOwned { arena_param, .. } => Some(arena_param),
+                    _ => contract
+                        .struct_field_arena_return
+                        .as_ref()
+                        .map(|effect| effect.base_param),
+                };
+                if let Some(arena_param) = arena_base_param
                     && let Some(raw_arg) = raw_arguments
                         .as_ref()
                         .and_then(|args| args.get(arena_param))
@@ -2145,11 +2153,12 @@ impl Parser<'_> {
                     ResourceReturnMode::None
                         | ResourceReturnMode::Derived { .. }
                         | ResourceReturnMode::Removed { .. }
-                )) + contract
-                    .parameters
-                    .iter()
-                    .filter(|mode| matches!(mode, ResourceParameterMode::Out { .. }))
-                    .count()
+                )) + usize::from(contract.struct_field_arena_return.is_some())
+                    + contract
+                        .parameters
+                        .iter()
+                        .filter(|mode| matches!(mode, ResourceParameterMode::Out { .. }))
+                        .count()
                     + contract.callback_return_outs.len();
                 let produced_sites = (0..produced_count)
                     .map(|_| {

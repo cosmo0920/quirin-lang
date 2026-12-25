@@ -1,0 +1,29 @@
+// SPDX-License-Identifier: Apache-2.0
+// Contracts for plugins/in_process_exporter_metrics/pe_config.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `flb_pe_config_create` (`plugins/in_process_exporter_metrics/pe_config.c:26-110`):
+//   borrows `ins` and `config`, allocates a fresh `struct flb_pe *`, frees
+//   `ctx` on every failure path, and returns the owned config or `NULL`.
+// - `flb_pe_config_destroy` (`plugins/in_process_exporter_metrics/pe_config.c:112-123`):
+//   returns immediately if `!ctx`; otherwise destroys `ctx->cmt` if non-NULL
+//   and calls `flb_free(ctx)`. Releases nullable `ctx`.
+
+extern fn flb_pe_config_create(ins: ptr<mut, u8>,
+                               config: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_pe_config_destroy(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ctx, nullable);
+    ensures normal resource_return_none();
+    quant live #ctx: flb_pe.cmt |-> #released;
+};

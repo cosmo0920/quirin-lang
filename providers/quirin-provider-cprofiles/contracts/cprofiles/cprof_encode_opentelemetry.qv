@@ -89,3 +89,74 @@ contract {
     ensures normal resource_released(instance, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cprofiles/src/cprof_encode_opentelemetry.c`):
+// - `dict_build_mapping` (`:1106-1148`): allocates an OTLP Mapping struct via
+//   `calloc` (and optional `attribute_indices`, calling `destroy_mapping` and
+//   returning `NULL` on failure), copying scalar fields and remapped indices.
+//   Borrows all parameters; returns owned nullable pointer.
+// - `dict_build_function` (`:1201-1232`): allocates an OTLP Function struct
+//   via `calloc` and copies scalar fields and remapped string indices. Borrows
+//   all parameters; returns owned nullable pointer.
+// - `dict_build_location` (`:1279-1336`): allocates an OTLP Location struct
+//   via `initialize_location` and each `Line` via `calloc` (calling
+//   `destroy_location` and returning `NULL` on failure), copying scalar fields
+//   and remapped indices. Borrows all parameters; returns owned nullable
+//   pointer.
+// - `dict_build_link` (`:1403-1424`): allocates an OTLP Link struct via
+//   `initialize_link` and copies `trace_id` and `span_id` via
+//   `cfl_sds_create_len` (calling `destroy_link` and returning `NULL` on
+//   failure). Borrows `l`; returns owned nullable pointer.
+
+extern fn dict_build_mapping(m: ptr<mut, u8>,
+                             string_map: ptr<const, u8>,
+                             string_map_count: usize,
+                             attribute_map: ptr<const, u8>,
+                             attribute_map_count: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(m);
+    ensures normal resource_borrowed(string_map);
+    ensures normal resource_borrowed(string_map_count);
+    ensures normal resource_borrowed(attribute_map);
+    ensures normal resource_borrowed(attribute_map_count);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn dict_build_function(f: ptr<mut, u8>,
+                              string_map: ptr<const, u8>,
+                              string_map_count: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(f);
+    ensures normal resource_borrowed(string_map);
+    ensures normal resource_borrowed(string_map_count);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn dict_build_location(loc: ptr<mut, u8>,
+                              mapping_map: ptr<const, u8>,
+                              mapping_map_count: usize,
+                              function_map: ptr<const, u8>,
+                              function_map_count: usize,
+                              attribute_map: ptr<const, u8>,
+                              attribute_map_count: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(loc);
+    ensures normal resource_borrowed(mapping_map);
+    ensures normal resource_borrowed(mapping_map_count);
+    ensures normal resource_borrowed(function_map);
+    ensures normal resource_borrowed(function_map_count);
+    ensures normal resource_borrowed(attribute_map);
+    ensures normal resource_borrowed(attribute_map_count);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn dict_build_link(l: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(l);
+    ensures normal resource_return_owned(nullable);
+};

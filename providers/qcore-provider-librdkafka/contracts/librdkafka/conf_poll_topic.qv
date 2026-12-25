@@ -208,3 +208,51 @@ contract {
     ensures normal resource_on_return(ne, -1, resource_written(port));
     ensures normal resource_return_none();
 };
+
+// Card Z8, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/librdkafka-2.15.0/src/rdkafka.c`):
+// - `rd_kafka_err2name(err)` (`rdkafka.c:815-827`): for a known code, returns
+//   the entry `rd_kafka_err_descs[idx].name` of the static table; otherwise
+//   formats `"ERR_%i?"` into a function-static thread-local buffer
+//   (`static RD_TLS char ret[32]`) and returns it. Mirrors `rd_kafka_err2str`:
+//   borrows `err`, returns no caller-owned custody.
+// - `rd_kafka_errno2err(errnox)` (`rdkafka.c:835-895`): pure switch mapping
+//   POSIX `errno` (`int`) to `rd_kafka_resp_err_t` (`i32`). Borrows `errnox`.
+// - `rd_kafka_version()` (`rdkafka.c:6580-6582`): returns `RD_KAFKA_VERSION`
+//   (`int`). No pointer, no custody.
+// - `rd_kafka_version_str()` (`rdkafka.c:6584-6629`): formats the version
+//   string once into a function-static thread-local buffer
+//   (`static RD_TLS char ret[128]`) and returns it. No caller-owned custody.
+// - `rd_kafka_thread_cnt()` (`rdkafka.c:114-116`): reads
+//   `rd_atomic32_get(&rd_kafka_thread_cnt_curr)` (`int`). No pointer, no custody.
+extern fn rd_kafka_err2name(err: i32) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(err);
+    ensures normal resource_return_none();
+};
+
+extern fn rd_kafka_errno2err(errnox: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(errnox);
+    ensures normal resource_return_none();
+};
+
+extern fn rd_kafka_version() -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+extern fn rd_kafka_version_str() -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+extern fn rd_kafka_thread_cnt() -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};

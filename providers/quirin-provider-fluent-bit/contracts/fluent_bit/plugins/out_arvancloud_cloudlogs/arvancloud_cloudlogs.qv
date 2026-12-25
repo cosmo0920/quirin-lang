@@ -1,0 +1,53 @@
+// Contracts for plugins/out_arvancloud_cloudlogs/arvancloud_cloudlogs.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `arvancloud_format`
+//   (`plugins/out_arvancloud_cloudlogs/arvancloud_cloudlogs.c:55-238`):
+//   borrows `config`, `ins`, `plugin_context`, `flush_context`, `event_type`,
+//   `tag`, `tag_len`, `data`, `bytes`, and `out_size`; formats log events into
+//   a temporary msgpack buffer and converts to an owned `flb_sds_t` stored in
+//   `*out_data` on `0` return (nonnull), leaving `out_data` unowned on `-1`.
+// - `cb_arvancloud_exit`
+//   (`plugins/out_arvancloud_cloudlogs/arvancloud_cloudlogs.c:443-447`):
+//   ignores `config` and delegates `data` to `flb_arvancloud_conf_destroy`,
+//   which handles `NULL` and otherwise frees all owned fields and `data`.
+//   Releases nullable `data`.
+
+extern fn arvancloud_format(config: ptr<mut, u8>,
+                            ins: ptr<mut, u8>,
+                            plugin_context: ptr<mut, u8>,
+                            flush_context: ptr<mut, u8>,
+                            event_type: i32,
+                            tag: ptr<const, u8>,
+                            tag_len: i32,
+                            data: ptr<const, u8>,
+                            bytes: usize,
+                            out_data: ptr<mut, ptr<mut, u8>>,
+                            out_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(plugin_context);
+    ensures normal resource_borrowed(flush_context);
+    ensures normal resource_borrowed(event_type);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_on_return(eq, 0, resource_out(out_data, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_data));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_return_none();
+};
+
+extern fn cb_arvancloud_exit(data: ptr<mut, u8>,
+                             config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(data, nullable);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

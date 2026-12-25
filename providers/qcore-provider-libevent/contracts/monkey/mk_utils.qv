@@ -43,3 +43,47 @@ contract {
     ensures normal resource_borrowed(path);
     ensures normal resource_return_none();
 };
+
+// Card Z7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/monkey/mk_server/mk_utils.c`, prototypes in
+// `lib/monkey/include/monkey/mk_utils.h`):
+// - `mk_utils_get_system_core_count` (`mk_utils.c:77-118`, `:130-133`,
+//   `mk_utils.h:41`): queries online processor count via `sysconf` (or
+//   `GetLogicalProcessorInformation` with stack `_alloca` on Win32). No heap
+//   allocation or release.
+// - `mk_utils_get_system_page_size` (`mk_utils.c:120-127`, `:135-138`,
+//   `mk_utils.h:42`): queries system page size via `sysconf(_SC_PAGESIZE)`
+//   (or `GetSystemInfo` on Win32). No allocation or release.
+// - `mk_utils_hex2int` (`mk_utils.c:419-448`): parses up to `len` ASCII hex
+//   digits from `hex` into a non-negative `int` or `-1` on invalid digit /
+//   negative overflow. Borrows `hex` and `len`.
+// - `mk_utils_gen_hash` (`mk_utils.c:547-589`, `mk_utils.h:52`): computes a
+//   pure MurmurHash2 32-bit digest over `key[0..len)`. Borrows `key` and
+//   `len`.
+extern fn mk_utils_get_system_core_count() -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+extern fn mk_utils_get_system_page_size() -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+extern fn mk_utils_hex2int(hex: ptr<mut, u8>, len: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(hex);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_utils_gen_hash(key: ptr<const, u8>, len: i32) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};

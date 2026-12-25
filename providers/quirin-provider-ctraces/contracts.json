@@ -10,8 +10,8 @@
     "contracts/ctraces/ctr_encode_text.qv": "90f7a0c2a37966cbf51150c4402e86abe87adb53ba5fc429d6ceb6e2e5b1a7ff",
     "contracts/ctraces/ctr_id.qv": "8e5ca2dbb2c2124732d28f9d816a9645e86bde127e346a31f92d577b8d4f7980",
     "contracts/ctraces/ctr_random.qv": "c9a9d799d873c70e98469273a7946162e0ba80a01d6b17d89bfd34264ed4abc2",
-    "contracts/ctraces/ctr_resource.qv": "402652669f9a2f959778f405a6afa54be66434763fe2f793b867c534ac665ef8",
-    "contracts/ctraces/ctr_span.qv": "285199010a1c4ca112c16c1d75c05eb1647993cdfe7cf723dde02209d78bad27",
+    "contracts/ctraces/ctr_resource.qv": "9e3ac4405ad71343662405de9db78e1ca72604b053751183e322fcdea78f581e",
+    "contracts/ctraces/ctr_span.qv": "0e58e68ce3ce5f4ea480efd127749c1ac1e2ebe827a71cda2e26831d455373bc",
     "contracts/ctraces/mpack_string_out.qv": "cc83ed7eb0911364a697edf9f79e585ad6db8e423fc245adfe57c84984b38140",
     "contracts/ctraces/resource_mpack_core.qv": "4073e4057786feef09247fe2eaac4f97f9fd3bc7097e0d3afb4a9faff2e53a03"
   }

@@ -1,0 +1,29 @@
+// SPDX-License-Identifier: Apache-2.0
+// Contracts for plugins/out_slack/slack.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `slack_print_size` (`plugins/out_slack/slack.c:150-198`): borrows `o` and
+//   recursively computes an upper bound on the byte size needed to render the
+//   msgpack object, allocating and releasing nothing.
+// - `cb_slack_exit` (`plugins/out_slack/slack.c:368-391`): returns `0` when
+//   `data` is `NULL`; otherwise destroys `ctx->host`, `ctx->uri`, and
+//   `ctx->u` if non-NULL, calls `flb_free(ctx)`, and returns `0`. Releases
+//   nullable `data` and borrows `config`.
+
+extern fn slack_print_size(o: ptr<mut, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(o);
+    ensures normal resource_return_none();
+};
+
+extern fn cb_slack_exit(data: ptr<mut, u8>,
+                        config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(data, nullable);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

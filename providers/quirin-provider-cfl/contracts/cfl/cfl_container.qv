@@ -15,3 +15,61 @@ contract {
     ensures normal resource_borrowed(target);
     ensures normal resource_return_none();
 };
+
+// Card Z8, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `cfl_container_array_contains_array` (`lib/cfl/src/cfl_container.c:273-277`,
+//   `lib/cfl/include/cfl/cfl_container.h:27-28`): delegates to the read-only
+//   depth-bounded traversal `array_contains_array(array, target, 0)`.
+// - `cfl_container_array_contains_kvlist` (`lib/cfl/src/cfl_container.c:279-283`,
+//   `lib/cfl/include/cfl/cfl_container.h:29-30`): delegates to
+//   `array_contains_kvlist(array, target, 0)`.
+// - `cfl_container_kvlist_contains_array` (`lib/cfl/src/cfl_container.c:291-295`,
+//   `lib/cfl/include/cfl/cfl_container.h:34-35`): delegates to
+//   `kvlist_contains_array(kvlist, target, 0)`.
+// - `cfl_container_kvlist_contains_kvlist` (`lib/cfl/src/cfl_container.c:297-301`,
+//   `lib/cfl/include/cfl/cfl_container.h:36-37`): delegates to
+//   `kvlist_contains_kvlist(kvlist, target, 0)`.
+// - `cfl_container_kvlist_contains_variant` (`lib/cfl/src/cfl_container.c:303-307`,
+//   `lib/cfl/include/cfl/cfl_container.h:38-39`): delegates to
+//   `kvlist_contains_variant(kvlist, target, 0)`.
+// All five return `CFL_TRUE` or `CFL_FALSE`, allocate/free/retain nothing, and
+// borrow both arguments.
+extern fn cfl_container_array_contains_array(array: ptr<mut, u8>, target: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(array);
+    ensures normal resource_borrowed(target);
+    ensures normal resource_return_none();
+};
+
+extern fn cfl_container_array_contains_kvlist(array: ptr<mut, u8>, target: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(array);
+    ensures normal resource_borrowed(target);
+    ensures normal resource_return_none();
+};
+
+extern fn cfl_container_kvlist_contains_array(kvlist: ptr<mut, u8>, target: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(kvlist);
+    ensures normal resource_borrowed(target);
+    ensures normal resource_return_none();
+};
+
+extern fn cfl_container_kvlist_contains_kvlist(kvlist: ptr<mut, u8>, target: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(kvlist);
+    ensures normal resource_borrowed(target);
+    ensures normal resource_return_none();
+};
+
+extern fn cfl_container_kvlist_contains_variant(kvlist: ptr<mut, u8>, target: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(kvlist);
+    ensures normal resource_borrowed(target);
+    ensures normal resource_return_none();
+};

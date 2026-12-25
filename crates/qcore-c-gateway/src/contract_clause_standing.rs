@@ -329,6 +329,17 @@ fn parameter_clause(index: usize, mode: ResourceParameterMode, kind: ResourceKin
 /// The result clause; `function_map` says whether the declaration is an entry
 /// of the function map (where rule 13a reads a borrowed result).
 fn result_clause(contract: &ResourceFunctionContract, function_map: bool) -> Clause {
+    if let Some(effect) = &contract.struct_field_arena_return {
+        return Clause::new(
+            ClauseKind::Result,
+            format!(
+                "resource_return_arena_or_owned(#{}.{}, {})",
+                effect.base_param,
+                effect.field_name,
+                nullability(effect.nullable, ResourceKind::Heap)
+            ),
+        );
+    }
     let kind = contract.result_kind;
     let (clause_kind, label) = match contract.result {
         ResourceReturnMode::None => (ClauseKind::Result, "resource_return_none()".to_owned()),

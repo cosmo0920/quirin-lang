@@ -1,0 +1,33 @@
+// SPDX-License-Identifier: Apache-2.0
+// Contracts for plugins/in_gpu_metrics/gpu_metrics.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `in_gpu_pause` (`plugins/in_gpu_metrics/gpu_metrics.c:155-159`): borrows
+//   `data` and `config`, pauses the GPU collector, and returns.
+// - `in_gpu_exit` (`plugins/in_gpu_metrics/gpu_metrics.c:167-197`):
+//   dereferences `data` unconditionally, frees every card entry and its SDS
+//   strings on `&ctx->cards`, destroys `ctx->cmt` if non-NULL, calls
+//   `nvml_gpu_shutdown(ctx)` (closing `ctx->nvml_lib_handle`), frees `ctx`,
+//   and returns `0`.
+
+extern fn in_gpu_pause(data: ptr<mut, u8>,
+                       config: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};
+
+extern fn in_gpu_exit(data: ptr<mut, u8>,
+                      config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(data, nonnull);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+    quant live #data: in_gpu_metrics.cmt |-> #released;
+    quant live #data: in_gpu_metrics.nvml_lib_handle |-> #released;
+};

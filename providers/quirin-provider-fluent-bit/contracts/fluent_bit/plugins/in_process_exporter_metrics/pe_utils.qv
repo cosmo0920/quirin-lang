@@ -1,0 +1,31 @@
+// SPDX-License-Identifier: Apache-2.0
+// Contracts for plugins/in_process_exporter_metrics/pe_utils.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `pe_utils_str_to_double` (`plugins/in_process_exporter_metrics/pe_utils.c:33-45`):
+//   borrows `str` and `out_val`, parses a double via `strtod`, writes `*out_val`
+//   on success, and returns `0` or `-1` without allocating or releasing memory.
+// - `pe_utils_str_to_uint64` (`plugins/in_process_exporter_metrics/pe_utils.c:47-66`):
+//   borrows `str` and `out_val`, parses a base-10 integer via `strtoll`,
+//   writes `*out_val` on success, and returns `0` or `-1` without allocating
+//   or releasing memory.
+
+extern fn pe_utils_str_to_double(str: ptr<mut, u8>,
+                                 out_val: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(str);
+    ensures normal resource_borrowed(out_val);
+    ensures normal resource_return_none();
+};
+
+extern fn pe_utils_str_to_uint64(str: ptr<mut, u8>,
+                                 out_val: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(str);
+    ensures normal resource_borrowed(out_val);
+    ensures normal resource_return_none();
+};

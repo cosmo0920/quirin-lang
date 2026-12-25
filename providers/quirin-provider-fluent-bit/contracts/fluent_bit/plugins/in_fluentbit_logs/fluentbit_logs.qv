@@ -1,0 +1,31 @@
+// SPDX-License-Identifier: Apache-2.0
+// Contracts for plugins/in_fluentbit_logs/fluentbit_logs.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `in_fluentbit_logs_exit` (`plugins/in_fluentbit_logs/fluentbit_logs.c:168-190`):
+//   returns `0` when `data` is `NULL`; otherwise deletes the active collector,
+//   disables the mirrored logger pipeline on `config`, destroys
+//   `ctx->log_encoder` if non-NULL, calls `flb_free(ctx)`, and returns `0`.
+// - `in_fluentbit_logs_pause` (`plugins/in_fluentbit_logs/fluentbit_logs.c:192-197`):
+//   borrows `data` and `config`, pauses the plugin collector, and returns.
+
+extern fn in_fluentbit_logs_exit(data: ptr<mut, u8>,
+                                 config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(data, nullable);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+    quant live #data: flb_in_fluentbit_logs.log_encoder |-> #released;
+};
+
+extern fn in_fluentbit_logs_pause(data: ptr<mut, u8>,
+                                  config: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

@@ -98,6 +98,29 @@
       ]
     },
     {
+      "function": "msgpack_pack_bin_body",
+      "module": "msgpack/packer.qv",
+      "contract_sha256": "d46cdb330a752f2bc5c295e620bf5b7cd2de3e6b91a2e59f34d0c0159cfde55a",
+      "pinned_at": "2026-12-25T14:45:25Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/msgpack-c/include/msgpack/pack.h",
+              "kind": "declaration",
+              "declaration_sha256": "f7b596defb4724c1cc48297718c64286f300bd334affe142045f47c8f6c2443c"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "msgpack_pack_double",
       "module": "msgpack/packer.qv",
       "contract_sha256": "7bb977f78f1eeeda47bfe0390be562b5810ca8b97f141cb2e04d0ed89e229392",
@@ -129,6 +152,29 @@
       ]
     },
     {
+      "function": "msgpack_pack_ext",
+      "module": "msgpack/packer.qv",
+      "contract_sha256": "3895f28cfda38cb92a9546cce16864dac24458c7430732daa2cab951f083324e",
+      "pinned_at": "2026-12-25T14:45:25Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/msgpack-c/include/msgpack/pack.h",
+              "kind": "declaration",
+              "declaration_sha256": "5fa9071de8ea3207eb39a9f0b0540386ba24f9ed3c6c1c9c2f215e0cc6ea1d6e"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "msgpack_pack_false",
       "module": "msgpack/packer.qv",
       "contract_sha256": "c81791ef85ecbdbf6ff8dac65b8d33b8125f7f830df682c0d3724a543d81e9f4",
@@ -154,6 +200,29 @@
               "path": "lib/msgpack-c/include/msgpack/pack.h",
               "kind": "declaration",
               "declaration_sha256": "7c1a424d703359fb4332ae2b75830d9d8f3e64d7c6819b173420839eacbf6748"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "msgpack_pack_float",
+      "module": "msgpack/packer.qv",
+      "contract_sha256": "2d277b973f2f5d7fcb4c59d9323693c814548d501c681f2318e7faf025610097",
+      "pinned_at": "2026-12-25T14:45:25Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/msgpack-c/include/msgpack/pack.h",
+              "kind": "declaration",
+              "declaration_sha256": "8b1d8b9ee457b4decf65481915320c7db35697f4b5de49a6f25d4b634a30a4ea"
             }
           ]
         }
@@ -435,6 +504,29 @@
       ]
     },
     {
+      "function": "msgpack_pack_uint16",
+      "module": "msgpack/packer.qv",
+      "contract_sha256": "c9dca1d56c0a6ce029a162d010a50163b1967ee3e7e04f9f0ae658c54196dbb9",
+      "pinned_at": "2026-12-25T14:45:25Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/msgpack-c/include/msgpack/pack.h",
+              "kind": "declaration",
+              "declaration_sha256": "b8227edff6fa9e74630435977aecb8203cb7cb805e89e6aa99072e091f9f67f5"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "msgpack_pack_uint32",
       "module": "msgpack/packer.qv",
       "contract_sha256": "3e1404a833b487153b50411783abf4470d775a5835c63c72458ed39fdc396d3d",
@@ -483,6 +575,29 @@
               "path": "lib/msgpack-c/include/msgpack/pack.h",
               "kind": "declaration",
               "declaration_sha256": "375a97831923cb7ea32714eed4d0ce110b1e54f7cba6a8a83e19430af0498f2d"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "msgpack_pack_uint8",
+      "module": "msgpack/packer.qv",
+      "contract_sha256": "d0d8a6ba1f105aba8a8f5e61b39762a0514045221abcf7ed4f17c39694046e12",
+      "pinned_at": "2026-12-25T14:45:25Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/msgpack-c/include/msgpack/pack.h",
+              "kind": "declaration",
+              "declaration_sha256": "0b848aa791c2133c630681b9d3b3b5f9e9fe8aada3612412e38e1180309a4f09"
             }
           ]
         }

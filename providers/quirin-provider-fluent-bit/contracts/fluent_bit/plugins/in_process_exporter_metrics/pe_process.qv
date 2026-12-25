@@ -1,0 +1,18 @@
+// SPDX-License-Identifier: Apache-2.0
+// Contracts for plugins/in_process_exporter_metrics/pe_process.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `pe_process_exit` (`plugins/in_process_exporter_metrics/pe_process.c:1194-1204`):
+//   borrows `ctx`, destroys `ctx->process_regex_include_list` and
+//   `ctx->process_regex_exclude_list` if non-NULL, and returns `0`.
+
+extern fn pe_process_exit(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+    quant live #ctx: flb_pe.process_regex_include_list |-> #released;
+    quant live #ctx: flb_pe.process_regex_exclude_list |-> #released;
+};

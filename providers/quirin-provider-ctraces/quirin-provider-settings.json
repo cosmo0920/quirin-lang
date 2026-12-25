@@ -107,6 +107,7 @@
         "ctr_resource_create",
         "ctr_resource_create_default",
         "ctr_resource_destroy",
+        "ctr_resource_set_attributes",
         "ctr_resource_span_destroy"
       ],
       "module": "ctraces/ctr_resource.qv",
@@ -123,10 +124,15 @@
         "ctr_span_event_set_attribute_int",
         "ctr_span_event_set_attribute_int64",
         "ctr_span_event_set_attribute_string",
+        "ctr_span_event_set_dropped_attributes_count",
         "ctr_span_kind_set",
+        "ctr_span_kind_string",
+        "ctr_span_set_attribute_array",
         "ctr_span_set_attribute_bool",
         "ctr_span_set_attribute_double",
         "ctr_span_set_attribute_int64",
+        "ctr_span_set_attribute_kvlist",
+        "ctr_span_set_attributes",
         "ctr_span_set_dropped_link_count",
         "ctr_span_set_parent_span_id",
         "ctr_span_set_parent_span_id_with_cid",
@@ -829,6 +835,17 @@
     },
     {
       "arity": 2,
+      "function": "ctr_resource_set_attributes",
+      "module": "ctraces/ctr_resource.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
       "function": "ctr_resource_set_dropped_attr_count",
       "module": "ctraces/resource_mpack_core.qv",
       "parameters": [
@@ -1038,11 +1055,44 @@
     },
     {
       "arity": 2,
+      "function": "ctr_span_event_set_dropped_attributes_count",
+      "module": "ctraces/ctr_span.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u32"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
       "function": "ctr_span_kind_set",
       "module": "ctraces/ctr_span.qv",
       "parameters": [
         "ptr<mut, u8>",
         "i32"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ctr_span_kind_string",
+      "module": "ctraces/ctr_span.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ctr_span_set_attribute_array",
+      "module": "ctraces/ctr_span.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
       ],
       "result": "i32",
       "variadic": false
@@ -1085,10 +1135,33 @@
     },
     {
       "arity": 3,
+      "function": "ctr_span_set_attribute_kvlist",
+      "module": "ctraces/ctr_span.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
       "function": "ctr_span_set_attribute_string",
       "module": "ctraces/builders_otel.qv",
       "parameters": [
         "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ctr_span_set_attributes",
+      "module": "ctraces/ctr_span.qv",
+      "parameters": [
         "ptr<mut, u8>",
         "ptr<mut, u8>"
       ],

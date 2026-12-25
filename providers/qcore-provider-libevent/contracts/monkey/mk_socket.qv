@@ -111,3 +111,50 @@ contract {
     ensures normal resource_return_owned(sentinel);
     ensures normal resource_return_kind(descriptor);
 };
+
+// Card Z7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/monkey/mk_server/mk_socket.c`, prototypes in
+// `lib/monkey/include/monkey/mk_socket.h`):
+// - `mk_socket_connect` (`mk_socket.c:180-236`, `mk_socket.h:74`): resolves
+//   `host`/`port` via `getaddrinfo` (freeing temporary `port_str` and `res`),
+//   creates a socket via `mk_socket_create`, optionally sets nonblocking,
+//   connects (exiting on non-`EINPROGRESS` error), and returns the owned
+//   socket descriptor or `-1`. Borrows `host`, `port`, and `async_mode`.
+// - `mk_socket_reset` (`mk_socket.c:238-248`, `mk_socket.h:76`): sets
+//   `SO_REUSEADDR` on `socket` (exiting on error) and returns `0`. Borrows
+//   `socket`.
+// - `mk_socket_server` (`mk_socket.c:289-351`, `mk_socket.h:79-80`): calls
+//   `mk_net_init`, resolves `listen_addr`/`port` via `getaddrinfo`, creates
+//   and configures a server socket, binds via `mk_socket_bind` (closing the
+//   socket and freeing `res` on error), frees `res`, and returns the owned
+//   listening socket descriptor or `-1`. Borrows all arguments.
+extern fn mk_socket_connect(host: ptr<mut, u8>, port: i32, async_mode: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(host);
+    ensures normal resource_borrowed(port);
+    ensures normal resource_borrowed(async_mode);
+    ensures normal resource_return_owned(sentinel);
+    ensures normal resource_return_kind(descriptor);
+};
+
+extern fn mk_socket_reset(socket: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(socket);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_socket_server(port: ptr<mut, u8>,
+                           listen_addr: ptr<mut, u8>,
+                           reuse_port: i32,
+                           server: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(port);
+    ensures normal resource_borrowed(listen_addr);
+    ensures normal resource_borrowed(reuse_port);
+    ensures normal resource_borrowed(server);
+    ensures normal resource_return_owned(sentinel);
+    ensures normal resource_return_kind(descriptor);
+};

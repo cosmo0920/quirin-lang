@@ -2799,6 +2799,9 @@ fn load_function_in(
         Vec::new();
     let mut conditional_releases: Vec<qcore_schemas::contract::ConditionalReleaseEffect> =
         Vec::new();
+    let mut struct_field_arena_return: Option<
+        qcore_schemas::contract::StructFieldArenaReturnEffect,
+    > = None;
     let mut callback_member_raw: Vec<String> = Vec::new();
     let mut return_out_raw: Vec<String> = Vec::new();
     let mut names = BTreeMap::new();
@@ -3339,6 +3342,48 @@ fn load_function_in(
                 param_index: parsed.param_index,
                 field_path: parsed.field_path,
             });
+            continue;
+        }
+        // Card U11 / Z1 (§C04.24.2 / §C04.32, `QCore.StructFieldArenaReturn`):
+        // `resource_return_arena_or_owned(param.field, nullable|nonnull)`
+        // carries a dotted `param.field` path, so it is read before the
+        // identifier-only `predicate_call`. Bare `param` (without `.`) falls
+        // through to Card U3 (§C04.24) below.
+        if let Some(after_pred) = expression
+            .trim_start()
+            .strip_prefix(crate::struct_field_arena::PREDICATE_NAME)
+            && let Some(after_open) = after_pred.trim_start().strip_prefix('(')
+            && after_open
+                .split(',')
+                .next()
+                .is_some_and(|first_arg| first_arg.contains('.'))
+        {
+            let param_names: Vec<&str> = decl
+                .parameters
+                .iter()
+                .map(|p| p.name.value.as_str())
+                .collect();
+            let param_types: Vec<&str> = decl
+                .parameters
+                .iter()
+                .map(|p| p.type_source.as_str())
+                .collect();
+            let parsed = crate::struct_field_arena::parse_struct_field_arena_clause(
+                expression,
+                &param_names,
+                &param_types,
+            )
+            .map_err(|err| err.to_string())?;
+            if result.replace(ResourceReturnMode::None).is_some() {
+                return Err("duplicate result mode".into());
+            }
+            result_word = Some(ValidityWord::Pointer);
+            struct_field_arena_return =
+                Some(qcore_schemas::contract::StructFieldArenaReturnEffect {
+                    base_param: parsed.base_param,
+                    field_name: parsed.field_name,
+                    nullable: parsed.nullable,
+                });
             continue;
         }
         // Card U15 / Y1 (§C04.25.2 / §C04.31, `QCore.ConditionalRelease`):
@@ -4597,6 +4642,23 @@ fn load_function_in(
                 );
             }
         }
+        if let Some(effect) = &struct_field_arena_return {
+            if !matches!(
+                parameters.get(effect.base_param),
+                Some(ResourceParameterMode::Borrowed)
+            ) {
+                return Err(
+                    "`resource_return_arena_or_owned` (§C04.32) requires a borrowed base parameter"
+                        .into(),
+                );
+            }
+            if !return_type.starts_with("ptr<") {
+                return Err(
+                    "`resource_return_arena_or_owned` (§C04.32) requires a pointer return type"
+                        .into(),
+                );
+            }
+        }
         let failure_uses =
             in_place::check_failure_uses(&kinds, &parameters, &parameter_types, &failure_uses)?;
         let mut contract = ResourceFunctionContract::new(parameters, result);
@@ -4617,6 +4679,7 @@ fn load_function_in(
         contract.event_registrations = event_registrations.clone();
         contract.callback_return_outs = callback_return_outs.clone();
         contract.conditional_releases = conditional_releases.clone();
+        contract.struct_field_arena_return = struct_field_arena_return.clone();
         finished.push(qcore_schemas::relational_post::ExitClass { relation, contract });
     }
     let relational = if is_relational {
@@ -7703,6 +7766,159 @@ contract {
             assert!(
                 load_resource_contract_sources(&sources).is_err(),
                 "invalid ConditionalRelease case {idx} must be rejected"
+            );
+        }
+    }
+
+    #[test]
+    fn loads_and_validates_struct_field_arena_return_clauses() {
+        let valid_source = "\
+module contract;
+
+extern fn json_cfl_kvlist_create(builder: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(builder);
+    ensures normal resource_return_arena_or_owned(builder.arena, nullable);
+};
+
+extern fn otel_cfl_kvlist_create_strict(key: ptr<const, u8>, builder: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(builder);
+    ensures normal resource_return_arena_or_owned(builder.arena, nonnull);
+};
+
+extern fn bare_arena_create(arena: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(arena);
+    ensures normal resource_return_arena_or_owned(arena, nullable);
+};
+";
+        let sources =
+            BTreeMap::from([("struct_field_arena.qv".to_owned(), valid_source.to_owned())]);
+        let contracts = load_resource_contract_sources(&sources)
+            .expect("valid StructFieldArenaReturn (§C04.24.2 / §C04.32) clauses must load");
+
+        let kv = contracts
+            .functions()
+            .get("json_cfl_kvlist_create")
+            .expect("json_cfl_kvlist_create contract");
+        assert_eq!(kv.result, ResourceReturnMode::None);
+        assert_eq!(
+            kv.struct_field_arena_return,
+            Some(qcore_schemas::contract::StructFieldArenaReturnEffect {
+                base_param: 0,
+                field_name: "arena".to_owned(),
+                nullable: true,
+            })
+        );
+
+        let strict = contracts
+            .functions()
+            .get("otel_cfl_kvlist_create_strict")
+            .expect("otel_cfl_kvlist_create_strict contract");
+        assert_eq!(strict.result, ResourceReturnMode::None);
+        assert_eq!(
+            strict.struct_field_arena_return,
+            Some(qcore_schemas::contract::StructFieldArenaReturnEffect {
+                base_param: 1,
+                field_name: "arena".to_owned(),
+                nullable: false,
+            })
+        );
+
+        // Card U3 (§C04.24) bare-parameter form remains unaffected.
+        let bare = contracts
+            .functions()
+            .get("bare_arena_create")
+            .expect("bare_arena_create contract");
+        assert_eq!(
+            bare.result,
+            ResourceReturnMode::ArenaOrOwned {
+                arena_param: 0,
+                nullable: true,
+            }
+        );
+        assert_eq!(bare.struct_field_arena_return, None);
+
+        let invalid_cases = [
+            // Non-pointer return type.
+            "\
+module contract;
+
+extern fn bad_ret(builder: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(builder);
+    ensures normal resource_return_arena_or_owned(builder.arena, nullable);
+};
+",
+            // Non-borrowed base parameter.
+            "\
+module contract;
+
+extern fn bad_mode(builder: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_consumed(builder, nonnull);
+    ensures normal resource_return_arena_or_owned(builder.arena, nullable);
+};
+",
+            // Non-pointer base parameter.
+            "\
+module contract;
+
+extern fn bad_base_ty(builder: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(builder);
+    ensures normal resource_return_arena_or_owned(builder.arena, nullable);
+};
+",
+            // Multi-level field path rejected.
+            "\
+module contract;
+
+extern fn bad_path(builder: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(builder);
+    ensures normal resource_return_arena_or_owned(builder.inner.arena, nullable);
+};
+",
+            // Duplicate return mode.
+            "\
+module contract;
+
+extern fn dup_return(builder: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(builder);
+    ensures normal resource_return_arena_or_owned(builder.arena, nullable);
+    ensures normal resource_return_none();
+};
+",
+            // Invalid nullability keyword.
+            "\
+module contract;
+
+extern fn bad_null(builder: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(builder);
+    ensures normal resource_return_arena_or_owned(builder.arena, maybe);
+};
+",
+        ];
+
+        for (idx, source) in invalid_cases.iter().enumerate() {
+            let sources = BTreeMap::from([("bad.qv".to_owned(), (*source).to_owned())]);
+            assert!(
+                load_resource_contract_sources(&sources).is_err(),
+                "invalid StructFieldArenaReturn case {idx} must be rejected"
             );
         }
     }

@@ -351,3 +351,75 @@ contract {
     ensures normal resource_borrowed(value);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/ctraces/src/ctr_span.c`):
+// - `ctr_span_kind_string` (`:196-212`): switches on `span->kind` and returns
+//   a static string literal (`"internal"`, `"server"`, `"client"`,
+//   `"producer"`, `"consumer"`, or `"unspecified"`). Borrows `span`; returns
+//   no custody.
+// - `ctr_span_set_attributes` (`:218-229`): if `!attr` returns `-1`; otherwise
+//   destroys prior `span->attr` (when `span->attr != attr`), stores
+//   `span->attr = attr` (destroyed by `ctr_span_destroy`), and returns `0`.
+//   Borrows `span`; consumes `attr` on `0` and leaves `attr` owned on nonzero.
+// - `ctr_span_set_attribute_array` (`:251-255`): delegates to
+//   `ctr_attributes_set_array(span->attr, key, value)` ->
+//   `cfl_kvlist_insert_array(attr->kv, key, value)`. Borrows `span` and `key`;
+//   consumes `value` on `0` and leaves `value` owned on nonzero.
+// - `ctr_span_set_attribute_kvlist` (`:257-262`): delegates to
+//   `ctr_attributes_set_kvlist(span->attr, key, value)` ->
+//   `cfl_kvlist_insert_kvlist(attr->kv, key, value)`. Borrows `span` and
+//   `key`; consumes `value` on `0` and leaves `value` owned on nonzero.
+// - `ctr_span_event_set_dropped_attributes_count` (`:554-557`): sets
+//   `event->dropped_attr_count = count`. Borrows `event` and `count`; returns
+//   void.
+
+extern fn ctr_span_kind_string(span: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(span);
+    ensures normal resource_return_none();
+};
+
+extern fn ctr_span_set_attributes(span: ptr<mut, u8>,
+                                  attr: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(span);
+    ensures normal resource_on_return(eq, 0, resource_consumed(attr, nullable));
+    ensures normal resource_on_return(ne, 0, resource_owned(attr, nullable));
+    ensures normal resource_return_none();
+};
+
+extern fn ctr_span_set_attribute_array(span: ptr<mut, u8>,
+                                       key: ptr<mut, u8>,
+                                       value: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(span);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_on_return(eq, 0, resource_consumed(value, nullable));
+    ensures normal resource_on_return(ne, 0, resource_owned(value, nullable));
+    ensures normal resource_return_none();
+};
+
+extern fn ctr_span_set_attribute_kvlist(span: ptr<mut, u8>,
+                                        key: ptr<mut, u8>,
+                                        value: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(span);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_on_return(eq, 0, resource_consumed(value, nullable));
+    ensures normal resource_on_return(ne, 0, resource_owned(value, nullable));
+    ensures normal resource_return_none();
+};
+
+extern fn ctr_span_event_set_dropped_attributes_count(event: ptr<mut, u8>,
+                                                      count: u32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(event);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_return_none();
+};

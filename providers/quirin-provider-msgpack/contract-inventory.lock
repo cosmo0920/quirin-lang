@@ -4,8 +4,8 @@
   "crate": "quirin-provider-msgpack",
   "files": {
     "msgpack/packer.qv": {
-      "clause_count": 85,
-      "declaration_count": 17,
+      "clause_count": 112,
+      "declaration_count": 22,
       "declarations": [
         {
           "clauses": 7,
@@ -114,13 +114,43 @@
           "name": "msgpack_pack_bin",
           "resource_mode": null,
           "resource_table": "retaining"
+        },
+        {
+          "clauses": 5,
+          "name": "msgpack_pack_uint8",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        },
+        {
+          "clauses": 5,
+          "name": "msgpack_pack_uint16",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        },
+        {
+          "clauses": 5,
+          "name": "msgpack_pack_float",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        },
+        {
+          "clauses": 6,
+          "name": "msgpack_pack_bin_body",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        },
+        {
+          "clauses": 6,
+          "name": "msgpack_pack_ext",
+          "resource_mode": null,
+          "resource_table": "retaining"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "e9cb83a5d2d8f4e9ccfa66ba4227508b50b511eac6041820d1f8449890720896"
+      "sha256": "a3b54ef50d6c77dabe2bb02a727e03fb0dd0fc13474f2f6fddd77256341e35b9"
     },
     "msgpack/sbuffer.qv": {
       "clause_count": 22,
