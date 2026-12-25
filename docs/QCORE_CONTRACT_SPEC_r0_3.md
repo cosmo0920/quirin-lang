@@ -3839,8 +3839,22 @@ A function may have a default declaration and `[[quant #platform ...]]` override
 * **Lock field:** a scoped entry carries `platform_scope` (`{"platforms": ["nt"]}`, with `negated` for `not`), platforms sorted; a default entry has no such field, so a lock without scoped declarations is byte-identical to before. The format stays version 4. A reader older than the field refuses a lock that has it (unknown field). The module is not part of the key: a moved declaration keeps its review.
 * **Admission per target:** under a target, the declaration that applies (the one matching override, else the default) is in force only by its own matching entry. A sibling's match never admits it and a sibling's mismatch never withholds it (`ResourceContracts::specialize_for_target`; Lean `a_target_admits_only_its_own_reviewed_declaration`, `an_unreviewed_applicable_declaration_is_withheld`, `a_pin_kept_by_name_admits_an_unreviewed_declaration`). Each declaration also has its own revision mode.
 * **Locks written before the key was split:** an entry without a scope is the default declaration's review and nothing else. A scoped declaration such a lock covers is out of force (`not-in-lock`, the detail says so) until `quirin-audit pin` writes the lock again; `pin` gives the entry the scope of the declaration whose module and text it records, with its identities and stamp.
-* **Holds that stay by name:** a declared dependency (C15.2) is recorded by function, so a hold for one withholds every declaration of the dependent, and a target's recorded identity covers all its declarations. A contract conflict (C06.6) withholds the whole name; only declarations whose scopes can meet compete. A platform-scoped sibling may not state a library version range, a dependency link or a return-correlated write: those tables are keyed by name, and such a module is refused.
+* **Holds that stay by name:** a declared dependency (C15.2) is recorded by function, so a hold for one withholds every declaration of the dependent, and a target's recorded identity covers all its declarations. A contract conflict (C06.6) withholds the whole name; only declarations whose scopes can meet compete.
 * **Report:** `contract_revision` lists every declaration (`NAME [nt]` in `contracts`, `platform_scope` in a record).
+
+##### Where a scoped declaration applies (card `PLATFORM-ONLY-DECLARATION-SCOPE`)
+
+A `[[quant #platform ...]]` declaration applies only under targets its scope admits, whether or not the function has a default one:
+
+* **Recorded apart:** both loaders keep every scoped declaration in `ResourceContracts::platform_functions` with its scope, and in no table that puts a contract in force. This holds for return-code dispositions, retention clauses and return-correlated writes too. The order of declarations and modules does not matter.
+* **In force after specialisation only:** `specialize_for_target` puts in force the one scoped declaration the target admits, else the default. A function with neither has **no contract** there, so a call to it is `Unknown`. A function whose scoped declarations several match has none either. An environment that no target specialised has no scoped declaration in force.
+* **Unknown target:** when a unit's target cannot be read (`ResourceContracts::UNKNOWN_TARGET`), or an environment specialised to one target is specialised to another, a function with any scoped declaration has no contract, its default included: nobody knows which one applies.
+* **Text-derived facts follow:** a fact read from a declaration's text (no-return, variadic tail, premise, declared ABI) is read for an environment only from the declarations in force in it. An inventory of the texts alone still lists every declaration.
+* **Union, imports, second providers:** a union carries scoped declarations as scoped ones; a cross-unit import does not replace a name that has one.
+* **Certificates:** replay refuses contracts that are not those of the unit's own target.
+* **Refused modules:** a scoped declaration may not state a library version range, a dependency link, a review marker, an owned-unless result or a `#c_ffi` marker. Those tables are keyed by name and hold no scope.
+
+Lean `QCore.ContractRevisionMode`: `a_platform_only_function_is_admitted_only_in_scope`, `a_platform_only_function_has_no_contract_elsewhere`, `an_unknown_target_admits_no_scoped_function`, `an_override_taken_for_the_base_is_admitted_elsewhere`; the Rust evaluation reads the same `platformOnlyVectors`.
 
 ##### Tip identities for unreleased branches (`QCore.ContractTipMode`)
 

@@ -500,7 +500,7 @@ fn a_platform_scoped_declaration_does_not_unbind_a_safe_certificate() {
     assert!(
         check(&certificate)
             .unwrap_err()
-            .contains("contract/profile/trust identity")
+            .contains("not those of its unit's target")
     );
 }
 

@@ -17,13 +17,14 @@
 //! the targets its scope admits. Under any other target, and when the target
 //! is not known, the function has no contract.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use qcore_c_gateway::c_frontend_identity::CTargetTriple;
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, CCompilerDialect, CFrontendFlag, CPreprocessorOption,
     LegacyFunctionScope, UnrestrictedLegacyResult, analyze_legacy_c, analyze_unrestricted_c11,
-    check_legacy_safety_certificate,
+    analyze_unrestricted_c11_with_inventory_and_cross_unit, check_legacy_safety_certificate,
+    export_cross_unit_homes, prepare_translation_unit,
 };
 use qcore_contract::contract_loader::{
     check_source_assumptions, declared_abi_signatures_of, declared_no_return_callees,
@@ -305,6 +306,62 @@ fn a_certificate_is_bound_to_the_scope_s_target() {
     let mut unspecialised = certificate;
     unspecialised.contracts = contracts;
     assert!(check_legacy_safety_certificate(&unspecialised).is_err());
+}
+
+/// A cross-unit home is analysed under the declarations of its own unit's
+/// target, and its replay refuses any other ones.
+#[test]
+fn a_cross_unit_home_reads_its_own_target_s_declaration() {
+    if !clang_available() {
+        return;
+    }
+    let borrowed = release("").replace("resource_released(p, nullable)", "resource_borrowed(p)");
+    let contracts = load(&[
+        ("fixture/release.qv", &borrowed),
+        ("fixture/win32/release.qv", &release(WINDOWS_SCOPE)),
+    ]);
+    let source = "void h_release(void *p);\nvoid forward(void *p) { h_release(p); }\n";
+    let export = |triple: &str| {
+        let prepared = prepare_translation_unit(&unit(source, triple));
+        let requested = BTreeSet::from(["forward".to_owned()]);
+        export_cross_unit_homes(&prepared, &contracts, &requested, &"a".repeat(64))
+            .unwrap()
+            .remove(0)
+    };
+    let linux = export(LINUX);
+    let windows = export(WINDOWS);
+    assert_ne!(linux.contract, windows.contract);
+    assert_eq!(windows.home.environment.active_target(), Some(WINDOWS));
+
+    let mut foreign = windows.home.clone();
+    foreign.environment = linux.home.environment.clone();
+    foreign.environment_sha256 = linux.home.environment_sha256.clone();
+    let caller = "void forward(void *p);\nvoid call(void *p) { forward(p); }\n";
+    let replay = |home: &qcore_c_gateway::legacy_c::CrossUnitHomeEvidence| {
+        let mut environment = contracts.clone();
+        environment.set_inferred_imports(BTreeMap::from([(
+            "forward".to_owned(),
+            windows.contract.clone(),
+        )]));
+        environment.set_cross_unit_import_identities(BTreeMap::from([(
+            "forward".to_owned(),
+            home.import_identity(),
+        )]));
+        environment.set_link_resolution_sha256(Some(home.link_resolution_sha256.clone()));
+        analyze_unrestricted_c11_with_inventory_and_cross_unit(
+            &unit(caller, WINDOWS),
+            "call",
+            &environment,
+            None,
+            std::slice::from_ref(home),
+        )
+    };
+    replay(&windows.home).expect("the home's own replay");
+    let refusal = format!("{:?}", replay(&foreign).unwrap_err());
+    assert!(
+        refusal.contains("not those of its unit's target"),
+        "{refusal}"
+    );
 }
 
 /// Every function of the unit under both targets (user decision 3: a new
