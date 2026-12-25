@@ -240,6 +240,7 @@ fn a_declared_condvar_no_init_made_is_refused() {
             "struct box b; (void) sizeof(pthread_cond_init(&b.cond, NULL)); FINISH",
             "struct box b; struct box a; pthread_cond_init(&a.cond, NULL); FINISH",
             "struct box b; maybe(&b); FINISH",
+            "struct box b; i ? make(&b) : (void) 0; FINISH",
             "struct box b; other(&b); FINISH",
             "struct box b; start_something(&b); FINISH",
             "struct box b; pthread_cond_init(&b.next->cond, NULL); FINISH",
@@ -278,6 +279,9 @@ fn a_condvar_every_path_initialises_is_admitted() {
         "struct box b; struct box a; INIT FINISH",
         "struct box a; struct box b; e.data = &a; INIT FINISH",
     ]);
+    let once = "struct box a; struct box b; INIT do { DESTROY b = a; } while (0);";
+    assert!(last("", once).0);
+    assert!(!last("", &once.replace("(0)", "(i)")).0);
     let each = "for (i = 0; i < 2; i++) { struct box a; pthread_cond_init(&a.cond, NULL); \
                 pthread_cond_destroy(&a.cond); }";
     assert!(last("", each).0);
@@ -297,6 +301,9 @@ fn a_static_initialiser_makes_only_the_condvar_it_names() {
     for declaration in good {
         assert!(made("", declaration), "{declaration}");
     }
+    let anew = "struct box a; for (i = 0; i < 2; i++) { \
+                struct box b = { .cond = PTHREAD_COND_INITIALIZER }; DESTROY b = a; }";
+    assert!(last("", anew).0);
     // The whole decision is as before: the token itself is a kept refusal.
     assert_eq!(last("", &format!("{} FINISH", good[0])), ADMITTED);
     for declaration in [
@@ -324,6 +331,17 @@ fn a_static_initialiser_makes_only_the_condvar_it_names() {
     let two = "#ifdef OLD\nstruct box { pthread_cond_t cond; pthread_mutex_t mutex; };\n#endif\n";
     assert!(!made(two, good[2]));
     assert!(made(two, good[1]));
+    let other = "struct box { pthread_cond_t cond; pthread_mutex_t mutex; int done; };\n";
+    let body = format!("{} {DESTROY}", good[2]);
+    let first = [
+        ("/a/one.c", program("", &body)),
+        ("/a/two.c", other.to_owned()),
+    ];
+    let mut second = first.clone();
+    second.reverse();
+    for files in [first, second] {
+        assert!(!sites(&read(&files), "destroy", "test_case")[0].0);
+    }
 }
 
 /// Objects with static storage, which start as zeros.
@@ -403,6 +421,7 @@ fn an_allocated_condvar_needs_an_init() {
             // One of two objects, by the path.
             "struct box a; struct box b; INIT p = &b; if (i) { p = &a; }",
             "struct box a; struct box b; INIT p = &b; i && (p = &a);",
+            "struct box a; struct box b; INIT p = &a; i && (p = &b);",
             "struct box a; struct box b; INIT for (p = &b; i; i--) { p = &a; }",
             "struct box b; INIT p = raw_new(sizeof(struct box));",
             "struct box a; struct box b; INIT p = &b; *p = a;",
@@ -426,7 +445,12 @@ fn an_allocated_condvar_needs_an_init() {
             "out_ready(&p);",
             "p = fresh(); keep(&e, p); p = e.data;",
             "for (i = 0; i < 2; i++) { p = malloc(sizeof(struct box)); make(p); }",
+            // So is a null pointer, stored or not.
+            "struct box *q = malloc(sizeof(struct box)); e.data = q; if (q == NULL) { return; } \
+             make(q); p = e.data;",
             // One that is freed again is nobody's.
+            "struct box *q = malloc(sizeof(struct box)); e.data = q; if (i) { free(q); return; } \
+             make(q); p = e.data;",
             "struct box *q = malloc(sizeof(struct box)); if (i) { free(q); return; } \
              make(q); e.data = q; p = e.data;",
         ],
@@ -483,6 +507,7 @@ fn a_failed_init_makes_nothing() {
             "ret = 0; if (i) { ret = CALL; } if (ret != 0) { return; }",
             "e.data = CALL ? &b : NULL;",
             "checked(&b);",
+            "ret = checked(&b); ret = next(1); if (ret != 0) { return; }",
             "if (checked(&b) == 0) { return; }",
             "if (checked(&b) != -2) { i = 1; }",
             "passed(&b);",
@@ -546,6 +571,13 @@ fn an_object_from_code_that_is_not_read_is_refused() {
     ] {
         assert!(made("", &format!("{known} {body}")), "{body}");
     }
+    let hidden = "#define pthread_cond_init(a, b) 0\n";
+    let by_macro = "struct box *q = e.data; pthread_cond_init(&q->cond, NULL); p = e.data;";
+    assert!(made("", by_macro) && !made(hidden, by_macro));
+    // The stored object is only made afterwards.
+    let early = "struct box *p; struct box a; e.data = &a; p = e.data; \
+                 pthread_cond_destroy(&p->cond); make(&a);";
+    assert!(!last("", early).0);
     // Nothing that is read initialises the field.
     assert!(!made("", "p = e.data;"));
     // A caller that is not read.
@@ -571,6 +603,12 @@ fn an_object_from_code_that_is_not_read_is_refused() {
     let found = |body: &str| sites(&census(called, body), "destroy", "close_a")[0].0;
     assert!(found("struct box b; INIT close_a(&b);"));
     assert!(!found("struct box b; close_a(&b);"));
+    assert!(found(
+        "struct box a; e.data = &a; struct box b; INIT close_a(&b);"
+    ));
+    let copied = "static void close_a(struct box b) { pthread_cond_destroy(&b.cond); }\n";
+    let copied = census(copied, "struct box b; INIT close_a(b);");
+    assert!(!sites(&copied, "destroy", "close_a")[0].0);
     assert!(!found(
         "struct box b; struct box a; INIT close_a(&b); close_a(&a);"
     ));
@@ -639,6 +677,16 @@ fn a_wait_or_a_signal_needs_an_init_too() {
         of("signal", "publish", &format!("struct box b; INIT {SPAWN}")),
         ADMITTED
     );
+}
+
+/// Confirmed, and not closed here: what unread code stores in a field may be an
+/// object nothing initialised (`CONDVAR-RAW-OBJECT-FROM-UNSEEN-CODE`).
+#[test]
+fn an_object_unread_code_stores_is_not_seen_yet() {
+    assert!(made(
+        "",
+        "struct box b; INIT start_something(&e); p = e.data;"
+    ));
 }
 
 /// Confirmed, and not this card's: an `init` of a condvar that is initialised

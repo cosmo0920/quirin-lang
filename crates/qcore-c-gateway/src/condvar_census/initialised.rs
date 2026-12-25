@@ -1775,15 +1775,6 @@ impl Reader<'_> {
                     for outcome in &mut outcomes {
                         outcome.undo.retain(|place| state.ready.contains(place));
                     }
-                    let tried: Vec<Place> = outcomes
-                        .iter()
-                        .flat_map(|outcome| outcome.undo.iter().cloned())
-                        .collect();
-                    if matches!(received, Received::Elsewhere) && role != Role::Test {
-                        for place in tried {
-                            state.ready.remove(&place);
-                        }
-                    }
                 }
                 match received {
                     Received::Nothing => {}
