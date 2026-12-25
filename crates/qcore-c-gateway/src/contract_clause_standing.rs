@@ -498,6 +498,16 @@ fn contract_clauses(contract: &ResourceFunctionContract, function_map: bool) -> 
             ),
         ));
     }
+    for effect in &contract.ptr_nullness_handoffs {
+        clauses.push(Clause::new(
+            ClauseKind::Parameter,
+            format!(
+                "resource_consumed_on_nonnull_result(#{}, {})",
+                effect.param_index,
+                nullability(effect.nullable, ResourceKind::Heap)
+            ),
+        ));
+    }
     clauses
 }
 

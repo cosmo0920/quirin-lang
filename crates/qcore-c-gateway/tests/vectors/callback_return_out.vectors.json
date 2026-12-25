@@ -1,0 +1,489 @@
+{
+  "lean_audit": "AuditCallbackReturnOut.lean",
+  "lean_module": "QCore.CallbackReturnOut",
+  "module": "callback_return_out",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 26,
+      "fields": [
+        {
+          "lean_kind": "nat",
+          "lean_type": "ParamId",
+          "name": "out_param"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "CallbackMemberState",
+          "name": "cb_state"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "ReturnBranchState",
+          "name": "ret_state"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "nullable"
+        }
+      ],
+      "lean_fn": "resolveCallbackReturnOut",
+      "lean_output_type": "CallbackReturnOutDecision",
+      "name": "resolve",
+      "output_ctor_arities": {
+        "outOwned": 2,
+        "outUnwritten": 1,
+        "refuseUnknown": 0,
+        "unsafeCallback": 0
+      },
+      "output_kind": "ctor",
+      "vectors": [
+        {
+          "expected": {
+            "args": [
+              1,
+              false
+            ],
+            "ctor": "outOwned"
+          },
+          "id": "inert_success_nonnull",
+          "input": {
+            "cb_state": "provedInert",
+            "nullable": false,
+            "out_param": 1,
+            "ret_state": "matchesSuccess"
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              1,
+              true
+            ],
+            "ctor": "outOwned"
+          },
+          "id": "inert_success_nullable",
+          "input": {
+            "cb_state": "provedInert",
+            "nullable": true,
+            "out_param": 1,
+            "ret_state": "matchesSuccess"
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              1
+            ],
+            "ctor": "outUnwritten"
+          },
+          "id": "inert_failure_nonnull",
+          "input": {
+            "cb_state": "provedInert",
+            "nullable": false,
+            "out_param": 1,
+            "ret_state": "matchesFailure"
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              1
+            ],
+            "ctor": "outUnwritten"
+          },
+          "id": "inert_failure_nullable",
+          "input": {
+            "cb_state": "provedInert",
+            "nullable": true,
+            "out_param": 1,
+            "ret_state": "matchesFailure"
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "inert_untested_nonnull",
+          "input": {
+            "cb_state": "provedInert",
+            "nullable": false,
+            "out_param": 1,
+            "ret_state": "untested"
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "inert_untested_nullable",
+          "input": {
+            "cb_state": "provedInert",
+            "nullable": true,
+            "out_param": 1,
+            "ret_state": "untested"
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "open_callback_success_nonnull",
+          "input": {
+            "cb_state": "openCandidateSet",
+            "nullable": false,
+            "out_param": 1,
+            "ret_state": "matchesSuccess"
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "open_callback_success_nullable",
+          "input": {
+            "cb_state": "openCandidateSet",
+            "nullable": true,
+            "out_param": 1,
+            "ret_state": "matchesSuccess"
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "open_callback_failure_nonnull",
+          "input": {
+            "cb_state": "openCandidateSet",
+            "nullable": false,
+            "out_param": 1,
+            "ret_state": "matchesFailure"
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "open_callback_failure_nullable",
+          "input": {
+            "cb_state": "openCandidateSet",
+            "nullable": true,
+            "out_param": 1,
+            "ret_state": "matchesFailure"
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "open_callback_untested_nonnull",
+          "input": {
+            "cb_state": "openCandidateSet",
+            "nullable": false,
+            "out_param": 1,
+            "ret_state": "untested"
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "open_callback_untested_nullable",
+          "input": {
+            "cb_state": "openCandidateSet",
+            "nullable": true,
+            "out_param": 1,
+            "ret_state": "untested"
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "unproved_mutating_success_nonnull",
+          "input": {
+            "cb_state": "unprovedMutating",
+            "nullable": false,
+            "out_param": 1,
+            "ret_state": "matchesSuccess"
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "unproved_mutating_success_nullable",
+          "input": {
+            "cb_state": "unprovedMutating",
+            "nullable": true,
+            "out_param": 1,
+            "ret_state": "matchesSuccess"
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "unproved_mutating_failure_nonnull",
+          "input": {
+            "cb_state": "unprovedMutating",
+            "nullable": false,
+            "out_param": 1,
+            "ret_state": "matchesFailure"
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "unproved_mutating_failure_nullable",
+          "input": {
+            "cb_state": "unprovedMutating",
+            "nullable": true,
+            "out_param": 1,
+            "ret_state": "matchesFailure"
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "unproved_mutating_untested_nonnull",
+          "input": {
+            "cb_state": "unprovedMutating",
+            "nullable": false,
+            "out_param": 1,
+            "ret_state": "untested"
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "unproved_mutating_untested_nullable",
+          "input": {
+            "cb_state": "unprovedMutating",
+            "nullable": true,
+            "out_param": 1,
+            "ret_state": "untested"
+          }
+        },
+        {
+          "expected": "unsafeCallback",
+          "id": "violating_callback_success_nonnull",
+          "input": {
+            "cb_state": "knownViolating",
+            "nullable": false,
+            "out_param": 1,
+            "ret_state": "matchesSuccess"
+          }
+        },
+        {
+          "expected": "unsafeCallback",
+          "id": "violating_callback_success_nullable",
+          "input": {
+            "cb_state": "knownViolating",
+            "nullable": true,
+            "out_param": 1,
+            "ret_state": "matchesSuccess"
+          }
+        },
+        {
+          "expected": "unsafeCallback",
+          "id": "violating_callback_failure_nonnull",
+          "input": {
+            "cb_state": "knownViolating",
+            "nullable": false,
+            "out_param": 1,
+            "ret_state": "matchesFailure"
+          }
+        },
+        {
+          "expected": "unsafeCallback",
+          "id": "violating_callback_failure_nullable",
+          "input": {
+            "cb_state": "knownViolating",
+            "nullable": true,
+            "out_param": 1,
+            "ret_state": "matchesFailure"
+          }
+        },
+        {
+          "expected": "unsafeCallback",
+          "id": "violating_callback_untested_nonnull",
+          "input": {
+            "cb_state": "knownViolating",
+            "nullable": false,
+            "out_param": 1,
+            "ret_state": "untested"
+          }
+        },
+        {
+          "expected": "unsafeCallback",
+          "id": "violating_callback_untested_nullable",
+          "input": {
+            "cb_state": "knownViolating",
+            "nullable": true,
+            "out_param": 1,
+            "ret_state": "untested"
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              2,
+              false
+            ],
+            "ctor": "outOwned"
+          },
+          "id": "inert_success_nonnull_param_2",
+          "input": {
+            "cb_state": "provedInert",
+            "nullable": false,
+            "out_param": 2,
+            "ret_state": "matchesSuccess"
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              2
+            ],
+            "ctor": "outUnwritten"
+          },
+          "id": "inert_failure_nullable_param_2",
+          "input": {
+            "cb_state": "provedInert",
+            "nullable": true,
+            "out_param": 2,
+            "ret_state": "matchesFailure"
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 5,
+      "fields": [
+        {
+          "ctor_arities": {
+            "outOwned": 2,
+            "outUnwritten": 1,
+            "refuseUnknown": 0,
+            "unsafeCallback": 0
+          },
+          "lean_kind": "ctor",
+          "lean_type": "CallbackReturnOutDecision",
+          "name": "decision"
+        }
+      ],
+      "lean_fn": "decideFreeAction",
+      "lean_output_type": "Verdict",
+      "name": "free_action",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "safe",
+          "id": "free_out_owned_nonnull",
+          "input": {
+            "decision": {
+              "args": [
+                1,
+                false
+              ],
+              "ctor": "outOwned"
+            }
+          }
+        },
+        {
+          "expected": "safe",
+          "id": "free_out_owned_nullable",
+          "input": {
+            "decision": {
+              "args": [
+                1,
+                true
+              ],
+              "ctor": "outOwned"
+            }
+          }
+        },
+        {
+          "expected": "unsafe_",
+          "id": "free_out_unwritten",
+          "input": {
+            "decision": {
+              "args": [
+                1
+              ],
+              "ctor": "outUnwritten"
+            }
+          }
+        },
+        {
+          "expected": "unknown",
+          "id": "free_refuse_unknown",
+          "input": {
+            "decision": "refuseUnknown"
+          }
+        },
+        {
+          "expected": "unsafe_",
+          "id": "free_unsafe_callback",
+          "input": {
+            "decision": "unsafeCallback"
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 5,
+      "fields": [
+        {
+          "ctor_arities": {
+            "outOwned": 2,
+            "outUnwritten": 1,
+            "refuseUnknown": 0,
+            "unsafeCallback": 0
+          },
+          "lean_kind": "ctor",
+          "lean_type": "CallbackReturnOutDecision",
+          "name": "decision"
+        }
+      ],
+      "lean_fn": "decideDropWithoutFree",
+      "lean_output_type": "Verdict",
+      "name": "drop_action",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "unsafe_",
+          "id": "drop_out_owned_nonnull",
+          "input": {
+            "decision": {
+              "args": [
+                1,
+                false
+              ],
+              "ctor": "outOwned"
+            }
+          }
+        },
+        {
+          "expected": "unsafe_",
+          "id": "drop_out_owned_nullable",
+          "input": {
+            "decision": {
+              "args": [
+                1,
+                true
+              ],
+              "ctor": "outOwned"
+            }
+          }
+        },
+        {
+          "expected": "safe",
+          "id": "drop_out_unwritten",
+          "input": {
+            "decision": {
+              "args": [
+                1
+              ],
+              "ctor": "outUnwritten"
+            }
+          }
+        },
+        {
+          "expected": "unknown",
+          "id": "drop_refuse_unknown",
+          "input": {
+            "decision": "refuseUnknown"
+          }
+        },
+        {
+          "expected": "unsafe_",
+          "id": "drop_unsafe_callback",
+          "input": {
+            "decision": "unsafeCallback"
+          }
+        }
+      ]
+    }
+  ]
+}

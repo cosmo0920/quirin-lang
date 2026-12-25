@@ -320,6 +320,115 @@
       "premises": {},
       "sha256": "7430826cd548cfbfc55a9a4e0901f931a720c3fe29331a1acebdf481d7fa89a9"
     },
+    "cfl/cfl_kv.qv": {
+      "clause_count": 25,
+      "declaration_count": 6,
+      "declarations": [
+        {
+          "clauses": 3,
+          "name": "cfl_kv_init",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 7,
+          "name": "cfl_kv_item_create_len",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "borrowed",
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "cfl_kv_item_create",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "borrowed",
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "cfl_kv_item_destroy",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": true
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "cfl_kv_release",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "cfl_kv_get_key_value",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "borrowed",
+                "nullable": true,
+                "parameter": 1
+              }
+            }
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "dea3cb25c93e300a4a2394f3f6784df26fcdf432fe88bc5e3d9c0e0a9e25e429"
+    },
     "cfl/cfl_kvlist.qv": {
       "clause_count": 114,
       "declaration_count": 20,
@@ -743,6 +852,32 @@
       "premise_bindings": [],
       "premises": {},
       "sha256": "6e9e8a7acea2392e7dc9228a70628db411dbba73ae2ef8397e890fdd36826922"
+    },
+    "cfl/cfl_utils.qv": {
+      "clause_count": 3,
+      "declaration_count": 1,
+      "declarations": [
+        {
+          "clauses": 3,
+          "name": "cfl_utils_split_free_entry",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": true
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "8a18201841a28d231207691e5edd3b06ccd694eb7f58ddbb27dd7df09a0b63b9"
     },
     "cfl/cfl_variant.qv": {
       "clause_count": 74,
@@ -1919,10 +2054,12 @@
   "resource_view": [
     "cfl/cfl_arena.qv",
     "cfl/cfl_array.qv",
+    "cfl/cfl_kv.qv",
     "cfl/cfl_kvlist.qv",
     "cfl/cfl_list.qv",
     "cfl/cfl_object.qv",
     "cfl/cfl_sds.qv",
+    "cfl/cfl_utils.qv",
     "cfl/cfl_variant.qv",
     "cfl/overlap_projections.qv",
     "cfl/resource_arena.qv",

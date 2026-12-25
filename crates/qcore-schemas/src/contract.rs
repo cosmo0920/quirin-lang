@@ -414,6 +414,24 @@ pub struct ResourceFunctionContract {
     /// existing serialized contracts remain byte-identical.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub field_unchanged: Vec<FieldUnchangedEffect>,
+    /// Card U12 (§C04.14.3 / §C04.28, `QCore.PtrNullnessHandoff`):
+    /// `resource_consumed_on_nonnull_result(p, nullable|nonnull)` clauses
+    /// declaring that parameter `param_index` is consumed iff the pointer
+    /// return value is non-null, and remains caller-owned when the return
+    /// value is `NULL`. Omitted when empty so existing serialized contracts
+    /// remain byte-identical.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ptr_nullness_handoffs: Vec<PtrNullnessHandoffEffect>,
+}
+
+/// Card U12 (§C04.14.3 / §C04.28, `QCore.PtrNullnessHandoff`):
+/// `resource_consumed_on_nonnull_result(p, nullable|nonnull)` — the callee
+/// consumes parameter `param_index` iff its pointer return value is non-null,
+/// and leaves `param_index` caller-owned when it returns `NULL`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct PtrNullnessHandoffEffect {
+    pub param_index: usize,
+    pub nullable: bool,
 }
 
 /// Card S3 (Rule 11rb, §C04.27, `QCore.FieldInvarianceAcrossCall`):
@@ -624,6 +642,9 @@ impl std::fmt::Debug for ResourceFunctionContract {
         if !self.field_unchanged.is_empty() {
             debug.field("field_unchanged", &self.field_unchanged);
         }
+        if !self.ptr_nullness_handoffs.is_empty() {
+            debug.field("ptr_nullness_handoffs", &self.ptr_nullness_handoffs);
+        }
         debug.finish()
     }
 }
@@ -650,6 +671,7 @@ impl ResourceFunctionContract {
             simd_align_bytes: None,
             member_slot_outs: Vec::new(),
             field_unchanged: Vec::new(),
+            ptr_nullness_handoffs: Vec::new(),
         }
     }
 

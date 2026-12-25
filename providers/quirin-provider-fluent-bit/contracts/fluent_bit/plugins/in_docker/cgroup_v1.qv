@@ -1,0 +1,15 @@
+// Contracts for plugins/in_docker/cgroup_v1.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `in_docker_set_cgroup_api_v1` (`plugins/in_docker/cgroup_v1.c:378-387`):
+//   borrows `api`, populates `cgroup_version` and the cgroup v1 callback
+//   function pointers in place, and returns `0`.
+
+extern fn in_docker_set_cgroup_api_v1(api: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(api);
+    ensures normal resource_return_none();
+};

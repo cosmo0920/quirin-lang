@@ -76,3 +76,57 @@ contract {
     ensures normal resource_borrowed(sync_mode);
     ensures normal resource_return_none();
 };
+
+// Card T5-ChunkIO-CFL-Libevent, audited against Fluent Bit
+// da48bebbd878116853252914d9766491449e770f (`lib/chunkio/src/cio_file_unix.c`,
+// prototypes in `lib/chunkio/include/chunkio/cio_file_native.h`):
+// - `cio_file_native_unmap` (`cio_file_unix.c:47-72`): returns `CIO_ERROR` if
+//   `cf == NULL`, `CIO_OK` if not mapped, else `munmap(cf->map, cf->alloc_size)`
+//   and clears `cf->map`/`cf->alloc_size`. Does not free `cf`; borrows `cf`.
+// - `cio_file_native_map` (`cio_file_unix.c:74-113`): returns `CIO_ERROR` if
+//   `cf == NULL` or not open, `CIO_OK` if already mapped, else `mmap`s `cf->fd`
+//   and stores the mapping in `cf->map`. Borrows `cf` and `map_size`.
+// - `cio_file_native_remap` (`cio_file_unix.c:115-157`): remaps `cf->map` to
+//   `new_size` via `mremap` (or `mmap`+`munmap`), updating `cf->map` and
+//   `cf->alloc_size` on success. Borrows `cf` and `new_size`.
+// - `cio_file_native_delete_by_path` (`cio_file_unix.c:454-467`): calls
+//   `unlink(path)` and returns `CIO_OK`/`CIO_ERROR`. Borrows `path`.
+// - `cio_file_native_delete` (`cio_file_unix.c:469-487`): rejects open or
+//   mapped `cf`, otherwise calls `unlink(cf->path)` without freeing `cf`.
+//   Borrows `cf`.
+extern fn cio_file_native_unmap(cf: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cf);
+    ensures normal resource_return_none();
+};
+
+extern fn cio_file_native_map(cf: ptr<mut, u8>, map_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cf);
+    ensures normal resource_borrowed(map_size);
+    ensures normal resource_return_none();
+};
+
+extern fn cio_file_native_remap(cf: ptr<mut, u8>, new_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cf);
+    ensures normal resource_borrowed(new_size);
+    ensures normal resource_return_none();
+};
+
+extern fn cio_file_native_delete_by_path(path: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(path);
+    ensures normal resource_return_none();
+};
+
+extern fn cio_file_native_delete(cf: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cf);
+    ensures normal resource_return_none();
+};

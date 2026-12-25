@@ -9,3 +9,28 @@ contract {
     ensures normal resource_borrowed(new_size);
     ensures normal resource_return_none();
 };
+
+// Card T5-ChunkIO-CFL-Libevent, audited against Fluent Bit
+// da48bebbd878116853252914d9766491449e770f (`lib/chunkio/src/cio_file.c`,
+// prototypes in `lib/chunkio/include/chunkio/cio_file.h`):
+// - `cio_file_update_size` (`cio_file.c:1192-1203`): queries
+//   `cio_file_native_get_size(cf, &cf->fs_size)`, zeroing `cf->fs_size` on
+//   error, and returns the status. Borrows `cf`.
+// - `cio_file_calculate_checksum` (`cio_file.c:110-117`): refreshes
+//   `cf->fs_size` if zero and calls `calculate_checksum_len` (`cio_file.c:90-107`)
+//   to compute CRC32 over `cf->map` and write `*out`. Borrows `cf` and `out`.
+extern fn cio_file_update_size(cf: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cf);
+    ensures normal resource_return_none();
+};
+
+extern fn cio_file_calculate_checksum(cf: ptr<mut, u8>, out: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cf);
+    ensures normal resource_borrowed(out);
+    ensures normal resource_written(out);
+    ensures normal resource_return_none();
+};

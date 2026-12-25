@@ -1,0 +1,135 @@
+// Contracts for plugins/processor_sql/parser/sql_expression.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `sql_expression_operation`
+//   (`plugins/processor_sql/parser/sql_expression.c:44-65`): allocates a
+//   `struct sql_expression_op` via `flb_calloc`, records `e1`/`e2`, links it
+//   into `query->cond_list` (owned by `query` and freed by
+//   `sql_parser_query_destroy`), and returns a pointer borrowed from `query`
+//   (or `NULL` on allocation failure). Borrows all arguments.
+// - `sql_expression_condition_add`
+//   (`plugins/processor_sql/parser/sql_expression.c:67-71`): assigns
+//   `query->condition = e` (where `e` is already owned by `query->cond_list`).
+//   Borrows `query` and `e`.
+// - `sql_expression_condition_key`
+//   (`plugins/processor_sql/parser/sql_expression.c:73-100`): allocates a
+//   `struct sql_expression_key`, copies `identifier` via `cfl_sds_create`,
+//   links it into `query->cond_list`, optionally swaps `query->tmp_subkeys`
+//   (freeing partial allocations and returning `NULL` on error), and returns a
+//   pointer borrowed from `query` (nullable). Borrows `query` and `identifier`.
+// - `sql_expression_condition_integer`
+//   (`plugins/processor_sql/parser/sql_expression.c:102-118`): allocates a
+//   `struct sql_expression_val`, links it into `query->cond_list`, and returns
+//   a pointer borrowed from `query` (nullable). Borrows `query` and `integer`.
+// - `sql_expression_condition_float`
+//   (`plugins/processor_sql/parser/sql_expression.c:120-136`): allocates a
+//   `struct sql_expression_val`, links it into `query->cond_list`, and returns
+//   a pointer borrowed from `query` (nullable). Borrows `query` and `fval`.
+// - `sql_expression_condition_string`
+//   (`plugins/processor_sql/parser/sql_expression.c:138-160`): allocates a
+//   `struct sql_expression_val`, copies `string` via `cfl_sds_create` (freeing
+//   `val` and returning `NULL` on error), links it into `query->cond_list`,
+//   and returns a pointer borrowed from `query` (nullable). Borrows `query`
+//   and `string`.
+// - `sql_expression_condition_boolean`
+//   (`plugins/processor_sql/parser/sql_expression.c:163-179`): allocates a
+//   `struct sql_expression_val`, links it into `query->cond_list`, and returns
+//   a pointer borrowed from `query` (nullable). Borrows `query` and `boolean`.
+// - `sql_expression_condition_null`
+//   (`plugins/processor_sql/parser/sql_expression.c:181-195`): allocates a
+//   `struct sql_expression_val`, links it into `query->cond_list`, and returns
+//   a pointer borrowed from `query` (nullable). Borrows `query`.
+// - `sql_expression_comparison`
+//   (`plugins/processor_sql/parser/sql_expression.c:197-217`): allocates a
+//   `struct sql_expression_op`, records `key`/`val` (already owned by
+//   `query->cond_list`), links it into `query->cond_list`, and returns a
+//   pointer borrowed from `query` (nullable). Borrows all arguments.
+
+extern fn sql_expression_operation(query: ptr<mut, u8>,
+                                   e1: ptr<mut, u8>,
+                                   e2: ptr<mut, u8>,
+                                   operation: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(query);
+    ensures normal resource_borrowed(e1);
+    ensures normal resource_borrowed(e2);
+    ensures normal resource_borrowed(operation);
+    ensures normal resource_return_borrowed_from(query, nullable);
+};
+
+extern fn sql_expression_condition_add(query: ptr<mut, u8>,
+                                       e: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(query);
+    ensures normal resource_borrowed(e);
+    ensures normal resource_return_none();
+};
+
+extern fn sql_expression_condition_key(query: ptr<mut, u8>,
+                                       identifier: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(query);
+    ensures normal resource_borrowed(identifier);
+    ensures normal resource_return_borrowed_from(query, nullable);
+};
+
+extern fn sql_expression_condition_integer(query: ptr<mut, u8>,
+                                           integer: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(query);
+    ensures normal resource_borrowed(integer);
+    ensures normal resource_return_borrowed_from(query, nullable);
+};
+
+extern fn sql_expression_condition_float(query: ptr<mut, u8>,
+                                         fval: f32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(query);
+    ensures normal resource_borrowed(fval);
+    ensures normal resource_return_borrowed_from(query, nullable);
+};
+
+extern fn sql_expression_condition_string(query: ptr<mut, u8>,
+                                          string: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(query);
+    ensures normal resource_borrowed(string);
+    ensures normal resource_return_borrowed_from(query, nullable);
+};
+
+extern fn sql_expression_condition_boolean(query: ptr<mut, u8>,
+                                           boolean: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(query);
+    ensures normal resource_borrowed(boolean);
+    ensures normal resource_return_borrowed_from(query, nullable);
+};
+
+extern fn sql_expression_condition_null(query: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(query);
+    ensures normal resource_return_borrowed_from(query, nullable);
+};
+
+extern fn sql_expression_comparison(query: ptr<mut, u8>,
+                                    key: ptr<mut, u8>,
+                                    val: ptr<mut, u8>,
+                                    operation: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(query);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_borrowed(operation);
+    ensures normal resource_return_borrowed_from(query, nullable);
+};

@@ -308,3 +308,46 @@ contract {
     ensures normal resource_borrowed(output_buffer);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card T4-FB-Core-Batch):
+// - `flb_net_socket_reset` (`src/flb_network.c:227-237`,
+//   `include/fluent-bit/flb_network.h:148`): enables `SO_REUSEADDR` on `fd`
+//   via `setsockopt`; borrows `fd`, returns `0` or `-1`.
+// - `flb_net_socket_tcp_nodelay` (`src/flb_network.c:259-271`,
+//   `include/fluent-bit/flb_network.h:149`): enables `TCP_NODELAY` on `fd`
+//   via `setsockopt`; borrows `fd`, returns `0` or `-1`.
+// - `flb_net_socket_blocking` (`src/flb_network.c:298-311`,
+//   `include/fluent-bit/flb_network.h:150`): clears `O_NONBLOCK` on `fd` via
+//   `fcntl` (Linux) / `ioctlsocket` (Windows); borrows `fd`, returns `0` or
+//   `-1`.
+// - `flb_net_socket_rcv_buffer` (`src/flb_network.c:288-296`,
+//   `include/fluent-bit/flb_network.h:154`): sets `SO_RCVBUF` on `fd` to
+//   `rcvbuf` via `setsockopt`; borrows `fd` and `rcvbuf`, returns `0` or `-1`.
+extern fn flb_net_socket_reset(fd: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_net_socket_tcp_nodelay(fd: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_net_socket_blocking(fd: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_net_socket_rcv_buffer(fd: i32, rcvbuf: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_borrowed(rcvbuf);
+    ensures normal resource_return_none();
+};

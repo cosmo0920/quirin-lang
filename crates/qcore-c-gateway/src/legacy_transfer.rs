@@ -488,6 +488,22 @@ pub(super) struct AbstractState {
     /// Card U5 (§C04.26): acquisition line of the first `resource_member_out`
     /// write into `(obj_key, field)`, used when reporting `OverwriteLeak`.
     pub(super) member_slot_acq_lines: BTreeMap<(String, String), usize>,
+    /// Card U12 (§C04.14.3 / §C04.28, `QCore.PtrNullnessHandoff`): pending
+    /// conditional ownership transfers awaiting a nullness test on the pointer
+    /// return value. Joined by union; empty in functions without handoff calls.
+    pub(super) pending_ptr_handoffs: BTreeSet<PendingPtrHandoff>,
+}
+
+/// Card U12 (§C04.14.3 / §C04.28, `QCore.PtrNullnessHandoff`): one pending
+/// conditional ownership handoff of `param_site` correlated with the pointer
+/// return value (`result_var` / `result_site`).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) struct PendingPtrHandoff {
+    pub(super) result_var: String,
+    pub(super) result_site: Option<usize>,
+    pub(super) param_site: usize,
+    pub(super) call_line: usize,
+    pub(super) called: String,
 }
 
 /// The scalar facts one abstract state proves: a name bound to the null
@@ -748,6 +764,8 @@ impl AbstractState {
                     .or_insert(line);
             }
         }
+        self.pending_ptr_handoffs
+            .extend(incoming.pending_ptr_handoffs.iter().cloned());
         for (&site, flags) in &mut self.site_nonzero_flags {
             if incoming
                 .resources
@@ -2649,6 +2667,7 @@ fn analyze_cfg_with_entry_collected(
                 &mut diagnostics,
             );
             report_interior_exit(&cfg.function, node.line, &output, &mut diagnostics);
+            report_ptr_handoff_exit(&cfg.function, node.line, &output, &mut diagnostics);
             // Card R134-5 (rule 117): undecided in-out reallocated slot exits.
             if !entry_custody.inout_realloc_slots.is_empty() {
                 super::inout_realloc_slot::report_exit(
@@ -3564,6 +3583,7 @@ pub(super) fn transfer(
     let before_resources = state.resources.clone();
     let before_released_bindings = state.released_bindings.clone();
     let before_arena_borrowed = state.arena_borrowed.clone();
+    let before_pending_ptr_handoffs = state.pending_ptr_handoffs.clone();
     let mut output = transfer_dispatch(
         function,
         node,
@@ -3579,6 +3599,13 @@ pub(super) fn transfer(
             contract,
             ..
         } if matches!(contract.result, ResourceReturnMode::ArenaOrOwned { .. })
+    );
+    let is_ptr_handoff_call = matches!(
+        &node.instruction,
+        LegacyInstruction::ContractCall {
+            contract,
+            ..
+        } if !contract.ptr_nullness_handoffs.is_empty()
     );
     for name in rebound_names(&node.instruction) {
         output.guarded_nonnull.remove(name);
@@ -3598,6 +3625,30 @@ pub(super) fn transfer(
             } else {
                 output.arena_borrowed.remove(name);
             }
+        }
+        if !before_pending_ptr_handoffs.is_empty() && !is_ptr_handoff_call {
+            let mut updated = BTreeSet::new();
+            for mut handoff in std::mem::take(&mut output.pending_ptr_handoffs) {
+                if handoff.result_var == name {
+                    handoff.result_var.clear();
+                }
+                updated.insert(handoff);
+            }
+            if let LegacyInstruction::Alias {
+                destination,
+                source,
+            } = &node.instruction
+                && name == destination
+            {
+                for handoff in &before_pending_ptr_handoffs {
+                    if handoff.result_var == *source && !source.is_empty() {
+                        let mut aliased = handoff.clone();
+                        aliased.result_var = destination.clone();
+                        updated.insert(aliased);
+                    }
+                }
+            }
+            output.pending_ptr_handoffs = updated;
         }
     }
     null_join_route::transfer(&node.instruction, &null_on_path, &mut output);
@@ -7398,6 +7449,24 @@ pub(super) fn apply_contract_call(
         }
     }
 
+    // Card U12 (§C04.14.3 / §C04.28, `QCore.PtrNullnessHandoff`): snapshot and
+    // validate entry states for `resource_consumed_on_nonnull_result` before
+    // `contract.result` mutates `destination` (which may alias `p`).
+    let pending_handoff_sites = if contract.ptr_nullness_handoffs.is_empty() {
+        Vec::new()
+    } else {
+        snapshot_and_check_ptr_nullness_handoffs(
+            function,
+            line,
+            called,
+            arguments,
+            &contract.ptr_nullness_handoffs,
+            state,
+            acquisition_lines,
+            diagnostics,
+        )
+    };
+
     match contract.result {
         ResourceReturnMode::Removed { .. } => {
             if let (Some(destination), Some(pointer)) = (destination, restored) {
@@ -7421,6 +7490,16 @@ pub(super) fn apply_contract_call(
         ResourceReturnMode::Owned { nullable } => {
             let (Some(destination), Some(site)) = (destination, sites.next()) else {
                 report_unsupported_contract(function, line, called, diagnostics);
+                finalize_ptr_nullness_handoffs(
+                    function,
+                    line,
+                    called,
+                    None,
+                    contract.result,
+                    &pending_handoff_sites,
+                    state,
+                    diagnostics,
+                );
                 return;
             };
             create_resource(state, destination, site, nullable);
@@ -7555,6 +7634,16 @@ pub(super) fn apply_contract_call(
                 ArenaReturnDecision::HeapOwned { nullable } => {
                     let (Some(destination), Some(site)) = (destination, sites.next()) else {
                         report_unsupported_contract(function, line, called, diagnostics);
+                        finalize_ptr_nullness_handoffs(
+                            function,
+                            line,
+                            called,
+                            None,
+                            contract.result,
+                            &pending_handoff_sites,
+                            state,
+                            diagnostics,
+                        );
                         return;
                     };
                     create_resource(state, destination, site, nullable);
@@ -7610,6 +7699,19 @@ pub(super) fn apply_contract_call(
                 }
             }
         }
+    }
+
+    if !pending_handoff_sites.is_empty() {
+        finalize_ptr_nullness_handoffs(
+            function,
+            line,
+            called,
+            destination,
+            contract.result,
+            &pending_handoff_sites,
+            state,
+            diagnostics,
+        );
     }
 
     for (index, mode) in contract.parameters.iter().copied().enumerate() {
@@ -8433,6 +8535,7 @@ pub(super) fn refine_pointer_null(
             state.guarded_null.remove(source);
             state.guarded_nonnull.insert(source.to_owned());
         }
+        resolve_ptr_nullness_handoffs(state, source, None, assume_null);
         return PointerRefinement::Refined;
     };
     state.guarded_nonnull.remove(source);
@@ -8455,6 +8558,7 @@ pub(super) fn refine_pointer_null(
             } else {
                 narrowed.may_be_null = false;
             }
+            resolve_ptr_nullness_handoffs(state, source, None, assume_null);
             return PointerRefinement::Refined;
         }
         Derivation::Mixed => return PointerRefinement::Unknown,
@@ -8482,6 +8586,7 @@ pub(super) fn refine_pointer_null(
     }
     let Some(site) = pointer.targets.iter().next().copied() else {
         return if assume_null {
+            resolve_ptr_nullness_handoffs(state, source, None, true);
             PointerRefinement::Refined
         } else {
             PointerRefinement::Infeasible
@@ -8491,14 +8596,17 @@ pub(super) fn refine_pointer_null(
         return if assume_null {
             PointerRefinement::Infeasible
         } else {
+            resolve_ptr_nullness_handoffs(state, source, Some(site), false);
             PointerRefinement::Refined
         };
     }
     if assume_null {
         remove_null_site(state, site);
+        resolve_ptr_nullness_handoffs(state, source, Some(site), true);
     } else {
         finalize_replacement_success(state, site);
         released_binding_route::refine_non_null(state, source, site);
+        resolve_ptr_nullness_handoffs(state, source, Some(site), false);
         for alias in state.pointers.values_mut() {
             // Card W43-LIBC-RESULT-ALIAS: a non-null base does not make a
             // pointer derived from it non-null.
@@ -8540,6 +8648,10 @@ pub(super) fn report_leaks(
             // Card R130-CFL-ARENA-EXT (rule 111 (1)): a block an arena keeps
             // on the decided arena arm owes nothing.
             && !super::owned_unless::leak_exempt(state, site)
+            // Card U12 (§C04.14.3 / §C04.28): a site whose conditional handoff
+            // is still pending (`result` untested) is refused `Unknown` by
+            // `report_ptr_handoff_exit`, not falsely accused as `Leak`.
+            && !state.pending_ptr_handoffs.iter().any(|h| h.param_site == site)
         {
             // Card LOOP-REACQUISITION-LEAK-ACCUSATION (rule 42): an earlier
             // generation's report waits for the settled refusal.
@@ -8861,6 +8973,317 @@ fn report_interior_exit(
                 kind: LegacyDiagnosticKind::Leak { acquisition_line },
             });
         }
+    }
+}
+
+/// Card U12 (§C04.14.3 / §C04.28, `QCore.PtrNullnessHandoff`): snapshot each
+/// `resource_consumed_on_nonnull_result(p, nullable|nonnull)` parameter's entry
+/// state before `contract.result` mutates `destination`. Immediate call-site
+/// outcomes (`Released`, `NullPtr`, `Unknown`) are discharged here via
+/// `decide_handoff`; `LiveOwned` sites are returned for post-result correlation.
+#[allow(clippy::too_many_arguments)]
+fn snapshot_and_check_ptr_nullness_handoffs(
+    function: &str,
+    line: usize,
+    called: &str,
+    arguments: &[Option<String>],
+    effects: &[qcore_schemas::contract::PtrNullnessHandoffEffect],
+    state: &mut AbstractState,
+    acquisition_lines: &BTreeMap<usize, usize>,
+    diagnostics: &mut BTreeSet<LegacyDiagnostic>,
+) -> Vec<(qcore_schemas::contract::PtrNullnessHandoffEffect, usize)> {
+    use qcore_contract::ptr_nullness_handoff::{
+        HandoffOutcome, Nullability, ParamState, ResultNullness, decide_handoff,
+    };
+
+    let mut live_owned = Vec::new();
+    for effect in effects {
+        let nullability = if effect.nullable {
+            Nullability::Nullable
+        } else {
+            Nullability::Nonnull
+        };
+        let arg = arguments.get(effect.param_index).and_then(Option::as_deref);
+        let (param_state, param_site, released_acq, param_ptr) = match arg {
+            None => (ParamState::Unknown, None, None, None),
+            Some("0") => (ParamState::NullPtr, None, None, None),
+            Some(source) if source.starts_with('&') => (ParamState::Unknown, None, None, None),
+            Some(source) => {
+                if let Some(ptr) = state.pointers.get(source).cloned() {
+                    if !ptr.derivation.is_identity() || ptr.unknown {
+                        (ParamState::Unknown, None, None, Some(ptr))
+                    } else if ptr.targets.is_empty() {
+                        if ptr.may_be_null {
+                            (ParamState::NullPtr, None, None, Some(ptr))
+                        } else {
+                            (ParamState::Unknown, None, None, Some(ptr))
+                        }
+                    } else if ptr.targets.len() == 1 {
+                        let site = *ptr.targets.first().expect("single target");
+                        let status = state.resources.get(&site).copied().unwrap_or(0);
+                        if status & LIVE == 0 && status & RELEASED != 0 {
+                            (
+                                ParamState::Released,
+                                None,
+                                Some(acquisition_line(acquisition_lines, site)),
+                                Some(ptr),
+                            )
+                        } else if status == LIVE
+                            && !ptr.may_be_null
+                            && !state.nullable_sites.contains(&site)
+                            && !state.unresolved_effect_sites.contains(&site)
+                            && !state.arena_borrowed.contains_key(source)
+                        {
+                            (ParamState::LiveOwned, Some(site), None, Some(ptr))
+                        } else {
+                            (ParamState::Unknown, None, None, Some(ptr))
+                        }
+                    } else {
+                        let all_released = ptr.targets.iter().all(|site| {
+                            let status = state.resources.get(site).copied().unwrap_or(0);
+                            status & LIVE == 0 && status & RELEASED != 0
+                        });
+                        if all_released {
+                            let acq = ptr
+                                .targets
+                                .iter()
+                                .next()
+                                .map(|site| acquisition_line(acquisition_lines, *site));
+                            (ParamState::Released, None, acq, Some(ptr))
+                        } else {
+                            (ParamState::Unknown, None, None, Some(ptr))
+                        }
+                    }
+                } else if state.guarded_null.contains(source) {
+                    (ParamState::NullPtr, None, None, None)
+                } else {
+                    (ParamState::Unknown, None, None, None)
+                }
+            }
+        };
+
+        match param_state {
+            ParamState::LiveOwned => {
+                if let Some(site) = param_site {
+                    live_owned.push((*effect, site));
+                }
+            }
+            ParamState::Released => {
+                debug_assert_eq!(
+                    decide_handoff(nullability, ResultNullness::Untested, ParamState::Released),
+                    HandoffOutcome::UnsafePrecondition
+                );
+                diagnostics.insert(LegacyDiagnostic {
+                    function: function.to_owned(),
+                    line,
+                    kind: LegacyDiagnosticKind::UseAfterRelease {
+                        acquisition_line: released_acq.unwrap_or(line),
+                    },
+                });
+            }
+            ParamState::NullPtr => {
+                match decide_handoff(nullability, ResultNullness::Untested, ParamState::NullPtr) {
+                    HandoffOutcome::NoOp => {}
+                    HandoffOutcome::UnsafePrecondition => {
+                        diagnostics.insert(LegacyDiagnostic {
+                            function: function.to_owned(),
+                            line,
+                            kind: LegacyDiagnosticKind::CustodyConflict {
+                                acquisition_line: line,
+                            },
+                        });
+                    }
+                    _ => {}
+                }
+            }
+            ParamState::Unknown => {
+                debug_assert_eq!(
+                    decide_handoff(nullability, ResultNullness::Untested, ParamState::Unknown),
+                    HandoffOutcome::RefuseUnknown
+                );
+                diagnostics.insert(LegacyDiagnostic {
+                    function: function.to_owned(),
+                    line,
+                    kind: LegacyDiagnosticKind::Unsupported {
+                        description: format!(
+                            "ptr-nullness-handoff-param-unknown: argument {} to `{called}` has unknown ownership or liveness",
+                            effect.param_index
+                        ),
+                    },
+                });
+                state.unmodeled = true;
+                if let Some(ptr) = param_ptr {
+                    mark_unresolved_effect(state, &ptr);
+                }
+            }
+        }
+    }
+    live_owned
+}
+
+/// Card U12 (§C04.14.3 / §C04.28, `QCore.PtrNullnessHandoff`): after
+/// `contract.result` has bound `destination`, either immediately consume each
+/// `LiveOwned` parameter (when the return mode is guaranteed non-null) or
+/// record a `PendingPtrHandoff` correlated with `destination` / `result_site`.
+#[allow(clippy::too_many_arguments)]
+fn finalize_ptr_nullness_handoffs(
+    function: &str,
+    line: usize,
+    called: &str,
+    destination: Option<&str>,
+    result_mode: ResourceReturnMode,
+    live_owned: &[(qcore_schemas::contract::PtrNullnessHandoffEffect, usize)],
+    state: &mut AbstractState,
+    diagnostics: &mut BTreeSet<LegacyDiagnostic>,
+) {
+    use qcore_contract::ptr_nullness_handoff::{
+        HandoffOutcome, Nullability, ParamState, ResultNullness, decide_handoff,
+    };
+
+    let guaranteed_nonnull = matches!(
+        result_mode,
+        ResourceReturnMode::Owned { nullable: false }
+            | ResourceReturnMode::Derived {
+                nullable: false,
+                ..
+            }
+            | ResourceReturnMode::ArenaOrOwned {
+                nullable: false,
+                ..
+            }
+    );
+    let result_site = destination.and_then(|dest| {
+        let ptr = state.pointers.get(dest)?;
+        if ptr.derivation.is_identity() && ptr.targets.len() == 1 {
+            ptr.targets.first().copied()
+        } else {
+            None
+        }
+    });
+
+    for &(effect, param_site) in live_owned {
+        let nullability = if effect.nullable {
+            Nullability::Nullable
+        } else {
+            Nullability::Nonnull
+        };
+        if guaranteed_nonnull {
+            debug_assert_eq!(
+                decide_handoff(
+                    nullability,
+                    ResultNullness::ProvedNonNull,
+                    ParamState::LiveOwned
+                ),
+                HandoffOutcome::ConsumedByResult
+            );
+            let status = state.resources.get(&param_site).copied().unwrap_or(0);
+            state
+                .resources
+                .insert(param_site, (status & !LIVE) | RELEASED);
+            released_binding_route::mark_released(state, param_site);
+        } else if let Some(dest) = destination {
+            state.pending_ptr_handoffs.insert(PendingPtrHandoff {
+                result_var: dest.to_owned(),
+                result_site,
+                param_site,
+                call_line: line,
+                called: called.to_owned(),
+            });
+        } else {
+            debug_assert_eq!(
+                decide_handoff(nullability, ResultNullness::Untested, ParamState::LiveOwned),
+                HandoffOutcome::RefuseUnknown
+            );
+            diagnostics.insert(LegacyDiagnostic {
+                function: function.to_owned(),
+                line,
+                kind: LegacyDiagnosticKind::Unsupported {
+                    description: format!(
+                        "ptr-nullness-handoff-result-untested: return value of `{called}` is discarded while ownership handoff is pending"
+                    ),
+                },
+            });
+            state.unmodeled = true;
+            state.unresolved_effect_sites.insert(param_site);
+        }
+    }
+}
+
+/// Card U12 (§C04.14.3 / §C04.28, `QCore.PtrNullnessHandoff`): resolve any
+/// pending handoff correlated with `source` or `matched_site` when a branch
+/// proves `result == NULL` (`assume_null == true`) or `result != NULL`
+/// (`assume_null == false`).
+fn resolve_ptr_nullness_handoffs(
+    state: &mut AbstractState,
+    source: &str,
+    matched_site: Option<usize>,
+    assume_null: bool,
+) {
+    if state.pending_ptr_handoffs.is_empty() {
+        return;
+    }
+    use qcore_contract::ptr_nullness_handoff::{
+        HandoffOutcome, Nullability, ParamState, ResultNullness, decide_handoff,
+    };
+
+    let resolved_keys: BTreeSet<(usize, usize)> = state
+        .pending_ptr_handoffs
+        .iter()
+        .filter(|handoff| {
+            (!handoff.result_var.is_empty() && handoff.result_var == source)
+                || (matched_site.is_some() && handoff.result_site == matched_site)
+        })
+        .map(|handoff| (handoff.param_site, handoff.call_line))
+        .collect();
+    if resolved_keys.is_empty() {
+        return;
+    }
+    state
+        .pending_ptr_handoffs
+        .retain(|handoff| !resolved_keys.contains(&(handoff.param_site, handoff.call_line)));
+
+    let result_nullness = if assume_null {
+        ResultNullness::ProvedNull
+    } else {
+        ResultNullness::ProvedNonNull
+    };
+    for (param_site, _call_line) in resolved_keys {
+        match decide_handoff(Nullability::Nonnull, result_nullness, ParamState::LiveOwned) {
+            HandoffOutcome::ConsumedByResult => {
+                let status = state.resources.get(&param_site).copied().unwrap_or(0);
+                state
+                    .resources
+                    .insert(param_site, (status & !LIVE) | RELEASED);
+                released_binding_route::mark_released(state, param_site);
+            }
+            HandoffOutcome::StillCallerOwned => {
+                // `param_site` remains `LIVE` and caller-owned.
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Card U12 (§C04.14.3 / §C04.28, `QCore.PtrNullnessHandoff`): fail closed
+/// (`Unknown`) at exit for any conditional handoff whose pointer return value
+/// was never tested for nullness.
+fn report_ptr_handoff_exit(
+    function: &str,
+    line: usize,
+    state: &AbstractState,
+    diagnostics: &mut BTreeSet<LegacyDiagnostic>,
+) {
+    for handoff in &state.pending_ptr_handoffs {
+        diagnostics.insert(LegacyDiagnostic {
+            function: function.to_owned(),
+            line,
+            kind: LegacyDiagnosticKind::Unsupported {
+                description: format!(
+                    "ptr-nullness-handoff-result-untested: result of `{}` (line {}) was not tested for NULL before exit",
+                    handoff.called, handoff.call_line
+                ),
+            },
+        });
     }
 }
 

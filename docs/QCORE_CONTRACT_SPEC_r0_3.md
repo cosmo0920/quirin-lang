@@ -3465,6 +3465,39 @@ In source-review correlated-guard tracking (Rule 11rb), a `->` struct-field guar
 
 **Implementation & Provenance.** `qcore_schemas::contract::FieldUnchangedEffect`, `crates/qcore-contract/src/field_invariance.rs`, `crates/qcore-contract/src/contract_loader.rs`, `crates/qcore-c-gateway/src/index_extent/source_observations.rs`, `crates/qcore-c-gateway/src/contract_clause_standing.rs`. Lean model: `QCore.FieldInvarianceAcrossCall` (`proof/QCore/FieldInvarianceAcrossCall.lean`, `proof/AuditFieldInvarianceAcrossCall.lean`, `proof/QCore/Vectors/FieldInvarianceAcrossCallVectors.lean`). Card: `S3`.
 
+<a id="c0428-ptr-nullness-handoff"></a>
+#### C04.28. Pointer-nullness conditional ownership transfer (`resource_consumed_on_nonnull_result`)
+
+Pointer-returning constructors (such as `cfl_variant_create_from_array_in` and `cfl_variant_create_from_kvlist_in`) that take ownership of a heap-allocated parameter `p` **if and only if** the returned pointer is non-null (`result != NULL`), and leave `p` caller-owned when the constructor fails and returns `NULL` (`result == NULL`), are declared with (cross-referenced as `§C04.14.3` in Card `U12`):
+
+```qcore
+ensures normal resource_consumed_on_nonnull_result(p, nonnull);
+// or
+ensures normal resource_consumed_on_nonnull_result(p, nullable);
+```
+
+##### Placement rules (total-or-reject)
+
+* The declaration's return type MUST be a depth-one pointer type (`ptr<mut, T>` or `ptr<const, T>` where `T` is not `ptr<...>`).
+* `p` MUST name an existing parameter of the declaration with a depth-one pointer type (`ptr<mut, T>` or `ptr<const, T>` where `T` is not `ptr<...>`) and parameter custody mode `resource_borrowed(p)`.
+* `p` MUST be of the default heap kind; attaching any non-heap `resource_kind` clause to `p` is rejected.
+* `p` MUST NOT be named by more than one `resource_consumed_on_nonnull_result` clause in the same declaration.
+* Nullability is spelled `nullable` or `nonnull` (never `sentinel`/`valid`).
+
+##### Mandatory consumer semantics (strictly gated, fail-closed)
+
+At every call site carrying `PtrNullnessHandoffEffect { param_index, nullable }`, the consumer MUST evaluate `(nullability, result_nullness, param_state)` through `qcore_contract::ptr_nullness_handoff::decide_handoff` (mirroring `QCore.PtrNullnessHandoff.decideHandoff`, 24-row decision table pinned in `ptr_nullness_handoff.vectors.json`):
+
+1. **Released `p` (`ParamState::Released`):** refuse at the call site as `UnsafePrecondition` (`Unsafe` `UseAfterRelease`), regardless of `nullability` or `result_nullness`.
+2. **`NULL` `p` (`ParamState::NullPtr`):** admit as `NoOp` (`Safe`) under `nullable`; refuse at the call site as `UnsafePrecondition` (`Unsafe` `CustodyConflict`) under `nonnull`.
+3. **Unknown `p` (`ParamState::Unknown`):** refuse fail-closed as `RefuseUnknown` (`Unknown`, `ptr-nullness-handoff-param-unknown`).
+4. **Live caller-owned `p` (`ParamState::LiveOwned`):**
+   * On any branch proving `result != NULL` (`ResultNullness::ProvedNonNull`), or immediately when the return mode is guaranteed non-null: `ConsumedByResult` — `p` is consumed by the result; not freeing `p` is `Safe`, while freeing `p` is `Unsafe` (`DoubleRelease`).
+   * On any branch proving `result == NULL` (`ResultNullness::ProvedNull`): `StillCallerOwned` — `p` remains caller-owned; freeing `p` is `Safe`, while returning without freeing `p` is `Unsafe` (`Leak`).
+   * When `result` nullness is untested, discarded, or overwritten before testing (`ResultNullness::Untested`): refuse fail-closed as `RefuseUnknown` (`Unknown`, `ptr-nullness-handoff-result-untested`), without promoting the undecided handoff into a false-positive `Leak`.
+
+**Implementation & Provenance.** `qcore_schemas::contract::PtrNullnessHandoffEffect`, `crates/qcore-contract/src/ptr_nullness_handoff.rs`, `crates/qcore-contract/src/contract_loader.rs`, `crates/qcore-contract/src/extern_bridge.rs`, `crates/qcore-c-gateway/src/legacy_transfer.rs`, `crates/qcore-c-gateway/src/callback_contracts.rs`, `crates/qcore-c-gateway/src/contract_clause_standing.rs`. Lean model: `QCore.PtrNullnessHandoff` (`proof/QCore/PtrNullnessHandoff.lean`, `proof/AuditPtrNullnessHandoff.lean`, `proof/QCore/Vectors/PtrNullnessHandoffVectors.lean`). Card: `U12`.
+
 
 # Part III — Contract Governance, Trust Standing, and Bundle Lifecycle
 

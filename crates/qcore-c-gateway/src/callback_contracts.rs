@@ -207,6 +207,7 @@ fn plain(contract: &ResourceFunctionContract) -> bool {
         && contract.counted_users.is_empty()
         && contract.interior_limited.is_empty()
         && contract.member_slot_outs.is_empty()
+        && contract.ptr_nullness_handoffs.is_empty()
         && contract.result == ResourceReturnMode::None
 }
 

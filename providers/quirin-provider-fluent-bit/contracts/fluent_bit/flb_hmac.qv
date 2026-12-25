@@ -44,3 +44,79 @@ contract {
     ensures normal resource_borrowed(context);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card T4-FB-Core-Batch):
+// - `flb_hmac_init` (`src/flb_hmac.c:50-121` OpenSSL 3 / `:145-208` legacy,
+//   `include/fluent-bit/flb_hmac.h:43-46`): zero-initializes caller-owned
+//   `context`, allocates internal OpenSSL backend fields owned by `context`
+//   (released by `flb_hmac_cleanup` on error or later caller teardown), and
+//   copies `key[0..key_length]` into the backend context. Borrows all args;
+//   returns `FLB_CRYPTO_*` status.
+// - `flb_hmac_finalize` (`src/flb_hmac.c:211-257`,
+//   `include/fluent-bit/flb_hmac.h:50-52`): writes the finalized MAC into
+//   caller-owned `signature_buffer` via `EVP_MAC_final`/`HMAC_Final`; no
+//   allocation, release, or retention. Borrows all args; returns status.
+// - `flb_hmac_update` (`src/flb_hmac.c:259-295`,
+//   `include/fluent-bit/flb_hmac.h:54-56`): feeds `data[0..data_length]` into
+//   `context->backend_context` via `EVP_MAC_update`/`HMAC_Update`; no
+//   allocation, release, or retention. Borrows all args; returns status.
+// - `flb_hmac_simple_batch` (`src/flb_hmac.c:330-365`,
+//   `include/fluent-bit/flb_hmac.h:58-64`): initializes a stack-local
+//   `struct flb_hmac`, iterates `entry_count` updates, finalizes into
+//   `signature_buffer`, and calls `flb_hmac_cleanup` before returning. Borrows
+//   all args; returns status.
+extern fn flb_hmac_init(context: ptr<mut, u8>,
+                        algorithm_id: i32,
+                        key: ptr<mut, u8>,
+                        key_length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(algorithm_id);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(key_length);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_hmac_finalize(context: ptr<mut, u8>,
+                            signature_buffer: ptr<mut, u8>,
+                            signature_buffer_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(signature_buffer);
+    ensures normal resource_borrowed(signature_buffer_size);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_hmac_update(context: ptr<mut, u8>,
+                          data: ptr<mut, u8>,
+                          data_length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(data_length);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_hmac_simple_batch(hash_type: i32,
+                                key: ptr<mut, u8>,
+                                key_length: usize,
+                                entry_count: usize,
+                                data_entries: ptr<mut, ptr<mut, u8>>,
+                                length_entries: ptr<mut, u8>,
+                                signature_buffer: ptr<mut, u8>,
+                                signature_buffer_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(hash_type);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(key_length);
+    ensures normal resource_borrowed(entry_count);
+    ensures normal resource_borrowed(data_entries);
+    ensures normal resource_borrowed(length_entries);
+    ensures normal resource_borrowed(signature_buffer);
+    ensures normal resource_borrowed(signature_buffer_size);
+    ensures normal resource_return_none();
+};

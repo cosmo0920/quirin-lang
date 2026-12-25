@@ -745,6 +745,36 @@
       "premises": {},
       "sha256": "8a982bfef7a5e93bc6b6bc5b954e13afa98334d3663640d0c8619cfd2f991eb8"
     },
+    "monkey/mk_fifo.qv": {
+      "clause_count": 4,
+      "declaration_count": 1,
+      "declarations": [
+        {
+          "clauses": 4,
+          "name": "mk_fifo_queue_get",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "borrowed",
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "5e283d86d6e132689c47c22a61651e4573d8ac7ec6dc695adb496fdb7a2ed440"
+    },
     "monkey/mk_file.qv": {
       "clause_count": 8,
       "declaration_count": 2,
@@ -830,6 +860,39 @@
       "premise_bindings": [],
       "premises": {},
       "sha256": "7a0bd6ed61d9a24285482daa60feba41092463368e93753756488eb06c014906"
+    },
+    "monkey/mk_http_parser.qv": {
+      "clause_count": 6,
+      "declaration_count": 2,
+      "declarations": [
+        {
+          "clauses": 3,
+          "name": "mk_http_parser_is_content_chunked",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "mk_http_parser_content_length",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "11f5045534179ca888153af9a13ee9021db0fb27d90382f3ffe67b7e7d2fc4ea"
     },
     "monkey/mk_http_thread.qv": {
       "clause_count": 2,
@@ -977,6 +1040,28 @@
       "premises": {},
       "sha256": "7760bc6fe9f68de623af96096d9a884819b58e4f4802973c22268fed1ff5e7f9"
     },
+    "monkey/mk_socket.qv": {
+      "clause_count": 3,
+      "declaration_count": 1,
+      "declarations": [
+        {
+          "clauses": 3,
+          "name": "mk_socket_set_nonblocking",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "01d4e7697e3c303f4f08a6f42e8eb8df6c69b735f98b05169661a33d64757885"
+    },
     "monkey/mk_stream.qv": {
       "clause_count": 3,
       "declaration_count": 1,
@@ -1004,8 +1089,8 @@
       "sha256": "f9d037009ef7a4c3fb8cbc52834b15f3ca14513a2b762cb1e7ba94e5d1fc57bd"
     },
     "monkey/mk_string.qv": {
-      "clause_count": 14,
-      "declaration_count": 4,
+      "clause_count": 23,
+      "declaration_count": 6,
       "declarations": [
         {
           "clauses": 5,
@@ -1064,13 +1149,42 @@
             }
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "mk_string_split_line",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "mk_string_search_n",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "9e78eb94972e62249d6e3bcf48190df956a8b034d3dbb75bcc94d3189d577dbf"
+      "sha256": "58a7e6d8db667ba0c91685952fb694cc258905b2dff262fd740d9c8cfa705c2d"
     },
     "monkey/mk_thread_channel.qv": {
       "clause_count": 3,
@@ -2136,12 +2250,15 @@
     "monkey/logging.qv",
     "monkey/memory.qv",
     "monkey/mk_config.qv",
+    "monkey/mk_fifo.qv",
     "monkey/mk_file.qv",
     "monkey/mk_header.qv",
+    "monkey/mk_http_parser.qv",
     "monkey/mk_http_thread.qv",
     "monkey/mk_list.qv",
     "monkey/mk_memory.qv",
     "monkey/mk_rconf.qv",
+    "monkey/mk_socket.qv",
     "monkey/mk_stream.qv",
     "monkey/mk_string.qv",
     "monkey/mk_thread_channel.qv",

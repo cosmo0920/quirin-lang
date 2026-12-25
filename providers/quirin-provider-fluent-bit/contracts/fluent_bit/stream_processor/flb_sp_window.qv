@@ -2,28 +2,36 @@
 
 module contract;
 
-// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card Q1-FB-StreamProc):
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card Q1-FB-StreamProc,
+// Card S3-Harvest-Rule11rb):
 // - `flb_sp_window_prune` (`src/stream_processor/flb_sp_window.c:26-105`,
 //   `include/fluent-bit/stream_processor/flb_sp_window.h:29`, single external
-//   definition): destroys interior aggregation nodes and hopping slots owned by
-//   `task->window` without freeing `task`. Borrows `task`.
+//   definition): switches on `task->window.type` and destroys interior
+//   aggregation nodes and hopping slots owned by `task->window` without
+//   freeing `task` or mutating `task->aggregate_keys` or `task->window.type`.
+//   Borrows `task`.
 extern fn flb_sp_window_prune(task: ptr<mut, u8>) -> unit
 contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(task);
+    ensures normal resource_field_unchanged(task, aggregate_keys);
+    ensures normal resource_field_unchanged(task, window.type);
     ensures normal resource_return_none();
 };
 
 // - `flb_sp_window_populate` (`src/stream_processor/flb_sp_window.c:107-122`,
 //   `include/fluent-bit/stream_processor/flb_sp_window.h:30-31`, single
 //   external definition): validates `task->window.type` and returns `0` or
-//   `-1`; allocates, frees, and retains nothing. Borrows all three arguments.
+//   `-1`; allocates, frees, retains, and mutates nothing. Borrows all three
+//   arguments.
 extern fn flb_sp_window_populate(task: ptr<mut, u8>,
                                  buf_data: ptr<const, u8>,
                                  buf_size: usize) -> i32
 contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(task);
+    ensures normal resource_field_unchanged(task, aggregate_keys);
+    ensures normal resource_field_unchanged(task, window.type);
     ensures normal resource_borrowed(buf_data);
     ensures normal resource_borrowed(buf_size);
     ensures normal resource_return_none();

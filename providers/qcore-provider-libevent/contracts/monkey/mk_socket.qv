@@ -1,0 +1,16 @@
+// Contracts for lib/monkey/mk_server/mk_socket.c.
+
+module contract;
+
+// Card T5-ChunkIO-CFL-Libevent, audited against Fluent Bit
+// da48bebbd878116853252914d9766491449e770f (`lib/monkey/mk_server/mk_socket.c:54-76`,
+// prototype in `lib/monkey/include/monkey/mk_socket.h`):
+// - `mk_socket_set_nonblocking`: sets `O_NONBLOCK` and `FD_CLOEXEC` via `fcntl`
+//   (or `ioctlsocket` on Win32) without closing or allocating; returns `0` or
+//   `-1`. Borrows `sockfd`.
+extern fn mk_socket_set_nonblocking(sockfd: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(sockfd);
+    ensures normal resource_return_none();
+};

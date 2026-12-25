@@ -1,0 +1,16 @@
+// Contracts for plugins/filter_multiline/ml.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `ml_stream_destroy` (`plugins/filter_multiline/ml.c:593-607`): returns
+//   immediately if `!stream`, otherwise destroys `stream->input_name` and
+//   `stream->tag` SDS strings when present and calls `flb_free(stream)`.
+//   Releases nullable `stream`.
+
+extern fn ml_stream_destroy(stream: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(stream, nullable);
+    ensures normal resource_return_none();
+};

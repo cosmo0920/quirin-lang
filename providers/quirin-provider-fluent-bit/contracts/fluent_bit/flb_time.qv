@@ -95,3 +95,119 @@ contract {
     ensures normal resource_borrowed(obj);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card T4-FB-Core-Batch):
+// - `flb_time_to_millisec` (`src/flb_time.c:105-108`,
+//   `include/fluent-bit/flb_time.h:162`): pure scalar read of `tm->tm.tv_sec`
+//   and `tm->tm.tv_nsec`; borrows `tm`, returns `u64`.
+// - `flb_time_add` (`src/flb_time.c:110-127`,
+//   `include/fluent-bit/flb_time.h:163-164`): null-checks all three arguments
+//   and writes `result->tm.tv_sec` and `result->tm.tv_nsec` on `return 0`.
+//   Borrows all arguments; returns `0` or `-1`.
+// - `flb_time_append_to_mpack` (`src/flb_time.c:158-211`,
+//   `include/fluent-bit/flb_time.h:167`): encodes `tm` (or current time when
+//   `tm == NULL`) into `writer` using `mpack_write_uint`/`mpack_write_ext`.
+//   Borrows all arguments; returns `0` or `-1`.
+// - `flb_time_fmt_create` (`src/flb_time.c:346-368`,
+//   `include/fluent-bit/flb_time.h:170`): initializes caller-owned `tf`,
+//   duplicating `format` into `tf->fmt` (owned by `tf`, released by
+//   `flb_time_fmt_destroy`); borrows `tf` and `format`, returns `0` or `-1`.
+// - `flb_time_fmt_destroy` (`src/flb_time.c:370-382`,
+//   `include/fluent-bit/flb_time.h:171`): frees internal `tf->fmt` and clears
+//   `tf->fmt` and `tf->frac_secs` to `NULL` without freeing caller-owned `tf`.
+//   Borrows `tf`; returns `unit`.
+// - `flb_time_from_str` (`src/flb_time.c:392-492`,
+//   `include/fluent-bit/flb_time.h:172-173`): copies `str[0..len]` into a stack
+//   buffer, parses with `strtod` or `flb_strptime` using optional `tf`, and
+//   writes `tm->tm` on every `return 0` path (`:438`, `:491`). Borrows all
+//   arguments; returns `0` or `-1`.
+// - `flb_time_from_msgpack_object` (`src/flb_time.c:499-531`,
+//   `include/fluent-bit/flb_time.h:174-175`): extracts a timestamp from `obj`
+//   (delegating strings to `flb_time_from_str` and ext to
+//   `flb_time_msgpack_to_time`) and writes `tm->tm` on every `return 0` path.
+//   Borrows all arguments; returns `0` or `-1`.
+// - `flb_time_pop_from_mpack` (`src/flb_time.c:533-634`,
+//   `include/fluent-bit/flb_time.h:176`): reads timestamp tags from `reader`,
+//   discards optional v2 metadata map, and writes `time->tm` on `return 0`.
+//   Borrows `time` and `reader`; returns `0` or `-1`.
+extern fn flb_time_to_millisec(tm: ptr<mut, u8>) -> u64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tm);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_time_add(base: ptr<mut, u8>,
+                       duration: ptr<mut, u8>,
+                       result: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(base);
+    ensures normal resource_borrowed(duration);
+    ensures normal resource_borrowed(result);
+    ensures normal resource_on_return(eq, 0, resource_written(result));
+    ensures normal resource_return_none();
+};
+
+extern fn flb_time_append_to_mpack(writer: ptr<mut, u8>,
+                                   tm: ptr<mut, u8>,
+                                   fmt: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(writer);
+    ensures normal resource_borrowed(tm);
+    ensures normal resource_borrowed(fmt);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_time_fmt_create(tf: ptr<mut, u8>,
+                              format: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tf);
+    ensures normal resource_borrowed(format);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_time_fmt_destroy(tf: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tf);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_time_from_str(tm: ptr<mut, u8>,
+                            str: ptr<const, u8>,
+                            len: usize,
+                            tf: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tm);
+    ensures normal resource_on_return(eq, 0, resource_written(tm));
+    ensures normal resource_borrowed(str);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(tf);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_time_from_msgpack_object(tm: ptr<mut, u8>,
+                                       obj: ptr<mut, u8>,
+                                       tf: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tm);
+    ensures normal resource_on_return(eq, 0, resource_written(tm));
+    ensures normal resource_borrowed(obj);
+    ensures normal resource_borrowed(tf);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_time_pop_from_mpack(time: ptr<mut, u8>,
+                                  reader: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(time);
+    ensures normal resource_on_return(eq, 0, resource_written(time));
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_return_none();
+};

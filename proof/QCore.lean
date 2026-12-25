@@ -84,6 +84,7 @@ import QCore.CallbackLiteralPremise
 import QCore.CallbackMemberAttribution
 import QCore.CallbackReleasedEffectOrder
 import QCore.CallbackRequirementFold
+import QCore.CallbackReturnOut
 import QCore.CallbackSource
 import QCore.CallbackSuppliedNull
 import QCore.CallbackTableMemberPathStates
@@ -144,6 +145,7 @@ import QCore.ConditionAcquisition
 import QCore.ConditionCallDesugar
 import QCore.ConditionLeafReads
 import QCore.ConditionalGroupDepth
+import QCore.ConditionalRelease
 import QCore.CondvarJoin
 import QCore.Connectives
 import QCore.ConstScalarCursor
@@ -796,8 +798,10 @@ import QCore.Vectors.BuiltinExpectRootClosureVectors
 import QCore.Vectors.CNumericRangeTransferVectors
 import QCore.Vectors.CachedMemoryInvalidationVectors
 import QCore.Vectors.CallbackBodyValidationVectors
+import QCore.Vectors.CallbackReturnOutVectors
 import QCore.Vectors.CellProtocolCloseActualVectors
 import QCore.Vectors.CompatibleFunctionCastVectors
+import QCore.Vectors.ConditionalReleaseVectors
 import QCore.Vectors.CondvarJoinVectors
 import QCore.Vectors.ConstScalarCursorVectors
 import QCore.Vectors.CustodyFreeCopyVectors

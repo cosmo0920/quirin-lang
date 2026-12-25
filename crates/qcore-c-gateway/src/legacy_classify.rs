@@ -2039,6 +2039,20 @@ impl Parser<'_> {
                         arguments[arena_param] = Some(format!("&{base}.{field}"));
                     }
                 }
+                // Card U12 (§C04.14.3 / §C04.28): preserve null pointer
+                // constants at `resource_consumed_on_nonnull_result` positions
+                // so transfer can distinguish `ParamState::NullPtr` (`NoOp`
+                // under `nullable`, `UnsafePrecondition` under `nonnull`) from
+                // `ParamState::Unknown`.
+                for effect in &contract.ptr_nullness_handoffs {
+                    if let Some(raw_arg) = raw_arguments
+                        .as_ref()
+                        .and_then(|args| args.get(effect.param_index))
+                        && return_call::is_null_pointer_constant(raw_arg)
+                    {
+                        arguments[effect.param_index] = Some("0".to_owned());
+                    }
+                }
                 // Card W43-LIBC-RESULT-ALIAS: a derived result names its base,
                 // and the base must be something this projection can look up.
                 // `derived_base` reads a place, a place plus or minus one

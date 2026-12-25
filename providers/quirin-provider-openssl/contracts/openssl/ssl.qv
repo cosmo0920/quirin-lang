@@ -435,3 +435,89 @@ contract {
     requires resource_library_version(openssl, since "1.1.0");
     ensures normal resource_return_none();
 };
+
+// Card T6-OpenSSL-Batch. TLS_method:
+// https://docs.openssl.org/3.5/man3/SSL_CTX_new/ (in `doc-snapshots.json`).
+// HISTORY (3.5): "TLS_method(), TLS_server_method() and TLS_client_method()
+// functions were added in OpenSSL 1.1.0." Twin of TLS_server_method and
+// TLS_client_method: returns a pointer to the static built-in general-purpose
+// TLS `const SSL_METHOD` table; allocates nothing and returns no custody.
+// Pinned prototype: `const SSL_METHOD *TLS_method(void)` (openssl/ssl.h).
+extern fn TLS_method() -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_return_none();
+};
+
+// Card T6-OpenSSL-Batch. SSL_set_options:
+// https://docs.openssl.org/3.5/man3/SSL_CTX_set_options/ (in
+// `doc-snapshots.json`). HISTORY (3.5): parameter and return types changed to
+// `uint64_t` in OpenSSL 3.0 (twin of SSL_CTX_set_options). DESCRIPTION (3.5):
+// adds the options set via bitmask in `op` to `s` and returns the new option
+// bitmask. Pure scalar bitmask setter; `s` and `op` are borrowed and no
+// custody is transferred or returned.
+// Pinned prototype: `uint64_t SSL_set_options(SSL *s, uint64_t op)`
+// (openssl/ssl.h).
+extern fn SSL_set_options(s: ptr<mut, u8>, op: u64) -> u64
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "3.0.0");
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(op);
+    ensures normal resource_return_none();
+};
+
+// Card T6-OpenSSL-Batch. SSL_clear_options:
+// https://docs.openssl.org/3.5/man3/SSL_CTX_set_options/ (in
+// `doc-snapshots.json`). HISTORY (3.5): parameter and return types changed to
+// `uint64_t` in OpenSSL 3.0 (twin of SSL_CTX_clear_options). DESCRIPTION
+// (3.5): clears the options set via bitmask in `op` on `s` and returns the new
+// option bitmask. Pure scalar bitmask mutator; `s` and `op` are borrowed and
+// no custody is transferred or returned.
+// Pinned prototype: `uint64_t SSL_clear_options(SSL *s, uint64_t op)`
+// (openssl/ssl.h).
+extern fn SSL_clear_options(s: ptr<mut, u8>, op: u64) -> u64
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "3.0.0");
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(op);
+    ensures normal resource_return_none();
+};
+
+// Card T6-OpenSSL-Batch. SSL_get_options:
+// https://docs.openssl.org/3.5/man3/SSL_CTX_set_options/ (in
+// `doc-snapshots.json`). HISTORY (3.5): return type changed to `uint64_t` in
+// OpenSSL 3.0 (twin of SSL_CTX_get_options). DESCRIPTION (3.5): returns the
+// option bitmask set on `s`. Pure scalar getter; `s` is borrowed and no
+// custody is transferred or returned.
+// Pinned prototype: `uint64_t SSL_get_options(const SSL *s)` (openssl/ssl.h).
+extern fn SSL_get_options(s: ptr<const, u8>) -> u64
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "3.0.0");
+    ensures normal resource_borrowed(s);
+    ensures normal resource_return_none();
+};
+
+// Card T6-OpenSSL-Batch. SSL_get_security_level:
+// https://docs.openssl.org/3.5/man3/SSL_CTX_set_security_level/ (in
+// `doc-snapshots.json`). HISTORY (3.5): "These functions were added in
+// OpenSSL 1.1.0." DESCRIPTION (3.5): returns the security level associated
+// with `s`. Pure scalar getter; listed as a non-writer on `ssl_ctx_st.sec_cb`;
+// borrows `s` and returns no custody.
+// Pinned prototype: `int SSL_get_security_level(const SSL *s)`
+// (openssl/ssl.h).
+extern fn SSL_get_security_level(s: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_borrowed(s);
+    ensures normal resource_return_none();
+};

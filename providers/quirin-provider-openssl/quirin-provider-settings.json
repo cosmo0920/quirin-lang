@@ -135,6 +135,20 @@
     },
     {
       "functions": [
+        "BN_clear"
+      ],
+      "module": "openssl/bn.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "BN_new"
+      ],
+      "module": "openssl/bn.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
         "ENGINE_set_init_function"
       ],
       "module": "openssl/client_cert_engine.qv",
@@ -338,6 +352,13 @@
     },
     {
       "functions": [
+        "EVP_sha224"
+      ],
+      "module": "openssl/evp_digest.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
         "EVP_default_properties_is_fips_enabled"
       ],
       "module": "openssl/init.qv",
@@ -451,6 +472,41 @@
     {
       "functions": [
         "TLS_client_method"
+      ],
+      "module": "openssl/ssl.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_clear_options"
+      ],
+      "module": "openssl/ssl.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_get_options"
+      ],
+      "module": "openssl/ssl.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_get_security_level"
+      ],
+      "module": "openssl/ssl.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_set_options"
+      ],
+      "module": "openssl/ssl.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "TLS_method"
       ],
       "module": "openssl/ssl.qv",
       "package": "checkers/openssl-check"
@@ -612,6 +668,20 @@
     {
       "functions": [
         "SSL_CTX_get_options"
+      ],
+      "module": "openssl/ssl_ctx.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_CTX_get_security_level"
+      ],
+      "module": "openssl/ssl_ctx.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_CTX_set_security_level"
       ],
       "module": "openssl/ssl_ctx.qv",
       "package": "checkers/openssl-check"
@@ -1689,12 +1759,30 @@
     },
     {
       "arity": 1,
+      "function": "BN_clear",
+      "module": "openssl/bn.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
       "function": "BN_free",
       "module": "openssl/bn.qv",
       "parameters": [
         "ptr<mut, u8>"
       ],
       "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 0,
+      "function": "BN_new",
+      "module": "openssl/bn.qv",
+      "parameters": [],
+      "result": "ptr<mut, u8>",
       "variadic": false
     },
     {
@@ -2106,6 +2194,14 @@
     },
     {
       "arity": 0,
+      "function": "EVP_sha224",
+      "module": "openssl/evp_digest.qv",
+      "parameters": [],
+      "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 0,
       "function": "EVP_sha256",
       "module": "openssl/evp_digest.qv",
       "parameters": [],
@@ -2334,6 +2430,16 @@
         "ptr<const, u8>"
       ],
       "result": "u64",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "SSL_CTX_get_security_level",
+      "module": "openssl/ssl_ctx.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "i32",
       "variadic": false
     },
     {
@@ -2720,6 +2826,17 @@
       "variadic": false
     },
     {
+      "arity": 2,
+      "function": "SSL_CTX_set_security_level",
+      "module": "openssl/ssl_ctx.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
       "arity": 4,
       "function": "SSL_CTX_set_session_ticket_cb",
       "module": "openssl/ssl_handshake_setters.qv",
@@ -2856,6 +2973,17 @@
       "variadic": false
     },
     {
+      "arity": 2,
+      "function": "SSL_clear_options",
+      "module": "openssl/ssl.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u64"
+      ],
+      "result": "u64",
+      "variadic": false
+    },
+    {
       "arity": 1,
       "function": "SSL_connect",
       "module": "openssl/ssl_io.qv",
@@ -2932,6 +3060,26 @@
       "parameters": [
         "ptr<const, u8>",
         "i32"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "SSL_get_options",
+      "module": "openssl/ssl.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "u64",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "SSL_get_security_level",
+      "module": "openssl/ssl.qv",
+      "parameters": [
+        "ptr<const, u8>"
       ],
       "result": "i32",
       "variadic": false
@@ -3083,6 +3231,17 @@
     },
     {
       "arity": 2,
+      "function": "SSL_set_options",
+      "module": "openssl/ssl.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u64"
+      ],
+      "result": "u64",
+      "variadic": false
+    },
+    {
+      "arity": 2,
       "function": "SSL_set_psk_client_callback",
       "module": "openssl/ssl_handshake.qv",
       "parameters": [
@@ -3217,6 +3376,14 @@
     {
       "arity": 0,
       "function": "TLS_client_method",
+      "module": "openssl/ssl.qv",
+      "parameters": [],
+      "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 0,
+      "function": "TLS_method",
       "module": "openssl/ssl.qv",
       "parameters": [],
       "result": "ptr<const, u8>",

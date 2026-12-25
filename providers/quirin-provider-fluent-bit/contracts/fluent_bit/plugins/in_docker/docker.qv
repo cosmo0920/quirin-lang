@@ -1,0 +1,28 @@
+// Contracts for plugins/in_docker/docker.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `docker_extract_name` (`plugins/in_docker/docker.c:36-81`): borrows `line`
+//   and `start`, parses the quoted container name, allocates a fresh
+//   NUL-terminated string via `flb_malloc`, and returns the owned string or
+//   `NULL`.
+// - `in_docker_init_docker_info` (`plugins/in_docker/docker.c:86-108`): borrows
+//   `id`, allocates a fresh `docker_info` and copies `id` into `docker->id`,
+//   frees `docker` on failure, and returns the owned `docker_info *` or `NULL`.
+
+extern fn docker_extract_name(line: ptr<const, u8>,
+                              start: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(line);
+    ensures normal resource_borrowed(start);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn in_docker_init_docker_info(id: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(id);
+    ensures normal resource_return_owned(nullable);
+};

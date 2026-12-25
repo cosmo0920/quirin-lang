@@ -172,6 +172,11 @@ pub fn declared_contract(
             "`{name}`: `resource_member_out` (§C04.26) has no extern-call model"
         ));
     }
+    if !contract.ptr_nullness_handoffs.is_empty() {
+        return Err(format!(
+            "`{name}`: `resource_consumed_on_nonnull_result` (§C04.14.3 / §C04.28) has no extern-call model"
+        ));
+    }
     // Card S3 (§C04.27): `resource_field_unchanged` is a pure non-mutation
     // frame guarantee on a `Borrowed` pointer parameter and carries no custody
     // effect, so it is compatible with the checked extern-call model.

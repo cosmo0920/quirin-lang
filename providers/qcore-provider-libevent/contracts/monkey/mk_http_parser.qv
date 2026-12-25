@@ -1,0 +1,26 @@
+// Contracts for lib/monkey/mk_server/mk_http_parser.c.
+
+module contract;
+
+// Card T5-ChunkIO-CFL-Libevent, audited against Fluent Bit
+// da48bebbd878116853252914d9766491449e770f
+// (`lib/monkey/mk_server/mk_http_parser.c:483-505`, prototypes in
+// `lib/monkey/include/monkey/mk_http_parser.h`):
+// - `mk_http_parser_is_content_chunked` (`mk_http_parser.c:483-486`): returns
+//   `p->header_transfer_encoding & MK_HTTP_PARSER_TRANSFER_ENCODING_CHUNKED`.
+//   Borrows `p`.
+// - `mk_http_parser_content_length` (`mk_http_parser.c:488-505`): returns
+//   `p->header_content_length` or `p->chunk_total_size_received`. Borrows `p`.
+extern fn mk_http_parser_is_content_chunked(p: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(p);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_http_parser_content_length(p: ptr<mut, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(p);
+    ensures normal resource_return_none();
+};

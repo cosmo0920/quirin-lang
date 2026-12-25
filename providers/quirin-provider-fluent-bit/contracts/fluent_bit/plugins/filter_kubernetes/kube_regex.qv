@@ -1,0 +1,17 @@
+// Contracts for plugins/filter_kubernetes/kube_regex.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `flb_kube_regex_init` (`plugins/filter_kubernetes/kube_regex.c:26-47`):
+//   creates default `ctx->regex` (when `!ctx->parser`) and
+//   `ctx->deploymentRegex` via `flb_regex_create`, storing them on `ctx` and
+//   returning `0` on success or `-1` on allocation failure without freeing
+//   `ctx`. Borrows `ctx`.
+
+extern fn flb_kube_regex_init(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};

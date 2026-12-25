@@ -1,0 +1,80 @@
+// Contracts for lib/cfl/src/cfl_kv.c.
+
+module contract;
+
+// Card T5-ChunkIO-CFL-Libevent, audited against Fluent Bit
+// da48bebbd878116853252914d9766491449e770f (`lib/cfl/src/cfl_kv.c`,
+// prototypes in `lib/cfl/include/cfl/cfl_kv.h`):
+// - `cfl_kv_init` (`cfl_kv.c:26-33`): returns if `list == NULL`, else
+//   initializes `list` via `cfl_list_init(list)`. Borrows `list`.
+// - `cfl_kv_item_create_len` (`cfl_kv.c:35-79`): validates args, `calloc`s a
+//   `struct cfl_kv`, duplicates `k_buf` (and `v_buf` if `v_len > 0`) via
+//   `cfl_sds_create_len`, links `&kv->_head` onto `list` via `cfl_list_add`,
+//   and returns `kv` (or `NULL` on error after freeing partial allocations).
+//   Borrows all arguments; returned pointer is owned by `list` and released by
+//   `cfl_kv_release(list)`.
+// - `cfl_kv_item_create` (`cfl_kv.c:81-105`): measures `k_buf`/`v_buf` with
+//   `strlen` and delegates to `cfl_kv_item_create_len`. Borrows all arguments;
+//   returned pointer is borrowed from `list`.
+// - `cfl_kv_item_destroy` (`cfl_kv.c:107-124`): leading NULL guard
+//   (`if (kv == NULL) return;`), destroys `kv->key` and `kv->val`, unlinks
+//   `&kv->_head`, and `free(kv)`. Releases `kv` (`nullable`).
+// - `cfl_kv_release` (`cfl_kv.c:126-141`): leading NULL guard, iterates `list`
+//   and destroys every `struct cfl_kv` entry without freeing `list` itself.
+//   Borrows `list`.
+// - `cfl_kv_get_key_value` (`cfl_kv.c:143-172`): searches `list` case-
+//   insensitively for `key` and returns `kv->val` or `NULL`. Borrows `key` and
+//   `list`; returned pointer is borrowed from `list`.
+
+extern fn cfl_kv_init(list: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(list);
+    ensures normal resource_return_none();
+};
+
+extern fn cfl_kv_item_create_len(list: ptr<mut, u8>,
+                                 k_buf: ptr<mut, u8>, k_len: usize,
+                                 v_buf: ptr<mut, u8>, v_len: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(list);
+    ensures normal resource_borrowed(k_buf);
+    ensures normal resource_borrowed(k_len);
+    ensures normal resource_borrowed(v_buf);
+    ensures normal resource_borrowed(v_len);
+    ensures normal resource_return_borrowed_from(list, nullable);
+};
+
+extern fn cfl_kv_item_create(list: ptr<mut, u8>,
+                             k_buf: ptr<mut, u8>,
+                             v_buf: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(list);
+    ensures normal resource_borrowed(k_buf);
+    ensures normal resource_borrowed(v_buf);
+    ensures normal resource_return_borrowed_from(list, nullable);
+};
+
+extern fn cfl_kv_item_destroy(kv: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(kv, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn cfl_kv_release(list: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(list);
+    ensures normal resource_return_none();
+};
+
+extern fn cfl_kv_get_key_value(key: ptr<const, u8>, list: ptr<mut, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(list);
+    ensures normal resource_return_borrowed_from(list, nullable);
+};

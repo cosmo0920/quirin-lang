@@ -1,0 +1,14 @@
+// Contracts for plugins/out_syslog/syslog_conf.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `flb_syslog_config_destroy` (`plugins/out_syslog/syslog_conf.c:315-318`):
+//   calls `flb_free(ctx)` directly. Releases nullable `ctx`.
+
+extern fn flb_syslog_config_destroy(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ctx, nullable);
+    ensures normal resource_return_none();
+};

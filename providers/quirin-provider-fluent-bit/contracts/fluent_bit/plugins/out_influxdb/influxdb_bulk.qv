@@ -1,0 +1,24 @@
+// Contracts for plugins/out_influxdb/influxdb_bulk.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `influxdb_bulk_create` (`plugins/out_influxdb/influxdb_bulk.c:67-88`):
+//   allocates `struct influxdb_bulk` and its backing buffer via `flb_malloc`,
+//   freeing `b` if buffer allocation fails and returning owned `b` or `NULL`.
+// - `influxdb_bulk_destroy` (`plugins/out_influxdb/influxdb_bulk.c:90-96`):
+//   dereferences `bulk->size` unconditionally, frees `bulk->ptr` if non-empty,
+//   and calls `flb_free(bulk)`. Releases nonnull `bulk`.
+
+extern fn influxdb_bulk_create() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn influxdb_bulk_destroy(bulk: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(bulk, nonnull);
+    ensures normal resource_return_none();
+};
