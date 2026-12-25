@@ -63,3 +63,67 @@ contract {
     ensures normal resource_borrowed(comment);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `cprof_attribute_unit_create` (`lib/cprofiles/src/cprof_attribute_unit.c:23-36`):
+//   allocates `struct cprof_attribute_unit` via `calloc`, links `&instance->_head`
+//   into `&profile->attribute_units` (released by `cprof_profile_destroy` at
+//   `cprof_profile.c:197-207`), and returns the child pointer or `NULL`.
+// - `cprof_attribute_unit_destroy` (`lib/cprofiles/src/cprof_attribute_unit.c:38-47`):
+//   leading `if (instance != NULL)`, unlinks `_head` if not orphan, and frees
+//   `instance`; releases `instance` (`nullable`).
+// - `cprof_function_create` (`lib/cprofiles/src/cprof_function.c:23-36`):
+//   allocates `struct cprof_function` via `calloc`, links `&instance->_head`
+//   into `&profile->functions` (released by `cprof_profile_destroy` at
+//   `cprof_profile.c:181-191`), and returns the child pointer or `NULL`.
+// - `cprof_function_destroy` (`lib/cprofiles/src/cprof_function.c:38-47`):
+//   leading `if (instance != NULL)`, unlinks `_head` if not orphan, and frees
+//   `instance`; releases `instance` (`nullable`).
+// - `cprof_link_create` (`lib/cprofiles/src/cprof_link.c:23-36`):
+//   allocates `struct cprof_link` via `calloc`, links `&instance->_head`
+//   into `&profile->link_table` (released by `cprof_profile_destroy` at
+//   `cprof_profile.c:209-219`), and returns the child pointer or `NULL`.
+// - `cprof_link_destroy` (`lib/cprofiles/src/cprof_link.c:38-47`):
+//   leading `if (instance != NULL)`, unlinks `_head` if not orphan, and frees
+//   `instance`; releases `instance` (`nullable`).
+extern fn cprof_attribute_unit_create(profile: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(profile);
+    ensures normal resource_return_borrowed_from(profile, nullable);
+};
+
+extern fn cprof_attribute_unit_destroy(instance: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(instance, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn cprof_function_create(profile: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(profile);
+    ensures normal resource_return_borrowed_from(profile, nullable);
+};
+
+extern fn cprof_function_destroy(instance: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(instance, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn cprof_link_create(profile: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(profile);
+    ensures normal resource_return_borrowed_from(profile, nullable);
+};
+
+extern fn cprof_link_destroy(instance: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(instance, nullable);
+    ensures normal resource_return_none();
+};

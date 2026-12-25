@@ -196,3 +196,64 @@ contract {
     ensures normal resource_borrowed(source_len);
     ensures normal resource_return_none();
 };
+
+// `miniz.c:161-164`: releases heap block `p` via `MZ_FREE(p)` (`free(p)`); NULL is a no-op.
+extern fn mz_free(p: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(p, nullable);
+    ensures normal resource_return_none();
+};
+
+// `miniz.c:318-346`: compresses `pSource` into caller-owned `pDest` at compression `level`
+// using a stack-local `mz_stream`, updating `*pDest_len` on success.
+[[quant #platform LP64]]
+extern fn mz_compress2(
+    pDest: ptr<mut, u8>,
+    pDest_len: ptr<mut, u8>,
+    pSource: ptr<const, u8>,
+    source_len: u64,
+    level: i32
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pDest);
+    ensures normal resource_borrowed(pDest_len);
+    ensures normal resource_borrowed(pSource);
+    ensures normal resource_borrowed(source_len);
+    ensures normal resource_borrowed(level);
+    ensures normal resource_return_none();
+};
+
+// `miniz.c:561-590`: decompresses `pSource` into caller-owned `pDest` using a stack-local
+// `mz_stream`, updating `*pSource_len` and `*pDest_len`.
+[[quant #platform LP64]]
+extern fn mz_uncompress2(
+    pDest: ptr<mut, u8>,
+    pDest_len: ptr<mut, u8>,
+    pSource: ptr<const, u8>,
+    pSource_len: ptr<mut, u8>
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pDest);
+    ensures normal resource_borrowed(pDest_len);
+    ensures normal resource_borrowed(pSource);
+    ensures normal resource_borrowed(pSource_len);
+    ensures normal resource_return_none();
+};
+
+// `miniz_tdef.c:1468-1486`: pure scalar helper mapping zlib `(level, window_bits, strategy)`
+// to `tdefl` compression flags (`mz_uint` = `unsigned int`).
+extern fn tdefl_create_comp_flags_from_zip_params(
+    level: i32,
+    window_bits: i32,
+    strategy: i32
+) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(level);
+    ensures normal resource_borrowed(window_bits);
+    ensures normal resource_borrowed(strategy);
+    ensures normal resource_return_none();
+};

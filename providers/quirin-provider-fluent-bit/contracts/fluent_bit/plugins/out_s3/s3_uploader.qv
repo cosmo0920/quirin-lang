@@ -111,3 +111,32 @@ contract {
     ensures normal resource_borrowed(ctx);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `s3_uploader_state_read` (`plugins/out_s3/s3_uploader.c:97-146`): reads a
+//   retry row from `ctx->uploader_db` into caller-owned `state` (finalizing the
+//   prepared SQLite statement on all paths and destroying `state->uri` on write
+//   failure); borrows all arguments.
+// - `s3_uploader_storage_recover` (`plugins/out_s3/s3_uploader.c:175-204`):
+//   replays pending SQLite checkpoints and deferred multipart upload
+//   checkpoints inside `ctx`; borrows `ctx`.
+
+extern fn s3_uploader_state_read(ctx: ptr<mut, u8>,
+                                 kind: ptr<const, u8>,
+                                 key: ptr<const, u8>,
+                                 state: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(kind);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(state);
+    ensures normal resource_return_none();
+};
+
+extern fn s3_uploader_storage_recover(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};

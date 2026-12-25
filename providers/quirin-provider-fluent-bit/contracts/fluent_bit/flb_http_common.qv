@@ -494,3 +494,29 @@ contract {
     ensures normal resource_borrowed(body_length);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AD1):
+// - `flb_http_request_commit` (`src/flb_http_common.c:191-211`): rejects
+//   requests with `invalid_header`, otherwise dispatches to
+//   `flb_http2_request_commit(request)` or `flb_http1_request_commit(request)`.
+//   Borrows `request`.
+// - `flb_http_request_get_remote_address` (`src/flb_http_common.c:242-266`):
+//   returns `NULL` if `request`, `request->stream`, `request->stream->parent`,
+//   or `server_session->connection` is NULL or the role is not server; otherwise
+//   returns the borrowed remote address string from `server_session->connection`
+//   via `flb_connection_get_remote_address`. Borrows `request` and returns a
+//   nullable borrowed pointer from `request`.
+
+extern fn flb_http_request_commit(request: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(request);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_request_get_remote_address(request: ptr<mut, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(request);
+    ensures normal resource_return_borrowed_from(request, nullable);
+};

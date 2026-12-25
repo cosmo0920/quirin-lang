@@ -46,3 +46,25 @@ contract {
     ensures normal resource_borrowed(ins);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AD2):
+// - `flb_input_thread_wait_until_is_ready` (`src/flb_input_thread.c:755-774`):
+//   reads an 8-byte readiness status from `ins->thi->ch_parent_events[0]` and
+//   returns `FLB_TRUE` or `-1`; borrows `ins`, no custody transfer.
+// - `flb_input_thread_collectors_signal_wait` (`src/flb_input_thread.c:802-827`):
+//   reads an 8-byte signal from `ins->thi->ch_parent_events[0]` via `flb_pipe_r`,
+//   validates the message type/op, and returns `0` or `-1`; borrows `ins`, no
+//   custody transfer.
+extern fn flb_input_thread_wait_until_is_ready(ins: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_thread_collectors_signal_wait(ins: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_none();
+};

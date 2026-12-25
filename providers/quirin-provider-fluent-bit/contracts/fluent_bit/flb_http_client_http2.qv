@@ -59,3 +59,18 @@ contract {
     ensures normal resource_borrowed(request);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AD1):
+// - `flb_http2_client_session_init` (`src/flb_http_client_http2.c:500-563`):
+//   allocates temporary `nghttp2_session_callbacks` (freed via
+//   `nghttp2_session_callbacks_del` at `:526`), registers TU-static callbacks,
+//   initializes `session->inner_session` via `nghttp2_session_client_new`, sets
+//   `session->initialized = FLB_TRUE`, submits client settings, flushes via
+//   `nghttp2_session_send`, and returns `0` or a negative error code. Borrows
+//   `session`.
+extern fn flb_http2_client_session_init(session: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(session);
+    ensures normal resource_return_none();
+};

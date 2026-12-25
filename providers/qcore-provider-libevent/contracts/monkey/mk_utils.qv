@@ -87,3 +87,16 @@ contract {
     ensures normal resource_borrowed(len);
     ensures normal resource_return_none();
 };
+
+// Card AD7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/monkey/mk_core/mk_utils.c:167-195`, prototype in
+// `lib/monkey/include/monkey/mk_core/mk_utils.h`):
+// - `mk_utils_print_errno`: switches on `n`, logs a diagnostic via `MK_TRACE`,
+//   and returns `-1` for known errno values or `0` otherwise. Allocates, frees,
+//   and retains nothing; borrows `n`.
+extern fn mk_utils_print_errno(n: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(n);
+    ensures normal resource_return_none();
+};

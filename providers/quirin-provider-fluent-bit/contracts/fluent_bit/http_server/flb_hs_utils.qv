@@ -43,3 +43,17 @@ contract {
     ensures normal resource_borrowed(type);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AD1):
+// - `flb_hs_add_content_type_to_req` (`src/http_server/flb_hs_utils.c:24-49`):
+//   returns `-1` if `request == NULL` or `type` is unknown; otherwise adds a
+//   static literal `Content-Type` header via `mk_http_header` and returns `0`.
+//   Borrows `request` and `type`.
+extern fn flb_hs_add_content_type_to_req(request: ptr<mut, u8>,
+                                         type: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(request);
+    ensures normal resource_borrowed(type);
+    ensures normal resource_return_none();
+};

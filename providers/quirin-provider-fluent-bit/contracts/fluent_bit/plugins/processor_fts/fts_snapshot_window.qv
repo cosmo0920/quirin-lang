@@ -40,3 +40,46 @@ contract {
     ensures normal resource_borrowed(window);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `fts_snapshot_window_create` (`plugins/processor_fts/fts_snapshot_window.c:181-225`):
+//   validates limits, allocates a fresh `struct fts_snapshot_window` with
+//   inline hash buckets via `flb_calloc`, frees it on random-seed failure, and
+//   returns it or `NULL`; borrows all scalar arguments and returns a nullable
+//   owned handle.
+// - `fts_snapshot_window_begin` (`plugins/processor_fts/fts_snapshot_window.c:236-244`):
+//   samples time, closes due entries, and marks `window->active = 1` when
+//   non-null and inactive; borrows `window`.
+// - `fts_snapshot_window_held` (`plugins/processor_fts/fts_snapshot_window.c:497-500`):
+//   read-only accessor returning `window ? window->held : 0`; borrows `window`.
+
+extern fn fts_snapshot_window_create(max_keys: usize,
+                                     max_key_bytes: usize,
+                                     max_samples: usize,
+                                     limit: usize,
+                                     interval_ms: u64,
+                                     timeout_ms: u64) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(max_keys);
+    ensures normal resource_borrowed(max_key_bytes);
+    ensures normal resource_borrowed(max_samples);
+    ensures normal resource_borrowed(limit);
+    ensures normal resource_borrowed(interval_ms);
+    ensures normal resource_borrowed(timeout_ms);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn fts_snapshot_window_begin(window: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(window);
+    ensures normal resource_return_none();
+};
+
+extern fn fts_snapshot_window_held(window: ptr<mut, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(window);
+    ensures normal resource_return_none();
+};

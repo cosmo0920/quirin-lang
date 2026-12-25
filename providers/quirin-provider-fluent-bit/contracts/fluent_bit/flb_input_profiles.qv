@@ -38,3 +38,38 @@ contract {
     ensures normal resource_borrowed(profile_context);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AD2):
+// - `flb_input_profiles_append` (`src/flb_input_profiles.c:80-88`): direct
+//   wrapper forwarding to `input_profiles_append` with `processor_starting_stage = 0`;
+//   borrows all arguments, returns status `i32`.
+// - `flb_input_profiles_append_skip_processor_stages`
+//   (`src/flb_input_profiles.c:91-101`): direct wrapper forwarding to
+//   `input_profiles_append`; borrows all arguments, returns status `i32`.
+extern fn flb_input_profiles_append(ins: ptr<mut, u8>,
+                                    tag: ptr<const, u8>,
+                                    tag_len: usize,
+                                    profiles_context: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_borrowed(profiles_context);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_profiles_append_skip_processor_stages(ins: ptr<mut, u8>,
+                                                          processor_starting_stage: usize,
+                                                          tag: ptr<const, u8>,
+                                                          tag_len: usize,
+                                                          profiles_context: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(processor_starting_stage);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_borrowed(profiles_context);
+    ensures normal resource_return_none();
+};

@@ -99,3 +99,81 @@ contract {
     ensures normal resource_borrowed(event);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `cloudwatch_mock_call_count_reset`
+//   (`plugins/out_cloudwatch_logs/cloudwatch_api.c:107-112`),
+//   `cloudwatch_mock_call_count_get` (`:114-124`),
+//   `cloudwatch_mock_create_after_put_count_get` (`:126-129`): read/reset
+//   module-static mock call counters; borrow all arguments.
+// - `compare_events` (`plugins/out_cloudwatch_logs/cloudwatch_api.c:213-227`):
+//   `qsort` comparator comparing two `struct cw_event` timestamps; borrows
+//   `a_arg` and `b_arg`.
+// - `remove_key_from_nested_map`
+//   (`plugins/out_cloudwatch_logs/cloudwatch_api.c:658-683`) and
+//   `remove_unneeded_field` (`:689-726`): pack filtered msgpack maps into
+//   caller-supplied `pk`; borrow all arguments.
+// - `should_add_to_emf`
+//   (`plugins/out_cloudwatch_logs/cloudwatch_api.c:1016-1036`): checks metric
+//   key prefixes on `an_item`; borrows `an_item`.
+
+extern fn cloudwatch_mock_call_count_reset() -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+extern fn cloudwatch_mock_call_count_get(api: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(api);
+    ensures normal resource_return_none();
+};
+
+extern fn cloudwatch_mock_create_after_put_count_get() -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+extern fn compare_events(a_arg: ptr<const, u8>,
+                         b_arg: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(a_arg);
+    ensures normal resource_borrowed(b_arg);
+    ensures normal resource_return_none();
+};
+
+extern fn remove_key_from_nested_map(nested_map: ptr<mut, u8>,
+                                     pk: ptr<mut, u8>,
+                                     filtered_fields: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(nested_map);
+    ensures normal resource_borrowed(pk);
+    ensures normal resource_borrowed(filtered_fields);
+    ensures normal resource_return_none();
+};
+
+extern fn remove_unneeded_field(root_map: ptr<mut, u8>,
+                                nested_map_key: ptr<const, u8>,
+                                pk: ptr<mut, u8>,
+                                root_filtered_fields: i32,
+                                filtered_fields: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(root_map);
+    ensures normal resource_borrowed(nested_map_key);
+    ensures normal resource_borrowed(pk);
+    ensures normal resource_borrowed(root_filtered_fields);
+    ensures normal resource_borrowed(filtered_fields);
+    ensures normal resource_return_none();
+};
+
+extern fn should_add_to_emf(an_item: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(an_item);
+    ensures normal resource_return_none();
+};

@@ -13,6 +13,6 @@
     "contracts/ctraces/ctr_resource.qv": "9e3ac4405ad71343662405de9db78e1ca72604b053751183e322fcdea78f581e",
     "contracts/ctraces/ctr_span.qv": "e93b9903803124c95819fcec23886c0118042b7ef74ce7dec0b5c89885499d69",
     "contracts/ctraces/mpack_string_out.qv": "cc83ed7eb0911364a697edf9f79e585ad6db8e423fc245adfe57c84984b38140",
-    "contracts/ctraces/resource_mpack_core.qv": "4073e4057786feef09247fe2eaac4f97f9fd3bc7097e0d3afb4a9faff2e53a03"
+    "contracts/ctraces/resource_mpack_core.qv": "9cbf2f4b5f6400cef5a152834d4dc478329fd6eb68671cc1e0826fbf8aae3949"
   }
 }

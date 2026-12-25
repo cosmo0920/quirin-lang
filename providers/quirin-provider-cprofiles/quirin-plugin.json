@@ -589,6 +589,12 @@
     },
     {
       "functions": [
+        "cprof_attribute_unit_create",
+        "cprof_attribute_unit_destroy",
+        "cprof_function_create",
+        "cprof_function_destroy",
+        "cprof_link_create",
+        "cprof_link_destroy",
         "cprof_profile_add_comment",
         "cprof_profile_add_location_index",
         "cprof_profile_create",
@@ -600,6 +606,12 @@
     },
     {
       "functions": [
+        "cprof_attribute_unit_create",
+        "cprof_attribute_unit_destroy",
+        "cprof_function_create",
+        "cprof_function_destroy",
+        "cprof_link_create",
+        "cprof_link_destroy",
         "cprof_profile_add_comment",
         "cprof_profile_add_location_index",
         "cprof_profile_create",
@@ -611,6 +623,12 @@
     },
     {
       "functions": [
+        "cprof_attribute_unit_create",
+        "cprof_attribute_unit_destroy",
+        "cprof_function_create",
+        "cprof_function_destroy",
+        "cprof_link_create",
+        "cprof_link_destroy",
         "cprof_profile_add_comment",
         "cprof_profile_add_location_index",
         "cprof_profile_create",
@@ -622,6 +640,12 @@
     },
     {
       "functions": [
+        "cprof_attribute_unit_create",
+        "cprof_attribute_unit_destroy",
+        "cprof_function_create",
+        "cprof_function_destroy",
+        "cprof_link_create",
+        "cprof_link_destroy",
         "cprof_profile_add_comment",
         "cprof_profile_add_location_index",
         "cprof_profile_create",
@@ -633,6 +657,12 @@
     },
     {
       "functions": [
+        "cprof_attribute_unit_create",
+        "cprof_attribute_unit_destroy",
+        "cprof_function_create",
+        "cprof_function_destroy",
+        "cprof_link_create",
+        "cprof_link_destroy",
         "cprof_profile_add_comment",
         "cprof_profile_add_location_index",
         "cprof_profile_create",

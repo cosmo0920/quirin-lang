@@ -396,3 +396,70 @@ contract {
     ensures normal resource_borrowed(errstr_size);
     ensures normal resource_return_none();
 };
+
+// Card AD7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/librdkafka-2.15.0/src/rdkafka_admin.c`, `rdkafka_error.c`, prototypes
+// in `lib/librdkafka-2.15.0/src/rdkafka.h`):
+// - `rd_kafka_AdminOptions_set_request_timeout` (`rdkafka_admin.c:1536-1543`,
+//   `rdkafka.h:8306-8309`): delegates to `rd_kafka_confval_set_type` with
+//   `RD_KAFKA_CONFVAL_INT`, writing `options->request_timeout` or formatting
+//   an error into `errstr[0..errstr_size)`. Allocates, frees, and retains
+//   nothing; borrows all arguments.
+// - `rd_kafka_AdminOptions_set_operation_timeout` (`rdkafka_admin.c:1547-1554`,
+//   `rdkafka.h:8339-8342`): delegates to `rd_kafka_confval_set_type` with
+//   `RD_KAFKA_CONFVAL_INT`, writing `options->operation_timeout` or formatting
+//   an error into `errstr[0..errstr_size)`. Borrows all arguments.
+// - `rd_kafka_AdminOptions_set_require_stable_offsets`
+//   (`rdkafka_admin.c:1588-1596`, `rdkafka.h:8417-8419`): delegates to
+//   `rd_kafka_confval_set_type` with a stack `char errstr[512]`, returning
+//   `NULL` on success or a freshly heap-allocated `rd_kafka_error_t *` via
+//   `rd_kafka_error_new` (destroyed by `rd_kafka_error_destroy`). Borrows
+//   `options` and `true_or_false`.
+// - `rd_kafka_AdminOptions_set_include_authorized_operations`
+//   (`rdkafka_admin.c:1598-1606`, `rdkafka.h:8436-8438`): delegates to
+//   `rd_kafka_confval_set_type` with a stack `char errstr[512]`, returning
+//   `NULL` on success or an owned `rd_kafka_error_t *` via
+//   `rd_kafka_error_new`. Borrows `options` and `true_or_false`.
+extern fn rd_kafka_AdminOptions_set_request_timeout(options: ptr<mut, u8>,
+                                                    timeout_ms: i32,
+                                                    errstr: ptr<mut, u8>,
+                                                    errstr_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(options);
+    ensures normal resource_borrowed(timeout_ms);
+    ensures normal resource_borrowed(errstr);
+    ensures normal resource_borrowed(errstr_size);
+    ensures normal resource_return_none();
+};
+
+extern fn rd_kafka_AdminOptions_set_operation_timeout(options: ptr<mut, u8>,
+                                                      timeout_ms: i32,
+                                                      errstr: ptr<mut, u8>,
+                                                      errstr_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(options);
+    ensures normal resource_borrowed(timeout_ms);
+    ensures normal resource_borrowed(errstr);
+    ensures normal resource_borrowed(errstr_size);
+    ensures normal resource_return_none();
+};
+
+extern fn rd_kafka_AdminOptions_set_require_stable_offsets(options: ptr<mut, u8>,
+                                                           true_or_false: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(options);
+    ensures normal resource_borrowed(true_or_false);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn rd_kafka_AdminOptions_set_include_authorized_operations(options: ptr<mut, u8>,
+                                                                  true_or_false: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(options);
+    ensures normal resource_borrowed(true_or_false);
+    ensures normal resource_return_owned(nullable);
+};

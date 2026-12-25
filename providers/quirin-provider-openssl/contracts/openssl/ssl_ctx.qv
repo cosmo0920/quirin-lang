@@ -883,3 +883,21 @@ contract {
     ensures normal resource_borrowed(ctx);
     ensures normal resource_return_borrowed_from(ctx, nullable);
 };
+
+// Card AD10-OpenSSL-Wave-11. SSL_CTX_get0_security_ex_data:
+// https://docs.openssl.org/3.5/man3/SSL_CTX_set_security_level/ (also 1.1.1;
+// in `doc-snapshots.json`). HISTORY (3.5, 1.1.1): "These functions were added
+// in OpenSSL 1.1.0." DESCRIPTION (3.5): returns the extra data pointer set on
+// `ctx` for the security callback, or NULL if none is set. Borrowed internal
+// pointer owned by `ctx`; caller owes nothing and must not free it. Invokes no
+// callbacks.
+// Pinned prototype: `void *SSL_CTX_get0_security_ex_data(const SSL_CTX *ctx)`
+// (openssl/ssl.h).
+extern fn SSL_CTX_get0_security_ex_data(ctx: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_borrowed_from(ctx, nullable);
+};

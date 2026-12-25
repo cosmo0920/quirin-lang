@@ -51,3 +51,16 @@ contract {
     ensures normal resource_released(buf, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `random_partition_key`
+//   (`plugins/out_kinesis_streams/kinesis_api.c:109-142`): borrows `tag`,
+//   allocates a fresh `flb_sds_t` partition key (destroying it on printf
+//   failure), and returns owned `hash_str` or `NULL`.
+
+extern fn random_partition_key(tag: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_return_owned(nullable);
+};

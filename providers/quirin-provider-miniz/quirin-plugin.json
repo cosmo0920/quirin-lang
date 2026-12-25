@@ -6,6 +6,7 @@
       "functions": [
         "mz_adler32",
         "mz_compress",
+        "mz_compress2",
         "mz_compressBound",
         "mz_crc32",
         "mz_deflate",
@@ -15,13 +16,16 @@
         "mz_deflateInit2",
         "mz_deflateReset",
         "mz_error",
+        "mz_free",
         "mz_inflate",
         "mz_inflateEnd",
         "mz_inflateInit",
         "mz_inflateInit2",
         "mz_inflateReset",
         "mz_uncompress",
-        "mz_version"
+        "mz_uncompress2",
+        "mz_version",
+        "tdefl_create_comp_flags_from_zip_params"
       ],
       "package": "checkers/miniz-check"
     }

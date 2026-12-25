@@ -78,3 +78,80 @@ contract {
     ensures normal resource_borrowed(field);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AD3):
+// - `flb_log_event_encoder_dynamic_field_begin_map`
+//   (`src/flb_log_event_encoder_dynamic_field.c:114-119`,
+//   `include/fluent-bit/flb_log_event_encoder_dynamic_field.h:64-65`): forwards
+//   to `flb_log_event_encoder_dynamic_field_scope_enter(field, MSGPACK_OBJECT_MAP)`,
+//   allocating a scope node owned by `field->scopes`; borrows `field`.
+// - `flb_log_event_encoder_dynamic_field_begin_array`
+//   (`src/flb_log_event_encoder_dynamic_field.c:121-126`,
+//   `include/fluent-bit/flb_log_event_encoder_dynamic_field.h:67-68`): forwards
+//   to `flb_log_event_encoder_dynamic_field_scope_enter(field, MSGPACK_OBJECT_ARRAY)`,
+//   allocating a scope node owned by `field->scopes`; borrows `field`.
+// - `flb_log_event_encoder_dynamic_field_commit_map`
+//   (`src/flb_log_event_encoder_dynamic_field.c:128-138`,
+//   `include/fluent-bit/flb_log_event_encoder_dynamic_field.h:70-71`),
+//   `flb_log_event_encoder_dynamic_field_commit_array` (`:140-150`, `:73-74`),
+//   `flb_log_event_encoder_dynamic_field_rollback_map` (`:152-162`, `:76-77`),
+//   `flb_log_event_encoder_dynamic_field_rollback_array` (`:164-174`, `:79-80`):
+//   pop and free the current internal scope node owned by `field->scopes` via
+//   `flb_log_event_encoder_dynamic_field_scope_leave` without freeing `field`;
+//   borrow `field` and return an `int` status.
+// - `flb_log_event_encoder_dynamic_field_init`
+//   (`src/flb_log_event_encoder_dynamic_field.c:248-264`,
+//   `include/fluent-bit/flb_log_event_encoder_dynamic_field.h:91-93`): initializes
+//   `field->buffer`, `field->packer`, `field->scopes`, and resets `field` in place;
+//   borrows `field` and `type`, returning `FLB_EVENT_ENCODER_SUCCESS`.
+
+extern fn flb_log_event_encoder_dynamic_field_begin_map(field: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(field);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_log_event_encoder_dynamic_field_begin_array(field: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(field);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_log_event_encoder_dynamic_field_commit_map(field: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(field);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_log_event_encoder_dynamic_field_commit_array(field: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(field);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_log_event_encoder_dynamic_field_rollback_map(field: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(field);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_log_event_encoder_dynamic_field_rollback_array(field: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(field);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_log_event_encoder_dynamic_field_init(field: ptr<mut, u8>,
+                                                   type: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(field);
+    ensures normal resource_borrowed(type);
+    ensures normal resource_return_none();
+};

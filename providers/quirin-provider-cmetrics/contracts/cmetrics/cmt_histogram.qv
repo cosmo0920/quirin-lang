@@ -44,3 +44,45 @@ contract {
     ensures normal resource_borrowed(label_vals);
     ensures normal resource_return_borrowed_from(histogram, nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_histogram.c`):
+// - `cmt_histogram_buckets_default_create` (`:89-95`): delegates to
+//   `cmt_histogram_buckets_create_size` with the 11 default Prometheus bounds
+//   and returns an owned nullable `struct cmt_histogram_buckets *`.
+// - `cmt_histogram_buckets_linear_create` (`:98-134`): returns `NULL` when
+//   `count <= 1` or on allocation failure (freeing `upper_bounds` if the
+//   buckets struct `calloc` fails); otherwise returns an owned nullable
+//   `struct cmt_histogram_buckets *`. Borrows `start`, `width`, and `count`.
+// - `cmt_histogram_buckets_exponential_create` (`:137-181`): returns `NULL`
+//   when `start <= 0`, `factor <= 1`, `count < 1`, or on allocation failure
+//   (freeing `upper_bounds` if the buckets struct `calloc` fails); otherwise
+//   returns an owned nullable `struct cmt_histogram_buckets *`. Borrows
+//   `start`, `factor`, and `count`.
+extern fn cmt_histogram_buckets_default_create() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn cmt_histogram_buckets_linear_create(start: f64,
+                                              width: f64,
+                                              count: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(start);
+    ensures normal resource_borrowed(width);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn cmt_histogram_buckets_exponential_create(start: f64,
+                                                   factor: f64,
+                                                   count: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(start);
+    ensures normal resource_borrowed(factor);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_return_owned(nullable);
+};

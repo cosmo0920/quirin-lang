@@ -84,3 +84,11 @@ contract {
     ensures normal resource_borrowed(L);
     ensures normal resource_return_none();
 };
+
+// `lj_api.c:1183-1186` (`[-0, +0, -]`): returns whether coroutine `L` can yield.
+extern fn lua_isyieldable(L: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_return_none();
+};

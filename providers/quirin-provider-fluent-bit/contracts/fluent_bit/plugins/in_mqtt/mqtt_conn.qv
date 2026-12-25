@@ -13,3 +13,15 @@ contract {
     ensures normal resource_borrowed(ctx);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `mqtt_conn_release` (`plugins/in_mqtt/mqtt_conn.c:143-156`): unlinks
+//   `conn->_head`, frees `conn->buf` and `conn->qos2_pending` if non-null, and
+//   calls `flb_free(conn)`. Releases non-null `conn`.
+
+extern fn mqtt_conn_release(conn: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(conn, nonnull);
+    ensures normal resource_return_none();
+};

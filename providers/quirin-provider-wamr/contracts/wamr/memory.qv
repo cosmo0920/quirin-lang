@@ -125,3 +125,21 @@ contract {
     ensures normal resource_borrowed(native_ptr);
     ensures normal resource_return_none();
 };
+
+// `wasm_memory.c:1269-1300`: checks whether `app_offset` lies in `module_inst`'s
+// default linear memory and writes `[0, memory_data_size)` to non-NULL out-params.
+extern fn wasm_runtime_get_app_addr_range(
+    module_inst: ptr<mut, u8>,
+    app_offset: u64,
+    p_app_start_offset: ptr<mut, u8>,
+    p_app_end_offset: ptr<mut, u8>
+) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(module_inst);
+    ensures normal resource_confined_writes(module_inst);
+    ensures normal resource_borrowed(app_offset);
+    ensures normal resource_borrowed(p_app_start_offset);
+    ensures normal resource_borrowed(p_app_end_offset);
+    ensures normal resource_return_none();
+};

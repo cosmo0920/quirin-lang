@@ -201,3 +201,35 @@ contract {
     ensures normal resource_borrowed(val);
     ensures normal resource_return_none();
 };
+
+// `yyjson.h:5364-5366`: returns total value count in `doc` (0 if `doc` is NULL).
+extern fn yyjson_doc_get_val_count(doc: ptr<const, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(doc);
+    ensures normal resource_return_none();
+};
+
+// `yyjson.h:5387-5389`: returns true if `val` is non-NULL and a JSON null value.
+extern fn yyjson_is_null(val: ptr<const, u8>) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
+
+// `yyjson.h:5491-5493`: returns `int` value (0 if `val` is NULL or not an int).
+extern fn yyjson_get_int(val: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
+
+// `yyjson.h:5499-5501`: returns numeric value as `double` (0.0 if `val` is NULL or not a number).
+extern fn yyjson_get_num(val: ptr<const, u8>) -> f64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};

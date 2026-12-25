@@ -44,6 +44,7 @@
     {
       "functions": [
         "cmt_decode_opentelemetry_destroy",
+        "cmt_decode_opentelemetry_set_resource_budget",
         "decode_exponential_histogram_data_point_list",
         "decode_numerical_data_point_list",
         "validate_resource_expansion"
@@ -72,6 +73,7 @@
     },
     {
       "functions": [
+        "cmt_decode_statsd_create",
         "cmt_decode_statsd_destroy",
         "decode_labels",
         "decode_metrics_lines",
@@ -200,6 +202,9 @@
     {
       "functions": [
         "cmt_histogram_buckets_create_size",
+        "cmt_histogram_buckets_default_create",
+        "cmt_histogram_buckets_exponential_create",
+        "cmt_histogram_buckets_linear_create",
         "cmt_histogram_set_default",
         "histogram_get_metric"
       ],
@@ -384,6 +389,7 @@
         "cmt_mpack_consume_double_tag",
         "cmt_mpack_consume_int_tag",
         "cmt_mpack_consume_uint_tag",
+        "cmt_mpack_peek_array_length",
         "cmt_mpack_unpack_array",
         "cmt_mpack_unpack_map"
       ],
@@ -918,6 +924,17 @@
       "variadic": false
     },
     {
+      "arity": 2,
+      "function": "cmt_decode_opentelemetry_set_resource_budget",
+      "module": "cmetrics/cmt_decode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "usize"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
       "arity": 4,
       "function": "cmt_decode_prometheus_create",
       "module": "cmetrics/cmt_decode_prometheus.qv",
@@ -961,6 +978,19 @@
         "ptr<mut, u8>"
       ],
       "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 4,
+      "function": "cmt_decode_statsd_create",
+      "module": "cmetrics/cmt_decode_statsd.qv",
+      "parameters": [
+        "ptr<mut, ptr<mut, u8>>",
+        "ptr<mut, u8>",
+        "usize",
+        "i32"
+      ],
+      "result": "i32",
       "variadic": false
     },
     {
@@ -1358,6 +1388,14 @@
       "variadic": false
     },
     {
+      "arity": 0,
+      "function": "cmt_histogram_buckets_default_create",
+      "module": "cmetrics/cmt_histogram.qv",
+      "parameters": [],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
       "arity": 1,
       "function": "cmt_histogram_buckets_destroy",
       "module": "cmetrics/resource_metrics.qv",
@@ -1365,6 +1403,30 @@
         "ptr<mut, u8>"
       ],
       "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "cmt_histogram_buckets_exponential_create",
+      "module": "cmetrics/cmt_histogram.qv",
+      "parameters": [
+        "f64",
+        "f64",
+        "usize"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "cmt_histogram_buckets_linear_create",
+      "module": "cmetrics/cmt_histogram.qv",
+      "parameters": [
+        "f64",
+        "f64",
+        "usize"
+      ],
+      "result": "ptr<mut, u8>",
       "variadic": false
     },
     {
@@ -2069,6 +2131,16 @@
       "module": "cmetrics/mpack_utils.qv",
       "parameters": [
         "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "cmt_mpack_peek_array_length",
+      "module": "cmetrics/mpack_utils.qv",
+      "parameters": [
         "ptr<mut, u8>"
       ],
       "result": "i32",

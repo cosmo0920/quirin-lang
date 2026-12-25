@@ -66,3 +66,24 @@ contract {
     ensures normal resource_released(cmt, nonnull);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_decode_statsd.c:613-635`):
+// - `cmt_decode_statsd_create`: allocates `struct cmt` via `cmt_create()`,
+//   decodes StatsD lines via `decode_metrics_lines()`, destroys `cmt` and
+//   returns nonzero without writing `*out_cmt` on failure, and writes nonnull
+//   owned `cmt` to `*out_cmt` on `0` (`CMT_DECODE_STATSD_SUCCESS`). Borrows
+//   `in_buf`, `in_size`, and `flags`.
+extern fn cmt_decode_statsd_create(out_cmt: ptr<mut, ptr<mut, u8>>,
+                                   in_buf: ptr<mut, u8>,
+                                   in_size: usize,
+                                   flags: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_on_return(eq, 0, resource_out(out_cmt, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_cmt));
+    ensures normal resource_borrowed(in_buf);
+    ensures normal resource_borrowed(in_size);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_return_none();
+};

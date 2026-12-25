@@ -38,3 +38,29 @@ contract {
     ensures normal resource_borrowed(tag_len);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `flb_forward_format_transcode`
+//   (`plugins/out_forward/forward_format.c:380-457`): borrows `ctx`, `format`,
+//   `input_buffer`, `input_length`, and `output_length`; on `0`, claims the
+//   non-NULL encoder buffer into `*output_buffer` and writes its length into
+//   `*output_length`; on `-1`, destroys decoder/encoder and leaves
+//   `*output_buffer` unwritten.
+
+extern fn flb_forward_format_transcode(ctx: ptr<mut, u8>,
+                                       format: i32,
+                                       input_buffer: ptr<mut, u8>,
+                                       input_length: usize,
+                                       output_buffer: ptr<mut, ptr<mut, u8>>,
+                                       output_length: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(format);
+    ensures normal resource_borrowed(input_buffer);
+    ensures normal resource_borrowed(input_length);
+    ensures normal resource_on_return(eq, 0, resource_out(output_buffer, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(output_buffer));
+    ensures normal resource_borrowed(output_length);
+    ensures normal resource_return_none();
+};

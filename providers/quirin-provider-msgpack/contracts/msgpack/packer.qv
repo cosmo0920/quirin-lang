@@ -460,3 +460,56 @@ contract {
     ensures normal resource_callback_registry_invoked(pk, _, _, _);
     ensures normal resource_return_none();
 };
+
+// Card AD7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/msgpack-c/include/msgpack/pack.h:77,94-95,105` and
+// `lib/msgpack-c/include/msgpack/pack_template.h:329-334,791-810,904-930`):
+// - `msgpack_pack_fix_int64` (`pack.h:77`, `pack_template.h:329-334`): packs a
+//   fixed-width `int64_t` via `msgpack_pack_append_buffer`, invoking
+//   `pk->callback(pk->data, ...)`. Borrows `pk` and `d`.
+// - `msgpack_pack_v4raw` (`pack.h:94`, `pack_template.h:791-805`): packs a v4
+//   raw header of length `l` via `msgpack_pack_append_buffer`, invoking
+//   `pk->callback`. Borrows `pk` and `l`.
+// - `msgpack_pack_v4raw_body` (`pack.h:95`, `pack_template.h:807-810`): writes
+//   `l` raw bytes from `b` via `msgpack_pack_append_buffer`, invoking
+//   `pk->callback`. Borrows `pk`, `b`, and `l`.
+// - `msgpack_pack_timestamp` (`pack.h:105`, `pack_template.h:904-930`): packs
+//   a `msgpack_timestamp` (`tv_sec`, `tv_nsec`) as ext(-1) via
+//   `msgpack_pack_ext` and `msgpack_pack_append_buffer`, invoking
+//   `pk->callback`. Borrows `pk` and `d`.
+extern fn msgpack_pack_fix_int64(pk: ptr<mut, u8>, d: i64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pk);
+    ensures normal resource_borrowed(d);
+    ensures normal resource_callback_registry_invoked(pk, _, _, _);
+    ensures normal resource_return_none();
+};
+
+extern fn msgpack_pack_v4raw(pk: ptr<mut, u8>, l: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pk);
+    ensures normal resource_borrowed(l);
+    ensures normal resource_callback_registry_invoked(pk, _, _, _);
+    ensures normal resource_return_none();
+};
+
+extern fn msgpack_pack_v4raw_body(pk: ptr<mut, u8>, b: ptr<const, u8>, l: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pk);
+    ensures normal resource_borrowed(b);
+    ensures normal resource_borrowed(l);
+    ensures normal resource_callback_registry_invoked(pk, _, _, _);
+    ensures normal resource_return_none();
+};
+
+extern fn msgpack_pack_timestamp(pk: ptr<mut, u8>, d: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pk);
+    ensures normal resource_borrowed(d);
+    ensures normal resource_callback_registry_invoked(pk, _, _, _);
+    ensures normal resource_return_none();
+};

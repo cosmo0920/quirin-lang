@@ -90,3 +90,53 @@ contract {
     ensures normal resource_borrowed(packer);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `ml_key_is_true` (`plugins/filter_multiline/ml_concat.c:74-105`):
+//   read-only lookup of `key` in `map`, returning `FLB_TRUE` when its BIN/STR
+//   value matches `"true"` case-insensitively and `FLB_FALSE` otherwise;
+//   borrows `map` and `key`.
+// - `ml_is_partial` (`plugins/filter_multiline/ml_concat.c:107-110`):
+//   delegates to `ml_key_is_true(map, FLB_MULTILINE_PARTIAL_MESSAGE_KEY)`;
+//   borrows `map`.
+// - `ml_is_partial_last` (`plugins/filter_multiline/ml_concat.c:112-115`):
+//   delegates to `ml_key_is_true(map, FLB_MULTILINE_PARTIAL_LAST_KEY)`;
+//   borrows `map`.
+// - `ml_get_partial_id` (`plugins/filter_multiline/ml_concat.c:117-150`):
+//   looks up `FLB_MULTILINE_PARTIAL_ID_KEY` in `map`, writes a borrowed slice
+//   pointer and length into `*partial_id_str` / `*partial_id_size` on success,
+//   and returns `0` or `-1`; borrows all arguments.
+
+extern fn ml_key_is_true(map: ptr<mut, u8>,
+                         key: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_return_none();
+};
+
+extern fn ml_is_partial(map: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_return_none();
+};
+
+extern fn ml_is_partial_last(map: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_return_none();
+};
+
+extern fn ml_get_partial_id(map: ptr<mut, u8>,
+                            partial_id_str: ptr<mut, u8>,
+                            partial_id_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(partial_id_str);
+    ensures normal resource_borrowed(partial_id_size);
+    ensures normal resource_return_none();
+};

@@ -62,3 +62,51 @@ contract {
     ensures normal resource_borrowed(buf_request_len);
     ensures normal resource_return_none();
 };
+
+// Card AD7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/monkey/mk_server/mk_http_parser.c:716-766`, prototypes in
+// `lib/monkey/include/monkey/mk_http_parser.h:373-379`):
+// - `mk_http_parser_chunked_decode_buf` (`mk_http_parser.c:716-733`): decodes
+//   chunked content from `buf_request[0..buf_request_len)` into caller buffer
+//   `out_buf[0..out_buf_size)` using internal `cb_copy_chunk`; on
+//   `MK_HTTP_PARSER_OK` writes `*out_buf_len = written_bytes` and returns `0`,
+//   otherwise returns `-1` without writing `*out_buf_len`. Borrows all args.
+// - `mk_http_parser_chunked_decode` (`mk_http_parser.c:735-766`): allocates
+//   `tmp_buf = mk_mem_alloc(tmp_buf_size)`, decodes via
+//   `mk_http_parser_chunked_decode_buf`, frees `tmp_buf` and returns `-1` on
+//   error, or writes owned non-null `tmp_buf` to `*out_buf` and written length
+//   to `*out_buf_size` and returns `0`. Borrows all args.
+extern fn mk_http_parser_chunked_decode_buf(p: ptr<mut, u8>,
+                                            buf_request: ptr<mut, u8>,
+                                            buf_request_len: usize,
+                                            out_buf: ptr<mut, u8>,
+                                            out_buf_size: usize,
+                                            out_buf_len: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(p);
+    ensures normal resource_borrowed(buf_request);
+    ensures normal resource_borrowed(buf_request_len);
+    ensures normal resource_borrowed(out_buf);
+    ensures normal resource_borrowed(out_buf_size);
+    ensures normal resource_borrowed(out_buf_len);
+    ensures normal resource_on_return(eq, 0, resource_written(out_buf_len));
+    ensures normal resource_return_none();
+};
+
+extern fn mk_http_parser_chunked_decode(p: ptr<mut, u8>,
+                                        buf_request: ptr<mut, u8>,
+                                        buf_request_len: usize,
+                                        out_buf: ptr<mut, ptr<mut, u8>>,
+                                        out_buf_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(p);
+    ensures normal resource_borrowed(buf_request);
+    ensures normal resource_borrowed(buf_request_len);
+    ensures normal resource_on_return(eq, 0, resource_out(out_buf, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_buf));
+    ensures normal resource_borrowed(out_buf_size);
+    ensures normal resource_on_return(eq, 0, resource_written(out_buf_size));
+    ensures normal resource_return_none();
+};

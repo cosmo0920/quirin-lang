@@ -137,3 +137,39 @@ contract {
     ensures normal resource_borrowed(translate_env);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AD3):
+// - `flb_cfl_ra_subkey_count` (`src/flb_cfl_record_accessor.c:249-268`,
+//   `include/fluent-bit/flb_cfl_record_accessor.h:37`): returns `-1` if `cra` is
+//   `NULL`, otherwise performs a read-only walk over `cra->list` calling
+//   `flb_ra_parser_subkey_count(rp)` (`src/record_accessor/flb_ra_parser.c:30-43`,
+//   read-only `mk_list_size`), and returns the maximum subkey count; borrows `cra`.
+// - `flb_cfl_ra_is_static` (`src/flb_cfl_record_accessor.c:837-862`,
+//   `include/fluent-bit/flb_cfl_record_accessor.h:49`): read-only walk over
+//   `cra->list` inspecting `rp->type`, returning `FLB_TRUE`/`FLB_FALSE`;
+//   borrows `cra`.
+// - `flb_cfl_ra_dump` (`src/flb_cfl_record_accessor.c:443-453`,
+//   `include/fluent-bit/flb_cfl_record_accessor.h:48`): read-only diagnostic
+//   walk over `cra->list` printing each parser via `flb_ra_parser_dump(rp)`
+//   (`src/record_accessor/flb_ra_parser.c:45-78`); borrows `cra`.
+
+extern fn flb_cfl_ra_subkey_count(cra: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cra);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_cfl_ra_is_static(cra: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cra);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_cfl_ra_dump(cra: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cra);
+    ensures normal resource_return_none();
+};

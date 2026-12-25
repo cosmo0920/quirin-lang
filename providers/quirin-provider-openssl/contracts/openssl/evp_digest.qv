@@ -662,3 +662,189 @@ contract {
     ensures normal resource_borrowed(ctx);
     ensures normal resource_return_borrowed_from(ctx, nullable);
 };
+
+// Card AD10-OpenSSL-Wave-11. EVP_MD_get0_description:
+// https://docs.openssl.org/3.5/man3/EVP_DigestInit/ (in `doc-snapshots.json`).
+// No HISTORY entry names it specifically; 3.5 is the oldest series checked
+// that documents it (`documented "3.5"`). DESCRIPTION (3.5): returns the
+// description string of `md` (or NULL if none is set or `md` is NULL). The
+// returned pointer is owned by `md` (or static); the caller owes nothing and
+// must not free it. Invokes no callbacks.
+// Pinned prototype: `const char *EVP_MD_get0_description(const EVP_MD *md)` (openssl/evp.h).
+extern fn EVP_MD_get0_description(md: ptr<const, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "3.5");
+    ensures normal resource_borrowed(md);
+    ensures normal resource_return_borrowed_from(md, nullable);
+};
+
+// Card AD10-OpenSSL-Wave-11. EVP_MD_get0_provider:
+// https://docs.openssl.org/3.5/man3/EVP_DigestInit/ (in `doc-snapshots.json`).
+// No HISTORY entry names it specifically; 3.5 is the oldest series checked
+// that documents it (`documented "3.5"`). DESCRIPTION (3.5): returns the
+// `OSSL_PROVIDER` that provides `md` (or NULL if `md` is a legacy/built-in
+// digest or NULL) without incrementing its reference count. Borrowed result
+// owned by `md`; invokes no callbacks.
+// Pinned prototype: `const OSSL_PROVIDER *EVP_MD_get0_provider(const EVP_MD *md)`
+// (openssl/evp.h).
+extern fn EVP_MD_get0_provider(md: ptr<const, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "3.5");
+    ensures normal resource_borrowed(md);
+    ensures normal resource_return_borrowed_from(md, nullable);
+};
+
+// Card AD10-OpenSSL-Wave-11. EVP_MD_is_a:
+// https://docs.openssl.org/3.5/man3/EVP_DigestInit/ (in `doc-snapshots.json`).
+// No HISTORY entry names it specifically; 3.5 is the oldest series checked
+// that documents it (`documented "3.5"`). DESCRIPTION (3.5): returns 1 if
+// `md` is an implementation of an algorithm identifiable by `name`, or 0
+// otherwise. Pure query; borrows `md` and `name`, transfers or returns no
+// custody, invokes no callbacks.
+// Pinned prototype: `int EVP_MD_is_a(const EVP_MD *md, const char *name)` (openssl/evp.h).
+extern fn EVP_MD_is_a(md: ptr<const, u8>, name: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "3.5");
+    ensures normal resource_borrowed(md);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_none();
+};
+
+// Card AD10-OpenSSL-Wave-11. EVP_MD_xof:
+// https://docs.openssl.org/3.5/man3/EVP_DigestInit/ (in `doc-snapshots.json`).
+// 3.5 is the oldest series checked that documents it (`documented "3.5"`).
+// DESCRIPTION (3.5): returns 1 if `md` is an extendable-output function (XOF),
+// or 0 otherwise. Pure scalar predicate; borrows `md`, transfers or returns no
+// custody, invokes no callbacks.
+// Pinned prototype: `int EVP_MD_xof(const EVP_MD *md)` (openssl/evp.h).
+extern fn EVP_MD_xof(md: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "3.5");
+    ensures normal resource_borrowed(md);
+    ensures normal resource_return_none();
+};
+
+// Card AD10-OpenSSL-Wave-11. EVP_MD_CTX_get_pkey_ctx:
+// https://docs.openssl.org/3.5/man3/EVP_DigestInit/ (in `doc-snapshots.json`).
+// No HISTORY entry names it specifically; 3.5 is the oldest series checked
+// that documents it (`documented "3.5"`). DESCRIPTION (3.5): returns the
+// `EVP_PKEY_CTX` associated with `ctx` (or NULL if none is set). Borrowed
+// internal pointer owned by `ctx`; caller must not free it. Invokes no
+// callbacks.
+// Pinned prototype: `EVP_PKEY_CTX *EVP_MD_CTX_get_pkey_ctx(const EVP_MD_CTX *ctx)`
+// (openssl/evp.h).
+extern fn EVP_MD_CTX_get_pkey_ctx(ctx: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "3.5");
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_borrowed_from(ctx, nullable);
+};
+
+// Card AD10-OpenSSL-Wave-11. EVP_MD_CTX_get0_md_data:
+// https://docs.openssl.org/3.5/man3/EVP_DigestInit/ (in `doc-snapshots.json`).
+// HISTORY (3.5): "The ... EVP_MD_CTX_md_data() functions were renamed to
+// include get or get0 in their names in OpenSSL 3.0." DESCRIPTION (3.5):
+// returns the internal digest-method data pointer owned by `ctx` (or NULL).
+// Borrowed result owned by `ctx`; caller must not free it. Invokes no
+// callbacks.
+// Pinned prototype: `void *EVP_MD_CTX_get0_md_data(const EVP_MD_CTX *ctx)` (openssl/evp.h).
+extern fn EVP_MD_CTX_get0_md_data(ctx: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "3.0.0");
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_borrowed_from(ctx, nullable);
+};
+
+// Card AD10-OpenSSL-Wave-11. EVP_MD_CTX_set_flags:
+// https://docs.openssl.org/1.0.2/man3/EVP_DigestInit/ (also 1.1.1, 3.5; in
+// `doc-snapshots.json`). No HISTORY version names it, so the bound is the
+// oldest series checked (`1.0.2`). DESCRIPTION (3.5): sets the bitmask
+// `flags` on `ctx`. Pure bitflag setter; borrows `ctx` and `flags`, transfers
+// or returns no custody, invokes no callbacks.
+// Pinned prototype: `void EVP_MD_CTX_set_flags(EVP_MD_CTX *ctx, int flags)` (openssl/evp.h).
+extern fn EVP_MD_CTX_set_flags(ctx: ptr<mut, u8>, flags: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.0.2");
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_return_none();
+};
+
+// Card AD10-OpenSSL-Wave-11. EVP_MD_CTX_clear_flags:
+// https://docs.openssl.org/1.0.2/man3/EVP_DigestInit/ (also 1.1.1, 3.5; in
+// `doc-snapshots.json`). No HISTORY version names it, so the bound is the
+// oldest series checked (`1.0.2`). DESCRIPTION (3.5): clears the bitmask
+// `flags` on `ctx`. Pure bitflag clearer; borrows `ctx` and `flags`, transfers
+// or returns no custody, invokes no callbacks.
+// Pinned prototype: `void EVP_MD_CTX_clear_flags(EVP_MD_CTX *ctx, int flags)` (openssl/evp.h).
+extern fn EVP_MD_CTX_clear_flags(ctx: ptr<mut, u8>, flags: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.0.2");
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_return_none();
+};
+
+// Card AD10-OpenSSL-Wave-11. EVP_MD_CTX_test_flags:
+// https://docs.openssl.org/1.0.2/man3/EVP_DigestInit/ (also 1.1.1, 3.5; in
+// `doc-snapshots.json`). No HISTORY version names it, so the bound is the
+// oldest series checked (`1.0.2`). DESCRIPTION (3.5): tests the bitmask
+// `flags` on `ctx`, returning the matching flags. Pure scalar getter; borrows
+// `ctx` and `flags`, transfers or returns no custody, invokes no callbacks.
+// Pinned prototype: `int EVP_MD_CTX_test_flags(const EVP_MD_CTX *ctx, int flags)`
+// (openssl/evp.h).
+extern fn EVP_MD_CTX_test_flags(ctx: ptr<const, u8>, flags: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.0.2");
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_return_none();
+};
+
+// Card AD10-OpenSSL-Wave-11. EVP_md_null:
+// https://docs.openssl.org/1.0.2/man3/EVP_DigestInit/ (also 1.1.1, 3.5; in
+// `doc-snapshots.json`). No HISTORY version names it, so the bound is the
+// oldest series checked (`1.0.2`). Twin of EVP_md5, EVP_sha1, EVP_sha256:
+// returns a pointer to the static built-in null `const EVP_MD` table;
+// allocates nothing and returns no custody.
+// Pinned prototype: `const EVP_MD *EVP_md_null(void)` (openssl/evp.h).
+extern fn EVP_md_null() -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.0.2");
+    ensures normal resource_return_none();
+};
+
+// Card AD10-OpenSSL-Wave-11. EVP_md5_sha1:
+// https://docs.openssl.org/3.5/man3/EVP_md5/ (in `doc-snapshots.json`). No
+// HISTORY version names it; 3.5 is the oldest series checked for `EVP_md5`
+// (`documented "3.5"`). Twin of EVP_md5: returns a pointer to the static
+// built-in MD5-SHA1 `const EVP_MD` table; allocates nothing and returns no
+// custody.
+// Pinned prototype: `const EVP_MD *EVP_md5_sha1(void)` (openssl/evp.h).
+extern fn EVP_md5_sha1() -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "3.5");
+    ensures normal resource_return_none();
+};

@@ -94,3 +94,62 @@ contract {
     ensures normal resource_borrowed(append_length);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AD1):
+// - `flb_http2_response_set_body` (`src/http_server/flb_http_server_http2.c:163-167`):
+//   no-op returning `0`; borrows `response`, `body`, and `body_length`.
+// - `flb_http2_response_commit` (`src/http_server/flb_http_server_http2.c:169-366`):
+//   allocates temporary `headers` (and optional `trailer_headers`) arrays freed
+//   on all post-allocation exits, submits the HTTP/2 response via
+//   `nghttp2_submit_response` with TU-static `http2_data_source_read_callback`,
+//   flushes frames via `nghttp2_session_send` (registered nghttp2 callbacks are
+//   TU-static functions operating on internal session/stream buffers), and
+//   returns `0` or a negative error code. Borrows `response`.
+// - `flb_http2_server_session_init` (`src/http_server/flb_http_server_http2.c:407-470`):
+//   initializes embedded caller-owned `session`, stores unowned
+//   `session->parent = parent` (`:414`), creates temporary `nghttp2_session_callbacks`
+//   (freed via `nghttp2_session_callbacks_del` at `:442`), initializes
+//   `session->inner_session` via `nghttp2_session_server_new` with TU-static
+//   callbacks, submits initial settings, flushes via `nghttp2_session_send`, and
+//   returns `0` or a negative error code. Borrows `session` and `parent`; retains
+//   `parent` on `session`.
+// - `flb_http2_server_session_destroy` (`src/http_server/flb_http_server_http2.c:472-493`):
+//   NULL-guarded; when `session->initialized`, destroys all streams in
+//   `&session->streams`, releases `session->inner_session` via
+//   `nghttp2_session_del`, and clears `session->initialized`. Does not free
+//   `session`; borrows `session`.
+
+extern fn flb_http2_response_set_body(response: ptr<mut, u8>,
+                                      body: ptr<mut, u8>,
+                                      body_length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(response);
+    ensures normal resource_borrowed(body);
+    ensures normal resource_borrowed(body_length);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http2_response_commit(response: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(response);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http2_server_session_init(session: ptr<mut, u8>,
+                                        parent: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(session);
+    ensures normal resource_borrowed(parent);
+    ensures normal resource_retained_by(parent, session);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http2_server_session_destroy(session: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(session);
+    ensures normal resource_return_none();
+};

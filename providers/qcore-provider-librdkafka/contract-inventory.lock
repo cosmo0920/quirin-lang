@@ -2661,8 +2661,8 @@
       "sha256": "ac4fadc5ffdf844d29450e291185165701b049115b41dc2b23089aec09833627"
     },
     "librdkafka/conf_poll_topic.qv": {
-      "clause_count": 102,
-      "declaration_count": 24,
+      "clause_count": 122,
+      "declaration_count": 28,
       "declarations": [
         {
           "clauses": 3,
@@ -2938,6 +2938,66 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "rd_kafka_AdminOptions_set_request_timeout",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "rd_kafka_AdminOptions_set_operation_timeout",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "rd_kafka_AdminOptions_set_require_stable_offsets",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "rd_kafka_AdminOptions_set_include_authorized_operations",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
@@ -2957,7 +3017,7 @@
           }
         ]
       },
-      "sha256": "73846a455ee5756df24e19a020ba6b74b53fca5074ff205f42089b8b2833f006"
+      "sha256": "6af3563277fd846167b922ecc737087e9d83112b19cb93ac730867293cb321ac"
     },
     "librdkafka/header_inlines.qv": {
       "clause_count": 253,

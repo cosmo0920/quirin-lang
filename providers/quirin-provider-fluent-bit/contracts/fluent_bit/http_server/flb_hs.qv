@@ -90,3 +90,90 @@ contract {
     ensures normal resource_released(data, nonnull);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AD1):
+// - `flb_hs_push_health_metrics` (`src/http_server/flb_hs.c:267-313`): returns
+//   `-1` when `hs == NULL`, otherwise parses `data[0..size]` via `read_metrics`,
+//   allocates an internal `struct flb_hs_hc_buf` linked into `hs->health_metrics`
+//   (evicting unused expired entries), and returns `0` (or `-1` on OOM). Borrows
+//   `hs`, `data`, and `size` without retaining `data`.
+// - `flb_hs_push_pipeline_metrics` (`src/http_server/flb_hs.c:316-348`): converts
+//   `data[0..size]` to JSON SDS and copies `data[0..size]` into a fresh
+//   `raw_buffer`, publishing both into `&hs->metrics` via `flb_hs_buf_set` with
+//   `raw_free = NULL` (freeing both on failure). Borrows `hs`, `data`, and `size`.
+// - `flb_hs_push_metrics` (`src/http_server/flb_hs.c:351-374`): decodes
+//   `data[0..size]` via `cmt_decode_msgpack_create` into a fresh `struct cmt *`,
+//   publishing it into `&hs->metrics_v2` via `flb_hs_buf_set` with TU-static
+//   `flb_hs_destroy_cmt_buffer` (destroying `cmt` on failure). Borrows `hs`,
+//   `data`, and `size`.
+// - `flb_hs_push_storage_metrics` (`src/http_server/flb_hs.c:377-410`): converts
+//   `data[0..size]` to JSON SDS and copies `data[0..size]` into a fresh
+//   `raw_buffer`, publishing both into `&hs->storage_metrics` via `flb_hs_buf_set`
+//   with `raw_free = NULL` (freeing both on failure). Borrows `hs`, `data`, and
+//   `size`.
+// - `flb_hs_start` (`src/http_server/flb_hs.c:553-566`): starts `&hs->server`
+//   via `flb_http_server_start`, logs on success, and returns the status. Borrows
+//   `hs`.
+// - `flb_hs_destroy` (`src/http_server/flb_hs.c:568-593`): returns `0` when
+//   `hs == NULL`; otherwise calls no-op `flb_hs_health_destroy()`, destroys
+//   `&hs->server`, tears down `hs` state (`flb_hs_state_destroy`), frees routes
+//   and endpoint buffers (`flb_hs_endpoints_free`), and calls `flb_free(hs)`.
+//   Releases `hs` (`nullable`).
+
+extern fn flb_hs_push_health_metrics(hs: ptr<mut, u8>,
+                                     data: ptr<mut, u8>,
+                                     size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(hs);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_hs_push_pipeline_metrics(hs: ptr<mut, u8>,
+                                       data: ptr<mut, u8>,
+                                       size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(hs);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_hs_push_metrics(hs: ptr<mut, u8>,
+                              data: ptr<mut, u8>,
+                              size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(hs);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_hs_push_storage_metrics(hs: ptr<mut, u8>,
+                                      data: ptr<mut, u8>,
+                                      size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(hs);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_hs_start(hs: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(hs);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_hs_destroy(hs: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(hs, nullable);
+    ensures normal resource_return_none();
+};

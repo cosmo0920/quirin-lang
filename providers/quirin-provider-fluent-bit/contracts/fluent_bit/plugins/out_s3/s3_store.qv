@@ -123,3 +123,59 @@ contract {
     ensures normal resource_borrowed(ctx);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `s3_store_file_get` (`plugins/out_s3/s3_store.c:209-260`): scans
+//   `ctx->stream_active->files` for a matching unlocked/unsealed entry and
+//   returns a borrowed `struct s3_file *` (`fsf->data`) or `NULL`; borrows all
+//   arguments.
+// - `s3_store_recover_append` (`plugins/out_s3/s3_store.c:263-294`): rolls back
+//   `ctx->rollback_file` to `ctx->rollback_size` and clears `ctx->rollback_file`;
+//   borrows `ctx`.
+// - `s3_store_retry_restore` (`plugins/out_s3/s3_store.c:496-520`): retries
+//   restoring file size and metadata for `file`; borrows `ctx` and `file`.
+// - `s3_store_file_upload_put` (`plugins/out_s3/s3_store.c:981-1046`): creates
+//   or appends an upload manifest file in `ctx->stream_upload` and updates
+//   `*needs_sync`; borrows all arguments.
+
+extern fn s3_store_file_get(ctx: ptr<mut, u8>,
+                            tag: ptr<const, u8>,
+                            tag_len: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_return_none();
+};
+
+extern fn s3_store_recover_append(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn s3_store_retry_restore(ctx: ptr<mut, u8>,
+                                 file: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(file);
+    ensures normal resource_return_none();
+};
+
+extern fn s3_store_file_upload_put(ctx: ptr<mut, u8>,
+                                   fsf: ptr<mut, u8>,
+                                   key: ptr<mut, u8>,
+                                   data: ptr<mut, u8>,
+                                   needs_sync: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(fsf);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(needs_sync);
+    ensures normal resource_return_none();
+};

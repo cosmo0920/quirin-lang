@@ -233,3 +233,62 @@ contract {
     ensures normal resource_borrowed(cf);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AD4):
+// - `flb_cf_plugin_property_add` (`src/config_format/flb_config_format.c:431-480`,
+//   `include/fluent-bit/config_format/flb_cf.h:204-207`): translates `k_buf[0..k_len]`
+//   and copies `v_buf[0..v_len]` into temporary `flb_sds_t`s, trims both, inserts
+//   a string copy into `kv_list` via `cfl_kvlist_insert_string`, destroys both
+//   temporaries on every path (`:455,:463-464,:471-472,:477-478`), and returns
+//   `0` or `-1`. Borrows all six arguments.
+// - `flb_cf_section_property_add_list` (`src/config_format/flb_config_format.c:584-628`,
+//   `include/fluent-bit/config_format/flb_cf.h:216-218`): translates `k_buf`,
+//   allocates `arr = cfl_array_create(10)`, inserts `arr` into `kv_list` via
+//   `cfl_kvlist_insert_array` (destroying `arr` and returning `NULL` on any
+//   error), destroys temporary `key`, and returns `arr` borrowed from `kv_list`
+//   (nullable). Borrows all four arguments.
+// - `flb_cf_meta_property_add` (`src/config_format/flb_config_format.c:794-823`,
+//   `include/fluent-bit/config_format/flb_cf.h:162`): validates leading `'@'`
+//   and space delimiter, delegates to `meta_property_add` (`:757-792`) which
+//   creates `kv` linked into `&cf->metas` (destroying `kv` on trim error) and
+//   returns `kv` borrowed from `cf` (nullable). Borrows all three arguments.
+extern fn flb_cf_plugin_property_add(cf: ptr<mut, u8>,
+                                     kv_list: ptr<mut, u8>,
+                                     k_buf: ptr<mut, u8>,
+                                     k_len: usize,
+                                     v_buf: ptr<mut, u8>,
+                                     v_len: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cf);
+    ensures normal resource_borrowed(kv_list);
+    ensures normal resource_borrowed(k_buf);
+    ensures normal resource_borrowed(k_len);
+    ensures normal resource_borrowed(v_buf);
+    ensures normal resource_borrowed(v_len);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_cf_section_property_add_list(cf: ptr<mut, u8>,
+                                           kv_list: ptr<mut, u8>,
+                                           k_buf: ptr<mut, u8>,
+                                           k_len: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cf);
+    ensures normal resource_borrowed(kv_list);
+    ensures normal resource_borrowed(k_buf);
+    ensures normal resource_borrowed(k_len);
+    ensures normal resource_return_borrowed_from(kv_list, nullable);
+};
+
+extern fn flb_cf_meta_property_add(cf: ptr<mut, u8>,
+                                   meta: ptr<mut, u8>,
+                                   len: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cf);
+    ensures normal resource_borrowed(meta);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_borrowed_from(cf, nullable);
+};

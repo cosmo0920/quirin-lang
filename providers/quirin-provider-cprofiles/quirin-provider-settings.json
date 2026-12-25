@@ -588,6 +588,12 @@
     },
     {
       "functions": [
+        "cprof_attribute_unit_create",
+        "cprof_attribute_unit_destroy",
+        "cprof_function_create",
+        "cprof_function_destroy",
+        "cprof_link_create",
+        "cprof_link_destroy",
         "cprof_profile_add_comment",
         "cprof_profile_add_location_index",
         "cprof_profile_create",
@@ -599,6 +605,12 @@
     },
     {
       "functions": [
+        "cprof_attribute_unit_create",
+        "cprof_attribute_unit_destroy",
+        "cprof_function_create",
+        "cprof_function_destroy",
+        "cprof_link_create",
+        "cprof_link_destroy",
         "cprof_profile_add_comment",
         "cprof_profile_add_location_index",
         "cprof_profile_create",
@@ -610,6 +622,12 @@
     },
     {
       "functions": [
+        "cprof_attribute_unit_create",
+        "cprof_attribute_unit_destroy",
+        "cprof_function_create",
+        "cprof_function_destroy",
+        "cprof_link_create",
+        "cprof_link_destroy",
         "cprof_profile_add_comment",
         "cprof_profile_add_location_index",
         "cprof_profile_create",
@@ -621,6 +639,12 @@
     },
     {
       "functions": [
+        "cprof_attribute_unit_create",
+        "cprof_attribute_unit_destroy",
+        "cprof_function_create",
+        "cprof_function_destroy",
+        "cprof_link_create",
+        "cprof_link_destroy",
         "cprof_profile_add_comment",
         "cprof_profile_add_location_index",
         "cprof_profile_create",
@@ -632,6 +656,12 @@
     },
     {
       "functions": [
+        "cprof_attribute_unit_create",
+        "cprof_attribute_unit_destroy",
+        "cprof_function_create",
+        "cprof_function_destroy",
+        "cprof_link_create",
+        "cprof_link_destroy",
         "cprof_profile_add_comment",
         "cprof_profile_add_location_index",
         "cprof_profile_create",
@@ -895,6 +925,26 @@
       "variadic": false
     },
     {
+      "arity": 1,
+      "function": "cprof_attribute_unit_create",
+      "module": "cprofiles/cprof_profile.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "cprof_attribute_unit_destroy",
+      "module": "cprofiles/cprof_profile.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
       "arity": 0,
       "function": "cprof_create",
       "module": "cprofiles/cprofiles.qv",
@@ -1023,6 +1073,26 @@
       "variadic": false
     },
     {
+      "arity": 1,
+      "function": "cprof_function_create",
+      "module": "cprofiles/cprof_profile.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "cprof_function_destroy",
+      "module": "cprofiles/cprof_profile.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
       "arity": 4,
       "function": "cprof_instrumentation_scope_create",
       "module": "cprofiles/cprof_instrumentation_scope.qv",
@@ -1059,6 +1129,26 @@
       "arity": 1,
       "function": "cprof_line_destroy",
       "module": "cprofiles/cprof_line.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "cprof_link_create",
+      "module": "cprofiles/cprof_profile.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "cprof_link_destroy",
+      "module": "cprofiles/cprof_profile.qv",
       "parameters": [
         "ptr<mut, u8>"
       ],

@@ -240,3 +240,15 @@ contract {
     ensures normal resource_on_return(eq, 0, resource_written(output_buffer));
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_mpack_utils.c:320-342`):
+// - `cmt_mpack_peek_array_length`: peeks the next mpack tag from `reader` and
+//   returns the declared array count (or `0` on reader error, non-array tag,
+//   or count exceeding `CMT_MPACK_MAX_ARRAY_ENTRY_COUNT`). Borrows `reader`.
+extern fn cmt_mpack_peek_array_length(reader: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_return_none();
+};

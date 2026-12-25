@@ -72,3 +72,59 @@ contract {
     ensures normal resource_borrowed(entry);
     ensures normal resource_return_none();
 };
+
+// Card AD7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cfl/include/cfl/cfl_list.h:132-198`):
+// - `cfl_list_add_after(_new, prev, head)` (`cfl_list.h:132-147`): NULL-checks
+//   `_new`, `prev`, `head`, and links `_new` after `prev` in `head`. Publishes
+//   `_new` into `head`; borrows all arguments.
+// - `cfl_list_add_before(_new, next, head)` (`cfl_list.h:149-164`): NULL-checks
+//   `_new`, `next`, `head`, and links `_new` before `next` in `head`. Publishes
+//   `_new` into `head`; borrows all arguments.
+// - `cfl_list_append(_new, head)` (`cfl_list.h:166-181`): NULL-checks `_new`
+//   and `head`, and links `_new` at the tail of `head`. Publishes `_new` into
+//   `head`; borrows `_new` and `head`.
+// - `cfl_list_prepend(_new, head)` (`cfl_list.h:183-198`): NULL-checks `_new`
+//   and `head`, and links `_new` at the front of `head`. Publishes `_new` into
+//   `head`; borrows `_new` and `head`.
+extern fn cfl_list_add_after(_new: ptr<mut, u8>,
+                             prev: ptr<mut, u8>,
+                             head: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(_new);
+    ensures normal resource_borrowed(prev);
+    ensures normal resource_borrowed(head);
+    ensures normal resource_published(_new, head);
+    ensures normal resource_return_none();
+};
+
+extern fn cfl_list_add_before(_new: ptr<mut, u8>,
+                              next: ptr<mut, u8>,
+                              head: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(_new);
+    ensures normal resource_borrowed(next);
+    ensures normal resource_borrowed(head);
+    ensures normal resource_published(_new, head);
+    ensures normal resource_return_none();
+};
+
+extern fn cfl_list_append(_new: ptr<mut, u8>, head: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(_new);
+    ensures normal resource_borrowed(head);
+    ensures normal resource_published(_new, head);
+    ensures normal resource_return_none();
+};
+
+extern fn cfl_list_prepend(_new: ptr<mut, u8>, head: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(_new);
+    ensures normal resource_borrowed(head);
+    ensures normal resource_published(_new, head);
+    ensures normal resource_return_none();
+};

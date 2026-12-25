@@ -4551,6 +4551,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         DOC_1_0_2,
         Plain,
     ),
+    // Card AD10-OpenSSL-Wave-11.
+    entry(
+        "EVP_MD_CTX_clear_flags",
+        "EVP_DigestInit",
+        "1.0.2",
+        DOC_1_0_2,
+        Plain,
+    ),
     with(
         "EVP_MD_CTX_free",
         "EVP_DigestInit",
@@ -4567,12 +4575,44 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         SINCE_3_0_0,
         BorrowedResult(0, Nullable),
     ),
+    // Card AD10-OpenSSL-Wave-11.
+    entry(
+        "EVP_MD_CTX_get0_md_data",
+        "EVP_DigestInit",
+        "3.5",
+        SINCE_3_0_0,
+        BorrowedResult(0, Nullable),
+    ),
+    // Card AD10-OpenSSL-Wave-11.
+    entry(
+        "EVP_MD_CTX_get_pkey_ctx",
+        "EVP_DigestInit",
+        "3.5",
+        DOC_3_5,
+        BorrowedResult(0, Nullable),
+    ),
     entry(
         "EVP_MD_CTX_new",
         "EVP_DigestInit",
         "3.5",
         SINCE_1_1_0,
         Constructor,
+    ),
+    // Card AD10-OpenSSL-Wave-11.
+    entry(
+        "EVP_MD_CTX_set_flags",
+        "EVP_DigestInit",
+        "1.0.2",
+        DOC_1_0_2,
+        Plain,
+    ),
+    // Card AD10-OpenSSL-Wave-11.
+    entry(
+        "EVP_MD_CTX_test_flags",
+        "EVP_DigestInit",
+        "1.0.2",
+        DOC_1_0_2,
+        Plain,
     ),
     with(
         "EVP_MD_fetch",
@@ -4582,12 +4622,28 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         CountedConstructor,
         EX_DATA_ONLY,
     ),
+    // Card AD10-OpenSSL-Wave-11.
+    entry(
+        "EVP_MD_get0_description",
+        "EVP_DigestInit",
+        "3.5",
+        DOC_3_5,
+        BorrowedResult(0, Nullable),
+    ),
     // Card AC10-OpenSSL-Wave-10.
     entry(
         "EVP_MD_get0_name",
         "EVP_DigestInit",
         "3.5",
         SINCE_3_0_0,
+        BorrowedResult(0, Nullable),
+    ),
+    // Card AD10-OpenSSL-Wave-11.
+    entry(
+        "EVP_MD_get0_provider",
+        "EVP_DigestInit",
+        "3.5",
+        DOC_3_5,
         BorrowedResult(0, Nullable),
     ),
     // Card S6-OpenSSL-Batch.
@@ -4630,6 +4686,10 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         SINCE_3_0_0,
         Plain,
     ),
+    // Card AD10-OpenSSL-Wave-11.
+    entry("EVP_MD_is_a", "EVP_DigestInit", "3.5", DOC_3_5, Plain),
+    // Card AD10-OpenSSL-Wave-11.
+    entry("EVP_MD_xof", "EVP_DigestInit", "3.5", DOC_3_5, Plain),
     with(
         "EVP_PKEY_free",
         "EVP_PKEY_new",
@@ -4689,6 +4749,10 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
     ),
     // Card MISSING-CONTRACTS-53.
     entry("EVP_md5", "EVP_DigestInit", "1.0.2", DOC_1_0_2, Plain),
+    // Card AD10-OpenSSL-Wave-11.
+    entry("EVP_md5_sha1", "EVP_md5", "3.5", DOC_3_5, Plain),
+    // Card AD10-OpenSSL-Wave-11.
+    entry("EVP_md_null", "EVP_DigestInit", "1.0.2", DOC_1_0_2, Plain),
     // Card S6-OpenSSL-Batch.
     entry("EVP_sha1", "EVP_DigestInit", "1.0.2", DOC_1_0_2, Plain),
     // Card T6-OpenSSL-Batch.
@@ -4844,6 +4908,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         "SSL_get_certificate",
         "3.0",
         DOC_3_0,
+        BorrowedResult(0, Nullable),
+    ),
+    // Card AD10-OpenSSL-Wave-11.
+    entry(
+        "SSL_CTX_get0_security_ex_data",
+        "SSL_CTX_set_security_level",
+        "3.5",
+        SINCE_1_1_0,
         BorrowedResult(0, Nullable),
     ),
     entry(

@@ -126,3 +126,14 @@ contract {
     ensures normal resource_borrowed(ins);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AD2):
+// - `count_upstream_busy_connections` (`src/flb_output_thread.c:227-239`):
+//   read-only walk over `&th_ins->upstreams` summing `mk_list_size(&u->queue.busy_queue)`;
+//   borrows `th_ins`, returns the total count.
+extern fn count_upstream_busy_connections(th_ins: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(th_ins);
+    ensures normal resource_return_none();
+};

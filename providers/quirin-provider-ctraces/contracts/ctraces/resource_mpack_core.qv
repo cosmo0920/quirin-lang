@@ -305,3 +305,80 @@ contract {
     ensures normal resource_borrowed(otel_attr);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/ctraces/src/ctr_link.c` and `lib/ctraces/src/ctr_scope.c`):
+// - `ctr_link_create_with_cid` (`ctr_link.c:61-81`): extracts `(buf, len)`
+//   from `trace_id_cid` and `span_id_cid` (when non-NULL) and delegates to
+//   `ctr_link_create`, allocating a `struct ctrace_link`, copying the IDs,
+//   linking `&link->_head` into `&span->links`, and returning the `span`-owned
+//   link pointer or `NULL`. Borrows `span`, `trace_id_cid`, and `span_id_cid`.
+// - `ctr_link_set_trace_state` (`ctr_link.c:83-102`): NULL-guards `link` and
+//   `trace_state`, duplicates `trace_state` via `cfl_sds_create`, destroys any
+//   prior `link->trace_state`, and returns `0` or `-1`. Borrows `link` and
+//   `trace_state`.
+// - `ctr_link_set_dropped_attr_count` (`ctr_link.c:119-122`): assigns
+//   `link->dropped_attr_count = count`. Borrows `link` and `count`.
+// - `ctr_link_set_flags` (`ctr_link.c:124-127`): assigns `link->flags = flags`.
+//   Borrows `link` and `flags`.
+// - `ctr_link_destroy` (`ctr_link.c:129-149`): no leading NULL guard
+//   (`nonnull`), destroys `trace_id`, `span_id`, `trace_state`, and `attr`,
+//   unlinks `&link->_head`, and calls `free(link)`.
+// - `ctr_scope_span_set_schema_url` (`ctr_scope.c:68-87`): NULL-guards
+//   `scope_span` and `url`, duplicates `url` via `cfl_sds_create`, destroys
+//   any prior `scope_span->schema_url`, and returns `0` or `-1`. Borrows
+//   `scope_span` and `url`.
+extern fn ctr_link_create_with_cid(span: ptr<mut, u8>,
+                                   trace_id_cid: ptr<mut, u8>,
+                                   span_id_cid: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(span);
+    ensures normal resource_borrowed(trace_id_cid);
+    ensures normal resource_borrowed(span_id_cid);
+    ensures normal resource_return_borrowed_from(span, nullable);
+};
+
+extern fn ctr_link_set_trace_state(link: ptr<mut, u8>,
+                                   trace_state: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(link);
+    ensures normal resource_borrowed(trace_state);
+    ensures normal resource_return_none();
+};
+
+extern fn ctr_link_set_dropped_attr_count(link: ptr<mut, u8>,
+                                          count: u32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(link);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_return_none();
+};
+
+extern fn ctr_link_set_flags(link: ptr<mut, u8>,
+                             flags: u32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(link);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_return_none();
+};
+
+extern fn ctr_link_destroy(link: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_unpublished(link, _head);
+    ensures normal resource_released(link, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn ctr_scope_span_set_schema_url(scope_span: ptr<mut, u8>,
+                                        url: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(scope_span);
+    ensures normal resource_borrowed(url);
+    ensures normal resource_return_none();
+};

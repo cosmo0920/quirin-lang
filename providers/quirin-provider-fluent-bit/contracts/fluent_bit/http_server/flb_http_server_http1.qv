@@ -20,3 +20,91 @@ contract {
     ensures normal resource_retained_by(server, session);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AD1):
+// - `flb_http1_response_commit` (`src/http_server/flb_http_server_http1.c:394-542`):
+//   formats status, headers, and optional body into a local `cfl_sds_t` buffer
+//   (destroyed on all post-allocation exits), appends it to
+//   `session->parent->outgoing_data`, and returns `0` or a negative error code.
+//   Borrows `response`.
+// - `flb_http1_response_set_header` (`src/http_server/flb_http_server_http1.c:545-560`):
+//   delegates to `flb_hash_table_add(response->headers, name, (int) name_length,
+//   value, (ssize_t) value_length)`. `flb_hash_table_add` copies `name` and
+//   copies `value` when `value_length > 0`, but stores `value` by unowned
+//   reference when `value_length == 0` (`src/flb_hash_table.c:374-394`); guarded
+//   retention `resource_retained_by(value, response) when value_length == 0`
+//   (C04.14.1).
+// - `flb_http1_response_set_status` (`src/http_server/flb_http_server_http1.c:562-566`):
+//   no-op returning `0`; borrows `response` and `status`.
+// - `flb_http1_response_set_body` (`src/http_server/flb_http_server_http1.c:568-572`):
+//   no-op returning `0`; borrows `response`, `body`, and `body_length`.
+// - `flb_http1_server_session_init` (`src/http_server/flb_http_server_http1.c:576-612`):
+//   initializes embedded caller-owned `session` (`inner_session`, `inner_request`,
+//   `inner_parser`, `stream`), stores unowned `session->parent = parent` (`:609`,
+//   also stored on `session->stream.parent` by `flb_http_stream_init` at `:602`),
+//   and returns `0` or `-1`. Borrows `session` and `parent`; retains `parent`
+//   on `session`.
+// - `flb_http1_server_session_destroy` (`src/http_server/flb_http_server_http1.c:614-627`):
+//   when `session->initialized`, releases `session->inner_session.channel` via
+//   `mk_channel_release`, destroys embedded `&session->stream`, and clears
+//   `session->initialized`. Does not free `session`; borrows `session`.
+
+extern fn flb_http1_response_commit(response: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(response);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http1_response_set_header(response: ptr<mut, u8>,
+                                        name: ptr<mut, u8>,
+                                        name_length: usize,
+                                        value: ptr<mut, u8>,
+                                        value_length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(response);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(name_length);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(value_length);
+    ensures normal resource_retained_by(value, response) when value_length == 0;
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http1_response_set_status(response: ptr<mut, u8>,
+                                        status: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(response);
+    ensures normal resource_borrowed(status);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http1_response_set_body(response: ptr<mut, u8>,
+                                      body: ptr<mut, u8>,
+                                      body_length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(response);
+    ensures normal resource_borrowed(body);
+    ensures normal resource_borrowed(body_length);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http1_server_session_init(session: ptr<mut, u8>,
+                                        parent: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(session);
+    ensures normal resource_borrowed(parent);
+    ensures normal resource_retained_by(parent, session);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http1_server_session_destroy(session: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(session);
+    ensures normal resource_return_none();
+};

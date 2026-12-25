@@ -124,3 +124,19 @@ contract {
     ensures normal resource_borrowed(id);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AD4):
+// - `flb_ra_parser_key_add` (`src/record_accessor/flb_ra_parser.c:139-158`,
+//   `include/fluent-bit/record_accessor/flb_ra_parser.h:61`): allocates
+//   `struct flb_ra_key` via `flb_malloc` (`:143`), copies `key` into `k->name`
+//   via `flb_sds_create(key)` (`:149`, calling `flb_free(k)` and returning
+//   `NULL` on OOM at `:152-153`), sets `k->subkeys = NULL`, and returns the
+//   fresh owned `struct flb_ra_key *` (or `NULL`). Borrows `rp` and `key`.
+extern fn flb_ra_parser_key_add(rp: ptr<mut, u8>,
+                                key: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(rp);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_return_owned(nullable);
+};

@@ -85,3 +85,14 @@ contract {
     ensures normal resource_borrowed(size);
     ensures normal resource_return_none();
 };
+
+// `lj_api.c:209-212` (`[-0, +0, -]`): copies stack slot `fromidx` into `toidx`
+// via `copy_slot` without allocating or invoking metamethods.
+extern fn lua_copy(L: ptr<mut, u8>, fromidx: i32, toidx: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(fromidx);
+    ensures normal resource_borrowed(toidx);
+    ensures normal resource_return_none();
+};

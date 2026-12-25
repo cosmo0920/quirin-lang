@@ -407,6 +407,10 @@
    "declaration": "int EVP_EncodeUpdate(EVP_ENCODE_CTX *ctx, unsigned char *out, int *outl, const unsigned char *in, int inl)",
    "header": "/usr/include/openssl/evp.h"
   },
+  "EVP_MD_CTX_clear_flags": {
+   "declaration": "void EVP_MD_CTX_clear_flags(EVP_MD_CTX *ctx, int flags)",
+   "header": "/usr/include/openssl/evp.h"
+  },
   "EVP_MD_CTX_free": {
    "declaration": "void EVP_MD_CTX_free(EVP_MD_CTX *ctx)",
    "header": "/usr/include/openssl/evp.h"
@@ -415,16 +419,40 @@
    "declaration": "const EVP_MD *EVP_MD_CTX_get0_md(const EVP_MD_CTX *ctx)",
    "header": "/usr/include/openssl/evp.h"
   },
+  "EVP_MD_CTX_get0_md_data": {
+   "declaration": "void *EVP_MD_CTX_get0_md_data(const EVP_MD_CTX *ctx)",
+   "header": "/usr/include/openssl/evp.h"
+  },
+  "EVP_MD_CTX_get_pkey_ctx": {
+   "declaration": "EVP_PKEY_CTX *EVP_MD_CTX_get_pkey_ctx(const EVP_MD_CTX *ctx)",
+   "header": "/usr/include/openssl/evp.h"
+  },
   "EVP_MD_CTX_new": {
    "declaration": "EVP_MD_CTX *EVP_MD_CTX_new(void)",
+   "header": "/usr/include/openssl/evp.h"
+  },
+  "EVP_MD_CTX_set_flags": {
+   "declaration": "void EVP_MD_CTX_set_flags(EVP_MD_CTX *ctx, int flags)",
+   "header": "/usr/include/openssl/evp.h"
+  },
+  "EVP_MD_CTX_test_flags": {
+   "declaration": "int EVP_MD_CTX_test_flags(const EVP_MD_CTX *ctx, int flags)",
    "header": "/usr/include/openssl/evp.h"
   },
   "EVP_MD_fetch": {
    "declaration": "EVP_MD *EVP_MD_fetch(OSSL_LIB_CTX *ctx, const char *algorithm, const char *properties)",
    "header": "/usr/include/openssl/evp.h"
   },
+  "EVP_MD_get0_description": {
+   "declaration": "const char *EVP_MD_get0_description(const EVP_MD *md)",
+   "header": "/usr/include/openssl/evp.h"
+  },
   "EVP_MD_get0_name": {
    "declaration": "const char *EVP_MD_get0_name(const EVP_MD *md)",
+   "header": "/usr/include/openssl/evp.h"
+  },
+  "EVP_MD_get0_provider": {
+   "declaration": "const OSSL_PROVIDER *EVP_MD_get0_provider(const EVP_MD *md)",
    "header": "/usr/include/openssl/evp.h"
   },
   "EVP_MD_get_block_size": {
@@ -447,8 +475,16 @@
    "declaration": "int EVP_MD_get_type(const EVP_MD *md)",
    "header": "/usr/include/openssl/evp.h"
   },
+  "EVP_MD_is_a": {
+   "declaration": "int EVP_MD_is_a(const EVP_MD *md, const char *name)",
+   "header": "/usr/include/openssl/evp.h"
+  },
   "EVP_MD_meth_set_cleanup": {
    "declaration": "int EVP_MD_meth_set_cleanup(EVP_MD *md, int (*cleanup)(EVP_MD_CTX *ctx))",
+   "header": "/usr/include/openssl/evp.h"
+  },
+  "EVP_MD_xof": {
+   "declaration": "int EVP_MD_xof(const EVP_MD *md)",
    "header": "/usr/include/openssl/evp.h"
   },
   "EVP_PKEY_asn1_set_free": {
@@ -485,6 +521,14 @@
   },
   "EVP_md5": {
    "declaration": "const EVP_MD *EVP_md5(void)",
+   "header": "/usr/include/openssl/evp.h"
+  },
+  "EVP_md5_sha1": {
+   "declaration": "const EVP_MD *EVP_md5_sha1(void)",
+   "header": "/usr/include/openssl/evp.h"
+  },
+  "EVP_md_null": {
+   "declaration": "const EVP_MD *EVP_md_null(void)",
    "header": "/usr/include/openssl/evp.h"
   },
   "EVP_sha1": {
@@ -593,6 +637,10 @@
   },
   "SSL_CTX_get0_privatekey": {
    "declaration": "EVP_PKEY *SSL_CTX_get0_privatekey(const SSL_CTX *ctx)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
+  "SSL_CTX_get0_security_ex_data": {
+   "declaration": "void *SSL_CTX_get0_security_ex_data(const SSL_CTX *ctx)",
    "header": "/usr/include/openssl/ssl.h"
   },
   "SSL_CTX_get_cert_store": {

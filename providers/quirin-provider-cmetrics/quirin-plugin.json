@@ -45,6 +45,7 @@
     {
       "functions": [
         "cmt_decode_opentelemetry_destroy",
+        "cmt_decode_opentelemetry_set_resource_budget",
         "decode_exponential_histogram_data_point_list",
         "decode_numerical_data_point_list",
         "validate_resource_expansion"
@@ -73,6 +74,7 @@
     },
     {
       "functions": [
+        "cmt_decode_statsd_create",
         "cmt_decode_statsd_destroy",
         "decode_labels",
         "decode_metrics_lines",
@@ -201,6 +203,9 @@
     {
       "functions": [
         "cmt_histogram_buckets_create_size",
+        "cmt_histogram_buckets_default_create",
+        "cmt_histogram_buckets_exponential_create",
+        "cmt_histogram_buckets_linear_create",
         "cmt_histogram_set_default",
         "histogram_get_metric"
       ],
@@ -385,6 +390,7 @@
         "cmt_mpack_consume_double_tag",
         "cmt_mpack_consume_int_tag",
         "cmt_mpack_consume_uint_tag",
+        "cmt_mpack_peek_array_length",
         "cmt_mpack_unpack_array",
         "cmt_mpack_unpack_map"
       ],

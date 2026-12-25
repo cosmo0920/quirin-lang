@@ -70,3 +70,17 @@ contract {
     ensures normal resource_borrowed(ctx);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `s3_checkpoint_upload` (`plugins/out_s3/s3_multipart.c:320-339`): persists
+//   the multipart upload manifest via `save_upload` and advances `upload` state
+//   fields; borrows `ctx` and `upload`.
+
+extern fn s3_checkpoint_upload(ctx: ptr<mut, u8>,
+                               upload: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(upload);
+    ensures normal resource_return_none();
+};

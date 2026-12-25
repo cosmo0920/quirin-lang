@@ -108,3 +108,78 @@ contract {
     ensures normal resource_borrowed(allocation_size);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AD2):
+// - `flb_input_ingress_destroy` (`src/flb_input_ingest.c:640-662`): null-safe
+//   on `ins`; disables the ingress queue, wakes waiters, destroys all queued
+//   `struct flb_input_ingress_event` entries via `flb_input_ingress_event_destroy`,
+//   and resets counters without freeing `ins`. Borrows `ins`.
+// - `flb_input_ingress_queue_log` (`src/flb_input_ingest.c:664-693`): allocates
+//   a fresh event and copies `buf[0..buf_size]` into `event->data.log.buf`
+//   (cleaning up on OOM), then hands `event` to `flb_input_ingress_enqueue`.
+//   Borrows all arguments.
+// - `flb_input_ingress_queue_log_take` (`src/flb_input_ingest.c:695-709`):
+//   thin wrapper forwarding to `flb_input_ingress_queue_log_take_records` with
+//   `records = 0`; unconditionally consumes `buf` when non-NULL and borrows all
+//   other arguments.
+// - `flb_input_ingress_queue_log_processed_take_records`
+//   (`src/flb_input_ingest.c:760-772`): thin wrapper forwarding to
+//   `flb_input_ingress_queue_log_take_internal` with `processed = FLB_TRUE`;
+//   unconditionally consumes `buf` when non-NULL and borrows all other arguments.
+extern fn flb_input_ingress_destroy(ins: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_ingress_queue_log(ins: ptr<mut, u8>,
+                                      tag: ptr<const, u8>,
+                                      tag_len: usize,
+                                      buf: ptr<const, u8>,
+                                      buf_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(buf_size);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_ingress_queue_log_take(ins: ptr<mut, u8>,
+                                           tag: ptr<const, u8>,
+                                           tag_len: usize,
+                                           buf: ptr<mut, u8>,
+                                           buf_size: usize,
+                                           allocation_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_consumed(buf, nullable);
+    ensures normal resource_borrowed(buf_size);
+    ensures normal resource_borrowed(allocation_size);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_ingress_queue_log_processed_take_records(ins: ptr<mut, u8>,
+                                                             records: usize,
+                                                             tag: ptr<const, u8>,
+                                                             tag_len: usize,
+                                                             buf: ptr<mut, u8>,
+                                                             buf_size: usize,
+                                                             allocation_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(records);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_consumed(buf, nullable);
+    ensures normal resource_borrowed(buf_size);
+    ensures normal resource_borrowed(allocation_size);
+    ensures normal resource_return_none();
+};

@@ -76,3 +76,18 @@ contract {
     ensures normal resource_borrowed(buf_size);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AD4):
+// - `snapshot_cleanup` (`src/stream_processor/flb_sp_snapshot.c:56-119`, single
+//   `static` definition across the tree): iterates `&snapshot->pages`, unpacks
+//   with a local `msgpack_unpacked` destroyed every iteration (`:106`), unlinks
+//   and frees emptied pages (`:113-115`), leaves `snapshot` itself intact, and
+//   returns `0`. Borrows `snapshot` and `tms`.
+extern fn snapshot_cleanup(snapshot: ptr<mut, u8>,
+                           tms: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(snapshot);
+    ensures normal resource_borrowed(tms);
+    ensures normal resource_return_none();
+};

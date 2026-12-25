@@ -40,3 +40,28 @@ contract {
     ensures normal resource_borrowed(destroy_variants);
     ensures normal resource_return_borrowed_from(ctx, nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AD4):
+// - `flb_cf_yaml_create` (`src/config_format/flb_cf_yaml.c:4303-4352`,
+//   `include/fluent-bit/config_format/flb_cf_yaml.h:24-25`): when `conf == NULL`
+//   (`resource_literal_argument(conf, 0)`), allocates a fresh `struct flb_cf`
+//   via `flb_cf_create()` (`:4312-4317`), initializes stack `local_ctx` and
+//   `composition`, reads and interprets YAML, cleans up `composition` (`:4340`)
+//   and `local_ctx` (`:4346,:4350`), destroys the fresh `conf` on any failure
+//   (`:4328,:4344`) and returns `NULL`, or returns the fresh owned
+//   `struct flb_cf *` on success. When `conf != NULL`, the return value aliases
+//   caller's `conf`, so non-literal `conf` stays fail-closed. Borrows all
+//   arguments.
+extern fn flb_cf_yaml_create(conf: ptr<mut, u8>,
+                             file_path: ptr<mut, u8>,
+                             buf: ptr<mut, u8>,
+                             size: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_literal_argument(conf, 0);
+    ensures normal resource_borrowed(conf);
+    ensures normal resource_borrowed(file_path);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_owned(nullable);
+};

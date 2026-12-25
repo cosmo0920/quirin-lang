@@ -8,3 +8,33 @@ contract {
     ensures normal resource_borrowed(config);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AD1):
+// - `flb_http_server_config_init`
+//   (`src/http_server/flb_http_server_config_map.c:23-41`): NULL-guarded;
+//   zeroes caller-owned `config` and initializes scalar defaults and static
+//   literal `http1_max_header_size`. Borrows `config`.
+// - `flb_http_server_config_map_set`
+//   (`src/http_server/flb_http_server_config_map.c:134-140`): delegates
+//   directly to `flb_config_map_set(config, properties, config_map, context)`.
+//   Borrows all arguments.
+
+extern fn flb_http_server_config_init(config: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_server_config_map_set(config: ptr<mut, u8>,
+                                         properties: ptr<mut, u8>,
+                                         config_map: ptr<mut, u8>,
+                                         context: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(properties);
+    ensures normal resource_borrowed(config_map);
+    ensures normal resource_borrowed(context);
+    ensures normal resource_return_none();
+};

@@ -51,3 +51,27 @@ contract {
     ensures normal resource_released(resources, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `azure_kusto_generate_random_integer`
+//   (`plugins/out_azure_kusto/azure_kusto_conf.c:497-548`): computes a jitter
+//   integer using stack-local buffers only.
+// - `azure_kusto_load_ingestion_resources`
+//   (`plugins/out_azure_kusto/azure_kusto_conf.c:551-785`): refreshes and
+//   rotates interior HA upstreams and identity token inside `ctx->resources`,
+//   freeing temporaries on error paths; borrows `ctx` and `config`.
+
+extern fn azure_kusto_generate_random_integer() -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+extern fn azure_kusto_load_ingestion_resources(ctx: ptr<mut, u8>,
+                                               config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

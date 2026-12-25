@@ -1941,8 +1941,8 @@
       "sha256": "14912f23d0cbae78637415b9cabfa600cbc6d7b41704055d3db3b28979729634"
     },
     "cfl/resource_list.qv": {
-      "clause_count": 20,
-      "declaration_count": 5,
+      "clause_count": 42,
+      "declaration_count": 9,
       "declarations": [
         {
           "clauses": 6,
@@ -2010,13 +2010,87 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "cfl_list_add_after",
+          "resource_mode": {
+            "container_effects": {
+              "0": {
+                "container_parameter": 2,
+                "effect": "published"
+              }
+            },
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "cfl_list_add_before",
+          "resource_mode": {
+            "container_effects": {
+              "0": {
+                "container_parameter": 2,
+                "effect": "published"
+              }
+            },
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "cfl_list_append",
+          "resource_mode": {
+            "container_effects": {
+              "0": {
+                "container_parameter": 1,
+                "effect": "published"
+              }
+            },
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "cfl_list_prepend",
+          "resource_mode": {
+            "container_effects": {
+              "0": {
+                "container_parameter": 1,
+                "effect": "published"
+              }
+            },
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "f8467179ccadd68d358c1d7338f493821831d4b764b2e2e9147953d3bce83f7c"
+      "sha256": "2b510fab5ba6d00038d2c7523825e8a5fc63c0fccafa76f95937040f7bc2a879"
     },
     "cfl/sds_lifetime.qv": {
       "clause_count": 183,

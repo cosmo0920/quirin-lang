@@ -140,3 +140,65 @@ contract {
     ensures normal resource_out_derived(tag, ins, nonnull);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AD2):
+// - `flb_input_log_append_processed` (`src/flb_input_log.c:1729-1744`):
+//   counts records via `flb_mp_count_log_records` when `records == 0` and
+//   delegates to `input_log_append_processed_internal(..., FLB_TRUE)`;
+//   borrows all arguments.
+// - `flb_input_log_append_skip_processor_stages` (`src/flb_input_log.c:1766-1781`):
+//   delegates to `input_log_append` with `flb_mp_count_log_records(buf, buf_size)`
+//   and `exact_records = FLB_TRUE`; borrows all arguments.
+// - `flb_input_log_append_records` (`src/flb_input_log.c:1784-1793`):
+//   delegates to `input_log_append(ins, 0, records, FLB_FALSE, tag, tag_len,
+//   buf, buf_size)`; borrows all arguments.
+extern fn flb_input_log_append_processed(ins: ptr<mut, u8>,
+                                         records: usize,
+                                         tag: ptr<const, u8>,
+                                         tag_len: usize,
+                                         buf: ptr<const, u8>,
+                                         buf_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(records);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(buf_size);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_log_append_skip_processor_stages(ins: ptr<mut, u8>,
+                                                     processor_starting_stage: usize,
+                                                     tag: ptr<const, u8>,
+                                                     tag_len: usize,
+                                                     buf: ptr<const, u8>,
+                                                     buf_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(processor_starting_stage);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(buf_size);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_log_append_records(ins: ptr<mut, u8>,
+                                       records: usize,
+                                       tag: ptr<const, u8>,
+                                       tag_len: usize,
+                                       buf: ptr<const, u8>,
+                                       buf_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(records);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(buf_size);
+    ensures normal resource_return_none();
+};

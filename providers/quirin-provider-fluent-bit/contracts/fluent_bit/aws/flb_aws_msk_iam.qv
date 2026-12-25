@@ -23,3 +23,31 @@ contract {
     ensures normal resource_released(ctx, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AD4):
+// - `flb_aws_msk_iam_provider_create` (`src/aws/flb_aws_msk_iam.c:172-209`,
+//   `include/fluent-bit/aws/flb_aws_msk_iam.h:76`): returns `NULL` if `!ctx`,
+//   creates `cred_tls` via `flb_tls_create` and `provider` via
+//   `flb_standard_chain_provider_create`, destroys `cred_tls` and returns `NULL`
+//   on provider failure (`:200-203`), attaches `provider->cred_tls = cred_tls`
+//   (released by `flb_aws_provider_destroy`), and returns the fresh owned
+//   `struct flb_aws_provider *` (nullable). Borrows `ctx`.
+// - `flb_aws_msk_iam_set_tls` (`src/aws/flb_aws_msk_iam.c:211-221`,
+//   `include/fluent-bit/aws/flb_aws_msk_iam.h:74`): returns `-1` if `!ctx || !tls`,
+//   otherwise copies `*tls` into `ctx->tls` and returns `0`. Borrows `ctx` and
+//   `tls`.
+extern fn flb_aws_msk_iam_provider_create(ctx: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_aws_msk_iam_set_tls(ctx: ptr<mut, u8>,
+                                  tls: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(tls);
+    ensures normal resource_return_none();
+};

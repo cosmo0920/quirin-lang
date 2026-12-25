@@ -106,3 +106,27 @@ contract {
     ensures normal resource_borrowed(db);
     ensures normal resource_return_none();
 };
+
+// `main.c:1166-1178`: reads `db->nChange` as `sqlite3_int64` under `db->mutex`.
+extern fn sqlite3_changes64(db: ptr<mut, u8>) -> i64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(db);
+    ensures normal resource_return_none();
+};
+
+// `main.c:1186-1198`: reads `db->nTotalChange` as `sqlite3_int64` under `db->mutex`.
+extern fn sqlite3_total_changes64(db: ptr<mut, u8>) -> i64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(db);
+    ensures normal resource_return_none();
+};
+
+// `main.c:4003-4014`: reads `db->autoCommit` under `db->mutex`.
+extern fn sqlite3_get_autocommit(db: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(db);
+    ensures normal resource_return_none();
+};

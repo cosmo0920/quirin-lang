@@ -74,3 +74,16 @@ contract {
     ensures normal resource_borrowed(config);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `remove_mpa_entry_create` (`plugins/out_loki/loki.c:53-72`): borrows `ctx`,
+//   allocates `struct flb_loki_remove_mpa_entry` via `flb_calloc`, creates its
+//   `flb_mp_accessor` (freeing `entry` on error), and returns owned `entry` or
+//   `NULL`.
+
+extern fn remove_mpa_entry_create(ctx: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_owned(nullable);
+};

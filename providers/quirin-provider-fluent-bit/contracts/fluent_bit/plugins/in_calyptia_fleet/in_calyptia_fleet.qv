@@ -34,3 +34,29 @@ contract {
     quant live #data: flb_in_calyptia_fleet_config.fleet_files_url |-> #released;
     quant live #data: flb_in_calyptia_fleet_config.u |-> #released;
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `calyptia_config_delete_by_ref` (`plugins/in_calyptia_fleet/in_calyptia_fleet.c:1999-2094`):
+//   dereferences `ref_name` under `ctx`, deletes matching config files and the
+//   ref file, frees all local SDS/array allocations on every path, and returns
+//   `FLB_TRUE` or `FLB_FALSE`; borrows `ctx` and `ref_name`.
+// - `calyptia_config_rollback` (`plugins/in_calyptia_fleet/in_calyptia_fleet.c:2200-2240`):
+//   removes any `"new"` ref, restores `"cur"` from `"old"`, cleans up local
+//   SDS buffers on every path, and returns `FLB_TRUE` or `FLB_FALSE`; borrows
+//   `ctx`.
+
+extern fn calyptia_config_delete_by_ref(ctx: ptr<mut, u8>,
+                                        ref_name: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(ref_name);
+    ensures normal resource_return_none();
+};
+
+extern fn calyptia_config_rollback(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};

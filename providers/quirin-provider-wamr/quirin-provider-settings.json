@@ -10,7 +10,10 @@
         "wasm_runtime_destroy_exec_env",
         "wasm_runtime_free",
         "wasm_runtime_full_init",
+        "wasm_runtime_get_version",
         "wasm_runtime_instantiate",
+        "wasm_runtime_is_import_func_linked",
+        "wasm_runtime_is_wasi_mode",
         "wasm_runtime_load",
         "wasm_runtime_malloc",
         "wasm_runtime_set_wasi_args_ex",
@@ -29,7 +32,10 @@
         "wasm_runtime_destroy_exec_env",
         "wasm_runtime_free",
         "wasm_runtime_full_init",
+        "wasm_runtime_get_version",
         "wasm_runtime_instantiate",
+        "wasm_runtime_is_import_func_linked",
+        "wasm_runtime_is_wasi_mode",
         "wasm_runtime_load",
         "wasm_runtime_malloc",
         "wasm_runtime_set_wasi_args_ex",
@@ -48,7 +54,10 @@
         "wasm_runtime_destroy_exec_env",
         "wasm_runtime_free",
         "wasm_runtime_full_init",
+        "wasm_runtime_get_version",
         "wasm_runtime_instantiate",
+        "wasm_runtime_is_import_func_linked",
+        "wasm_runtime_is_wasi_mode",
         "wasm_runtime_load",
         "wasm_runtime_malloc",
         "wasm_runtime_set_wasi_args_ex",
@@ -67,7 +76,10 @@
         "wasm_runtime_destroy_exec_env",
         "wasm_runtime_free",
         "wasm_runtime_full_init",
+        "wasm_runtime_get_version",
         "wasm_runtime_instantiate",
+        "wasm_runtime_is_import_func_linked",
+        "wasm_runtime_is_wasi_mode",
         "wasm_runtime_load",
         "wasm_runtime_malloc",
         "wasm_runtime_set_wasi_args_ex",
@@ -86,7 +98,10 @@
         "wasm_runtime_destroy_exec_env",
         "wasm_runtime_free",
         "wasm_runtime_full_init",
+        "wasm_runtime_get_version",
         "wasm_runtime_instantiate",
+        "wasm_runtime_is_import_func_linked",
+        "wasm_runtime_is_wasi_mode",
         "wasm_runtime_load",
         "wasm_runtime_malloc",
         "wasm_runtime_set_wasi_args_ex",
@@ -105,7 +120,10 @@
         "wasm_runtime_destroy_exec_env",
         "wasm_runtime_free",
         "wasm_runtime_full_init",
+        "wasm_runtime_get_version",
         "wasm_runtime_instantiate",
+        "wasm_runtime_is_import_func_linked",
+        "wasm_runtime_is_wasi_mode",
         "wasm_runtime_load",
         "wasm_runtime_malloc",
         "wasm_runtime_set_wasi_args_ex",
@@ -124,7 +142,10 @@
         "wasm_runtime_destroy_exec_env",
         "wasm_runtime_free",
         "wasm_runtime_full_init",
+        "wasm_runtime_get_version",
         "wasm_runtime_instantiate",
+        "wasm_runtime_is_import_func_linked",
+        "wasm_runtime_is_wasi_mode",
         "wasm_runtime_load",
         "wasm_runtime_malloc",
         "wasm_runtime_set_wasi_args_ex",
@@ -143,7 +164,10 @@
         "wasm_runtime_destroy_exec_env",
         "wasm_runtime_free",
         "wasm_runtime_full_init",
+        "wasm_runtime_get_version",
         "wasm_runtime_instantiate",
+        "wasm_runtime_is_import_func_linked",
+        "wasm_runtime_is_wasi_mode",
         "wasm_runtime_load",
         "wasm_runtime_malloc",
         "wasm_runtime_set_wasi_args_ex",
@@ -162,7 +186,10 @@
         "wasm_runtime_destroy_exec_env",
         "wasm_runtime_free",
         "wasm_runtime_full_init",
+        "wasm_runtime_get_version",
         "wasm_runtime_instantiate",
+        "wasm_runtime_is_import_func_linked",
+        "wasm_runtime_is_wasi_mode",
         "wasm_runtime_load",
         "wasm_runtime_malloc",
         "wasm_runtime_set_wasi_args_ex",
@@ -181,7 +208,10 @@
         "wasm_runtime_destroy_exec_env",
         "wasm_runtime_free",
         "wasm_runtime_full_init",
+        "wasm_runtime_get_version",
         "wasm_runtime_instantiate",
+        "wasm_runtime_is_import_func_linked",
+        "wasm_runtime_is_wasi_mode",
         "wasm_runtime_load",
         "wasm_runtime_malloc",
         "wasm_runtime_set_wasi_args_ex",
@@ -200,7 +230,10 @@
         "wasm_runtime_destroy_exec_env",
         "wasm_runtime_free",
         "wasm_runtime_full_init",
+        "wasm_runtime_get_version",
         "wasm_runtime_instantiate",
+        "wasm_runtime_is_import_func_linked",
+        "wasm_runtime_is_wasi_mode",
         "wasm_runtime_load",
         "wasm_runtime_malloc",
         "wasm_runtime_set_wasi_args_ex",
@@ -219,7 +252,10 @@
         "wasm_runtime_destroy_exec_env",
         "wasm_runtime_free",
         "wasm_runtime_full_init",
+        "wasm_runtime_get_version",
         "wasm_runtime_instantiate",
+        "wasm_runtime_is_import_func_linked",
+        "wasm_runtime_is_wasi_mode",
         "wasm_runtime_load",
         "wasm_runtime_malloc",
         "wasm_runtime_set_wasi_args_ex",
@@ -238,7 +274,10 @@
         "wasm_runtime_destroy_exec_env",
         "wasm_runtime_free",
         "wasm_runtime_full_init",
+        "wasm_runtime_get_version",
         "wasm_runtime_instantiate",
+        "wasm_runtime_is_import_func_linked",
+        "wasm_runtime_is_wasi_mode",
         "wasm_runtime_load",
         "wasm_runtime_malloc",
         "wasm_runtime_set_wasi_args_ex",
@@ -431,6 +470,7 @@
       "functions": [
         "wasm_runtime_addr_app_to_native",
         "wasm_runtime_addr_native_to_app",
+        "wasm_runtime_get_app_addr_range",
         "wasm_runtime_module_dup_data",
         "wasm_runtime_module_free",
         "wasm_runtime_module_malloc",
@@ -445,6 +485,7 @@
       "functions": [
         "wasm_runtime_addr_app_to_native",
         "wasm_runtime_addr_native_to_app",
+        "wasm_runtime_get_app_addr_range",
         "wasm_runtime_module_dup_data",
         "wasm_runtime_module_free",
         "wasm_runtime_module_malloc",
@@ -459,6 +500,7 @@
       "functions": [
         "wasm_runtime_addr_app_to_native",
         "wasm_runtime_addr_native_to_app",
+        "wasm_runtime_get_app_addr_range",
         "wasm_runtime_module_dup_data",
         "wasm_runtime_module_free",
         "wasm_runtime_module_malloc",
@@ -473,6 +515,7 @@
       "functions": [
         "wasm_runtime_addr_app_to_native",
         "wasm_runtime_addr_native_to_app",
+        "wasm_runtime_get_app_addr_range",
         "wasm_runtime_module_dup_data",
         "wasm_runtime_module_free",
         "wasm_runtime_module_malloc",
@@ -487,6 +530,7 @@
       "functions": [
         "wasm_runtime_addr_app_to_native",
         "wasm_runtime_addr_native_to_app",
+        "wasm_runtime_get_app_addr_range",
         "wasm_runtime_module_dup_data",
         "wasm_runtime_module_free",
         "wasm_runtime_module_malloc",
@@ -501,6 +545,7 @@
       "functions": [
         "wasm_runtime_addr_app_to_native",
         "wasm_runtime_addr_native_to_app",
+        "wasm_runtime_get_app_addr_range",
         "wasm_runtime_module_dup_data",
         "wasm_runtime_module_free",
         "wasm_runtime_module_malloc",
@@ -731,6 +776,19 @@
       "variadic": false
     },
     {
+      "arity": 4,
+      "function": "wasm_runtime_get_app_addr_range",
+      "module": "wamr/memory.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u64",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "bool",
+      "variadic": false
+    },
+    {
       "arity": 1,
       "function": "wasm_runtime_get_exception",
       "module": "wamr/exec.qv",
@@ -751,6 +809,18 @@
       "variadic": false
     },
     {
+      "arity": 3,
+      "function": "wasm_runtime_get_version",
+      "module": "wamr/runtime.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
       "arity": 5,
       "function": "wasm_runtime_instantiate",
       "module": "wamr/runtime.qv",
@@ -762,6 +832,27 @@
         "u32"
       ],
       "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "wasm_runtime_is_import_func_linked",
+      "module": "wamr/runtime.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "ptr<const, u8>"
+      ],
+      "result": "bool",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "wasm_runtime_is_wasi_mode",
+      "module": "wamr/runtime.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "bool",
       "variadic": false
     },
     {

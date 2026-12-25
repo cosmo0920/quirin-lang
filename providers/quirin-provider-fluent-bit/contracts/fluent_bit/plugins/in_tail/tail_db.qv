@@ -88,3 +88,52 @@ contract {
     ensures normal resource_borrowed(ctx);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `tail_db_lock` (`plugins/in_tail/tail_db.c:63-70`): returns `0` when
+//   `ctx->db == NULL`, otherwise delegates to `flb_sqldb_lock(ctx->db)`;
+//   borrows `ctx`.
+// - `tail_db_unlock` (`plugins/in_tail/tail_db.c:72-79`): returns `0` when
+//   `ctx->db == NULL`, otherwise delegates to `flb_sqldb_unlock(ctx->db)`;
+//   borrows `ctx`.
+// - `flb_tail_db_file_delete_by_id` (`plugins/in_tail/tail_db.c:159-185`):
+//   binds `id` to `ctx->stmt_delete_file`, steps/clears/resets the statement,
+//   and returns `0` or `-1`; borrows `ctx` and `id`.
+// - `flb_tail_db_stale_file_delete_temp_table` (`plugins/in_tail/tail_db.c:338-467`):
+//   deletes unmonitored inodes via a SQLite temporary table, finalizing the
+//   local `stmt_insert_inode` statement on every exit path and returning `0`
+//   or `-1`; borrows all arguments.
+
+extern fn tail_db_lock(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn tail_db_unlock(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_tail_db_file_delete_by_id(ctx: ptr<mut, u8>,
+                                        id: u64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(id);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_tail_db_stale_file_delete_temp_table(ctx: ptr<mut, u8>,
+                                                   file_count: u64,
+                                                   db_locked: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(file_count);
+    ensures normal resource_borrowed(db_locked);
+    ensures normal resource_return_none();
+};

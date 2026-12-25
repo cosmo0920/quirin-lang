@@ -29,3 +29,36 @@ contract {
     ensures normal resource_borrowed(count);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `fts_window_runtime_start` (`plugins/processor_fts/fts_window_runtime.c:171-201`):
+//   initializes `ctx->window_outcomes`, enables ingress on `ctx->window_input`,
+//   and schedules `ctx->window_timer`; borrows `ctx` and returns `0` or `-1`.
+// - `fts_window_runtime_stop` (`plugins/processor_fts/fts_window_runtime.c:203-219`):
+//   invalidates `ctx->window_timer` and stops `ctx->window` when non-null;
+//   borrows `ctx`.
+// - `fts_window_runtime_destroy` (`plugins/processor_fts/fts_window_runtime.c:221-231`):
+//   invalidates `ctx->window_timer`, destroys `ctx->window`, and frees
+//   `ctx->window_key`, nulling those fields without freeing `ctx` itself;
+//   borrows `ctx`.
+
+extern fn fts_window_runtime_start(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn fts_window_runtime_stop(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn fts_window_runtime_destroy(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};

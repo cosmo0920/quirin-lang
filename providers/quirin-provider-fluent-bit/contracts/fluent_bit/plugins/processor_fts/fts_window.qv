@@ -45,3 +45,60 @@ contract {
     ensures normal resource_borrowed(window);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `fts_window_create` (`plugins/processor_fts/fts_window.c:196-239`):
+//   validates limits, allocates a fresh `struct fts_window` with inline hash
+//   buckets via `flb_calloc`, and returns it or `NULL`; borrows all scalar
+//   arguments and returns a nullable owned handle.
+// - `fts_window_begin` (`plugins/processor_fts/fts_window.c:249-255`):
+//   samples time and marks `window->active = 1` when non-null and inactive;
+//   borrows `window`.
+// - `fts_window_classify` (`plugins/processor_fts/fts_window.c:257-260`):
+//   delegates to `fts_window_classify_work(window, key, length, NULL)`;
+//   borrows all arguments.
+// - `fts_window_pending` (`plugins/processor_fts/fts_window.c:375-378`):
+//   read-only accessor returning `window != NULL ? window->pending : 0`;
+//   borrows `window`.
+
+extern fn fts_window_create(max_keys: usize,
+                            max_key_bytes: usize,
+                            limit: usize,
+                            hold_ms: u64,
+                            late_ms: u64,
+                            ready_ms: u64) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(max_keys);
+    ensures normal resource_borrowed(max_key_bytes);
+    ensures normal resource_borrowed(limit);
+    ensures normal resource_borrowed(hold_ms);
+    ensures normal resource_borrowed(late_ms);
+    ensures normal resource_borrowed(ready_ms);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn fts_window_begin(window: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(window);
+    ensures normal resource_return_none();
+};
+
+extern fn fts_window_classify(window: ptr<mut, u8>,
+                              key: ptr<const, u8>,
+                              length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(window);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_return_none();
+};
+
+extern fn fts_window_pending(window: ptr<mut, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(window);
+    ensures normal resource_return_none();
+};
