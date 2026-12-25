@@ -39,6 +39,7 @@ typedef __SIZE_TYPE__ size_t;
 void *rr_alloc(size_t n); void rr_free(void *p); void rr_use(void *p);
 void *rr_lookup(int k); void *rr_make(void *owner, const char *name);
 void *rr_handle(void *owner); void rr_handle_destroy(void *h);
+void *rr_handle_nullable(void *owner); void *rr_make_nullable(void *owner, const char *name);
 void *rr_keep(void *p); void rr_drop(void *p);
 void *rr_get(int k); void *rr_bad(void *p); void rr_release(void *p);
 struct holder { void *owner; void *slot; };
@@ -353,4 +354,104 @@ fn a_declared_drop_takes_over_the_callers_reference() {
         "g",
     );
     assert!(rows["g"].mentions("DoubleRelease"), "{rows:?}");
+}
+
+// ---------------------------------------------------------------------------
+// Card U1 (§C04.14.2): Nullable-result retention
+// ---------------------------------------------------------------------------
+
+#[test]
+fn nullable_result_holder_frees_retained_on_null_branch_and_after_destroy_is_safe() {
+    if !clang_available() {
+        return;
+    }
+    // Positive: on `if (!r)`, no retention occurred so `rr_free(x)` is Safe;
+    // on the non-null path, destroying `r` ends retention before `rr_free(x)`.
+    let row = one(
+        "void f(void) {\n\
+         void *x = rr_alloc(8);\n\
+         void *r = rr_handle_nullable(x);\n\
+         if (!r) { rr_free(x); return; }\n\
+         rr_use(r);\n\
+         rr_handle_destroy(r);\n\
+         rr_free(x);\n\
+         }",
+        "f",
+    );
+    assert!(row.safe(), "{row:?}");
+
+    // Positive: caller-formal retained on nullable heap result.
+    let row = one(
+        "void f(void *owner) {\n\
+         void *r = rr_handle_nullable(owner);\n\
+         if (!r) return;\n\
+         rr_use(r);\n\
+         rr_handle_destroy(r);\n\
+         }",
+        "f",
+    );
+    assert!(row.safe(), "{row:?}");
+
+    // Positive: caller-formal retained on nullable reference-counted result.
+    let row = one(
+        "void f(void *owner) {\n\
+         void *r = rr_make_nullable(owner, \"name\");\n\
+         if (!r) return;\n\
+         rr_use(r);\n\
+         rr_drop(r);\n\
+         }",
+        "f",
+    );
+    assert!(row.safe(), "{row:?}");
+}
+
+#[test]
+fn nullable_result_holder_fail_closed_controls() {
+    if !clang_available() {
+        return;
+    }
+    // Negative 1: freeing `x` before `rr_handle_destroy(r)` on the non-null branch.
+    let row = one(
+        "void f(void) {\n\
+         void *x = rr_alloc(8);\n\
+         void *r = rr_handle_nullable(x);\n\
+         if (!r) { rr_free(x); return; }\n\
+         rr_free(x);\n\
+         rr_handle_destroy(r);\n\
+         }",
+        "f",
+    );
+    assert!(
+        !row.safe() && row.mentions("retention-released-while-held"),
+        "{row:?}"
+    );
+
+    // Negative 2: freeing `x` unconditionally without checking `r == NULL`.
+    let row = one(
+        "void f(void) {\n\
+         void *x = rr_alloc(8);\n\
+         void *r = rr_handle_nullable(x);\n\
+         rr_free(x);\n\
+         if (r) rr_handle_destroy(r);\n\
+         }",
+        "f",
+    );
+    assert!(
+        !row.safe() && row.mentions("retention-released-while-held"),
+        "{row:?}"
+    );
+
+    // Negative 3: returning `r` on the non-null branch while it still retains `owner`.
+    let row = one(
+        "void *f(void *owner) {\n\
+         void *r = rr_handle_nullable(owner);\n\
+         if (!r) return 0;\n\
+         return r;\n\
+         }",
+        "f",
+    );
+    assert!(
+        row.refused() && row.mentions("retention-undecided"),
+        "{row:?}"
+    );
 }

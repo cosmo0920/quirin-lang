@@ -1,0 +1,32 @@
+// Contracts for src/http_server/api/v2/reload.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`src/http_server/api/v2/reload.c:37-133, 189-193`,
+//  `src/http_server/api/v2/reload.h:26`):
+// - `api_v2_reload` (`:189-193`): registers file-local static `cb_reload` on
+//   `hs` at string literal `"/api/v2/reload"` via `flb_hs_register_endpoint`
+//   and returns its `int` status. Borrows `hs`.
+// - `handle_reload_request` (`:37-133`, static): packs reload status into a
+//   stack-local `msgpack_sbuffer`, exports it to JSON via
+//   `flb_msgpack_raw_to_json_sds`, copies the payload into `response` via
+//   `flb_hs_response_set_payload` (or sets status 500 and commits on error),
+//   and destroys all local buffers on every exit path. Borrows `response` and
+//   `config`.
+
+extern fn api_v2_reload(hs: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(hs);
+    ensures normal resource_return_none();
+};
+
+extern fn handle_reload_request(response: ptr<mut, u8>,
+                                config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(response);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

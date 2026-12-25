@@ -1,0 +1,93 @@
+// Contracts for src/flb_router_condition.c.
+
+module contract;
+
+extern fn flb_router_chunk_context_destroy(context: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`src/flb_router_condition.c:52-77`, single static definition across the
+// tree): looks up `key` in `record->cobj_group_attributes->variant` (when
+// `use_group_attributes` is set) or `get_body_variant(record)` via read-only
+// `cfl_kvlist_fetch`, returning a borrowed `struct cfl_variant *` owned by
+// `record` or `NULL`.
+extern fn get_otel_container_variant(record: ptr<mut, u8>,
+                                     key: ptr<const, u8>,
+                                     use_group_attributes: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(record);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(use_group_attributes);
+    ensures normal resource_return_borrowed_from(record, nullable);
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `flb_router_chunk_context_reset` (`src/flb_router_condition.c:165-185`):
+//   returns early on `NULL`; otherwise destroys interior owned fields
+//   (`chunk_cobj`, `log_decoder`, `log_encoder`) and resets them to `NULL`
+//   without freeing `context` itself.
+// - `flb_router_chunk_context_prepare_logs`
+//   (`src/flb_router_condition.c:192-253`): lazily allocates `log_encoder`,
+//   `log_decoder`, and `chunk_cobj` on `context`, resets the decoder over
+//   `chunk->data[0..chunk->size]`, and decodes records into `context->chunk_cobj`
+//   (calling `flb_router_chunk_context_reset(context)` on error). Borrows both
+//   `context` and `chunk`; returns status `i32`.
+// - `flb_condition_eval_logs` (`src/flb_router_condition.c:275-314`): compiles
+//   and caches `route->condition`, prepares `context` from `chunk`, and
+//   evaluates each record via `flb_condition_evaluate_ex(compiled, record,
+//   route_logs_get_variant)` (where `route_logs_get_variant` is the static
+//   read-only lookup at `:122-150`). Borrows all arguments; returns `i32`.
+// - `flb_router_route_get_condition` (`src/flb_router_condition.c:404-411`):
+//   delegates to `route_condition_get_compiled(route->condition)`, returning a
+//   borrowed compiled `struct flb_condition *` cached on `route->condition`
+//   (owned by `route`) or `NULL`.
+// - `route_condition_get_compiled` (`src/flb_router_condition.c:580-603`,
+//   single static definition): lazily compiles `condition` via
+//   `route_condition_compile` (`:501-578`), caches the result on
+//   `condition->compiled`, and returns that borrowed pointer or `NULL`.
+
+extern fn flb_router_chunk_context_reset(context: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_router_chunk_context_prepare_logs(context: ptr<mut, u8>,
+                                                chunk: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(chunk);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_condition_eval_logs(chunk: ptr<mut, u8>,
+                                  context: ptr<mut, u8>,
+                                  route: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(chunk);
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(route);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_router_route_get_condition(route: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(route);
+    ensures normal resource_return_borrowed_from(route, nullable);
+};
+
+extern fn route_condition_get_compiled(condition: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(condition);
+    ensures normal resource_return_borrowed_from(condition, nullable);
+};

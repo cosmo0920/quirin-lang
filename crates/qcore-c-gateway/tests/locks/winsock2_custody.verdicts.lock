@@ -2,7 +2,7 @@
   "cases": {
     "balanced_getaddrinfo": {
       "contracts": "libc/socket+unistd+win32/winsock2+win32_handles",
-      "contracts_sha256": "b4ae70aa03e618e246cdd86044697db444c638320a6d2f902d32337daff794b6",
+      "contracts_sha256": "013fa6600e95d8fffd5077d47c67ef00ae4ff18da6199f88ee06360e0e22ada1",
       "diagnostics": [],
       "entry": "balanced_getaddrinfo",
       "rule_citation": null,
@@ -11,7 +11,7 @@
     },
     "balanced_posix": {
       "contracts": "libc/socket+unistd+win32/winsock2+win32_handles",
-      "contracts_sha256": "b4ae70aa03e618e246cdd86044697db444c638320a6d2f902d32337daff794b6",
+      "contracts_sha256": "013fa6600e95d8fffd5077d47c67ef00ae4ff18da6199f88ee06360e0e22ada1",
       "diagnostics": [],
       "entry": "balanced_posix",
       "rule_citation": null,
@@ -20,7 +20,7 @@
     },
     "balanced_winsock": {
       "contracts": "libc/socket+unistd+win32/winsock2+win32_handles",
-      "contracts_sha256": "b4ae70aa03e618e246cdd86044697db444c638320a6d2f902d32337daff794b6",
+      "contracts_sha256": "013fa6600e95d8fffd5077d47c67ef00ae4ff18da6199f88ee06360e0e22ada1",
       "diagnostics": [],
       "entry": "balanced_winsock",
       "rule_citation": null,
@@ -29,7 +29,7 @@
     },
     "double_closesocket": {
       "contracts": "libc/socket+unistd+win32/winsock2+win32_handles",
-      "contracts_sha256": "b4ae70aa03e618e246cdd86044697db444c638320a6d2f902d32337daff794b6",
+      "contracts_sha256": "013fa6600e95d8fffd5077d47c67ef00ae4ff18da6199f88ee06360e0e22ada1",
       "diagnostics": [
         "DoubleRelease { acquisition_line: 56 }"
       ],
@@ -40,7 +40,7 @@
     },
     "leaked_winsock": {
       "contracts": "libc/socket+unistd+win32/winsock2+win32_handles",
-      "contracts_sha256": "b4ae70aa03e618e246cdd86044697db444c638320a6d2f902d32337daff794b6",
+      "contracts_sha256": "013fa6600e95d8fffd5077d47c67ef00ae4ff18da6199f88ee06360e0e22ada1",
       "diagnostics": [
         "Leak { acquisition_line: 39 }"
       ],
@@ -51,7 +51,7 @@
     },
     "use_after_closesocket": {
       "contracts": "libc/socket+unistd+win32/winsock2+win32_handles",
-      "contracts_sha256": "b4ae70aa03e618e246cdd86044697db444c638320a6d2f902d32337daff794b6",
+      "contracts_sha256": "013fa6600e95d8fffd5077d47c67ef00ae4ff18da6199f88ee06360e0e22ada1",
       "diagnostics": [
         "UnknownAlias { variable: \"s\" }",
         "UseAfterClose { acquisition_line: 47, kind: Descriptor }"
@@ -63,7 +63,7 @@
     },
     "win32_handle_and_error_check": {
       "contracts": "libc/socket+unistd+win32/winsock2+win32_handles",
-      "contracts_sha256": "b4ae70aa03e618e246cdd86044697db444c638320a6d2f902d32337daff794b6",
+      "contracts_sha256": "013fa6600e95d8fffd5077d47c67ef00ae4ff18da6199f88ee06360e0e22ada1",
       "diagnostics": [],
       "entry": "win32_handle_and_error_check",
       "rule_citation": null,
@@ -72,7 +72,7 @@
     },
     "wsa_error_check": {
       "contracts": "libc/socket+unistd+win32/winsock2+win32_handles",
-      "contracts_sha256": "b4ae70aa03e618e246cdd86044697db444c638320a6d2f902d32337daff794b6",
+      "contracts_sha256": "013fa6600e95d8fffd5077d47c67ef00ae4ff18da6199f88ee06360e0e22ada1",
       "diagnostics": [],
       "entry": "wsa_error_check",
       "rule_citation": null,

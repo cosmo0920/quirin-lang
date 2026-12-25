@@ -1,0 +1,50 @@
+// Contracts for lib/cmetrics/src/cmt_decode_msgpack.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_decode_msgpack.c:328-378`):
+// - `unpack_label`: NULL-guards `reader` and `target_label_list`; allocates a
+//   `struct cmt_map_label` via `calloc`, reads either a nil tag or a string
+//   tag via `cmt_mpack_consume_string_tag` into `new_label->name`, frees
+//   `new_label` on every error path (`:349`, `:357`, `:370`), and links
+//   `&new_label->_head` into `target_label_list` on success (`:375`). Borrows
+//   `reader`, `index`, and `target_label_list`; returns status `i32`.
+
+extern fn unpack_label(reader: ptr<mut, u8>,
+                       index: usize,
+                       target_label_list: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(index);
+    ensures normal resource_borrowed(target_label_list);
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_decode_msgpack.c:39-58`, `:164-182`):
+// - `create_counter_instance`: NULL-guards `map`, allocates `struct cmt_counter`
+//   via `calloc`, links `counter->map = map` and `map->parent = (void *) counter`,
+//   and returns `CMT_DECODE_MSGPACK_SUCCESS` (or an error code on NULL/OOM).
+//   Borrows `map`; returns status `i32`.
+// - `create_metric_instance`: dispatches on `map->type` to the matching
+//   `create_{counter,gauge,summary,histogram,exp_histogram,untyped}_instance`
+//   helper (each identical in custody: NULL-guards `map`, allocates the metric
+//   struct via `calloc`, attaches it to `map->parent` with back-pointer
+//   `<metric>->map = map`, and returns status `i32`), or returns
+//   `CMT_DECODE_MSGPACK_INVALID_ARGUMENT_ERROR`. Borrows `map`; returns status
+//   `i32`.
+extern fn create_counter_instance(map: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_return_none();
+};
+
+extern fn create_metric_instance(map: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_return_none();
+};

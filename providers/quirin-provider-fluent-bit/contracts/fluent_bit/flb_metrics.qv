@@ -1,0 +1,69 @@
+// Contracts for src/flb_metrics.c.
+
+module contract;
+
+extern fn flb_metrics_add(id: i32,
+                          title: ptr<const, u8>,
+                          metrics: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(id);
+    ensures normal resource_borrowed(title);
+    ensures normal resource_borrowed(metrics);
+    ensures normal resource_return_none();
+};
+
+// src/flb_metrics.c:188-206. Unconditionally walks `metrics->list`, frees each
+// metric entry, frees `metrics->title`, and calls `flb_free(metrics)` (NULL
+// faults at `&metrics->list`).
+extern fn flb_metrics_destroy(metrics: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(metrics, nonnull);
+    ensures normal resource_return_none();
+    quant live #metrics: flb_metrics.title |-> #released;
+};
+
+// `flb_metrics_dump_values` (`src/flb_metrics.c:225-250`): packs metrics into a
+// freshly allocated msgpack sbuffer, unconditionally writing `*out_buf` and
+// `*out_size` before returning `0`.
+extern fn flb_metrics_dump_values(out_buf: ptr<mut, ptr<mut, u8>>,
+                                  out_size: ptr<mut, u8>,
+                                  me: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_out(out_buf, nullable);
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_written(out_size);
+    ensures normal resource_borrowed(me);
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave N4):
+// - `flb_metrics_title` (`src/flb_metrics.c:102-123`,
+//   `include/fluent-bit/flb_metrics.h:85`): truncates `title` to
+//   `FLB_METRIC_LENGTH_LIMIT`, destroys any existing `metrics->title`, copies
+//   `title` via `flb_sds_create_len`, and returns `0` or `-1`. Borrows `title`
+//   and `metrics`.
+extern fn flb_metrics_title(title: ptr<const, u8>,
+                            metrics: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(title);
+    ensures normal resource_borrowed(metrics);
+    ensures normal resource_return_none();
+};
+
+// - `flb_metrics_fluentbit_add` (`src/flb_metrics.c:351-373`,
+//   `include/fluent-bit/flb_metrics.h:94`): reads `ctx->init_time` and
+//   `ctx->hot_reloaded_count` and attaches internal Fluent Bit counters/gauges
+//   to `cmt` using stack-local `hostname[128]` and string literals; returns `0`.
+//   Borrows `ctx` and `cmt`.
+extern fn flb_metrics_fluentbit_add(ctx: ptr<mut, u8>,
+                                    cmt: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(cmt);
+    ensures normal resource_return_none();
+};

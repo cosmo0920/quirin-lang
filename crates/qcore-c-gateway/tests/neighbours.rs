@@ -162,7 +162,14 @@ fn leaks(summary: &LegacyFunctionSummary) -> Vec<usize> {
 /// assertion below fails if a module ever stops carrying one.
 fn declarations_of(module: &str) -> String {
     let normalized = normalize_newlines(module);
-    let module = strip_licence_notice(&normalized);
+    let mut module = strip_licence_notice(&normalized);
+    while let Some(rest) = module
+        .strip_prefix("//")
+        .and_then(|s| s.split_once('\n').map(|(_, rest)| rest))
+        .or_else(|| module.strip_prefix('\n'))
+    {
+        module = rest;
+    }
     let header = "module contract;\n";
     assert!(
         module.starts_with(header),
@@ -1094,7 +1101,7 @@ fn the_modules_under_test_are_the_production_ones() {
 
 /// The size module the card appends `cio_chunk_get_real_size` to.
 const SIZES: &str =
-    include_str!("../../../providers/qcore-provider-chunkio/contracts/chunkio/chunk_sizes.qv");
+    include_str!("../../../providers/qcore-provider-chunkio/contracts/chunkio/cio_chunk.qv");
 /// Each module's text before the card's section is the module at the card's base.
 const CARD_MARKER: &str = "// ## Card W45-FB-BACKLOG-CIO-RETURN-CODES";
 

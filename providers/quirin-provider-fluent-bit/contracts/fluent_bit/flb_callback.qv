@@ -1,0 +1,10 @@
+// Contracts for src/flb_callback.c.
+
+module contract;
+
+extern fn flb_callback_destroy(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ctx, nonnull);
+    ensures normal resource_return_none();
+};

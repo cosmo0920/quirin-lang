@@ -1,0 +1,19 @@
+// Contracts for src/flb_api.c.
+
+module contract;
+
+// src/flb_api.c:29-59. `flb_api_create` allocates `struct flb_api` with
+// `flb_malloc` and populates function-pointer fields only; `flb_api_destroy`
+// calls `flb_free(api)`.
+extern fn flb_api_create() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_api_destroy(api: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(api, nullable);
+    ensures normal resource_return_none();
+};

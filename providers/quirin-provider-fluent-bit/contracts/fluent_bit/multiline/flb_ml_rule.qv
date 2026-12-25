@@ -1,0 +1,25 @@
+// Contracts for src/multiline/flb_ml_rule.c.
+
+module contract;
+
+extern fn flb_ml_rule_create(ml_parser: ptr<mut, u8>,
+                             from_states: ptr<mut, u8>,
+                             regex_pattern: ptr<mut, u8>,
+                             to_state: ptr<mut, u8>,
+                             end_pattern: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ml_parser);
+    ensures normal resource_borrowed(from_states);
+    ensures normal resource_borrowed(regex_pattern);
+    ensures normal resource_borrowed(to_state);
+    ensures normal resource_borrowed(end_pattern);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_ml_rule_destroy(rule: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(rule, nonnull);
+    ensures normal resource_return_none();
+};

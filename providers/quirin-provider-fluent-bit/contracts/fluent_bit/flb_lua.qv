@@ -1,0 +1,77 @@
+// Contracts for src/flb_lua.c.
+
+module contract;
+
+extern fn flb_lua_tomsgpack(l: ptr<mut, u8>,
+                            pck: ptr<mut, u8>,
+                            index: i32,
+                            l2cc: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(l);
+    ensures normal resource_borrowed(pck);
+    ensures normal resource_borrowed(index);
+    ensures normal resource_borrowed(l2cc);
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`src/flb_lua.c`):
+// - `lua_pushmpack_value` (`:109-224`, static): reads mpack tags/values from
+//   `reader` and pushes Lua values (copying string/bin/ext bytes via
+//   `lua_pushlstring`) onto `l`, recursing up to `FLB_LUA_MPACK_MAX_DEPTH`;
+//   borrows all arguments and returns scalar status `i32`.
+// - `flb_lua_pushmsgpack` (`:244-340`, `include/fluent-bit/flb_lua.h:92`):
+//   traverses `o` and pushes Lua values onto `l` (copying strings via
+//   `lua_pushlstring`); borrows `l` and `o`.
+// - `lua_toarray_mpack` (`:491-510`, static): iterates Lua array elements at
+//   `index` on `l`, writes mpack array tag to `writer`, and delegates each
+//   element to `flb_lua_tompack`; borrows all arguments.
+// - `flb_lua_tompack` (`:686-773`, `include/fluent-bit/flb_lua.h:97`): mpack
+//   counterpart of `flb_lua_tomsgpack`, serializing the Lua value at
+//   `-1 + index` into `writer`; borrows all arguments.
+
+extern fn lua_pushmpack_value(l: ptr<mut, u8>,
+                              reader: ptr<mut, u8>,
+                              depth: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(l);
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(depth);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_lua_pushmsgpack(l: ptr<mut, u8>, o: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(l);
+    ensures normal resource_borrowed(o);
+    ensures normal resource_return_none();
+};
+
+extern fn lua_toarray_mpack(l: ptr<mut, u8>,
+                            writer: ptr<mut, u8>,
+                            index: i32,
+                            l2cc: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(l);
+    ensures normal resource_borrowed(writer);
+    ensures normal resource_borrowed(index);
+    ensures normal resource_borrowed(l2cc);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_lua_tompack(l: ptr<mut, u8>,
+                          writer: ptr<mut, u8>,
+                          index: i32,
+                          l2cc: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(l);
+    ensures normal resource_borrowed(writer);
+    ensures normal resource_borrowed(index);
+    ensures normal resource_borrowed(l2cc);
+    ensures normal resource_return_none();
+};

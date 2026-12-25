@@ -53,11 +53,16 @@ pub enum RetentionHolder {
     /// program as far as the caller can tell.
     Global,
     /// Card **REFCOUNT-REFERENCE-RETURNING-DECLARATIONS** (§C04.14.2, gateway
-    /// rule 13e): the object the call returns (`resource_retained_by(p,
-    /// result)`), which the declaration's `resource_return_owned(nonnull)`
-    /// hands its caller. The caller must show `p`'s object outlives the
-    /// handle: the handle is released, or its last reference dropped, first.
-    Result,
+    /// rule 13e) & Card **U1** (Nullable-Result Retention): the object the call
+    /// returns. Plain `resource_retained_by(p, result)` (`nullable: false`)
+    /// requires `resource_return_owned(nonnull)`; explicit
+    /// `resource_retained_by(p, result, nullable)` (`nullable: true`) requires
+    /// `resource_return_owned(nullable)`, retaining `p` on the non-null branch
+    /// only and canceling retention on the `result == NULL` branch.
+    Result {
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        nullable: bool,
+    },
 }
 
 /// `resource_retained_by(p, h)`: the parameter at `retained` is kept by `holder`.

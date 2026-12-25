@@ -2611,7 +2611,7 @@ fn load_function_in(
         Vec::new();
     // Card CALLEE-RETENTION-CLASS1: every `resource_retained_by(p, h)` and
     // `resource_holder_reset(h)`, as written, in clause order.
-    let mut retentions: Vec<(String, String, Option<retained_by::WrittenGuard>)> = Vec::new();
+    let mut retentions: Vec<(String, String, bool, Option<retained_by::WrittenGuard>)> = Vec::new();
     let mut resets: Vec<String> = Vec::new();
     // Card SLOT-MOVE-AND-INTERIOR-BORROW: every `resource_slot_moved(s, n)` and
     // `resource_out_derived(s, p, n)`, as written, in clause order.
@@ -3033,7 +3033,13 @@ fn load_function_in(
         if let Some((guarded, guard)) = retained_by::split_guard(expression)? {
             match predicate_call(guarded)?.as_slice() {
                 [name, p, h] if name == retained_by::RETAINED_BY => {
-                    retentions.push((p.clone(), h.clone(), Some(guard)));
+                    retentions.push((p.clone(), h.clone(), false, Some(guard)));
+                    continue;
+                }
+                [name, p, h, qualifier]
+                    if name == retained_by::RETAINED_BY && qualifier == "nullable" =>
+                {
+                    retentions.push((p.clone(), h.clone(), true, Some(guard)));
                     continue;
                 }
                 _ => {
@@ -3078,7 +3084,11 @@ fn load_function_in(
         // every mode is read.
         match words.as_slice() {
             [retained_by::RETAINED_BY, p, h] => {
-                retentions.push(((*p).to_owned(), (*h).to_owned(), None));
+                retentions.push(((*p).to_owned(), (*h).to_owned(), false, None));
+                continue;
+            }
+            [retained_by::RETAINED_BY, p, h, "nullable"] => {
+                retentions.push(((*p).to_owned(), (*h).to_owned(), true, None));
                 continue;
             }
             [retained_by::HOLDER_RESET, h] => {
@@ -3449,7 +3459,7 @@ fn load_function_in(
     // contract keeps the plain borrowed `i32` every other consumer reads. A
     // kind on any other borrowed position still rejects (`check_kinds`).
     let mut retained_descriptors = BTreeSet::new();
-    for (retained, _, _) in &retentions {
+    for (retained, _, _, _) in &retentions {
         let Some(&position) = names.get(retained.as_str()) else {
             continue;
         };

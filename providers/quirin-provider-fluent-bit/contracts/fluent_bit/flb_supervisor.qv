@@ -1,0 +1,39 @@
+// Contracts for src/flb_supervisor.c.
+
+module contract;
+
+// `supervisor_log` (`src/flb_supervisor.c:76-91`): formats `fmt` and variadic
+// tail via `va_start`/`vsnprintf`/`va_end` into a stack-local `char buf[512]`
+// and forwards `buf` to `flb_log_print`. Borrows `level`, `fmt`, and every
+// trailing variadic argument; returns `void`.
+extern fn supervisor_log(level: i32, fmt: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(level);
+    ensures normal resource_borrowed(fmt);
+    ensures normal resource_variadic_borrowed_tail();
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave N4):
+// - `supervisor_apply_grace` (`src/flb_supervisor.c:113-142`, file-static,
+//   unique across the tree): updates file-static integer grace variables and
+//   logs via `supervisor_log`; borrows `grace` and `grace_input`, returns
+//   `void`.
+extern fn supervisor_apply_grace(grace: i32, grace_input: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(grace);
+    ensures normal resource_borrowed(grace_input);
+    ensures normal resource_return_none();
+};
+
+// - `supervisor_install_parent_handlers` (`src/flb_supervisor.c:292-304`,
+//   file-static, unique across the tree): initializes a stack-local
+//   `struct sigaction` and installs `supervisor_parent_signal` for SIGHUP,
+//   SIGTERM, SIGINT, and SIGQUIT; takes no arguments, returns `void`.
+extern fn supervisor_install_parent_handlers() -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};

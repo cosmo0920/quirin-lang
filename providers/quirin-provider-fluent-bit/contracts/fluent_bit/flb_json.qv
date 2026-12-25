@@ -1,0 +1,73 @@
+// Contracts for src/flb_json.c.
+
+module contract;
+
+extern fn flb_json_mut_arr_size(array: ptr<mut, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(array);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_json_mut_obj_add_int(document: ptr<mut, u8>,
+                                   object: ptr<mut, u8>,
+                                   key: ptr<const, u8>,
+                                   value: i64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(document);
+    ensures normal resource_borrowed(object);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_json_mut_obj_add_real(document: ptr<mut, u8>,
+                                    object: ptr<mut, u8>,
+                                    key: ptr<const, u8>,
+                                    value: f64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(document);
+    ensures normal resource_borrowed(object);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_json_mut_obj_add_strncpy(document: ptr<mut, u8>,
+                                       object: ptr<mut, u8>,
+                                       key: ptr<const, u8>,
+                                       value: ptr<const, u8>,
+                                       length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(document);
+    ensures normal resource_borrowed(object);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_return_none();
+};
+
+// `flb_json_mut_write` (`src/flb_json.c:1550`): writes `*length` on every non-NULL return.
+extern fn flb_json_mut_write(document: ptr<mut, u8>,
+                             length: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    quant #depends_on when ret != null ensures initialized(#length);
+    ensures normal resource_borrowed(document);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_return_owned(nullable);
+};
+
+// `flb_json_mut_write_pretty` (`src/flb_json.c:1564`): writes `*length` on every non-NULL return.
+extern fn flb_json_mut_write_pretty(document: ptr<mut, u8>,
+                                    length: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    quant #depends_on when ret != null ensures initialized(#length);
+    ensures normal resource_borrowed(document);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_return_owned(nullable);
+};

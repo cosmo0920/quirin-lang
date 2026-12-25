@@ -1,0 +1,147 @@
+// Contracts for src/multiline/flb_ml.c.
+
+module contract;
+
+extern fn flb_ml_destroy(ml: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ml, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_ml_flush_stream_group(ml_parser: ptr<mut, u8>,
+                                    mst: ptr<mut, u8>,
+                                    group: ptr<mut, u8>,
+                                    forced_flush: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ml_parser);
+    ensures normal resource_borrowed(mst);
+    ensures normal resource_borrowed(group);
+    ensures normal resource_borrowed(forced_flush);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_ml_register_context(group: ptr<mut, u8>,
+                                  tm: ptr<mut, u8>,
+                                  map: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(group);
+    ensures normal resource_borrowed(tm);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_ml_stream_group_purge_metadata(group: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(group);
+    ensures normal resource_return_none();
+};
+
+// `ml_append_try_parser` (`src/multiline/flb_ml.c:627-705`, static, audited
+// against da48bebbd878116853252914d9766491449e770f): dispatches to
+// `ml_append_try_parser_type_text` (`:539-571`) or `_type_map` (`:573-625`),
+// frees any parser-allocated `out_buf` before returning (`:693-695`,
+// `:700-702`), looks up the stream via `flb_ml_stream_get`, and calls
+// `process_append` (`:439-537`, which copies into stream group buffers and may
+// flush via `flb_ml_flush_stream_group`). Borrows all arguments and returns a
+// scalar status.
+extern fn ml_append_try_parser(parser: ptr<mut, u8>,
+                               stream_id: u64,
+                               type: i32,
+                               tm: ptr<mut, u8>,
+                               buf: ptr<mut, u8>,
+                               size: usize,
+                               metadata: ptr<mut, u8>,
+                               map: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(parser);
+    ensures normal resource_borrowed(stream_id);
+    ensures normal resource_borrowed(type);
+    ensures normal resource_borrowed(tm);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_borrowed(metadata);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`src/multiline/flb_ml.c:58-66`, `static uint64_t time_ms_now()`): calls
+// `flb_time_get(&tm)` on a stack-local `struct flb_time` and returns a
+// millisecond timestamp scalar. No resource custody effects.
+extern fn time_ms_now() -> u64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`src/multiline/flb_ml.c:83-98`, `include/fluent-bit/multiline/flb_ml.h:371`):
+// compares `str` via `strcasecmp` against `"regex"`, `"endswith"`, `"equal"`,
+// `"eq"` and returns the multiline type enum scalar (or `-1`). Borrows `str`.
+extern fn flb_ml_type_lookup(str: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(str);
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave N3):
+// - `breakline_prepare` (`src/multiline/flb_ml.c:181-198`, `static inline`,
+//   single TU across the tree): when `parser_i->key_content` is NULL and
+//   `stream_group->buf` is non-empty without a trailing `'\n'`, appends `"\n"`
+//   to `stream_group->buf` via `flb_sds_cat_safe` (interior of `stream_group`).
+//   Borrows both arguments; no custody transfer or callbacks.
+// - `flb_deduplication_list_init` (`src/multiline/flb_ml.c:1183-1186`):
+//   initializes caller-owned `deduplication_list` head via `cfl_list_init`.
+//   Borrows `deduplication_list`; no allocation, release, or callbacks.
+// - `flb_ml_msgpack_object_destroy` (`src/multiline/flb_ml.c:1273-1325`,
+//   file-static, single TU across the tree): leading NULL guard (`:1277`),
+//   recursively frees owned interior buffers of `*obj` and zeroes `*obj`
+//   without freeing `obj` itself (callers pass interior/stack `msgpack_object`
+//   pointers). Borrows `obj`; no callbacks.
+//
+// Omitted fail-closed in Wave N3:
+// - `ml_append_try_parser_type_text` (`src/multiline/flb_ml.c:539-571`): on
+//   return `0`, `*out_buf` is either a fresh heap allocation from
+//   `flb_parser_do` (when `parser->ml_parser->parser != NULL`, setting
+//   `*out_release = FLB_TRUE`) or a borrowed alias of `buf` (when NULL, leaving
+//   `*out_release` unchanged); out-param custody conditioned on another
+//   out-param flag is not expressible in `resource_contract_v1`.
+// - `flb_ml_flush_parser_instance` (`src/multiline/flb_ml.c:100-121`): calls
+//   `flb_ml_flush_stream_group` (`:118`), which invokes unmodeled callback
+//   `mst->cb_flush` (`:1809-1813`).
+// - `package_content` (`src/multiline/flb_ml.c:207-393`): calls
+//   `flb_ml_flush_stream_group` directly (`:324,331,372,379`) and via
+//   `flb_ml_rule_process`, invoking unmodeled callback `mst->cb_flush`.
+// - `flb_ml_append_object` (`src/multiline/flb_ml.c:799-901`): invokes
+//   unmodeled callback `mst->cb_flush` via `flb_ml_flush_stream_group`
+//   directly (`:897`) and transitively via `ml_append_try_parser` (`:833,857`)
+//   and `flb_ml_flush_parser_instance` (`:878`).
+
+extern fn breakline_prepare(parser_i: ptr<mut, u8>,
+                            stream_group: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(parser_i);
+    ensures normal resource_borrowed(stream_group);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_deduplication_list_init(deduplication_list: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(deduplication_list);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_ml_msgpack_object_destroy(obj: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(obj);
+    ensures normal resource_return_none();
+};

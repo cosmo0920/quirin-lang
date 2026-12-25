@@ -1,0 +1,39 @@
+// Contracts for src/flb_oauth2_jwt.c.
+
+module contract;
+
+extern fn flb_oauth2_jwt_context_create(config: ptr<mut, u8>,
+                                        cfg: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(cfg);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_oauth2_jwt_context_destroy(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ctx, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_oauth2_jwt_destroy(jwt: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(jwt);
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`src/flb_oauth2_jwt.c:175-201`, static): leading guard
+// `if (!cache || !cache->entries) return;`; destroys all cached
+// `struct flb_oauth2_jwks_key` entries and `cache->entries`, setting
+// `cache->entries = NULL`. Does NOT free `cache` itself (callers pass
+// `&ctx->jwks_cache`, `:1374`); borrows `cache`.
+extern fn oauth2_jwks_cache_destroy(cache: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cache);
+    ensures normal resource_return_none();
+};

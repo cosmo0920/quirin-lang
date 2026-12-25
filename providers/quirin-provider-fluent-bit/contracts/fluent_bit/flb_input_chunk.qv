@@ -40,3 +40,109 @@ contract {
     ensures normal resource_borrowed(size);
     ensures normal resource_return_none();
 };
+
+extern fn flb_chunk_route_plugin_matches(o_ins: ptr<mut, u8>,
+                                         route: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(o_ins);
+    ensures normal resource_borrowed(route);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_chunk_down(ic: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ic);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_chunk_get_tag(ic: ptr<mut, u8>,
+                                  tag_buf: ptr<mut, ptr<const, u8>>,
+                                  tag_len: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ic);
+    ensures normal resource_borrowed(tag_buf);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_out_derived(tag_buf, ic, nullable);
+    ensures normal resource_written(tag_buf);
+    ensures normal resource_written(tag_len);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_chunk_output_size_subtract(o_ins: ptr<mut, u8>,
+                                               bytes: usize) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(o_ins);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_chunk_update_output_instances(ic: ptr<mut, u8>,
+                                                  chunk_size: isize) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ic);
+    ensures normal resource_borrowed(chunk_size);
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `flb_input_chunk_set_up` (`src/flb_input_chunk.c:3089-3096`, declared at
+//   `include/fluent-bit/flb_input_chunk.h:179`): if `cio_chunk_is_up(ic->chunk)`
+//   is `CIO_FALSE`, delegates to `cio_chunk_up(ic->chunk)` (which borrows the
+//   chunk and may invoke `cio_options.log_cb`); borrows `ic`, returns `int`.
+// - `flb_input_chunk_find_space_new_data` (`src/flb_input_chunk.c:1111-1160`,
+//   declared at `include/fluent-bit/flb_input_chunk.h:182`): walks
+//   `&ic->in->config->outputs` and calls `flb_input_chunk_release_space_compound`
+//   to evict older chunks (skipping `ic` itself via `flb_input_chunk_safe_delete`
+//   at `:912-914`). Borrows `ic` and `chunk_size`; returns count of over-limit
+//   outputs that could not free enough space.
+// - `memrb_input_chunk_release_space` (`src/flb_input_chunk.c:3098-3155`):
+//   static helper that iterates `&ins->chunks` and destroys task-safe older
+//   chunks/tasks owned by `ins` without freeing `ins`, unconditionally writing
+//   `*dropped_bytes` (`:3146`) and `*dropped_chunks` (`:3147`) on every exit;
+//   returns `0` or `-1`.
+//
+// Deliberately omitted (fail-closed):
+// - `input_chunk_append_raw` (`src/flb_input_chunk.c:3158-3534`): dispatches
+//   open filter plugin callbacks (`cb_filter`) via `flb_filter_do` (`:3351`)
+//   and the stream processor via `flb_sp_do` (`:3458`).
+// - `input_chunk_create` (`src/flb_input_chunk.c:2429-2567`): dual/published
+//   ownership (links `ic` into `&in->chunks` at `:2545`, publishes `ic` into
+//   `in->ht_*_chunks` at `:2551-2564`, and returns `ic` where `input_chunk_get`
+//   destroys it on error at `:2852` but leaves it owned by `in` on success)
+//   plus conditional retention `ic->in = in` (`:2517`) on non-NULL return only.
+extern fn flb_input_chunk_set_up(ic: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ic);
+    ensures normal resource_callback_member_invoked(ic, cio_options.log_cb, _, _, _, _, _);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_chunk_find_space_new_data(ic: ptr<mut, u8>,
+                                              chunk_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ic);
+    ensures normal resource_borrowed(chunk_size);
+    ensures normal resource_return_none();
+};
+
+extern fn memrb_input_chunk_release_space(ins: ptr<mut, u8>,
+                                          required_space: usize,
+                                          dropped_chunks: ptr<mut, u8>,
+                                          dropped_bytes: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(required_space);
+    ensures normal resource_borrowed(dropped_chunks);
+    ensures normal resource_borrowed(dropped_bytes);
+    ensures normal resource_written(dropped_chunks);
+    ensures normal resource_written(dropped_bytes);
+    ensures normal resource_return_none();
+};

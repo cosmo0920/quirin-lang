@@ -1,0 +1,10 @@
+// Contracts for include/fluent-bit/flb_stream.h.
+
+module contract;
+
+extern fn flb_stream_enable_thread_safety(stream: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_return_none();
+};

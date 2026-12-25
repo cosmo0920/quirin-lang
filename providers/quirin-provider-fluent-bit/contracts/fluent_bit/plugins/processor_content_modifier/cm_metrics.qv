@@ -1,0 +1,36 @@
+// Contracts for plugins/processor_content_modifier/cm_metrics.c.
+
+module contract;
+
+// Fluent Bit `processor_content_modifier` plugin external-linkage helpers
+// (`plugins/processor_content_modifier/{cm_metrics.c,cm_opentelemetry.c,
+// cm_traces.c,cm_utils.c}`) — resource-projection vocabulary version 1
+// (`resource_view`).
+//
+// Audited against Fluent Bit 26af7778b95dcdd148e4abe7afdddc94a7a2dcd7:
+// - `cm_metrics_process` (`plugins/processor_content_modifier/cm_metrics.c:267-343`)
+//   and `cm_traces_process` (`cm_traces.c:580-618`): modify the input context
+//   in place and alias `*out_*` to the input pointer; borrow all 6 arguments.
+// - `cm_otel_get_attributes` (`cm_opentelemetry.c:136-170`) and
+//   `cm_otel_get_scope_metadata` (`:219-272`): fetch or insert sub-kvlist
+//   entries owned by `kvlist`, returning a borrowed pointer into `kvlist` or
+//   `NULL`.
+// - `cm_utils_hash_transformer` (`cm_utils.c:62-158`): hashes `value` in place
+//   after destroying its temporary converted variant; borrows both arguments.
+
+extern fn cm_metrics_process(ins: ptr<mut, u8>,
+                             ctx: ptr<mut, u8>,
+                             in_cmt: ptr<mut, u8>,
+                             out_cmt: ptr<mut, u8>,
+                             tag: ptr<const, u8>,
+                             tag_len: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(in_cmt);
+    ensures normal resource_borrowed(out_cmt);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_return_none();
+};

@@ -696,6 +696,315 @@
       "premises": {},
       "sha256": "6635b0d4037c727251abe9cbd3907bb925b628bc9fd6a1d5d0b3f25073f245a9"
     },
+    "monkey/mk_config.qv": {
+      "clause_count": 4,
+      "declaration_count": 1,
+      "declarations": [
+        {
+          "clauses": 4,
+          "name": "mk_config_listen_parse",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "de363032e5c94c5cb229c8331b7132051d833e213031a8db37d94bd7cce4f187"
+    },
+    "monkey/mk_file.qv": {
+      "clause_count": 5,
+      "declaration_count": 1,
+      "declarations": [
+        {
+          "clauses": 5,
+          "name": "mk_file_get_info",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "63e8eb71967cd2024910e06104aa40fefc695f887335221f8b349944f6b00c48"
+    },
+    "monkey/mk_header.qv": {
+      "clause_count": 9,
+      "declaration_count": 2,
+      "declarations": [
+        {
+          "clauses": 5,
+          "name": "mk_header_prepare",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "mk_header_set_http_status",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "d59ee274620d395fcd7bcd9c94471e386b65def3c6d8c151e481bd80b4ab90e2"
+    },
+    "monkey/mk_http_thread.qv": {
+      "clause_count": 2,
+      "declaration_count": 1,
+      "declarations": [
+        {
+          "clauses": 2,
+          "name": "thread_get_libco_params",
+          "resource_mode": {
+            "parameters": [],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "61cf07e0aa47b1297458904188f6924bcd7b65f08dffe7576283694348c9b02d"
+    },
+    "monkey/mk_list.qv": {
+      "clause_count": 3,
+      "declaration_count": 1,
+      "declarations": [
+        {
+          "clauses": 3,
+          "name": "mk_list_init",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "349e97d8d3ce47e06793580418f9761f7f0aecdaa202539fc5b4a2e73fca7f85"
+    },
+    "monkey/mk_memory.qv": {
+      "clause_count": 6,
+      "declaration_count": 2,
+      "declarations": [
+        {
+          "clauses": 3,
+          "name": "mk_ptr_free",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "mk_ptr_reset",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "fb86a1655444327e5a825d6c5118e57763c626d21e0a50a2697eeb9fb4c99c8c"
+    },
+    "monkey/mk_rconf.qv": {
+      "clause_count": 10,
+      "declaration_count": 3,
+      "declarations": [
+        {
+          "clauses": 3,
+          "name": "mk_rconf_free",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": false
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "mk_rconf_open",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "mk_rconf_section_get",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "borrowed",
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "e9f90fe4fbda28695b927c392c522484329c26379ef3062ff7f5941d457a2714"
+    },
+    "monkey/mk_stream.qv": {
+      "clause_count": 3,
+      "declaration_count": 1,
+      "declarations": [
+        {
+          "clauses": 3,
+          "name": "mk_channel_release",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": true
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "f9d037009ef7a4c3fb8cbc52834b15f3ca14513a2b762cb1e7ba94e5d1fc57bd"
+    },
+    "monkey/mk_string.qv": {
+      "clause_count": 8,
+      "declaration_count": 2,
+      "declarations": [
+        {
+          "clauses": 5,
+          "name": "mk_string_copy_substr",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "mk_string_split_free",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": false
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "6b5d84901b9ad4e998e7c913681a2194145073dd7176f27c3091a53943f4dda9"
+    },
+    "monkey/mk_utils.qv": {
+      "clause_count": 3,
+      "declaration_count": 1,
+      "declarations": [
+        {
+          "clauses": 3,
+          "name": "mk_utils_worker_rename",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "458000344c2fbc8de9bf999f95ab227c65540d5d5655c8260d3807ae3da875f5"
+    },
     "monkey/native_platform_matrix.qv": {
       "clause_count": 70,
       "declaration_count": 10,
@@ -767,165 +1076,13 @@
       "premises": {},
       "sha256": "461ffc45eca5cfe826fc6ba00c66a10c7e240a04f58453603a218814c7755659"
     },
-    "monkey/rconf_file_header.qv": {
-      "clause_count": 44,
-      "declaration_count": 12,
+    "monkey/rbtree.qv": {
+      "clause_count": 3,
+      "declaration_count": 1,
       "declarations": [
         {
-          "clauses": 5,
-          "name": "mk_file_get_info",
-          "resource_mode": {
-            "parameters": [
-              "borrowed",
-              "borrowed",
-              "borrowed"
-            ],
-            "result": "none"
-          },
-          "resource_table": "functions"
-        },
-        {
           "clauses": 3,
-          "name": "mk_rconf_open",
-          "resource_mode": {
-            "parameters": [
-              "borrowed"
-            ],
-            "result": {
-              "owned": {
-                "nullable": true
-              }
-            }
-          },
-          "resource_table": "functions"
-        },
-        {
-          "clauses": 3,
-          "name": "mk_rconf_free",
-          "resource_mode": {
-            "parameters": [
-              {
-                "released": {
-                  "nullable": false
-                }
-              }
-            ],
-            "result": "none"
-          },
-          "resource_table": "functions"
-        },
-        {
-          "clauses": 4,
-          "name": "mk_rconf_section_get",
-          "resource_mode": {
-            "parameters": [
-              "borrowed",
-              "borrowed"
-            ],
-            "result": {
-              "derived": {
-                "const_dropped": false,
-                "extent": "borrowed",
-                "nullable": true,
-                "parameter": 0
-              }
-            }
-          },
-          "resource_table": "functions"
-        },
-        {
-          "clauses": 3,
-          "name": "mk_ptr_free",
-          "resource_mode": {
-            "parameters": [
-              "borrowed"
-            ],
-            "result": "none"
-          },
-          "resource_table": "functions"
-        },
-        {
-          "clauses": 5,
-          "name": "mk_header_prepare",
-          "resource_mode": {
-            "parameters": [
-              "borrowed",
-              "borrowed",
-              "borrowed"
-            ],
-            "result": "none"
-          },
-          "resource_table": "functions"
-        },
-        {
-          "clauses": 5,
-          "name": "mk_string_copy_substr",
-          "resource_mode": {
-            "parameters": [
-              "borrowed",
-              "borrowed",
-              "borrowed"
-            ],
-            "result": {
-              "owned": {
-                "nullable": true
-              }
-            }
-          },
-          "resource_table": "functions"
-        },
-        {
-          "clauses": 3,
-          "name": "mk_string_split_free",
-          "resource_mode": {
-            "parameters": [
-              {
-                "released": {
-                  "nullable": false
-                }
-              }
-            ],
-            "result": "none"
-          },
-          "resource_table": "functions"
-        },
-        {
-          "clauses": 3,
-          "name": "mk_utils_worker_rename",
-          "resource_mode": {
-            "parameters": [
-              "borrowed"
-            ],
-            "result": "none"
-          },
-          "resource_table": "functions"
-        },
-        {
-          "clauses": 4,
-          "name": "mk_header_set_http_status",
-          "resource_mode": {
-            "parameters": [
-              "borrowed",
-              "borrowed"
-            ],
-            "result": "none"
-          },
-          "resource_table": "functions"
-        },
-        {
-          "clauses": 3,
-          "name": "mk_ptr_reset",
-          "resource_mode": {
-            "parameters": [
-              "borrowed"
-            ],
-            "result": "none"
-          },
-          "resource_table": "functions"
-        },
-        {
-          "clauses": 3,
-          "name": "mk_list_init",
+          "name": "rb_tree_destroy",
           "resource_mode": {
             "parameters": [
               "borrowed"
@@ -939,7 +1096,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "db2407bfbeba742dcde06c722503dc280a3c6c01f2801b7fd546d7bb7ee91803"
+      "sha256": "3ba562840f83c3d6240bbbe65734e4451941f37fa8675baed16c40212f040dc5"
     },
     "monkey/result_range.qv": {
       "clause_count": 4,
@@ -1863,7 +2020,17 @@
     "monkey/intrusive_list.qv",
     "monkey/logging.qv",
     "monkey/memory.qv",
-    "monkey/rconf_file_header.qv",
+    "monkey/mk_config.qv",
+    "monkey/mk_file.qv",
+    "monkey/mk_header.qv",
+    "monkey/mk_http_thread.qv",
+    "monkey/mk_list.qv",
+    "monkey/mk_memory.qv",
+    "monkey/mk_rconf.qv",
+    "monkey/mk_stream.qv",
+    "monkey/mk_string.qv",
+    "monkey/mk_utils.qv",
+    "monkey/rbtree.qv",
     "monkey/scalar_observation.qv",
     "monkey/server_core.qv",
     "monkey/string.qv",

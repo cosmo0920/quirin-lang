@@ -1,0 +1,9 @@
+// Contracts for lib/chunkio/src/cio_utils.c.
+
+module contract;
+
+extern fn cio_getpagesize() -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};

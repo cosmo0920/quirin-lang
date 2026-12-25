@@ -1,0 +1,14 @@
+// Contracts for src/multiline/flb_ml_group.c.
+
+module contract;
+
+extern fn flb_ml_group_cat(group: ptr<mut, u8>,
+                           data: ptr<const, u8>,
+                           len: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(group);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};

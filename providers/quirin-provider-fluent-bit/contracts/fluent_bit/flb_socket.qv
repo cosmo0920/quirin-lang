@@ -1,0 +1,10 @@
+// Contracts for src/flb_socket.c.
+
+module contract;
+
+extern fn flb_socket_error(fd: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_return_none();
+};

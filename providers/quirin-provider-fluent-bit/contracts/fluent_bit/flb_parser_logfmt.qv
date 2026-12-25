@@ -1,0 +1,36 @@
+// Contracts for src/flb_parser_logfmt.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave M5):
+// - `logfmt_parser` (`src/flb_parser_logfmt.c:63-254`, file-static, single TU
+//   across the tree): scans `in_buf[0..in_size]` using `parser` and `time_key`
+//   without retaining any input pointer; when `*map_size != 0`, packs entries
+//   into `tmp_pck` via `flb_parser_typecast` or `msgpack_pack_*` (freeing any
+//   temporary `out_str` allocated for escaped values before continuing) and
+//   updates `*time_lookup` / `*tmfrac` when a timestamp key is matched; when
+//   `*map_size == 0`, counts pairs into `*map_size`. All pointer arguments are
+//   borrowed; returns `last_byte` or `-1`.
+
+extern fn logfmt_parser(parser: ptr<mut, u8>,
+                        in_buf: ptr<const, u8>,
+                        in_size: usize,
+                        tmp_pck: ptr<mut, u8>,
+                        time_key: ptr<mut, u8>,
+                        time_key_len: usize,
+                        time_lookup: ptr<mut, u8>,
+                        tmfrac: ptr<mut, u8>,
+                        map_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(parser);
+    ensures normal resource_borrowed(in_buf);
+    ensures normal resource_borrowed(in_size);
+    ensures normal resource_borrowed(tmp_pck);
+    ensures normal resource_borrowed(time_key);
+    ensures normal resource_borrowed(time_key_len);
+    ensures normal resource_borrowed(time_lookup);
+    ensures normal resource_borrowed(tmfrac);
+    ensures normal resource_borrowed(map_size);
+    ensures normal resource_return_none();
+};

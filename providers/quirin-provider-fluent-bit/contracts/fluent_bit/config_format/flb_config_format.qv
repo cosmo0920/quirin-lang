@@ -1,0 +1,120 @@
+// Contracts for src/config_format/flb_config_format.c.
+
+module contract;
+
+// src/config_format/flb_config_format.c:998. When `cf == NULL`, allocates and
+// returns a fresh owned `struct flb_cf` (or NULL on failure).
+extern fn flb_cf_create_from_file(cf: ptr<mut, u8>, file: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_literal_argument(cf, 0);
+    ensures normal resource_borrowed(cf);
+    ensures normal resource_borrowed(file);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_cf_destroy(cf: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(cf, nonnull);
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`src/config_format/flb_config_format.c:361-373`,
+//  `include/fluent-bit/config_format/flb_cf.h:155`):
+// - `flb_cf_set_origin_format`: validates `format` and stores `cf->format = format`;
+//   returns 0 on success or -1 on invalid format. Borrows all arguments.
+extern fn flb_cf_set_origin_format(cf: ptr<mut, u8>, format: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cf);
+    ensures normal resource_borrowed(format);
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card K1):
+// - `flb_cf_env_var_add` (`src/config_format/flb_config_format.c:680-743`,
+//   `include/fluent-bit/config_format/flb_cf.h:166-170`): allocates `struct flb_cf_env_var`
+//   with `flb_calloc`, copies `name`/`value`/`uri` via `flb_sds_create_len` (cleaning up
+//   partial allocations and returning `NULL` on any failure), links `ev->_head` into
+//   `cf->env` (`:740`, freed by `flb_cf_destroy` at `:342-354`), and returns `ev`
+//   borrowed from `cf` (nullable). All arguments are borrowed.
+// - `flb_cf_group_destroy` (`src/config_format/flb_config_format.c:887-896`,
+//   `include/fluent-bit/config_format/flb_cf.h:195`): dereferences `g` unconditionally
+//   (nonnull), destroys `g->name` and `g->properties`, unlinks `g->_head` (`mk_list_del`,
+//   `:894`), and frees `g` (`flb_free`, `:895`).
+// - `flb_cf_section_destroy` (`src/config_format/flb_config_format.c:998-1024`,
+//   `include/fluent-bit/config_format/flb_cf.h:200`): `cf` is unused (borrowed);
+//   dereferences `s` unconditionally (nonnull), destroys `s->name`, `s->properties`, and
+//   each group in `s->groups`, unconditionally unlinks `s->_head` (`:1017`; conditional
+//   `_head_section` unlink at `:1019-1021` is not stated), and frees `s` (`flb_free`, `:1023`).
+// - `section_destroy_list` (`src/config_format/flb_config_format.c:1026-1036`, static):
+//   iterates `list` (`mk_list_foreach_safe`), destroys each section via
+//   `flb_cf_section_destroy(cf, s)`, and leaves `cf` and `list` header intact. Borrows
+//   `cf` and `list`.
+// - `dump_section` (`src/config_format/flb_config_format.c:1080-1121`, static):
+//   read-only debug printing of `s`, its properties, and its groups; borrows `s`.
+// - `dump_section_list` (`src/config_format/flb_config_format.c:1165-1174`, static):
+//   iterates `list` calling `dump_section(s)` for read-only debug printing; borrows `list`.
+extern fn flb_cf_env_var_add(cf: ptr<mut, u8>,
+                             name: ptr<mut, u8>,
+                             name_len: usize,
+                             value: ptr<mut, u8>,
+                             value_len: usize,
+                             uri: ptr<mut, u8>,
+                             uri_len: usize,
+                             refresh_interval: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cf);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(name_len);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(value_len);
+    ensures normal resource_borrowed(uri);
+    ensures normal resource_borrowed(uri_len);
+    ensures normal resource_borrowed(refresh_interval);
+    ensures normal resource_return_borrowed_from(cf, nullable);
+};
+
+extern fn flb_cf_group_destroy(g: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_unpublished(g, _head);
+    ensures normal resource_released(g, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_cf_section_destroy(cf: ptr<mut, u8>,
+                                 s: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cf);
+    ensures normal resource_unpublished(s, _head);
+    ensures normal resource_released(s, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn section_destroy_list(cf: ptr<mut, u8>,
+                               list: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cf);
+    ensures normal resource_borrowed(list);
+    ensures normal resource_return_none();
+};
+
+extern fn dump_section(s: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(s);
+    ensures normal resource_return_none();
+};
+
+extern fn dump_section_list(list: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(list);
+    ensures normal resource_return_none();
+};

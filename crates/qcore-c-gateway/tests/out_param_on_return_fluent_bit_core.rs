@@ -37,14 +37,22 @@ use qcore_schemas::relational_post::RelationOp;
 const FLB_PIPE: &str =
     include_str!("../../../providers/quirin-provider-fluent-bit/contracts/fluent_bit/flb_pipe.qv");
 const AWS_COMPRESS: &str = include_str!(
-    "../../../providers/quirin-provider-fluent-bit/contracts/fluent_bit/aws/aws_generator_locks_compress.qv"
+    "../../../providers/quirin-provider-fluent-bit/contracts/fluent_bit/aws/flb_aws_compress.qv"
 );
-const COMPRESS_PARSER: &str = include_str!(
-    "../../../providers/quirin-provider-fluent-bit/contracts/fluent_bit/compress_parser_strptime.qv"
+const AWS_UTIL: &str = include_str!(
+    "../../../providers/quirin-provider-fluent-bit/contracts/fluent_bit/aws/flb_aws_util.qv"
 );
-const PACK_JSON_UTILS: &str = include_str!(
-    "../../../providers/quirin-provider-fluent-bit/contracts/fluent_bit/pack_json_utils.qv"
+const FLB_GZIP: &str =
+    include_str!("../../../providers/quirin-provider-fluent-bit/contracts/fluent_bit/flb_gzip.qv");
+const FLB_ZSTD: &str =
+    include_str!("../../../providers/quirin-provider-fluent-bit/contracts/fluent_bit/flb_zstd.qv");
+const FLB_PARSER_DECODER: &str = include_str!(
+    "../../../providers/quirin-provider-fluent-bit/contracts/fluent_bit/flb_parser_decoder.qv"
 );
+const FLB_PACK: &str =
+    include_str!("../../../providers/quirin-provider-fluent-bit/contracts/fluent_bit/flb_pack.qv");
+const FLB_UTILS: &str =
+    include_str!("../../../providers/quirin-provider-fluent-bit/contracts/fluent_bit/flb_utils.qv");
 const FSTORE_STORAGE: &str = include_str!(
     "../../../providers/quirin-provider-fluent-bit/contracts/fluent_bit/fstore_storage.qv"
 );
@@ -61,51 +69,27 @@ const WRITERS: &[(&str, &str, &[usize], RelationOp, i64)] = &[
         RelationOp::Eq,
         0,
     ),
-    (AWS_COMPRESS, "flb_read_file", &[2], RelationOp::Eq, 0),
+    (AWS_UTIL, "flb_read_file", &[2], RelationOp::Eq, 0),
+    (FLB_GZIP, "flb_gzip_compress", &[3], RelationOp::Ne, -1),
+    (FLB_ZSTD, "flb_zstd_compress", &[3], RelationOp::Ne, -1),
     (
-        COMPRESS_PARSER,
-        "flb_gzip_compress",
-        &[3],
-        RelationOp::Ne,
-        -1,
-    ),
-    (
-        COMPRESS_PARSER,
-        "flb_zstd_compress",
-        &[3],
-        RelationOp::Ne,
-        -1,
-    ),
-    (
-        COMPRESS_PARSER,
+        FLB_PARSER_DECODER,
         "flb_parser_decoder_do",
         &[4],
         RelationOp::Ne,
         -1,
     ),
+    (FLB_PACK, "flb_msgpack_expand_map", &[5], RelationOp::Eq, 0),
+    (FLB_PACK, "flb_pack_json", &[3, 4], RelationOp::Ne, -1),
     (
-        PACK_JSON_UTILS,
-        "flb_msgpack_expand_map",
-        &[5],
-        RelationOp::Eq,
-        0,
-    ),
-    (
-        PACK_JSON_UTILS,
-        "flb_pack_json",
-        &[3, 4],
-        RelationOp::Ne,
-        -1,
-    ),
-    (
-        PACK_JSON_UTILS,
+        FLB_PACK,
         "flb_pack_json_recs",
         &[3, 4, 5],
         RelationOp::Ne,
         -1,
     ),
     (
-        PACK_JSON_UTILS,
+        FLB_UTILS,
         "flb_utils_read_file_offset",
         &[4],
         RelationOp::Ne,
@@ -543,7 +527,9 @@ fn while_one_break_and_positive_for_guard_prove_initialization() {
         "local positive guard + for loop should be Safe: {f_msgs:?}"
     );
 
-    // Through-pointer `e->n_events` must stay Unknown per rule 11rb (guard witness alias).
+    // Unmutated `mk_event_foreach` shape (`if (e->n_events > 0)` immediately
+    // followed by `for (i = 0; i < e->n_events; i++)`) discharges to Safe
+    // (Wave F1), while an intervening call/mutation keeps it Unknown.
     let ptr_foreach_src = full(
         "struct evl { int n_events; void *first; }; \
          void subject(struct evl *e) { \
@@ -551,8 +537,137 @@ fn while_one_break_and_positive_for_guard_prove_initialization() {
          if (e->n_events > 0) { ev = e->first; } \
          for (i = 0; i < e->n_events; i++) { sink_ptr(ev); } }",
     );
-    let (p_row, _) = review_with(&shipped, &ptr_foreach_src);
-    assert_eq!(p_row, "Unknown", "through-pointer guard must stay Unknown");
+    let (p_row, p_msgs) = review_with(&shipped, &ptr_foreach_src);
+    assert_eq!(
+        p_row, "Safe",
+        "unmutated mk_event_foreach pattern should be Safe: {p_msgs:?}"
+    );
+
+    let ptr_foreach_mutated_src = full(
+        "struct evl { int n_events; void *first; }; \
+         void subject(struct evl *e) { \
+         void *ev; int i; \
+         if (e->n_events > 0) { ev = e->first; } \
+         sink_ptr(e); \
+         for (i = 0; i < e->n_events; i++) { sink_ptr(ev); } }",
+    );
+    let (pm_row, _) = review_with(&shipped, &ptr_foreach_mutated_src);
+    assert_eq!(
+        pm_row, "Unknown",
+        "through-pointer guard with intervening call must stay Unknown"
+    );
+}
+
+#[test]
+fn pointer_guards_end_at_any_memory_write() {
+    if !clang_available() {
+        return;
+    }
+    let shipped = contract_sources();
+    let row = |parameters: &str, between: &str, second: &str| {
+        let source = full(&format!(
+            "struct evl {{ int n; void *first; }}; \
+             struct evv {{ volatile int n; void *first; }}; \
+             void other(void); int ask(void); \
+             void subject({parameters}) {{ void *v; if (e->n > 0) {{ v = e->first; }} \
+             {between} if ({second}) {{ sink_ptr(v); }} }}"
+        ));
+        review_with(&shipped, &source)
+    };
+    let (unchanged, messages) = row("struct evl *e", "", "e->n > 0");
+    assert_eq!(unchanged, "Safe", "{messages:?}");
+    for (name, parameters, between, second) in [
+        ("call_between", "struct evl *e", "other();", "e->n > 0"),
+        (
+            "store_through_pointer",
+            "struct evl *e, int *q",
+            "*q = 3;",
+            "e->n > 0",
+        ),
+        (
+            "store_to_array",
+            "struct evl *e, int *q",
+            "q[1] = 3;",
+            "e->n > 0",
+        ),
+        (
+            "store_to_other_record",
+            "struct evl *e, struct evl *f",
+            "f->n = 3;",
+            "e->n > 0",
+        ),
+        (
+            "step_of_other_record",
+            "struct evl *e, struct evl *f",
+            "f->n++;",
+            "e->n > 0",
+        ),
+        (
+            "store_in_initializer",
+            "struct evl *e, int *q",
+            "int z = (*q = 3); sink_int(z);",
+            "e->n > 0",
+        ),
+        (
+            "store_in_condition",
+            "struct evl *e, int *q",
+            "",
+            "(*q = 3) && e->n > 0",
+        ),
+        (
+            "call_in_condition",
+            "struct evl *e",
+            "",
+            "ask() && e->n > 0",
+        ),
+        (
+            "pointer_reassigned",
+            "struct evl *e, struct evl *f",
+            "e = f;",
+            "e->n > 0",
+        ),
+        ("pointer_stepped", "struct evl *e", "e++;", "e->n > 0"),
+        (
+            "atomic_store",
+            "struct evl *e, int *q",
+            "__atomic_store_n(q, 3, 5);",
+            "e->n > 0",
+        ),
+        (
+            "atomic_add",
+            "struct evl *e, int *q",
+            "__atomic_fetch_add(q, 3, 5);",
+            "e->n > 0",
+        ),
+        (
+            "atomic_exchange",
+            "struct evl *e, int *q, int *x",
+            "__atomic_exchange_n(q, *x, 5);",
+            "e->n > 0",
+        ),
+        (
+            "assembly",
+            "struct evl *e",
+            "__asm__ volatile(\"\" ::: \"memory\");",
+            "e->n > 0",
+        ),
+        (
+            "atomic_in_loop",
+            "struct evl *e, int *q, int k",
+            "for (; k > 0; k--) { __atomic_store_n(q, 3, 5); }",
+            "e->n > 0",
+        ),
+        ("volatile_field", "struct evv *e", "", "e->n > 0"),
+    ] {
+        let (verdict, messages) = row(parameters, between, second);
+        assert_eq!(verdict, "Unknown", "{name}: {messages:?}");
+        assert!(
+            messages
+                .iter()
+                .any(|m| m.contains("initialization of automatic v is unproved")),
+            "{name}: {messages:?}"
+        );
+    }
 }
 
 #[test]

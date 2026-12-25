@@ -1,0 +1,196 @@
+// Contracts for src/http_server/flb_http_server.c.
+
+module contract;
+
+extern fn flb_http_server_destroy(server: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(server);
+    ensures normal resource_return_none();
+};
+
+// Fluent Bit HTTP server init/start, AWS standard chain provider, OTel hex
+// decoding, multiline group flush, and stream-processor command key teardown —
+// resource-projection vocabulary version 1 (`resource_view`).
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e:
+// - `flb_http_server_init_with_options` (`src/http_server/flb_http_server.c:1399`):
+//   initializes caller-owned `session` from `options`; borrows both arguments.
+// - `flb_http_server_start` (`src/http_server/flb_http_server.c:1446`): starts
+//   borrowed `session`.
+// - `flb_standard_chain_provider_create` (`src/aws/flb_aws_credentials.c:269`):
+//   allocates an owned `struct flb_aws_provider *` (freed by
+//   `flb_aws_provider_destroy`) or `NULL`.
+// - `flb_otel_utils_hex_to_id` (`src/opentelemetry/flb_opentelemetry_utils.c:731-756`):
+//   decodes hex `str[0..len]` into caller-owned `out_buf[0..out_size]`; borrows
+//   all arguments.
+// - `flb_ml_flush_stream_group` (`src/multiline/flb_ml.c:1626`): flushes
+//   multiline `group` on `mst`/`ml_parser`; borrows all arguments.
+// - `flb_sp_cmd_key_del` (`src/stream_processor/parser/flb_sp_parser.c:99-112`):
+//   dereferences `key` unconditionally, frees name/alias/subkeys, and calls
+//   `flb_free(key)`.
+
+extern fn flb_http_server_init_with_options(session: ptr<mut, u8>,
+                                            options: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(session);
+    ensures normal resource_borrowed(options);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_server_options_init(options: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(options);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_server_pause(server: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(server);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_server_resume(server: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(server);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_server_start(session: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(session);
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`include/fluent-bit/http_server/flb_http_server.h:202-209`,
+//  `src/http_server/flb_http_server.c:1276-1312`):
+// - `flb_http_server_options_init_from_input`: returns `-1` when
+//   `options == NULL || input_instance == NULL` (`:1285-1287`); otherwise
+//   resets `options` via `flb_http_server_options_init(options)` (`:1289`),
+//   registers `options->request_callback = request_callback` (`:1293`, sole
+//   use of `request_callback`, satisfying rule 13y), retains `user_data`
+//   (`:1294`) and pointers into `input_instance` (`host.listen`, `tls`,
+//   `&input_instance->net_setup`, event loop, `config` at `:1295-1305`) on
+//   `options`, and returns `0`. Borrows all arguments with retention and
+//   callback registration on `options`.
+extern fn flb_http_server_options_init_from_input(options: ptr<mut, u8>,
+                                                  input_instance: ptr<mut, u8>,
+                                                  protocol_version: i32,
+                                                  flags: u64,
+                                                  buffer_max_size: usize,
+                                                  request_callback: fnptr,
+                                                  user_data: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(options);
+    ensures normal resource_borrowed(input_instance);
+    ensures normal resource_borrowed(protocol_version);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_borrowed(buffer_max_size);
+    ensures normal resource_borrowed(request_callback);
+    ensures normal resource_borrowed(user_data);
+    ensures normal resource_retained_by(input_instance, options);
+    ensures normal resource_retained_by(user_data, options);
+    ensures normal resource_callback_registered(request_callback, options);
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`src/http_server/flb_http_server.c`,
+//  `include/fluent-bit/http_server/flb_http_server.h`):
+// - `flb_http_server_apply_options` (`:213-269`, static): returns `-1` when
+//   `session == NULL || options == NULL`; otherwise copies scalar and member
+//   values from `*options` into `*session` (without storing `options` itself),
+//   initializes lists and `listener_event`, sets status to
+//   `HTTP_SERVER_INITIALIZED`, and returns `0`. Borrows `session` and
+//   `options`.
+// - `flb_http_server_reap_stale_sessions` (`:133-148`, static): iterates
+//   `&server->detached_clients` and destroys each detached session via
+//   `flb_http_server_session_destroy` without freeing `server`. Borrows
+//   `server`.
+// - `flb_http_server_session_init` (`:1745-1785`, header `:244`): zeroes
+//   caller-owned `session` (`releasable = 0`), allocates internal
+//   `incoming_data`/`outgoing_data` SDS buffers, and initializes the HTTP/1 or
+//   HTTP/2 sub-session; never frees `session` and returns `0` or a negative
+//   error code. Borrows `session` and `version`.
+// - `flb_http_server_pause_on_event_loop` (`:1535-1565`, static): pauses
+//   `server->downstream`, marks active client sessions `drop_pending`, and
+//   releases connections via `flb_downstream_conn_release_all` without freeing
+//   `server`. Borrows `server`.
+// - `flb_http_server_resume_on_event_loop` (`:1567-1574`, static): reaps
+//   detached sessions via `flb_http_server_reap_stale_sessions(server)` and
+//   resumes `server->downstream` via `flb_downstream_resume` without freeing
+//   `server`. Borrows `server`.
+//
+// Omitted fail-closed:
+// - `flb_http_server_stop` (`:1630-1665`, header `:226`): invokes stored
+//   caller-supplied callback `server->cb_worker_exit(server, server->user_data)`
+//   (`:1657-1659`) with unproven effects, and delegates to
+//   `flb_http_server_runtime_stop` -> `flb_downstream_worker_runtime_stop`
+//   (landed under `resource_review_pending(..., rewrite_before_acceptance)`).
+// - `flb_http_server_connection_adopt` (`:685-693`, static): delegates to
+//   `flb_downstream_conn_event_adopt` -> `downstream_conn_event_start`
+//   (`src/flb_downstream.c:856-982`), which resumes an async coroutine via
+//   `flb_downstream_conn_event_resume` invoking connection/request callbacks
+//   with unproven effects and conditionally adopts/closes `fd` only when
+//   `fd != FLB_INVALID_SOCKET`.
+// - `flb_http_server_session_destroy` (`:1809-1865`, header `:248`): frees
+//   `session` conditionally on the runtime flag `session->releasable`
+//   (`:1861-1863`), which cannot be expressed as `resource_released` or
+//   `resource_borrowed` in `resource_contract_v1`.
+// - `flb_http_server_runtime_start` (`:1170-1212`, static): delegates to
+//   `flb_downstream_worker_runtime_start` (`:1202`), spawning worker threads
+//   that invoke `session->cb_worker_init(session, session->user_data)` and
+//   whose release `flb_downstream_worker_runtime_stop` is under
+//   `resource_review_pending`.
+// - `flb_http_server_runtime_stop` (`:1214-1221`, static): delegates to
+//   `flb_downstream_worker_runtime_stop(session->runtime)` (`:1216`, landed
+//   under `resource_review_pending(..., rewrite_before_acceptance)`), ignoring
+//   its `-1` non-freeing return while nulling `session->runtime` and freeing
+//   `session->balancer`, and triggering worker-thread `cb_worker_exit` on the
+//   normal path.
+
+extern fn flb_http_server_apply_options(session: ptr<mut, u8>,
+                                        options: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(session);
+    ensures normal resource_borrowed(options);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_server_reap_stale_sessions(server: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(server);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_server_session_init(session: ptr<mut, u8>,
+                                       version: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(session);
+    ensures normal resource_borrowed(version);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_server_pause_on_event_loop(server: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(server);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_server_resume_on_event_loop(server: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(server);
+    ensures normal resource_return_none();
+};

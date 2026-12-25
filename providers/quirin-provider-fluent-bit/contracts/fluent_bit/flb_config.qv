@@ -1,0 +1,57 @@
+// Contracts for src/flb_config.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card I5):
+// - `flb_config_task_map_grow` (`src/flb_config.c:1776-1784`, calling
+//   `flb_config_task_map_resize` at `:1733-1774`): returns `-1` when
+//   `config->task_map_size >= FLB_CONFIG_DEFAULT_TASK_MAP_SIZE_LIMIT` or on
+//   allocation failure (leaving `config->task_map` intact); otherwise grows
+//   and zero-initializes the newly added `config->task_map` slots in place and
+//   returns `0`. Borrows `config`; invokes no callbacks.
+extern fn flb_config_task_map_grow(config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card K5):
+// - `flb_config_task_map_resize` (`src/flb_config.c:1732-1774`,
+//   `include/fluent-bit/flb_config.h:416`): returns `0` immediately when
+//   `new_size == config->task_map_size` (`:1736-1738`); frees and clears
+//   `config->task_map` and returns `0` when `new_size == 0` (`:1740-1749`);
+//   otherwise allocates (`flb_calloc`) or reallocates (`flb_realloc`)
+//   `config->task_map`, zero-initializes newly added slots (`:1764-1768`),
+//   updates `config->task_map` and `config->task_map_size`, and returns `0`
+//   (or `-1` on allocation failure leaving `config->task_map` intact). Borrows
+//   `config` and `new_size`; invokes no callbacks.
+extern fn flb_config_task_map_resize(config: ptr<mut, u8>,
+                                     new_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(new_size);
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave L5):
+// - `telemetry_logs_tag_records` (`src/flb_config.c:1184-1236`, `static`,
+//   unique across the tree): unconditionally initializes `*out = NULL` (`:1194`),
+//   validates allowed keys via `reject_unknown_keys` (`:1144-1170`, read-only
+//   walk), and walks `telemetry -> metrics -> logs -> tag_records` via
+//   `cfl_kvlist_fetch`. Returns `-1` on unknown key or non-map intermediate
+//   node, `0` when the path stops short of `tag_records`, or `1` after storing
+//   the `telemetry`-owned `struct cfl_variant *` into `*out` (`:1234-1235`).
+//   Borrows `telemetry` and `out`, unconditionally writes `*out`, and delivers
+//   a `telemetry`-derived pointer through `out` (`nonnull` slot).
+extern fn telemetry_logs_tag_records(telemetry: ptr<mut, u8>,
+                                     out: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(telemetry);
+    ensures normal resource_borrowed(out);
+    ensures normal resource_written(out);
+    ensures normal resource_out_derived(out, telemetry, nonnull);
+    ensures normal resource_return_none();
+};

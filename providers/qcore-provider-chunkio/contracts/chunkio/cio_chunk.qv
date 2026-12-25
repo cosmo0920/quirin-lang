@@ -1,0 +1,319 @@
+// Contracts for lib/chunkio/src/cio_chunk.c.
+
+module contract;
+
+extern fn cio_chunk_counter_total_add(ctx: ptr<mut, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    quant #view_of chunkio/counters.qv;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn cio_chunk_counter_total_sub(ctx: ptr<mut, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    quant #view_of chunkio/counters.qv;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn cio_chunk_counter_total_up_add(ctx: ptr<mut, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    quant #view_of chunkio/counters.qv;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn cio_chunk_counter_total_up_sub(ctx: ptr<mut, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    quant #view_of chunkio/counters.qv;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn cio_chunk_delete(ctx: ptr<mut, u8>, st: ptr<mut, u8>, name: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    quant #view_of chunkio/chunk_destructor.qv;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(st);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_callback_member_invoked(ctx, cio_options.log_cb, ctx, _, _, _, _);
+    ensures normal resource_return_none();
+};
+
+extern fn cio_chunk_get_content(ch: ptr<mut, u8>,
+                                buf: ptr<mut, ptr<mut, u8>>,
+                                size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_out_derived(buf, ch, nullable);
+    ensures normal resource_on_return(eq, 0, resource_written(buf));
+    ensures normal resource_on_return(eq, 0, resource_written(size));
+    ensures normal resource_return_none();
+};
+
+// ChunkIO chunk content size — resource-projection vocabulary v1.
+//
+// Card W31-CORPUS-CONTRACTS-2. ONE TRUSTED ASSUMPTION about one upstream
+// ChunkIO function. This module verifies nothing: the C body is not analyzed
+// by this loader, and a declaration is a premise. Any verdict that rests on it
+// is a verdict RELATIVE TO this declaration, never a proof of the C
+// implementation.
+//
+// The body was read at Fluent Bit
+// `66910c10a4d7eafa810b84229cf2dcf7b0f26f97`, in the vendored ChunkIO copy
+// under `lib/chunkio/`, and is cited by line. The C declaration in force is
+// `lib/chunkio/include/chunkio/cio_chunk.h:66`:
+//
+//     ssize_t cio_chunk_get_content_size(struct cio_chunk *ch);
+//
+// `ssize_t` resolves to `long int` on the LP64 model the audited targets use,
+// so `isize` is an admissible spelling of the result under the declared-ABI
+// agreement gate (standing constraint 8); the parameter is one object-pointer
+// level, spelled `ptr<mut, u8>` as every object pointer of this vocabulary is.
+//
+// ## `cio_chunk_get_content_size`, read from `lib/chunkio/src/cio_chunk.c:315-334`
+//
+//     ssize_t cio_chunk_get_content_size(struct cio_chunk *ch)
+//
+// The whole body:
+//
+//   1. `cio_error_reset(ch)` (`lib/chunkio/src/cio_error.c:56-59`) — the
+//      entire body is `ch->error_n = 0;`, a store into the chunk's OWN error
+//      field. `chunkio/error_frame.qcore` and `chunkio/error_state.qcore`
+//      already declare this callee borrowed on the same reading.
+//   2. `type = ch->st->type;` — a field read.
+//   3. For `CIO_STORE_MEM`, `mf = ch->backend;` then `return mf->buf_len;`;
+//      for `CIO_STORE_FS`, `cf = ch->backend;` then `return cf->data_size;`
+//      — field reads on either storage arm.
+//   4. `return -1;` on an unrecognized storage type.
+//
+// Nothing is allocated, freed, stored or published on any path, and the
+// result is a byte count (or a negative status), a value with no identity.
+//
+// This is the very body card W29-CORPUS-CONTRACTS read when it declared the
+// Fluent Bit wrapper `flb_input_chunk_get_size` (whose whole body is
+// `return cio_chunk_get_content_size(ic->chunk);`) — the reading recorded in
+// `fluent_bit/input_chunk_sizes.qcore` — and this module resolves that card's
+// named non-declaration `W29-CONTENT-SIZE-UNDECLARED` by giving the callee the
+// ChunkIO-side module it asked for: the stated obstruction was that a
+// ChunkIO-side declaration is a different library's module with its own body
+// reading, and this is that module, with that reading.
+//
+// ## Which mode is faithful
+//
+// On every path the caller keeps exactly the obligations it had before the
+// call: `resource_borrowed(ch)` states that, and it is the only v1 parameter
+// mode with that caller-side effect (`owned` demands live custody, `consumed`
+// transfers, `released` discharges, `out` creates custody at a destination,
+// `stored` transfers under an owner and `removed` detaches from one). Writing
+// into `ch`'s own field — the error reset — does not move custody, exactly as
+// `cio_chunk_up_force`/`cio_chunk_down`'s deeper mutations were read not to in
+// `chunkio/chunk_residency.qcore`.
+//
+// The declaration says nothing about `ch` being non-null — the body
+// dereferences it unconditionally, but `resource_borrowed` imposes NO non-null
+// precondition, which is the weaker statement and deliberately so: a mode that
+// demanded entry custody would delete the caller's failure paths.
+//
+// ## Why this function is declared although a corpus unit defines it
+//
+// `lib/chunkio/src/cio_chunk.c` is itself a unit of the pinned corpus, so this
+// is the arrangement cards PROD-CONTRACTS, NEIGHBOURS and W29-CORPUS-CONTRACTS
+// already established: a declared contract ALWAYS wins over a W4-inferred
+// summary, a disagreement is reported as a `SummaryConflict` diagnostic and
+// never silently resolved (`crates/qcore-c-gateway/src/legacy_summary.rs`),
+// and declaring a defined function does not stop the unit analysing that
+// function's own body — it only fixes what its CALLERS may assume.
+//
+// ## NOT CLAIMED, recorded rather than hidden
+//
+//   * **Nothing about the returned value's meaning.** `-1` on an unrecognized
+//     storage type is value semantics, outside a custody projection.
+//   * **Nothing about retention.** Whether any other object holds `ch` or its
+//     interior pointers is the unmodeled retention this corpus records as
+//     B03/R13 and is not decided here.
+//   * **The rest of the size family stays undeclared.**
+//     `cio_chunk_get_real_size` and `cio_meta_size` are read (they are cited
+//     in `fluent_bit/input_chunk_sizes.qcore`'s wrapper reading) but occur at
+//     ZERO directly-refused call sites in the pinned corpus's projections
+//     outside their declared wrappers, so declaring them would cost a premise
+//     and buy nothing — card O04-ARMS' standard, followed here.
+
+// --- the chunk's content size, as ChunkIO itself reports it -----------------
+extern fn cio_chunk_get_content_size(ch: ptr<mut, u8>) -> isize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_return_none();
+};
+
+// Card OUT-PARAM-ON-RETURN-WRITERS-2 (contract spec C04.13.3, gateway rule
+// 123). `cio_chunk_get_projected_size` read at Fluent Bit
+// 26af7778b95dcdd148e4abe7afdddc94a7a2dcd7 (`lib/chunkio/src/cio_chunk.c:245-308`
+// with the inline helpers `lib/chunkio/src/cio_size.h:28-104`; both files
+// byte-identical at 1a9b0d532). Every early return is `CIO_ERROR` (`-1`,
+// `include/chunkio/chunkio.h:53`) before any store (`:257-260`, `:264-268`,
+// `:273-275`, `:287-289`, `:291-293`, `:295-297`). The last return (`:307`)
+// is `ret` from `cio_size_grow(..., size)` (`:299-300`), which returns
+// `CIO_ERROR` before any store (`cio_size.h:62-64`), or `CIO_OK` (`0`) only
+// after `*out = current` (`:66-68`) or through `cio_size_round`, whose one
+// `CIO_OK` follows `*out = size + padding` (`:48-50`) and whose other
+// returns are `CIO_ERROR` (`:33-35`, `:44-46`). The fix-up at `:303-305`
+// only rewrites a written `*size`. So `0` proves `*size` (a `size_t`)
+// written, whole. `ch` is read through only; `count` is a value.
+extern fn cio_chunk_get_projected_size(ch: ptr<mut, u8>,
+                                       count: usize,
+                                       size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_on_return(eq, 0, resource_written(size));
+    ensures normal resource_return_none();
+};
+
+// ## Card W45-FB-BACKLOG-CIO-RETURN-CODES: `cio_chunk_get_real_size`
+//
+// ONE TRUSTED ASSUMPTION, pinned after reading the body at both audited
+// revisions (`lib/chunkio` is byte-identical at `66910c10` and `046accf6`;
+// one definition). It revisits the first module note's "stays undeclared"
+// bullet for this one name: the Fluent Bit system slice calls it directly in
+// `sb_append_chunk_to_segregated_backlogs` (`plugins/in_storage_backlog/sb.c:317`),
+// where it was an uncontracted callee, and in `flb_input_chunk_get_real_size`
+// (`src/flb_input_chunk.c:772`). The C declaration in force is
+// `lib/chunkio/include/chunkio/cio_chunk.h:67`,
+// `ssize_t cio_chunk_get_real_size(struct cio_chunk *ch);` (`isize`, as for
+// `cio_chunk_get_content_size` above).
+//
+// `cio_chunk.c:336-361`: `cio_error_reset(ch)`; `type = ch->st->type;`; for
+// `CIO_STORE_MEM`, `return mf->buf_len;` of `ch->backend`; for
+// `CIO_STORE_FS`, `cf = ch->backend;` and, when `cf->fs_size == 0`,
+// `return cio_file_real_size(cf);`, else `return cf->fs_size;`; `-1` on an
+// unrecognised storage type. `cio_file_real_size` (`cio_file.c:576-588`)
+// calls `cio_file_native_get_size(cf, &file_size)` (declared above: `fstat`
+// or `stat` into a local) and returns that size or 0. Nothing is allocated,
+// freed, stored or published; the result is a byte count. The neutral
+// reading of `cio_chunk_get_content_size`: `resource_borrowed(ch)`,
+// `resource_return_none()`.
+//
+// NOT CLAIMED: the value. A failed `stat` returns `size_t` 0, which reaches
+// the caller as `ssize_t` 0, so a caller's `< 0` test cannot observe it;
+// that is value semantics, outside a custody projection.
+
+// --- the chunk's size on its backing store ----------------------------------
+extern fn cio_chunk_get_real_size(ch: ptr<mut, u8>) -> isize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_return_none();
+};
+
+extern fn cio_chunk_is_file(ch: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_return_none();
+};
+
+extern fn cio_chunk_is_locked(ch: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    quant #view_of chunkio/lock_state.qv;
+    quant #via RefinesView;
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit lib/chunkio/src/cio_chunk.c:
+// - `cio_chunk_unlock`: clears lock flag and resets error_n; borrows `ch`
+//   (`resource_view` projection paired with `chunkio/lock_state.qv`).
+// - `cio_chunk_is_file` (`:633-642`): reads `ch->st->type`; pure borrow.
+
+extern fn cio_chunk_unlock(ch: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    quant #view_of chunkio/lock_state.qv;
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_return_none();
+};
+
+// Card E2, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `cio_chunk_write` (`lib/chunkio/include/chunkio/cio_chunk.h:64`,
+//   `lib/chunkio/src/cio_chunk.c:310-326`): resets `ch->error_n` and delegates
+//   to `cio_memfs_write` (`lib/chunkio/src/cio_memfs.c:85-128`, reallocs
+//   internal `mf->buf_data` and copies `buf`) or `cio_file_write`
+//   (`lib/chunkio/src/cio_file.c:1280-1384`, resizes/copies `buf` into the
+//   chunk mapping and may call `cio_log_error`/`cio_log_debug(ch->ctx, ...)`
+//   at `:1297`, `:1356`, `:1361`, invoking `cio_options.log_cb`). Borrows all
+//   arguments; never frees `ch` or `buf`, never retains `buf`.
+// - `cio_options_init` (`lib/chunkio/include/chunkio/chunkio.h:126`,
+//   `lib/chunkio/src/chunkio.c:68-82`): zeroes `*options` with `memset` and
+//   initializes its scalar and NULL fields. Allocates nothing, frees nothing,
+//   retains nothing, and invokes no callback. Borrows `options`.
+// - `cio_stream_create` (`lib/chunkio/include/chunkio/cio_stream.h:35`,
+//   `lib/chunkio/src/cio_stream.c:113-178`): validates `name`, checks
+//   `cio_stream_get` and (for `CIO_STORE_FS`) `check_stream_path` (`:58-96`),
+//   allocates `st` (`malloc`, `:157`), copies `name` (`strdup`, `:163`,
+//   freeing `st` on failure), links `st` into `ctx->streams` (`:174`), and
+//   returns `st` (`:177`) or `NULL`. May call `cio_log_error`/`cio_log_debug`
+//   with `ctx` (`:83`, `:87`, `:121`, `:127`, `:132`, `:137`, `:145`, `:176`),
+//   invoking `cio_options.log_cb` with `(ctx, _, _, _, _)`. The returned
+//   stream is owned by `ctx->streams` (torn down with `ctx` by `cio_destroy`):
+//   `resource_return_borrowed_from(ctx, nullable)`.
+
+extern fn cio_chunk_write(ch: ptr<mut, u8>,
+                          buf: ptr<const, u8>,
+                          count: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_callback_member_invoked(ch, cio_options.log_cb, _, _, _, _, _);
+    ensures normal resource_return_none();
+};
+
+// ChunkIO chunk content accessors and writers — resource-projection vocabulary
+// version 1 (`resource_view`).
+//
+// Audited against Fluent Bit 046accf6aded7906f66a1baf0202da349e521736:
+// - `cio_chunk_write_at` (`lib/chunkio/src/cio_chunk.c:184-209`): adjusts
+//   content length to `offset` (`off_t`, `i64` on LP64) and delegates to
+//   `cio_chunk_write(ch, buf, count)`; borrows all arguments, does not free
+//   `ch` or `buf`.
+// - `cio_chunk_get_content` (`lib/chunkio/src/cio_chunk.c:244-272`): writes a
+//   chunk-owned content pointer (`mf->buf_data` or `cio_file_st_get_content`)
+//   into `*buf` and its byte length into `*size` on `CIO_OK`. `*buf` is
+//   derived from `ch` (not caller-owned).
+//
+// Card OUT-PARAM-ON-RETURN-INIT (contract spec C04.13.3, gateway rule 123),
+// read again at Fluent Bit 26af7778b95dcdd148e4abe7afdddc94a7a2dcd7
+// (`lib/chunkio/src/cio_chunk.c:343-371`): the memory arm writes `*size` and
+// `*buf` (`:355-356`) and returns `ret`, still `0` (`:345`, `:357`); the file
+// arm returns early unless `cio_file_read_prepare` gave `CIO_OK` (`:361-364`),
+// then writes both (`:365-366`) and returns that `CIO_OK` (`:367`); any other
+// store type returns `CIO_ERROR` (`:370`, `-1`). `CIO_OK` is `0`
+// (`include/chunkio/chunkio.h:54`). So `0` proves both slots written, whole;
+// `buf`'s derived reading and every custody mode are unchanged.
+
+extern fn cio_chunk_write_at(ch: ptr<mut, u8>,
+                             offset: i64,
+                             buf: ptr<const, u8>,
+                             count: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_borrowed(offset);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_return_none();
+};

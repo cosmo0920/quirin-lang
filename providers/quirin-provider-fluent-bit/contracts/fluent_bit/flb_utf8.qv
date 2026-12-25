@@ -1,0 +1,12 @@
+// Contracts for src/flb_utf8.c.
+
+module contract;
+
+// `flb_utf8_len` (`src/flb_utf8.c:39`): returns UTF-8 lead-byte sequence length in [1, 6].
+extern fn flb_utf8_len(s: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    quant #depends_on ensures range(ret, 1..6);
+    ensures normal resource_borrowed(s);
+    ensures normal resource_return_none();
+};

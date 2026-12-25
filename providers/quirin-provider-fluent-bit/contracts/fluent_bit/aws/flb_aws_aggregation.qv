@@ -1,0 +1,10 @@
+// Contracts for src/aws/flb_aws_aggregation.c.
+
+module contract;
+
+extern fn flb_aws_aggregation_reset(buf: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_return_none();
+};

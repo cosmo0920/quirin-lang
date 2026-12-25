@@ -170,3 +170,51 @@ contract {
     ensures normal resource_out_derived(result, resultbuf, nonnull);
     ensures normal resource_return_none();
 };
+
+// ## Card G5: `<sys/wait.h>` `waitpid`
+//
+// TRUSTED ASSUMPTION (trust boundary 28), read from the host prototype
+// (`/usr/include/x86_64-linux-gnu/sys/wait.h:106`; `__PID_T_TYPE` is
+// `__S32_TYPE` / `int` in `bits/typesizes.h:53`):
+//
+//   extern __pid_t waitpid (__pid_t __pid, int *__stat_loc, int __options);
+//
+// POSIX `waitpid()`: waits for state changes in a child process and, when
+// `__stat_loc` is non-NULL and a child state change is reported, stores the
+// plain `int` status word into `*__stat_loc` (not written on `WNOHANG` 0
+// return or `-1` error, so `resource_written` is intentionally omitted).
+// Allocates, frees, retains, and transfers no resource custody; the `pid_t`
+// (`i32`) result is plain scalar data.
+extern fn waitpid(pid: i32, stat_loc: ptr<mut, u8>, options: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(pid);
+    ensures normal resource_borrowed(stat_loc);
+    ensures normal resource_borrowed(options);
+    ensures normal resource_return_none();
+};
+
+// ## Card H6: `<signal.h>` `kill`
+//
+// TRUSTED ASSUMPTION (trust boundary 28), read from the host prototype
+// (`/usr/include/signal.h:112`; `__PID_T_TYPE` is `__S32_TYPE` / `int` in
+// `bits/typesizes.h:53`):
+//
+//   extern int kill (__pid_t __pid, int __sig) __THROW;
+//
+// POSIX `kill()`: sends signal `__sig` to process or process group `__pid`.
+// Both parameters are plain `i32` scalars; allocates, frees, retains, and
+// transfers no C resource custody, and the `int` status result is plain
+// scalar data.
+//
+// NOT CLAIMED: signal delivery, target process termination, permissions, or
+// `errno`.
+extern fn kill(pid: i32, sig: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(pid);
+    ensures normal resource_borrowed(sig);
+    ensures normal resource_return_none();
+};

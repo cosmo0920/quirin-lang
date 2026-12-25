@@ -8020,6 +8020,9 @@ pub(super) fn remove_null_site(state: &mut AbstractState, site: usize) {
     released_binding_route::remove_site(state, site);
     // Card REFCOUNT-RESOURCE-KIND: a null reference holds no reference.
     state.references.remove(&site);
+    // Card U1 (§C04.14.2 nullable-result retention): a null result holds no
+    // retained pointers on the `result == NULL` branch.
+    retained_by_route::holder_released(state, site);
     state.nullable_sites.remove(&site);
     state.conditional_replacements.remove(&site);
     // Card W43-INDEXED-RESOURCE-COLLECTIONS: a null array has no elements.

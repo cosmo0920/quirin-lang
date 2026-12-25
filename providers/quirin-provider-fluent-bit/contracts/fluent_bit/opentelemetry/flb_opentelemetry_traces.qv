@@ -1,0 +1,35 @@
+// Contracts for src/opentelemetry/flb_opentelemetry_traces.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card E6):
+// - `convert_attributes` (`src/opentelemetry/flb_opentelemetry_traces.c:30-45`,
+//   `static`, unique definition across the tree): allocates a fresh heap-owned
+//   `struct ctrace_attributes *` via `ctr_attributes_create()`
+//   (`lib/ctraces/src/ctr_attributes.c:22-39`), deep-copies `attributes` into
+//   `attr->kv` via `flb_otel_utils_clone_kvlist_from_otlp_json_array` without
+//   retaining pointers into `attributes`, destroys `attr` via
+//   `ctr_attributes_destroy(attr)` and returns `NULL` on failure, and returns
+//   the fresh heap-owned `attr` on success. Borrows `attributes` and
+//   `log_context`; returns a nullable owned pointer.
+//
+// Omitted fail-closed in Card E6:
+// - `otel_cfl_kvlist_create`
+//   (`src/opentelemetry/flb_opentelemetry_logs_proto.c:1064-1072`, `static`):
+//   calls `cfl_kvlist_create_in(builder->arena)`
+//   (`lib/cfl/src/cfl_kvlist.c:94-116`). Because `builder->arena` is `NULL`
+//   for payloads `< OTEL_PROTOBUF_ARENA_MIN_PAYLOAD_SIZE`
+//   (`flb_opentelemetry_logs_proto.c:159-171`, `:1664`), returning a
+//   heap-owned `malloc` allocation, and non-`NULL` for larger payloads,
+//   returning an arena-interior allocation owned by `builder->arena`, its
+//   return custody is dynamically selected by a struct member and cannot be
+//   represented in `resource_contract_v1`.
+
+extern fn convert_attributes(attributes: ptr<mut, u8>,
+                             log_context: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(attributes);
+    ensures normal resource_borrowed(log_context);
+    ensures normal resource_return_owned(nullable);
+};

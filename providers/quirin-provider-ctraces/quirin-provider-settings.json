@@ -44,6 +44,28 @@
     },
     {
       "functions": [
+        "pack_id"
+      ],
+      "module": "ctraces/ctr_encode_msgpack.qv",
+      "package": "checkers/ctraces-check"
+    },
+    {
+      "functions": [
+        "ctr_variant_kvpair_to_otlp_kvpair",
+        "ctr_variant_to_otlp_any_value"
+      ],
+      "module": "ctraces/ctr_encode_opentelemetry.qv",
+      "package": "checkers/ctraces-check"
+    },
+    {
+      "functions": [
+        "ctr_id_to_lower_base16"
+      ],
+      "module": "ctraces/ctr_id.qv",
+      "package": "checkers/ctraces-check"
+    },
+    {
+      "functions": [
         "ctr_mpack_consume_string_or_nil_tag"
       ],
       "module": "ctraces/mpack_string_out.qv",
@@ -91,6 +113,9 @@
     "modules": [
       "ctraces/builders_otel.qv",
       "ctraces/context_lifetime.qv",
+      "ctraces/ctr_encode_msgpack.qv",
+      "ctraces/ctr_encode_opentelemetry.qv",
+      "ctraces/ctr_id.qv",
       "ctraces/mpack_string_out.qv",
       "ctraces/resource_mpack_core.qv"
     ],
@@ -100,6 +125,9 @@
     "resource_view": [
       "ctraces/builders_otel.qv",
       "ctraces/context_lifetime.qv",
+      "ctraces/ctr_encode_msgpack.qv",
+      "ctraces/ctr_encode_opentelemetry.qv",
+      "ctraces/ctr_id.qv",
       "ctraces/mpack_string_out.qv",
       "ctraces/resource_mpack_core.qv"
     ],
@@ -352,6 +380,16 @@
         "ptr<mut, u8>"
       ],
       "result": "usize",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ctr_id_to_lower_base16",
+      "module": "ctraces/ctr_id.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
       "variadic": false
     },
     {
@@ -715,6 +753,37 @@
         "u32"
       ],
       "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ctr_variant_kvpair_to_otlp_kvpair",
+      "module": "ctraces/ctr_encode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ctr_variant_to_otlp_any_value",
+      "module": "ctraces/ctr_encode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "pack_id",
+      "module": "ctraces/ctr_encode_msgpack.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
       "variadic": false
     },
     {

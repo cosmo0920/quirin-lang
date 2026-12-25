@@ -1,0 +1,44 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+// Contracts for lib/ctraces/src/ctr_encode_opentelemetry.c.
+
+module contract;
+
+// `ctr_variant_kvpair_to_otlp_kvpair`
+// (`lib/ctraces/src/ctr_encode_opentelemetry.c:274-300`, prototype `:27`):
+// allocates a fresh `Opentelemetry__Proto__Common__V1__KeyValue` via
+// `otlp_kvpair_value_initialize`, `strdup`s `input_pair->key`, and deep-copies
+// `input_pair->val` via `ctr_variant_to_otlp_any_value`, freeing partial
+// allocations and returning `NULL` on failure. `input_pair` is borrowed.
+extern fn ctr_variant_kvpair_to_otlp_kvpair(input_pair: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(input_pair);
+    ensures normal resource_return_owned(nullable);
+};
+
+// `ctr_variant_to_otlp_any_value`
+// (`lib/ctraces/src/ctr_encode_opentelemetry.c:510-551`, prototype `:26`):
+// dispatches on `value->type` to allocate and deep-copy a fresh
+// `Opentelemetry__Proto__Common__V1__AnyValue` (copying strings with `strdup`,
+// bytes with `calloc`+`memcpy`, and arrays/kvlists recursively), freeing
+// partial allocations and returning `NULL` on failure or unsupported type.
+// `value` is borrowed.
+extern fn ctr_variant_to_otlp_any_value(value: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_owned(nullable);
+};

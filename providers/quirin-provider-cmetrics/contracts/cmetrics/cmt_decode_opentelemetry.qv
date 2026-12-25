@@ -1,0 +1,112 @@
+// Contracts for lib/cmetrics/src/cmt_decode_opentelemetry.c.
+
+module contract;
+
+// CMetrics OpenTelemetry decoder teardown and metric / typed setters —
+// resource-projection vocabulary version 1 (`resource_view`). Card
+// MISSING-CONTRACTS-44-CMETRICS-REMAINDER (queue row #44 remainder and the
+// CMetrics bullet of "Existing detailed `.qv` models not yet projected").
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e
+// (`lib/cmetrics`). Every declaration borrows every argument and returns no
+// custody; every scalar is passed by value; no parameter is a by-value struct.
+//
+// - `cmt_decode_opentelemetry_destroy`
+//   (`src/cmt_decode_opentelemetry.c:2244-2249`): NULL-guarded; calls the
+//   static `destroy_context_list` (`:2162-2175`), which unlinks every
+//   `struct cmt` of the caller's list head with `cfl_list_del` and
+//   `cmt_destroy`s it. The list head `context_list` itself is never freed and
+//   is left a valid empty list -> `resource_borrowed(context_list)`. No
+//   detailed model exists; this is a new resource declaration.
+//
+// Projections (`quant #view_of`) of `cmetrics/metric_setters.qv`, whose
+// `#custody_frame` states that no event of the call releases, transfers or
+// escapes `metric` or any object nested in it:
+// - `cmt_metric_set_exp_hist_count` (`src/cmt_metric.c:280-283`): one atomic
+//   store into `metric`.
+// - `cmt_metric_set_exp_hist_sum` (`src/cmt_metric.c:285-295`): two atomic
+//   stores into `metric`.
+// - `cmt_metric_hist_count_set`, `cmt_metric_hist_sum_set`,
+//   `cmt_metric_hist_set` (`src/cmt_metric_histogram.c:108-122`, `:139-152`,
+//   `:154-168`): CAS loops through the static inline exchange helpers
+//   (`:25-76`) storing scalars into `metric` (and `metric->hist_buckets`).
+// - `cmt_summary_quantile_set` (`src/cmt_summary.c:217-235`): returns without
+//   a store when `metric` or `metric->sum_quantiles` is NULL or `quantile_id`
+//   is out of range; otherwise a CAS loop storing scalars.
+// - `cmt_summary_sum_set`, `cmt_summary_count_set` (`src/cmt_summary.c:237-249`,
+//   `:251-265`): CAS loops storing scalars into `metric`.
+//
+// Projections (`quant #view_of`) of `cmetrics/typed_setters.qv`, whose
+// `#root_custody`, metric custody and active-input custody conditions state
+// that the owner, its map, the looked-up metric and the caller's input arrays
+// are neither released, transferred nor escaped:
+// - `cmt_untyped_set` (`src/cmt_untyped.c:100-117`): `cmt_map_metric_get`
+//   (borrowed result inside `untyped->map`, declared borrow-all in
+//   `cmetrics/resource_map.qv`), then `cmt_metric_set`; returns `0` or `-1`.
+// - `cmt_histogram_set_default` (`src/cmt_histogram.c:370-403`): the static
+//   `histogram_get_metric` (`:302-331`, map lookup plus a map-owned
+//   `hist_buckets` allocation stored in the metric), then reads
+//   `bucket_defaults[0..count]` and stores scalars; returns `0` or `-1`.
+// - `cmt_summary_set_default` (`src/cmt_summary.c:267-312`): map lookup, a
+//   map-owned `sum_quantiles` allocation stored in the metric, reads
+//   `quantile_values`, stores scalars; returns `0` or `-1`.
+// - `cmt_exp_histogram_set_default` (`src/cmt_exp_histogram.c:102-200`): map
+//   lookup, copies the caller's bucket arrays into fresh allocations that are
+//   either freed before a `-1` return or stored into the metric (whose
+//   previous arrays it frees); the caller's arrays are only read. The
+//   `size_t` counts are spelled `u64` as in the model, under its `#size_abi`
+//   premise.
+//
+// Data-array pointers (`uint64_t *`, `double *`) are spelled `ptr<mut, u8>`,
+// the only non-pointer pointee the resource-v1 ABI table admits; the
+// `contract_views` signature check reads every non-pointer pointee as one
+// ABI category, so the spelling agrees with the models' `ptr<mut, u64>` /
+// `ptr<mut, f64>`.
+//
+// NOT CLAIMED: the release of the `struct cmt` contexts held by the list
+// passed to `cmt_decode_opentelemetry_destroy` (container contents, not
+// expressible in v1); allocations and releases internal to a metric or map
+// (`hist_buckets`, `sum_quantiles`, exponential bucket arrays, map-created
+// metrics); nonnull preconditions of borrowed parameters (v1 carries
+// nullability only on released parameters); array extents, bucket/quantile
+// index ranges, atomic-backend correctness, CAS-loop termination and
+// caller-side exclusion (premises of the detailed models).
+//
+// Omitted fail-closed (see the card report):
+// - `cmt_decode_opentelemetry_create` (`:2203-2242`): moves freshly decoded
+//   `struct cmt` contexts into the caller's list head on success and destroys
+//   them on failure; ownership is transferred into a container the v1
+//   vocabulary cannot name, so a borrow-all declaration would hide the
+//   allocations.
+// - `cmt_histogram_create` (`src/cmt_histogram.c:209-283`): the caller's
+//   `buckets` is left unfreed on the early NULL returns (`:217-241`) but freed
+//   through `cmt_histogram_destroy` on the later failures (`:258-279`):
+//   conditional ownership transfer.
+
+extern fn cmt_decode_opentelemetry_destroy(context_list: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context_list);
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_decode_opentelemetry.c:849-883`, helper
+// `decode_numerical_data_point` `:745-847`):
+// - `decode_numerical_data_point_list`: initializes a stack-local
+//   `struct cmt_label_index`, iterates `data_point_list[0..data_point_count]`
+//   decoding each point into `map`-owned samples and `cmt`/`map`/`sample`-owned
+//   OTLP metadata, and destroys the stack-local index before returning status
+//   `i32`. Borrows `cmt`, `map`, `data_point_count`, and `data_point_list`.
+extern fn decode_numerical_data_point_list(cmt: ptr<mut, u8>,
+                                           map: ptr<mut, u8>,
+                                           data_point_count: usize,
+                                           data_point_list: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmt);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(data_point_count);
+    ensures normal resource_borrowed(data_point_list);
+    ensures normal resource_return_none();
+};

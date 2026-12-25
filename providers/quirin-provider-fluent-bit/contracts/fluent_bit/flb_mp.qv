@@ -76,3 +76,476 @@ contract {
     ensures normal resource_written(processed_bytes);
     ensures normal resource_return_none();
 };
+
+extern fn flb_mp_accessor_destroy(mpa: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(mpa, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_mp_array_header_append(mh: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mh);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_mp_array_header_end(mh: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mh);
+    ensures normal resource_return_none();
+};
+
+// Fluent Bit msgpack array header helpers, JSON array/real/value helpers,
+// regex execution, dynamic field reset, and output throttle wakeup —
+// resource-projection vocabulary version 1 (`resource_view`).
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e:
+// - `flb_mp_array_header_init` (`src/flb_mp.c:1678-1690`): initializes `mh`
+//   and packs placeholder array header into `mp_pck`; borrows both arguments.
+// - `flb_mp_array_header_append` (`src/flb_mp.c:1699-1703`): increments
+//   `mh->entries`; borrows `mh`.
+// - `flb_mp_array_header_end` (`src/flb_mp.c:1715-1723`): writes final entry
+//   count into `mh->data`; borrows `mh`.
+// - `flb_json_mut_arr_size` (`src/flb_json.c:1686-1693`): returns array entry
+//   count; borrows `array`.
+// - `flb_json_mut_obj_add_real` (`src/flb_json.c:1737-1756`): allocates a real
+//   value in `document` and links into `object`; borrows all arguments.
+// - `flb_json_get_val` (`src/aws/flb_aws_util.c:742-810`): allocates an owned
+//   `flb_sds_t` copy of the matched JSON value (freed by `flb_sds_destroy`) or
+//   `NULL`.
+// - `flb_regex_do` (`src/flb_regex.c:182`): runs regex search on `str[0..slen]`
+//   and writes match state into `result`; borrows all arguments.
+// - `flb_log_event_encoder_dynamic_field_reset` (`src/flb_log_event_encoder_dynamic_field.c:235-246`):
+//   clears buffer and scopes of `field` without freeing `field`; borrows `field`.
+// - `flb_output_throttle_wakeup_schedule` (`src/flb_output.c:187`): schedules
+//   throttle wakeup timer for `ins`; borrows `ins`.
+
+extern fn flb_mp_array_header_init(mh: ptr<mut, u8>, mp_pck: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mh);
+    ensures normal resource_borrowed(mp_pck);
+    ensures normal resource_return_none();
+};
+
+// Fluent Bit msgpack chunk-cobj record counting, mp accessor teardown, JSON
+// pack format/date selectors, msgpack-to-JSON into a caller buffer, time
+// packing and debug printing — resource-projection vocabulary version 1
+// (`resource_view`). Every function is defined directly in `src/`
+// (`src/flb_mp.c`, `src/flb_pack.c`).
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e:
+// - `flb_mp_chunk_cobj_count_log_records` (`src/flb_mp.c:2689-2717`): returns
+//   0 for a NULL `chunk_cobj` (`:2697`), otherwise walks
+//   `chunk_cobj->records` and reads each record's type through
+//   `flb_log_event_decoder_get_record_type(&record->event, ...)`; nothing is
+//   allocated, stored or freed. Borrows `chunk_cobj`.
+// - `flb_mp_accessor_destroy` (`src/flb_mp.c:2053-2075`): leading guard
+//   `if (!mpa) return;` (`:2059`), then unlinks and frees every
+//   `flb_mp_accessor_ra` entry (`flb_ra_destroy(mp_ra->ra)`, `flb_free(mp_ra)`,
+//   `:2063-2068`), frees `mpa->matches` when set (`:2070-2072`) and
+//   unconditionally `flb_free(mpa)` (`:2074`): `mpa` is released on every
+//   non-NULL path, with no refcount and no condition on its members.
+// - `flb_pack_to_json_format_type` (`src/flb_pack.c:1389-1411`) and
+//   `flb_pack_to_json_date_type` (`src/flb_pack.c:1414-1435`): `strcasecmp`
+//   of `str` against literals, returning an enumerator or -1; borrow `str`
+//   (dereferenced unguarded: a NULL `str` is not admitted by the body).
+// - `flb_pack_time_now` (`src/flb_pack.c:1809-1818`): `flb_time_get` into a
+//   stack `struct flb_time` and `flb_time_append_to_msgpack(&t, pck, 0)`,
+//   which borrows `pck` (`mp_cobj_json_time.qv`). Borrows `pck`.
+// - `flb_msgpack_to_json` (`src/flb_pack.c:1309-1316`): calls the static
+//   `msgpack_to_json_buf` (`:1283-1297`), which refuses a NULL `json_str` or
+//   `obj` (`:1289`) and otherwise writes at most `json_size` bytes,
+//   NUL-terminated, into the caller's `json_str` through `msgpack2json`
+//   (`:1140-1276`, whose `frames` scratch array is `flb_calloc`ed and freed at
+//   `done:` on every path). Nothing of `json_str` or `obj` is stored or freed;
+//   borrows all arguments; the result is a character count or -1.
+// - `flb_pack_print` (`src/flb_pack.c:907-926`): a stack `msgpack_unpacked`
+//   initialised and destroyed in the body, iterating `data[0..bytes]` and
+//   printing to stdout (the static `pack_print_fluent_record`, `:864-905`,
+//   reads only); borrows `data` and `bytes`.
+//
+// NOT DECLARED (omitted fail-closed; see the card report):
+// - `flb_mp_chunk_cobj_record_destroy` (`src/flb_mp.c:3133-3185`): releases
+//   `record` through `record_storage_release` (`:2496-2504`), which either
+//   decrements a pool block's reference count and frees the block only at
+//   zero (`record_block_release`, `:2488-2494`) or frees the record itself,
+//   decided by `record->storage_block`; member objects are freed under
+//   `owns_group_*` conditions (`:3172-3179`). A refcounted, member-conditional
+//   release, and a record obtained from `flb_mp_chunk_record_create` is
+//   declared borrowed from `chunk_cobj` (`mp_chunk_record_pack.qv`).
+// - `flb_mp_chunk_cobj_create` (`src/flb_mp.c:2547-2573`): stores
+//   `log_encoder` and `log_decoder` unowned in the fresh object
+//   (`:2566-2567`); the result is nullable (`:2555-2563`), and a `result`
+//   holder (C04.14.2) requires `resource_return_owned(nonnull)`, while plain
+//   `resource_borrowed` would forget the retention.
+//
+// NOT CLAIMED, recorded rather than hidden:
+// - `flb_mp_accessor_destroy`: that the accessor came from
+//   `flb_mp_accessor_create` (undeclared, so a caller that creates one stays
+//   uncontracted there), or that its record accessors are not shared.
+// - `flb_msgpack_to_json`: that `json_size` matches the buffer's capacity;
+//   bounds are outside the resource vocabulary.
+// - Nullability of any argument other than the guards cited above.
+
+extern fn flb_mp_chunk_cobj_count_log_records(chunk_cobj: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(chunk_cobj);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_mp_chunk_cobj_destroy(chunk_cobj: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(chunk_cobj, nullable);
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit 26af7778b95dcdd148e4abe7afdddc94a7a2dcd7:
+// - `flb_mp_chunk_cobj_encode_append` (`src/flb_mp.c:2599-2690`): encodes
+//   records from `chunk_cobj` into `chunk_cobj->log_encoder`, destroying its
+//   local `msgpack_sbuffer` on every path; borrows `chunk_cobj`.
+extern fn flb_mp_chunk_cobj_encode_append(chunk_cobj: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(chunk_cobj);
+    ensures normal resource_return_none();
+};
+
+// - `flb_mp_chunk_cobj_record_destroy` (`src/flb_mp.c:3133-3185`): returns `-1`
+//   when `!record`, otherwise destroys interior CFL objects, unlinks
+//   `record->_head`, and releases `record` storage. Borrows `chunk_cobj`,
+//   unpublishes and releases nullable `record`.
+extern fn flb_mp_chunk_cobj_record_destroy(chunk_cobj: ptr<mut, u8>,
+                                           record: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(chunk_cobj);
+    ensures normal resource_unpublished(record, _head);
+    ensures normal resource_released(record, nullable);
+    ensures normal resource_return_none();
+};
+
+// Fluent Bit msgpack chunk-cobj record iteration/creation, JSON format
+// conversion, time pop, and Lua-to-msgpack packing — resource-projection
+// vocabulary version 1 (`resource_view`).
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e:
+// - `flb_mp_chunk_cobj_record_next` (`src/flb_mp.c:2915`): advances `chunk_cobj`
+//   and writes a borrowed record pointer (owned by `chunk_cobj`) into
+//   `*out_record`.
+// - `flb_mp_chunk_record_create` (`src/flb_mp.c:2506`): allocates a record
+//   from `chunk_cobj->record_pool` (freed by `flb_mp_chunk_cobj_destroy`),
+//   returning a borrowed pointer from `chunk_cobj` or `NULL`.
+// - `flb_pack_msgpack_to_json_format` (`src/flb_pack.c:1472`): allocates an
+//   owned `flb_sds_t` JSON string (freed by `flb_sds_destroy`) or `NULL`.
+// - `flb_time_pop_from_msgpack` (`src/flb_time.c:636-660`): unpacks timestamp
+//   into `time` and writes `*map = &upk->data.via.array.ptr[1]`, derived from
+//   `upk`.
+// - `flb_lua_tomsgpack` (`src/flb_lua.c:810`): packs Lua value from `l` into
+//   `pck`; borrows all arguments.
+
+extern fn flb_mp_chunk_cobj_record_next(chunk_cobj: ptr<mut, u8>,
+                                        out_record: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(chunk_cobj);
+    ensures normal resource_borrowed(out_record);
+    ensures normal resource_out_derived(out_record, chunk_cobj, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_mp_chunk_record_create(chunk_cobj: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(chunk_cobj);
+    ensures normal resource_return_borrowed_from(chunk_cobj, nullable);
+};
+
+extern fn flb_mp_count_log_records(data: ptr<const, u8>, bytes: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_return_none();
+};
+
+// src/flb_mp.c:806-809. Read-only scan of `data[0..bytes]` using a stack
+// `mpack_reader_t`; returns a scalar flag mask.
+extern fn flb_mp_log_group_boundaries(data: ptr<const, u8>, bytes: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_return_none();
+};
+
+// src/flb_mp.c:970-1030. Read-only scan of `data[offset..bytes]` writing
+// scalar outputs `*window_end` and `*window_records`; returns scalar status.
+extern fn flb_mp_log_window_next(data: ptr<const, u8>,
+                                 bytes: usize,
+                                 offset: usize,
+                                 limit_bytes: usize,
+                                 limit_records: i32,
+                                 window_end: ptr<mut, u8>,
+                                 window_records: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_borrowed(offset);
+    ensures normal resource_borrowed(limit_bytes);
+    ensures normal resource_borrowed(limit_records);
+    ensures normal resource_borrowed(window_end);
+    ensures normal resource_borrowed(window_records);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_mp_map_header_append(mh: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mh);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_mp_map_header_end(mh: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mh);
+    ensures normal resource_return_none();
+};
+
+// Fluent Bit msgpack header helpers, config-format/AWS/SQLDB destructors,
+// encoder/decoder/pack-state helpers, base64, and config-map constructor —
+// resource-projection vocabulary version 1 (`resource_view`).
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e:
+// - `flb_mp_map_header_init` (`src/flb_mp.c:1664-1676`): initializes borrowed
+//   `mh` and packs placeholder map header into `mp_pck`.
+// - `flb_mp_map_header_append` (`src/flb_mp.c:1693-1697`): increments
+//   `mh->entries`; borrows `mh`.
+// - `flb_mp_map_header_end` (`src/flb_mp.c:1705-1713`): writes final entry
+//   count into `mh->data`; borrows `mh`.
+// - `flb_mp_count_log_records` (`src/flb_mp.c:770-796`): scans `data[0..bytes]`
+//   and returns record count; borrows all arguments.
+// - `flb_cf_destroy` (`src/config_format/flb_config_format.c:151-174`):
+//   dereferences `&cf->env` unconditionally, destroys sections, and calls
+//   `flb_free(cf)`.
+// - `flb_aws_provider_destroy` (`src/aws/flb_aws_credentials.c:776-798`):
+//   leading null guard `if (provider)`, destroys sub-objects and `provider`.
+// - `flb_aws_credentials_destroy` (`src/aws/flb_aws_credentials.c:759-774`):
+//   leading null guard `if (creds)`, destroys sds fields and `creds`.
+// - `flb_sqldb_close` (`src/flb_sqldb.c:129-149`): dereferences `db->shared`
+//   unconditionally, closes handle, unlinks, and calls `flb_free(db)`.
+// - `flb_log_event_encoder_create` (`src/flb_log_event_encoder.c:112-133`):
+//   allocates an owned `struct flb_log_event_encoder *` or `NULL`.
+// - `flb_log_event_decoder_get_record_type` (`src/flb_log_event_decoder.c:500-520`):
+//   inspects `event->timestamp` and writes record type to `*record_type`.
+// - `flb_pack_state_init` (`src/flb_pack.c:724-753`): initializes caller-owned
+//   `s`; borrows `s`.
+// - `flb_pack_state_reset` (`src/flb_pack.c:755-765`): frees `s->tokens` and
+//   `s->buf_data` without freeing `s`; borrows `s`.
+// - `flb_base64_encode` (`src/flb_base64.c:88`): encodes `src[0..slen]` into
+//   caller-owned `dst[0..dlen]` and writes output length to `*olen`.
+// - `flb_config_map_create` (`src/flb_config_map.c:273`): allocates an owned
+//   `struct mk_list *` (freed by `flb_config_map_destroy`) or `NULL`.
+//
+// Fail-closed omission:
+// - `flb_sqldb_query` (`src/flb_sqldb.c:151-166`): invokes caller-supplied
+//   callback with `data`; omitted because callback effects are unproven under
+//   `resource_contract_v1` without callback effect clauses.
+
+extern fn flb_mp_map_header_init(mh: ptr<mut, u8>, mp_pck: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mh);
+    ensures normal resource_borrowed(mp_pck);
+    ensures normal resource_return_none();
+};
+
+// `mp_header_type_init` (`src/flb_mp.c:1646-1662`, static inline): initializes
+// `mh->data`, `mh->entries`, and `mh->offset` from `mp_pck->data` without
+// allocating, freeing, or transferring custody; borrows all arguments.
+extern fn mp_header_type_init(mh: ptr<mut, u8>,
+                              mp_pck: ptr<mut, u8>,
+                              type: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mh);
+    ensures normal resource_borrowed(mp_pck);
+    ensures normal resource_borrowed(type);
+    ensures normal resource_return_none();
+};
+
+// `log_group_scan` (`src/flb_mp.c:820-921`, static): read-only scan of
+// `data[0..bytes]` using a stack `mpack_reader_t`, optionally incrementing
+// `*starts` when `starts != NULL` and group-start markers are encountered;
+// borrows all arguments and returns scalar flags.
+extern fn log_group_scan(data: ptr<const, u8>,
+                         bytes: usize,
+                         starts: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_borrowed(starts);
+    ensures normal resource_return_none();
+};
+
+// `mp_raw_skip` (`src/flb_mp.c:74-470`, static FLB_INLINE): iteratively skips
+// one raw msgpack object in `[*cursor, end)` using a stack depth array,
+// advancing `*cursor = p` on every `0` return and leaving `*cursor` untouched
+// on `-1`; borrows all arguments.
+extern fn mp_raw_skip(cursor: ptr<mut, ptr<const, u8>>,
+                      end: ptr<const, u8>,
+                      max_depth: i32,
+                      minimal: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cursor);
+    ensures normal resource_on_return(eq, 0, resource_written(cursor));
+    ensures normal resource_borrowed(end);
+    ensures normal resource_borrowed(max_depth);
+    ensures normal resource_borrowed(minimal);
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `scan_log_events_raw` (`src/flb_mp.c:572-626`, static): read-only fast
+//   scan of `data[0..bytes]` using `mp_raw_skip`; writes `*records` and
+//   (when non-NULL) `*group_markers` on `0` return (`:619-625`), leaving both
+//   unwritten on `-1`. Borrows all arguments.
+// - `flb_mp_scan_log_records` (`src/flb_mp.c:628-631`): delegates directly to
+//   `flb_mp_scan_log_events(data, bytes, records, NULL)`; writes `*records` on
+//   `0` return. Borrows all arguments.
+// - `flb_mp_scan_log_events` (`src/flb_mp.c:637-767`): read-only scan of
+//   `data[0..bytes]` via `scan_log_events_raw` or stack `mpack_reader_t`
+//   (destroyed at `done:`, `:764`); writes `*records` and (when non-NULL)
+//   `*group_markers` on every `0` return (`:655-660`, `:663-665`, `:750-754`)
+//   and leaves them unwritten on `-1`. Borrows all arguments.
+// - `flb_mp_normalize_log_buffer_groups_msgpack_ex` (`src/flb_mp.c:1111-1275`):
+//   zeroes `*out_buf = NULL; *out_size = 0;` at entry (`:1128-1129`), frees all
+//   temporary arrays and destroys its stack `decoder` on every path; on `0`
+//   return, `*out_buf` receives either a newly allocated owned msgpack buffer
+//   (`mp_sbuf.data` when `mp_sbuf.size > 0`) or `NULL`, and `*out_size` is
+//   written; on `-1` return, no ownership transfers.
+// - `flb_mp_count_remaining` (`src/flb_mp.c:1360-1386`): read-only scan of
+//   `data[0..bytes]` using a stack `mpack_reader_t` (destroyed at `:1379`);
+//   unconditionally writes `*remaining_bytes = remaining` when non-NULL
+//   (`:1382-1384`) before its sole `return count;` (`:1385`).
+// - `flb_mp_cfl_to_msgpack` (`src/flb_mp.c:2443-2471`): serializes borrowed
+//   `obj` into a fresh `msgpack_sbuffer`; on `0` return (`:2467-2470`),
+//   transfers owned `*out_buf = mp_sbuf.data` (nullable if `CFL_VARIANT_REFERENCE`
+//   or unhandled variant emits 0 bytes) and writes `*out_size = mp_sbuf.size`;
+//   on `-1` return (`:2450`, `:2455`, `:2464`), leaves both unwritten and
+//   transfers no ownership.
+// - `flb_mp_chunk_cobj_normalize_groups_ex` (`src/flb_mp.c:2752-2870`):
+//   normalizes empty/unmatched groups in `chunk_cobj` in place, destroying
+//   removed interior records via `flb_mp_chunk_cobj_record_destroy` and freeing
+//   all temporary arrays on every exit path without freeing `chunk_cobj`.
+//
+// NOT DECLARED (omitted fail-closed):
+// - `mp_variant_to_cfl` (`src/flb_mp.c:2082-2162`, static): arena-conditional
+//   ownership (allocated from `arena` when non-NULL, heap-allocated when NULL).
+// - `mp_object_to_cfl_in` (`src/flb_mp.c:2165-2192`, static): arena-conditional
+//   mixed ownership (heap `cfl_object` shell with `mp_variant_to_cfl` interior
+//   backed by `arena` when non-NULL or heap when NULL).
+// - `record_block_release` (`src/flb_mp.c:2488-2494`, static): refcount-
+//   conditional free (decrements `block->references` and frees only at zero).
+
+extern fn scan_log_events_raw(data: ptr<const, u8>,
+                              bytes: usize,
+                              records: ptr<mut, u8>,
+                              group_markers: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_borrowed(records);
+    ensures normal resource_on_return(eq, 0, resource_written(records));
+    ensures normal resource_borrowed(group_markers);
+    ensures normal resource_on_return(eq, 0, resource_written(group_markers));
+    ensures normal resource_return_none();
+};
+
+extern fn flb_mp_scan_log_records(data: ptr<const, u8>,
+                                  bytes: usize,
+                                  records: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_borrowed(records);
+    ensures normal resource_on_return(eq, 0, resource_written(records));
+    ensures normal resource_return_none();
+};
+
+extern fn flb_mp_scan_log_events(data: ptr<const, u8>,
+                                 bytes: usize,
+                                 records: ptr<mut, u8>,
+                                 group_markers: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_borrowed(records);
+    ensures normal resource_on_return(eq, 0, resource_written(records));
+    ensures normal resource_borrowed(group_markers);
+    ensures normal resource_on_return(eq, 0, resource_written(group_markers));
+    ensures normal resource_return_none();
+};
+
+extern fn flb_mp_normalize_log_buffer_groups_msgpack_ex(in_buf: ptr<const, u8>,
+                                                        in_size: usize,
+                                                        out_buf: ptr<mut, ptr<mut, u8>>,
+                                                        out_size: ptr<mut, u8>,
+                                                        flags: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(in_buf);
+    ensures normal resource_borrowed(in_size);
+    ensures normal resource_on_return(eq, 0, resource_out(out_buf, nullable));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_buf));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_on_return(eq, 0, resource_written(out_size));
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_mp_count_remaining(data: ptr<const, u8>,
+                                 bytes: usize,
+                                 remaining_bytes: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_borrowed(remaining_bytes);
+    ensures normal resource_written(remaining_bytes);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_mp_cfl_to_msgpack(obj: ptr<mut, u8>,
+                                out_buf: ptr<mut, ptr<mut, u8>>,
+                                out_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(obj);
+    ensures normal resource_on_return(eq, 0, resource_out(out_buf, nullable));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_buf));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_on_return(eq, 0, resource_written(out_size));
+    ensures normal resource_return_none();
+};
+
+extern fn flb_mp_chunk_cobj_normalize_groups_ex(chunk_cobj: ptr<mut, u8>,
+                                                flags: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(chunk_cobj);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_return_none();
+};

@@ -1,0 +1,229 @@
+// Contracts for src/flb_utils.c.
+
+module contract;
+
+extern fn flb_utils_error(err: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(err);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_utils_read_file(path: ptr<mut, u8>, out_buf: ptr<mut, ptr<mut, u8>>, out_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(path);
+    ensures normal resource_on_return(ne, -1, resource_out(out_buf, nonnull));
+    ensures normal resource_on_return(eq, -1, resource_borrowed(out_buf));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_on_return(ne, -1, resource_written(out_size));
+    ensures normal resource_return_none();
+};
+
+// `flb_utils_read_file_offset` / `flb_utils_read_file_offset_safe`
+// (`src/flb_utils.c:2279-2290`): both delegate to `read_file_offset`
+// (`:2193-2272`), which returns `0` after allocating `*out_buf` via `flb_calloc`
+// and writing `*out_size`, or `-1` on error leaving both untouched.
+extern fn flb_utils_read_file_offset(path: ptr<mut, u8>, offset_start: i64, offset_end: i64, out_buf: ptr<mut, ptr<mut, u8>>, out_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(path);
+    ensures normal resource_borrowed(offset_start);
+    ensures normal resource_borrowed(offset_end);
+    ensures normal resource_on_return(ne, -1, resource_out(out_buf, nonnull));
+    ensures normal resource_on_return(eq, -1, resource_borrowed(out_buf));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_on_return(ne, -1, resource_written(out_size));
+    ensures normal resource_return_none();
+};
+
+extern fn flb_utils_read_file_offset_safe(path: ptr<mut, u8>, offset_start: i64, offset_end: i64, out_buf: ptr<mut, ptr<mut, u8>>, out_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(path);
+    ensures normal resource_borrowed(offset_start);
+    ensures normal resource_borrowed(offset_end);
+    ensures normal resource_on_return(ne, -1, resource_out(out_buf, nonnull));
+    ensures normal resource_on_return(eq, -1, resource_borrowed(out_buf));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_on_return(ne, -1, resource_written(out_size));
+    ensures normal resource_return_none();
+};
+
+extern fn flb_utils_split(line: ptr<const, u8>,
+                          separator: i32,
+                          max_split: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(line);
+    ensures normal resource_borrowed(separator);
+    ensures normal resource_borrowed(max_split);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_utils_split_free(list: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(list, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_utils_timer_consume(fd: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_utils_url_split(in_url: ptr<const, u8>, out_protocol: ptr<mut, ptr<mut, u8>>, out_host: ptr<mut, ptr<mut, u8>>, out_port: ptr<mut, ptr<mut, u8>>, out_uri: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(in_url);
+    ensures normal resource_on_return(eq, 0, resource_out(out_protocol, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_protocol));
+    ensures normal resource_on_return(eq, 0, resource_out(out_host, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_host));
+    ensures normal resource_on_return(eq, 0, resource_out(out_port, nullable));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_port));
+    ensures normal resource_on_return(eq, 0, resource_out(out_uri, nullable));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_uri));
+    ensures normal resource_return_none();
+};
+
+// `flb_utils_url_split_sds` (`include/fluent-bit/flb_utils.h:85-86`,
+// `src/flb_utils.c:1742-1903`): splits `in_url` into four owned non-NULL
+// `flb_sds_t` out-params (`protocol`, `host`, `port` defaulted to `"80"`/`"443"`
+// and checked non-NULL at `:1862`, `uri` defaulted to `"/"` and checked
+// non-NULL at `:1876`), returning `0` after writing all four (`:1881-1886`),
+// or `-1` on any error after destroying all partial allocations and leaving
+// all four out-params untouched (`:1888-1902`).
+extern fn flb_utils_url_split_sds(in_url: ptr<const, u8>,
+                                  out_protocol: ptr<mut, ptr<mut, u8>>,
+                                  out_host: ptr<mut, ptr<mut, u8>>,
+                                  out_port: ptr<mut, ptr<mut, u8>>,
+                                  out_uri: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(in_url);
+    ensures normal resource_on_return(eq, 0, resource_out(out_protocol, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_protocol));
+    ensures normal resource_on_return(eq, 0, resource_out(out_host, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_host));
+    ensures normal resource_on_return(eq, 0, resource_out(out_port, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_port));
+    ensures normal resource_on_return(eq, 0, resource_out(out_uri, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_uri));
+    ensures normal resource_return_none();
+};
+
+extern fn flb_utils_uuid_v4_gen(buf: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_return_none();
+};
+
+// `read_file_offset` (`src/flb_utils.c:2193-2272`): static helper behind
+// `flb_utils_read_file` / `flb_utils_read_file_offset` /
+// `flb_utils_read_file_offset_safe` (`pack_json_utils.qv:186-225`). Returns `0`
+// after allocating `*out_buf` via `flb_calloc(1, bytes_to_read + 1)` (non-NULL)
+// and writing `*out_size`, or `-1` on any error leaving both untouched (freeing
+// `buf` before returning `-1` on `ferror` at `:2259`).
+extern fn read_file_offset(path: ptr<mut, u8>,
+                           offset_start: i64,
+                           offset_end: i64,
+                           out_buf: ptr<mut, ptr<mut, u8>>,
+                           out_size: ptr<mut, u8>,
+                           nofollow: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(path);
+    ensures normal resource_borrowed(offset_start);
+    ensures normal resource_borrowed(offset_end);
+    ensures normal resource_on_return(ne, -1, resource_out(out_buf, nonnull));
+    ensures normal resource_on_return(eq, -1, resource_borrowed(out_buf));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_on_return(ne, -1, resource_written(out_size));
+    ensures normal resource_borrowed(nofollow);
+    ensures normal resource_return_none();
+};
+
+// `validate_ipv6_brackets` (`src/flb_utils.c:1515-1555`): validates IPv6
+// bracket syntax in the host portion of `p`, returning `0` on valid syntax
+// (writing `*out_bracket` to a borrowed interior pointer into `p` or `NULL`
+// when `out_bracket` is non-NULL, `:1551-1553`) or `-1` on invalid syntax.
+// Borrows both arguments, no custody transfer.
+extern fn validate_ipv6_brackets(p: ptr<const, u8>,
+                                 out_bracket: ptr<mut, ptr<const, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(p);
+    ensures normal resource_borrowed(out_bracket);
+    ensures normal resource_on_return(eq, 0, resource_written(out_bracket));
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave N3):
+// - `flb_utils_size_to_binary_bytes` (`src/flb_utils.c:649-737`,
+//   `include/fluent-bit/flb_utils.h:52`): parses `size` string into a binary
+//   byte count (`int64_t`, or `-1` on error) with no allocations, frees, or
+//   pointer retention. Borrows `size`.
+// - `flb_utils_write_str_escaped` (`src/flb_utils.c:955-1259`, file-static,
+//   single TU across the tree): escapes `str[0..str_len]` into `buf + *off`
+//   up to `size` bytes with no allocations, frees, callbacks, or retention;
+//   returns `FLB_TRUE` (`1`) after updating `*off += offset` (`:1256`) or
+//   `FLB_FALSE` (`0`) leaving `*off` untouched.
+// - `flb_utils_write_str` (`src/flb_utils.c:1437-1446`,
+//   `include/fluent-bit/flb_utils.h:61`): dispatches to
+//   `flb_utils_write_str_escaped` (`:955-1259`) or `flb_utils_write_str_raw`
+//   (`:1323-1431`), both of which borrow all arguments and update `*off` only
+//   on `FLB_TRUE` (`1`) return.
+//
+// Omitted fail-closed in Wave N3:
+// - `flb_utils_resolve_config_path` (`src/flb_utils.c:75-103`): returns
+//   `path`, `buf`, or `NULL` (two-parent borrow return; not expressible in
+//   `resource_contract_v1`, matching row-23 omission).
+// - `flb_utils_split_free_entry` (`src/flb_utils.c:509-514`): unlinks and
+//   frees one `struct flb_split_entry` owned by a split list reached via
+//   `mk_list_entry` (container custody; matching row-40 omission).
+
+extern fn flb_utils_size_to_binary_bytes(size: ptr<const, u8>) -> i64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_utils_write_str_escaped(buf: ptr<mut, u8>,
+                                      off: ptr<mut, u8>,
+                                      size: usize,
+                                      str: ptr<const, u8>,
+                                      str_len: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(off);
+    ensures normal resource_on_return(ne, 0, resource_written(off));
+    ensures normal resource_borrowed(size);
+    ensures normal resource_borrowed(str);
+    ensures normal resource_borrowed(str_len);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_utils_write_str(buf: ptr<mut, u8>,
+                              off: ptr<mut, u8>,
+                              size: usize,
+                              str: ptr<const, u8>,
+                              str_len: usize,
+                              escape_unicode: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(off);
+    ensures normal resource_on_return(ne, 0, resource_written(off));
+    ensures normal resource_borrowed(size);
+    ensures normal resource_borrowed(str);
+    ensures normal resource_borrowed(str_len);
+    ensures normal resource_borrowed(escape_unicode);
+    ensures normal resource_return_none();
+};

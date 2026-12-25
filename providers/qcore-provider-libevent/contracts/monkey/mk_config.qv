@@ -1,0 +1,19 @@
+// Contracts for lib/monkey/mk_server/mk_config.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `mk_config_listen_parse` (`lib/monkey/mk_server/mk_config.c:161-263`,
+//   declared at `lib/monkey/include/monkey/mk_config.h:217`): splits `value`
+//   into a temporary `mk_list` (freed on every exit), parses address/port into
+//   temporary strings, registers a duplicated listener entry on
+//   `&server->listeners` via `mk_config_listener_add` (`:550-598`), and frees
+//   the temporaries. Borrows `value` and `server`; returns `0` or `-1`.
+extern fn mk_config_listen_parse(value: ptr<mut, u8>,
+                                 server: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(server);
+    ensures normal resource_return_none();
+};

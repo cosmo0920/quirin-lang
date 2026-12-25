@@ -112,12 +112,52 @@ pub const PUBLISHED: &[&str] = &["fluent_bit/instance_registry.qv"];
 /// is the name `contract/corpus.json` resolves (for example `fluent_bit/hash_table_publication.qv`).
 pub const CONTRACTS: &[(&str, &str)] = &[
     (
-        "fluent_bit/aws/aws_client_sigv4.qv",
-        include_str!("../contracts/fluent_bit/aws/aws_client_sigv4.qv"),
+        "fluent_bit/aws/flb_aws_aggregation.qv",
+        include_str!("../contracts/fluent_bit/aws/flb_aws_aggregation.qv"),
     ),
     (
-        "fluent_bit/aws/aws_generator_locks_compress.qv",
-        include_str!("../contracts/fluent_bit/aws/aws_generator_locks_compress.qv"),
+        "fluent_bit/aws/flb_aws_compress.qv",
+        include_str!("../contracts/fluent_bit/aws/flb_aws_compress.qv"),
+    ),
+    (
+        "fluent_bit/aws/flb_aws_credentials.qv",
+        include_str!("../contracts/fluent_bit/aws/flb_aws_credentials.qv"),
+    ),
+    (
+        "fluent_bit/aws/flb_aws_credentials_ec2.qv",
+        include_str!("../contracts/fluent_bit/aws/flb_aws_credentials_ec2.qv"),
+    ),
+    (
+        "fluent_bit/aws/flb_aws_credentials_http.qv",
+        include_str!("../contracts/fluent_bit/aws/flb_aws_credentials_http.qv"),
+    ),
+    (
+        "fluent_bit/aws/flb_aws_credentials_process.qv",
+        include_str!("../contracts/fluent_bit/aws/flb_aws_credentials_process.qv"),
+    ),
+    (
+        "fluent_bit/aws/flb_aws_credentials_profile.qv",
+        include_str!("../contracts/fluent_bit/aws/flb_aws_credentials_profile.qv"),
+    ),
+    (
+        "fluent_bit/aws/flb_aws_credentials_sts.qv",
+        include_str!("../contracts/fluent_bit/aws/flb_aws_credentials_sts.qv"),
+    ),
+    (
+        "fluent_bit/aws/flb_aws_error_reporter.qv",
+        include_str!("../contracts/fluent_bit/aws/flb_aws_error_reporter.qv"),
+    ),
+    (
+        "fluent_bit/aws/flb_aws_imds.qv",
+        include_str!("../contracts/fluent_bit/aws/flb_aws_imds.qv"),
+    ),
+    (
+        "fluent_bit/aws/flb_aws_msk_iam.qv",
+        include_str!("../contracts/fluent_bit/aws/flb_aws_msk_iam.qv"),
+    ),
+    (
+        "fluent_bit/aws/flb_aws_util.qv",
+        include_str!("../contracts/fluent_bit/aws/flb_aws_util.qv"),
     ),
     (
         "fluent_bit/blob.qv",
@@ -132,56 +172,152 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/cf_env_kv_parser.qv"),
     ),
     (
-        "fluent_bit/cf_ra_cond_ext.qv",
-        include_str!("../contracts/fluent_bit/cf_ra_cond_ext.qv"),
-    ),
-    (
-        "fluent_bit/compress_parser_strptime.qv",
-        include_str!("../contracts/fluent_bit/compress_parser_strptime.qv"),
-    ),
-    (
         "fluent_bit/config_format/cf_ra_cond_ext.qv",
         include_str!("../contracts/fluent_bit/config_format/cf_ra_cond_ext.qv"),
     ),
     (
-        "fluent_bit/crypto_hmac_utils.qv",
-        include_str!("../contracts/fluent_bit/crypto_hmac_utils.qv"),
+        "fluent_bit/config_format/flb_cf_fluentbit.qv",
+        include_str!("../contracts/fluent_bit/config_format/flb_cf_fluentbit.qv"),
     ),
     (
-        "fluent_bit/downstream_conn_net_accept.qv",
-        include_str!("../contracts/fluent_bit/downstream_conn_net_accept.qv"),
+        "fluent_bit/config_format/flb_cf_yaml.qv",
+        include_str!("../contracts/fluent_bit/config_format/flb_cf_yaml.qv"),
+    ),
+    (
+        "fluent_bit/config_format/flb_config_format.qv",
+        include_str!("../contracts/fluent_bit/config_format/flb_config_format.qv"),
     ),
     (
         "fluent_bit/downstream_tls_session.qv",
         include_str!("../contracts/fluent_bit/downstream_tls_session.qv"),
     ),
     (
-        "fluent_bit/engine_blockers.qv",
-        include_str!("../contracts/fluent_bit/engine_blockers.qv"),
+        "fluent_bit/flb-bench-processor_sampling.qv",
+        include_str!("../contracts/fluent_bit/flb-bench-processor_sampling.qv"),
     ),
     (
-        "fluent_bit/engine_sched_router.qv",
-        include_str!("../contracts/fluent_bit/engine_sched_router.qv"),
+        "fluent_bit/flb_api.qv",
+        include_str!("../contracts/fluent_bit/flb_api.qv"),
     ),
     (
-        "fluent_bit/event_decoder_metrics_env.qv",
-        include_str!("../contracts/fluent_bit/event_decoder_metrics_env.qv"),
+        "fluent_bit/flb_base64.qv",
+        include_str!("../contracts/fluent_bit/flb_base64.qv"),
     ),
     (
-        "fluent_bit/file_net_socket.qv",
-        include_str!("../contracts/fluent_bit/file_net_socket.qv"),
+        "fluent_bit/flb_callback.qv",
+        include_str!("../contracts/fluent_bit/flb_callback.qv"),
+    ),
+    (
+        "fluent_bit/flb_cfl_ra_key.qv",
+        include_str!("../contracts/fluent_bit/flb_cfl_ra_key.qv"),
+    ),
+    (
+        "fluent_bit/flb_cfl_record_accessor.qv",
+        include_str!("../contracts/fluent_bit/flb_cfl_record_accessor.qv"),
     ),
     (
         "fluent_bit/flb_chunk_trace.qv",
         include_str!("../contracts/fluent_bit/flb_chunk_trace.qv"),
     ),
     (
+        "fluent_bit/flb_compression.qv",
+        include_str!("../contracts/fluent_bit/flb_compression.qv"),
+    ),
+    (
+        "fluent_bit/flb_conditionals.qv",
+        include_str!("../contracts/fluent_bit/flb_conditionals.qv"),
+    ),
+    (
+        "fluent_bit/flb_config.qv",
+        include_str!("../contracts/fluent_bit/flb_config.qv"),
+    ),
+    (
+        "fluent_bit/flb_config_map.qv",
+        include_str!("../contracts/fluent_bit/flb_config_map.qv"),
+    ),
+    (
+        "fluent_bit/flb_connection.qv",
+        include_str!("../contracts/fluent_bit/flb_connection.qv"),
+    ),
+    (
+        "fluent_bit/flb_coro.qv",
+        include_str!("../contracts/fluent_bit/flb_coro.qv"),
+    ),
+    (
+        "fluent_bit/flb_crypto.qv",
+        include_str!("../contracts/fluent_bit/flb_crypto.qv"),
+    ),
+    (
+        "fluent_bit/flb_custom.qv",
+        include_str!("../contracts/fluent_bit/flb_custom.qv"),
+    ),
+    (
         "fluent_bit/flb_downstream.qv",
         include_str!("../contracts/fluent_bit/flb_downstream.qv"),
     ),
     (
+        "fluent_bit/flb_engine.qv",
+        include_str!("../contracts/fluent_bit/flb_engine.qv"),
+    ),
+    (
+        "fluent_bit/flb_env.qv",
+        include_str!("../contracts/fluent_bit/flb_env.qv"),
+    ),
+    (
         "fluent_bit/flb_event.qv",
         include_str!("../contracts/fluent_bit/flb_event.qv"),
+    ),
+    (
+        "fluent_bit/flb_file.qv",
+        include_str!("../contracts/fluent_bit/flb_file.qv"),
+    ),
+    (
+        "fluent_bit/flb_filter.qv",
+        include_str!("../contracts/fluent_bit/flb_filter.qv"),
+    ),
+    (
+        "fluent_bit/flb_fips.qv",
+        include_str!("../contracts/fluent_bit/flb_fips.qv"),
+    ),
+    (
+        "fluent_bit/flb_fstore.qv",
+        include_str!("../contracts/fluent_bit/flb_fstore.qv"),
+    ),
+    (
+        "fluent_bit/flb_gzip.qv",
+        include_str!("../contracts/fluent_bit/flb_gzip.qv"),
+    ),
+    (
+        "fluent_bit/flb_hash.qv",
+        include_str!("../contracts/fluent_bit/flb_hash.qv"),
+    ),
+    (
+        "fluent_bit/flb_hash_table.qv",
+        include_str!("../contracts/fluent_bit/flb_hash_table.qv"),
+    ),
+    (
+        "fluent_bit/flb_help.qv",
+        include_str!("../contracts/fluent_bit/flb_help.qv"),
+    ),
+    (
+        "fluent_bit/flb_hmac.qv",
+        include_str!("../contracts/fluent_bit/flb_hmac.qv"),
+    ),
+    (
+        "fluent_bit/flb_http_client.qv",
+        include_str!("../contracts/fluent_bit/flb_http_client.qv"),
+    ),
+    (
+        "fluent_bit/flb_http_client_debug.qv",
+        include_str!("../contracts/fluent_bit/flb_http_client_debug.qv"),
+    ),
+    (
+        "fluent_bit/flb_http_common.qv",
+        include_str!("../contracts/fluent_bit/flb_http_common.qv"),
+    ),
+    (
+        "fluent_bit/flb_http_retry_after.qv",
+        include_str!("../contracts/fluent_bit/flb_http_retry_after.qv"),
     ),
     (
         "fluent_bit/flb_input.qv",
@@ -192,8 +328,108 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/flb_input_chunk.qv"),
     ),
     (
+        "fluent_bit/flb_input_ingest.qv",
+        include_str!("../contracts/fluent_bit/flb_input_ingest.qv"),
+    ),
+    (
+        "fluent_bit/flb_input_log.qv",
+        include_str!("../contracts/fluent_bit/flb_input_log.qv"),
+    ),
+    (
+        "fluent_bit/flb_input_metric.qv",
+        include_str!("../contracts/fluent_bit/flb_input_metric.qv"),
+    ),
+    (
+        "fluent_bit/flb_input_profiles.qv",
+        include_str!("../contracts/fluent_bit/flb_input_profiles.qv"),
+    ),
+    (
+        "fluent_bit/flb_input_thread.qv",
+        include_str!("../contracts/fluent_bit/flb_input_thread.qv"),
+    ),
+    (
+        "fluent_bit/flb_input_trace.qv",
+        include_str!("../contracts/fluent_bit/flb_input_trace.qv"),
+    ),
+    (
+        "fluent_bit/flb_io.qv",
+        include_str!("../contracts/fluent_bit/flb_io.qv"),
+    ),
+    (
+        "fluent_bit/flb_json.qv",
+        include_str!("../contracts/fluent_bit/flb_json.qv"),
+    ),
+    (
+        "fluent_bit/flb_json_tree.qv",
+        include_str!("../contracts/fluent_bit/flb_json_tree.qv"),
+    ),
+    (
+        "fluent_bit/flb_kv.qv",
+        include_str!("../contracts/fluent_bit/flb_kv.qv"),
+    ),
+    (
+        "fluent_bit/flb_lib.qv",
+        include_str!("../contracts/fluent_bit/flb_lib.qv"),
+    ),
+    (
+        "fluent_bit/flb_lock.qv",
+        include_str!("../contracts/fluent_bit/flb_lock.qv"),
+    ),
+    (
+        "fluent_bit/flb_log.qv",
+        include_str!("../contracts/fluent_bit/flb_log.qv"),
+    ),
+    (
+        "fluent_bit/flb_log_event_decoder.qv",
+        include_str!("../contracts/fluent_bit/flb_log_event_decoder.qv"),
+    ),
+    (
+        "fluent_bit/flb_log_event_encoder.qv",
+        include_str!("../contracts/fluent_bit/flb_log_event_encoder.qv"),
+    ),
+    (
+        "fluent_bit/flb_log_event_encoder_dynamic_field.qv",
+        include_str!("../contracts/fluent_bit/flb_log_event_encoder_dynamic_field.qv"),
+    ),
+    (
+        "fluent_bit/flb_log_event_encoder_primitives.qv",
+        include_str!("../contracts/fluent_bit/flb_log_event_encoder_primitives.qv"),
+    ),
+    (
+        "fluent_bit/flb_lua.qv",
+        include_str!("../contracts/fluent_bit/flb_lua.qv"),
+    ),
+    (
+        "fluent_bit/flb_luajit.qv",
+        include_str!("../contracts/fluent_bit/flb_luajit.qv"),
+    ),
+    (
+        "fluent_bit/flb_metrics.qv",
+        include_str!("../contracts/fluent_bit/flb_metrics.qv"),
+    ),
+    (
         "fluent_bit/flb_mp.qv",
         include_str!("../contracts/fluent_bit/flb_mp.qv"),
+    ),
+    (
+        "fluent_bit/flb_mp_preflight.qv",
+        include_str!("../contracts/fluent_bit/flb_mp_preflight.qv"),
+    ),
+    (
+        "fluent_bit/flb_network.qv",
+        include_str!("../contracts/fluent_bit/flb_network.qv"),
+    ),
+    (
+        "fluent_bit/flb_notification.qv",
+        include_str!("../contracts/fluent_bit/flb_notification.qv"),
+    ),
+    (
+        "fluent_bit/flb_oauth2.qv",
+        include_str!("../contracts/fluent_bit/flb_oauth2.qv"),
+    ),
+    (
+        "fluent_bit/flb_oauth2_jwt.qv",
+        include_str!("../contracts/fluent_bit/flb_oauth2_jwt.qv"),
     ),
     (
         "fluent_bit/flb_output.qv",
@@ -204,16 +440,180 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/flb_output_thread.qv"),
     ),
     (
+        "fluent_bit/flb_output_throttle.qv",
+        include_str!("../contracts/fluent_bit/flb_output_throttle.qv"),
+    ),
+    (
+        "fluent_bit/flb_pack.qv",
+        include_str!("../contracts/fluent_bit/flb_pack.qv"),
+    ),
+    (
+        "fluent_bit/flb_pack_json.qv",
+        include_str!("../contracts/fluent_bit/flb_pack_json.qv"),
+    ),
+    (
+        "fluent_bit/flb_parser.qv",
+        include_str!("../contracts/fluent_bit/flb_parser.qv"),
+    ),
+    (
+        "fluent_bit/flb_parser_decoder.qv",
+        include_str!("../contracts/fluent_bit/flb_parser_decoder.qv"),
+    ),
+    (
+        "fluent_bit/flb_parser_limits.qv",
+        include_str!("../contracts/fluent_bit/flb_parser_limits.qv"),
+    ),
+    (
+        "fluent_bit/flb_parser_logfmt.qv",
+        include_str!("../contracts/fluent_bit/flb_parser_logfmt.qv"),
+    ),
+    (
+        "fluent_bit/flb_parser_ltsv.qv",
+        include_str!("../contracts/fluent_bit/flb_parser_ltsv.qv"),
+    ),
+    (
         "fluent_bit/flb_pipe.qv",
         include_str!("../contracts/fluent_bit/flb_pipe.qv"),
+    ),
+    (
+        "fluent_bit/flb_plugin_proxy.qv",
+        include_str!("../contracts/fluent_bit/flb_plugin_proxy.qv"),
+    ),
+    (
+        "fluent_bit/flb_processor.qv",
+        include_str!("../contracts/fluent_bit/flb_processor.qv"),
+    ),
+    (
+        "fluent_bit/flb_ra_key.qv",
+        include_str!("../contracts/fluent_bit/flb_ra_key.qv"),
+    ),
+    (
+        "fluent_bit/flb_record_accessor.qv",
+        include_str!("../contracts/fluent_bit/flb_record_accessor.qv"),
+    ),
+    (
+        "fluent_bit/flb_regex.qv",
+        include_str!("../contracts/fluent_bit/flb_regex.qv"),
+    ),
+    (
+        "fluent_bit/flb_reload.qv",
+        include_str!("../contracts/fluent_bit/flb_reload.qv"),
     ),
     (
         "fluent_bit/flb_ring_buffer.qv",
         include_str!("../contracts/fluent_bit/flb_ring_buffer.qv"),
     ),
     (
+        "fluent_bit/flb_router.qv",
+        include_str!("../contracts/fluent_bit/flb_router.qv"),
+    ),
+    (
+        "fluent_bit/flb_router_condition.qv",
+        include_str!("../contracts/fluent_bit/flb_router_condition.qv"),
+    ),
+    (
+        "fluent_bit/flb_routes_mask.qv",
+        include_str!("../contracts/fluent_bit/flb_routes_mask.qv"),
+    ),
+    (
+        "fluent_bit/flb_scheduler.qv",
+        include_str!("../contracts/fluent_bit/flb_scheduler.qv"),
+    ),
+    (
+        "fluent_bit/flb_sds_list.qv",
+        include_str!("../contracts/fluent_bit/flb_sds_list.qv"),
+    ),
+    (
+        "fluent_bit/flb_search_bulk.qv",
+        include_str!("../contracts/fluent_bit/flb_search_bulk.qv"),
+    ),
+    (
+        "fluent_bit/flb_slist.qv",
+        include_str!("../contracts/fluent_bit/flb_slist.qv"),
+    ),
+    (
+        "fluent_bit/flb_socket.qv",
+        include_str!("../contracts/fluent_bit/flb_socket.qv"),
+    ),
+    (
+        "fluent_bit/flb_sqldb.qv",
+        include_str!("../contracts/fluent_bit/flb_sqldb.qv"),
+    ),
+    (
+        "fluent_bit/flb_storage.qv",
+        include_str!("../contracts/fluent_bit/flb_storage.qv"),
+    ),
+    (
+        "fluent_bit/flb_stream.qv",
+        include_str!("../contracts/fluent_bit/flb_stream.qv"),
+    ),
+    (
+        "fluent_bit/flb_strptime.qv",
+        include_str!("../contracts/fluent_bit/flb_strptime.qv"),
+    ),
+    (
+        "fluent_bit/flb_supervisor.qv",
+        include_str!("../contracts/fluent_bit/flb_supervisor.qv"),
+    ),
+    (
+        "fluent_bit/flb_task.qv",
+        include_str!("../contracts/fluent_bit/flb_task.qv"),
+    ),
+    (
+        "fluent_bit/flb_thread_pool.qv",
+        include_str!("../contracts/fluent_bit/flb_thread_pool.qv"),
+    ),
+    (
+        "fluent_bit/flb_time.qv",
+        include_str!("../contracts/fluent_bit/flb_time.qv"),
+    ),
+    (
+        "fluent_bit/flb_time_tz.qv",
+        include_str!("../contracts/fluent_bit/flb_time_tz.qv"),
+    ),
+    (
+        "fluent_bit/flb_unescape.qv",
+        include_str!("../contracts/fluent_bit/flb_unescape.qv"),
+    ),
+    (
+        "fluent_bit/flb_unicode.qv",
+        include_str!("../contracts/fluent_bit/flb_unicode.qv"),
+    ),
+    (
         "fluent_bit/flb_upstream.qv",
         include_str!("../contracts/fluent_bit/flb_upstream.qv"),
+    ),
+    (
+        "fluent_bit/flb_upstream_ha.qv",
+        include_str!("../contracts/fluent_bit/flb_upstream_ha.qv"),
+    ),
+    (
+        "fluent_bit/flb_upstream_node.qv",
+        include_str!("../contracts/fluent_bit/flb_upstream_node.qv"),
+    ),
+    (
+        "fluent_bit/flb_uri.qv",
+        include_str!("../contracts/fluent_bit/flb_uri.qv"),
+    ),
+    (
+        "fluent_bit/flb_utf8.qv",
+        include_str!("../contracts/fluent_bit/flb_utf8.qv"),
+    ),
+    (
+        "fluent_bit/flb_utils.qv",
+        include_str!("../contracts/fluent_bit/flb_utils.qv"),
+    ),
+    (
+        "fluent_bit/flb_worker.qv",
+        include_str!("../contracts/fluent_bit/flb_worker.qv"),
+    ),
+    (
+        "fluent_bit/flb_zstd.qv",
+        include_str!("../contracts/fluent_bit/flb_zstd.qv"),
+    ),
+    (
+        "fluent_bit/fluent-bit.qv",
+        include_str!("../contracts/fluent_bit/fluent-bit.qv"),
     ),
     (
         "fluent_bit/fstore_storage.qv",
@@ -224,36 +624,32 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/hash_table_publication.qv"),
     ),
     (
-        "fluent_bit/http_client_ext.qv",
-        include_str!("../contracts/fluent_bit/http_client_ext.qv"),
+        "fluent_bit/http_server/api/v2/reload.qv",
+        include_str!("../contracts/fluent_bit/http_server/api/v2/reload.qv"),
     ),
     (
-        "fluent_bit/http_common_downstream.qv",
-        include_str!("../contracts/fluent_bit/http_common_downstream.qv"),
+        "fluent_bit/http_server/flb_hs.qv",
+        include_str!("../contracts/fluent_bit/http_server/flb_hs.qv"),
     ),
     (
-        "fluent_bit/http_response_props_time.qv",
-        include_str!("../contracts/fluent_bit/http_response_props_time.qv"),
+        "fluent_bit/http_server/flb_hs_utils.qv",
+        include_str!("../contracts/fluent_bit/http_server/flb_hs_utils.qv"),
     ),
     (
-        "fluent_bit/http_server_lifecycle.qv",
-        include_str!("../contracts/fluent_bit/http_server_lifecycle.qv"),
+        "fluent_bit/http_server/flb_http_server.qv",
+        include_str!("../contracts/fluent_bit/http_server/flb_http_server.qv"),
     ),
     (
-        "fluent_bit/http_srv_aws_otel_ml.qv",
-        include_str!("../contracts/fluent_bit/http_srv_aws_otel_ml.qv"),
+        "fluent_bit/http_server/flb_http_server_config_map.qv",
+        include_str!("../contracts/fluent_bit/http_server/flb_http_server_config_map.qv"),
+    ),
+    (
+        "fluent_bit/http_server/flb_http_server_http2.qv",
+        include_str!("../contracts/fluent_bit/http_server/flb_http_server_http2.qv"),
     ),
     (
         "fluent_bit/http_upstream_slist.qv",
         include_str!("../contracts/fluent_bit/http_upstream_slist.qv"),
-    ),
-    (
-        "fluent_bit/http_upstream_tls_ht.qv",
-        include_str!("../contracts/fluent_bit/http_upstream_tls_ht.qv"),
-    ),
-    (
-        "fluent_bit/ingest_filter_task_sqldb.qv",
-        include_str!("../contracts/fluent_bit/ingest_filter_task_sqldb.qv"),
     ),
     (
         "fluent_bit/input_chunk_destroy.qv",
@@ -296,16 +692,8 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/instance_registry.qv"),
     ),
     (
-        "fluent_bit/io_hash_metrics_fstore.qv",
-        include_str!("../contracts/fluent_bit/io_hash_metrics_fstore.qv"),
-    ),
-    (
         "fluent_bit/json_mut.qv",
         include_str!("../contracts/fluent_bit/json_mut.qv"),
-    ),
-    (
-        "fluent_bit/kv_fstore_lock_engine.qv",
-        include_str!("../contracts/fluent_bit/kv_fstore_lock_engine.qv"),
     ),
     (
         "fluent_bit/lib_engine_thread.qv",
@@ -314,10 +702,6 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     (
         "fluent_bit/log_event_encoder.qv",
         include_str!("../contracts/fluent_bit/log_event_encoder.qv"),
-    ),
-    (
-        "fluent_bit/log_event_groups.qv",
-        include_str!("../contracts/fluent_bit/log_event_groups.qv"),
     ),
     (
         "fluent_bit/logging.qv",
@@ -332,44 +716,60 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/memory.qv"),
     ),
     (
-        "fluent_bit/mp_array_json_regex.qv",
-        include_str!("../contracts/fluent_bit/mp_array_json_regex.qv"),
+        "fluent_bit/multiline/flb_ml.qv",
+        include_str!("../contracts/fluent_bit/multiline/flb_ml.qv"),
     ),
     (
-        "fluent_bit/mp_chunk_record_pack.qv",
-        include_str!("../contracts/fluent_bit/mp_chunk_record_pack.qv"),
+        "fluent_bit/multiline/flb_ml_group.qv",
+        include_str!("../contracts/fluent_bit/multiline/flb_ml_group.qv"),
     ),
     (
-        "fluent_bit/mp_cobj_json_time.qv",
-        include_str!("../contracts/fluent_bit/mp_cobj_json_time.qv"),
+        "fluent_bit/multiline/flb_ml_mode.qv",
+        include_str!("../contracts/fluent_bit/multiline/flb_ml_mode.qv"),
     ),
     (
-        "fluent_bit/mp_cobj_pack_ext.qv",
-        include_str!("../contracts/fluent_bit/mp_cobj_pack_ext.qv"),
+        "fluent_bit/multiline/flb_ml_parser.qv",
+        include_str!("../contracts/fluent_bit/multiline/flb_ml_parser.qv"),
     ),
     (
-        "fluent_bit/mp_pack_aws_sqldb.qv",
-        include_str!("../contracts/fluent_bit/mp_pack_aws_sqldb.qv"),
-    ),
-    (
-        "fluent_bit/multiline/multiline_lifecycle.qv",
-        include_str!("../contracts/fluent_bit/multiline/multiline_lifecycle.qv"),
+        "fluent_bit/multiline/flb_ml_rule.qv",
+        include_str!("../contracts/fluent_bit/multiline/flb_ml_rule.qv"),
     ),
     (
         "fluent_bit/null_deref.qv",
         include_str!("../contracts/fluent_bit/null_deref.qv"),
     ),
     (
-        "fluent_bit/oauth2_lifecycle.qv",
-        include_str!("../contracts/fluent_bit/oauth2_lifecycle.qv"),
+        "fluent_bit/opentelemetry/flb_opentelemetry_logs_json.qv",
+        include_str!("../contracts/fluent_bit/opentelemetry/flb_opentelemetry_logs_json.qv"),
     ),
     (
-        "fluent_bit/opentelemetry/otel_json_log_ext.qv",
-        include_str!("../contracts/fluent_bit/opentelemetry/otel_json_log_ext.qv"),
+        "fluent_bit/opentelemetry/flb_opentelemetry_logs_proto.qv",
+        include_str!("../contracts/fluent_bit/opentelemetry/flb_opentelemetry_logs_proto.qv"),
     ),
     (
-        "fluent_bit/otel_json_log_ext.qv",
-        include_str!("../contracts/fluent_bit/otel_json_log_ext.qv"),
+        "fluent_bit/opentelemetry/flb_opentelemetry_metrics.qv",
+        include_str!("../contracts/fluent_bit/opentelemetry/flb_opentelemetry_metrics.qv"),
+    ),
+    (
+        "fluent_bit/opentelemetry/flb_opentelemetry_otlp_json.qv",
+        include_str!("../contracts/fluent_bit/opentelemetry/flb_opentelemetry_otlp_json.qv"),
+    ),
+    (
+        "fluent_bit/opentelemetry/flb_opentelemetry_otlp_proto.qv",
+        include_str!("../contracts/fluent_bit/opentelemetry/flb_opentelemetry_otlp_proto.qv"),
+    ),
+    (
+        "fluent_bit/opentelemetry/flb_opentelemetry_protobuf.qv",
+        include_str!("../contracts/fluent_bit/opentelemetry/flb_opentelemetry_protobuf.qv"),
+    ),
+    (
+        "fluent_bit/opentelemetry/flb_opentelemetry_traces.qv",
+        include_str!("../contracts/fluent_bit/opentelemetry/flb_opentelemetry_traces.qv"),
+    ),
+    (
+        "fluent_bit/opentelemetry/flb_opentelemetry_utils.qv",
+        include_str!("../contracts/fluent_bit/opentelemetry/flb_opentelemetry_utils.qv"),
     ),
     (
         "fluent_bit/outer.qv",
@@ -388,80 +788,220 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/overlap_projections.qv"),
     ),
     (
-        "fluent_bit/pack_json_utils.qv",
-        include_str!("../contracts/fluent_bit/pack_json_utils.qv"),
-    ),
-    (
-        "fluent_bit/parser_lua.qv",
-        include_str!("../contracts/fluent_bit/parser_lua.qv"),
-    ),
-    (
         "fluent_bit/pipe_event_channel.qv",
         include_str!("../contracts/fluent_bit/pipe_event_channel.qv"),
-    ),
-    (
-        "fluent_bit/plugin_ctx_slist_upstream.qv",
-        include_str!("../contracts/fluent_bit/plugin_ctx_slist_upstream.qv"),
-    ),
-    (
-        "fluent_bit/plugin_instance_throttle.qv",
-        include_str!("../contracts/fluent_bit/plugin_instance_throttle.qv"),
     ),
     (
         "fluent_bit/plugins/in_elasticsearch.qv",
         include_str!("../contracts/fluent_bit/plugins/in_elasticsearch.qv"),
     ),
     (
-        "fluent_bit/plugins/in_opentelemetry.qv",
-        include_str!("../contracts/fluent_bit/plugins/in_opentelemetry.qv"),
+        "fluent_bit/plugins/in_emitter/emitter.qv",
+        include_str!("../contracts/fluent_bit/plugins/in_emitter/emitter.qv"),
     ),
     (
-        "fluent_bit/plugins/in_tail.qv",
-        include_str!("../contracts/fluent_bit/plugins/in_tail.qv"),
+        "fluent_bit/plugins/in_opentelemetry/opentelemetry_config.qv",
+        include_str!("../contracts/fluent_bit/plugins/in_opentelemetry/opentelemetry_config.qv"),
+    ),
+    (
+        "fluent_bit/plugins/in_opentelemetry/opentelemetry_logs.qv",
+        include_str!("../contracts/fluent_bit/plugins/in_opentelemetry/opentelemetry_logs.qv"),
+    ),
+    (
+        "fluent_bit/plugins/in_opentelemetry/opentelemetry_utils.qv",
+        include_str!("../contracts/fluent_bit/plugins/in_opentelemetry/opentelemetry_utils.qv"),
+    ),
+    (
+        "fluent_bit/plugins/in_storage_backlog/sb.qv",
+        include_str!("../contracts/fluent_bit/plugins/in_storage_backlog/sb.qv"),
+    ),
+    (
+        "fluent_bit/plugins/in_tail/tail_config.qv",
+        include_str!("../contracts/fluent_bit/plugins/in_tail/tail_config.qv"),
+    ),
+    (
+        "fluent_bit/plugins/in_tail/tail_db.qv",
+        include_str!("../contracts/fluent_bit/plugins/in_tail/tail_db.qv"),
+    ),
+    (
+        "fluent_bit/plugins/in_tail/tail_dockermode.qv",
+        include_str!("../contracts/fluent_bit/plugins/in_tail/tail_dockermode.qv"),
+    ),
+    (
+        "fluent_bit/plugins/in_tail/tail_file.qv",
+        include_str!("../contracts/fluent_bit/plugins/in_tail/tail_file.qv"),
+    ),
+    (
+        "fluent_bit/plugins/in_tail/tail_multiline.qv",
+        include_str!("../contracts/fluent_bit/plugins/in_tail/tail_multiline.qv"),
+    ),
+    (
+        "fluent_bit/plugins/in_tail/tail_scan.qv",
+        include_str!("../contracts/fluent_bit/plugins/in_tail/tail_scan.qv"),
+    ),
+    (
+        "fluent_bit/plugins/out_cloudwatch_logs/cloudwatch_api.qv",
+        include_str!("../contracts/fluent_bit/plugins/out_cloudwatch_logs/cloudwatch_api.qv"),
     ),
     (
         "fluent_bit/plugins/out_es.qv",
         include_str!("../contracts/fluent_bit/plugins/out_es.qv"),
     ),
     (
-        "fluent_bit/plugins/out_opentelemetry.qv",
-        include_str!("../contracts/fluent_bit/plugins/out_opentelemetry.qv"),
+        "fluent_bit/plugins/out_gcs/gcs.qv",
+        include_str!("../contracts/fluent_bit/plugins/out_gcs/gcs.qv"),
     ),
     (
-        "fluent_bit/plugins/out_s3.qv",
-        include_str!("../contracts/fluent_bit/plugins/out_s3.qv"),
+        "fluent_bit/plugins/out_kafka/kafka.qv",
+        include_str!("../contracts/fluent_bit/plugins/out_kafka/kafka.qv"),
     ),
     (
-        "fluent_bit/plugins/processor_content_modifier.qv",
-        include_str!("../contracts/fluent_bit/plugins/processor_content_modifier.qv"),
+        "fluent_bit/plugins/out_opentelemetry/opentelemetry_conf.qv",
+        include_str!("../contracts/fluent_bit/plugins/out_opentelemetry/opentelemetry_conf.qv"),
     ),
     (
-        "fluent_bit/plugins/processor_fts.qv",
-        include_str!("../contracts/fluent_bit/plugins/processor_fts.qv"),
+        "fluent_bit/plugins/out_opentelemetry/opentelemetry_logs.qv",
+        include_str!("../contracts/fluent_bit/plugins/out_opentelemetry/opentelemetry_logs.qv"),
     ),
     (
-        "fluent_bit/plugins/processor_sampling.qv",
-        include_str!("../contracts/fluent_bit/plugins/processor_sampling.qv"),
+        "fluent_bit/plugins/out_opentelemetry/opentelemetry_utils.qv",
+        include_str!("../contracts/fluent_bit/plugins/out_opentelemetry/opentelemetry_utils.qv"),
     ),
     (
-        "fluent_bit/plugins/processor_sql.qv",
-        include_str!("../contracts/fluent_bit/plugins/processor_sql.qv"),
+        "fluent_bit/plugins/out_s3/s3.qv",
+        include_str!("../contracts/fluent_bit/plugins/out_s3/s3.qv"),
     ),
     (
-        "fluent_bit/plugins/storage_backlog.qv",
-        include_str!("../contracts/fluent_bit/plugins/storage_backlog.qv"),
+        "fluent_bit/plugins/out_s3/s3_multipart.qv",
+        include_str!("../contracts/fluent_bit/plugins/out_s3/s3_multipart.qv"),
+    ),
+    (
+        "fluent_bit/plugins/out_s3/s3_store.qv",
+        include_str!("../contracts/fluent_bit/plugins/out_s3/s3_store.qv"),
+    ),
+    (
+        "fluent_bit/plugins/out_s3/s3_uploader.qv",
+        include_str!("../contracts/fluent_bit/plugins/out_s3/s3_uploader.qv"),
+    ),
+    (
+        "fluent_bit/plugins/processor_content_modifier/cm_metrics.qv",
+        include_str!("../contracts/fluent_bit/plugins/processor_content_modifier/cm_metrics.qv"),
+    ),
+    (
+        "fluent_bit/plugins/processor_content_modifier/cm_opentelemetry.qv",
+        include_str!(
+            "../contracts/fluent_bit/plugins/processor_content_modifier/cm_opentelemetry.qv"
+        ),
+    ),
+    (
+        "fluent_bit/plugins/processor_content_modifier/cm_traces.qv",
+        include_str!("../contracts/fluent_bit/plugins/processor_content_modifier/cm_traces.qv"),
+    ),
+    (
+        "fluent_bit/plugins/processor_content_modifier/cm_utils.qv",
+        include_str!("../contracts/fluent_bit/plugins/processor_content_modifier/cm_utils.qv"),
+    ),
+    (
+        "fluent_bit/plugins/processor_fts/fts_proto.qv",
+        include_str!("../contracts/fluent_bit/plugins/processor_fts/fts_proto.qv"),
+    ),
+    (
+        "fluent_bit/plugins/processor_fts/fts_recipe.qv",
+        include_str!("../contracts/fluent_bit/plugins/processor_fts/fts_recipe.qv"),
+    ),
+    (
+        "fluent_bit/plugins/processor_fts/fts_runtime.qv",
+        include_str!("../contracts/fluent_bit/plugins/processor_fts/fts_runtime.qv"),
+    ),
+    (
+        "fluent_bit/plugins/processor_fts/fts_snapshot_window.qv",
+        include_str!("../contracts/fluent_bit/plugins/processor_fts/fts_snapshot_window.qv"),
+    ),
+    (
+        "fluent_bit/plugins/processor_fts/fts_state.qv",
+        include_str!("../contracts/fluent_bit/plugins/processor_fts/fts_state.qv"),
+    ),
+    (
+        "fluent_bit/plugins/processor_fts/fts_values.qv",
+        include_str!("../contracts/fluent_bit/plugins/processor_fts/fts_values.qv"),
+    ),
+    (
+        "fluent_bit/plugins/processor_fts/fts_window.qv",
+        include_str!("../contracts/fluent_bit/plugins/processor_fts/fts_window.qv"),
+    ),
+    (
+        "fluent_bit/plugins/processor_fts/fts_window_runtime.qv",
+        include_str!("../contracts/fluent_bit/plugins/processor_fts/fts_window_runtime.qv"),
+    ),
+    (
+        "fluent_bit/plugins/processor_sampling/sampling_cond_attribute.qv",
+        include_str!(
+            "../contracts/fluent_bit/plugins/processor_sampling/sampling_cond_attribute.qv"
+        ),
+    ),
+    (
+        "fluent_bit/plugins/processor_sampling/sampling_cond_latency.qv",
+        include_str!("../contracts/fluent_bit/plugins/processor_sampling/sampling_cond_latency.qv"),
+    ),
+    (
+        "fluent_bit/plugins/processor_sampling/sampling_cond_span_count.qv",
+        include_str!(
+            "../contracts/fluent_bit/plugins/processor_sampling/sampling_cond_span_count.qv"
+        ),
+    ),
+    (
+        "fluent_bit/plugins/processor_sampling/sampling_cond_status_codes.qv",
+        include_str!(
+            "../contracts/fluent_bit/plugins/processor_sampling/sampling_cond_status_codes.qv"
+        ),
+    ),
+    (
+        "fluent_bit/plugins/processor_sampling/sampling_cond_trace_state.qv",
+        include_str!(
+            "../contracts/fluent_bit/plugins/processor_sampling/sampling_cond_trace_state.qv"
+        ),
+    ),
+    (
+        "fluent_bit/plugins/processor_sampling/sampling_conditions.qv",
+        include_str!("../contracts/fluent_bit/plugins/processor_sampling/sampling_conditions.qv"),
+    ),
+    (
+        "fluent_bit/plugins/processor_sampling/sampling_conf.qv",
+        include_str!("../contracts/fluent_bit/plugins/processor_sampling/sampling_conf.qv"),
+    ),
+    (
+        "fluent_bit/plugins/processor_sampling/sampling_span_registry.qv",
+        include_str!(
+            "../contracts/fluent_bit/plugins/processor_sampling/sampling_span_registry.qv"
+        ),
+    ),
+    (
+        "fluent_bit/plugins/processor_sql/parser/sql_parser.qv",
+        include_str!("../contracts/fluent_bit/plugins/processor_sql/parser/sql_parser.qv"),
+    ),
+    (
+        "fluent_bit/plugins/processor_sql/sql.qv",
+        include_str!("../contracts/fluent_bit/plugins/processor_sql/sql.qv"),
+    ),
+    (
+        "fluent_bit/plugins/processor_sql/sql_config.qv",
+        include_str!("../contracts/fluent_bit/plugins/processor_sql/sql_config.qv"),
     ),
     (
         "fluent_bit/plugins/win32/in_winevtlog.qv",
         include_str!("../contracts/fluent_bit/plugins/win32/in_winevtlog.qv"),
     ),
     (
-        "fluent_bit/ra_decoder_regex.qv",
-        include_str!("../contracts/fluent_bit/ra_decoder_regex.qv"),
-    ),
-    (
         "fluent_bit/record_accessor/cf_ra_cond_ext.qv",
         include_str!("../contracts/fluent_bit/record_accessor/cf_ra_cond_ext.qv"),
+    ),
+    (
+        "fluent_bit/record_accessor/flb_ra_lex.qv",
+        include_str!("../contracts/fluent_bit/record_accessor/flb_ra_lex.qv"),
+    ),
+    (
+        "fluent_bit/record_accessor/flb_ra_parser.qv",
+        include_str!("../contracts/fluent_bit/record_accessor/flb_ra_parser.qv"),
     ),
     (
         "fluent_bit/resource_busy_state.qv",
@@ -492,12 +1032,24 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/scalar_helpers.qv"),
     ),
     (
-        "fluent_bit/sched_proxy_hs.qv",
-        include_str!("../contracts/fluent_bit/sched_proxy_hs.qv"),
-    ),
-    (
         "fluent_bit/sds_lifetime.qv",
         include_str!("../contracts/fluent_bit/sds_lifetime.qv"),
+    ),
+    (
+        "fluent_bit/stream_processor/flb_sp.qv",
+        include_str!("../contracts/fluent_bit/stream_processor/flb_sp.qv"),
+    ),
+    (
+        "fluent_bit/stream_processor/flb_sp_func_record.qv",
+        include_str!("../contracts/fluent_bit/stream_processor/flb_sp_func_record.qv"),
+    ),
+    (
+        "fluent_bit/stream_processor/parser/flb_sp_lex.qv",
+        include_str!("../contracts/fluent_bit/stream_processor/parser/flb_sp_lex.qv"),
+    ),
+    (
+        "fluent_bit/stream_processor/parser/flb_sp_parser.qv",
+        include_str!("../contracts/fluent_bit/stream_processor/parser/flb_sp_parser.qv"),
     ),
     (
         "fluent_bit/stream_processor/parser/sp.qv",
@@ -520,32 +1072,76 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/teardown_destroy.qv"),
     ),
     (
-        "fluent_bit/teardown_oauth_pipe_net.qv",
-        include_str!("../contracts/fluent_bit/teardown_oauth_pipe_net.qv"),
+        "fluent_bit/third_party/cmt_encode_opentelemetry.qv",
+        include_str!("../contracts/fluent_bit/third_party/cmt_encode_opentelemetry.qv"),
+    ),
+    (
+        "fluent_bit/third_party/ctr_encode_opentelemetry.qv",
+        include_str!("../contracts/fluent_bit/third_party/ctr_encode_opentelemetry.qv"),
+    ),
+    (
+        "fluent_bit/third_party/jsmn.qv",
+        include_str!("../contracts/fluent_bit/third_party/jsmn.qv"),
+    ),
+    (
+        "fluent_bit/third_party/mk_utils.qv",
+        include_str!("../contracts/fluent_bit/third_party/mk_utils.qv"),
+    ),
+    (
+        "fluent_bit/third_party/nghttp2_callbacks.qv",
+        include_str!("../contracts/fluent_bit/third_party/nghttp2_callbacks.qv"),
+    ),
+    (
+        "fluent_bit/third_party/nghttp2_session.qv",
+        include_str!("../contracts/fluent_bit/third_party/nghttp2_session.qv"),
+    ),
+    (
+        "fluent_bit/third_party/snappy.qv",
+        include_str!("../contracts/fluent_bit/third_party/snappy.qv"),
+    ),
+    (
+        "fluent_bit/third_party/tls_openssl.qv",
+        include_str!("../contracts/fluent_bit/third_party/tls_openssl.qv"),
+    ),
+    (
+        "fluent_bit/third_party/zstd_decompress.qv",
+        include_str!("../contracts/fluent_bit/third_party/zstd_decompress.qv"),
     ),
     (
         "fluent_bit/time.qv",
         include_str!("../contracts/fluent_bit/time.qv"),
     ),
     (
+        "fluent_bit/tls/flb_tls.qv",
+        include_str!("../contracts/fluent_bit/tls/flb_tls.qv"),
+    ),
+    (
+        "fluent_bit/tls/openssl.qv",
+        include_str!("../contracts/fluent_bit/tls/openssl.qv"),
+    ),
+    (
         "fluent_bit/tls/sched_proxy_hs.qv",
         include_str!("../contracts/fluent_bit/tls/sched_proxy_hs.qv"),
     ),
     (
-        "fluent_bit/unicode/unicode_conv.qv",
-        include_str!("../contracts/fluent_bit/unicode/unicode_conv.qv"),
+        "fluent_bit/unicode/flb_conv.qv",
+        include_str!("../contracts/fluent_bit/unicode/flb_conv.qv"),
+    ),
+    (
+        "fluent_bit/unicode/flb_wchar.qv",
+        include_str!("../contracts/fluent_bit/unicode/flb_wchar.qv"),
     ),
     (
         "fluent_bit/unicode/unicode_file_fstore_ha.qv",
         include_str!("../contracts/fluent_bit/unicode/unicode_file_fstore_ha.qv"),
     ),
     (
-        "fluent_bit/unicode_file_fstore_ha.qv",
-        include_str!("../contracts/fluent_bit/unicode_file_fstore_ha.qv"),
-    ),
-    (
         "fluent_bit/wasm.qv",
         include_str!("../contracts/fluent_bit/wasm.qv"),
+    ),
+    (
+        "fluent_bit/wasm/flb_wasm.qv",
+        include_str!("../contracts/fluent_bit/wasm/flb_wasm.qv"),
     ),
     (
         "fluent_bit/win32_net_pipe.qv",
@@ -745,18 +1341,21 @@ mod tests {
         }
         assert!(core_count > 0);
         assert!(plugin_count >= 3);
-        assert!(is_plugin_contract("fluent_bit/plugins/out_s3.qv"));
+        assert!(is_plugin_contract("fluent_bit/plugins/out_s3/s3.qv"));
         assert!(is_core_contract("fluent_bit/fstore_storage.qv"));
         assert_eq!(
             core_custody_path(&["fstore_storage.qv"]),
             Path::new("fluent_bit").join("fstore_storage.qv")
         );
         assert_eq!(
-            plugin_custody_path(&["out_s3.qv"]),
-            Path::new("fluent_bit").join("plugins").join("out_s3.qv")
+            plugin_custody_path(&["out_s3", "s3.qv"]),
+            Path::new("fluent_bit")
+                .join("plugins")
+                .join("out_s3")
+                .join("s3.qv")
         );
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("contracts");
-        assert!(contract_disk_path(&root, &["fluent_bit", "plugins", "out_s3.qv"]).is_file());
+        assert!(contract_disk_path(&root, &["fluent_bit", "plugins", "out_s3", "s3.qv"]).is_file());
         assert!(contract_disk_path(&root, &["fluent_bit", "fstore_storage.qv"]).is_file());
     }
 }

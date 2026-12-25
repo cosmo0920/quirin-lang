@@ -1,0 +1,48 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Contracts for `src/flb_input_thread.c` — resource-projection vocabulary
+// version 1 (`resource_view`).
+//
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `flb_input_thread_collectors_signal_start`
+//   (`src/flb_input_thread.c:781-800`,
+//   `include/fluent-bit/flb_input_thread.h:102`): writes an 8-byte signal to
+//   `ins->thi->ch_parent_events[1]` via `flb_pipe_w` and returns `0` or `-1`;
+//   borrows `ins`, no custody transfer.
+// - `input_thread_instance_create` (`src/flb_input_thread.c:234-325`, static):
+//   allocates `struct flb_input_thread_instance` with `flb_calloc`, creates its
+//   event loop, pipe channels, and thread pool (cleaning up via
+//   `input_thread_instance_destroy` on every error path), borrows `ins`
+//   (`input_thread_instance_destroy` at `:195-232` does not free `thi->ins` or
+//   `thi->config`), and returns an owned handle or `NULL`.
+// - Fail-closed omission: `input_collector_fd` (`src/flb_input_thread.c:134-176`,
+//   static) invokes indirect plugin callback `collector->cb_collect` (or
+//   spawns/resumes an input coroutine running it) with unproven custody effects.
+
+extern fn flb_input_thread_collectors_signal_start(ins: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_none();
+};
+
+extern fn input_thread_instance_create(ins: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_owned(nullable);
+};

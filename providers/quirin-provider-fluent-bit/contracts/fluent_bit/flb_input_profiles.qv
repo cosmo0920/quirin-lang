@@ -1,0 +1,40 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+// Contracts for src/flb_input_profiles.c.
+
+module contract;
+
+// `input_profiles_append` (`src/flb_input_profiles.c:29-77`, pinned commit
+// da48bebbd8): static helper behind `flb_input_profiles_append` and
+// `flb_input_profiles_append_skip_processor_stages`. Optionally runs
+// `flb_processor_run` with `FLB_PROCESSOR_PROFILES` (`src/flb_processor.c:2750-2775`,
+// which borrows `profile_context`), encodes `profile_context` to a temporary
+// msgpack buffer via `cprof_encode_msgpack_create`, appends it via
+// `flb_input_chunk_append_raw`, and destroys the temporary buffer. Borrows
+// all arguments; returns status `i32`.
+extern fn input_profiles_append(ins: ptr<mut, u8>,
+                                processor_starting_stage: usize,
+                                tag: ptr<const, u8>,
+                                tag_len: usize,
+                                profile_context: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(processor_starting_stage);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_borrowed(profile_context);
+    ensures normal resource_return_none();
+};

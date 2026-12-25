@@ -1,0 +1,34 @@
+// Contracts for src/flb_base64.c.
+
+module contract;
+
+extern fn flb_base64_decode(dst: ptr<mut, u8>,
+                            dlen: usize,
+                            olen: ptr<mut, u8>,
+                            src: ptr<const, u8>,
+                            slen: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(dst);
+    ensures normal resource_borrowed(dlen);
+    ensures normal resource_borrowed(olen);
+    ensures normal resource_borrowed(src);
+    ensures normal resource_borrowed(slen);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_base64_encode(dst: ptr<mut, u8>,
+                            dlen: usize,
+                            olen: ptr<mut, u8>,
+                            src: ptr<const, u8>,
+                            slen: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(dst);
+    ensures normal resource_borrowed(dlen);
+    ensures normal resource_borrowed(olen);
+    ensures normal resource_written(olen);
+    ensures normal resource_borrowed(src);
+    ensures normal resource_borrowed(slen);
+    ensures normal resource_return_none();
+};

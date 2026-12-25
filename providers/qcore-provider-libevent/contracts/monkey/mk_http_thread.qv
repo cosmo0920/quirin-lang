@@ -1,0 +1,16 @@
+// Contracts for lib/monkey/mk_server/mk_http_thread.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `thread_get_libco_params` (`lib/monkey/mk_server/mk_http_thread.c:53-70`):
+//   static inline TLS accessor that fetches `mk_http_thread_libco_params` via
+//   `MK_TLS_GET`, lazily allocates and stores it via `MK_TLS_SET` if `NULL`
+//   (released later by `mk_http_thread_destroy` at `:258-261`), and returns
+//   the TLS-owned pointer (or `NULL` on OOM). Not owned by the caller and not
+//   tied to any parameter (precedent: `flb_coro_get`).
+extern fn thread_get_libco_params() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};

@@ -290,117 +290,6 @@ pub(crate) struct CheckedTrait {
     pub(crate) injections: Vec<ContractInjection>,
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use qcore_frontend::contract_trait::{
-        ContractImplItem, ContractImplTarget, scan_contract_traits,
-    };
-
-    fn trait_and_impls(text: &str) -> (CheckedTrait, Vec<ContractImplDecl>) {
-        let syntax = scan_contract_traits(text).expect("scans");
-        (
-            check_trait(&syntax.traits[0]).expect("checks"),
-            syntax.impls,
-        )
-    }
-
-    const TRAIT: &str = "module contract;
-trait T: resource_registration {
-    owner: formal = config;
-    owner_slot: field = config;
-    retained: formal = data;
-    retained_slot: field = data;
-    quant #overwritable;
-    list: field = inputs;
-    owner_keeper: field = none;
-    teardown: function;
-};
-";
-
-    fn layer(items: &[(&str, &str, bool)]) -> ContractImplDecl {
-        ContractImplDecl {
-            span: qcore_frontend::lexer::Span { start: 0, end: 0 },
-            namespace: None,
-            trait_name: "T".into(),
-            generics: Vec::new(),
-            trait_args: Vec::new(),
-            target: ContractImplTarget::Function("f".into()),
-            witness: None,
-            role: None,
-            items: items
-                .iter()
-                .map(|(name, value, sealed)| ContractImplItem {
-                    name: (*name).into(),
-                    value: (*value).into(),
-                    sealed: *sealed,
-                })
-                .collect(),
-            injections: Vec::new(),
-        }
-    }
-
-    fn params() -> Vec<String> {
-        vec!["config".into(), "data".into()]
-    }
-
-    #[test]
-    fn a_sealed_override_closes_the_item_to_every_later_layer() {
-        let (checked, _) = trait_and_impls(TRAIT);
-        // The more general layer overrides the open `list` and seals it.
-        let general = layer(&[("list", "outputs", true), ("teardown", "out_exit", false)]);
-        let specific = layer(&[("list", "filters", false)]);
-        let refused = resolve_layers(&checked, &[&general, &specific], &params()).unwrap_err();
-        assert_eq!(refused.0, TraitCode::Qt015, "{}", refused.1);
-        // Unsealed, the later layer wins.
-        let open = layer(&[("list", "outputs", false), ("teardown", "out_exit", false)]);
-        let resolved = resolve_layers(&checked, &[&open, &specific], &params()).unwrap();
-        assert_eq!(resolved.values["list"], "filters");
-        // A sealed override with nothing after it resolves.
-        let resolved = resolve_layers(&checked, &[&general], &params()).unwrap();
-        assert_eq!(resolved.values["list"], "outputs");
-    }
-
-    #[test]
-    fn sealed_with_nothing_to_close_refuses() {
-        // On the supply of a required item.
-        let (checked, _) = trait_and_impls(TRAIT);
-        let required = layer(&[("teardown", "out_exit", true)]);
-        let refused = resolve_layers(&checked, &[&required], &params()).unwrap_err();
-        assert_eq!(refused.0, TraitCode::Qt014);
-        // On a sealed (unmarked) default: an override, refused as such.
-        let unmarked = layer(&[
-            ("owner_keeper", "processor", true),
-            ("teardown", "x", false),
-        ]);
-        assert_eq!(
-            resolve_layers(&checked, &[&unmarked], &params())
-                .unwrap_err()
-                .0,
-            TraitCode::Qt008
-        );
-        // On a trait item.
-        let syntax = scan_contract_traits(&TRAIT.replace(
-            "    quant #overwritable;\n    list",
-            "    quant #sealed;\n    list",
-        ))
-        .unwrap();
-        assert_eq!(
-            check_trait(&syntax.traits[0]).unwrap_err().0,
-            TraitCode::Qt014
-        );
-        let both = scan_contract_traits(&TRAIT.replace(
-            "    quant #overwritable;\n    list",
-            "    quant #overwritable;\n    quant #sealed;\n    list",
-        ))
-        .unwrap();
-        assert_eq!(
-            check_trait(&both.traits[0]).unwrap_err().0,
-            TraitCode::Qt014
-        );
-    }
-}
-
 impl PartialEq for CapabilityItem {
     fn eq(&self, other: &Self) -> bool {
         self.name == other.name && self.kind == other.kind && self.none == other.none
@@ -834,5 +723,116 @@ pub(crate) fn binding(
         supplied: resolved.supplied.clone(),
         notes: notes(checked, implementation),
         injected: injected_clauses(checked, implementation),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use qcore_frontend::contract_trait::{
+        ContractImplItem, ContractImplTarget, scan_contract_traits,
+    };
+
+    fn trait_and_impls(text: &str) -> (CheckedTrait, Vec<ContractImplDecl>) {
+        let syntax = scan_contract_traits(text).expect("scans");
+        (
+            check_trait(&syntax.traits[0]).expect("checks"),
+            syntax.impls,
+        )
+    }
+
+    const TRAIT: &str = "module contract;
+trait T: resource_registration {
+    owner: formal = config;
+    owner_slot: field = config;
+    retained: formal = data;
+    retained_slot: field = data;
+    quant #overwritable;
+    list: field = inputs;
+    owner_keeper: field = none;
+    teardown: function;
+};
+";
+
+    fn layer(items: &[(&str, &str, bool)]) -> ContractImplDecl {
+        ContractImplDecl {
+            span: qcore_frontend::lexer::Span { start: 0, end: 0 },
+            namespace: None,
+            trait_name: "T".into(),
+            generics: Vec::new(),
+            trait_args: Vec::new(),
+            target: ContractImplTarget::Function("f".into()),
+            witness: None,
+            role: None,
+            items: items
+                .iter()
+                .map(|(name, value, sealed)| ContractImplItem {
+                    name: (*name).into(),
+                    value: (*value).into(),
+                    sealed: *sealed,
+                })
+                .collect(),
+            injections: Vec::new(),
+        }
+    }
+
+    fn params() -> Vec<String> {
+        vec!["config".into(), "data".into()]
+    }
+
+    #[test]
+    fn a_sealed_override_closes_the_item_to_every_later_layer() {
+        let (checked, _) = trait_and_impls(TRAIT);
+        // The more general layer overrides the open `list` and seals it.
+        let general = layer(&[("list", "outputs", true), ("teardown", "out_exit", false)]);
+        let specific = layer(&[("list", "filters", false)]);
+        let refused = resolve_layers(&checked, &[&general, &specific], &params()).unwrap_err();
+        assert_eq!(refused.0, TraitCode::Qt015, "{}", refused.1);
+        // Unsealed, the later layer wins.
+        let open = layer(&[("list", "outputs", false), ("teardown", "out_exit", false)]);
+        let resolved = resolve_layers(&checked, &[&open, &specific], &params()).unwrap();
+        assert_eq!(resolved.values["list"], "filters");
+        // A sealed override with nothing after it resolves.
+        let resolved = resolve_layers(&checked, &[&general], &params()).unwrap();
+        assert_eq!(resolved.values["list"], "outputs");
+    }
+
+    #[test]
+    fn sealed_with_nothing_to_close_refuses() {
+        // On the supply of a required item.
+        let (checked, _) = trait_and_impls(TRAIT);
+        let required = layer(&[("teardown", "out_exit", true)]);
+        let refused = resolve_layers(&checked, &[&required], &params()).unwrap_err();
+        assert_eq!(refused.0, TraitCode::Qt014);
+        // On a sealed (unmarked) default: an override, refused as such.
+        let unmarked = layer(&[
+            ("owner_keeper", "processor", true),
+            ("teardown", "x", false),
+        ]);
+        assert_eq!(
+            resolve_layers(&checked, &[&unmarked], &params())
+                .unwrap_err()
+                .0,
+            TraitCode::Qt008
+        );
+        // On a trait item.
+        let syntax = scan_contract_traits(&TRAIT.replace(
+            "    quant #overwritable;\n    list",
+            "    quant #sealed;\n    list",
+        ))
+        .unwrap();
+        assert_eq!(
+            check_trait(&syntax.traits[0]).unwrap_err().0,
+            TraitCode::Qt014
+        );
+        let both = scan_contract_traits(&TRAIT.replace(
+            "    quant #overwritable;\n    list",
+            "    quant #overwritable;\n    quant #sealed;\n    list",
+        ))
+        .unwrap();
+        assert_eq!(
+            check_trait(&both.traits[0]).unwrap_err().0,
+            TraitCode::Qt014
+        );
     }
 }

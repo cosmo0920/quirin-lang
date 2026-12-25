@@ -1,0 +1,12 @@
+// Contracts for plugins/in_tail/tail_scan.c.
+
+module contract;
+
+extern fn flb_tail_scan(path_list: ptr<mut, u8>,
+                        ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(path_list);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};

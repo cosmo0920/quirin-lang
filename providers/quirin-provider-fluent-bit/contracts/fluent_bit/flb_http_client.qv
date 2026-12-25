@@ -1,0 +1,293 @@
+// Contracts for src/flb_http_client.c.
+
+module contract;
+
+extern fn flb_http_allow_duplicated_headers(c: ptr<mut, u8>, allow: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_borrowed(allow);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_basic_auth(c: ptr<mut, u8>,
+                              user: ptr<const, u8>,
+                              passwd: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_borrowed(user);
+    ensures normal resource_borrowed(passwd);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_bearer_auth(c: ptr<mut, u8>, token: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_borrowed(token);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_buffer_size(c: ptr<mut, u8>, size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_client(u_conn: ptr<mut, u8>,
+                          method: i32,
+                          uri: ptr<const, u8>,
+                          body: ptr<const, u8>,
+                          body_len: usize,
+                          host: ptr<const, u8>,
+                          port: i32,
+                          proxy: ptr<const, u8>,
+                          flags: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(u_conn);
+    ensures normal resource_borrowed(method);
+    ensures normal resource_borrowed(uri);
+    ensures normal resource_borrowed(body);
+    ensures normal resource_borrowed(body_len);
+    ensures normal resource_borrowed(host);
+    ensures normal resource_borrowed(port);
+    ensures normal resource_borrowed(proxy);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_http_client_debug(c: ptr<mut, u8>, cb_ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_borrowed(cb_ctx);
+    ensures normal resource_retained_by(cb_ctx, c);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_do(c: ptr<mut, u8>, bytes: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_set_content_encoding_gzip(c: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_return_none();
+};
+
+// src/flb_http_client.c:1659-1671. Store scalar timeout fields on `c` and
+// update the underlying connection's I/O timeout; return 0.
+extern fn flb_http_set_read_idle_timeout(c: ptr<mut, u8>, timeout: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_borrowed(timeout);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_set_response_timeout(c: ptr<mut, u8>, timeout: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_borrowed(timeout);
+    ensures normal resource_return_none();
+};
+
+// - `flb_http_strip_port_from_host` (`src/flb_http_client.c:76-110`): replaces
+//   the `Host` header SDS value in place; borrows `c`.
+// - `flb_search_bulk_retry_destroy` (`src/flb_search_bulk.c:488-499`): returns
+//   immediately when `data == NULL`, otherwise frees `retry->payload` and
+//   `retry`. Releases nullable `data`.
+extern fn flb_http_strip_port_from_host(c: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `http_client_update_connection_io_timeout` (`src/flb_http_client.c:1564-1610`,
+//   static): returns early if `c == NULL || c->u_conn == NULL` or no net setup
+//   is found; clamps `response_timeout` / `read_idle_timeout`, writes
+//   `c->request_net_setup.io_timeout`, and updates `SO_RCVTIMEO` via
+//   `flb_net_socket_set_rcvtimeout`. Borrows `c`; no allocation, free, or
+//   retention.
+// - `http_client_unbind_connection` (`src/flb_http_client.c:1635-1652`,
+//   static): returns early if `c == NULL || c->u_conn == NULL`; restores
+//   `c->u_conn->net` and socket `SO_RCVTIMEO` if bound to `&c->request_net_setup`,
+//   then clears `c->u_conn = NULL` and `c->original_net_setup = NULL`. Borrows
+//   `c`; does not free `c` or `c->u_conn`.
+// - `flb_http_client_session_arm_timeout` (`src/flb_http_client.c:2853-2899`,
+//   static): saves/copies `connection->net` on first arm, checks deadline
+//   against `session->parent->response_timeout` (calling
+//   `flb_upstream_conn_recycle` on expiry), updates `request_net_setup.io_timeout`,
+//   socket `SO_RCVTIMEO`, and `flb_connection_reset_io_timeout(connection)`.
+//   Borrows `session`; returns `0` or `-1`.
+//
+// Fail-closed omissions:
+// - `create_http_client` (`src/flb_http_client.c:930-1100`): returns a
+//   nullable owned `struct flb_http_client *` while retaining unowned pointers
+//   `u_conn` (`:1034`), `uri` (`:1056`, `:1071`), `host` (`:1057`), and `body`
+//   (`:1079`) on `result` (and storing `&c->request_net_setup` back into
+//   `u_conn->net` at `:1047`); `C04.14` forbids reducing retained pointers to
+//   plain `resource_borrowed`, and `C04.14.2` requires `resource_return_owned(nonnull)`
+//   for `result` as holder.
+// - `flb_http_client_session_destroy` (`src/flb_http_client.c:2750-2804`,
+//   `include/fluent-bit/flb_http_client.h:359`): conditionally frees `session`
+//   only when runtime flag `session->releasable` is set (`:2800-2802`);
+//   runtime-flag-selected release vs borrow cannot be represented.
+
+extern fn flb_http_client_session_arm_timeout(session: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(session);
+    ensures normal resource_return_none();
+};
+
+extern fn http_client_unbind_connection(c: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_return_none();
+};
+
+extern fn http_client_update_connection_io_timeout(c: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`src/flb_http_client.c`):
+// - `chunked_line_end` (`:301-316`, static): scans `buf[0..length]` for
+//   `\r\n`, returning `&buf[index]` or `NULL`; borrows `buf` and `length`,
+//   returns an interior pointer into `buf` (`resource_return_interior`).
+// - `process_data` (`:641-733`, static): parses HTTP status, headers, and
+//   chunked payload in `c->resp`, calling `check_content_length`,
+//   `check_chunked_encoding`, and `process_chunked_data` (which owns and
+//   replaces `c->resp.trailer_buf`); borrows `c` and returns a status code.
+// - `http_header_push` (`:1396-1460`, static): validates `header->key` and
+//   `header->val`, grows `c->header_buf` via `flb_realloc` if needed, and
+//   copies the header line into `c->header_buf`; borrows `c` and `header`.
+// - `http_headers_compose` (`:1462-1479`, static): iterates `&c->headers`
+//   and calls `http_header_push(c, header)`; borrows `c` and returns `0`/`-1`.
+// - `flb_http_client_consume_payload` (`:2009-2042`,
+//   `include/fluent-bit/flb_http_client.h:405`): shifts remaining response
+//   payload bytes in place via `memmove` and adjusts `c->resp` offsets;
+//   borrows `c` and `bytes_consumed`.
+// - `flb_http_client_ng_init` (`:2420-2480`,
+//   `include/fluent-bit/flb_http_client.h:332-336`): zeroes and initializes
+//   caller-owned `client`, allocates `client->temporary_buffer`, configures
+//   ALPN on `upstream->base.tls_context`, and stores unowned pointers
+//   `client->upstream_ha = upstream_ha` (`:2451`) and
+//   `client->upstream = upstream` (`:2452`) (neither is freed by
+//   `flb_http_client_ng_destroy`); retains `upstream_ha` and `upstream` on
+//   `client` (C04.14).
+// - `flb_http_encode_basic_auth_value` (`:3153-3225`, static): clears
+//   `*output_buffer = NULL`, base64-encodes `username:password` using local
+//   temporary `cfl_sds_t` buffers (always freed before return), and on `0`
+//   stores a fresh non-null owned `cfl_sds_t` into `*output_buffer`; on
+//   nonzero (`-1`) leaves `*output_buffer == NULL` (no ownership transferred).
+//
+// Fail-closed omissions:
+// - `flb_http_client_session_begin` (`:2667-2748`): returns a nullable owned
+//   `struct flb_http_client_session *` while retaining unowned `client` in
+//   `result->parent` (`:2561` via `flb_http_client_session_create`); `C04.14`
+//   forbids reducing retained pointers to plain `resource_borrowed`, and
+//   `C04.14.2` requires `resource_return_owned(nonnull)` for `result` as
+//   holder.
+// - `flb_http_client_session_init` (`:2550-2619`): retains `client` in
+//   `session->parent` (`:2561`) and unconditionally stores
+//   `session->connection = connection` (`:2563`), whose ownership transfers
+//   only on success (`flb_http_client_session_destroy` releases
+//   `session->connection` at `:2780`, so `flb_http_client_session_create`
+//   manually clears `session->connection = NULL` on error at `:2652`); mixed
+//   conditional custody transfer and retention cannot be represented.
+// - `flb_http_stub_response` (`:1749-1763`, static): calls
+//   `flb_http_run_response_test` (`:1715-1746`), which invokes unmodeled
+//   callbacks `c->test_response.callback` (`:1730`) and
+//   `c->test_response.rt_resp_callback` (`:1736`).
+// - `flb_http_request_set_parameters_internal` (`:3354-3575`): on
+//   `FLB_HTTP_CLIENT_ARGUMENT_TYPE_AUTH_SIGNV4` (`:3550-3565`), calls
+//   `flb_http_request_perform_signv4_signature` -> `flb_signv4_ng_do`, which
+//   invokes unmodeled vtable callback
+//   `provider->provider_vtable->get_credentials(provider)`
+//   (`src/flb_signv4_ng.c:1104`).
+
+extern fn chunked_line_end(buf: ptr<mut, u8>, length: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_return_interior(buf, nullable);
+};
+
+extern fn flb_http_client_consume_payload(c: ptr<mut, u8>,
+                                          bytes_consumed: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_borrowed(bytes_consumed);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_client_ng_init(client: ptr<mut, u8>,
+                                  upstream_ha: ptr<mut, u8>,
+                                  upstream: ptr<mut, u8>,
+                                  protocol_version: i32,
+                                  flags: u64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(client);
+    ensures normal resource_borrowed(upstream_ha);
+    ensures normal resource_borrowed(upstream);
+    ensures normal resource_borrowed(protocol_version);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_retained_by(upstream_ha, client);
+    ensures normal resource_retained_by(upstream, client);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_encode_basic_auth_value(output_buffer: ptr<mut, ptr<mut, u8>>,
+                                           username: ptr<mut, u8>,
+                                           password: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_on_return(eq, 0, resource_out(output_buffer, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(output_buffer));
+    ensures normal resource_borrowed(username);
+    ensures normal resource_borrowed(password);
+    ensures normal resource_return_none();
+};
+
+extern fn http_header_push(c: ptr<mut, u8>, header: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_borrowed(header);
+    ensures normal resource_return_none();
+};
+
+extern fn http_headers_compose(c: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_return_none();
+};
+
+extern fn process_data(c: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_return_none();
+};

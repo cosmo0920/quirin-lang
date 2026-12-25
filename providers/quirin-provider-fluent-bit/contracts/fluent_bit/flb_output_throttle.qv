@@ -1,0 +1,67 @@
+// Contracts for src/flb_output_throttle.c.
+
+module contract;
+
+extern fn flb_output_throttle_admit(throttle: ptr<mut, u8>,
+                                    now_ms: u64,
+                                    generation: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(throttle);
+    ensures normal resource_borrowed(now_ms);
+    ensures normal resource_borrowed(generation);
+    ensures normal resource_return_none();
+};
+
+// `flb_output_throttle_destroy` (`src/flb_output_throttle.c:92-95`): destroys
+// the embedded `throttle->lock` mutex without freeing `throttle`.
+extern fn flb_output_throttle_destroy(throttle: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(throttle);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_output_throttle_now_ms() -> u64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+extern fn flb_output_throttle_snapshot(throttle: ptr<mut, u8>,
+                                       snapshot: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(throttle);
+    ensures normal resource_borrowed(snapshot);
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card I5):
+// - `flb_output_throttle_publish` (`src/flb_output_throttle.c:130-195`):
+//   updates throttle cooldown/backoff scalar state under `throttle->lock` and
+//   returns the resulting `uint64_t` deadline; borrows all arguments.
+// - `flb_output_throttle_stop` (`src/flb_output_throttle.c:214-219`): sets
+//   `throttle->state = FLB_OUTPUT_THROTTLE_STOPPING` under `throttle->lock`;
+//   borrows `throttle`.
+extern fn flb_output_throttle_publish(throttle: ptr<mut, u8>,
+                                      now_ms: u64,
+                                      hint_present: i32,
+                                      hint_ms: u64,
+                                      random_value: u64) -> u64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(throttle);
+    ensures normal resource_borrowed(now_ms);
+    ensures normal resource_borrowed(hint_present);
+    ensures normal resource_borrowed(hint_ms);
+    ensures normal resource_borrowed(random_value);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_output_throttle_stop(throttle: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(throttle);
+    ensures normal resource_return_none();
+};

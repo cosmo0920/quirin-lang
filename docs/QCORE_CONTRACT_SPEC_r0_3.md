@@ -1082,10 +1082,11 @@ contract {
 };
 ```
 
-- **Grammar:** Writing `result` as the holder requires `resource_return_owned(nonnull)` (either a fresh heap object, or a returned reference via `resource_return_kind(reference)` under [C04.17](#c0417-reference-counts)); any parameter named `result` rejects the module.
-- **Lifecycle of a `result` holder:** The call's destination must be a plain variable binding a single live identity (otherwise `retention-undecided`). Static literals and predefined `__func__`-family arrays (`P-RETAINED-PREDEFINED`) discharge immediately. Tracked or caller-formal arguments are recorded on the result's identity until either:
-  1. A heap result holder is released; or
-  2. The function drops the **last reference it holds on an acquired reference holder** (premise `P-RESULT-HOLDER-LAST-DROP` — dropping a borrowed reference family kept from a caller's object ends nothing, because the caller's own reference keeps the holder alive).
+- **Grammar:** Plain `resource_retained_by(P, result)` requires `resource_return_owned(nonnull)`; explicit `resource_retained_by(P, result, nullable)` requires `resource_return_owned(nullable)` (each either a fresh heap object, or a returned reference via `resource_return_kind(reference)` under [C04.17](#c0417-reference-counts)). Mismatched nullability, `nullable` on any holder other than `result`, any non-owned return mode (`none`, `borrowed_from`, `derived`, `alias`, `reallocated`), or any parameter named `result` rejects the module.
+- **Lifecycle of a `result` holder:** The call's destination must be a plain variable binding a single live identity (otherwise `retention-undecided`). Static literals and predefined `__func__`-family arrays (`P-RETAINED-PREDEFINED`) discharge immediately. Tracked or caller-formal arguments are recorded on the result's identity until one of:
+  1. A heap result holder is released;
+  2. The function drops the **last reference it holds on an acquired reference holder** (premise `P-RESULT-HOLDER-LAST-DROP` — dropping a borrowed reference family kept from a caller's object ends nothing, because the caller's own reference keeps the holder alive); or
+  3. For `resource_retained_by(P, result, nullable)` beside `resource_return_owned(nullable)`, control takes the `result == NULL` branch (no object was allocated, so no retention occurs on the `NULL` branch; on the non-null branch, or if the caller does not check `result == NULL`, the retention remains active fail-closed).
 - If the result holder still holds any retention at function exit (because it was returned, stored, or leaked), the exit refuses (`retention-undecided`, **never `Safe`**); releasing tracked `P` while held refuses (`retention-released-while-held`).
 
 <a id="c04143-holder-paths-and-the-removal-of-one-registration"></a>

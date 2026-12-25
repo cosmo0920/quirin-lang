@@ -1,0 +1,65 @@
+// Contracts for src/http_server/flb_hs.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`include/fluent-bit/http_server/flb_hs.h:108`,
+//  `src/http_server/flb_hs.c:200-219`):
+// - `flb_hs_buf_acquire`: returns `-1` when `buffer == NULL` (`:203-205`) or
+//   when required payload fields are absent (`:209-213`), leaving
+//   `buffer->users` unchanged (`restored`); otherwise increments
+//   `buffer->users++` (`:215`) under `buffer->lock` and returns `0` (`added`).
+//   Borrows all arguments.
+//
+// Omitted fail-closed:
+// - `flb_hs_buf_release` (`src/http_server/flb_hs.c:221-241`): takes a
+//   function-pointer callback `void (*raw_free)(void *)` invoked on deferred
+//   cleanup (`flb_hs_buf_cleanup_locked`).
+// - `flb_hs_buf_cleanup_locked` (`src/http_server/flb_hs.c:124-154`, static):
+//   takes a nullable destructor callback `void (*raw_free)(void *)` that
+//   releases internally owned `buffer->raw_data` when non-NULL or falls back
+//   to `flb_free`; `supplied_owned` is not admitted in
+//   `resource_callback_invoked_or_default` (C04.19.1), and rule 13y withdraws
+//   `resource_callback_invoked_or_default` in its defining TU.
+// - `flb_hs_buf_set` (`src/http_server/flb_hs.c:169-198`, static): combines
+//   return-code-conditional consumption of `data`/`raw_data` (C04.13) with the
+//   same nullable `raw_free` destructor callback forwarded to
+//   `flb_hs_buf_cleanup_locked` (C04.13 rule 7 forbids callback siblings, and
+//   `raw_free` has the same C04.19.1 / rule 13y obstruction).
+extern fn flb_hs_buf_acquire(buffer: ptr<mut, u8>,
+                             require_data: i32,
+                             require_raw_data: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buffer);
+    ensures normal resource_borrowed(require_data);
+    ensures normal resource_borrowed(require_raw_data);
+    ensures normal resource_user_exit(buffer, -1, restored);
+    ensures normal resource_user_exit(buffer, 0, added);
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`include/fluent-bit/http_server/flb_hs.h:111-114`,
+//  `src/http_server/flb_hs.c:243-264`):
+// - `flb_hs_register_endpoint`: allocates a `struct flb_hs_route`, stores
+//   borrowed `path` (`:257`, retained by `hs` since `flb_hs_destroy` frees
+//   only `route`), scalar `match_type` (`:258`), and `callback` into
+//   `route->callback` (`:259`), links `route` into `&hs->routes` (`:261`),
+//   and returns `0` (or `-1` on allocation failure). Borrows all arguments,
+//   retains `path` on `hs`, and registers `callback` into
+//   `flb_hs_route.callback`.
+extern fn flb_hs_register_endpoint(hs: ptr<mut, u8>,
+                                   path: ptr<const, u8>,
+                                   match_type: i32,
+                                   callback: fnptr) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(hs);
+    ensures normal resource_borrowed(path);
+    ensures normal resource_borrowed(match_type);
+    ensures normal resource_borrowed(callback);
+    ensures normal resource_retained_by(path, hs);
+    ensures normal resource_callback_member_registered(hs, flb_hs_route.callback, callback);
+    ensures normal resource_return_none();
+};

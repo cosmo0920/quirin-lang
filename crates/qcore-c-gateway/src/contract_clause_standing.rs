@@ -540,7 +540,8 @@ pub fn declaration_clauses(environment: &ResourceContracts, name: &str) -> Vec<C
         let holder = match retention.holder {
             RetentionHolder::Parameter { index } => format!("#{index}"),
             RetentionHolder::Global => "global".to_owned(),
-            RetentionHolder::Result => "result".to_owned(),
+            RetentionHolder::Result { nullable: false } => "result".to_owned(),
+            RetentionHolder::Result { nullable: true } => "result, nullable".to_owned(),
         };
         let label = format!("resource_retained_by(#{}, {holder})", retention.retained);
         if let Some(guard) = retention.guard {

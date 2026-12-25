@@ -1,0 +1,208 @@
+// Contracts for src/flb_log.c.
+
+module contract;
+
+// Fluent Bit log cache and log metrics teardown (`src/flb_log.c`) and the
+// mutable JSON signed-integer member (`src/flb_json.c`) — resource-projection
+// vocabulary version 1 (`resource_view`).
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e:
+// - `flb_log_cache_destroy` (`src/flb_log.c:612-629`): returns at once when
+//   `cache` is `NULL` (`:618-620`); otherwise walks `cache->entries`
+//   (`:622-627`), destroying each entry's own `buf` (`flb_sds_destroy`,
+//   `:624`), unlinking and freeing the entry (`:625-626`), and frees `cache`
+//   (`:628`) on every non-NULL path: releases a nullable `cache`. The entries
+//   and their buffers are created by `flb_log_cache_create` (`:572-610`) and
+//   belong to the cache.
+// - `flb_log_metrics_destroy` (`src/flb_log.c:916-925`): returns at once when
+//   `metrics` is `NULL` (`:918-920`); otherwise destroys its own
+//   `metrics->cmt` when it is set (`:921-923`) and frees `metrics` (`:924`)
+//   on every non-NULL path: releases a nullable `metrics`. The function has
+//   external linkage without a header prototype; its only callers are in
+//   `src/flb_log.c` (`flb_log_metrics_create`'s failure arms and the logger
+//   teardown).
+// - `flb_json_mut_obj_add_int` (`src/flb_json.c:1716-1735`): returns `0` when
+//   `document`, `object` or `key` is `NULL` (`:1723-1725`); otherwise
+//   allocates a value with `mut_value_create` (`:730-747`), which links it
+//   into `document->values` (`:742-744`) so the document owns it, stores the
+//   integer (`:1732`) and returns `flb_json_mut_obj_add_val(document, object,
+//   key, entry)` (`:1869-1880`, already declared borrow-all in
+//   `json_mut.qv`), which links a key/value entry into `object`. The same
+//   shape as the declared `flb_json_mut_obj_add_uint` (`:1810-1829`). Nothing
+//   of the caller's is released, stored as caller-owned or returned: every
+//   argument borrowed; the result is an `int` status.
+//
+// ABI (`include/fluent-bit/flb_log.h:192`, `include/fluent-bit/flb_json.h:71-74`
+// and the definition of `flb_log_metrics_destroy`): struct pointers are
+// `ptr<mut, u8>`, `const char *` is `ptr<const, u8>`, `long long` is `i64`,
+// `int` is `i32`.
+//
+// NOT CLAIMED, recorded rather than hidden:
+// - `flb_log_cache_destroy`, `flb_log_metrics_destroy`: that no holder still
+//   points at the released object (the logger holds them as `log->cache` and
+//   `log->metrics`), nor anything about `metrics->cmt` beyond its being
+//   destroyed with `metrics`.
+// - `flb_json_mut_obj_add_int`: the status value, duplicate-key behaviour
+//   and the lifetime of the value node, which is the document's.
+// - Nullability of any argument other than the guards cited above.
+
+extern fn flb_log_cache_destroy(cache: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(cache, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_log_metrics_destroy(metrics: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(metrics, nullable);
+    ensures normal resource_return_none();
+};
+
+// `log_prepare_header` (`src/flb_log.c:168-233`, static): formats timestamp
+// and level prefix into caller buffer `buf[0..size]` via `localtime_r` and
+// `snprintf`; borrows all arguments and returns `-1` or `snprintf` length.
+extern fn log_prepare_header(buf: ptr<mut, u8>,
+                             size: usize,
+                             type: i32,
+                             timestamp: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_borrowed(type);
+    ensures normal resource_borrowed(timestamp);
+    ensures normal resource_return_none();
+};
+
+// `log_queue_pop` (`src/flb_log.c:291-312`, static): locks `queue->mutex`,
+// unlinks and returns the head `struct flb_log_record *` (caller-owned, freed
+// via `flb_log_record_destroy`/`flb_free`) or `NULL` when empty; borrows
+// `queue`.
+extern fn log_queue_pop(queue: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(queue);
+    ensures normal resource_return_owned(nullable);
+};
+
+// `log_record_clone` (`src/flb_log.c:262-282`, static): allocates a fresh
+// `struct flb_log_record` via `flb_malloc`, copies `timestamp` fields and
+// `msg[0..size]`, and returns the owned record or `NULL` on allocation
+// failure; borrows all arguments.
+extern fn log_record_clone(type: i32,
+                           timestamp: ptr<const, u8>,
+                           msg: ptr<const, u8>,
+                           size: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(type);
+    ensures normal resource_borrowed(timestamp);
+    ensures normal resource_borrowed(msg);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_owned(nullable);
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card K5):
+// - `flb_log_destroy` (`src/flb_log.c:1342-1367`,
+//   `include/fluent-bit/flb_log.h:182`): unconditionally dereferences `log`
+//   (signals termination, joins `log->tid`, destroys `log->evl`, `log->ch_mng`,
+//   sink fd, queues, mutexes, `log->worker->log_cache`, `log->worker`, and
+//   `log->metrics`) and frees `log` (`flb_free(log)` at `:1364`), returning `0`.
+//   Passes `config` only to `flb_log_pipeline_disable(config)` (`:877-895`),
+//   which borrows `config` without freeing it. Invokes no callbacks.
+extern fn flb_log_destroy(log: ptr<mut, u8>,
+                          config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(log, nonnull);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave M3):
+// - `log_open_sink` (`src/flb_log.c:148-158`, static): opens `log->out` into
+//   `log->out_fd` (owned internally by `log`), returning `0` or `-1`; borrows
+//   `log`.
+extern fn log_open_sink(log: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(log);
+    ensures normal resource_return_none();
+};
+
+// - `log_close_sink` (`src/flb_log.c:160-166`, static): closes `log->out_fd`
+//   when `!= -1` and resets it to `-1` without freeing `log`; borrows `log`.
+extern fn log_close_sink(log: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(log);
+    ensures normal resource_return_none();
+};
+
+// - `log_queue_cleanup` (`src/flb_log.c:314-321`, static): drains `queue`
+//   (populated exclusively by `log_pipeline_mirror` with freshly cloned
+//   records via `log_record_clone`) by popping and destroying each private
+//   `struct flb_log_record` without freeing `queue`; borrows `queue`.
+extern fn log_queue_cleanup(queue: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(queue);
+    ensures normal resource_return_none();
+};
+
+// - `log_queue_dequeue` (`src/flb_log.c:453-476`, static): locks
+//   `log->queue_mutex`, unlinks and returns the head `struct flb_log_record *`
+//   (caller-owned, freed via `flb_free`/`flb_log_record_destroy`) or `NULL`
+//   when empty; borrows `log`.
+extern fn log_queue_dequeue(log: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(log);
+    ensures normal resource_return_owned(nullable);
+};
+
+// - `flb_log_cache_create` (`src/flb_log.c:572-610`,
+//   `include/fluent-bit/flb_log.h:191`): allocates a fresh
+//   `struct flb_log_cache` with `size` entry nodes and `flb_sds_t` buffers
+//   owned by the cache (destroying partial allocations on failure), returning
+//   the caller-owned cache (freed by `flb_log_cache_destroy`) or `NULL`;
+//   borrows both scalar arguments.
+extern fn flb_log_cache_create(timeout_seconds: i32, size: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(timeout_seconds);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_owned(nullable);
+};
+
+// - `flb_log_cache_get_target` (`src/flb_log.c:664-690`,
+//   `include/fluent-bit/flb_log.h:194`): scans `cache->entries` and returns
+//   an unused, expired, or oldest `struct flb_log_cache_entry *` owned by
+//   `cache`, or `NULL` if empty; borrows `cache` and `ts`.
+extern fn flb_log_cache_get_target(cache: ptr<mut, u8>, ts: u64) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cache);
+    ensures normal resource_borrowed(ts);
+    ensures normal resource_return_borrowed_from(cache, nullable);
+};
+
+// - `flb_log_cache_check_suppress_interval` (`src/flb_log.c:698-746`,
+//   `include/fluent-bit/flb_log.h:197`): looks up `msg_buf[0..msg_size]` in
+//   `cache` and, when absent, copies it into a target entry's `flb_sds_t`
+//   buffer via `flb_sds_copy` without retaining or freeing `msg_buf` or
+//   `cache`; borrows all arguments and returns `FLB_TRUE`/`FLB_FALSE`.
+extern fn flb_log_cache_check_suppress_interval(cache: ptr<mut, u8>,
+                                                msg_buf: ptr<mut, u8>,
+                                                msg_size: usize,
+                                                interval_seconds: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cache);
+    ensures normal resource_borrowed(msg_buf);
+    ensures normal resource_borrowed(msg_size);
+    ensures normal resource_borrowed(interval_seconds);
+    ensures normal resource_return_none();
+};

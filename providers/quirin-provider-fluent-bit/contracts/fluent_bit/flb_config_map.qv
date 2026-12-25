@@ -1,0 +1,70 @@
+// Contracts for src/flb_config_map.c.
+
+module contract;
+
+extern fn flb_config_map_create(config: ptr<mut, u8>,
+                                map: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_config_map_destroy(list: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(list, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_config_map_properties_check(context_name: ptr<mut, u8>,
+                                          in_properties: ptr<mut, u8>,
+                                          map: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context_name);
+    ensures normal resource_borrowed(in_properties);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_config_map_set(config: ptr<mut, u8>,
+                             properties: ptr<mut, u8>,
+                             map: ptr<mut, u8>,
+                             context: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(properties);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(context);
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card K5):
+// - `flb_config_map_get_raw` (`src/flb_config_map.c:959-989`,
+//   `include/fluent-bit/flb_config_map.h:126`): returns `NULL` when `!map`
+//   (`:963-965`) or for an empty `FLB_CONFIG_MAP_MULT` list (`:967-970`);
+//   otherwise returns a borrowed interior string pointer owned by `map`
+//   (`entry->raw`, `entry->val.str`, `map->value.raw`, `map->def_value`, or
+//   `map->value.val.str`), or `NULL`.
+// - `helper_map_options` (`src/flb_config_map.c:219-263`, static): allocates a
+//   fresh `flb_sds_t` via `flb_sds_create_size(256)` (`:226`), formats the
+//   allowed property names from `map` via `flb_sds_printf`, destroying `buf`
+//   and returning `NULL` on any formatting failure (`:233-237`, `:254-258`).
+//   Borrows `map`; returns caller-owned `flb_sds_t` or `NULL`.
+
+extern fn flb_config_map_get_raw(map: ptr<mut, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_return_borrowed_from(map, nullable);
+};
+
+extern fn helper_map_options(map: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_return_owned(nullable);
+};

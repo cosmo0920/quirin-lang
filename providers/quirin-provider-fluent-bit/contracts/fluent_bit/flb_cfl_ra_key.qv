@@ -1,0 +1,56 @@
+// Contracts for src/flb_cfl_ra_key.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card G1):
+// - `subkey_to_variant` (`src/flb_cfl_ra_key.c:129-209`, file-static, single TU
+//   across the tree): traverses `vobj` according to `subkeys` using read-only
+//   `cfl_variant_kvpair_get` (`:87-126`) and array indexing; allocates, frees,
+//   and retains nothing. On failure (`levels == 0`, type mismatch, out-of-range
+//   index, or partial match) returns `-1` without writing `*out_key` or
+//   `*out_val`. On full match (`:205-208`) unconditionally dereferences
+//   `*out_key = key` (`NULL` for array leaf or `kvpair->key` derived from
+//   `vobj`) and `*out_val = val` (`entries[id]` or `kvpair->val` derived from
+//   `vobj`), and returns `0`.
+//
+// Omitted fail-closed in Card G1:
+// - `flb_cfl_ra_key_to_value` (`src/flb_cfl_ra_key.c:211-265`,
+//   `include/fluent-bit/flb_cfl_ra_key.h:55-57`): takes `struct cfl_variant vobj`
+//   by value, outside the `resource_contract_v1` C ABI projection (§C04.1).
+// - `ra_key_val_id` (`src/flb_ra_key.c:108-135`): takes `msgpack_object map`
+//   by value (§C04.1).
+// - `flb_ra_key_to_value_ext` (`src/flb_ra_key.c:238-294`,
+//   `include/fluent-bit/flb_ra_key.h:67-70`): takes `msgpack_object map` by
+//   value (§C04.1).
+// - `update_subkey_array`: multi-TU name collision with different signatures
+//   between `src/flb_ra_key.c:442-493` (7 args on `msgpack_object *` +
+//   `msgpack_packer *`) and `src/flb_cfl_ra_key.c:423-473` (6 args on
+//   `struct cfl_variant *`).
+//
+// Omitted fail-closed in Card K2:
+// - `flb_cfl_ra_key_value_get` (`src/flb_cfl_ra_key.c:267-304`,
+//   `include/fluent-bit/flb_cfl_ra_key.h:60-63`): takes `struct cfl_variant vobj`
+//   by value, outside the `resource_contract_v1` C ABI projection (§C04.1).
+// - `flb_cfl_ra_key_strcmp` (`src/flb_cfl_ra_key.c:325-354`,
+//   `include/fluent-bit/flb_cfl_ra_key.h:65-66`): takes `struct cfl_variant vobj`
+//   by value (§C04.1).
+// - `flb_cfl_ra_key_regex_match` (`src/flb_cfl_ra_key.c:356-417`,
+//   `include/fluent-bit/flb_cfl_ra_key.h:67-69`): takes `struct cfl_variant vobj`
+//   by value (§C04.1).
+
+extern fn subkey_to_variant(vobj: ptr<mut, u8>,
+                            subkeys: ptr<mut, u8>,
+                            out_key: ptr<mut, ptr<mut, u8>>,
+                            out_val: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(vobj);
+    ensures normal resource_borrowed(subkeys);
+    ensures normal resource_borrowed(out_key);
+    ensures normal resource_on_return(eq, 0, resource_written(out_key));
+    ensures normal resource_out_derived(out_key, vobj, nonnull);
+    ensures normal resource_borrowed(out_val);
+    ensures normal resource_on_return(eq, 0, resource_written(out_val));
+    ensures normal resource_out_derived(out_val, vobj, nonnull);
+    ensures normal resource_return_none();
+};

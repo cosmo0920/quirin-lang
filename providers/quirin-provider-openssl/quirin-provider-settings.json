@@ -107,6 +107,13 @@
     },
     {
       "functions": [
+        "BN_bin2bn"
+      ],
+      "module": "openssl/bn.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
         "BN_free"
       ],
       "module": "openssl/bn.qv",
@@ -192,6 +199,13 @@
     {
       "functions": [
         "EVP_MD_CTX_new"
+      ],
+      "module": "openssl/evp_digest.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "EVP_MD_fetch"
       ],
       "module": "openssl/evp_digest.qv",
       "package": "checkers/openssl-check"
@@ -1447,6 +1461,18 @@
       "variadic": false
     },
     {
+      "arity": 3,
+      "function": "BN_bin2bn",
+      "module": "openssl/bn.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "i32",
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
       "arity": 1,
       "function": "BN_free",
       "module": "openssl/bn.qv",
@@ -1651,6 +1677,18 @@
       "function": "EVP_MD_CTX_new",
       "module": "openssl/evp_digest.qv",
       "parameters": [],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "EVP_MD_fetch",
+      "module": "openssl/evp_digest.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "ptr<const, u8>"
+      ],
       "result": "ptr<mut, u8>",
       "variadic": false
     },

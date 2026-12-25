@@ -2,6 +2,185 @@
   "schema_version": 1,
   "checkers": [
     {
+      "module": "cmetrics/cmetrics.qv",
+      "functions": [
+        "cmt_label_add"
+      ],
+      "package": "checkers/cmetrics-check"
+    },
+    {
+      "module": "cmetrics/cmt_counter.qv",
+      "functions": [
+        "cmt_counter_get_val"
+      ],
+      "package": "checkers/cmetrics-check"
+    },
+    {
+      "module": "cmetrics/cmt_decode_msgpack.qv",
+      "functions": [
+        "create_counter_instance",
+        "create_metric_instance",
+        "unpack_label"
+      ],
+      "package": "checkers/cmetrics-check"
+    },
+    {
+      "module": "cmetrics/cmt_decode_opentelemetry.qv",
+      "functions": [
+        "cmt_decode_opentelemetry_destroy",
+        "decode_numerical_data_point_list"
+      ],
+      "package": "checkers/cmetrics-check"
+    },
+    {
+      "module": "cmetrics/cmt_decode_prometheus.qv",
+      "functions": [
+        "cmt_decode_prometheus_create"
+      ],
+      "package": "checkers/cmetrics-check"
+    },
+    {
+      "module": "cmetrics/cmt_decode_prometheus_remote_write.qv",
+      "functions": [
+        "create_map_label",
+        "decode_numerical_time_series"
+      ],
+      "package": "checkers/cmetrics-check"
+    },
+    {
+      "module": "cmetrics/cmt_decode_statsd.qv",
+      "functions": [
+        "decode_numerical_message"
+      ],
+      "package": "checkers/cmetrics-check"
+    },
+    {
+      "module": "cmetrics/cmt_encode_msgpack.qv",
+      "functions": [
+        "cmt_encode_msgpack_create"
+      ],
+      "package": "checkers/cmetrics-check"
+    },
+    {
+      "module": "cmetrics/cmt_encode_opentelemetry.qv",
+      "functions": [
+        "cfl_variant_string_to_otlp_any_value",
+        "cmt_encode_opentelemetry_create",
+        "cmt_encode_opentelemetry_destroy",
+        "destroy_exemplar"
+      ],
+      "package": "checkers/cmetrics-check"
+    },
+    {
+      "module": "cmetrics/cmt_encode_prometheus_remote_write.qv",
+      "functions": [
+        "calculate_label_set_hash"
+      ],
+      "package": "checkers/cmetrics-check"
+    },
+    {
+      "module": "cmetrics/cmt_encode_splunk_hec.qv",
+      "functions": [
+        "format_context_common",
+        "format_metric_name"
+      ],
+      "package": "checkers/cmetrics-check"
+    },
+    {
+      "module": "cmetrics/cmt_encode_text.qv",
+      "functions": [
+        "cmt_encode_text_create",
+        "cmt_encode_text_destroy"
+      ],
+      "package": "checkers/cmetrics-check"
+    },
+    {
+      "module": "cmetrics/cmt_encode_value.qv",
+      "functions": [
+        "cmt_double_snprintf"
+      ],
+      "package": "checkers/cmetrics-check"
+    },
+    {
+      "module": "cmetrics/cmt_exp_histogram.qv",
+      "functions": [
+        "cmt_exp_histogram_set_default"
+      ],
+      "package": "checkers/cmetrics-check"
+    },
+    {
+      "module": "cmetrics/cmt_gauge.qv",
+      "functions": [
+        "cmt_gauge_get_val"
+      ],
+      "package": "checkers/cmetrics-check"
+    },
+    {
+      "module": "cmetrics/cmt_histogram.qv",
+      "functions": [
+        "cmt_histogram_buckets_create_size",
+        "cmt_histogram_set_default",
+        "histogram_get_metric"
+      ],
+      "package": "checkers/cmetrics-check"
+    },
+    {
+      "module": "cmetrics/cmt_label_index.qv",
+      "functions": [
+        "cmt_label_index_init"
+      ],
+      "package": "checkers/cmetrics-check"
+    },
+    {
+      "module": "cmetrics/cmt_metric.qv",
+      "functions": [
+        "cmt_metric_set_exp_hist_count",
+        "cmt_metric_set_exp_hist_sum"
+      ],
+      "package": "checkers/cmetrics-check"
+    },
+    {
+      "module": "cmetrics/cmt_metric_histogram.qv",
+      "functions": [
+        "cmt_metric_hist_count_set",
+        "cmt_metric_hist_set",
+        "cmt_metric_hist_sum_set"
+      ],
+      "package": "checkers/cmetrics-check"
+    },
+    {
+      "module": "cmetrics/cmt_otlp_metadata.qv",
+      "functions": [
+        "legacy_family",
+        "visit_maps"
+      ],
+      "package": "checkers/cmetrics-check"
+    },
+    {
+      "module": "cmetrics/cmt_summary.qv",
+      "functions": [
+        "cmt_summary_count_set",
+        "cmt_summary_quantile_set",
+        "cmt_summary_set_default",
+        "cmt_summary_sum_set"
+      ],
+      "package": "checkers/cmetrics-check"
+    },
+    {
+      "module": "cmetrics/cmt_time.qv",
+      "functions": [
+        "cmt_time_from_ns"
+      ],
+      "package": "checkers/cmetrics-check"
+    },
+    {
+      "module": "cmetrics/cmt_untyped.qv",
+      "functions": [
+        "cmt_untyped_set"
+      ],
+      "package": "checkers/cmetrics-check"
+    },
+    {
       "module": "cmetrics/context_lifetime.qv",
       "functions": [
         "cmt_atomic_initialize",
@@ -126,52 +305,6 @@
         "prometheus__write_request__init",
         "prometheus__write_request__pack",
         "prometheus__write_request__unpack"
-      ],
-      "package": "checkers/cmetrics-check"
-    },
-    {
-      "module": "cmetrics/resource_codec_labels.qv",
-      "functions": [
-        "calculate_label_set_hash",
-        "cfl_variant_string_to_otlp_any_value",
-        "cmt_counter_get_val",
-        "cmt_decode_prometheus_create",
-        "cmt_double_snprintf",
-        "cmt_encode_msgpack_create",
-        "cmt_encode_opentelemetry_create",
-        "cmt_encode_opentelemetry_destroy",
-        "cmt_encode_text_create",
-        "cmt_encode_text_destroy",
-        "cmt_gauge_get_val",
-        "cmt_histogram_buckets_create_size",
-        "cmt_label_add",
-        "cmt_label_index_init",
-        "cmt_time_from_ns",
-        "create_map_label",
-        "decode_numerical_message",
-        "decode_numerical_time_series",
-        "destroy_exemplar",
-        "format_context_common",
-        "format_metric_name"
-      ],
-      "package": "checkers/cmetrics-check"
-    },
-    {
-      "module": "cmetrics/resource_codec_setters.qv",
-      "functions": [
-        "cmt_decode_opentelemetry_destroy",
-        "cmt_exp_histogram_set_default",
-        "cmt_histogram_set_default",
-        "cmt_metric_hist_count_set",
-        "cmt_metric_hist_set",
-        "cmt_metric_hist_sum_set",
-        "cmt_metric_set_exp_hist_count",
-        "cmt_metric_set_exp_hist_sum",
-        "cmt_summary_count_set",
-        "cmt_summary_quantile_set",
-        "cmt_summary_set_default",
-        "cmt_summary_sum_set",
-        "cmt_untyped_set"
       ],
       "package": "checkers/cmetrics-check"
     },

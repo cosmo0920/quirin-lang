@@ -1,0 +1,18 @@
+// Contracts for lib/cmetrics/include/cmetrics/cmt_variant_utils.h.
+
+module contract;
+
+// `pack_cfl_variant_kvlist` (`lib/cprofiles/include/cprofiles/cprof_variant_utils.h:139-165`,
+// also mirrored identically in `lib/ctraces/include/ctraces/ctr_variant_utils.h:146-172`,
+// `lib/cmetrics/include/cmetrics/cmt_variant_utils.h:154-180`, and
+// `plugins/processor_content_modifier/cm_utils.h:126-152`):
+// iterates `kvlist` and encodes its entries into `writer` via mpack without
+// taking or releasing ownership of either parameter, returning `0` or nonzero.
+extern fn pack_cfl_variant_kvlist(writer: ptr<mut, u8>,
+                                  kvlist: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(writer);
+    ensures normal resource_borrowed(kvlist);
+    ensures normal resource_return_none();
+};

@@ -6500,11 +6500,15 @@ through a raw `free` still report it (`SHAPE_VECTORS` rows
     the walk records that `x` is initialised whenever a later edge tests `g`
     (a variable or member path `g.f`, `p->f`) with the same truth value. It
     keys the guard only when its base is a local or parameter that is
-    automatic, not `volatile` and never the base of a `&`, and no member of
-    the path is reached through `->`: a file-scope, `static`, `volatile` or
-    address-taken guard, and a pointee such as `c->on`, may be rewritten by a
-    callee or a store through another pointer between the tests, so `x`
-    stays missing. The walk forgets the guard at every write naming its base
+    automatic, not `volatile` and never the base of a `&`: a file-scope,
+    `static`, `volatile` or address-taken guard may be rewritten unseen
+    between the tests, so `x` stays missing. A member reached through `->`,
+    such as `c->on`, may be rewritten by a callee or a store through another
+    pointer, so a guard on one ends at every call, assembly statement, atomic
+    operation and write other than to a protected automatic variable, in
+    straight code and in a loop's parts alike; a `volatile` member is never a
+    guard. That no other thread writes the member between the tests is a
+    premise, not proved. The walk forgets the guard at every write naming its base
     (assignment, compound assignment, increment, `&` handed to a call), and
     on loop entry drops every guard whose base the loop may write, as in (2).
     The rule only narrows: it never removes a
@@ -6520,7 +6524,8 @@ through a raw `free` still report it (`SHAPE_VECTORS` rows
     witness can hold another value and is refused; an admitted guard the walk
     still holds has the first test's value at the second test and on every
     pass of a loop it survived; a guard through `->`, or on a `static`,
-    `volatile` or address-taken base, can change unseen and is refused),
+    `volatile` or address-taken base, can change unseen and is refused; the
+    model does not cover the `->` guard kept while no memory is written),
     bound by `tests/vectors/status_witness.vectors.json` (tables `edge_reads`
     and `guard_reads`); controls in `tests/source_review_status_witness.rs`
     (6 honest shapes, 8 controls) and `tests/source_review_guard_witness.rs`

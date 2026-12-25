@@ -1,0 +1,14 @@
+// Contracts for lib/nghttp2-1.71.0/lib/nghttp2_callbacks.c.
+
+module contract;
+
+// `nghttp2_session_callbacks_new` (`lib/nghttp2-1.71.0/lib/nghttp2_callbacks.c:29-37`):
+// allocates `*callbacks_ptr = calloc(1, sizeof(nghttp2_session_callbacks))` and
+// returns `0` on success or `NGHTTP2_ERR_NOMEM` on allocation failure.
+extern fn nghttp2_session_callbacks_new(callbacks_ptr: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(callbacks_ptr);
+    ensures normal resource_on_return(eq, 0, resource_written(callbacks_ptr));
+    ensures normal resource_return_none();
+};

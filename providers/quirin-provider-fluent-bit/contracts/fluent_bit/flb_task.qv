@@ -1,0 +1,44 @@
+// Contracts for src/flb_task.c.
+
+module contract;
+
+extern fn flb_task_route_get(task: ptr<mut, u8>,
+                             ins: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(task);
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_borrowed_from(task, nullable);
+};
+
+extern fn flb_task_route_unqueue(task: ptr<mut, u8>, ins: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(task);
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_none();
+};
+
+extern fn map_get_task_id(config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`src/flb_task.c:471-506`, `include/fluent-bit/flb_task.h:153`): allocates a
+// fresh `struct flb_task` via `flb_calloc` (returning `NULL` on failure),
+// acquires a slot via `map_get_task_id(config)` (freeing `task` and returning
+// `NULL` if `-1`), records the non-owning lookup entry
+// `config->task_map[task_id].task = task`, initializes fields (including
+// non-owning back-pointer `task->config = config`), and returns the
+// caller-owned `task` (released by `flb_free` or `flb_task_destroy`, which
+// clears the `task_map` entry). Borrows `config` (`config` outliving `task` is
+// not claimed).
+extern fn task_alloc(config: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_owned(nullable);
+};

@@ -1,0 +1,53 @@
+// Contracts for src/flb_fstore.c.
+
+module contract;
+
+extern fn flb_fstore_create(path: ptr<mut, u8>, store_type: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(path);
+    ensures normal resource_borrowed(store_type);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_fstore_destroy(fs: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(fs, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_fstore_file_delete(fs: ptr<mut, u8>, fsf: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fs);
+    ensures normal resource_released(fsf, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_fstore_file_inactive(fs: ptr<mut, u8>, fsf: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fs);
+    ensures normal resource_released(fsf, nonnull);
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave L5):
+// - `meta_set` (`src/flb_fstore.c:50-71`, `static`, unique across the tree):
+//   allocates a fresh `flb_calloc(1, size + 1)` copy of `meta[0..size]`; on
+//   allocation failure logs via `flb_errno()`/`flb_error()` and returns `-1`
+//   leaving `fsf->meta_buf` untouched; otherwise frees any prior
+//   `fsf->meta_buf`, stores the new copy in `fsf->meta_buf` (owned by `fsf`)
+//   and `fsf->meta_size = size`, and returns `0`. Borrows `fsf`, `meta`, and
+//   `size`; returns no custody.
+extern fn meta_set(fsf: ptr<mut, u8>,
+                   meta: ptr<mut, u8>,
+                   size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fsf);
+    ensures normal resource_borrowed(meta);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_none();
+};

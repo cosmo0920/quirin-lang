@@ -1,0 +1,88 @@
+// Contracts for src/flb_log_event_decoder.c.
+
+module contract;
+
+extern fn flb_log_event_decoder_decode_timestamp(input: ptr<mut, u8>,
+                                                 output: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(input);
+    ensures normal resource_borrowed(output);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_log_event_decoder_get_error_description(error_code: i32) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(error_code);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_log_event_decoder_get_last_result(context: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_log_event_decoder_get_record_type(event: ptr<mut, u8>,
+                                                record_type: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(event);
+    ensures normal resource_borrowed(record_type);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_log_event_decoder_init(context: ptr<mut, u8>,
+                                     input_buffer: ptr<mut, u8>,
+                                     input_length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(input_buffer);
+    ensures normal resource_borrowed(input_length);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_log_event_decoder_next(context: ptr<mut, u8>,
+                                     event: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(event);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_log_event_decoder_read_groups(context: ptr<mut, u8>,
+                                            read_groups: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(read_groups);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_log_event_decoder_reset(context: ptr<mut, u8>,
+                                      input_buffer: ptr<mut, u8>,
+                                      input_length: usize) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(input_buffer);
+    ensures normal resource_borrowed(input_length);
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave M3):
+// - `create_empty_map` (`src/flb_log_event_decoder.c:27-68`, static): packs an
+//   empty msgpack map into a stack `msgpack_sbuffer`, unpacks it into
+//   `context->unpacked_empty_map` (owned by `context`), sets
+//   `context->empty_map` to `&context->unpacked_empty_map.data`, destroys the
+//   temporary sbuffer, and returns a status code; borrows `context`.
+extern fn create_empty_map(context: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_return_none();
+};

@@ -1,0 +1,62 @@
+// Contracts for lib/monkey/plugins/tls/tls_openssl.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `context_get_head` (file-static TLS lookup with identical signature and
+//   semantics across `lib/monkey/tls/tls_openssl.c:475-494`,
+//   `lib/monkey/tls/tls_mbedtls.c:583-601`, and
+//   `lib/monkey/plugins/tls/tls_openssl.c:238-257`):
+//   walks `local_thread_context()->contexts` for a node whose `fd` matches
+//   and returns that node pointer or `NULL`. Allocates nothing, frees
+//   nothing, and returns a non-owned pointer into thread-local storage
+//   (`resource_return_none()`, same reading as `flb_coro_get`).
+// - `context_get_or_create` (file-static TLS lookup/lazy-init with identical
+//   signature and semantics across `lib/monkey/tls/tls_openssl.c:577-587`
+//   and `lib/monkey/plugins/tls/tls_openssl.c:339-349`):
+//   returns `context_get(fd)` if present, otherwise calls `context_new(fd)`
+//   (`:508-542` / `:271-304`) which allocates an `SSL` (and, if needed, a
+//   `struct tls_context_head` node), stores both in thread-local
+//   `local_thread_context()->contexts`, and returns the `SSL *` (or `NULL`).
+//   The returned `SSL *` is owned by thread-local state and released only by
+//   `context_unset` / `contexts_free`, never by callers
+//   (`resource_return_none()`).
+// - `get_metric_otlp_metadata_context` (file-static helper with identical
+//   signature and semantics across
+//   `lib/cmetrics/src/cmt_encode_opentelemetry.c:177-184` and
+//   `src/opentelemetry/flb_opentelemetry_otlp_json.c:2080-2104`):
+//   returns `map->otlp_metadata` when set, otherwise looks up
+//   `cmt->external_metadata["otlp"]["metrics"][type_key][map->opts->fqname]`
+//   via read-only `fetch_metadata_kvlist_key` (`:1895-1910`). Allocates and
+//   frees nothing; because the returned non-owned `struct cfl_kvlist *` may
+//   come from either `map` or `cmt`, it cannot be tied to a single parameter
+//   by `resource_return_borrowed_from` and carries no fresh custody
+//   (`resource_return_none()`).
+// - `add_data_point_common_fields`
+//   (`src/opentelemetry/flb_opentelemetry_otlp_json.c:2417-2564`, `static`):
+//   reads labels and metadata from `cmt`, `map`, and `sample` and appends
+//   `doc`-owned JSON nodes (attributes, timestamps, flags, exemplars, hasSum)
+//   into `point`; temporary `flb_sds_t` base64 buffers inside
+//   `create_exemplar_json` (`:2350-2361`, `:2375-2386`) are freed before
+//   return. Borrows all five arguments; returns `0` or `-1`.
+// - `destroy_attributes`
+//   (`lib/ctraces/src/ctr_encode_opentelemetry.c:1231-1234`, `static`):
+//   1-line wrapper around `otlp_kvpair_list_destroy(attributes, count)`
+//   (`:302-314`), which guards `if (pair_list != NULL)`, frees each
+//   `pair_list[index]` via `otlp_kvpair_destroy`, and calls
+//   `free(pair_list)`. Releases a nullable `ptr<mut, ptr<mut, u8>>` array and
+//   borrows `count`.
+
+extern fn context_get_head(fd: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_return_none();
+};
+
+extern fn context_get_or_create(fd: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_return_none();
+};

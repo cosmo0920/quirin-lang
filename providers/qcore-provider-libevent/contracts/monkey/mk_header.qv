@@ -1,0 +1,20 @@
+// Contracts for lib/monkey/mk_server/mk_header.c.
+
+module contract;
+
+extern fn mk_header_prepare(cs: ptr<mut, u8>, sr: ptr<mut, u8>, server: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cs);
+    ensures normal resource_borrowed(sr);
+    ensures normal resource_borrowed(server);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_header_set_http_status(sr: ptr<mut, u8>, status: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(sr);
+    ensures normal resource_borrowed(status);
+    ensures normal resource_return_none();
+};

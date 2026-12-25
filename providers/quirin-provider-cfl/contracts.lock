@@ -8,9 +8,9 @@
   "pinned": [
     {
       "function": "XXH_INLINE_XXH3_64bits",
-      "module": "cfl/resource_object.qv",
+      "module": "cfl/xxhash.qv",
       "contract_sha256": "c0cb26cd2783f1163c289f9a7a4357b75de3ec69379e58babd0b554c3f49837f",
-      "pinned_at": "2026-12-24T14:23:04Z",
+      "pinned_at": "2026-12-24T16:21:00Z",
       "identities": [
         {
           "reviewed_at": [
@@ -25,9 +25,9 @@
     },
     {
       "function": "XXH_INLINE_XXH3_64bits_reset",
-      "module": "cfl/resource_object.qv",
+      "module": "cfl/xxhash.qv",
       "contract_sha256": "27d4ae2503fa0de87345c1f730d42f4135f60f99564560b1fa12e4abe59f494e",
-      "pinned_at": "2026-12-24T14:06:06Z",
+      "pinned_at": "2026-12-24T16:21:00Z",
       "identities": [
         {
           "reviewed_at": [
@@ -42,9 +42,9 @@
     },
     {
       "function": "XXH_INLINE_XXH3_64bits_update",
-      "module": "cfl/resource_object.qv",
+      "module": "cfl/xxhash.qv",
       "contract_sha256": "7a21b299e9d4ae147c9b9987efc65a66e087db8bcb344263a800fce2eb185d9e",
-      "pinned_at": "2026-12-24T15:02:37Z",
+      "pinned_at": "2026-12-24T16:21:00Z",
       "identities": [
         {
           "reviewed_at": [
@@ -174,9 +174,9 @@
     },
     {
       "function": "cfl_arena_options_init",
-      "module": "cfl/variant_kvlist_sds.qv",
+      "module": "cfl/cfl_arena.qv",
       "contract_sha256": "3b7fc0f9caf6d4767a7462055b89687bb3da62698070946d8fa1e9fe42821fae",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-24T16:21:00Z",
       "identities": [
         {
           "reviewed_at": [
@@ -669,9 +669,9 @@
     },
     {
       "function": "cfl_array_create_in",
-      "module": "cfl/cfl_arena_constructors.qv",
+      "module": "cfl/cfl_array.qv",
       "contract_sha256": "9b66bdcf30e0469f0f6919fa3f54685f6ac3f4fded6f7b65720c89355c64cfa0",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-24T16:21:00Z",
       "identities": [
         {
           "reviewed_at": [
@@ -784,9 +784,9 @@
     },
     {
       "function": "cfl_array_resizable",
-      "module": "cfl/cfl_constructors.qv",
+      "module": "cfl/cfl_array.qv",
       "contract_sha256": "0419a004a0d7d6beae88833cd672d17559f1a2d9ed96e1dc9add54c1c2033189",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-24T16:21:00Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1004,9 +1004,9 @@
     },
     {
       "function": "cfl_kvlist_contains",
-      "module": "cfl/variant_kvlist_sds.qv",
+      "module": "cfl/cfl_kvlist.qv",
       "contract_sha256": "4f712fa1cb23210d3da1e69e1008c1678cfd21bf3944166ce7906baf21a4bbcf",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-24T16:21:00Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1135,9 +1135,9 @@
     },
     {
       "function": "cfl_kvlist_create_in",
-      "module": "cfl/cfl_arena_constructors.qv",
+      "module": "cfl/cfl_kvlist.qv",
       "contract_sha256": "5a91967b13ea63966377cf24dfd17f08a1f8f8d2c05c0f41556704f53ed9149b",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-24T16:21:00Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1299,9 +1299,9 @@
     },
     {
       "function": "cfl_kvlist_fetch_s",
-      "module": "cfl/variant_kvlist_sds.qv",
+      "module": "cfl/cfl_kvlist.qv",
       "contract_sha256": "863ddb486f972c51d18d17175c9efcf2b10e7d915089f25a9901a4e75a999e8e",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-24T16:21:00Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1659,9 +1659,9 @@
     },
     {
       "function": "cfl_kvlist_insert_kvlist_s",
-      "module": "cfl/variant_kvlist_sds.qv",
+      "module": "cfl/cfl_kvlist.qv",
       "contract_sha256": "bb75cc0b2c7084b44c193b610f501035610fd41e26c4eeeb682d56bd8bac25b9",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-24T16:21:00Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1789,10 +1789,39 @@
       ]
     },
     {
+      "function": "cfl_kvlist_print",
+      "module": "cfl/cfl_kvlist.qv",
+      "contract_sha256": "d4864a396d31de7fb652e04062395ca09fecb2ea2aa8a8fccfe1f591e73a11f3",
+      "pinned_at": "2026-12-24T18:48:49Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cfl/include/cfl/cfl_kvlist.h",
+              "kind": "declaration",
+              "declaration_sha256": "5f637309bbf41aecdc9e90228ae5a24d8af9df062fdc04c64a6f1fe96aa7e2f4"
+            },
+            {
+              "path": "lib/cfl/src/cfl_kvlist.c",
+              "kind": "definition",
+              "declaration_sha256": "5f637309bbf41aecdc9e90228ae5a24d8af9df062fdc04c64a6f1fe96aa7e2f4",
+              "body_sha256": "d49a032df072fd1a117dd4edb0566d5e89a9055d3417c51771edf459bcbcef3a"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "cfl_kvlist_remove",
-      "module": "cfl/resource_object.qv",
+      "module": "cfl/cfl_kvlist.qv",
       "contract_sha256": "228596274385c2674883667ab9aaf52349af42b5b31099f3fa9c910f38110322",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-24T16:21:00Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1827,9 +1856,9 @@
     },
     {
       "function": "cfl_kvpair_destroy",
-      "module": "cfl/resource_object.qv",
+      "module": "cfl/cfl_kvlist.qv",
       "contract_sha256": "5b740a9e9afed3df58340fcfe9e3ac8012ac4ece9db851ab9a01d06006894f19",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-24T16:21:00Z",
       "identities": [
         {
           "reviewed_at": [
@@ -1992,9 +2021,9 @@
     },
     {
       "function": "cfl_list_init",
-      "module": "cfl/resource_object.qv",
+      "module": "cfl/cfl_list.qv",
       "contract_sha256": "40bd00c36d6bc63fbbf9a01c6e3ad4b30e952e40d7b23ea621f3af9bd4650a53",
-      "pinned_at": "2026-12-24T14:23:04Z",
+      "pinned_at": "2026-12-24T16:21:00Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2088,9 +2117,9 @@
     },
     {
       "function": "cfl_object_create",
-      "module": "cfl/cfl_constructors.qv",
+      "module": "cfl/cfl_object.qv",
       "contract_sha256": "ce2158d4e5a6d807dc438939612f8a707dd95f62c424d7a62732736f0ff2991c",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-24T16:21:00Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2125,9 +2154,9 @@
     },
     {
       "function": "cfl_object_destroy",
-      "module": "cfl/resource_object.qv",
+      "module": "cfl/cfl_object.qv",
       "contract_sha256": "1cc428fb8662cc89b77c0f71a6f3cd2b7751b54ba44bd5e82cb5fa111f45a0ca",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-24T16:21:00Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2162,9 +2191,9 @@
     },
     {
       "function": "cfl_sds_alloc",
-      "module": "cfl/cfl_constructors.qv",
+      "module": "cfl/cfl_sds.qv",
       "contract_sha256": "8f2aa9afcbd6cf5ba68e09c592ecff2fd5f79d08fba4fdc22b8564707bab93d7",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-24T16:21:00Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2199,9 +2228,9 @@
     },
     {
       "function": "cfl_sds_avail",
-      "module": "cfl/variant_kvlist_sds.qv",
+      "module": "cfl/cfl_sds.qv",
       "contract_sha256": "2ada4096c0677206753272d386280d1a3299f03537284f3a849b18d5698131a5",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-24T16:21:00Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2522,9 +2551,9 @@
     },
     {
       "function": "cfl_sds_increase",
-      "module": "cfl/variant_kvlist_sds.qv",
+      "module": "cfl/cfl_sds.qv",
       "contract_sha256": "f6439db3a6cb89cc3ff09f423c1a29fbc2880e63ea38eecf7adff199f3f9b81f",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-24T16:21:00Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2947,9 +2976,9 @@
     },
     {
       "function": "cfl_variant_create_from_bool_in",
-      "module": "cfl/cfl_arena_constructors.qv",
+      "module": "cfl/cfl_variant.qv",
       "contract_sha256": "9cd045d614355e6547c255cc8c7e9d25497e6edcc6522feb0dccf0e84fdab4ec",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-24T16:21:00Z",
       "identities": [
         {
           "reviewed_at": [
@@ -2984,9 +3013,9 @@
     },
     {
       "function": "cfl_variant_create_from_bytes",
-      "module": "cfl/variant_kvlist_sds.qv",
+      "module": "cfl/cfl_variant.qv",
       "contract_sha256": "7694f0f48485790f9e918eacefbd13004b855ee2cb4dc537cc3df94585fe4b73",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-24T16:21:00Z",
       "identities": [
         {
           "reviewed_at": [
@@ -3021,9 +3050,9 @@
     },
     {
       "function": "cfl_variant_create_from_bytes_in",
-      "module": "cfl/cfl_arena_constructors.qv",
+      "module": "cfl/cfl_variant.qv",
       "contract_sha256": "f3f2800f6ee6347b68bd6ec8e415f195493953afd911bb34571964374bac3202",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-24T16:21:00Z",
       "identities": [
         {
           "reviewed_at": [
@@ -3107,9 +3136,9 @@
     },
     {
       "function": "cfl_variant_create_from_double_in",
-      "module": "cfl/cfl_arena_constructors.qv",
+      "module": "cfl/cfl_variant.qv",
       "contract_sha256": "0fd1c9c62cd31a45fae6d4a41ec563018f539bf869f34386ddaaf139a9495f7b",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-24T16:21:00Z",
       "identities": [
         {
           "reviewed_at": [
@@ -3193,9 +3222,9 @@
     },
     {
       "function": "cfl_variant_create_from_int64_in",
-      "module": "cfl/cfl_arena_constructors.qv",
+      "module": "cfl/cfl_variant.qv",
       "contract_sha256": "a82c6ec0c8974d0d60d4e766131a5175e60f0799651d63e3f902849ee7928536",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-24T16:21:00Z",
       "identities": [
         {
           "reviewed_at": [
@@ -3230,9 +3259,9 @@
     },
     {
       "function": "cfl_variant_create_from_null",
-      "module": "cfl/cfl_constructors.qv",
+      "module": "cfl/cfl_variant.qv",
       "contract_sha256": "2eb15c145f8514c795e79eaa579502e96829ff0386bc7f038de264a995cde59e",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-24T16:21:00Z",
       "identities": [
         {
           "reviewed_at": [
@@ -3267,9 +3296,9 @@
     },
     {
       "function": "cfl_variant_create_from_null_in",
-      "module": "cfl/cfl_arena_constructors.qv",
+      "module": "cfl/cfl_variant.qv",
       "contract_sha256": "ee0787c72d72a899e8952371e91dd6ae49413a5374dc9862eee5af76ea6f2a0f",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-24T16:21:00Z",
       "identities": [
         {
           "reviewed_at": [
@@ -3353,9 +3382,9 @@
     },
     {
       "function": "cfl_variant_create_from_string_s_in",
-      "module": "cfl/cfl_arena_constructors.qv",
+      "module": "cfl/cfl_variant.qv",
       "contract_sha256": "2c313a5eb476115f223661c6ae52bdc0b9083124bfb3273082dd7ca63b63588e",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-24T16:21:00Z",
       "identities": [
         {
           "reviewed_at": [
@@ -3390,9 +3419,9 @@
     },
     {
       "function": "cfl_variant_create_from_uint64",
-      "module": "cfl/resource_object.qv",
+      "module": "cfl/cfl_variant.qv",
       "contract_sha256": "3a44d4ade85bdd57286281c2ad9971b23d5e67e5f410ca6e44502201140f92c8",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-24T16:21:00Z",
       "identities": [
         {
           "reviewed_at": [
@@ -3427,9 +3456,9 @@
     },
     {
       "function": "cfl_variant_create_from_uint64_in",
-      "module": "cfl/cfl_arena_constructors.qv",
+      "module": "cfl/cfl_variant.qv",
       "contract_sha256": "adbc77920b6e259fb998770754d4028291c377aa0e54cec3bc2c365f603cd6c5",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-24T16:21:00Z",
       "identities": [
         {
           "reviewed_at": [
@@ -3513,9 +3542,9 @@
     },
     {
       "function": "cfl_variant_size_get",
-      "module": "cfl/resource_object.qv",
+      "module": "cfl/cfl_variant.qv",
       "contract_sha256": "1a725c2f4eebbbefa1f153bd550350f532a6005729bf40a87ed52ff17709fb9b",
-      "pinned_at": "2026-12-16T10:42:01Z",
+      "pinned_at": "2026-12-24T16:21:00Z",
       "identities": [
         {
           "reviewed_at": [

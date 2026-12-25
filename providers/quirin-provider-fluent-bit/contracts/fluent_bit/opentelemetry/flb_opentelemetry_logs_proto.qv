@@ -1,0 +1,35 @@
+// Contracts for src/opentelemetry/flb_opentelemetry_logs_proto.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave N2,
+// `src/opentelemetry/flb_opentelemetry_logs_proto.c`, single `static`
+// definition across the tree):
+// - `otel_cfl_record_add` (`:1242-1261`): accounts `OTEL_CFL_RECORD_SIZE` on
+//   `builder`, allocates a `struct flb_mp_chunk_record *` from
+//   `builder->chunk->record_pool` via `flb_mp_chunk_record_create(
+//   builder->chunk)`, copies `*tm` by value via `flb_time_copy`, links the
+//   record into `builder->chunk->records`, and returns the `builder->chunk`-
+//   owned record pointer (freed only by `flb_mp_chunk_cobj_destroy`, never
+//   individually) or `NULL`. Borrows `builder` and `tm`; returns a nullable
+//   pointer borrowed from `builder`.
+//
+// OMITTED, fail-closed:
+// - `otel_cfl_kvlist_create` (`:1064-1072`), `otel_cfl_kvlist_create_compact`
+//   (`:1075-1083`), and `otel_cfl_uint` (`:1001-1008`): allocate via
+//   `cfl_*_create_*_in(builder->arena, ...)`, whose return custody is
+//   dynamically selected by the struct member `builder->arena` (`NULL` for
+//   small payloads, arena-backed otherwise).
+// - `protobuf_logs_free` (`:133-147`): arena-conditional release (no-op when
+//   `allocator != NULL && allocator->free == protobuf_arena_free`; otherwise
+//   releases `logs` via `free_unpacked(logs, allocator)`, which also dispatches
+//   through `allocator->free` when `allocator != NULL`).
+
+extern fn otel_cfl_record_add(builder: ptr<mut, u8>,
+                              tm: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(builder);
+    ensures normal resource_borrowed(tm);
+    ensures normal resource_return_borrowed_from(builder, nullable);
+};

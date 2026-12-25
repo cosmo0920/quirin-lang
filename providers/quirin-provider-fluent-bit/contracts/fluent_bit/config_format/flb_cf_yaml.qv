@@ -1,0 +1,42 @@
+// Contracts for src/config_format/flb_cf_yaml.c.
+
+module contract;
+
+extern fn state_push(ctx: ptr<mut, u8>,
+                     state_num: u32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(state_num);
+    ensures normal resource_return_borrowed_from(ctx, nullable);
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card K1):
+// - `print_current_state` (`src/config_format/flb_cf_yaml.c:745-751`, static):
+//   `ctx` is unused; reads `state->level`, `state->state`, and `event->type` via
+//   `state_str`/`event_type_str` for `flb_debug` logging. Borrows all arguments.
+// - `state_pop_with_cleanup` (`src/config_format/flb_cf_yaml.c:3172-3225`, static):
+//   returns `NULL` if `ctx == NULL` or `ctx->states` is empty; otherwise unlinks and
+//   destroys the top `struct parser_state` on `ctx->states` (including its owned fields
+//   and, when `destroy_variants == FLB_TRUE`, its variant key/value, plus any in-flight
+//   `env_var`), then returns the new top-of-stack `struct parser_state *` still owned
+//   by `ctx->states` (or `NULL` if empty): borrowed from `ctx`, nullable.
+extern fn print_current_state(ctx: ptr<mut, u8>,
+                              state: ptr<mut, u8>,
+                              event: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(state);
+    ensures normal resource_borrowed(event);
+    ensures normal resource_return_none();
+};
+
+extern fn state_pop_with_cleanup(ctx: ptr<mut, u8>,
+                                 destroy_variants: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(destroy_variants);
+    ensures normal resource_return_borrowed_from(ctx, nullable);
+};

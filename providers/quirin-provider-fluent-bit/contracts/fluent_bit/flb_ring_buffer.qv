@@ -43,3 +43,36 @@ contract {
     ensures normal resource_borrowed(size);
     ensures normal resource_return_none();
 };
+
+// `flb_ring_buffer_add_event_loop` (`src/flb_ring_buffer.c:101-163`,
+// `include/fluent-bit/flb_ring_buffer.h:41`, audited against
+// da48bebbd878116853252914d9766491449e770f): locks `rb->lock`, creates
+// `rb->signal_channels` and `rb->signal_event` (cleaned up on error arms or by
+// `flb_ring_buffer_remove_event_loop` during `flb_ring_buffer_destroy`),
+// registers `rb->signal_event` on `evl` via `mk_event_add`, records the
+// non-owning reference `rb->event_loop = evl`, unlocks on every path, and
+// returns a scalar status. Borrows all arguments (custody only; `evl`
+// liveness beyond the call is not claimed).
+extern fn flb_ring_buffer_add_event_loop(rb: ptr<mut, u8>,
+                                         evl: ptr<mut, u8>,
+                                         window_size: u8) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(rb);
+    ensures normal resource_borrowed(evl);
+    ensures normal resource_borrowed(window_size);
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`src/flb_ring_buffer.c:165-180`, static): locks `rb->lock`; if
+// `rb->event_loop != NULL`, unregisters `rb->signal_event` via `mk_event_del`,
+// destroys `rb->signal_channels` via `flb_pipe_destroy`, frees
+// `rb->signal_event`, and clears `signal_event`/`data_window`/`event_loop`;
+// unlocks `rb->lock`. Does NOT free `rb` itself; borrows `rb`.
+extern fn flb_ring_buffer_remove_event_loop(rb: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(rb);
+    ensures normal resource_return_none();
+};

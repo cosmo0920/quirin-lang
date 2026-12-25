@@ -1,0 +1,12 @@
+// Contracts for src/flb_plugin_proxy.c.
+
+module contract;
+
+extern fn flb_plugin_proxy_symbol(proxy: ptr<mut, u8>,
+                                  symbol: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(proxy);
+    ensures normal resource_borrowed(symbol);
+    ensures normal resource_return_none();
+};

@@ -1,0 +1,134 @@
+// Contracts for lib/cprofiles/src/cprof_mpack_utils.c, src/cprof_mpack_utils.c.
+
+module contract;
+
+// `cprof_mpack_consume_binary_tag` (`lib/cprofiles/src/cprof_mpack_utils.c:293-350`):
+// on `0` (`CPROF_MPACK_SUCCESS`) allocates a nonnull owned `cfl_sds_t` into
+// `*output_buffer`; on nonzero destroys any intermediate allocation and leaves
+// no live ownership in `*output_buffer`.
+extern fn cprof_mpack_consume_binary_tag(reader: ptr<mut, u8>,
+                                         output_buffer: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_on_return(eq, 0, resource_out(output_buffer, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(output_buffer));
+    ensures normal resource_return_none();
+};
+
+// `cprof_mpack_consume_int64_tag` (`lib/cprofiles/src/cprof_mpack_utils.c:223-226`):
+// delegates to `cprof_mpack_consume_int_tag` (`:169-202`), which NULL-guards
+// `output_buffer` and `reader`, reads an int/uint tag, writes `*output_buffer`
+// before returning `CPROF_MPACK_SUCCESS` (`0`, `cprof_mpack_utils_defs.h:23`),
+// and returns nonzero error codes before any write.
+extern fn cprof_mpack_consume_int64_tag(reader: ptr<mut, u8>,
+                                        output_buffer: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(output_buffer);
+    ensures normal resource_on_return(eq, 0, resource_written(output_buffer));
+    ensures normal resource_return_none();
+};
+
+// `cprof_mpack_consume_int_tag` (`lib/cprofiles/src/cprof_mpack_utils.c:169-202`):
+// NULL-guards `output_buffer` and `reader`, reads an int/uint tag, writes
+// `*output_buffer` before returning `CPROF_MPACK_SUCCESS` (`0`,
+// `cprof_mpack_utils_defs.h:23`), and returns nonzero error codes before any write.
+extern fn cprof_mpack_consume_int_tag(reader: ptr<mut, u8>,
+                                      output_buffer: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(output_buffer);
+    ensures normal resource_on_return(eq, 0, resource_written(output_buffer));
+    ensures normal resource_return_none();
+};
+
+// `cprof_mpack_consume_uint32_tag` (`lib/cprofiles/src/cprof_mpack_utils.c:146-162`):
+// delegates to `cprof_mpack_consume_uint_tag` (`:111-144`) into a local
+// `uint64_t`, rejects `value > UINT32_MAX` with `CPROF_MPACK_CORRUPT_INPUT_DATA_ERROR`
+// (`4`, `cprof_mpack_utils_defs.h:27`), and writes `*output_buffer` before
+// returning `CPROF_MPACK_SUCCESS` (`0`, `cprof_mpack_utils_defs.h:23`).
+extern fn cprof_mpack_consume_uint32_tag(reader: ptr<mut, u8>,
+                                         output_buffer: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(output_buffer);
+    ensures normal resource_on_return(eq, 0, resource_written(output_buffer));
+    ensures normal resource_return_none();
+};
+
+// `cprof_mpack_consume_uint64_tag` (`lib/cprofiles/src/cprof_mpack_utils.c:164-167`):
+// delegates to `cprof_mpack_consume_uint_tag` (`:111-144`), which NULL-guards
+// `output_buffer` and `reader`, reads an int/uint tag, writes `*output_buffer`
+// before returning `CPROF_MPACK_SUCCESS` (`0`, `cprof_mpack_utils_defs.h:23`),
+// and returns nonzero error codes before any write.
+extern fn cprof_mpack_consume_uint64_tag(reader: ptr<mut, u8>,
+                                         output_buffer: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(output_buffer);
+    ensures normal resource_on_return(eq, 0, resource_written(output_buffer));
+    ensures normal resource_return_none();
+};
+
+// `cprof_mpack_consume_uint_tag` (`lib/cprofiles/src/cprof_mpack_utils.c:111-144`):
+// NULL-guards `output_buffer` and `reader`, reads an int/uint tag, writes
+// `*output_buffer` before returning `CPROF_MPACK_SUCCESS` (`0`,
+// `cprof_mpack_utils_defs.h:23`), and returns nonzero error codes before any write.
+extern fn cprof_mpack_consume_uint_tag(reader: ptr<mut, u8>,
+                                       output_buffer: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(output_buffer);
+    ensures normal resource_on_return(eq, 0, resource_written(output_buffer));
+    ensures normal resource_return_none();
+};
+
+// `cprof_mpack_peek_type` (`lib/cprofiles/src/cprof_mpack_utils.c:499-510`):
+// peeks the next tag from `reader` and returns its `mpack_type_t` enum value
+// (`u32`, non-negative constants) without taking or releasing ownership.
+extern fn cprof_mpack_peek_type(reader: ptr<mut, u8>) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_return_none();
+};
+
+// `cprof_mpack_unpack_array` (`lib/cprofiles/src/cprof_mpack_utils.c:422-479`):
+// reads an array tag through `reader` and invokes `entry_processor_callback(
+// reader, entry_index, context)` synchronously during the call only, zero or
+// more times, never storing, forwarding, or rebinding the callback.
+extern fn cprof_mpack_unpack_array(reader: ptr<mut, u8>,
+                                   entry_processor_callback: fnptr,
+                                   context: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(entry_processor_callback);
+    ensures normal resource_borrowed(context);
+    ensures normal resource_callback_invoked(entry_processor_callback, reader, _, context);
+    ensures normal resource_return_none();
+};
+
+// `cprof_mpack_unpack_map` (`lib/cprofiles/src/cprof_mpack_utils.c:353-420`):
+// reads a map tag through `reader`, decodes each key with
+// `cprof_mpack_consume_string_tag` (destroying `key_name` with `cfl_sds_destroy`
+// each iteration), walks the NULL-terminated `callback_list`, and synchronously
+// invokes the matching `callback_entry->handler(reader, entry_index, context)`
+// during the call only.
+extern fn cprof_mpack_unpack_map(reader: ptr<mut, u8>,
+                                 callback_list: ptr<mut, u8>,
+                                 context: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(callback_list);
+    ensures normal resource_borrowed(context);
+    ensures normal resource_callback_table(callback_list, reader, _, context);
+    ensures normal resource_return_none();
+};

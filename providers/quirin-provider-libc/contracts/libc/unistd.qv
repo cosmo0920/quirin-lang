@@ -528,3 +528,55 @@ contract {
     requires resource_revision(flexible);
     ensures normal resource_return_none();
 };
+
+// ## Card H6: `<unistd.h>` `gethostname`
+//
+// TRUSTED ASSUMPTION (trust boundary 28), flexible under rule 10j (contract
+// spec C06.2) like every libc declaration. Read from the audited host's
+// `/usr/include/unistd.h:911-912`:
+//
+//   extern int gethostname (char *__name, size_t __len) __THROW __nonnull ((1))
+//       __fortified_attr_access (__write_only__, 1, 2);
+//
+// POSIX `gethostname()`: writes the host name into the caller-supplied buffer
+// `__name` of length `__len` on success (`0`) and leaves it unspecified on
+// error (`-1`). Allocates, frees, retains, and transfers no resource custody;
+// `resource_written` is intentionally omitted (`-1` error or `len == 0`).
+//
+// NOT CLAIMED: NUL-termination on truncation, hostname length, or `errno`.
+
+extern fn gethostname(name: ptr<mut, u8>, len: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+// ## Wave L1: `<unistd.h>` `fork`
+//
+// TRUSTED ASSUMPTION (trust boundary 28), flexible under rule 10j (contract
+// spec C06.2) like every libc declaration. Read from the audited host's
+// `/usr/include/unistd.h:778`:
+//
+//   extern __pid_t fork (void) __THROWNL;                     // int (`i32`)
+//
+// POSIX `fork()`: creates a child process duplicating the calling process and
+// returns a scalar `pid_t` (`i32` on x86_64-pc-linux-gnu, matching `setsid`
+// and `getpid` above): `0` in the child, the child's PID (`> 0`) in the
+// parent, or `-1` on failure. Unlike `vfork` (which is in
+// `UNDECLARABLE_C_NAMES` as a `returns_twice` call), `fork` is an ordinary
+// call in C headers; it takes no arguments and allocates, frees, retains, or
+// transfers no single-process C heap or descriptor custody in the caller's
+// frame (`resource_return_none()`).
+//
+// NOT CLAIMED: cross-process descriptor duplication, copy-on-write memory
+// semantics, async-signal-safety in multithreaded callers, or `errno`.
+
+extern fn fork() -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_return_none();
+};

@@ -1,0 +1,47 @@
+// Contracts for src/flb_parser_limits.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`src/flb_parser_limits.c:95-126`, `include/fluent-bit/flb_parser_limits.h:36`,
+// single external definition across the tree): builds a temporary config map
+// from `ins->config` / `ins->p->flags`, parses integer limits into stack
+// `limits`, copies plain integers into `ins->parser_limits` on `ret == 0`,
+// destroys the temporary config map before returning, and returns `0` or `-1`.
+extern fn flb_parser_limits_configure(ins: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave N4):
+// - `flb_parser_limits_get_config_map` (`src/flb_parser_limits.c:60-67`,
+//   `include/fluent-bit/flb_parser_limits.h:34`): delegates to
+//   `flb_config_map_create` with the static `parser_config_map` table; borrows
+//   `config` and `input_flags`, and returns a caller-owned `struct mk_list *`
+//   (freed by `flb_config_map_destroy`) or `NULL`.
+extern fn flb_parser_limits_get_config_map(config: ptr<mut, u8>,
+                                           input_flags: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(input_flags);
+    ensures normal resource_return_owned(nullable);
+};
+
+// - `parse_limit` (`src/flb_parser_limits.c:69-93`, file-static, unique across
+//   the tree): validates `text` with `strtol`/`strspn` and
+//   `flb_utils_size_to_binary_bytes`, writes `*out_result` and returns `0` on
+//   success, or logs an error and returns `-1` without writing `*out_result`.
+extern fn parse_limit(name: ptr<const, u8>,
+                      text: ptr<const, u8>,
+                      out_result: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(text);
+    ensures normal resource_borrowed(out_result);
+    ensures normal resource_on_return(eq, 0, resource_written(out_result));
+    ensures normal resource_return_none();
+};

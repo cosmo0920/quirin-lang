@@ -1,0 +1,21 @@
+// Contracts for lib/nghttp2-1.71.0/lib/nghttp2_session.c.
+
+module contract;
+
+// `nghttp2_session_get_stream_user_data`
+// (`lib/nghttp2-1.71.0/lib/nghttp2_session.c:7697-7706`, declared at
+// `lib/nghttp2-1.71.0/lib/includes/nghttp2/nghttp2.h:3798-3800`):
+// looks up `stream_id` in `session->streams` via read-only
+// `nghttp2_session_get_stream` (`:284-297`) and returns
+// `stream->stream_user_data` or `NULL`. Borrows `session` and `stream_id`;
+// returns no fresh custody (`resource_return_none()`, same reading as
+// `pthread_getspecific`: the returned application pointer carries no identity
+// on route G, so any custody release of it stays refused).
+extern fn nghttp2_session_get_stream_user_data(session: ptr<mut, u8>,
+                                               stream_id: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(session);
+    ensures normal resource_borrowed(stream_id);
+    ensures normal resource_return_none();
+};

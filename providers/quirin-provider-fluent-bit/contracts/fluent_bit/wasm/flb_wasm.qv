@@ -1,0 +1,26 @@
+// Contracts for src/wasm/flb_wasm.c.
+
+module contract;
+
+// src/wasm/flb_wasm.c:65-70. `if (wasm_config != NULL) flb_free(wasm_config);`
+extern fn flb_wasm_config_destroy(wasm_config: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(wasm_config, nullable);
+    ensures normal resource_return_none();
+};
+
+// `flb_wasm_load_wasm_binary` (`src/wasm/flb_wasm.c:72-105`): writes `*out_buf`
+// and `*out_size` before returning non-zero (`buffer != NULL`).
+extern fn flb_wasm_load_wasm_binary(wasm_path: ptr<const, u8>,
+                                    out_buf: ptr<mut, ptr<mut, u8>>,
+                                    out_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(wasm_path);
+    ensures normal resource_borrowed(out_buf);
+    ensures normal resource_on_return(ne, 0, resource_written(out_buf));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_on_return(ne, 0, resource_written(out_size));
+    ensures normal resource_return_none();
+};

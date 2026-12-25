@@ -1,0 +1,26 @@
+// Contracts for src/flb_storage.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `get_or_create_rejected_stream` (`src/flb_storage.c:800-834`): static
+//   helper that returns `ctx->storage_rejected_stream` if set, otherwise looks
+//   up or creates the filesystem rejected stream under `ctx->cio`, caches it
+//   in `ctx->storage_rejected_stream`, and returns it (or `NULL` when
+//   disabled, unconfigured, or on allocation/backend failure). Borrows `ctx`;
+//   returned `cio_stream *` is owned by `ctx->cio` / borrowed from `ctx`.
+//
+// Deliberately omitted (fail-closed):
+// - `flb_storage_input_create` (`src/flb_storage.c:527-623`, declared at
+//   `include/fluent-bit/flb_storage.h:80`): on `return 0` only (`:617-622`)
+//   allocates `struct flb_storage_input` and stores `si->cio = cio` into
+//   `in->storage`, a return-code-conditional retention in a caller-supplied
+//   formal (`resource_retained_by` cannot guard on return code, C04.14.1),
+//   unconditionally overwrites `in->storage`, and destroys an existing
+//   `cio`-owned stream on type mismatch (`:600`). See also `fstore_storage.qv`.
+extern fn get_or_create_rejected_stream(ctx: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_borrowed_from(ctx, nullable);
+};

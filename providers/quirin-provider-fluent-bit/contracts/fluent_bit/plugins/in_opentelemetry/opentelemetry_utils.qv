@@ -1,0 +1,26 @@
+// Contracts for plugins/in_opentelemetry/opentelemetry_utils.c.
+
+module contract;
+
+extern fn opentelemetry_is_json_content_type(content_type: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(content_type);
+    ensures normal resource_return_none();
+};
+
+extern fn opentelemetry_is_protobuf_content_type(content_type: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(content_type);
+    ensures normal resource_return_none();
+};
+
+extern fn opentelemetry_payload_starts_with_json_object(payload: ptr<const, u8>,
+                                                        payload_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(payload);
+    ensures normal resource_borrowed(payload_size);
+    ensures normal resource_return_none();
+};

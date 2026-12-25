@@ -485,3 +485,26 @@ contract {
 // call only; no clause states a registration that outlives the call, so no
 // declaration is exact and none is shipped. Its `0`/nonzero status decides no
 // custody either.
+
+// ## Card K6: `strncat`
+//
+//   extern char *strncat (char *__restrict __dest, const char *__restrict __src,
+//                         size_t __n) __THROW __nonnull ((1, 2));
+//
+// (`/usr/include/string.h:167-168` on the audited host; C11 7.24.3.2.) Appends
+// at most `n` characters from `src` plus a terminating null character onto
+// `dest` and returns `dest`: the exact alias of argument 1 (`strcat`'s
+// statement above, `resource_return_alias(dest, nonnull)`). Allocates, frees,
+// and retains nothing. Placed in `libc/stdlib.qv` rather than `libc/string.qv`
+// for the same reason `strcat`, `strncasecmp`, and `strspn` stand here:
+// `libc/string.qv` is published and its SHA-256 is pinned in
+// `providers/contract-load-path.json`.
+extern fn strncat(dest: ptr<mut, u8>, src: ptr<const, u8>, n: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(dest);
+    ensures normal resource_borrowed(src);
+    ensures normal resource_borrowed(n);
+    ensures normal resource_return_alias(dest, nonnull);
+};

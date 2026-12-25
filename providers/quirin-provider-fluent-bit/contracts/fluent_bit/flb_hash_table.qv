@@ -1,0 +1,176 @@
+// Contracts for src/flb_hash_table.c.
+
+module contract;
+
+// `flb_hash_table_compute_key_hash` (`src/flb_hash_table.c:56-83`): static
+// inline helper that hashes `key[0..key_len)` (allocating and freeing an
+// internal lowercase copy via `convert_string_to_lowercase`/`flb_free` when
+// `!case_sensitivity` and `key_len >= 63`), writing `*hash` on every path
+// returning `0` (`:77`, `:82`) and leaving `*hash` unwritten on `-1` (`:73`).
+// Borrows all arguments; returns status `i32`.
+extern fn flb_hash_table_compute_key_hash(hash: ptr<mut, u8>,
+                                          key: ptr<mut, u8>,
+                                          key_len: usize,
+                                          case_sensitivity: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(hash);
+    ensures normal resource_on_return(eq, 0, resource_written(hash));
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(key_len);
+    ensures normal resource_borrowed(case_sensitivity);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_hash_table_create(evict_mode: i32,
+                                size: usize,
+                                max_entries: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(evict_mode);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_borrowed(max_entries);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_hash_table_create_with_ttl(cache_ttl: i32,
+                                         evict_mode: i32,
+                                         size: usize,
+                                         max_entries: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cache_ttl);
+    ensures normal resource_borrowed(evict_mode);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_borrowed(max_entries);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_hash_table_destroy(ht: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ht, nonnull);
+    ensures normal resource_return_none();
+};
+
+// `flb_hash_table_entry_free` (`src/flb_hash_table.c:85-97`, static inline):
+// unlinks `entry` from `entry->_head` and `entry->_head_parent`, decrements
+// `entry->table->count` and `ht->total_count`, frees `entry->key`, frees
+// `entry->val` when `entry->val && entry->val_size > 0`, and unconditionally
+// frees `entry` via `flb_free(entry)` (`:96`). Borrows `ht` and releases
+// non-null `entry`.
+extern fn flb_hash_table_entry_free(ht: ptr<mut, u8>,
+                                    entry: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ht);
+    ensures normal resource_released(entry, nonnull);
+    ensures normal resource_return_none();
+};
+
+// `flb_hash_table_evict_older` (`src/flb_hash_table.c:264-270`, static):
+// selects the oldest entry in `ht->entries` via `mk_list_entry_first` (`:268`)
+// and frees it via `flb_hash_table_entry_free(ht, entry)` (`:269`). Leaves
+// `ht` alive and caller-owned; borrows `ht`.
+extern fn flb_hash_table_evict_older(ht: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ht);
+    ensures normal resource_return_none();
+};
+
+// Core Fluent Bit engine, input-chunk, router, config-map, hash-table, and
+// scheduler helpers — resource-projection vocabulary version 1 (`resource_view`).
+//
+// Audited against Fluent Bit 046accf6aded7906f66a1baf0202da349e521736:
+// - `flb_hash_table_get` (`src/flb_hash_table.c:496-522`): looks up `(key,
+//   key_len)` in `ht`; on hit writes table-owned `entry->val` into `*out_buf`
+//   and `entry->val_size` into `*out_size`. `*out_buf` is derived from `ht`.
+// - `flb_input_chunk_output_size_subtract` (`src/flb_input_chunk.c:66-78`):
+//   updates `o_ins->fs_chunks_size`; borrows all arguments.
+// - `flb_input_chunk_get_tag` (`src/flb_input_chunk.c:3956-3973`): writes
+//   chunk-owned `view.tag` (or `NULL` on `-1`) into `*tag_buf` and length into
+//   `*tag_len`. `*tag_buf` is derived from `ic`. Card
+//   OUT-PARAM-UNCONDITIONAL-WRITERS: `resource_written` on both slots. The body
+//   (`src/flb_input_chunk.c:3893-3910` at 26af7778b, byte-identical to the
+//   046accf6 lines above) has two returns: `return -1` after `*tag_len = -1;
+//   *tag_buf = NULL;` (3901-3903) and `return 0` after `*tag_buf = view.tag;
+//   *tag_len = view.tag_length;` (3906-3909). Neither write is guarded.
+// - `flb_input_chunk_down` (`src/flb_input_chunk.c:3173-3180`): transitions
+//   `ic->chunk` down via `cio_chunk_down`; does not free `ic`.
+// - `flb_input_chunk_update_output_instances` (`src/flb_input_chunk.c:3979-4025`):
+//   updates output `fs_chunks_size` accounting across `ic->in->config->outputs`;
+//   borrows `ic` and `chunk_size`.
+// - `flb_router_chunk_context_destroy` (`src/flb_router_condition.c:187-190`,
+//   delegating to `flb_router_chunk_context_reset` at lines 165-185): destroys
+//   and NULLs internal fields (`chunk_cobj`, `log_decoder`, `log_encoder`)
+//   without freeing `context` itself; `context` is borrowed.
+// - `flb_config_map_destroy` (`src/flb_config_map.c:405-437`): dereferences
+//   `list` unconditionally, frees entries, and ends with `flb_free(list)`.
+// - `flb_sched_timer_create` (`src/flb_scheduler.c:869-892`): allocates
+//   `struct flb_sched_timer`, links `&timer->_head` into `&sched->timers`
+//   (owned and freed by `flb_sched_destroy(sched)`), returns the borrowed
+//   handle or `NULL`.
+//
+// Fail-closed omission:
+// - `flb_hash_table_del_ptr` (`src/flb_hash_table.c:154-194`): calls
+//   `flb_hash_table_entry_free`, which conditionally calls `flb_free(entry->val)`
+//   when `entry->val == ptr` and `entry->val_size > 0`. Cannot be represented
+//   as unconditional `resource_borrowed(ptr)` or `resource_released(ptr)` under
+//   `resource_contract_v1`.
+
+extern fn flb_hash_table_get(ht: ptr<mut, u8>,
+                             key: ptr<const, u8>,
+                             key_len: i32,
+                             out_buf: ptr<mut, ptr<mut, u8>>,
+                             out_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ht);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(key_len);
+    ensures normal resource_borrowed(out_buf);
+    ensures normal resource_on_return(ne, -1, resource_written(out_buf));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_on_return(ne, -1, resource_written(out_size));
+    ensures normal resource_out_derived(out_buf, ht, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_hash_table_get_ptr(ht: ptr<mut, u8>,
+                                 key: ptr<const, u8>,
+                                 key_len: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ht);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(key_len);
+    ensures normal resource_return_borrowed_from(ht, nullable);
+};
+
+extern fn flb_hash_table_set_case_sensitivity(ht: ptr<mut, u8>, status: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ht);
+    ensures normal resource_borrowed(status);
+    ensures normal resource_return_none();
+};
+
+// `hash_get_entry` (`src/flb_hash_table.c:272-355`): static helper that looks
+// up `(key, key_len)` in `ht->table`, returning the table-owned
+// `struct flb_hash_table_entry *` on hit (writing `*out_id = id` at `:350-352`)
+// or `NULL` on miss/invalid args (`:282-288`, `:295-297`, `:302-304`,
+// `:310-348`, leaving `*out_id` unwritten). Borrows all arguments; result is
+// borrowed from `ht` (nullable).
+extern fn hash_get_entry(ht: ptr<mut, u8>,
+                         key: ptr<const, u8>,
+                         key_len: i32,
+                         out_id: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ht);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(key_len);
+    ensures normal resource_borrowed(out_id);
+    ensures normal resource_return_borrowed_from(ht, nullable);
+};

@@ -606,237 +606,6 @@ pub fn fold(
     refused
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    fn p(root: usize, field: &str) -> Path {
-        Path {
-            root: Root::Formal {
-                scope: "unit-config-source:f".into(),
-                index: root,
-            },
-            fields: vec![field.into()],
-        }
-    }
-    fn reg() -> Registration {
-        Registration {
-            object: p(0, "event"),
-            holder: p(0, "evl"),
-            poisoned: false,
-        }
-    }
-    #[test]
-    fn a_callee_registration_invalidates_an_earlier_destroy_like_a_local_one() {
-        let r = reg();
-        let local = path(&[
-            Event::Destroy(r.holder.clone()),
-            Event::Register(r.clone()),
-            Event::Release(r.object.clone()),
-        ]);
-        let called = path(&[
-            Event::Destroy(r.holder.clone()),
-            Event::Call(path(&[Event::Register(r.clone())])),
-            Event::Release(r.object.clone()),
-        ]);
-        assert_eq!(local, called);
-        assert!(!called.requirements.is_empty());
-        assert!(
-            called
-                .may_release
-                .iter()
-                .all(|r| r.destroyed_before.is_empty())
-        );
-    }
-    #[test]
-    fn unmatched_then_matched_removal_keeps_poison_until_destroy() {
-        let r = reg();
-        let events = [
-            Event::Register(r.clone()),
-            Event::Remove(Some(r.object.clone()), Some(p(1, "evl"))),
-            Event::Remove(Some(r.object.clone()), Some(r.holder.clone())),
-            Event::Release(r.object.clone()),
-        ];
-        let s = path(&events);
-        assert_eq!(s.may_register.len(), 1);
-        assert!(
-            s.requirements
-                .iter()
-                .any(|r| r.reason == "retention-removal-poisoned")
-        );
-        let mut ended = events[..3].to_vec();
-        ended.push(Event::Destroy(r.holder));
-        ended.push(Event::Release(r.object));
-        assert!(path(&ended).requirements.is_empty());
-    }
-    #[test]
-    fn one_branch_ending_is_not_a_must_ending() {
-        let r = reg();
-        let ended = path(&[Event::Remove(Some(r.object), Some(r.holder))]);
-        let joined = join(&[ended, Summary::default()]);
-        assert!(joined.must_end.is_empty());
-    }
-    #[test]
-    fn lifting_a_lookup_keeps_registration_but_never_proves_a_must_ending() {
-        let r = reg();
-        let s = path(&[Event::Register(r.clone())]);
-        let lifted = substitute(
-            &s,
-            "unit-config-source:f",
-            &[None],
-            None,
-            Some("collector.event"),
-        );
-        assert_eq!(lifted.may_register.len(), 1);
-        let removed = path(&[Event::Remove(Some(r.object), Some(r.holder))]);
-        assert!(
-            substitute(
-                &removed,
-                "unit-config-source:f",
-                &[None],
-                None,
-                Some("collector.event")
-            )
-            .must_end
-            .is_empty()
-        );
-        assert!(
-            !substitute(&s, "unit-config-source:f", &[None], None, None)
-                .open
-                .is_empty()
-        );
-    }
-    #[test]
-    fn one_unknown_holder_destroy_cannot_end_a_closed_type_footprint() {
-        let record = Registration {
-            object: Path {
-                root: Root::Lifted("run:collector.event".into()),
-                fields: vec!["event".into()],
-            },
-            holder: Path {
-                root: Root::Lifted("run:collector.event".into()),
-                fields: vec!["evl".into()],
-            },
-            poisoned: false,
-        };
-        let summary = path(&[
-            Event::Register(record.clone()),
-            Event::Destroy(record.holder.clone()),
-            Event::Release(record.object.clone()),
-        ]);
-        assert_eq!(summary.may_register.len(), 1);
-        assert!(!summary.requirements.is_empty());
-        assert!(!summary.open.is_empty());
-    }
-    #[test]
-    fn a_result_release_may_alias_a_formal_registration() {
-        let record = reg();
-        let result = Path {
-            root: Root::Result {
-                scope: "another-source:other".into(),
-            },
-            fields: Vec::new(),
-        };
-        assert!(
-            !path(&[Event::Register(record), Event::Release(result)])
-                .requirements
-                .is_empty()
-        );
-    }
-    #[test]
-    fn a_callee_release_checks_the_callers_incoming_registration_in_order() {
-        let record = reg();
-        let release = path(&[Event::Release(record.object.clone())]);
-        assert_eq!(release.may_release.len(), 1);
-        assert!(
-            !path(&[Event::Register(record.clone()), Event::Call(release)])
-                .requirements
-                .is_empty()
-        );
-        let destroy_first = path(&[
-            Event::Destroy(record.holder.clone()),
-            Event::Release(record.object.clone()),
-        ]);
-        assert!(
-            path(&[Event::Register(record.clone()), Event::Call(destroy_first)])
-                .requirements
-                .is_empty()
-        );
-        let release_first = path(&[
-            Event::Release(record.object.clone()),
-            Event::Destroy(record.holder.clone()),
-        ]);
-        assert!(
-            !path(&[Event::Register(record), Event::Call(release_first)])
-                .requirements
-                .is_empty()
-        );
-    }
-    #[test]
-    fn a_lifted_destroy_prefix_cannot_discharge_an_incoming_registration() {
-        let mut record = reg();
-        record.holder.root = Root::Lifted("closed-footprint".into());
-        let forged = Summary {
-            may_release: BTreeSet::from([ReleaseEffect {
-                object: record.object.clone(),
-                destroyed_before: BTreeSet::from([record.holder.clone()]),
-            }]),
-            ..Default::default()
-        };
-        assert!(
-            !path(&[Event::Register(record), Event::Call(forged)])
-                .requirements
-                .is_empty()
-        );
-    }
-    /// Shared with QCore.LoopLifetimeSummary.destroyVectors. Destroying the
-    /// exact concrete holder ends a record regardless of poison; a different
-    /// holder or a lifted footprint cannot do so.
-    #[test]
-    fn shared_destroy_vectors() {
-        for (poisoned, same_holder, lifted, survives) in [
-            (false, true, false, false),
-            (true, true, false, false),
-            (false, false, false, true),
-            (true, false, false, true),
-            (false, true, true, true),
-            (true, true, true, true),
-        ] {
-            let mut record = reg();
-            record.poisoned = poisoned;
-            if lifted {
-                record.holder.root = Root::Lifted("footprint".into());
-            }
-            let holder = if same_holder {
-                record.holder.clone()
-            } else {
-                p(1, "evl")
-            };
-            let mut records = BTreeSet::from([record]);
-            end(&mut records, &Ending::Destroy(holder));
-            assert_eq!(!records.is_empty(), survives);
-        }
-    }
-    #[test]
-    fn fold_preserves_old_refusals_and_demotes_all_callers() {
-        let summaries = BTreeMap::from([(
-            "leaf".into(),
-            Summary {
-                open: BTreeSet::from(["unjoined worker".into()]),
-                ..Default::default()
-            },
-        )]);
-        let callers = BTreeMap::from([
-            ("leaf".into(), BTreeSet::from(["middle".into()])),
-            ("middle".into(), BTreeSet::from(["root".into()])),
-        ]);
-        let refused = fold(&BTreeSet::from(["old".into()]), &summaries, &callers);
-        assert_eq!(
-            refused,
-            BTreeSet::from(["leaf".into(), "middle".into(), "root".into(), "old".into()])
-        );
-    }
-}
-
 /// Per-unit source summaries. Cross-unit calls without a separately bound
 /// home remain open. This routine reads every selected function/call and never
 /// obtains a footprint from a host call's instance flag.
@@ -1228,4 +997,235 @@ pub fn body_scope(body: &crate::legacy_c::LegacyFunctionSummary) -> Option<Strin
     (scopes.len() == 1)
         .then(|| scopes.into_iter().next())
         .flatten()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn p(root: usize, field: &str) -> Path {
+        Path {
+            root: Root::Formal {
+                scope: "unit-config-source:f".into(),
+                index: root,
+            },
+            fields: vec![field.into()],
+        }
+    }
+    fn reg() -> Registration {
+        Registration {
+            object: p(0, "event"),
+            holder: p(0, "evl"),
+            poisoned: false,
+        }
+    }
+    #[test]
+    fn a_callee_registration_invalidates_an_earlier_destroy_like_a_local_one() {
+        let r = reg();
+        let local = path(&[
+            Event::Destroy(r.holder.clone()),
+            Event::Register(r.clone()),
+            Event::Release(r.object.clone()),
+        ]);
+        let called = path(&[
+            Event::Destroy(r.holder.clone()),
+            Event::Call(path(&[Event::Register(r.clone())])),
+            Event::Release(r.object.clone()),
+        ]);
+        assert_eq!(local, called);
+        assert!(!called.requirements.is_empty());
+        assert!(
+            called
+                .may_release
+                .iter()
+                .all(|r| r.destroyed_before.is_empty())
+        );
+    }
+    #[test]
+    fn unmatched_then_matched_removal_keeps_poison_until_destroy() {
+        let r = reg();
+        let events = [
+            Event::Register(r.clone()),
+            Event::Remove(Some(r.object.clone()), Some(p(1, "evl"))),
+            Event::Remove(Some(r.object.clone()), Some(r.holder.clone())),
+            Event::Release(r.object.clone()),
+        ];
+        let s = path(&events);
+        assert_eq!(s.may_register.len(), 1);
+        assert!(
+            s.requirements
+                .iter()
+                .any(|r| r.reason == "retention-removal-poisoned")
+        );
+        let mut ended = events[..3].to_vec();
+        ended.push(Event::Destroy(r.holder));
+        ended.push(Event::Release(r.object));
+        assert!(path(&ended).requirements.is_empty());
+    }
+    #[test]
+    fn one_branch_ending_is_not_a_must_ending() {
+        let r = reg();
+        let ended = path(&[Event::Remove(Some(r.object), Some(r.holder))]);
+        let joined = join(&[ended, Summary::default()]);
+        assert!(joined.must_end.is_empty());
+    }
+    #[test]
+    fn lifting_a_lookup_keeps_registration_but_never_proves_a_must_ending() {
+        let r = reg();
+        let s = path(&[Event::Register(r.clone())]);
+        let lifted = substitute(
+            &s,
+            "unit-config-source:f",
+            &[None],
+            None,
+            Some("collector.event"),
+        );
+        assert_eq!(lifted.may_register.len(), 1);
+        let removed = path(&[Event::Remove(Some(r.object), Some(r.holder))]);
+        assert!(
+            substitute(
+                &removed,
+                "unit-config-source:f",
+                &[None],
+                None,
+                Some("collector.event")
+            )
+            .must_end
+            .is_empty()
+        );
+        assert!(
+            !substitute(&s, "unit-config-source:f", &[None], None, None)
+                .open
+                .is_empty()
+        );
+    }
+    #[test]
+    fn one_unknown_holder_destroy_cannot_end_a_closed_type_footprint() {
+        let record = Registration {
+            object: Path {
+                root: Root::Lifted("run:collector.event".into()),
+                fields: vec!["event".into()],
+            },
+            holder: Path {
+                root: Root::Lifted("run:collector.event".into()),
+                fields: vec!["evl".into()],
+            },
+            poisoned: false,
+        };
+        let summary = path(&[
+            Event::Register(record.clone()),
+            Event::Destroy(record.holder.clone()),
+            Event::Release(record.object.clone()),
+        ]);
+        assert_eq!(summary.may_register.len(), 1);
+        assert!(!summary.requirements.is_empty());
+        assert!(!summary.open.is_empty());
+    }
+    #[test]
+    fn a_result_release_may_alias_a_formal_registration() {
+        let record = reg();
+        let result = Path {
+            root: Root::Result {
+                scope: "another-source:other".into(),
+            },
+            fields: Vec::new(),
+        };
+        assert!(
+            !path(&[Event::Register(record), Event::Release(result)])
+                .requirements
+                .is_empty()
+        );
+    }
+    #[test]
+    fn a_callee_release_checks_the_callers_incoming_registration_in_order() {
+        let record = reg();
+        let release = path(&[Event::Release(record.object.clone())]);
+        assert_eq!(release.may_release.len(), 1);
+        assert!(
+            !path(&[Event::Register(record.clone()), Event::Call(release)])
+                .requirements
+                .is_empty()
+        );
+        let destroy_first = path(&[
+            Event::Destroy(record.holder.clone()),
+            Event::Release(record.object.clone()),
+        ]);
+        assert!(
+            path(&[Event::Register(record.clone()), Event::Call(destroy_first)])
+                .requirements
+                .is_empty()
+        );
+        let release_first = path(&[
+            Event::Release(record.object.clone()),
+            Event::Destroy(record.holder.clone()),
+        ]);
+        assert!(
+            !path(&[Event::Register(record), Event::Call(release_first)])
+                .requirements
+                .is_empty()
+        );
+    }
+    #[test]
+    fn a_lifted_destroy_prefix_cannot_discharge_an_incoming_registration() {
+        let mut record = reg();
+        record.holder.root = Root::Lifted("closed-footprint".into());
+        let forged = Summary {
+            may_release: BTreeSet::from([ReleaseEffect {
+                object: record.object.clone(),
+                destroyed_before: BTreeSet::from([record.holder.clone()]),
+            }]),
+            ..Default::default()
+        };
+        assert!(
+            !path(&[Event::Register(record), Event::Call(forged)])
+                .requirements
+                .is_empty()
+        );
+    }
+    /// Shared with QCore.LoopLifetimeSummary.destroyVectors. Destroying the
+    /// exact concrete holder ends a record regardless of poison; a different
+    /// holder or a lifted footprint cannot do so.
+    #[test]
+    fn shared_destroy_vectors() {
+        for (poisoned, same_holder, lifted, survives) in [
+            (false, true, false, false),
+            (true, true, false, false),
+            (false, false, false, true),
+            (true, false, false, true),
+            (false, true, true, true),
+            (true, true, true, true),
+        ] {
+            let mut record = reg();
+            record.poisoned = poisoned;
+            if lifted {
+                record.holder.root = Root::Lifted("footprint".into());
+            }
+            let holder = if same_holder {
+                record.holder.clone()
+            } else {
+                p(1, "evl")
+            };
+            let mut records = BTreeSet::from([record]);
+            end(&mut records, &Ending::Destroy(holder));
+            assert_eq!(!records.is_empty(), survives);
+        }
+    }
+    #[test]
+    fn fold_preserves_old_refusals_and_demotes_all_callers() {
+        let summaries = BTreeMap::from([(
+            "leaf".into(),
+            Summary {
+                open: BTreeSet::from(["unjoined worker".into()]),
+                ..Default::default()
+            },
+        )]);
+        let callers = BTreeMap::from([
+            ("leaf".into(), BTreeSet::from(["middle".into()])),
+            ("middle".into(), BTreeSet::from(["root".into()])),
+        ]);
+        let refused = fold(&BTreeSet::from(["old".into()]), &summaries, &callers);
+        assert_eq!(
+            refused,
+            BTreeSet::from(["leaf".into(), "middle".into(), "root".into(), "old".into()])
+        );
+    }
 }

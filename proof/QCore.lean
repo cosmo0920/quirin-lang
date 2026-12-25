@@ -442,6 +442,7 @@ import QCore.NullableGuardedRelease
 import QCore.NullableLazyConstructor
 import QCore.NullableReferenceDrop
 import QCore.NullableRemoval
+import QCore.NullableResultRetention
 import QCore.ObsReordering
 import QCore.ObservationLeakRefusal
 import QCore.ObservedWaitComposition

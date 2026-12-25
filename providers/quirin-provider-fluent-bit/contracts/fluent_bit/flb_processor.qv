@@ -1,0 +1,163 @@
+// Contracts for src/flb_processor.c.
+
+module contract;
+
+extern fn flb_processor_instance_get_property(key: ptr<const, u8>,
+                                              ins: ptr<mut, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_borrowed_from(ins, nullable);
+};
+
+// src/flb_processor.c:1268. Reads key `k` and variant `v` (borrowing both)
+// and installs a copy on processor unit `pu`; returns scalar status.
+extern fn flb_processor_unit_set_property(pu: ptr<mut, u8>,
+                                          k: ptr<const, u8>,
+                                          v: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pu);
+    ensures normal resource_borrowed(k);
+    ensures normal resource_borrowed(v);
+    ensures normal resource_return_none();
+};
+
+// `flb_processor_is_active` (`src/flb_processor.c:1607-1614`,
+// `include/fluent-bit/flb_processor.h:302`): reads `proc->is_active` and
+// returns `FLB_TRUE` or `FLB_FALSE`; borrows `proc` (dereferenced
+// unconditionally) and returns a scalar flag.
+extern fn flb_processor_is_active(proc: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(proc);
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `processor_hold_labels` (`src/flb_processor.c:271-283`, static): formats
+//   `ins->pu->stage` into caller buffer `stage` (`snprintf`) and populates
+//   `labels[0..4]` with borrowed pointers (literals, owner/unit names, and
+//   `stage`). Borrows all arguments and unconditionally writes through `stage`
+//   and `labels`.
+// - `processor_hold_error` (`src/flb_processor.c:310-327`, static): sets
+//   `ins->accounting_error_logged`, logs once, optionally increments
+//   `proc->cmt_accounting_errors`, and returns `-1`. Borrows `ins`.
+// - `processor_log_settle` (`src/flb_processor.c:364-384`, static): validates
+//   retention state, decrements `ins->log_held_current`, optionally updates
+//   cmetrics counters/gauges interior to `proc`, and returns `0` or `-1` via
+//   `processor_hold_error`. Borrows all arguments.
+// - Fail-closed omission: `flb_processor_destroy`
+//   (`src/flb_processor.c:2948-2979`) calls `flb_processor_unit_destroy`
+//   (`:1350-1377`), which invokes `flb_filter_instance_exit` (`p->cb_exit`)
+//   and `flb_processor_instance_exit` (`plugin->cb_exit`): indirect plugin
+//   exit callbacks with unproven custody effects.
+
+extern fn processor_hold_labels(ins: ptr<mut, u8>,
+                                stage: ptr<mut, u8>,
+                                labels: ptr<mut, ptr<mut, u8>>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(stage);
+    ensures normal resource_written(stage);
+    ensures normal resource_borrowed(labels);
+    ensures normal resource_written(labels);
+    ensures normal resource_return_none();
+};
+
+extern fn processor_hold_error(ins: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_none();
+};
+
+extern fn processor_log_settle(ins: ptr<mut, u8>,
+                               records: usize,
+                               drop: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(records);
+    ensures normal resource_borrowed(drop);
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `processor_metrics_register` (`src/flb_processor.c:151-261`, single static
+//   definition): creates cmetrics counters/gauges on `processor_metrics_context(proc)`
+//   and stores their borrowed handles on `proc->cmt_*`; borrows `proc` and
+//   returns `0` or `-1`.
+// - `flb_processor_unit_set_condition` (`src/flb_processor.c:999-1266`, single
+//   static definition): parses kvlist variant `v` into a fresh
+//   `struct flb_condition *` via `flb_condition_create`/`flb_condition_add_rule`
+//   (freeing temporary string-array buffers), destroys any prior `pu->condition`,
+//   and installs the new condition on `pu`. Borrows `pu` and `v`; returns `0`
+//   or `-1`.
+// - `log_windows_scan` (`src/flb_processor.c:1862-1905`, single static
+//   definition): unconditionally initializes `*count = 0` (`:1871`), scans
+//   `data[0..data_size]` into a heap-allocated `struct log_window *` array via
+//   `flb_realloc`, frees and returns `NULL` on allocation failure or when
+//   `*count < 2`, and otherwise returns the owned array. Borrows `data`,
+//   `data_size`, and `count`, unconditionally writes `count`, and returns an
+//   owned nullable pointer.
+// - `flb_processor_logs_chunk_supported` (`src/flb_processor.c:2880-2908`):
+//   read-only walk over `proc->logs` checking unit types, `cb_process_logs`,
+//   and `FLB_PROCESSOR_FLAG_LOGS_WORKER_SAFE`. Borrows all arguments; returns
+//   `FLB_TRUE`/`FLB_FALSE`.
+// - `load_from_config_format_group` (`src/flb_processor.c:2982-3072`, single
+//   static definition): reads array variant `val`, creates processor units on
+//   `proc` via `flb_processor_unit_create` (which allocates structs without
+//   invoking plugin callbacks), and copies properties via
+//   `flb_processor_unit_set_property`. Borrows all arguments; returns `0` or
+//   `-1`.
+
+extern fn processor_metrics_register(proc: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(proc);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_processor_unit_set_condition(pu: ptr<mut, u8>,
+                                           v: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pu);
+    ensures normal resource_borrowed(v);
+    ensures normal resource_return_none();
+};
+
+extern fn log_windows_scan(data: ptr<mut, u8>,
+                           data_size: usize,
+                           count: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(data_size);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_written(count);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_processor_logs_chunk_supported(proc: ptr<mut, u8>,
+                                             worker_thread: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(proc);
+    ensures normal resource_borrowed(worker_thread);
+    ensures normal resource_return_none();
+};
+
+extern fn load_from_config_format_group(proc: ptr<mut, u8>,
+                                        type: i32,
+                                        val: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(proc);
+    ensures normal resource_borrowed(type);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};

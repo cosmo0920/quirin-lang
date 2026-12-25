@@ -1,0 +1,113 @@
+// Contracts for src/flb_connection.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `flb_connection_get_flags` (`src/flb_connection.c:211-214`,
+//   `include/fluent-bit/flb_connection.h:217`): returns
+//   `flb_stream_get_flags(connection->stream) | connection->flags`
+//   (`flb_stream_get_flags` at `include/fluent-bit/flb_stream.h:82-85` reads
+//   `stream->flags`); pure read, borrows `connection`.
+// - `flb_http_request_init` (`src/flb_http_common.c:93-116`,
+//   `include/fluent-bit/flb_http_common.h:159`): resets `request` via
+//   `flb_http_request_destroy` (`:142-189`, which zeroes `request` without
+//   freeing it), initializes `_head`, and allocates internal `headers` and
+//   `trailer_headers` hash tables; borrows `request`.
+// - `flb_http_response_init` (`src/flb_http_common.c:1013-1038`,
+//   `include/fluent-bit/flb_http_common.h:237`): resets `response` via
+//   `flb_http_response_destroy` (`:1064-1091`, which zeroes `response` without
+//   freeing it), initializes `_head`, and allocates internal `headers` and
+//   `trailer_headers` hash tables; borrows `response`.
+// - `flb_stream_enable_thread_safety` (`include/fluent-bit/flb_stream.h:148-161`):
+//   sets `stream->thread_safety_flag = FLB_TRUE`, initializes embedded
+//   `stream->list_mutex`, and unlinks `stream->_head` if non-orphan; borrows
+//   `stream`.
+//
+// Fail-closed omissions (card D4):
+// - `flb_hs_buf_set` (`src/http_server/flb_hs.c:169-198`): takes a function
+//   pointer `void (*raw_free)(void *)` invoked via `flb_hs_buf_cleanup_locked`
+//   (`:143`) with a `flb_free` default when `NULL`, and conditionally consumes
+//   `data` and `raw_data` on return `0` vs leaves caller owning them on `-1`
+//   (`resource_on_return` cannot combine with callback clauses under §C04.13
+//   item 7, and `resource_callback_invoked_or_default` is withdrawn in the
+//   defining TU under §C04.19 rule 13y).
+// - `flb_http_stream_destroy` (`src/flb_http_common.c:1596-1610`): runtime-flag
+//   (`stream->releasable`) selected release vs borrow (already omitted in
+//   `http_server_lifecycle.qv:49-53`).
+// - `header_lookup` (`src/flb_http_client.c:136-178`): multi-TU symbol
+//   collision with `lib/monkey/mk_server/mk_http_parser.c:294-390`
+//   (`static inline int header_lookup(struct mk_http_parser *p, char *buffer)`).
+// - `metrics_get_latest` (`src/http_server/api/v1/metrics.c:38-45`): multi-TU
+//   symbol collision with `src/http_server/api/v2/metrics.c:37-44`, and both
+//   acquire a counted reader reference (`flb_hs_buf_acquire`) while returning
+//   an interior pointer (`&hs->metrics` / `&hs->metrics_v2`) or `NULL`.
+extern fn flb_connection_get_flags(connection: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(connection);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_connection_get_remote_address(connection: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(connection);
+    ensures normal resource_return_borrowed_from(connection, nonnull);
+};
+
+extern fn flb_connection_reset_io_timeout(connection: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(connection);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_connection_unset_connection_timeout(connection: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(connection);
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card K5):
+// - `flb_connection_setup` (`src/flb_connection.c:7-45`,
+//   `include/fluent-bit/flb_connection.h:198-203`): asserts `connection != NULL`,
+//   zeroes `*connection`, stores `connection->fd = socket` (`:18`),
+//   `connection->stream = stream` (`:20`, `&connection->stream->net` at `:35`),
+//   `connection->evl = event_loop` (`:22`), and `connection->coroutine = coroutine`
+//   (`:23`), unsets timeouts (`:41-42`), and returns `0`. Does not allocate or
+//   free `connection` or close `socket`; retains descriptor `socket` and
+//   pointers `stream`, `event_loop`, `coroutine` in `connection`.
+// - `flb_connection_reset_connection_timeout` (`src/flb_connection.c:226-251`,
+//   `include/fluent-bit/flb_connection.h:220`): asserts `connection != NULL`,
+//   updates `ts_connect_start` and `ts_connect_timeout` from `time(NULL)` and
+//   `connection->net`; borrows `connection`.
+
+extern fn flb_connection_setup(connection: ptr<mut, u8>,
+                               socket: i32,
+                               type: i32,
+                               stream: ptr<mut, u8>,
+                               event_loop: ptr<mut, u8>,
+                               coroutine: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(connection);
+    ensures normal resource_borrowed(socket);
+    ensures normal resource_kind(socket, descriptor);
+    ensures normal resource_retained_by(socket, connection);
+    ensures normal resource_borrowed(type);
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_retained_by(stream, connection);
+    ensures normal resource_borrowed(event_loop);
+    ensures normal resource_retained_by(event_loop, connection);
+    ensures normal resource_borrowed(coroutine);
+    ensures normal resource_retained_by(coroutine, connection);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_connection_reset_connection_timeout(connection: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(connection);
+    ensures normal resource_return_none();
+};

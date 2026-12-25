@@ -293,7 +293,7 @@ fn result_holder_names(contracts: &ResourceContracts) -> BTreeSet<String> {
             retaining
                 .retentions
                 .iter()
-                .any(|retention| retention.holder == RetentionHolder::Result)
+                .any(|retention| matches!(retention.holder, RetentionHolder::Result { .. }))
         })
         .map(|(name, _)| name.clone())
         .collect()

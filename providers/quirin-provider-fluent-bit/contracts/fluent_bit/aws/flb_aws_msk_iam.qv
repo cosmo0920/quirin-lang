@@ -1,0 +1,15 @@
+// Contracts for src/aws/flb_aws_msk_iam.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`src/aws/flb_aws_msk_iam.c:130-165`):
+// - `extract_region`: parses the 4th colon-delimited field of `arn`, returns
+//   a newly `flb_malloc`-allocated NUL-terminated copy (`:157-164`), or `NULL`
+//   on malformed input or OOM (`:140,144,148,154,159`). Borrows `arn`.
+extern fn extract_region(arn: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(arn);
+    ensures normal resource_return_owned(nullable);
+};

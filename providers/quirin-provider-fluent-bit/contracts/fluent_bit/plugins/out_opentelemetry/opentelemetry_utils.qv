@@ -1,0 +1,33 @@
+// Contracts for plugins/out_opentelemetry/opentelemetry_utils.c.
+
+module contract;
+
+extern fn msgpack_boolean_to_otlp_any_value(o: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(o);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn msgpack_float_to_otlp_any_value(o: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(o);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn msgpack_integer_to_otlp_any_value(o: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(o);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn otlp_kvarray_destroy(kvarray: ptr<mut, u8>,
+                               entry_count: usize) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(kvarray, nullable);
+    ensures normal resource_borrowed(entry_count);
+    ensures normal resource_return_none();
+};

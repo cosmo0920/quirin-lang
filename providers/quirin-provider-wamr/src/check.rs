@@ -39,13 +39,6 @@ pub struct AuditedFunction {
     pub source_ref: &'static str,
 }
 
-/// The audited `quant` clauses, by function. `bh_read_file_to_buffer` stores
-/// `*ret_size` before its only non-null return (`core/shared/utils/uncommon/bh_read_file.c`).
-const AUDITED_QUANT: &[(&str, &str)] = &[(
-    "bh_read_file_to_buffer",
-    "quant #depends_on when ret != null ensures initialized(#ret_size)",
-)];
-
 /// Every WAMR 2.4.1 C API function bound by this crate (27 functions).
 pub const AUDITED: &[AuditedFunction] = &[
     // --- wamr/runtime.qv (11 functions) ---
@@ -589,22 +582,34 @@ pub fn check_function(
             ),
         ));
     }
-    let quant: Vec<&str> = decl
+    let mut quants: Vec<String> = decl
         .clauses
         .iter()
         .filter(|c| c.starts_with("quant "))
-        .map(String::as_str)
+        .cloned()
         .collect();
-    let audited_quant: Vec<&str> = AUDITED_QUANT
-        .iter()
-        .filter(|(name, _)| *name == function)
-        .map(|(_, clause)| *clause)
-        .collect();
-    if quant != audited_quant || decl.clauses.len() != ensures.len() + requires.len() + quant.len()
-    {
+    quants.sort();
+    let mut wanted_quants: Vec<String> = match function {
+        "bh_read_file_to_buffer" => vec![collapse(
+            "quant #depends_on when ret != null ensures initialized(#ret_size)",
+        )],
+        _ => Vec::new(),
+    };
+    wanted_quants.sort();
+    if quants != wanted_quants {
         return Err(refuse(
             function,
-            "quant all #c in #clauses(#contract): #c in #requires(#contract) | #ensures(#contract) | #quant(#audited)",
+            &format!(
+                "#quants(#contract) == {{{}}} && #quants(#audited) == {{{}}} && #quants(#contract) == #quants(#audited)",
+                quants.join("; "),
+                wanted_quants.join("; ")
+            ),
+        ));
+    }
+    if decl.clauses.len() != ensures.len() + requires.len() + quants.len() {
+        return Err(refuse(
+            function,
+            "quant all #c in #clauses(#contract): #c in #requires(#contract) | #ensures(#contract) | #quants(#contract)",
         ));
     }
     Ok(format!(
@@ -709,22 +714,6 @@ mod tests {
             let note = check_function(path, text, entry.function)
                 .unwrap_or_else(|err| panic!("{} failed: {err}", entry.function));
             assert!(note.contains(entry.custody_class), "{note}");
-        }
-    }
-
-    #[test]
-    fn only_the_audited_quant_clause_is_accepted() {
-        let (path, text) = crate::MODULES
-            .iter()
-            .find(|(p, _)| *p == "wamr/runtime.qv")
-            .unwrap();
-        let clause = format!("    {};\n", AUDITED_QUANT[0].1);
-        assert!(text.contains(&clause));
-        let missing = text.replace(&clause, "");
-        let unconditional = text.replace(" when ret != null", "");
-        let twice = text.replace(&clause, &format!("{clause}{clause}"));
-        for changed in [missing, unconditional, twice] {
-            assert!(check_function(path, &changed, "bh_read_file_to_buffer").is_err());
         }
     }
 

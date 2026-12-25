@@ -1,0 +1,56 @@
+// Contracts for src/flb_hash.c.
+
+module contract;
+
+// `flb_hash_init` (`src/flb_hash.c:41-81`, prototype
+// `include/fluent-bit/flb_hash.h:66`): validates `context != NULL` (`:46`),
+// zeroes `context` fields (`:50-52`), allocates `context->backend_context` via
+// `EVP_MD_CTX_create()` (`:60`) and initializes it via `EVP_DigestInit_ex`
+// (`:68`, destroying and clearing `context->backend_context` on error at
+// `:72-73`). `context` itself is caller-owned and borrowed (never freed or
+// transferred); returns scalar status `i32`.
+//
+// Fail-closed omission:
+// - `flb_crypto_get_digest_algorithm_instance_by_id`: multi-TU `static` symbol
+//   collision across `src/flb_crypto.c:87-105`, `src/flb_hash.c:21-39`, and
+//   `src/flb_hmac.c:125-143`.
+extern fn flb_hash_init(context: ptr<mut, u8>,
+                        hash_type: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(hash_type);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_hash_simple(hash_type: i32,
+                          data: ptr<mut, u8>,
+                          data_length: usize,
+                          digest_buffer: ptr<mut, u8>,
+                          digest_buffer_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(hash_type);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(data_length);
+    ensures normal resource_borrowed(digest_buffer);
+    ensures normal resource_borrowed(digest_buffer_size);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_hash_simple_batch(hash_type: i32,
+                                entry_count: usize,
+                                data_entries: ptr<mut, u8>,
+                                length_entries: ptr<mut, u8>,
+                                digest_buffer: ptr<mut, u8>,
+                                digest_buffer_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(hash_type);
+    ensures normal resource_borrowed(entry_count);
+    ensures normal resource_borrowed(data_entries);
+    ensures normal resource_borrowed(length_entries);
+    ensures normal resource_borrowed(digest_buffer);
+    ensures normal resource_borrowed(digest_buffer_size);
+    ensures normal resource_return_none();
+};

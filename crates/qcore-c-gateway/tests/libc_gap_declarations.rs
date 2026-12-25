@@ -384,6 +384,11 @@ fn the_module_index_names_exactly_the_cards_declarations() {
                 .split("// `__builtin_isfinite`:")
                 .next()
                 .unwrap_or_default()
+                // `process.qv` declares `waitpid` and `kill` after this
+                // card's `getgrnam_r`.
+                .split("// ## Card G5:")
+                .next()
+                .unwrap_or_default()
         })
         .flat_map(|section| {
             section

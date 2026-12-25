@@ -693,3 +693,22 @@ contract {
     ensures normal resource_borrowed(byte_count);
     ensures normal resource_return_none();
 };
+
+// Card G5 (audited against Fluent Bit da48bebbd878116853252914d9766491449e770f):
+// `mpack_write_tag` is defined identically across all four vendored mpack copies:
+//   lib/mpack-amalgamation-1.1.1/src/mpack/mpack.c:1546-1590 (mpack.h:3565)
+//   lib/cmetrics/lib/mpack/src/mpack/mpack.c:1361-1390       (mpack.h:2766)
+//   lib/ctraces/lib/mpack/src/mpack/mpack.c:1361-1390        (mpack.h:2766)
+//   lib/cprofiles/lib/mpack/src/mpack/mpack.c:1361-1390      (mpack.h:2766)
+// Signature: `void mpack_write_tag(mpack_writer_t* writer, mpack_tag_t value)`.
+// `mpack_tag_t` is a purely scalar struct/union passed by value (`record`,
+// borrowed-only). The body dispatches on `value.type` to `mpack_write_*` /
+// `mpack_start_*` / `mpack_writer_flag_error`, borrowing `writer` and `value`
+// without freeing, storing, or transferring custody of `writer`.
+extern fn mpack_write_tag(writer: ptr<mut, u8>, value: record) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(writer);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};

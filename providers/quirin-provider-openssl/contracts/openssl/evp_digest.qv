@@ -153,3 +153,28 @@ contract {
     ensures normal resource_borrowed(n);
     ensures normal resource_return_none();
 };
+
+// Card K6. EVP_MD_fetch: https://docs.openssl.org/3.5/man3/EVP_DigestInit/
+// (in `doc-snapshots.json`). HISTORY (3.5): "EVP_MD_fetch(), EVP_MD_free(),
+// EVP_MD_up_ref() ... were added in OpenSSL 3.0." DESCRIPTION / RETURN VALUES
+// (3.5): fetches a reference-counted EVP_MD implementation ("Fetched EVP_MD
+// structures are reference counted", released with EVP_MD_free), returning a
+// pointer on success or NULL on failure. `ctx`, `algorithm`, and `properties`
+// are borrowed (`ctx` and `properties` may be NULL). Like
+// EVP_default_properties_is_fips_enabled, fetching may load config/engines, so
+// `openssl_ex_data_callbacks` is named.
+// Prototype (`/usr/include/openssl/evp.h:749-750`):
+// `EVP_MD *EVP_MD_fetch(OSSL_LIB_CTX *ctx, const char *algorithm, const char *properties)`.
+extern fn EVP_MD_fetch(ctx: ptr<mut, u8>, algorithm: ptr<const, u8>, properties: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "3.0.0");
+    requires resource_premise(openssl_ex_data_callbacks,
+        quant all #o in #created | #copied | #freed: #ex_data(#class(#o)) |-> #inert);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(algorithm);
+    ensures normal resource_borrowed(properties);
+    ensures normal resource_return_owned(nullable);
+    ensures normal resource_return_kind(reference);
+};

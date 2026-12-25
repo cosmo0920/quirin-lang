@@ -1,0 +1,203 @@
+// Contracts for src/flb_file.c.
+
+module contract;
+
+extern fn flb_file_fopen_safe(root: ptr<const, u8>,
+                              path: ptr<const, u8>,
+                              mode: ptr<const, u8>,
+                              mkdir_mode: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(root);
+    ensures normal resource_borrowed(path);
+    ensures normal resource_borrowed(mode);
+    ensures normal resource_borrowed(mkdir_mode);
+    ensures normal resource_return_owned(nullable);
+    ensures normal resource_return_kind(stream);
+};
+
+// Fluent Bit safe file operations and network/socket helpers: race-free
+// file open (descriptor and stream), rename and unlink, socket flags and
+// timeouts, socket error query, connection I/O timeout reset, and UDP
+// connect — resource-projection vocabulary version 1 (`resource_view`).
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e, the
+// Linux definitions (every function below is defined directly in `src/`;
+// `src/flb_file_win32.c` is not in the Linux compile database):
+// - `flb_file_open_safe` (`src/flb_file.c:104-223`, under
+//   `#ifndef FLB_SYSTEM_WINDOWS`, `:99`): `fd` starts at `-1` (`:116`). The
+//   temporary `full_path` (`flb_malloc`, `:128`) is freed on every path
+//   (`:218-220`); every intermediate directory descriptor is closed (`:188`,
+//   `:216`). The only descriptor that can reach the return is the `openat`
+//   result (`:196`); when its `fstat`/type check or the deferred `ftruncate`
+//   fails it is closed and reset to `-1` (`:198-211`). The result is a fresh
+//   descriptor owned by the caller or `-1`: `resource_return_owned(sentinel)`
+//   of kind `descriptor`, released by libc `close` (`libc/unistd.qv`).
+//   `root`, `path`, `flags`, `mode` and `mkdir_mode` are read, never stored.
+// - `flb_file_fopen_safe` (`src/flb_file.c:226-268`): every early return is
+//   `NULL` with no resource open (`:234-250`, `:258-260`); it then wraps the
+//   descriptor from `flb_file_open_safe` with `fdopen` (`:261`), and when
+//   `fdopen` fails closes that descriptor (`:262-266`). The result is a fresh
+//   `FILE *` owned by the caller (the stream owns the descriptor) or `NULL`:
+//   `resource_return_owned(nullable)` of kind `stream`, released by libc
+//   `fclose` (`libc/stdio.qv`). Arguments are read, never stored.
+// - `flb_file_rename_safe` (`src/flb_file.c:329-358`) and
+//   `flb_file_unlink_safe` (`:360-378`): each parent directory is opened by
+//   `file_parent_open` (`:294-327`), whose `flb_strdup` copy is freed on its
+//   own failure paths (`:318`, `:324`) and otherwise by the caller together
+//   with the descriptor (`:349-350`, `:354-355`, `:374-375`). Borrow every
+//   argument.
+// - `flb_net_socket_nonblocking` (`src/flb_network.c:272-285`) and
+//   `flb_net_socket_set_rcvtimeout` (`:312-331`): one `fcntl` pair or one
+//   `setsockopt` on `fd`; borrow `fd` (`flb_sockfd_t` is `int` on Linux,
+//   `include/fluent-bit/flb_socket.h:41`).
+// - `flb_socket_error` (`src/flb_socket.c:26-44`, under `#ifndef _WIN32`;
+//   the Windows build has the macro `flb_socket_error`,
+//   `include/fluent-bit/flb_socket.h:31`, instead): one `getsockopt(SO_ERROR)`
+//   on `fd`; borrows `fd`.
+// - `flb_connection_reset_io_timeout` (`src/flb_connection.c:260-273`):
+//   reads `connection->net->io_timeout` and writes the scalar
+//   `connection->ts_io_timeout`; borrows `connection`.
+// - `flb_net_udp_connect` (`src/flb_network.c:1588-1660`): `getaddrinfo`
+//   failure returns `-1` before any socket exists (`:1608-1613`). In the loop
+//   (`:1615-1651`) a failed `socket` continues with nothing open, and the
+//   first created socket always ends the loop: on `connect` failure it is
+//   closed (`flb_socket_close`, the macro `close` on Linux) and `fd` reset to
+//   `-1` (`:1643-1648`), otherwise it is kept. `flb_net_bind_address`
+//   (`:1295-1325`) only binds `fd` and never stores it. `res` is freed on
+//   every path past `getaddrinfo` (`:1653`), and an exhausted loop returns
+//   `-1` (`:1655-1657`). The result is a fresh descriptor owned by the
+//   caller or `-1`: `resource_return_owned(sentinel)` of kind `descriptor`,
+//   released by `close`. `host`, `port` and `source_addr` are read, never
+//   stored.
+//
+// NOT CLAIMED, recorded rather than hidden:
+// - Nullability of any pointer argument. `flb_file_fopen_safe` dereferences
+//   `mode` (`strchr`, `:234`) and `flb_net_udp_connect` passes `host` to
+//   `inet_pton`; neither is guarded. `root` and `source_addr` may be NULL.
+// - The Windows definitions (`src/flb_file_win32.c:448`, `:490`, `:597`) and
+//   the Windows `flb_socket_error` macro: these contracts are the Linux
+//   bodies'. `flb_net_udp_connect`'s `port` is `unsigned long`, declared
+//   `u64` for the LP64 target the pin reads; under an LLP64 target the
+//   position is 32 bits and the declaration is withdrawn there (gateway
+//   rule 11q), fail-closed.
+// - That `flb_file_open_safe`'s result is a regular file or directory, or
+//   that its path walk is free of races; only custody is stated.
+// - `flb_net_bind_address`'s error handling (it tests `getaddrinfo` against
+//   `-1`, `:1308`); it holds no resource either way.
+//
+// Omitted, fail-closed (see the card report):
+// - `flb_net_dns_lookup_context_cleanup` (`src/flb_network.c:730-748`):
+//   frees each lookup context queued on `dns_ctx->lookups_drop` (interior
+//   list members, `flb_net_dns_lookup_context_destroy`, `:700-705`) and then
+//   resumes the context's coroutine (`flb_coro_resume`, `:745`), which runs
+//   arbitrary caller code: an unproven effect the vocabulary cannot state.
+
+extern fn flb_file_open_safe(root: ptr<const, u8>,
+                             path: ptr<const, u8>,
+                             flags: i32,
+                             mode: i32,
+                             mkdir_mode: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(root);
+    ensures normal resource_borrowed(path);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_borrowed(mode);
+    ensures normal resource_borrowed(mkdir_mode);
+    ensures normal resource_return_owned(sentinel);
+    ensures normal resource_return_kind(descriptor);
+};
+
+// Fluent Bit file read, fstore, upstream HA and hash-table helpers (queue
+// row 61, the functions defined directly in `src/`; the `src/unicode/` part
+// of the row is `fluent_bit/unicode/unicode_file_fstore_ha.qv`):
+// resource-projection vocabulary version 1 (`resource_view`).
+//
+// Audited against Fluent Bit 1a9b0d532ff372562f215e69d83555599bbaa06e:
+// - `flb_file_read` (`src/flb_file.c:52-97`, the Linux definition; Windows
+//   builds use `src/flb_file_win32.c`, which defines no `flb_file_read`):
+//   `fopen(path, "rb")` (`:58`) and `NULL` when it fails (`:59-61`); then
+//   `fseek`/`ftell`/`fseek`, `flb_sds_create_size(flen)` (`:76`) and `fread`
+//   into it. On success it NUL-terminates, sets the length, `fclose`s the
+//   stream and returns the sds (`:85-88`); on every failure after `fopen` it
+//   `fclose`s the stream, `flb_sds_destroy`s a created sds and returns `NULL`
+//   (`:90-96`). The `FILE *` never leaves the call; `path` is read only. The
+//   result is a fresh sds or `NULL`: owned, nullable, released by the
+//   declared `flb_sds_destroy` (`resource_memory.qv`).
+// - `flb_fstore_create` (`src/flb_fstore.c:479-525`): fills a stack
+//   `cio_options` with `root_path = path` and the file's static logger
+//   `log_cb` (`:27-44`, `flb_error`/`flb_warn`/`flb_info`/`flb_debug` only)
+//   (`:491-494`) and calls `cio_create(&opts)` (`:496`), which copies the
+//   path (`strdup`, `lib/chunkio/src/chunkio.c:162`) and keeps no pointer to
+//   `opts` or `path`; `fs->root_path` (`:517`) is chunkio's copy. On a
+//   `cio_create` failure it returns `NULL` (`:497-500`); on a `cio_load` or
+//   `flb_calloc` failure it `cio_destroy`s the context and returns `NULL`
+//   (`:503-514`). Otherwise it links the context into the new `fs` and maps
+//   the chunkio streams and chunks into `fs->streams` (`load_references`,
+//   `:453-477`, through `flb_fstore_stream_create`, which links each stream
+//   into `fs->streams` at `:399`, and `map_chunks`, `:419-451`); a mapping
+//   failure is ignored and `fs` is still returned (`:522-524`), with whatever
+//   was mapped reachable from `fs`. The result is owned, nullable, released
+//   by the declared `flb_fstore_destroy` (`kv_fstore_lock_engine.qv`), which
+//   frees the streams, files, chunkio context and `fs`.
+// - `flb_fstore_file_inactive` (`src/flb_fstore.c:238-256`): closes the
+//   chunkio reference without deleting the file when the chunk is still
+//   linked to its stream (`:242-245`), then unlinks `fsf` (`:248`), destroys
+//   `fsf->name` (`:249`), frees `fsf->meta_buf` when set (`:250-252`) and
+//   frees `fsf` (`:253`), unconditionally; it returns 0 (`:255`) and reads
+//   nothing of `fs`. That is the landed `flb_fstore_file_delete` reading
+//   (`io_hash_metrics_fstore.qv`, the same body with `CIO_TRUE`): `fsf`
+//   released nonnull, `fs` borrowed.
+// - `flb_upstream_ha_node_get` (`src/flb_upstream_ha.c:87-110`): returns
+//   `NULL` when `ctx->nodes` is empty (`:94-96`); otherwise returns the first
+//   node or the node after `ctx->last_used_node` in `ctx->nodes`, wrapping
+//   at the list head (`mk_list_entry_next`), and stores it in
+//   `ctx->last_used_node` (`:100-101`, `:108-109`). The result is an element
+//   of `ctx`'s node list, freed only by `flb_upstream_ha_destroy(ctx)`:
+//   borrowed from `ctx`, nullable. The member store records a node `ctx`
+//   already holds; it moves no custody.
+// - `flb_hash_table_create_with_ttl` (`src/flb_hash_table.c:139-152`):
+//   returns `NULL` when `flb_hash_table_create(evict_mode, size,
+//   max_entries)` (`:99-137`, declared owned nullable in
+//   `http_upstream_tls_ht.qv`) does, otherwise writes `ht->cache_ttl` and
+//   returns it. Owned, nullable, released by the declared
+//   `flb_hash_table_destroy` (`http_upstream_tls_ht.qv`).
+// - `flb_hash_table_set_case_sensitivity` (`src/flb_hash_table.c:217-224`):
+//   writes `ht->case_sensitivity` (a flag); borrows both arguments.
+//
+// NOT CLAIMED, recorded rather than hidden:
+// - The content and length of the sds `flb_file_read` returns, and that the
+//   whole file was read.
+// - That `flb_fstore_create` mapped every stream and chunk (a mapping
+//   failure still returns `fs`), the chunkio log reach of `log_cb`, and the
+//   on-disk effects of `cio_create`/`cio_load` (directory creation).
+// - That `fsf` passed to `flb_fstore_file_inactive` belongs to `fs`, and the
+//   chunkio chunk the call closes (a member of `fsf`, not a parameter).
+// - Which node `flb_upstream_ha_node_get` returns (round-robin order), and
+//   the validity of a `last_used_node` left by a caller that removed it.
+// - The eviction behaviour selected by `cache_ttl` and `evict_mode`, and the
+//   value of any status result.
+
+extern fn flb_file_read(path: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(path);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_file_rename_safe(source: ptr<const, u8>,
+                               destination: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(source);
+    ensures normal resource_borrowed(destination);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_file_unlink_safe(path: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(path);
+    ensures normal resource_return_none();
+};

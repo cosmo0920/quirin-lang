@@ -110,6 +110,12 @@
       "pinned_at": "2026-11-19T03:24:02Z"
     },
     {
+      "function": "BN_bin2bn",
+      "module": "openssl/bn.qv",
+      "contract_sha256": "2912c17346e2fa5a64eebd85d2fee51d54436b9179167cabd6f4474d16a4b458",
+      "pinned_at": "2026-12-24T18:48:50Z"
+    },
+    {
       "function": "BN_free",
       "module": "openssl/bn.qv",
       "contract_sha256": "0449e4ef721c7935ed1205e721c5788f667a592ab2016d79050e9f5ee9bac5ca",
@@ -228,6 +234,12 @@
       "module": "openssl/evp_digest.qv",
       "contract_sha256": "4e0d77953fdd8dca5b976f523e6c58d9d660829df1e9cea7a087ef37dcb743fe",
       "pinned_at": "2026-11-17T12:03:50Z"
+    },
+    {
+      "function": "EVP_MD_fetch",
+      "module": "openssl/evp_digest.qv",
+      "contract_sha256": "f031716b4fda56506b0a365f1738fda18d2abe5fb26d967f9249e70c2c2edb3e",
+      "pinned_at": "2026-12-24T18:48:50Z"
     },
     {
       "function": "EVP_MD_meth_set_cleanup",

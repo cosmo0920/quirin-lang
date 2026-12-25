@@ -3899,6 +3899,129 @@
    "error": "curl: (22) The requested URL returned error: 404",
    "page": "SSL_CTX_set_ct_validation_callback",
    "fetched_on": "2026-12-14"
+  },
+  {
+   "url": "https://docs.openssl.org/1.0.2/man3/BN_bn2bin/",
+   "series": "1.0.2",
+   "fetched": true,
+   "sha256": "cd22f21d84c670ac7d2c5f1ec4b7abfabe23c164203abc43b09ddfa76a308c15",
+   "bytes": 284758,
+   "name": "BN_bn2bin, BN_bin2bn, BN_bn2hex, BN_bn2dec, BN_hex2bn, BN_dec2bn, BN_print, BN_print_fp, BN_bn2mpi, BN_mpi2bn - format conversions",
+   "history": "BN_bn2bin(), BN_bin2bn(), BN_print_fp() and BN_print() are available in all versions of SSLeay and OpenSSL. BN_bn2hex(), BN_bn2dec(), BN_hex2bn(), BN_dec2bn(), BN_bn2mpi() and BN_mpi2bn() were added in SSLeay 0.9.0.",
+   "null_sentences": [
+    "If ret is NULL, a new BIGNUM is created.",
+    "If * a is NULL, a new BIGNUM is created.",
+    "If a is NULL, it only computes the number's length in hexadecimal digits.",
+    "The size can be determined by calling BN_bn2mpi( a , NULL).",
+    "BN_mpi2bn() converts the len bytes long representation at s to a BIGNUM and stores it at ret , or in a newly allocated BIGNUM if ret is NULL.",
+    "BN_bin2bn() returns the BIGNUM , NULL on error.",
+    "BN_bn2hex() and BN_bn2dec() return a null-terminated string, or NULL on error.",
+    "BN_mpi2bn() returns the BIGNUM , and NULL on error."
+   ],
+   "reference_sentences": [],
+   "argument_null_sentences": [],
+   "page": "BN_bn2bin",
+   "fetched_on": "2026-12-25"
+  },
+  {
+   "url": "https://docs.openssl.org/1.1.1/man3/BN_bn2bin/",
+   "series": "1.1.1",
+   "fetched": true,
+   "sha256": "94f50077054a158b1db81f9b43763fa37206772400532d13b1c4179e9ba1fdce",
+   "bytes": 676856,
+   "name": "BN_bn2binpad, BN_bn2bin, BN_bin2bn, BN_bn2lebinpad, BN_lebin2bn, BN_bn2hex, BN_bn2dec, BN_hex2bn, BN_dec2bn, BN_print, BN_print_fp, BN_bn2mpi, BN_mpi2bn - format conversions",
+   "history": null,
+   "null_sentences": [
+    "If ret is NULL, a new BIGNUM is created.",
+    "If * a is NULL, a new BIGNUM is created.",
+    "If a is NULL, it only computes the length of valid representation.",
+    "The size can be determined by calling BN_bn2mpi( a , NULL).",
+    "BN_mpi2bn() converts the len bytes long representation at s to a BIGNUM and stores it at ret , or in a newly allocated BIGNUM if ret is NULL.",
+    "BN_bin2bn() returns the BIGNUM , NULL on error.",
+    "BN_bn2hex() and BN_bn2dec() return a null-terminated string, or NULL on error.",
+    "BN_mpi2bn() returns the BIGNUM , and NULL on error."
+   ],
+   "reference_sentences": [],
+   "argument_null_sentences": [],
+   "page": "BN_bn2bin",
+   "fetched_on": "2026-12-25"
+  },
+  {
+   "url": "https://docs.openssl.org/3.5/man3/BN_bn2bin/",
+   "series": "3.5",
+   "fetched": true,
+   "sha256": "f13db95ced8616ba1bb4336beff39253be1460188187237125b7963814bee2e4",
+   "bytes": 1084891,
+   "name": "BN_bn2binpad, BN_signed_bn2bin, BN_bn2bin, BN_bin2bn, BN_signed_bin2bn, BN_bn2lebinpad, BN_signed_bn2lebin, BN_lebin2bn, BN_signed_lebin2bn, BN_bn2nativepad, BN_signed_bn2native, BN_native2bn, BN_signed_native2bn, BN_bn2hex, BN_bn2dec, BN_hex2bn, BN_dec2bn, BN_print, BN_print_fp, BN_bn2mpi, BN_mpi2bn - format conversions",
+   "history": null,
+   "null_sentences": [
+    "a and to MUST NOT be NULL."
+   ],
+   "reference_sentences": [],
+   "argument_null_sentences": [],
+   "page": "BN_bn2bin",
+   "fetched_on": "2026-12-25"
+  },
+  {
+   "url": "https://docs.openssl.org/1.0.2/man3/EVP_PKEY_sign/",
+   "series": "1.0.2",
+   "fetched": true,
+   "sha256": "2d9ae1b526f46d307f37af79544ff5b030ad3a9221a126e89d725eb0185c40ef",
+   "bytes": 286165,
+   "name": "EVP_PKEY_sign_init, EVP_PKEY_sign - sign using a public key algorithm",
+   "history": "These functions were first added to OpenSSL 1.0.0.",
+   "null_sentences": [
+    "If sig is NULL then the maximum size of the output buffer is written to the siglen parameter.",
+    "If sig is not NULL then before the call the siglen parameter should contain the length of the sig buffer, if the call is successful the signature is written to sig and the amount of data written to siglen ."
+   ],
+   "reference_sentences": [],
+   "argument_null_sentences": [
+    "*/ ctx = EVP_PKEY_CTX_new ( signing_key , NULL /* no engine */ ); if ( ! ctx ) /* Error occurred */ if ( EVP_PKEY_sign_init ( ctx ) <= 0 ) /* Error */ if ( EVP_PKEY_CTX_set_rsa_padding ( ctx , RSA_PKCS1_PADDING ) <= 0 ) /* Error */ if ( EVP_PKEY_CTX_set_signature_md ( ctx , EVP_sha256 ()) <= 0 ) /* Error */ /* Determine buffer length */ if ( EVP_PKEY_sign ( ctx , NULL , & siglen , md , mdlen ) <= 0 ) /* Error */ sig = OPENSSL_malloc ( siglen ); if ( ! sig ) /* malloc failure */ if ( EVP_PKEY_sign ( ctx , sig , & siglen , md , mdlen ) <= 0 ) /* Error */ /* Signature is siglen bytes written to buffer sig */"
+   ],
+   "page": "EVP_PKEY_sign",
+   "fetched_on": "2026-12-25"
+  },
+  {
+   "url": "https://docs.openssl.org/1.1.1/man3/EVP_PKEY_sign/",
+   "series": "1.1.1",
+   "fetched": true,
+   "sha256": "b1ff1e7333624c2a1941044ff13fba832b3000ff731c3cbea3d5d9cfbb5845df",
+   "bytes": 676373,
+   "name": "EVP_PKEY_sign_init, EVP_PKEY_sign - sign using a public key algorithm",
+   "history": "These functions were added in OpenSSL 1.0.0.",
+   "null_sentences": [
+    "If sig is NULL then the maximum size of the output buffer is written to the siglen parameter.",
+    "If sig is not NULL then before the call the siglen parameter should contain the length of the sig buffer, if the call is successful the signature is written to sig and the amount of data written to siglen ."
+   ],
+   "reference_sentences": [],
+   "argument_null_sentences": [
+    "*/ ctx = EVP_PKEY_CTX_new ( signing_key , NULL /* no engine */ ); if ( ! ctx ) /* Error occurred */ if ( EVP_PKEY_sign_init ( ctx ) <= 0 ) /* Error */ if ( EVP_PKEY_CTX_set_rsa_padding ( ctx , RSA_PKCS1_PADDING ) <= 0 ) /* Error */ if ( EVP_PKEY_CTX_set_signature_md ( ctx , EVP_sha256 ()) <= 0 ) /* Error */ /* Determine buffer length */ if ( EVP_PKEY_sign ( ctx , NULL , & siglen , md , mdlen ) <= 0 ) /* Error */ sig = OPENSSL_malloc ( siglen ); if ( ! sig ) /* malloc failure */ if ( EVP_PKEY_sign ( ctx , sig , & siglen , md , mdlen ) <= 0 ) /* Error */ /* Signature is siglen bytes written to buffer sig */"
+   ],
+   "page": "EVP_PKEY_sign",
+   "fetched_on": "2026-12-25"
+  },
+  {
+   "url": "https://docs.openssl.org/3.5/man3/EVP_PKEY_sign/",
+   "series": "3.5",
+   "fetched": true,
+   "sha256": "5e46e63a153e787f97f9b0820115ce0b7e77069df495625336b9f4c85ee9678e",
+   "bytes": 1111474,
+   "name": "EVP_PKEY_sign_init, EVP_PKEY_sign_init_ex, EVP_PKEY_sign_init_ex2, EVP_PKEY_sign, EVP_PKEY_sign_message_init, EVP_PKEY_sign_message_update, EVP_PKEY_sign_message_final - sign using a public key algorithm",
+   "history": "The EVP_PKEY_sign_init() and EVP_PKEY_sign() functions were added in OpenSSL 1.0.0. The EVP_PKEY_sign_init_ex() function was added in OpenSSL 3.0. The EVP_PKEY_sign_init_ex2(), EVP_PKEY_sign_message_init(), EVP_PKEY_sign_message_update() and EVP_PKEY_sign_message_final() functions where added in OpenSSL 3.4.",
+   "null_sentences": [
+    "sig may be NULL, and in that case, only *siglen is updated with the number of signature bytes.",
+    "If sig is NULL then the maximum size of the output buffer is written to the siglen parameter.",
+    "If sig is not NULL, then before the call the siglen parameter should contain the length of the sig buffer, and if the call is successful the signature is written to sig and the amount of data written to siglen ."
+   ],
+   "reference_sentences": [],
+   "argument_null_sentences": [
+    "*/ ctx = EVP_PKEY_CTX_new ( signing_key , NULL /* no engine */ ); if ( ctx == NULL ) /* Error occurred */ if ( EVP_PKEY_sign_init ( ctx ) <= 0 ) /* Error */ if ( EVP_PKEY_CTX_set_rsa_padding ( ctx , RSA_PKCS1_PADDING ) <= 0 ) /* Error */ if ( EVP_PKEY_CTX_set_signature_md ( ctx , EVP_sha256 ()) <= 0 ) /* Error */ /* Determine buffer length */ if ( EVP_PKEY_sign ( ctx , NULL , & siglen , md , mdlen ) <= 0 ) /* Error */ sig = OPENSSL_malloc ( siglen ); if ( sig == NULL ) /* malloc failure */ if ( EVP_PKEY_sign ( ctx , sig , & siglen , md , mdlen ) <= 0 ) /* Error */ /* Signature is siglen bytes written to buffer sig */ RSA-SHA256 with a pre-computed digest \u00b6 Sign a digest with RSA-SHA256 using one-shot functions.",
+    "*/ ctx = EVP_PKEY_CTX_new ( signing_key , NULL /* no engine */ ); alg = EVP_SIGNATURE_fetch ( NULL , \"RSA-SHA256\" , NULL ); if ( ctx == NULL ) /* Error occurred */ if ( EVP_PKEY_sign_init_ex2 ( ctx , alg , NULL ) <= 0 ) /* Error */ /* Determine buffer length */ if ( EVP_PKEY_sign ( ctx , NULL , & siglen , md , mdlen ) <= 0 ) /* Error */ sig = OPENSSL_malloc ( siglen ); if ( sig == NULL ) /* malloc failure */ if ( EVP_PKEY_sign ( ctx , sig , & siglen , md , mdlen ) <= 0 ) /* Error */ /* Signature is siglen bytes written to buffer sig */ RSA-SHA256, one-shot \u00b6 Sign a document with RSA-SHA256 using one-shot functions.",
+    "*/ ctx = EVP_PKEY_CTX_new ( signing_key , NULL /* no engine */ ); alg = EVP_SIGNATURE_fetch ( NULL , \"RSA-SHA256\" , NULL ); if ( ctx == NULL || alg == NULL ) /* Error occurred */ if ( EVP_PKEY_sign_message_init ( ctx , alg , NULL ) <= 0 ) /* Error */ /* Determine sig buffer length */ if ( EVP_PKEY_sign ( ctx , NULL , & siglen , in , inlen ) <= 0 ) /* Error */ sig = OPENSSL_malloc ( siglen ); if ( sig == NULL ) /* malloc failure */ if ( EVP_PKEY_sign ( ctx , sig , & siglen , in , inlen ) <= 0 ) /* Error */ /* Signature is siglen bytes written to buffer sig */ RSA-SHA256, using update and final \u00b6 This is the same as the previous example, but allowing stream-like functionality.",
+    "*/ ctx = EVP_PKEY_CTX_new ( signing_key , NULL /* no engine */ ); alg = EVP_SIGNATURE_fetch ( NULL , \"RSA-SHA256\" , NULL ); if ( ctx == NULL || alg == NULL ) /* Error occurred */ if ( EVP_PKEY_sign_message_init ( ctx , alg , NULL ) <= 0 ) /* Error */ while ( inlen > 0 ) { if ( EVP_PKEY_sign_message_update ( ctx , in , inlen )) <= 0 ) /* Error */ if ( inlen > 256 ) { inlen -= 256 ; in += 256 ; } else { inlen = 0 ; } } /* Determine sig buffer length */ if ( EVP_PKEY_sign_message_final ( ctx , NULL , & siglen ) <= 0 ) /* Error */ sig = OPENSSL_malloc ( siglen ); if ( sig == NULL ) /* malloc failure */ if ( EVP_PKEY_sign_message_final ( ctx , sig , & siglen ) <= 0 ) /* Error */ /* Signature is siglen bytes written to buffer sig */"
+   ],
+   "page": "EVP_PKEY_sign",
+   "fetched_on": "2026-12-25"
   }
  ]
 }

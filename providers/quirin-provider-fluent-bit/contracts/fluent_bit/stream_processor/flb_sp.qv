@@ -1,0 +1,16 @@
+// Contracts for src/stream_processor/flb_sp.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`src/stream_processor/flb_sp.c:2262-2275`,
+// `include/fluent-bit/stream_processor/flb_sp.h:161`, single external
+// definition across the tree): unguarded dereference of `&sp->tasks` (`:2269`),
+// destroys every task via `flb_sp_task_destroy`, and calls `flb_free(sp)`
+// (`:2274`) on every path.
+extern fn flb_sp_destroy(sp: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(sp, nonnull);
+    ensures normal resource_return_none();
+};

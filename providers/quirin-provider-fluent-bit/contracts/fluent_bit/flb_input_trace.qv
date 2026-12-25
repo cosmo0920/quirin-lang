@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+// Contracts for src/flb_input_trace.c.
+
+module contract;
+
+// `input_trace_append` (`src/flb_input_trace.c:38-120`, pinned commit
+// da48bebbd8): static helper behind `flb_input_trace_append` and
+// `flb_input_trace_append_skip_processor_stages`.
+// On return `== 0`, ownership of `ctr` is consumed: either an active processor
+// took custody (`out_context == NULL`, `:72-79`, `src/flb_processor.c:2725-2745`)
+// or `flb_input_chunk_append_raw` succeeded and `ctr_destroy(ctr)` ran
+// (`:106-117`). On any non-zero return (`-1` from processor/encoding failure
+// at `:69`, `:89`, `:96`, or non-zero from `flb_input_chunk_append_raw` at
+// `:119`), `ctr` is not destroyed and remains caller-owned. `ins`,
+// `processor_starting_stage`, `tag`, and `tag_len` are borrowed.
+extern fn input_trace_append(ins: ptr<mut, u8>,
+                             processor_starting_stage: usize,
+                             tag: ptr<const, u8>,
+                             tag_len: usize,
+                             ctr: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(processor_starting_stage);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_on_return(eq, 0, resource_consumed(ctr, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_owned(ctr, nonnull));
+    ensures normal resource_return_none();
+};

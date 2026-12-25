@@ -1,0 +1,15 @@
+// Contracts for src/record_accessor/ra.l.
+
+module contract;
+
+// `flb_ra_lex_init` (flex-generated `src/record_accessor/ra_lex.c:2054-2072`,
+// `ra_lex.h:108,335,463`, from `src/record_accessor/ra.l`): `int flb_ra_lex_init(yyscan_t* scanner)`
+// (`typedef void* yyscan_t`). When `scanner != NULL`, unconditionally writes
+// `*scanner = yyalloc(sizeof(struct yyguts_t), NULL)` (`malloc`), returning `0`
+// with a fresh non-null heap scanner or `1` with `*scanner == NULL` on OOM.
+extern fn flb_ra_lex_init(scanner: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_out(scanner, nullable);
+    ensures normal resource_return_none();
+};

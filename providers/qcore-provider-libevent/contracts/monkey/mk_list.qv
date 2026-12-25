@@ -1,0 +1,10 @@
+// Contracts for lib/chunkio/deps/monkey/include/monkey/mk_core/mk_list.h.
+
+module contract;
+
+extern fn mk_list_init(list: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(list);
+    ensures normal resource_return_none();
+};

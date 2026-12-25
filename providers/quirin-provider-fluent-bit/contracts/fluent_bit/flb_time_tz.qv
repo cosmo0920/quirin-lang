@@ -1,0 +1,17 @@
+// Contracts for src/flb_time_tz.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`src/flb_time_tz.c:592-609`, `include/fluent-bit/flb_time.h:180`): returns
+// `NULL` if `iana_zone == NULL` or not found, else `(*res)->windows` pointing
+// to a string literal in the file-static `windows_iana_timezones[]` table
+// (indexed once via `pthread_once(&flb_time_tz_once, flb_time_tz_init)`).
+// `iana_zone` is only read by `bsearch`/`strcmp` and never stored or freed.
+// Static-storage result (`resource_return_none()`).
+extern fn flb_time_iana_zone_to_windows(iana_zone: ptr<const, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(iana_zone);
+    ensures normal resource_return_none();
+};

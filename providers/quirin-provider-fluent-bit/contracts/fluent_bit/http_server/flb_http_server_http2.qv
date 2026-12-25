@@ -1,0 +1,80 @@
+// Contracts for src/http_server/flb_http_server_http2.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`src/http_server/flb_http_server_http2.c:543-570`, static):
+// - `http2_account_header`: enforces `FLB_HTTP2_MAX_HEADER_COUNT` and
+//   `FLB_HTTP2_MAX_HEADER_LIST_SIZE` budgets on `stream`; on overflow marks
+//   `stream->status = HTTP_STREAM_STATUS_RELEASED` and submits an RST_STREAM
+//   frame via `nghttp2_submit_rst_stream`, returning a negative nghttp2 error
+//   code; otherwise increments `stream->incoming_header_count` and
+//   `stream->incoming_header_size` and returns `0`. Borrows all arguments;
+//   no heap ownership transfer or pointer retention.
+extern fn http2_account_header(inner_session: ptr<mut, u8>,
+                               frame: ptr<const, u8>,
+                               stream: ptr<mut, u8>,
+                               name_length: usize,
+                               value_length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(inner_session);
+    ensures normal resource_borrowed(frame);
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_borrowed(name_length);
+    ensures normal resource_borrowed(value_length);
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`src/http_server/flb_http_server_http2.c`):
+// - `flb_http2_response_begin` (`:122-138`,
+//   `include/fluent-bit/http_server/flb_http_server_http2.h:43-45`):
+//   initializes `&stream->response` via `flb_http_response_init`, sets
+//   `stream->response.stream = stream`, and returns `&stream->response` (a
+//   borrowed pointer into `stream`) or `NULL`; borrows `session` and `stream`.
+// - `flb_http2_response_set_header` (`:140-155`,
+//   `include/fluent-bit/http_server/flb_http_server_http2.h:47-49`):
+//   delegates to `flb_hash_table_add(response->headers, name, (int) name_length,
+//   value, (ssize_t) value_length)`. `flb_hash_table_add` always copies `name`
+//   (`flb_strndup`), copies `value` when `value_length > 0`, and stores `value`
+//   by unowned reference (`entry->val = val; entry->val_size = -1`) when
+//   `value_length == 0` (`src/flb_hash_table.c:374-394`); guarded retention
+//   `resource_retained_by(value, response) when value_length == 0` (C04.14.1).
+// - `flb_http2_response_set_status` (`:157-161`,
+//   `include/fluent-bit/http_server/flb_http_server_http2.h:51-52`): no-op
+//   returning `0`; borrows `response` and `status`.
+
+extern fn flb_http2_response_begin(session: ptr<mut, u8>,
+                                   stream: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(session);
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_return_borrowed_from(stream, nullable);
+};
+
+extern fn flb_http2_response_set_header(response: ptr<mut, u8>,
+                                        name: ptr<mut, u8>,
+                                        name_length: usize,
+                                        value: ptr<mut, u8>,
+                                        value_length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(response);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(name_length);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(value_length);
+    ensures normal resource_retained_by(value, response) when value_length == 0;
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http2_response_set_status(response: ptr<mut, u8>,
+                                        status: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(response);
+    ensures normal resource_borrowed(status);
+    ensures normal resource_return_none();
+};

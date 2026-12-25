@@ -288,3 +288,153 @@ contract {{
         assert!(load(&text).is_err(), "{clause} with {modes}");
     }
 }
+
+/// Card U1 (§C04.14.2 nullable-result retention): plain
+/// `resource_retained_by(x, result)` requires `resource_return_owned(nonnull)`;
+/// explicit `resource_retained_by(x, result, nullable)` requires
+/// `resource_return_owned(nullable)`; mismatched nullability, non-`result`
+/// holders with `nullable`, and non-owned return modes all reject.
+#[test]
+fn result_holder_admits_explicit_nullable_and_rejects_mismatches() {
+    for (name, retain_clause, return_clauses, expected_nullable) in [
+        (
+            "make_nonnull",
+            "ensures normal resource_retained_by(owner, result);",
+            "ensures normal resource_return_owned(nonnull);",
+            false,
+        ),
+        (
+            "make_nullable",
+            "ensures normal resource_retained_by(owner, result, nullable);",
+            "ensures normal resource_return_owned(nullable);",
+            true,
+        ),
+        (
+            "make_nullable_ref",
+            "ensures normal resource_retained_by(owner, result, nullable);",
+            "ensures normal resource_return_owned(nullable);\n    ensures normal resource_return_kind(reference);",
+            true,
+        ),
+    ] {
+        let text = format!(
+            "extern fn {name}(owner: ptr<mut, u8>) -> ptr<mut, u8>
+contract {{
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(owner);
+    {retain_clause}
+    {return_clauses}
+}};"
+        );
+        let contracts = load(&text).unwrap_or_else(|e| panic!("{name} should load: {e}"));
+        assert!(contracts.contract(name).is_none());
+        let retaining = contracts.retaining_contract(name).expect("retaining");
+        assert_eq!(
+            retaining.retentions,
+            [Retention {
+                retained: 0,
+                holder: RetentionHolder::Result {
+                    nullable: expected_nullable,
+                },
+                guard: None,
+                descriptor: false,
+            }]
+        );
+        check_source_assumptions(&contracts).expect("reloads cleanly");
+    }
+
+    // Mismatched nullability, non-`result` holders with `nullable`, unknown
+    // 3rd qualifiers, and non-owned return modes must all reject.
+    let rejected = [
+        // Plain `result` holder beside `resource_return_owned(nullable)`.
+        (
+            "owner: ptr<mut, u8>",
+            "ptr<mut, u8>",
+            "ensures normal resource_borrowed(owner);",
+            "ensures normal resource_retained_by(owner, result);",
+            "ensures normal resource_return_owned(nullable);",
+        ),
+        // Nullable `result` holder beside `resource_return_owned(nonnull)`.
+        (
+            "owner: ptr<mut, u8>",
+            "ptr<mut, u8>",
+            "ensures normal resource_borrowed(owner);",
+            "ensures normal resource_retained_by(owner, result, nullable);",
+            "ensures normal resource_return_owned(nonnull);",
+        ),
+        // `nullable` qualifier on a parameter holder.
+        (
+            "owner: ptr<mut, u8>, h: ptr<mut, u8>",
+            "unit",
+            "ensures normal resource_borrowed(owner); ensures normal resource_borrowed(h);",
+            "ensures normal resource_retained_by(owner, h, nullable);",
+            "ensures normal resource_return_none();",
+        ),
+        // `nullable` qualifier on `global`.
+        (
+            "owner: ptr<mut, u8>",
+            "unit",
+            "ensures normal resource_borrowed(owner);",
+            "ensures normal resource_retained_by(owner, global, nullable);",
+            "ensures normal resource_return_none();",
+        ),
+        // Invalid 3rd qualifier `nonnull`.
+        (
+            "owner: ptr<mut, u8>",
+            "ptr<mut, u8>",
+            "ensures normal resource_borrowed(owner);",
+            "ensures normal resource_retained_by(owner, result, nonnull);",
+            "ensures normal resource_return_owned(nonnull);",
+        ),
+        // Non-owned return modes with `result, nullable`.
+        (
+            "owner: ptr<mut, u8>",
+            "unit",
+            "ensures normal resource_borrowed(owner);",
+            "ensures normal resource_retained_by(owner, result, nullable);",
+            "ensures normal resource_return_none();",
+        ),
+        (
+            "owner: ptr<mut, u8>",
+            "ptr<mut, u8>",
+            "ensures normal resource_borrowed(owner);",
+            "ensures normal resource_retained_by(owner, result, nullable);",
+            "ensures normal resource_return_alias(owner, nullable);",
+        ),
+        (
+            "owner: ptr<mut, u8>",
+            "ptr<mut, u8>",
+            "ensures normal resource_borrowed(owner);",
+            "ensures normal resource_retained_by(owner, result, nullable);",
+            "ensures normal resource_return_borrowed_from(owner, nullable);",
+        ),
+        (
+            "owner: ptr<mut, u8>",
+            "ptr<mut, u8>",
+            "ensures normal resource_borrowed(owner);",
+            "ensures normal resource_retained_by(owner, result, nullable);",
+            "ensures normal resource_return_interior(owner, nullable);",
+        ),
+        (
+            "owner: ptr<mut, u8>, buf: ptr<mut, u8>",
+            "ptr<mut, u8>",
+            "ensures normal resource_borrowed(owner); ensures normal resource_owned(buf, nullable);",
+            "ensures normal resource_retained_by(owner, result, nullable);",
+            "ensures normal resource_return_reallocated(buf, nullable);",
+        ),
+    ];
+    for (params, ret_ty, param_clauses, retain_clause, ret_clause) in rejected {
+        let text = format!(
+            "extern fn bad({params}) -> {ret_ty}
+contract {{
+    requires resource_contract_v1;
+    {param_clauses}
+    {retain_clause}
+    {ret_clause}
+}};"
+        );
+        assert!(
+            load(&text).is_err(),
+            "must reject `{retain_clause}` with `{ret_clause}`"
+        );
+    }
+}

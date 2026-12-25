@@ -1,0 +1,55 @@
+// Contracts for src/flb_notification.c.
+
+module contract;
+
+// `flb_notification_receive` (`src/flb_notification.c:286-299`): reads a
+// `struct flb_notification *` pointer from `channel` via `flb_pipe_r`; returns
+// `0` after populating `*notification` or `-1` on read failure.
+extern fn flb_notification_receive(channel: i32,
+                                   notification: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(channel);
+    ensures normal resource_borrowed(notification);
+    ensures normal resource_on_return(ne, -1, resource_written(notification));
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave N4):
+// - `find_processor_instance_internal_unit_level` (`src/flb_notification.c:97-136`,
+//   file-static, unique across the tree): walks `processor_unit_list`,
+//   comparing each filter/native processor unit's name against `name`; on a
+//   match writes `*plugin_type` and returns the borrowed instance pointer,
+//   otherwise returns `NULL` without writing `*plugin_type`. Borrows all
+//   arguments and returns a borrowed pointer or `NULL` (`resource_on_return`
+//   for `resource_written` applies only to signed integer returns under
+//   C04.13.3).
+extern fn find_processor_instance_internal_unit_level(
+    name: ptr<mut, u8>,
+    plugin_type: ptr<mut, u8>,
+    processor_unit_list: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(plugin_type);
+    ensures normal resource_borrowed(processor_unit_list);
+    ensures normal resource_return_none();
+};
+
+// - `find_processor_instance_internal_processor_level`
+//   (`src/flb_notification.c:139-166`, file-static, unique across the tree):
+//   searches `processor->logs`, `processor->metrics`, and `processor->traces`
+//   via `find_processor_instance_internal_unit_level`, returning the first
+//   borrowed match (after writing `*plugin_type`) or `NULL`. Borrows all
+//   arguments and returns a borrowed pointer or `NULL`.
+extern fn find_processor_instance_internal_processor_level(
+    name: ptr<mut, u8>,
+    plugin_type: ptr<mut, u8>,
+    processor: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(plugin_type);
+    ensures normal resource_borrowed(processor);
+    ensures normal resource_return_none();
+};
