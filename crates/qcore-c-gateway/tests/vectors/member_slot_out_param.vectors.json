@@ -1,0 +1,176 @@
+{
+  "lean_audit": "AuditMemberSlotOutParam.lean",
+  "lean_module": "QCore.MemberSlotOutParam",
+  "module": "member_slot_out_param",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "ObjState",
+          "name": "obj"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "FieldSlotState",
+          "name": "field"
+        }
+      ],
+      "lean_fn": "evaluate",
+      "lean_output_type": "MemberOutOutcome",
+      "name": "outcome",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "transferToObj",
+          "id": "live_obj_uninit_field",
+          "input": {
+            "field": "uninit",
+            "obj": "live"
+          }
+        },
+        {
+          "expected": "transferToObj",
+          "id": "live_obj_null_field",
+          "input": {
+            "field": "null",
+            "obj": "live"
+          }
+        },
+        {
+          "expected": "overwriteLeak",
+          "id": "live_obj_owned_field",
+          "input": {
+            "field": "owned",
+            "obj": "live"
+          }
+        },
+        {
+          "expected": "fieldStateUnknown",
+          "id": "live_obj_unknown_field",
+          "input": {
+            "field": "unknown",
+            "obj": "live"
+          }
+        },
+        {
+          "expected": "useAfterRelease",
+          "id": "released_obj_uninit_field",
+          "input": {
+            "field": "uninit",
+            "obj": "released"
+          }
+        },
+        {
+          "expected": "useAfterRelease",
+          "id": "released_obj_null_field",
+          "input": {
+            "field": "null",
+            "obj": "released"
+          }
+        },
+        {
+          "expected": "useAfterRelease",
+          "id": "released_obj_owned_field",
+          "input": {
+            "field": "owned",
+            "obj": "released"
+          }
+        },
+        {
+          "expected": "useAfterRelease",
+          "id": "released_obj_unknown_field",
+          "input": {
+            "field": "unknown",
+            "obj": "released"
+          }
+        },
+        {
+          "expected": "objLivenessUnknown",
+          "id": "unknown_obj_uninit_field",
+          "input": {
+            "field": "uninit",
+            "obj": "unknown"
+          }
+        },
+        {
+          "expected": "objLivenessUnknown",
+          "id": "unknown_obj_null_field",
+          "input": {
+            "field": "null",
+            "obj": "unknown"
+          }
+        },
+        {
+          "expected": "objLivenessUnknown",
+          "id": "unknown_obj_owned_field",
+          "input": {
+            "field": "owned",
+            "obj": "unknown"
+          }
+        },
+        {
+          "expected": "objLivenessUnknown",
+          "id": "unknown_obj_unknown_field",
+          "input": {
+            "field": "unknown",
+            "obj": "unknown"
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "MemberOutOutcome",
+          "name": "outcome"
+        }
+      ],
+      "lean_fn": "verdictOf",
+      "lean_output_type": "Verdict",
+      "name": "verdict",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "safe",
+          "id": "transfer_to_obj",
+          "input": {
+            "outcome": "transferToObj"
+          }
+        },
+        {
+          "expected": "unsafeVerdict",
+          "id": "overwrite_leak",
+          "input": {
+            "outcome": "overwriteLeak"
+          }
+        },
+        {
+          "expected": "unknown",
+          "id": "field_state_unknown",
+          "input": {
+            "outcome": "fieldStateUnknown"
+          }
+        },
+        {
+          "expected": "unsafeVerdict",
+          "id": "use_after_release",
+          "input": {
+            "outcome": "useAfterRelease"
+          }
+        },
+        {
+          "expected": "unknown",
+          "id": "obj_liveness_unknown",
+          "input": {
+            "outcome": "objLivenessUnknown"
+          }
+        }
+      ]
+    }
+  ]
+}

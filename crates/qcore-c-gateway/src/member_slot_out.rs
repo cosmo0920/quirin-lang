@@ -108,112 +108,82 @@ pub const fn evaluate_member_slot_out(obj: ObjState, field: MemberSlotState) -> 
     }
 }
 
-/// One row of the shared Rust/Lean decision table.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct DecisionVector {
-    pub obj: ObjState,
-    pub field: MemberSlotState,
-    pub expected: MemberOutOutcome,
-    pub verdict: MemberOutVerdict,
-}
-
-/// Exhaustive 12-entry decision table shared with
-/// `QCore.MemberSlotOutParam.decisionVectors`.
-pub const DECISION_VECTORS: [DecisionVector; 12] = [
-    DecisionVector {
-        obj: ObjState::Live,
-        field: MemberSlotState::Uninit,
-        expected: MemberOutOutcome::TransferToObj,
-        verdict: MemberOutVerdict::Safe,
-    },
-    DecisionVector {
-        obj: ObjState::Live,
-        field: MemberSlotState::Null,
-        expected: MemberOutOutcome::TransferToObj,
-        verdict: MemberOutVerdict::Safe,
-    },
-    DecisionVector {
-        obj: ObjState::Live,
-        field: MemberSlotState::Owned,
-        expected: MemberOutOutcome::OverwriteLeak,
-        verdict: MemberOutVerdict::Unsafe,
-    },
-    DecisionVector {
-        obj: ObjState::Live,
-        field: MemberSlotState::Unknown,
-        expected: MemberOutOutcome::FieldStateUnknown,
-        verdict: MemberOutVerdict::Unknown,
-    },
-    DecisionVector {
-        obj: ObjState::Released,
-        field: MemberSlotState::Uninit,
-        expected: MemberOutOutcome::UseAfterRelease,
-        verdict: MemberOutVerdict::Unsafe,
-    },
-    DecisionVector {
-        obj: ObjState::Released,
-        field: MemberSlotState::Null,
-        expected: MemberOutOutcome::UseAfterRelease,
-        verdict: MemberOutVerdict::Unsafe,
-    },
-    DecisionVector {
-        obj: ObjState::Released,
-        field: MemberSlotState::Owned,
-        expected: MemberOutOutcome::UseAfterRelease,
-        verdict: MemberOutVerdict::Unsafe,
-    },
-    DecisionVector {
-        obj: ObjState::Released,
-        field: MemberSlotState::Unknown,
-        expected: MemberOutOutcome::UseAfterRelease,
-        verdict: MemberOutVerdict::Unsafe,
-    },
-    DecisionVector {
-        obj: ObjState::Unknown,
-        field: MemberSlotState::Uninit,
-        expected: MemberOutOutcome::ObjLivenessUnknown,
-        verdict: MemberOutVerdict::Unknown,
-    },
-    DecisionVector {
-        obj: ObjState::Unknown,
-        field: MemberSlotState::Null,
-        expected: MemberOutOutcome::ObjLivenessUnknown,
-        verdict: MemberOutVerdict::Unknown,
-    },
-    DecisionVector {
-        obj: ObjState::Unknown,
-        field: MemberSlotState::Owned,
-        expected: MemberOutOutcome::ObjLivenessUnknown,
-        verdict: MemberOutVerdict::Unknown,
-    },
-    DecisionVector {
-        obj: ObjState::Unknown,
-        field: MemberSlotState::Unknown,
-        expected: MemberOutOutcome::ObjLivenessUnknown,
-        verdict: MemberOutVerdict::Unknown,
-    },
-];
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    /// Single-source decision vectors
+    /// (`tests/vectors/member_slot_out_param.vectors.json`), bound to
+    /// `QCore.Vectors.MemberSlotOutParamVectors`.
     #[test]
-    fn decision_vectors_match_lean_model() {
-        for vector in DECISION_VECTORS {
-            let actual = evaluate_member_slot_out(vector.obj, vector.field);
-            assert_eq!(
-                actual, vector.expected,
-                "mismatch for ({:?}, {:?})",
-                vector.obj, vector.field
-            );
-            assert_eq!(
-                actual.verdict(),
-                vector.verdict,
-                "verdict mismatch for ({:?}, {:?})",
-                vector.obj,
-                vector.field
-            );
+    fn decision_vectors_hold() {
+        let vf = crate::decision_vectors::VectorFile::from_json(include_str!(
+            "../tests/vectors/member_slot_out_param.vectors.json"
+        ));
+        let mut harness = vf.harness();
+        let cases = harness.assert_table(
+            "outcome",
+            |row| {
+                let (obj, field) = (row.str("obj"), row.str("field"));
+                let outcome = evaluate_member_slot_out(obj_of(obj), field_of(field));
+                (obj, field, outcome_spelling(outcome))
+            },
+            |row| (row.str("obj"), row.str("field"), row.expected_str()),
+        );
+        assert_eq!(cases.len(), 12);
+        let outcomes = harness.assert_table(
+            "verdict",
+            |row| {
+                let outcome = OUTCOMES
+                    .into_iter()
+                    .find(|o| outcome_spelling(*o) == row.str("outcome"))
+                    .expect("a known outcome");
+                match outcome.verdict() {
+                    MemberOutVerdict::Safe => "safe",
+                    MemberOutVerdict::Unknown => "unknown",
+                    MemberOutVerdict::Unsafe => "unsafeVerdict",
+                }
+            },
+            |row| row.expected_str(),
+        );
+        assert_eq!(outcomes.len(), OUTCOMES.len());
+        harness.finish();
+    }
+
+    const OUTCOMES: [MemberOutOutcome; 5] = [
+        MemberOutOutcome::TransferToObj,
+        MemberOutOutcome::OverwriteLeak,
+        MemberOutOutcome::FieldStateUnknown,
+        MemberOutOutcome::UseAfterRelease,
+        MemberOutOutcome::ObjLivenessUnknown,
+    ];
+
+    fn outcome_spelling(outcome: MemberOutOutcome) -> &'static str {
+        match outcome {
+            MemberOutOutcome::TransferToObj => "transferToObj",
+            MemberOutOutcome::OverwriteLeak => "overwriteLeak",
+            MemberOutOutcome::FieldStateUnknown => "fieldStateUnknown",
+            MemberOutOutcome::UseAfterRelease => "useAfterRelease",
+            MemberOutOutcome::ObjLivenessUnknown => "objLivenessUnknown",
+        }
+    }
+
+    fn obj_of(spelling: &str) -> ObjState {
+        match spelling {
+            "live" => ObjState::Live,
+            "released" => ObjState::Released,
+            "unknown" => ObjState::Unknown,
+            other => panic!("unknown ObjState `{other}`"),
+        }
+    }
+
+    fn field_of(spelling: &str) -> MemberSlotState {
+        match spelling {
+            "uninit" => MemberSlotState::Uninit,
+            "null" => MemberSlotState::Null,
+            "owned" => MemberSlotState::Owned,
+            "unknown" => MemberSlotState::Unknown,
+            other => panic!("unknown FieldSlotState `{other}`"),
         }
     }
 

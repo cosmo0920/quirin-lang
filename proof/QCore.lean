@@ -804,6 +804,7 @@ import QCore.Vectors.FunctionTypedefAbiVectors
 import QCore.Vectors.IndexTraversalVectors
 import QCore.Vectors.LedgerSignednessVectors
 import QCore.Vectors.MemberPrepassSourceLocationVectors
+import QCore.Vectors.MemberSlotOutParamVectors
 import QCore.Vectors.MutexSyncKindsVectors
 import QCore.Vectors.NestedTaskWorkersVectors
 import QCore.Vectors.NonNullArgumentPremiseVectors

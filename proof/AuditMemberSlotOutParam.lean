@@ -13,6 +13,7 @@
 -- limitations under the License.
 
 import QCore.MemberSlotOutParam
+import QCore.Vectors.MemberSlotOutParamVectors
 
 /-! Audited companion to Card U5 (`MEMBER-EFFECT-STORES`): storing a callee's
 `resource_out` allocation into a struct member slot `&obj->field` is `Safe`
@@ -35,4 +36,5 @@ state is refused fail-closed (`Unknown`). -/
 #print axioms QCore.MemberSlotOutParam.container_destructor_discharges_slot
 #print axioms QCore.MemberSlotOutParam.write_after_destroy_refused
 #print axioms QCore.MemberSlotOutParam.unknown_may_hide_owned_leak
-#print axioms QCore.MemberSlotOutParam.decision_vectors_hold
+#print axioms QCore.Vectors.MemberSlotOutParamVectors.outcome_vectors_hold
+#print axioms QCore.Vectors.MemberSlotOutParamVectors.verdict_vectors_hold
