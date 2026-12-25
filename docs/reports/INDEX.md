@@ -327,6 +327,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [composed-window-reach](archive/language-and-tooling/composed-window-reach/README.md) | `COMPOSED-WINDOW-REACH` (wave 41) — the composed route's window function, measured |
 
+| [condvar-never-initialised](condvar-never-initialised/README.md) | CONDVAR-NEVER-INITIALISED: a condvar is made before it is used |
+
 | [condvar-remaining-gaps](condvar-remaining-gaps/README.md) | CONDVAR-REMAINING-GAPS: a call made, a value held and a signal last only where derived |
 
 | [condvar-repeated-destroy](condvar-repeated-destroy/README.md) | CONDVAR-REPEATED-DESTROY: a condvar is destroyed once per `init` |

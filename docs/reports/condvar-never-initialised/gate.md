@@ -1,0 +1,3 @@
+# Scoped gate
+
+Pending.
