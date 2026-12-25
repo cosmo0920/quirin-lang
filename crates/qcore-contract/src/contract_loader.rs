@@ -1167,6 +1167,212 @@ pub fn load_resource_contract_sources_stamped(
     }
 }
 
+/// Load a contract source snapshot, unioning compatible same-named plain
+/// custody declarations across distinct modules via
+/// [`qcore_schemas::contract::ResourceFunctionContract::try_union`]
+/// (paired with `QCore.ContractUnion`).
+///
+/// * Two declarations for the same function name in **distinct** modules that
+///   agree on primary custody (`parameters`, `result`, `parameter_kinds`,
+///   `result_kind`) and have compatible orthogonal facets (`written`,
+///   `confined_writes`, `failure_uses`, `field_unchanged`,
+///   `event_registrations`, `member_slot_outs`, `ptr_nullness_handoffs`,
+///   `simd_align_bytes`, `container_effects`, `counted_users`, `link_members`,
+///   `link_preconditions`, `interior_limited`) are integrated into a single
+///   unified [`ResourceFunctionContract`].
+/// * Any disagreement on primary custody mode/kind or contradiction on an
+///   orthogonal facet fails closed with an error.
+/// * Two declarations for the same function name in the **same** module are
+///   still rejected as malformed.
+pub fn load_resource_contract_sources_unioned(
+    sources: &BTreeMap<String, String>,
+) -> Result<ResourceContracts, String> {
+    if sources.is_empty() {
+        return Err("no resource contract inputs selected".into());
+    }
+    crate::extension_compatibility::reject_alias_collisions(sources.keys().map(String::as_str))?;
+    let mut contracts = ResourceContracts::default();
+    let mut pending = BTreeMap::new();
+    let mut revisions = BTreeMap::new();
+    let mut library_versions = BTreeMap::new();
+    let mut contract_dependencies: BTreeMap<String, Vec<_>> = BTreeMap::new();
+    let mut function_scopes = BTreeMap::<String, qcore_schemas::contract::PlatformScope>::new();
+    let mut written_on_return: BTreeMap<String, Vec<_>> = BTreeMap::new();
+
+    for (path, source) in sources {
+        reject_retired_premise_directive(path, source)?;
+        reject_unresolved_inclusion(path, source)?;
+        let parsed = parse_source_program(source).map_err(|e| format!("{path}: {e}"))?;
+        qcore_frontend::source_extension::validate_source_extension(path, parsed.mode)
+            .map_err(|error| format!("{path}: {error}"))?;
+        if parsed.mode != SourceModuleMode::Contract || parsed.declarations.is_empty() {
+            return Err(format!("{path}: expected a nonempty module contract"));
+        }
+        let aliases = handoff::module_aliases(&parsed).map_err(|e| format!("{path}: {e}"))?;
+        let mut seen_in_module = BTreeSet::new();
+        for declaration in parsed.declarations {
+            let decl = &declaration.value;
+            let context = format!("{path}: {} at byte {}", decl.name, declaration.span.start);
+            let scope = platform_scope_of(decl);
+            if !seen_in_module.insert((decl.name.clone(), scope.canonical())) {
+                return Err(format!(
+                    "{context}: `{}` is declared twice in one module: duplicate function contract",
+                    decl.name
+                ));
+            }
+            if pending.contains_key(&decl.name)
+                || contracts.relational().contains_key(&decl.name)
+                || contracts.retaining().contains_key(&decl.name)
+                || contracts.guarded_retaining().contains_key(&decl.name)
+                || contracts
+                    .owned_unless_declarations()
+                    .contains_key(&decl.name)
+            {
+                return Err(format!(
+                    "{context}: cannot union `{}` with non-plain custody declaration",
+                    decl.name
+                ));
+            }
+            let loaded = load_function_in(decl, &aliases).map_err(|e| format!("{context}: {e}"))?;
+            if contracts.functions().contains_key(&decl.name) {
+                let is_plain = loaded.ffi.is_none()
+                    && loaded.relational.is_none()
+                    && loaded.owned_unless.is_none()
+                    && loaded.retaining.is_none()
+                    && loaded.review.is_empty();
+                if !is_plain {
+                    return Err(format!(
+                        "{context}: cannot union `{}` with non-plain custody declaration",
+                        decl.name
+                    ));
+                }
+                let existing_scope = function_scopes.get(&decl.name).cloned().unwrap_or_default();
+                if existing_scope == scope {
+                    contracts
+                        .union_contract(&decl.name, loaded.contract)
+                        .map_err(|conflict| {
+                            format!(
+                                "{context}: cannot union function contract `{}`: {conflict}",
+                                decl.name
+                            )
+                        })?;
+                    if !loaded.written.is_empty() {
+                        let entry = written_on_return.entry(decl.name.clone()).or_default();
+                        for w in loaded.written {
+                            if !entry.contains(&w) {
+                                entry.push(w);
+                            }
+                        }
+                    }
+                    if !loaded.contract_dependencies.is_empty() {
+                        let entry = contract_dependencies.entry(decl.name.clone()).or_default();
+                        for written in &loaded.contract_dependencies {
+                            let dep = written.of("", &decl.name, path);
+                            if !entry.contains(&dep) {
+                                entry.push(dep);
+                            }
+                        }
+                    }
+                    continue;
+                }
+                if scope.is_unrestricted() {
+                    if let Some(prev) = contracts.remove_contract(&decl.name) {
+                        let markers = revisions.remove(&decl.name);
+                        contracts.insert_platform_contract(
+                            &decl.name,
+                            existing_scope,
+                            prev,
+                            markers,
+                        );
+                    }
+                    if let Some(revision) = loaded.revision {
+                        revisions.insert(decl.name.clone(), revision);
+                    }
+                    contracts.insert_contract(&decl.name, loaded.contract);
+                    function_scopes.insert(decl.name.clone(), scope);
+                    continue;
+                }
+                let overlaps_existing_override = contracts
+                    .platform_functions()
+                    .get(&decl.name)
+                    .is_some_and(|variants| variants.iter().any(|v| v.scope.overlaps(&scope)));
+                let overlaps_base =
+                    !existing_scope.is_unrestricted() && existing_scope.overlaps(&scope);
+                if overlaps_existing_override || overlaps_base {
+                    return Err(format!(
+                        "{context}: overlapping platform scopes for `{}` cannot union",
+                        decl.name
+                    ));
+                }
+                contracts.insert_platform_contract(
+                    &decl.name,
+                    scope,
+                    loaded.contract,
+                    loaded.revision,
+                );
+                continue;
+            }
+            if let Some(revision) = loaded.revision {
+                revisions.insert(decl.name.clone(), revision);
+            }
+            if let Some(range) = loaded.library_version {
+                library_versions.insert(decl.name.clone(), range);
+            }
+            if !loaded.contract_dependencies.is_empty() {
+                contract_dependencies.insert(
+                    decl.name.clone(),
+                    loaded
+                        .contract_dependencies
+                        .iter()
+                        .map(|written| written.of("", &decl.name, path))
+                        .collect::<Vec<_>>(),
+                );
+            }
+            if loaded.ffi.is_some() {
+                // Withheld as in `load_resource_contract_sources_strict`.
+            } else if let Some(relational) = loaded.relational {
+                contracts.insert_relational(&decl.name, relational);
+                if !loaded.written.is_empty() {
+                    written_on_return.insert(decl.name.clone(), loaded.written);
+                }
+            } else if let Some(owned_unless) = loaded.owned_unless {
+                contracts.insert_owned_unless(&decl.name, owned_unless);
+            } else if let Some(retaining) = loaded.retaining {
+                contracts.insert_retaining(&decl.name, retaining);
+                if !loaded.written.is_empty() {
+                    written_on_return.insert(decl.name.clone(), loaded.written);
+                }
+            } else if loaded.review.is_empty() {
+                contracts.insert_contract(&decl.name, loaded.contract);
+                function_scopes.insert(decl.name.clone(), scope);
+                if !loaded.written.is_empty() {
+                    written_on_return.insert(decl.name.clone(), loaded.written);
+                }
+            } else {
+                pending.insert(
+                    decl.name.clone(),
+                    PendingHumanReview {
+                        trust: ContractTrust::PendingHumanReview,
+                        module: path.clone(),
+                        contract: loaded.contract,
+                        deferrals: loaded.review,
+                    },
+                );
+            }
+        }
+    }
+
+    for (name, written) in written_on_return {
+        contracts.insert_written_on_return(&name, written);
+    }
+    contracts.set_source_assumptions(sources.clone());
+    contracts.set_pending_review(pending);
+    contracts.set_declared_revisions(revisions);
+    contracts.set_library_versions(library_versions);
+    contracts.set_contract_dependencies(contract_dependencies);
+    Ok(contracts)
+}
+
 /// The loader proper: `Ok(Err(CONTEXT))` when a function is declared twice
 /// (the first repeated declaration's context), so the caller decides it.
 fn load_resource_contract_sources_strict(
@@ -1186,7 +1392,7 @@ fn load_resource_contract_sources_strict(
     let mut library_versions = BTreeMap::new();
     // Card QUIRIN-AUDIT-CONNECT: the declared contract dependencies of every
     // declaration that states one, pending declarations included.
-    let mut contract_dependencies = BTreeMap::new();
+    let mut contract_dependencies: BTreeMap<String, Vec<_>> = BTreeMap::new();
     // Track the platform scope of the first declaration inserted into
     // `contracts.functions()` so disjoint `[[quant #platform ...]]` overrides
     // (e.g. Winsock2 on Windows beside POSIX `libc/socket.qv`) can coexist
@@ -6930,5 +7136,85 @@ contract {
                 "invalid event registration case {idx} must be rejected"
             );
         }
+    }
+
+    #[test]
+    fn load_unioned_integrates_compatible_same_named_custody_contracts() {
+        let base = "\
+module contract;
+
+extern fn mk_event_add_demo(evl: ptr<mut, u8>, owner: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(evl);
+    ensures normal resource_borrowed(owner);
+    ensures normal resource_field_unchanged(evl, max_events);
+    ensures normal resource_return_none();
+};
+";
+        let reg = "\
+module contract;
+
+extern fn mk_event_add_demo(evl: ptr<mut, u8>, owner: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(evl);
+    ensures normal resource_borrowed(owner);
+    ensures normal resource_event_registered(evl, owner);
+    ensures normal resource_return_none();
+};
+";
+        let sources = BTreeMap::from([
+            ("a/base.qv".to_owned(), base.to_owned()),
+            ("b/reg.qv".to_owned(), reg.to_owned()),
+        ]);
+        let contracts = load_resource_contract_sources_unioned(&sources)
+            .expect("compatible same-named custody declarations must union");
+        let fc = contracts
+            .contract("mk_event_add_demo")
+            .expect("merged contract present");
+        assert_eq!(fc.field_unchanged.len(), 1);
+        assert_eq!(fc.event_registrations.len(), 1);
+
+        // Contradictory custody mode must still fail closed.
+        let bad_mode = "\
+module contract;
+
+extern fn mk_event_add_demo(evl: ptr<mut, u8>, owner: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(evl);
+    ensures normal resource_released(owner, nonnull);
+    ensures normal resource_return_none();
+};
+";
+        let conflict_sources = BTreeMap::from([
+            ("a/base.qv".to_owned(), base.to_owned()),
+            ("b/bad.qv".to_owned(), bad_mode.to_owned()),
+        ]);
+        let err = load_resource_contract_sources_unioned(&conflict_sources)
+            .expect_err("conflicting custody mode must fail closed");
+        assert!(err.contains("conflicting parameter custody modes"), "{err}");
+
+        // Contradictory event registration op must fail closed.
+        let unreg = "\
+module contract;
+
+extern fn mk_event_add_demo(evl: ptr<mut, u8>, owner: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(evl);
+    ensures normal resource_borrowed(owner);
+    ensures normal resource_event_unregistered(evl, owner);
+    ensures normal resource_return_none();
+};
+";
+        let ev_conflict = BTreeMap::from([
+            ("a/reg.qv".to_owned(), reg.to_owned()),
+            ("b/unreg.qv".to_owned(), unreg.to_owned()),
+        ]);
+        let err = load_resource_contract_sources_unioned(&ev_conflict)
+            .expect_err("conflicting register vs unregister must fail closed");
+        assert!(err.contains("conflicting event registration op"), "{err}");
     }
 }

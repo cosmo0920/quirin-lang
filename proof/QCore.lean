@@ -163,6 +163,7 @@ import QCore.ContractLifecycle
 import QCore.ContractRevisionMode
 import QCore.ContractSupersession
 import QCore.ContractTipMode
+import QCore.ContractUnion
 import QCore.ContractViewProjection
 import QCore.ControlFlow
 import QCore.CopyBindSocketShape

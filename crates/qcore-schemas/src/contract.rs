@@ -793,6 +793,321 @@ impl ResourceFunctionContract {
     pub fn has_non_heap_kind(&self) -> bool {
         !self.parameter_kinds.is_empty() || !self.result_kind.is_heap()
     }
+
+    /// Fail-closed union of two custody contracts naming the same function
+    /// (paired with `QCore.ContractUnion`).
+    ///
+    /// Primary custody positions (`parameters`, `result`, `parameter_kinds`,
+    /// `result_kind`) must agree identically; orthogonal facets (`written`,
+    /// `confined_writes`, `failure_uses`, `container_effects`, `counted_users`,
+    /// `link_members`, `link_preconditions`, `interior_limited`,
+    /// `simd_align_bytes`, `member_slot_outs`, `field_unchanged`,
+    /// `ptr_nullness_handoffs`, `event_registrations`) union monotonically when
+    /// compatible and refuse fail-closed on any contradiction.
+    pub fn try_union(&self, other: &Self) -> Result<Self, ContractUnionConflict> {
+        if self.parameters != other.parameters {
+            return Err(ContractUnionConflict::ParameterModeMismatch);
+        }
+        if self.result != other.result {
+            return Err(ContractUnionConflict::ReturnModeMismatch);
+        }
+        if self.parameter_kinds != other.parameter_kinds {
+            return Err(ContractUnionConflict::ParameterKindMismatch);
+        }
+        if self.result_kind != other.result_kind {
+            return Err(ContractUnionConflict::ResultKindMismatch);
+        }
+
+        let simd_align_bytes = match (self.simd_align_bytes, other.simd_align_bytes) {
+            (None, x) | (x, None) => x,
+            (Some(l), Some(r)) if l == r => Some(l),
+            (Some(left), Some(right)) => {
+                return Err(ContractUnionConflict::SimdAlignMismatch { left, right });
+            }
+        };
+
+        let mut container_effects = self.container_effects.clone();
+        for (&param, &effect) in &other.container_effects {
+            if let Some(&existing) = container_effects.get(&param) {
+                if existing != effect {
+                    return Err(ContractUnionConflict::ContainerEffectConflict {
+                        parameter: param,
+                    });
+                }
+            } else {
+                container_effects.insert(param, effect);
+            }
+        }
+
+        let mut link_members = self.link_members.clone();
+        for (&param, member) in &other.link_members {
+            if let Some(existing) = link_members.get(&param) {
+                if existing != member {
+                    return Err(ContractUnionConflict::LinkMemberConflict { parameter: param });
+                }
+            } else {
+                link_members.insert(param, member.clone());
+            }
+        }
+
+        let mut link_preconditions = self.link_preconditions.clone();
+        for (&param, precond) in &other.link_preconditions {
+            if let Some(existing) = link_preconditions.get(&param) {
+                if existing != precond {
+                    return Err(ContractUnionConflict::LinkPreconditionConflict {
+                        parameter: param,
+                    });
+                }
+            } else {
+                link_preconditions.insert(param, precond.clone());
+            }
+        }
+
+        let counted_users = union_counted_users(&self.counted_users, &other.counted_users)?;
+
+        let mut failure_uses = self.failure_uses.clone();
+        failure_uses.extend(other.failure_uses.iter().copied());
+
+        let mut confined_writes = self.confined_writes.clone();
+        confined_writes.extend(other.confined_writes.iter().copied());
+
+        let mut written = self.written.clone();
+        written.extend(other.written.iter().copied());
+
+        let mut interior_limited = self.interior_limited.clone();
+        for effect in &other.interior_limited {
+            if let Some(existing) = interior_limited
+                .iter()
+                .find(|e| e.parameter() == effect.parameter() && e.member() == effect.member())
+            {
+                if existing != effect {
+                    return Err(ContractUnionConflict::InteriorLimitedConflict {
+                        parameter: effect.parameter(),
+                        member: effect.member().to_owned(),
+                    });
+                }
+            } else {
+                interior_limited.push(effect.clone());
+            }
+        }
+        interior_limited.sort();
+        interior_limited.dedup();
+
+        let mut member_slot_outs = self.member_slot_outs.clone();
+        for effect in &other.member_slot_outs {
+            if let Some(existing) = member_slot_outs
+                .iter()
+                .find(|e| e.parameter == effect.parameter && e.field == effect.field)
+            {
+                if existing.nullable != effect.nullable {
+                    return Err(ContractUnionConflict::MemberSlotOutConflict {
+                        parameter: effect.parameter,
+                        field: effect.field.clone(),
+                    });
+                }
+            } else {
+                member_slot_outs.push(effect.clone());
+            }
+        }
+        member_slot_outs.sort();
+        member_slot_outs.dedup();
+
+        let mut field_unchanged = self.field_unchanged.clone();
+        field_unchanged.extend(other.field_unchanged.iter().cloned());
+        field_unchanged.sort();
+        field_unchanged.dedup();
+
+        let mut ptr_nullness_handoffs = self.ptr_nullness_handoffs.clone();
+        for &effect in &other.ptr_nullness_handoffs {
+            if let Some(existing) = ptr_nullness_handoffs
+                .iter()
+                .find(|e| e.param_index == effect.param_index)
+            {
+                if existing.nullable != effect.nullable {
+                    return Err(ContractUnionConflict::PtrNullnessHandoffConflict {
+                        parameter: effect.param_index,
+                    });
+                }
+            } else {
+                ptr_nullness_handoffs.push(effect);
+            }
+        }
+        ptr_nullness_handoffs.sort();
+        ptr_nullness_handoffs.dedup();
+
+        let mut event_registrations = self.event_registrations.clone();
+        for &effect in &other.event_registrations {
+            if let Some(existing) = event_registrations
+                .iter()
+                .find(|e| e.loop_param == effect.loop_param && e.owner_param == effect.owner_param)
+            {
+                if existing.op != effect.op {
+                    return Err(ContractUnionConflict::EventRegistrationConflict {
+                        loop_param: effect.loop_param,
+                        owner_param: effect.owner_param,
+                    });
+                }
+            } else {
+                event_registrations.push(effect);
+            }
+        }
+        event_registrations.sort();
+        event_registrations.dedup();
+
+        Ok(Self {
+            parameters: self.parameters.clone(),
+            result: self.result,
+            parameter_kinds: self.parameter_kinds.clone(),
+            result_kind: self.result_kind,
+            container_effects,
+            counted_users,
+            link_members,
+            failure_uses,
+            link_preconditions,
+            confined_writes,
+            written,
+            interior_limited,
+            simd_align_bytes,
+            member_slot_outs,
+            field_unchanged,
+            ptr_nullness_handoffs,
+            event_registrations,
+        })
+    }
+}
+
+/// Fail-closed conflict reason returned by [`ResourceFunctionContract::try_union`]
+/// (mirrors `QCore.ContractUnion.UnionConflict`).
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ContractUnionConflict {
+    ParameterModeMismatch,
+    ReturnModeMismatch,
+    ParameterKindMismatch,
+    ResultKindMismatch,
+    ContainerEffectConflict {
+        parameter: usize,
+    },
+    CountedUserConflict,
+    LinkMemberConflict {
+        parameter: usize,
+    },
+    LinkPreconditionConflict {
+        parameter: usize,
+    },
+    InteriorLimitedConflict {
+        parameter: usize,
+        member: String,
+    },
+    SimdAlignMismatch {
+        left: u32,
+        right: u32,
+    },
+    MemberSlotOutConflict {
+        parameter: usize,
+        field: String,
+    },
+    PtrNullnessHandoffConflict {
+        parameter: usize,
+    },
+    EventRegistrationConflict {
+        loop_param: usize,
+        owner_param: usize,
+    },
+}
+
+impl std::fmt::Display for ContractUnionConflict {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::ParameterModeMismatch => write!(f, "conflicting parameter custody modes"),
+            Self::ReturnModeMismatch => write!(f, "conflicting return custody modes"),
+            Self::ParameterKindMismatch => write!(f, "conflicting parameter resource kinds"),
+            Self::ResultKindMismatch => write!(f, "conflicting result resource kinds"),
+            Self::ContainerEffectConflict { parameter } => {
+                write!(f, "conflicting container effect on parameter {parameter}")
+            }
+            Self::CountedUserConflict => write!(f, "conflicting counted-user clauses"),
+            Self::LinkMemberConflict { parameter } => {
+                write!(f, "conflicting link member on parameter {parameter}")
+            }
+            Self::LinkPreconditionConflict { parameter } => {
+                write!(f, "conflicting link precondition on parameter {parameter}")
+            }
+            Self::InteriorLimitedConflict { parameter, member } => {
+                write!(
+                    f,
+                    "conflicting interior-limited effect on parameter {parameter}.{member}"
+                )
+            }
+            Self::SimdAlignMismatch { left, right } => {
+                write!(f, "conflicting SIMD alignment ({left} vs {right})")
+            }
+            Self::MemberSlotOutConflict { parameter, field } => {
+                write!(
+                    f,
+                    "conflicting member-slot out clause on parameter {parameter}->{field}"
+                )
+            }
+            Self::PtrNullnessHandoffConflict { parameter } => {
+                write!(
+                    f,
+                    "conflicting pointer-nullness handoff on parameter {parameter}"
+                )
+            }
+            Self::EventRegistrationConflict {
+                loop_param,
+                owner_param,
+            } => {
+                write!(
+                    f,
+                    "conflicting event registration op for loop parameter {loop_param} and owner parameter {owner_param}"
+                )
+            }
+        }
+    }
+}
+
+fn union_counted_users(
+    left: &CountedUserClauses,
+    right: &CountedUserClauses,
+) -> Result<CountedUserClauses, ContractUnionConflict> {
+    let left_active = !left.effects.is_empty() || !left.exits.is_empty();
+    let right_active = !right.effects.is_empty() || !right.exits.is_empty();
+    if (left.neutral && right_active) || (right.neutral && left_active) {
+        return Err(ContractUnionConflict::CountedUserConflict);
+    }
+
+    let mut effects = left.effects.clone();
+    for (&param, op) in &right.effects {
+        if let Some(existing) = effects.get(&param) {
+            if existing != op {
+                return Err(ContractUnionConflict::CountedUserConflict);
+            }
+        } else {
+            effects.insert(param, op.clone());
+        }
+    }
+
+    let mut exits = left.exits.clone();
+    for exit in &right.exits {
+        if let Some(existing) = exits.iter().find(|e| {
+            e.parameter == exit.parameter && e.returned == exit.returned && e.guard == exit.guard
+        }) {
+            if existing.delta != exit.delta || existing.unchecked_drop != exit.unchecked_drop {
+                return Err(ContractUnionConflict::CountedUserConflict);
+            }
+        } else {
+            exits.push(exit.clone());
+        }
+    }
+    exits.sort();
+    exits.dedup();
+
+    Ok(CountedUserClauses {
+        effects,
+        neutral: left.neutral || right.neutral,
+        exits,
+    })
 }
 
 impl From<ResourceApiKind> for ResourceFunctionContract {
@@ -2223,6 +2538,59 @@ impl ResourceContracts {
         }
     }
 
+    /// Integrate `contract` under `name` by unioning with any existing plain
+    /// custody contract for `name` via [`ResourceFunctionContract::try_union`].
+    ///
+    /// Fails closed with [`ContractUnionConflict`] (leaving `self` unchanged)
+    /// whenever the existing and incoming contracts disagree on primary custody
+    /// or contradict on any orthogonal facet.
+    pub fn union_contract(
+        &mut self,
+        name: impl Into<String>,
+        contract: ResourceFunctionContract,
+    ) -> Result<(), ContractUnionConflict> {
+        let name = name.into();
+        self.lookups.name(&name, self.functions.contains_key(&name));
+        if self.has_guarded_interface(&name) {
+            return Ok(());
+        }
+        if let Some(existing) = self.functions.get(&name) {
+            let merged = existing.try_union(&contract)?;
+            self.functions.insert(name, merged);
+        } else {
+            self.functions.insert(name, contract);
+        }
+        Ok(())
+    }
+
+    /// Atomically union all plain custody contracts from `other` into `self`.
+    ///
+    /// If any function name conflicts, `self` is left completely unmodified
+    /// and the conflicting `(function_name, conflict)` is returned.
+    pub fn union_functions_from(
+        &mut self,
+        other: &Self,
+    ) -> Result<(), (String, ContractUnionConflict)> {
+        let mut staged = Vec::with_capacity(other.functions.len());
+        for (name, incoming) in &other.functions {
+            if self.has_guarded_interface(name) {
+                continue;
+            }
+            let merged = if let Some(existing) = self.functions.get(name) {
+                existing
+                    .try_union(incoming)
+                    .map_err(|conflict| (name.clone(), conflict))?
+            } else {
+                incoming.clone()
+            };
+            staged.push((name.clone(), merged));
+        }
+        for (name, merged) in staged {
+            self.functions.insert(name, merged);
+        }
+        Ok(())
+    }
+
     /// Install the contracts of independently replayable cross-unit imports.
     /// The gateway certificate checker refuses a nonempty import map without
     /// matching home evidence; this setter conveys no authority by itself.
@@ -3052,5 +3420,147 @@ impl ResourceContracts {
             self.guarded_retaining.remove(&name);
             self.retaining.insert(name, contract);
         }
+    }
+}
+
+#[cfg(test)]
+mod contract_union_tests {
+    use super::*;
+
+    fn borrowed_two_param() -> ResourceFunctionContract {
+        ResourceFunctionContract::new(
+            [
+                ResourceParameterMode::Borrowed,
+                ResourceParameterMode::Borrowed,
+            ],
+            ResourceReturnMode::None,
+        )
+    }
+
+    #[test]
+    fn union_merges_orthogonal_facets_commutatively_and_idempotently() {
+        let mut a = borrowed_two_param();
+        a.written.insert(1);
+        a.field_unchanged.push(FieldUnchangedEffect {
+            param_index: 0,
+            field_path: vec!["max_size".into()],
+        });
+        a.simd_align_bytes = Some(16);
+
+        let mut b = borrowed_two_param();
+        b.event_registrations.push(EventRegistrationEffect {
+            loop_param: 0,
+            owner_param: 1,
+            op: EventRegistrationOp::Register,
+        });
+        b.confined_writes.insert(0);
+
+        let ab = a.try_union(&b).expect("compatible facets must union");
+        let ba = b.try_union(&a).expect("union must be commutative");
+        assert_eq!(ab, ba);
+        assert_eq!(ab.try_union(&ab).expect("idempotent"), ab);
+        assert!(ab.written.contains(&1));
+        assert!(ab.confined_writes.contains(&0));
+        assert_eq!(ab.simd_align_bytes, Some(16));
+        assert_eq!(ab.field_unchanged.len(), 1);
+        assert_eq!(ab.event_registrations.len(), 1);
+    }
+
+    #[test]
+    fn union_refuses_custody_and_facet_contradictions_fail_closed() {
+        let released = ResourceFunctionContract::new(
+            [
+                ResourceParameterMode::Released { nullable: false },
+                ResourceParameterMode::Borrowed,
+            ],
+            ResourceReturnMode::None,
+        );
+        assert_eq!(
+            borrowed_two_param().try_union(&released),
+            Err(ContractUnionConflict::ParameterModeMismatch)
+        );
+
+        let owned_ret = ResourceFunctionContract::new(
+            [
+                ResourceParameterMode::Borrowed,
+                ResourceParameterMode::Borrowed,
+            ],
+            ResourceReturnMode::Owned { nullable: true },
+        );
+        assert_eq!(
+            borrowed_two_param().try_union(&owned_ret),
+            Err(ContractUnionConflict::ReturnModeMismatch)
+        );
+
+        let mut reg = borrowed_two_param();
+        reg.event_registrations.push(EventRegistrationEffect {
+            loop_param: 0,
+            owner_param: 1,
+            op: EventRegistrationOp::Register,
+        });
+        let mut unreg = borrowed_two_param();
+        unreg.event_registrations.push(EventRegistrationEffect {
+            loop_param: 0,
+            owner_param: 1,
+            op: EventRegistrationOp::Unregister,
+        });
+        assert_eq!(
+            reg.try_union(&unreg),
+            Err(ContractUnionConflict::EventRegistrationConflict {
+                loop_param: 0,
+                owner_param: 1,
+            })
+        );
+
+        let mut neutral = borrowed_two_param();
+        neutral.counted_users.neutral = true;
+        let mut active = borrowed_two_param();
+        active.counted_users.effects.insert(
+            0,
+            UserOperation {
+                effect: UserEffect::Added,
+                counter: "users".into(),
+            },
+        );
+        assert_eq!(
+            neutral.try_union(&active),
+            Err(ContractUnionConflict::CountedUserConflict)
+        );
+    }
+
+    #[test]
+    fn resource_contracts_union_functions_from_is_atomic() {
+        let mut left = ResourceContracts::default();
+        let mut f_a = borrowed_two_param();
+        f_a.written.insert(1);
+        left.insert_contract("f", f_a);
+
+        let mut right = ResourceContracts::default();
+        let mut f_b = borrowed_two_param();
+        f_b.event_registrations.push(EventRegistrationEffect {
+            loop_param: 0,
+            owner_param: 1,
+            op: EventRegistrationOp::Register,
+        });
+        right.insert_contract("f", f_b);
+
+        left.union_functions_from(&right)
+            .expect("compatible bundle union");
+        let merged = left.contract("f").expect("f present");
+        assert!(merged.written.contains(&1));
+        assert_eq!(merged.event_registrations.len(), 1);
+
+        // Conflicting second bundle must leave `left` completely untouched.
+        let mut bad = ResourceContracts::default();
+        bad.insert_contract("g", borrowed_two_param());
+        let mut f_bad = borrowed_two_param();
+        f_bad.event_registrations.push(EventRegistrationEffect {
+            loop_param: 0,
+            owner_param: 1,
+            op: EventRegistrationOp::Unregister,
+        });
+        bad.insert_contract("f", f_bad);
+        assert!(left.union_functions_from(&bad).is_err());
+        assert!(left.contract("g").is_none());
     }
 }
