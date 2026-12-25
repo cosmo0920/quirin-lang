@@ -6769,7 +6769,7 @@
   ]
  },
  "corpus": {
-  "contract_modules": 494,
+  "contract_modules": 523,
   "contract_modules_pinned_by": "compiler/tests/qcore_contract_corpus.rs",
   "contract_clause_pin": {
    "const": "EXPECTED_CONTRACTS",
@@ -7085,7 +7085,7 @@
   "workspace_tests": 12013,
   "provider_tests": 243,
   "python_evidence_validator_tests": 939,
-  "lean_audits": 728,
+  "lean_audits": 730,
   "lean_audit_files": [
    "AuditAbiEnumConstPointer.lean",
    "AuditAddressArrowPlace.lean",
@@ -7151,6 +7151,7 @@
    "AuditCallbackMemberAttribution.lean",
    "AuditCallbackReleasedEffectOrder.lean",
    "AuditCallbackRequirementFold.lean",
+   "AuditCallbackReturnOut.lean",
    "AuditCallbackSuppliedNull.lean",
    "AuditCallbackTableMemberPathStates.lean",
    "AuditCallbackTaskHandoff.lean",
@@ -7202,6 +7203,7 @@
    "AuditConditionCallDesugar.lean",
    "AuditConditionLeafReads.lean",
    "AuditConditionalGroupDepth.lean",
+   "AuditConditionalRelease.lean",
    "AuditCondvarJoin.lean",
    "AuditConnectives.lean",
    "AuditConstScalarCursor.lean",
