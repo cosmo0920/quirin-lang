@@ -165,6 +165,27 @@ pub enum ParallelClause {
     },
     /// `quant #parallel thread_confined #ARG;`
     ThreadConfined { param: String, param_index: usize },
+    /// `quant #parallel channel_send #CH;` — directional happens-before send
+    /// on channel/pipe `#CH` (orders prior writes before post-receive accesses).
+    ChannelSend { param: String, param_index: usize },
+    /// `quant #parallel channel_recv #CH;` — directional happens-before receive
+    /// on channel/pipe `#CH`.
+    ChannelRecv { param: String, param_index: usize },
+    /// `quant #parallel channel_create #R, #W;` or
+    /// `quant #parallel channel_create #R, #W, #EV;` — binds read/write/event
+    /// handles into one canonical channel identity.
+    ChannelCreate {
+        r_param: String,
+        r_index: usize,
+        w_param: String,
+        w_index: usize,
+        #[serde(default)]
+        event_param: Option<String>,
+        #[serde(default)]
+        event_index: Option<usize>,
+    },
+    /// `quant #parallel event_wait #LOOP;` — waits on event loop `#LOOP`.
+    EventWait { param: String, param_index: usize },
 }
 
 /// Validated parallel-race contract for one `extern fn`.
@@ -409,6 +430,60 @@ impl ParallelContractTable {
     pub fn unlock_of(&self, function: &str) -> Option<usize> {
         self.functions.get(function)?.clauses.iter().find_map(|c| {
             if let ParallelClause::Unlock { param_index, .. } = c {
+                Some(*param_index)
+            } else {
+                None
+            }
+        })
+    }
+
+    /// Return the channel parameter index for a declared `channel_send` function.
+    #[must_use]
+    pub fn channel_send_of(&self, function: &str) -> Option<usize> {
+        self.functions.get(function)?.clauses.iter().find_map(|c| {
+            if let ParallelClause::ChannelSend { param_index, .. } = c {
+                Some(*param_index)
+            } else {
+                None
+            }
+        })
+    }
+
+    /// Return the channel parameter index for a declared `channel_recv` function.
+    #[must_use]
+    pub fn channel_recv_of(&self, function: &str) -> Option<usize> {
+        self.functions.get(function)?.clauses.iter().find_map(|c| {
+            if let ParallelClause::ChannelRecv { param_index, .. } = c {
+                Some(*param_index)
+            } else {
+                None
+            }
+        })
+    }
+
+    /// Return `(r_index, w_index, event_index)` for a declared `channel_create` function.
+    #[must_use]
+    pub fn channel_create_of(&self, function: &str) -> Option<(usize, usize, Option<usize>)> {
+        self.functions.get(function)?.clauses.iter().find_map(|c| {
+            if let ParallelClause::ChannelCreate {
+                r_index,
+                w_index,
+                event_index,
+                ..
+            } = c
+            {
+                Some((*r_index, *w_index, *event_index))
+            } else {
+                None
+            }
+        })
+    }
+
+    /// Return the loop parameter index for a declared `event_wait` function.
+    #[must_use]
+    pub fn event_wait_of(&self, function: &str) -> Option<usize> {
+        self.functions.get(function)?.clauses.iter().find_map(|c| {
+            if let ParallelClause::EventWait { param_index, .. } = c {
                 Some(*param_index)
             } else {
                 None
@@ -673,6 +748,72 @@ fn parse_parallel_clause(
         let param = strip_hash_ident(arg)?;
         let idx = param_index(param)?;
         return Ok(ParallelClause::Unlock {
+            param: param.to_owned(),
+            param_index: idx,
+        });
+    }
+
+    if let Some(arg) = rest
+        .strip_prefix("channel_send")
+        .filter(|r| r.starts_with(char::is_whitespace))
+    {
+        let param = strip_hash_ident(arg)?;
+        let idx = param_index(param)?;
+        return Ok(ParallelClause::ChannelSend {
+            param: param.to_owned(),
+            param_index: idx,
+        });
+    }
+
+    if let Some(arg) = rest
+        .strip_prefix("channel_recv")
+        .filter(|r| r.starts_with(char::is_whitespace))
+    {
+        let param = strip_hash_ident(arg)?;
+        let idx = param_index(param)?;
+        return Ok(ParallelClause::ChannelRecv {
+            param: param.to_owned(),
+            param_index: idx,
+        });
+    }
+
+    if let Some(arg) = rest
+        .strip_prefix("channel_create")
+        .filter(|r| r.starts_with(char::is_whitespace))
+    {
+        let parts: Vec<&str> = arg.split(',').map(str::trim).collect();
+        if parts.len() != 2 && parts.len() != 3 {
+            return Err(format!(
+                "expected `quant #parallel channel_create #R, #W [, #EV];`, found `{raw}`"
+            ));
+        }
+        let r_param = strip_hash_ident(parts[0])?;
+        let r_index = param_index(r_param)?;
+        let w_param = strip_hash_ident(parts[1])?;
+        let w_index = param_index(w_param)?;
+        let (event_param, event_index) = if let Some(ev_raw) = parts.get(2) {
+            let ev = strip_hash_ident(ev_raw)?;
+            (Some(ev.to_owned()), Some(param_index(ev)?))
+        } else {
+            (None, None)
+        };
+        return Ok(ParallelClause::ChannelCreate {
+            r_param: r_param.to_owned(),
+            r_index,
+            w_param: w_param.to_owned(),
+            w_index,
+            event_param,
+            event_index,
+        });
+    }
+
+    if let Some(arg) = rest
+        .strip_prefix("event_wait")
+        .filter(|r| r.starts_with(char::is_whitespace))
+    {
+        let param = strip_hash_ident(arg)?;
+        let idx = param_index(param)?;
+        return Ok(ParallelClause::EventWait {
             param: param.to_owned(),
             param_index: idx,
         });
@@ -1294,5 +1435,57 @@ contract {
         assert_eq!(used[0].version.as_deref(), Some("1.0.0"));
         assert!(load("absent").is_err());
         let _ = std::fs::remove_dir_all(&cache);
+    }
+
+    #[test]
+    fn parses_channel_and_event_wait_clauses_and_rejects_unknown_params() {
+        let src = r#"
+module contract;
+
+extern fn my_ch_create(evl: ptr<mut, u8>, r_fd: ptr<mut, i32>, w_fd: ptr<mut, i32>, ev: ptr<mut, u8>) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel channel_create #r_fd, #w_fd, #ev;
+};
+
+extern fn my_ch_send(fd: i32, buf: ptr<const, u8>, len: usize) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel channel_send #fd;
+};
+
+extern fn my_ch_recv(fd: i32, buf: ptr<mut, u8>, len: usize) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel channel_recv #fd;
+};
+
+extern fn my_ev_wait(evl: ptr<mut, u8>) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel event_wait #evl;
+};
+"#;
+        let table = load_parallel_contracts(&BTreeMap::from([("ch.qv".into(), src.into())]))
+            .expect("channel parallel contracts must parse");
+        assert_eq!(
+            table.channel_create_of("my_ch_create"),
+            Some((1, 2, Some(3)))
+        );
+        assert_eq!(table.channel_send_of("my_ch_send"), Some(0));
+        assert_eq!(table.channel_recv_of("my_ch_recv"), Some(0));
+        assert_eq!(table.event_wait_of("my_ev_wait"), Some(0));
+
+        let bad_src = r#"
+module contract;
+extern fn bad_send(fd: i32) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel channel_send #missing;
+};
+"#;
+        assert!(
+            load_parallel_contracts(&BTreeMap::from([("bad.qv".into(), bad_src.into())])).is_err()
+        );
     }
 }

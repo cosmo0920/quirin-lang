@@ -79,6 +79,12 @@ pub struct FieldAccess {
     /// True if `root` is a formal parameter (or alias of one) or a spawned
     /// shared argument root (as opposed to an unrelated local variable).
     pub is_shared_root: bool,
+    /// Channel/pipe handles on which a one-shot non-loop send occurs strictly
+    /// after this access (and no send on that channel occurred before it).
+    pub before_send_channels: BTreeSet<String>,
+    /// Channel/pipe handles on which a receive is guaranteed to have executed
+    /// on every path reaching this access.
+    pub must_received_channels: BTreeSet<String>,
 }
 
 fn owner_types_may_alias(a: Option<&str>, b: Option<&str>) -> bool {
@@ -185,6 +191,14 @@ pub struct ParallelFunctionSummary {
     pub call_site_locks: BTreeMap<String, BTreeSet<String>>,
     pub accesses: Vec<FieldAccess>,
     pub releases: Vec<ReleaseSite>,
+    /// Non-loop channel/pipe sends performed by this function (`channel -> count`).
+    pub sent_channels: BTreeMap<String, usize>,
+    /// Channel/pipe handles sent inside a loop in this function (disqualified
+    /// from one-shot happens-before ordering).
+    pub loop_sent_channels: BTreeSet<String>,
+    /// Channel handle aliases declared by `mk_event_channel_create` /
+    /// `mk_event_add` (`(alias, target)`).
+    pub channel_aliases: Vec<(String, String)>,
     pub unmodeled_reasons: BTreeSet<String>,
 }
 
@@ -789,6 +803,39 @@ pub fn check_parallel_program(
         }
     }
 
+    // 3b. Build canonical channel equivalence classes from `channel_aliases`
+    //     and disqualify any channel sent inside a loop, sent more than once,
+    //     or sent by a multi-instance worker (fail-closed one-shot HB soundness).
+    let channel_canon_map = build_channel_canon_map(summaries);
+    let canon_ch = |ch: &str| -> String {
+        channel_canon_map
+            .get(ch)
+            .cloned()
+            .unwrap_or_else(|| ch.to_owned())
+    };
+    let mut total_channel_sends: BTreeMap<String, usize> = BTreeMap::new();
+    let mut disqualified_channels: BTreeSet<String> = BTreeSet::new();
+    for (func, summary) in summaries {
+        for ch in &summary.loop_sent_channels {
+            disqualified_channels.insert(canon_ch(ch));
+        }
+        let is_multi_worker_func = worker_reachable
+            .get(func)
+            .is_some_and(|entries| entries.iter().any(|e| entry_multi.contains(e)));
+        for (ch, count) in &summary.sent_channels {
+            let c = canon_ch(ch);
+            *total_channel_sends.entry(c.clone()).or_insert(0) += *count;
+            if is_multi_worker_func {
+                disqualified_channels.insert(c);
+            }
+        }
+    }
+    for (c, count) in total_channel_sends {
+        if count > 1 {
+            disqualified_channels.insert(c);
+        }
+    }
+
     // 4. Unconstrained concurrent conflict check (master vs worker, and
     //    worker vs worker when multiple instances of an entry can run).
     for (field, w_accesses) in &worker_accesses_by_field {
@@ -805,7 +852,9 @@ pub fn check_parallel_program(
                     }
                     let has_write = wa.kind == AccessKind::Write || ma.kind == AccessKind::Write;
                     let common_lock = w_locks.iter().any(|l| ma.must_held_locks.contains(l));
-                    if has_write && !common_lock {
+                    let channel_ordered =
+                        ordered_by_channel(wa, ma, &canon_ch, &disqualified_channels);
+                    if has_write && !common_lock && !channel_ordered {
                         verdict = verdict.join(ParallelVerdict::Unsafe);
                         diagnostics.push(ParallelDiagnostic {
                             function: wa.function.clone(),
@@ -846,7 +895,9 @@ pub fn check_parallel_program(
                 }
                 let has_write = wa1.kind == AccessKind::Write || wa2.kind == AccessKind::Write;
                 let common_lock = locks1.iter().any(|l| locks2.contains(l));
-                if has_write && !common_lock {
+                let channel_ordered =
+                    ordered_by_channel(wa1, wa2, &canon_ch, &disqualified_channels);
+                if has_write && !common_lock && !channel_ordered {
                     verdict = verdict.join(ParallelVerdict::Unsafe);
                     diagnostics.push(ParallelDiagnostic {
                         function: wa1.function.clone(),
@@ -877,6 +928,70 @@ pub fn check_parallel_program(
         checked_functions: checked_functions.len(),
         diagnostics,
     }
+}
+
+fn build_channel_canon_map(
+    summaries: &BTreeMap<String, ParallelFunctionSummary>,
+) -> BTreeMap<String, String> {
+    let mut adj: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    for summary in summaries.values() {
+        for (a, b) in &summary.channel_aliases {
+            adj.entry(a.clone()).or_default().insert(b.clone());
+            adj.entry(b.clone()).or_default().insert(a.clone());
+        }
+    }
+    let mut canon: BTreeMap<String, String> = BTreeMap::new();
+    for node in adj.keys() {
+        if canon.contains_key(node) {
+            continue;
+        }
+        let mut comp = BTreeSet::new();
+        let mut queue = VecDeque::new();
+        comp.insert(node.clone());
+        queue.push_back(node.clone());
+        while let Some(cur) = queue.pop_front() {
+            if let Some(neighbors) = adj.get(&cur) {
+                for next in neighbors {
+                    if comp.insert(next.clone()) {
+                        queue.push_back(next.clone());
+                    }
+                }
+            }
+        }
+        if let Some(rep) = comp.iter().next().cloned() {
+            for member in comp {
+                canon.insert(member, rep.clone());
+            }
+        }
+    }
+    canon
+}
+
+/// Strictly directional one-shot channel/pipe happens-before check:
+/// returns `true` only when one access is proved strictly before a non-loop,
+/// unique send on channel `C` and the other is proved strictly after a
+/// must-receive on the same canonical channel `C`.
+fn ordered_by_channel(
+    a: &FieldAccess,
+    b: &FieldAccess,
+    canon_ch: &dyn Fn(&str) -> String,
+    disqualified_channels: &BTreeSet<String>,
+) -> bool {
+    let a_before_b = a.before_send_channels.iter().any(|ch| {
+        let c = canon_ch(ch);
+        !disqualified_channels.contains(&c)
+            && b.must_received_channels
+                .iter()
+                .any(|rch| canon_ch(rch) == c)
+    });
+    let b_before_a = b.before_send_channels.iter().any(|ch| {
+        let c = canon_ch(ch);
+        !disqualified_channels.contains(&c)
+            && a.must_received_channels
+                .iter()
+                .any(|rch| canon_ch(rch) == c)
+    });
+    a_before_b || b_before_a
 }
 
 /// Check every registered POSIX signal handler for async-signal-safety
@@ -1025,6 +1140,8 @@ mod tests {
             after_spawn_before_join: false,
             live_worker_entries: BTreeSet::new(),
             is_shared_root: true,
+            before_send_channels: BTreeSet::new(),
+            must_received_channels: BTreeSet::new(),
         });
 
         let disciplines = BTreeMap::from([(
@@ -1105,5 +1222,106 @@ mod tests {
         let summaries = BTreeMap::from([("master".into(), master), ("worker".into(), worker)]);
         let report = check_parallel_program(&summaries, &BTreeMap::new());
         assert_eq!(report.verdict, ParallelVerdict::Unknown);
+    }
+
+    #[test]
+    fn directional_channel_hb_orders_pre_send_before_post_recv_and_rejects_post_send_or_loop() {
+        let mut master = mk_summary("master");
+        master.spawns.push(SpawnSite {
+            caller: "master".into(),
+            line: 10,
+            entry_function: "worker".into(),
+            arg_root: "ctx".into(),
+            thread_id: Some("tid".into()),
+            in_loop: false,
+            arg_is_indexed_slot: false,
+        });
+        master.sent_channels.insert("ch_event".into(), 1);
+        master.accesses.push(FieldAccess {
+            function: "master".into(),
+            line: 12,
+            root: "ctx".into(),
+            owner_type: None,
+            field: "payload".into(),
+            kind: AccessKind::Write,
+            must_held_locks: BTreeSet::new(),
+            after_spawn_before_join: true,
+            live_worker_entries: BTreeSet::from(["worker".into()]),
+            is_shared_root: true,
+            before_send_channels: BTreeSet::from(["ch_event".into()]),
+            must_received_channels: BTreeSet::new(),
+        });
+
+        let mut worker = mk_summary("worker");
+        worker.accesses.push(FieldAccess {
+            function: "worker".into(),
+            line: 30,
+            root: "ctx".into(),
+            owner_type: None,
+            field: "payload".into(),
+            kind: AccessKind::Read,
+            must_held_locks: BTreeSet::new(),
+            after_spawn_before_join: false,
+            live_worker_entries: BTreeSet::new(),
+            is_shared_root: true,
+            before_send_channels: BTreeSet::new(),
+            must_received_channels: BTreeSet::from(["ch_event".into()]),
+        });
+
+        // 1. Pre-send write -> post-recv read on unique non-loop channel -> Safe.
+        let ok = check_parallel_program(
+            &BTreeMap::from([
+                ("master".into(), master.clone()),
+                ("worker".into(), worker.clone()),
+            ]),
+            &BTreeMap::new(),
+        );
+        assert_eq!(ok.verdict, ParallelVerdict::Safe, "{:?}", ok.diagnostics);
+
+        // 2. Post-send write on master (not in before_send_channels) -> Unsafe.
+        let mut master_post = master.clone();
+        master_post.accesses.push(FieldAccess {
+            function: "master".into(),
+            line: 15,
+            root: "ctx".into(),
+            owner_type: None,
+            field: "payload".into(),
+            kind: AccessKind::Write,
+            must_held_locks: BTreeSet::new(),
+            after_spawn_before_join: true,
+            live_worker_entries: BTreeSet::from(["worker".into()]),
+            is_shared_root: true,
+            before_send_channels: BTreeSet::new(),
+            must_received_channels: BTreeSet::new(),
+        });
+        let post_bad = check_parallel_program(
+            &BTreeMap::from([
+                ("master".into(), master_post),
+                ("worker".into(), worker.clone()),
+            ]),
+            &BTreeMap::new(),
+        );
+        assert_eq!(post_bad.verdict, ParallelVerdict::Unsafe);
+
+        // 3. Loop-sent channel is disqualified -> Unsafe.
+        let mut master_loop = master.clone();
+        master_loop.loop_sent_channels.insert("ch_event".into());
+        let loop_bad = check_parallel_program(
+            &BTreeMap::from([
+                ("master".into(), master_loop),
+                ("worker".into(), worker.clone()),
+            ]),
+            &BTreeMap::new(),
+        );
+        assert_eq!(loop_bad.verdict, ParallelVerdict::Unsafe);
+
+        // 4. Multiple sends on the same channel are disqualified -> Unsafe.
+        let mut master_multi = master;
+        master_multi.sent_channels.insert("ch_event".into(), 2);
+        let multi_bad = check_parallel_program(
+            &BTreeMap::from([("master".into(), master_multi), ("worker".into(), worker)]),
+            &BTreeMap::new(),
+        );
+        assert_eq!(multi_bad.verdict, ParallelVerdict::Unsafe);
     }
 }
