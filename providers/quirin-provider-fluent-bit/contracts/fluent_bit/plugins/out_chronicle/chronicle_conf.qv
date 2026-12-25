@@ -1,0 +1,38 @@
+// Contracts for plugins/out_chronicle/chronicle_conf.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `flb_chronicle_conf_create` (`plugins/out_chronicle/chronicle_conf.c:394-671`):
+//   borrows `ins` and `config`; allocates `struct flb_chronicle` via `flb_calloc`
+//   and returns owned `ctx` or `NULL`.
+// - `flb_chronicle_oauth_credentials_destroy`
+//   (`plugins/out_chronicle/chronicle_conf.c:674-691`): returns `-1` immediately
+//   when `!creds`, otherwise destroys interior `flb_sds_t` fields and calls
+//   `flb_free(creds)`. Releases nullable `creds`.
+// - `flb_chronicle_conf_destroy` (`plugins/out_chronicle/chronicle_conf.c:693-717`):
+//   returns `-1` immediately when `!ctx`, otherwise destroys interior resources
+//   and calls `flb_free(ctx)`. Releases nullable `ctx`.
+
+extern fn flb_chronicle_conf_create(ins: ptr<mut, u8>,
+                                    config: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_chronicle_oauth_credentials_destroy(creds: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(creds, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_chronicle_conf_destroy(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ctx, nullable);
+    ensures normal resource_return_none();
+};

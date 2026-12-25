@@ -1,0 +1,18 @@
+// Contracts for lib/monkey/mk_server/mk_fifo.c.
+
+module contract;
+
+// Card T5-ChunkIO-CFL-Libevent, audited against Fluent Bit
+// da48bebbd878116853252914d9766491449e770f
+// (`lib/monkey/mk_server/mk_fifo.c:197-210`, prototype in
+// `lib/monkey/include/monkey/mk_fifo.h`):
+// - `mk_fifo_queue_get`: iterates `&ctx->queues` and returns the matching
+//   `struct mk_fifo_queue *` or `NULL`. Borrows `ctx` and `id`; returned
+//   pointer is borrowed from `ctx`.
+extern fn mk_fifo_queue_get(ctx: ptr<mut, u8>, id: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(id);
+    ensures normal resource_return_borrowed_from(ctx, nullable);
+};

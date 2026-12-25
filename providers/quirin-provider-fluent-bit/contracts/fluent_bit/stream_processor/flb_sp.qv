@@ -88,9 +88,12 @@ contract {
 // - `sp_process_data_aggr` (`src/stream_processor/flb_sp.c:1441-1616`,
 //   `include/fluent-bit/stream_processor/flb_sp.h:171-174`, single external
 //   definition): unpacks msgpack records from `buf_data[0..buf_size]`, updates
-//   `task`'s aggregation window state, destroys its own `msgpack_unpacked` and
-//   temporary expression/key-value allocations, and returns
-//   `task->window.records`. Borrows all seven arguments.
+//   `task`'s aggregation window state (`task->window.records`,
+//   `task->window.aggregate_tree`, `task->window.aggregate_list` via
+//   `sp_process_aggregate_data` `:1269-1418`), destroys its own
+//   `msgpack_unpacked` and temporary expression/key-value allocations, and
+//   returns `task->window.records`. Never mutates `task->aggregate_keys` or
+//   `task->window.type`. Borrows all seven arguments.
 extern fn sp_process_data_aggr(buf_data: ptr<const, u8>,
                                buf_size: usize,
                                tag: ptr<const, u8>,
@@ -105,6 +108,8 @@ contract {
     ensures normal resource_borrowed(tag);
     ensures normal resource_borrowed(tag_len);
     ensures normal resource_borrowed(task);
+    ensures normal resource_field_unchanged(task, aggregate_keys);
+    ensures normal resource_field_unchanged(task, window.type);
     ensures normal resource_borrowed(sp);
     ensures normal resource_borrowed(convert_str_to_num);
     ensures normal resource_return_none();

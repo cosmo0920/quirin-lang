@@ -1,0 +1,32 @@
+// Contracts for plugins/in_elasticsearch/in_elasticsearch_bulk_prot.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `in_elasticsearch_bulk_prot_check_headers`
+//   (`plugins/in_elasticsearch/in_elasticsearch_bulk_prot.c:663-729`): borrows
+//   `request` and `response`, validates HTTP path/method/headers (sending an
+//   error or info response on rejection), and returns `0` or `-1`.
+// - `in_elasticsearch_bulk_prot_handle_ng`
+//   (`plugins/in_elasticsearch/in_elasticsearch_bulk_prot.c:731-836`): borrows
+//   `request` and `response`, allocates and destroys its own temporary SDS
+//   buffers (`bulk_statuses`, `bulk_response`, `tag`) on every exit path,
+//   sends the JSON bulk response, and returns `0` or `-1`.
+
+extern fn in_elasticsearch_bulk_prot_check_headers(request: ptr<mut, u8>,
+                                                   response: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(request);
+    ensures normal resource_borrowed(response);
+    ensures normal resource_return_none();
+};
+
+extern fn in_elasticsearch_bulk_prot_handle_ng(request: ptr<mut, u8>,
+                                               response: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(request);
+    ensures normal resource_borrowed(response);
+    ensures normal resource_return_none();
+};

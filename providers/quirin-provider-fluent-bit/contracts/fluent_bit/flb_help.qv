@@ -120,3 +120,20 @@ contract {
     ensures normal resource_callback_registry_invoked(mp_pck, _, _, _);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card S3-Harvest-Rule11rb):
+// - `pack_config_map_entry` (`src/flb_help.c:52-146`, single external
+//   definition across the tree): packs `m->name`, `m->desc`, `m->def_value`,
+//   and `m->type` into `mp_pck` via `flb_mp_map_header_*`, `pack_str`, and
+//   `msgpack_pack_nil` (or calls `exit(EXIT_FAILURE)` on unknown type),
+//   returning `0`. Borrows `mp_pck` and `m`, and invokes the msgpack packer
+//   callback registry on `mp_pck`.
+extern fn pack_config_map_entry(mp_pck: ptr<mut, u8>,
+                                m: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mp_pck);
+    ensures normal resource_borrowed(m);
+    ensures normal resource_callback_registry_invoked(mp_pck, _, _, _);
+    ensures normal resource_return_none();
+};

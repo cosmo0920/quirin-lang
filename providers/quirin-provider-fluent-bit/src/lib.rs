@@ -868,8 +868,20 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/plugins/filter_kubernetes/kube_meta.qv"),
     ),
     (
+        "fluent_bit/plugins/filter_kubernetes/kube_property.qv",
+        include_str!("../contracts/fluent_bit/plugins/filter_kubernetes/kube_property.qv"),
+    ),
+    (
+        "fluent_bit/plugins/filter_kubernetes/kube_regex.qv",
+        include_str!("../contracts/fluent_bit/plugins/filter_kubernetes/kube_regex.qv"),
+    ),
+    (
         "fluent_bit/plugins/filter_lua/lua_config.qv",
         include_str!("../contracts/fluent_bit/plugins/filter_lua/lua_config.qv"),
+    ),
+    (
+        "fluent_bit/plugins/filter_multiline/ml.qv",
+        include_str!("../contracts/fluent_bit/plugins/filter_multiline/ml.qv"),
     ),
     (
         "fluent_bit/plugins/filter_multiline/ml_concat.qv",
@@ -892,8 +904,30 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/plugins/in_collectd/typesdb.qv"),
     ),
     (
+        "fluent_bit/plugins/in_cpu/cpu.qv",
+        include_str!("../contracts/fluent_bit/plugins/in_cpu/cpu.qv"),
+    ),
+    (
+        "fluent_bit/plugins/in_docker/cgroup_v1.qv",
+        include_str!("../contracts/fluent_bit/plugins/in_docker/cgroup_v1.qv"),
+    ),
+    (
+        "fluent_bit/plugins/in_docker/cgroup_v2.qv",
+        include_str!("../contracts/fluent_bit/plugins/in_docker/cgroup_v2.qv"),
+    ),
+    (
+        "fluent_bit/plugins/in_docker/docker.qv",
+        include_str!("../contracts/fluent_bit/plugins/in_docker/docker.qv"),
+    ),
+    (
         "fluent_bit/plugins/in_elasticsearch.qv",
         include_str!("../contracts/fluent_bit/plugins/in_elasticsearch.qv"),
+    ),
+    (
+        "fluent_bit/plugins/in_elasticsearch/in_elasticsearch_bulk_prot.qv",
+        include_str!(
+            "../contracts/fluent_bit/plugins/in_elasticsearch/in_elasticsearch_bulk_prot.qv"
+        ),
     ),
     (
         "fluent_bit/plugins/in_emitter/emitter.qv",
@@ -930,6 +964,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/plugins/in_mqtt/mqtt_conn.qv"),
     ),
     (
+        "fluent_bit/plugins/in_nginx_exporter_metrics/nginx.qv",
+        include_str!("../contracts/fluent_bit/plugins/in_nginx_exporter_metrics/nginx.qv"),
+    ),
+    (
         "fluent_bit/plugins/in_node_exporter_metrics/ne_config.qv",
         include_str!("../contracts/fluent_bit/plugins/in_node_exporter_metrics/ne_config.qv"),
     ),
@@ -946,10 +984,18 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/plugins/in_opentelemetry/opentelemetry_utils.qv"),
     ),
     (
+        "fluent_bit/plugins/in_podman_metrics/podman_metrics_data.qv",
+        include_str!("../contracts/fluent_bit/plugins/in_podman_metrics/podman_metrics_data.qv"),
+    ),
+    (
         "fluent_bit/plugins/in_prometheus_remote_write/prom_rw_config.qv",
         include_str!(
             "../contracts/fluent_bit/plugins/in_prometheus_remote_write/prom_rw_config.qv"
         ),
+    ),
+    (
+        "fluent_bit/plugins/in_serial/in_serial_config.qv",
+        include_str!("../contracts/fluent_bit/plugins/in_serial/in_serial_config.qv"),
     ),
     (
         "fluent_bit/plugins/in_splunk/splunk_config.qv",
@@ -1008,6 +1054,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/plugins/in_tcp/tcp_config.qv"),
     ),
     (
+        "fluent_bit/plugins/in_thermal/in_thermal.qv",
+        include_str!("../contracts/fluent_bit/plugins/in_thermal/in_thermal.qv"),
+    ),
+    (
         "fluent_bit/plugins/in_udp/udp_config.qv",
         include_str!("../contracts/fluent_bit/plugins/in_udp/udp_config.qv"),
     ),
@@ -1032,6 +1082,14 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!(
             "../contracts/fluent_bit/plugins/out_azure_logs_ingestion/azure_logs_ingestion_conf.qv"
         ),
+    ),
+    (
+        "fluent_bit/plugins/out_bigquery/bigquery_conf.qv",
+        include_str!("../contracts/fluent_bit/plugins/out_bigquery/bigquery_conf.qv"),
+    ),
+    (
+        "fluent_bit/plugins/out_chronicle/chronicle_conf.qv",
+        include_str!("../contracts/fluent_bit/plugins/out_chronicle/chronicle_conf.qv"),
     ),
     (
         "fluent_bit/plugins/out_cloudwatch_logs/cloudwatch_api.qv",
@@ -1066,6 +1124,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/plugins/out_http/http_conf.qv"),
     ),
     (
+        "fluent_bit/plugins/out_influxdb/influxdb_bulk.qv",
+        include_str!("../contracts/fluent_bit/plugins/out_influxdb/influxdb_bulk.qv"),
+    ),
+    (
         "fluent_bit/plugins/out_kafka/kafka.qv",
         include_str!("../contracts/fluent_bit/plugins/out_kafka/kafka.qv"),
     ),
@@ -1094,6 +1156,18 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/plugins/out_opentelemetry/opentelemetry_utils.qv"),
     ),
     (
+        "fluent_bit/plugins/out_oracle_log_analytics/oci_logan_conf.qv",
+        include_str!("../contracts/fluent_bit/plugins/out_oracle_log_analytics/oci_logan_conf.qv"),
+    ),
+    (
+        "fluent_bit/plugins/out_pgsql/pgsql_connections.qv",
+        include_str!("../contracts/fluent_bit/plugins/out_pgsql/pgsql_connections.qv"),
+    ),
+    (
+        "fluent_bit/plugins/out_prometheus_exporter/prom_http.qv",
+        include_str!("../contracts/fluent_bit/plugins/out_prometheus_exporter/prom_http.qv"),
+    ),
+    (
         "fluent_bit/plugins/out_prometheus_remote_write/remote_write_conf.qv",
         include_str!(
             "../contracts/fluent_bit/plugins/out_prometheus_remote_write/remote_write_conf.qv"
@@ -1120,12 +1194,28 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/plugins/out_splunk/splunk_conf.qv"),
     ),
     (
+        "fluent_bit/plugins/out_stackdriver/stackdriver_conf.qv",
+        include_str!("../contracts/fluent_bit/plugins/out_stackdriver/stackdriver_conf.qv"),
+    ),
+    (
+        "fluent_bit/plugins/out_syslog/syslog_conf.qv",
+        include_str!("../contracts/fluent_bit/plugins/out_syslog/syslog_conf.qv"),
+    ),
+    (
         "fluent_bit/plugins/out_tcp/tcp_conf.qv",
         include_str!("../contracts/fluent_bit/plugins/out_tcp/tcp_conf.qv"),
     ),
     (
+        "fluent_bit/plugins/out_td/td_config.qv",
+        include_str!("../contracts/fluent_bit/plugins/out_td/td_config.qv"),
+    ),
+    (
         "fluent_bit/plugins/out_udp/udp_conf.qv",
         include_str!("../contracts/fluent_bit/plugins/out_udp/udp_conf.qv"),
+    ),
+    (
+        "fluent_bit/plugins/out_vivo_exporter/vivo_http.qv",
+        include_str!("../contracts/fluent_bit/plugins/out_vivo_exporter/vivo_http.qv"),
     ),
     (
         "fluent_bit/plugins/out_websocket/websocket_conf.qv",
@@ -1250,6 +1340,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         ),
     ),
     (
+        "fluent_bit/plugins/processor_sql/parser/sql_expression.qv",
+        include_str!("../contracts/fluent_bit/plugins/processor_sql/parser/sql_expression.qv"),
+    ),
+    (
         "fluent_bit/plugins/processor_sql/parser/sql_parser.qv",
         include_str!("../contracts/fluent_bit/plugins/processor_sql/parser/sql_parser.qv"),
     ),
@@ -1260,6 +1354,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     (
         "fluent_bit/plugins/processor_sql/sql_config.qv",
         include_str!("../contracts/fluent_bit/plugins/processor_sql/sql_config.qv"),
+    ),
+    (
+        "fluent_bit/plugins/processor_tda/tda.qv",
+        include_str!("../contracts/fluent_bit/plugins/processor_tda/tda.qv"),
     ),
     (
         "fluent_bit/plugins/win32/in_winevtlog.qv",

@@ -714,3 +714,39 @@ contract {
     ensures normal resource_borrowed(ctx);
     ensures normal resource_return_none();
 };
+
+// Card T6-OpenSSL-Batch. SSL_CTX_get_security_level:
+// https://docs.openssl.org/3.5/man3/SSL_CTX_set_security_level/ (in
+// `doc-snapshots.json`). HISTORY (3.5): "These functions were added in
+// OpenSSL 1.1.0." DESCRIPTION (3.5): returns the security level associated
+// with `ctx`. Pure scalar getter; listed as a non-writer on
+// `ssl_ctx_st.sec_cb`; borrows `ctx` and returns no custody.
+// Pinned prototype: `int SSL_CTX_get_security_level(const SSL_CTX *ctx)`
+// (openssl/ssl.h).
+extern fn SSL_CTX_get_security_level(ctx: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+// Card T6-OpenSSL-Batch. SSL_CTX_set_security_level:
+// https://docs.openssl.org/3.5/man3/SSL_CTX_set_security_level/ (in
+// `doc-snapshots.json`). HISTORY (3.5): "These functions were added in
+// OpenSSL 1.1.0." DESCRIPTION (3.5): sets the security level associated with
+// `ctx` to scalar `level`. Listed as a non-writer on `ssl_ctx_st.sec_cb`;
+// borrows `ctx` and `level`, allocates nothing, frees nothing, and invokes no
+// callbacks.
+// Pinned prototype: `void SSL_CTX_set_security_level(SSL_CTX *ctx, int level)`
+// (openssl/ssl.h).
+extern fn SSL_CTX_set_security_level(ctx: ptr<mut, u8>, level: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(level);
+    ensures normal resource_return_none();
+};

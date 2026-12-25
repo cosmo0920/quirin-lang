@@ -1,0 +1,31 @@
+// Contracts for plugins/in_cpu/cpu.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `snapshot_percent` (`plugins/in_cpu/cpu.c:237-310`): borrows `cstats` and
+//   `ctx`, computes CPU usage percentages in place on the active snapshot
+//   array (`cstats->snap_a` or `cstats->snap_b`), and returns that borrowed
+//   snapshot pointer (nullable if `snap_a`/`snap_b` is unset).
+// - `snapshot_pid_percent` (`plugins/in_cpu/cpu.c:312-354`): borrows `cstats`
+//   and `ctx`, computes per-PID CPU percentages in place on the active
+//   snapshot (`cstats->snap_a` or `cstats->snap_b`), and returns that borrowed
+//   snapshot pointer or `NULL`.
+
+extern fn snapshot_percent(cstats: ptr<mut, u8>,
+                           ctx: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cstats);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_borrowed_from(cstats, nullable);
+};
+
+extern fn snapshot_pid_percent(cstats: ptr<mut, u8>,
+                               ctx: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cstats);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_borrowed_from(cstats, nullable);
+};

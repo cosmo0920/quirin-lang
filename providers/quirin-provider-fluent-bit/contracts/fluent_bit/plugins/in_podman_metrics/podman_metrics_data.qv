@@ -1,0 +1,93 @@
+// Contracts for plugins/in_podman_metrics/podman_metrics_data.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `get_data_from_sysfs`
+//   (`plugins/in_podman_metrics/podman_metrics_data.c:113-133`): borrows
+//   `ctx`, `dir`, `name`, and `key`, reads a `uint64_t` metric from sysfs, and
+//   returns the scalar value (`UINT64_MAX` on failure).
+// - `read_io_stat`
+//   (`plugins/in_podman_metrics/podman_metrics_data.c:145-200`): borrows
+//   `ctx`, `dir`, `name`, and `cnt`, reads cgroups v2 `io.stat` counters into
+//   `cnt`, frees its local line buffer and closes the file on every path, and
+//   returns `unit`.
+// - `get_container_sysfs_subdirectory`
+//   (`plugins/in_podman_metrics/podman_metrics_data.c:206-225`): borrows
+//   `ctx`, `id`, `subsystem`, and `path`, stores a borrowed pointer from
+//   `ctx->sysfs_items` (or `NULL`) into `*path`, and returns `0` or `-1`.
+// - `collect_sysfs_directories`
+//   (`plugins/in_podman_metrics/podman_metrics_data.c:331-370`): borrows
+//   `ctx` and `name`, walks the sysfs directory tree appending matching
+//   entries to `ctx->sysfs_items`, closes `DIR *` on every exit, and returns
+//   `0` or `-1`.
+// - `fill_counters_with_sysfs_data_v1`
+//   (`plugins/in_podman_metrics/podman_metrics_data.c:378-410`): borrows
+//   `ctx`, populates cgroups v1 metrics for each container in `ctx->items`,
+//   and returns `0`.
+// - `fill_counters_with_sysfs_data_v2`
+//   (`plugins/in_podman_metrics/podman_metrics_data.c:418-450`): borrows
+//   `ctx`, populates cgroups v2 metrics for each container in `ctx->items`,
+//   and returns `0`.
+
+extern fn get_data_from_sysfs(ctx: ptr<mut, u8>,
+                              dir: ptr<mut, u8>,
+                              name: ptr<mut, u8>,
+                              key: ptr<mut, u8>) -> u64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(dir);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_return_none();
+};
+
+extern fn read_io_stat(ctx: ptr<mut, u8>,
+                       dir: ptr<mut, u8>,
+                       name: ptr<mut, u8>,
+                       cnt: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(dir);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(cnt);
+    ensures normal resource_return_none();
+};
+
+extern fn get_container_sysfs_subdirectory(ctx: ptr<mut, u8>,
+                                           id: ptr<mut, u8>,
+                                           subsystem: ptr<mut, u8>,
+                                           path: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(id);
+    ensures normal resource_borrowed(subsystem);
+    ensures normal resource_borrowed(path);
+    ensures normal resource_return_none();
+};
+
+extern fn collect_sysfs_directories(ctx: ptr<mut, u8>,
+                                    name: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_none();
+};
+
+extern fn fill_counters_with_sysfs_data_v1(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn fill_counters_with_sysfs_data_v2(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};

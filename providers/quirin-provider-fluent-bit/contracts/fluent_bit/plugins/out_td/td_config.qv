@@ -1,0 +1,15 @@
+// Contracts for plugins/out_td/td_config.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `td_config_init` (`plugins/out_td/td_config.c:24-86`): borrows `ins`;
+//   allocates `struct flb_td` via `flb_calloc`, freeing `ctx` on every error
+//   path and returning owned `ctx` or `NULL`.
+
+extern fn td_config_init(ins: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_owned(nullable);
+};

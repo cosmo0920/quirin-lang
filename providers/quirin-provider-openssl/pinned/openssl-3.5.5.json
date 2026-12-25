@@ -163,8 +163,16 @@
    "declaration": "BIGNUM *BN_bin2bn(const unsigned char *s, int len, BIGNUM *ret)",
    "header": "/usr/include/openssl/bn.h"
   },
+  "BN_clear": {
+   "declaration": "void BN_clear(BIGNUM *a)",
+   "header": "/usr/include/openssl/bn.h"
+  },
   "BN_free": {
    "declaration": "void BN_free(BIGNUM *a)",
+   "header": "/usr/include/openssl/bn.h"
+  },
+  "BN_new": {
+   "declaration": "BIGNUM *BN_new(void)",
    "header": "/usr/include/openssl/bn.h"
   },
   "DH_meth_set_finish": {
@@ -319,6 +327,10 @@
    "declaration": "const EVP_MD *EVP_sha1(void)",
    "header": "/usr/include/openssl/evp.h"
   },
+  "EVP_sha224": {
+   "declaration": "const EVP_MD *EVP_sha224(void)",
+   "header": "/usr/include/openssl/evp.h"
+  },
   "EVP_sha256": {
    "declaration": "const EVP_MD *EVP_sha256(void)",
    "header": "/usr/include/openssl/evp.h"
@@ -401,6 +413,10 @@
   },
   "SSL_CTX_get_options": {
    "declaration": "uint64_t SSL_CTX_get_options(const SSL_CTX *ctx)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
+  "SSL_CTX_get_security_level": {
+   "declaration": "int SSL_CTX_get_security_level(const SSL_CTX *ctx)",
    "header": "/usr/include/openssl/ssl.h"
   },
   "SSL_CTX_load_verify_locations": {
@@ -539,6 +555,10 @@
    "declaration": "void SSL_CTX_set_security_callback(SSL_CTX *ctx, int (*cb)(const SSL *s, const SSL_CTX *ctx, int op, int bits, int nid, void *other, void *ex))",
    "header": "/usr/include/openssl/ssl.h"
   },
+  "SSL_CTX_set_security_level": {
+   "declaration": "void SSL_CTX_set_security_level(SSL_CTX *ctx, int level)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
   "SSL_CTX_set_session_ticket_cb": {
    "declaration": "int SSL_CTX_set_session_ticket_cb(SSL_CTX *ctx, SSL_CTX_generate_session_ticket_fn gen_cb, SSL_CTX_decrypt_session_ticket_fn dec_cb, void *arg)",
    "header": "/usr/include/openssl/ssl.h"
@@ -587,6 +607,10 @@
    "declaration": "int SSL_CTX_use_certificate_chain_file(SSL_CTX *ctx, const char *file)",
    "header": "/usr/include/openssl/ssl.h"
   },
+  "SSL_clear_options": {
+   "declaration": "uint64_t SSL_clear_options(SSL *s, uint64_t op)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
   "SSL_connect": {
    "declaration": "int SSL_connect(SSL *ssl)",
    "header": "/usr/include/openssl/ssl.h"
@@ -617,6 +641,14 @@
   },
   "SSL_get_error": {
    "declaration": "int SSL_get_error(const SSL *s, int ret_code)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
+  "SSL_get_options": {
+   "declaration": "uint64_t SSL_get_options(const SSL *s)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
+  "SSL_get_security_level": {
+   "declaration": "int SSL_get_security_level(const SSL *s)",
    "header": "/usr/include/openssl/ssl.h"
   },
   "SSL_new": {
@@ -671,6 +703,10 @@
    "declaration": "void SSL_set_msg_callback(SSL *ssl, void (*cb)(int write_p, int version, int content_type, const void *buf, size_t len, SSL *ssl, void *arg))",
    "header": "/usr/include/openssl/ssl.h"
   },
+  "SSL_set_options": {
+   "declaration": "uint64_t SSL_set_options(SSL *s, uint64_t op)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
   "SSL_set_psk_client_callback": {
    "declaration": "void SSL_set_psk_client_callback(SSL *ssl, SSL_psk_client_cb_func cb)",
    "header": "/usr/include/openssl/ssl.h"
@@ -721,6 +757,10 @@
   },
   "TLS_client_method": {
    "declaration": "const SSL_METHOD *TLS_client_method(void)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
+  "TLS_method": {
+   "declaration": "const SSL_METHOD *TLS_method(void)",
    "header": "/usr/include/openssl/ssl.h"
   },
   "TLS_server_method": {

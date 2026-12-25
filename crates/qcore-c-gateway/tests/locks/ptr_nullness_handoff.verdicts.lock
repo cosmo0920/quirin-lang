@@ -1,0 +1,136 @@
+{
+  "cases": {
+    "canonical_arena_or_owned_nonnull_arena_split_is_safe#01": {
+      "contracts": "ptr_nullness_handoff",
+      "contracts_sha256": "04701e9720f74f9e8b8e1c405700b0177b0c1641c0e1d8d52f5842d7b9a63ea2",
+      "diagnostics": [],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "af04d34934d47cae0ec5c3b461c8862910e2cca5d46548cf32ef66d5d3d81ed0",
+      "verdict": "Safe"
+    },
+    "canonical_split_frees_on_null_only_is_safe#01": {
+      "contracts": "ptr_nullness_handoff",
+      "contracts_sha256": "04701e9720f74f9e8b8e1c405700b0177b0c1641c0e1d8d52f5842d7b9a63ea2",
+      "diagnostics": [],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "5c2768ed5684fe99e69f9e40adb58cd3ca1a1bc36091468170894cc4ba30073c",
+      "verdict": "Safe"
+    },
+    "double_free_on_nonnull_branch_is_unsafe_double_release#01": {
+      "contracts": "ptr_nullness_handoff",
+      "contracts_sha256": "04701e9720f74f9e8b8e1c405700b0177b0c1641c0e1d8d52f5842d7b9a63ea2",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 14 }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "19e7e3e5a79e829cfced3169d8ca30cca9caab0dfc84246256bc96986ce89923",
+      "verdict": "Unsafe"
+    },
+    "leak_on_null_branch_is_unsafe_leak#01": {
+      "contracts": "ptr_nullness_handoff",
+      "contracts_sha256": "04701e9720f74f9e8b8e1c405700b0177b0c1641c0e1d8d52f5842d7b9a63ea2",
+      "diagnostics": [
+        "Leak { acquisition_line: 14 }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "e2152762664f4ea52f9d41d1020c4b59c6d93d6fe469993e8ef2feaf5f7e45e7",
+      "verdict": "Unsafe"
+    },
+    "null_arg_nonnull_is_unsafe_custody_conflict#01": {
+      "contracts": "ptr_nullness_handoff",
+      "contracts_sha256": "04701e9720f74f9e8b8e1c405700b0177b0c1641c0e1d8d52f5842d7b9a63ea2",
+      "diagnostics": [
+        "CustodyConflict { acquisition_line: 14 }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "c702af36a6d32e4dad0cbf18e1c027404d9b3190a47ee306ffd75a485d8941fa",
+      "verdict": "Unsafe"
+    },
+    "null_arg_nullable_is_safe_noop#01": {
+      "contracts": "ptr_nullness_handoff",
+      "contracts_sha256": "04701e9720f74f9e8b8e1c405700b0177b0c1641c0e1d8d52f5842d7b9a63ea2",
+      "diagnostics": [],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "e541e3daa1115cf2d77300303bcdf4dda850311cd2e969a14a97b64421e921c1",
+      "verdict": "Safe"
+    },
+    "overwritten_result_before_test_refuses_fail_closed_unknown#01": {
+      "contracts": "ptr_nullness_handoff",
+      "contracts_sha256": "04701e9720f74f9e8b8e1c405700b0177b0c1641c0e1d8d52f5842d7b9a63ea2",
+      "diagnostics": [
+        "Unsupported { description: \"ptr-nullness-handoff-result-untested: result of `variant_wrap_nonnull_untracked_ret` (line 18) was not tested for NULL before exit\" }",
+        "Unsupported { description: \"ptr-nullness-handoff-result-untested: result of `variant_wrap_nonnull_untracked_ret` (line 18) was not tested for NULL before exit\" }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "d5b737ee690fae7fed8566c87e144c5d651144ccfe3883739be8a3cb822b5fef",
+      "verdict": "Unknown"
+    },
+    "released_param_is_unsafe_use_after_release#01": {
+      "contracts": "ptr_nullness_handoff",
+      "contracts_sha256": "04701e9720f74f9e8b8e1c405700b0177b0c1641c0e1d8d52f5842d7b9a63ea2",
+      "diagnostics": [
+        "UnknownAlias { variable: \"p\" }",
+        "UseAfterRelease { acquisition_line: 14 }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "8137d6baa5343c960be56cd26864215ce6bba178342c504e185b1841ba14e257",
+      "verdict": "Unsafe"
+    },
+    "unannotated_formal_param_refuses_fail_closed_unknown#01": {
+      "contracts": "ptr_nullness_handoff",
+      "contracts_sha256": "04701e9720f74f9e8b8e1c405700b0177b0c1641c0e1d8d52f5842d7b9a63ea2",
+      "diagnostics": [
+        "Unsupported { description: \"ptr-nullness-handoff-param-unknown: argument 0 to `variant_wrap_nonnull` has unknown ownership or liveness\" }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "1f82e000318941ede9d267a7abbdaabef46f5a7ff0aa23215a97bdc5de78d1c4",
+      "verdict": "Unknown"
+    },
+    "unchecked_nullable_param_refuses_fail_closed_unknown#01": {
+      "contracts": "ptr_nullness_handoff",
+      "contracts_sha256": "04701e9720f74f9e8b8e1c405700b0177b0c1641c0e1d8d52f5842d7b9a63ea2",
+      "diagnostics": [
+        "Unsupported { description: \"ptr-nullness-handoff-param-unknown: argument 0 to `variant_wrap_nonnull` has unknown ownership or liveness\" }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "d9165ebcaf5b4ea40fc913f0a1054eafb9fb017be1f2852c186cd62ee78b1f54",
+      "verdict": "Unknown"
+    },
+    "untested_result_with_free_refuses_fail_closed_unknown#01": {
+      "contracts": "ptr_nullness_handoff",
+      "contracts_sha256": "04701e9720f74f9e8b8e1c405700b0177b0c1641c0e1d8d52f5842d7b9a63ea2",
+      "diagnostics": [
+        "Unsupported { description: \"possibly-null resource `v` returned under a non-null result mode\" }",
+        "Unsupported { description: \"ptr-nullness-handoff-result-untested: result of `variant_wrap_nonnull` (line 18) was not tested for NULL before exit\" }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "43a5bbcf806604903e58f8633b519b441c65e08ade98bd8bdc59de7bac60f33c",
+      "verdict": "Unknown"
+    },
+    "untested_result_without_free_refuses_fail_closed_unknown#01": {
+      "contracts": "ptr_nullness_handoff",
+      "contracts_sha256": "04701e9720f74f9e8b8e1c405700b0177b0c1641c0e1d8d52f5842d7b9a63ea2",
+      "diagnostics": [
+        "Unsupported { description: \"possibly-null resource `v` returned under a non-null result mode\" }",
+        "Unsupported { description: \"ptr-nullness-handoff-result-untested: result of `variant_wrap_nonnull` (line 18) was not tested for NULL before exit\" }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "1ec74c8809333979eb343ee440bf68eb2378849659454c57e92273a9fd7f0156",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "ptr_nullness_handoff"
+}

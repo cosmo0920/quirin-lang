@@ -44,6 +44,7 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         "cfl/cfl_array.qv",
         include_str!("../contracts/cfl/cfl_array.qv"),
     ),
+    ("cfl/cfl_kv.qv", include_str!("../contracts/cfl/cfl_kv.qv")),
     (
         "cfl/cfl_kvlist.qv",
         include_str!("../contracts/cfl/cfl_kvlist.qv"),
@@ -59,6 +60,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     (
         "cfl/cfl_sds.qv",
         include_str!("../contracts/cfl/cfl_sds.qv"),
+    ),
+    (
+        "cfl/cfl_utils.qv",
+        include_str!("../contracts/cfl/cfl_utils.qv"),
     ),
     (
         "cfl/cfl_variant.qv",

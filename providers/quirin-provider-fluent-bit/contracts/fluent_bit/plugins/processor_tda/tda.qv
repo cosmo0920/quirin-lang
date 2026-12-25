@@ -1,0 +1,45 @@
+// Contracts for plugins/processor_tda/tda.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `tda_window_create` (`plugins/processor_tda/tda.c:142-173`): allocates
+//   `struct tda_window` via `flb_calloc` and its ring buffer `w->buf` via
+//   `flb_malloc`, frees partial allocations and returns `NULL` on error, or
+//   returns a fresh heap-owned window on success. Borrows `capacity` and
+//   `feature_dim`.
+// - `tda_window_destroy` (`plugins/processor_tda/tda.c:464-472`): returns
+//   immediately if `!w`, otherwise frees `w->buf` and calls `flb_free(w)`.
+//   Releases nullable `w`.
+// - `tda_window_ingest` (`plugins/processor_tda/tda.c:577-638`): returns
+//   immediately if `!w || !ctx || !cmt`, otherwise allocates temporary sample
+//   buffers (`buf` and optional `drop`) and frees both on every exit path
+//   without taking ownership of or freeing any argument. Borrows `w`, `ctx`,
+//   and `cmt`.
+
+extern fn tda_window_create(capacity: usize,
+                            feature_dim: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(capacity);
+    ensures normal resource_borrowed(feature_dim);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn tda_window_destroy(w: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(w, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn tda_window_ingest(w: ptr<mut, u8>,
+                            ctx: ptr<mut, u8>,
+                            cmt: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(w);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(cmt);
+    ensures normal resource_return_none();
+};

@@ -1,0 +1,28 @@
+// Contracts for plugins/out_vivo_exporter/vivo_http.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `vivo_http_server_create`
+//   (`plugins/out_vivo_exporter/vivo_http.c:560-611`): borrows `ctx` and
+//   `config`; allocates `struct vivo_http` via `flb_calloc`, frees `ph` on
+//   server init failure, and returns owned `ph` or `NULL`.
+// - `vivo_http_server_destroy`
+//   (`plugins/out_vivo_exporter/vivo_http.c:613-619`): checks `if (ph != NULL)`,
+//   destroys the HTTP server, and calls `flb_free(ph)`. Releases nullable `ph`.
+
+extern fn vivo_http_server_create(ctx: ptr<mut, u8>,
+                                  config: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn vivo_http_server_destroy(ph: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ph, nullable);
+    ensures normal resource_return_none();
+};

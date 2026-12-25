@@ -135,6 +135,20 @@
       "package": "checkers/openssl-check"
     },
     {
+      "module": "openssl/bn.qv",
+      "functions": [
+        "BN_clear"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/bn.qv",
+      "functions": [
+        "BN_new"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
       "module": "openssl/client_cert_engine.qv",
       "functions": [
         "ENGINE_set_init_function"
@@ -338,6 +352,13 @@
       "package": "checkers/openssl-check"
     },
     {
+      "module": "openssl/evp_digest.qv",
+      "functions": [
+        "EVP_sha224"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
       "module": "openssl/init.qv",
       "functions": [
         "EVP_default_properties_is_fips_enabled"
@@ -453,6 +474,41 @@
       "module": "openssl/ssl.qv",
       "functions": [
         "TLS_client_method"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl.qv",
+      "functions": [
+        "SSL_clear_options"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl.qv",
+      "functions": [
+        "SSL_get_options"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl.qv",
+      "functions": [
+        "SSL_get_security_level"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl.qv",
+      "functions": [
+        "SSL_set_options"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl.qv",
+      "functions": [
+        "TLS_method"
       ],
       "package": "checkers/openssl-check"
     },
@@ -614,6 +670,20 @@
       "module": "openssl/ssl_ctx.qv",
       "functions": [
         "SSL_CTX_get_options"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl_ctx.qv",
+      "functions": [
+        "SSL_CTX_get_security_level"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl_ctx.qv",
+      "functions": [
+        "SSL_CTX_set_security_level"
       ],
       "package": "checkers/openssl-check"
     },

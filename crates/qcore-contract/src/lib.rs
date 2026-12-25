@@ -38,6 +38,8 @@ pub mod bounds_contract;
 pub mod bounds_hypotheses;
 pub mod bounds_quant;
 pub mod bundle;
+pub mod callback_return_out;
+pub mod conditional_release;
 pub mod contract_inclusion;
 // Card R130-INSTANCE-TRAIT: custody traits (§C04.23).
 pub mod contract_lifecycle;

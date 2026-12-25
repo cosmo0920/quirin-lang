@@ -1022,6 +1022,13 @@ pub const EX_DATA_AUDIT: &[(&str, ExData)] = &[
         },
     ),
     (
+        "BN_new",
+        // Card T6-OpenSSL-Batch: allocates a BIGNUM.
+        ExData::NoClass {
+            why: "a BIGNUM is no ex_data class and holds no object of one",
+        },
+    ),
+    (
         "ENGINE_by_id",
         ExData::Runs {
             classes: &["ENGINE"],
@@ -4125,6 +4132,8 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         Constructor,
         &[Premise::NullArgument(2)],
     ),
+    // Card T6-OpenSSL-Batch.
+    entry("BN_clear", "BN_new", "1.0.2", DOC_1_0_2, Plain),
     // Card MISSING-CONTRACTS-53: not reference counted; "If a is NULL,
     // nothing is done" (1.0.2, 1.1.1, 3.5).
     entry(
@@ -4134,6 +4143,8 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         DOC_1_0_2,
         Release(0, Nullable),
     ),
+    // Card T6-OpenSSL-Batch.
+    entry("BN_new", "BN_new", "1.0.2", DOC_1_0_2, Constructor),
     with(
         "ENGINE_by_id",
         "ENGINE_add",
@@ -4328,6 +4339,8 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
     entry("EVP_md5", "EVP_DigestInit", "1.0.2", DOC_1_0_2, Plain),
     // Card S6-OpenSSL-Batch.
     entry("EVP_sha1", "EVP_DigestInit", "1.0.2", DOC_1_0_2, Plain),
+    // Card T6-OpenSSL-Batch.
+    entry("EVP_sha224", "EVP_DigestInit", "1.0.2", DOC_1_0_2, Plain),
     entry("EVP_sha256", "EVP_DigestInit", "1.0.2", DOC_1_0_2, Plain),
     // Card S6-OpenSSL-Batch.
     entry("EVP_sha384", "EVP_DigestInit", "1.0.2", DOC_1_0_2, Plain),
@@ -4458,6 +4471,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         "SSL_CTX_set_options",
         "3.5",
         SINCE_3_0_0,
+        Plain,
+    ),
+    // Card T6-OpenSSL-Batch.
+    entry(
+        "SSL_CTX_get_security_level",
+        "SSL_CTX_set_security_level",
+        "3.5",
+        SINCE_1_1_0,
         Plain,
     ),
     with(
@@ -4713,6 +4734,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         SINCE_1_1_0,
         registers(1, "ssl_ctx_st.sec_cb"),
     ),
+    // Card T6-OpenSSL-Batch.
+    entry(
+        "SSL_CTX_set_security_level",
+        "SSL_CTX_set_security_level",
+        "3.5",
+        SINCE_1_1_0,
+        Plain,
+    ),
     with(
         "SSL_CTX_set_session_ticket_cb",
         "SSL_CTX_set_session_ticket_cb",
@@ -4848,6 +4877,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
             KEY_FREED[10],
         ],
     ),
+    // Card T6-OpenSSL-Batch.
+    entry(
+        "SSL_clear_options",
+        "SSL_CTX_set_options",
+        "3.5",
+        SINCE_3_0_0,
+        Plain,
+    ),
     with(
         "SSL_connect",
         "SSL_connect",
@@ -4905,6 +4942,22 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         BorrowedResult(0, Nullable),
     ),
     entry("SSL_get_error", "SSL_get_error", "1.0.2", DOC_1_0_2, Plain),
+    // Card T6-OpenSSL-Batch.
+    entry(
+        "SSL_get_options",
+        "SSL_CTX_set_options",
+        "3.5",
+        SINCE_3_0_0,
+        Plain,
+    ),
+    // Card T6-OpenSSL-Batch.
+    entry(
+        "SSL_get_security_level",
+        "SSL_CTX_set_security_level",
+        "3.5",
+        SINCE_1_1_0,
+        Plain,
+    ),
     with(
         "SSL_new",
         "SSL_new",
@@ -4995,6 +5048,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         "1.0.2",
         SINCE_0_9_7,
         registers(1, "ssl_ctx_st.msg_callback"),
+    ),
+    // Card T6-OpenSSL-Batch.
+    entry(
+        "SSL_set_options",
+        "SSL_CTX_set_options",
+        "3.5",
+        SINCE_3_0_0,
+        Plain,
     ),
     entry(
         "SSL_set_psk_client_callback",
@@ -5091,6 +5152,8 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         SINCE_1_1_0,
         Plain,
     ),
+    // Card T6-OpenSSL-Batch.
+    entry("TLS_method", "SSL_CTX_new", "3.5", SINCE_1_1_0, Plain),
     entry(
         "TLS_server_method",
         "SSL_CTX_new",

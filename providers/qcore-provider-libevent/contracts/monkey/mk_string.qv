@@ -54,3 +54,33 @@ contract {
     ensures normal resource_borrowed(input);
     ensures normal resource_return_owned(nullable);
 };
+
+// Card T5-ChunkIO-CFL-Libevent, audited against Fluent Bit
+// da48bebbd878116853252914d9766491449e770f (`lib/monkey/mk_core/mk_string.c`,
+// prototypes in `lib/monkey/include/monkey/mk_core/mk_string.h`):
+// - `mk_string_split_line` (`mk_string.c:339-390`): returns `NULL` if `!line`
+//   or `mk_mem_alloc` fails; otherwise allocates a `struct mk_list` and appends
+//   space-delimited `mk_string_line` copies onto it. Borrows `line`; returns
+//   owned nullable list (released by `mk_string_split_free`).
+// - `mk_string_search_n` (`mk_string.c:305-308`): delegates to
+//   `_mk_string_search(haystack, needle, sensitive, len)`, scanning without
+//   allocating or freeing. Borrows all arguments.
+extern fn mk_string_split_line(line: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(line);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn mk_string_search_n(haystack: ptr<const, u8>,
+                             needle: ptr<const, u8>,
+                             sensitive: i32,
+                             len: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(haystack);
+    ensures normal resource_borrowed(needle);
+    ensures normal resource_borrowed(sensitive);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};

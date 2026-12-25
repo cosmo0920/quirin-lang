@@ -1,0 +1,70 @@
+// Contracts for plugins/in_nginx_exporter_metrics/nginx.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `process_connections` (`plugins/in_nginx_exporter_metrics/nginx.c:232-290`):
+//   borrows `ctx`, `ts`, `buf`, and `size`, unpacks a msgpack map into the
+//   connections counters, destroys its local `msgpack_unpacked` on every path,
+//   and returns `0` or `-1`.
+// - `process_ssl` (`plugins/in_nginx_exporter_metrics/nginx.c:292-340`):
+//   borrows `ctx`, `ts`, `buf`, and `size`, unpacks a msgpack map into the SSL
+//   counters, destroys its local `msgpack_unpacked` on every path, and returns
+//   `0` or `-1`.
+// - `process_http_requests`
+//   (`plugins/in_nginx_exporter_metrics/nginx.c:342-382`): borrows `ctx`,
+//   `ts`, `buf`, and `size`, unpacks a msgpack map into the HTTP request
+//   counters, destroys its local `msgpack_unpacked` on every path, and returns
+//   `0` or `-1`.
+// - `nginx_ctx_init` (`plugins/in_nginx_exporter_metrics/nginx.c:1784-1840`):
+//   borrows `ins` and `config`, allocates a fresh `struct nginx_ctx *`, cleans
+//   up `ctx->cmt` and `ctx` on every failure path, and returns the owned
+//   context or `NULL`.
+
+extern fn process_connections(ctx: ptr<mut, u8>,
+                              ts: u64,
+                              buf: ptr<mut, u8>,
+                              size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(ts);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_none();
+};
+
+extern fn process_ssl(ctx: ptr<mut, u8>,
+                      ts: u64,
+                      buf: ptr<mut, u8>,
+                      size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(ts);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_none();
+};
+
+extern fn process_http_requests(ctx: ptr<mut, u8>,
+                                ts: u64,
+                                buf: ptr<mut, u8>,
+                                size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(ts);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_none();
+};
+
+extern fn nginx_ctx_init(ins: ptr<mut, u8>,
+                         config: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_owned(nullable);
+};

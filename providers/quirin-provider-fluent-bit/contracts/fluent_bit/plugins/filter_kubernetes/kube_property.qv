@@ -1,0 +1,93 @@
+// Contracts for plugins/filter_kubernetes/kube_property.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `flb_kube_prop_set` (`plugins/filter_kubernetes/kube_property.c:276-283`):
+//   delegates to `prop_set`, which parses the annotation, duplicates `val_buf`
+//   temporarily, stores any newly created SDS parser name into `props`, and
+//   frees its temporary copy on all paths. Borrows all arguments.
+// - `flb_kube_namespace_prop_set`
+//   (`plugins/filter_kubernetes/kube_property.c:285-301`): validates the
+//   namespace annotation and delegates to `prop_set_exclude`, freeing its
+//   temporary duplicate of `val_buf` on all paths. Borrows all arguments.
+// - `flb_kube_prop_pack` (`plugins/filter_kubernetes/kube_property.c:303-365`):
+//   packs `props` into a `msgpack_sbuffer`, writes the heap-owned buffer into
+//   `*out_buf` (nullable) and its byte size into `*out_size`, and returns `0`.
+//   Borrows `props` and `out_size`.
+// - `flb_kube_prop_unpack`
+//   (`plugins/filter_kubernetes/kube_property.c:367-426`): zeroes `props`,
+//   unpacks `buf`/`size`, creates SDS parser strings in `props`, destroys its
+//   temporary `msgpack_unpacked`, and returns `0` or `-1`. Borrows `props`,
+//   `buf`, and `size`.
+// - `flb_kube_prop_destroy`
+//   (`plugins/filter_kubernetes/kube_property.c:429-442`): dereferences
+//   `props`, destroys `props->stdout_parser` and `props->stderr_parser` SDS
+//   strings and resets fields without freeing `props` itself. Borrows `props`.
+
+extern fn flb_kube_prop_set(ctx: ptr<mut, u8>,
+                            meta: ptr<mut, u8>,
+                            prop: ptr<const, u8>,
+                            prop_len: i32,
+                            val_buf: ptr<const, u8>,
+                            val_len: usize,
+                            props: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(meta);
+    ensures normal resource_borrowed(prop);
+    ensures normal resource_borrowed(prop_len);
+    ensures normal resource_borrowed(val_buf);
+    ensures normal resource_borrowed(val_len);
+    ensures normal resource_borrowed(props);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_kube_namespace_prop_set(ctx: ptr<mut, u8>,
+                                      meta: ptr<mut, u8>,
+                                      prop: ptr<const, u8>,
+                                      prop_len: i32,
+                                      val_buf: ptr<const, u8>,
+                                      val_len: usize,
+                                      props: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(meta);
+    ensures normal resource_borrowed(prop);
+    ensures normal resource_borrowed(prop_len);
+    ensures normal resource_borrowed(val_buf);
+    ensures normal resource_borrowed(val_len);
+    ensures normal resource_borrowed(props);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_kube_prop_pack(props: ptr<mut, u8>,
+                             out_buf: ptr<mut, ptr<mut, u8>>,
+                             out_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(props);
+    ensures normal resource_out(out_buf, nullable);
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_kube_prop_unpack(props: ptr<mut, u8>,
+                               buf: ptr<const, u8>,
+                               size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(props);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_kube_prop_destroy(props: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(props);
+    ensures normal resource_return_none();
+};

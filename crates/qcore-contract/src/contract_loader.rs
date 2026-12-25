@@ -2586,6 +2586,8 @@ fn load_function_in(
     let mut interior_limited: Vec<qcore_schemas::contract::InteriorLimitedEffect> = Vec::new();
     let mut member_slot_outs: Vec<qcore_schemas::contract::MemberSlotOutEffect> = Vec::new();
     let mut field_unchanged: Vec<qcore_schemas::contract::FieldUnchangedEffect> = Vec::new();
+    let mut ptr_nullness_handoffs: Vec<qcore_schemas::contract::PtrNullnessHandoffEffect> =
+        Vec::new();
     let mut names = BTreeMap::new();
     for (index, parameter) in decl.parameters.iter().enumerate() {
         if names.insert(parameter.name.value.as_str(), index).is_some() {
@@ -3278,6 +3280,51 @@ fn load_function_in(
                 parameter: parsed.parameter,
                 field: parsed.field,
                 nullable: parsed.nullable,
+            });
+            continue;
+        }
+        // Card U12 (§C04.14.3 / §C04.28, `QCore.PtrNullnessHandoff`):
+        // `resource_consumed_on_nonnull_result(p, nullable|nonnull)` declares
+        // that `p` is consumed iff the pointer return value is non-null, and
+        // remains caller-owned when the return value is `NULL`.
+        if words.first().copied() == Some(crate::ptr_nullness_handoff::PREDICATE_NAME) {
+            let param_names: Vec<&str> = decl
+                .parameters
+                .iter()
+                .map(|p| p.name.value.as_str())
+                .collect();
+            let param_types: Vec<&str> = decl
+                .parameters
+                .iter()
+                .map(|p| p.type_source.as_str())
+                .collect();
+            let return_type = decl
+                .result_type
+                .as_ref()
+                .map_or("", |result| result.source.as_str());
+            let parsed = crate::ptr_nullness_handoff::parse_ptr_nullness_handoff_clause(
+                expression,
+                &param_names,
+                &param_types,
+                return_type,
+            )
+            .map_err(|err| err.to_string())?;
+            if ptr_nullness_handoffs
+                .iter()
+                .any(|existing| existing.param_index == parsed.param_index)
+            {
+                return Err(format!(
+                    "duplicate `{}` for parameter `{}`",
+                    crate::ptr_nullness_handoff::PREDICATE_NAME,
+                    param_names[parsed.param_index]
+                ));
+            }
+            ptr_nullness_handoffs.push(qcore_schemas::contract::PtrNullnessHandoffEffect {
+                param_index: parsed.param_index,
+                nullable: matches!(
+                    parsed.nullability,
+                    crate::ptr_nullness_handoff::Nullability::Nullable
+                ),
             });
             continue;
         }
@@ -4028,6 +4075,18 @@ fn load_function_in(
                 );
             }
         }
+        for effect in &ptr_nullness_handoffs {
+            let idx = effect.param_index;
+            if !matches!(parameters.get(idx), Some(ResourceParameterMode::Borrowed)) {
+                return Err(
+                    "`resource_consumed_on_nonnull_result` requires a `resource_borrowed` parameter"
+                        .into(),
+                );
+            }
+            if !kinds.parameter_kind(idx).is_heap() {
+                return Err("`resource_consumed_on_nonnull_result` is heap only".into());
+            }
+        }
         let failure_uses =
             in_place::check_failure_uses(&kinds, &parameters, &parameter_types, &failure_uses)?;
         let mut contract = ResourceFunctionContract::new(parameters, result);
@@ -4044,6 +4103,7 @@ fn load_function_in(
         contract.simd_align_bytes = simd_align_bytes;
         contract.member_slot_outs = member_slot_outs.clone();
         contract.field_unchanged = field_unchanged.clone();
+        contract.ptr_nullness_handoffs = ptr_nullness_handoffs.clone();
         finished.push(qcore_schemas::relational_post::ExitClass { relation, contract });
     }
     let relational = if is_relational {
@@ -6532,6 +6592,125 @@ contract {
             assert!(
                 load_single(src).is_err(),
                 "invalid resource_field_unchanged case {idx} must be rejected"
+            );
+        }
+    }
+
+    #[test]
+    fn loads_valid_resource_consumed_on_nonnull_result_clauses() {
+        let contracts = load_single(
+            "\
+extern fn wrap_variant(arena: ptr<mut, u8>, value: ptr<mut, u8>, extra: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(arena);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(extra);
+    ensures normal resource_consumed_on_nonnull_result(value, nonnull);
+    ensures normal resource_consumed_on_nonnull_result(extra, nullable);
+    ensures normal resource_return_arena_or_owned(arena, nullable);
+};
+",
+        )
+        .expect("valid `resource_consumed_on_nonnull_result` clauses must load");
+        let contract = contracts
+            .contract("wrap_variant")
+            .expect("wrap_variant contract present");
+        assert_eq!(
+            contract.ptr_nullness_handoffs,
+            vec![
+                qcore_schemas::contract::PtrNullnessHandoffEffect {
+                    param_index: 1,
+                    nullable: false,
+                },
+                qcore_schemas::contract::PtrNullnessHandoffEffect {
+                    param_index: 2,
+                    nullable: true,
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn rejects_invalid_resource_consumed_on_nonnull_result_clauses() {
+        let cases = [
+            // Non-pointer return type
+            "\
+extern fn bad_ret(value: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(value);
+    ensures normal resource_consumed_on_nonnull_result(value, nonnull);
+    ensures normal resource_return_none();
+};
+",
+            // Non-borrowed parameter mode
+            "\
+extern fn bad_mode(value: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_owned(value, nonnull);
+    ensures normal resource_consumed_on_nonnull_result(value, nonnull);
+    ensures normal resource_return_owned(nullable);
+};
+",
+            // Non-pointer parameter
+            "\
+extern fn bad_scalar(n: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(n);
+    ensures normal resource_consumed_on_nonnull_result(n, nonnull);
+    ensures normal resource_return_owned(nullable);
+};
+",
+            // Depth-two pointer parameter
+            "\
+extern fn bad_double_ptr(pp: ptr<mut, ptr<mut, u8>>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pp);
+    ensures normal resource_consumed_on_nonnull_result(pp, nonnull);
+    ensures normal resource_return_owned(nullable);
+};
+",
+            // Duplicate parameter clause
+            "\
+extern fn bad_dup(value: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(value);
+    ensures normal resource_consumed_on_nonnull_result(value, nonnull);
+    ensures normal resource_consumed_on_nonnull_result(value, nullable);
+    ensures normal resource_return_owned(nullable);
+};
+",
+            // Invalid nullability keyword
+            "\
+extern fn bad_nullability(value: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(value);
+    ensures normal resource_consumed_on_nonnull_result(value, maybe);
+    ensures normal resource_return_owned(nullable);
+};
+",
+            // Non-heap kind
+            "\
+extern fn bad_kind(value: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(value);
+    ensures normal resource_kind(value, stream);
+    ensures normal resource_consumed_on_nonnull_result(value, nonnull);
+    ensures normal resource_return_owned(nullable);
+};
+",
+        ];
+        for (idx, src) in cases.iter().enumerate() {
+            assert!(
+                load_single(src).is_err(),
+                "invalid resource_consumed_on_nonnull_result case {idx} must be rejected"
             );
         }
     }
