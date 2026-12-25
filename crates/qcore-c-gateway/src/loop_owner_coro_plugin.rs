@@ -68,6 +68,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::loop_owner_instance::{address_taken, assignments, call_arguments, ordered_parameters};
 use super::{Definition, HopTables, Keyed, StepB};
 use crate::legacy_c::is_identifier;
+use crate::lexical_nested_assignment::member_written_around;
 use crate::typed_dispatch_census::{ArgumentCall, TypedFacts, member_key};
 
 /// A member holding an input coroutine's handle or collector (P-CORO-HANDLE).
@@ -361,6 +362,29 @@ fn member_tokens(
         .collect()
 }
 
+/// The one store `B -> F op …` of `field` on `line`. A write spelled any other
+/// way there (`( B -> F ) = …`, `++ B -> F`) refuses: the typed reading gives
+/// two writes of one line one access, so an unread one would hide behind the
+/// store (card FQ75-OTHER-ADJACENCY-WRITE-READERS).
+fn one_member_store(
+    texts: &[&str],
+    lines: &[usize],
+    range: (usize, usize),
+    line: usize,
+    field: &str,
+) -> Result<usize, String> {
+    let members = member_tokens(texts, lines, range, line, field);
+    let stores = members
+        .iter()
+        .copied()
+        .filter(|k| assigned_after(texts, k + 1))
+        .collect::<Vec<_>>();
+    match stores[..] {
+        [w] if !members.iter().any(|&k| member_written_around(texts, k)) => Ok(w),
+        _ => Err("the write is not one member store".to_owned()),
+    }
+}
+
 /// The object a member token `k` goes through, when it is one identifier
 /// (`B -> F`, `B . F`).
 fn member_base<'a>(texts: &[&'a str], k: usize) -> Option<&'a str> {
@@ -454,7 +478,9 @@ impl StepB<'_> {
             let found = (definition.body.0..=definition.body.1).find(|&k| {
                 texts[k] == field
                     && (texts[k - 1] == "." || (texts[k - 1] == ">" && texts[k - 2] == "-"))
-                    && (!writes_only || assigned_after(&texts, k + 1))
+                    && (!writes_only
+                        || assigned_after(&texts, k + 1)
+                        || member_written_around(&texts, k))
             });
             if let Some(k) = found {
                 return Some(format!(
@@ -1078,13 +1104,7 @@ impl StepB<'_> {
             .ok_or("the writing function is not read")?;
         let texts = self.texts(definition.file);
         let lines = self.lines(definition.file);
-        let writes = member_tokens(&texts, &lines, definition.body, access.line, field)
-            .into_iter()
-            .filter(|k| assigned_after(&texts, k + 1))
-            .collect::<Vec<_>>();
-        let [w] = writes[..] else {
-            return Err("the write is not one member store".to_owned());
-        };
+        let w = one_member_store(&texts, &lines, definition.body, access.line, field)?;
         let base = member_base(&texts, w).ok_or("the written object is not a local")?;
         if definition.parameters.contains(base) {
             return Err(format!("the written object `{base}` is a parameter"));
@@ -1791,13 +1811,7 @@ impl StepB<'_> {
             .ok_or("the writing function is not read")?;
         let texts = self.texts(definition.file);
         let lines = self.lines(definition.file);
-        let writes = member_tokens(&texts, &lines, definition.body, access.line, field)
-            .into_iter()
-            .filter(|k| assigned_after(&texts, k + 1))
-            .collect::<Vec<_>>();
-        let [w] = writes[..] else {
-            return Err("the write is not one member store".to_owned());
-        };
+        let w = one_member_store(&texts, &lines, definition.body, access.line, field)?;
         let base = member_base(&texts, w).ok_or("the written object is not a local")?;
         if definition.parameters.contains(base) {
             return Err(format!(

@@ -2289,6 +2289,20 @@ decided with no identity refusal; every other unknown binding keeps it.
     a reader that admits a name it finds unwritten.
     `QCore.ParenthesisedWriteReaders`;
     [report](../reports/fq-75-w47-parenthesised-write-readers/README.md).
+    Amended by card FQ75-OTHER-ADJACENCY-WRITE-READERS: three more readers
+    take every parenthesised write as a write, each a monotone refusal: rule
+    13y's rebinding check, rule 72's caller roots and the loop-owner census's
+    instance and plugin readers (`loop_owner_instance::assignments`, which
+    lists a parenthesised write as a position no caller reads as
+    `name = VALUE`; `loop_owner_coro_plugin`, which also reads a member
+    written around its expression, `( b -> f ) = …`, `++ b -> f`). The group
+    reader itself now reads a step or a compound assignment of a group after a
+    `)` (`if (c) (p)++;`, `(void) (p)++;`), except before an operand
+    (`(f)(p) - -1`) and at `>=`. This card's readers do not take a controlling
+    expression for an operand of the statement after it (`if (p) ++q;`,
+    `written_in_parentheses`); rule 10o's earlier readers still do.
+    `QCore.OtherAdjacencyWriteReaders`;
+    [report](../reports/fq75-other-adjacency-write-readers/README.md).
 
 <a id="constraint-10p"></a>
 
@@ -10826,6 +10840,14 @@ an undeclared OpenSSL producer). `QCore.NullableReferenceDrop` (12 audited,
     `legacy_callback_route::{invocation_validates, registration_validates}` by
     `callback_body_validation.vectors.json`
     (`QCore.Vectors.CallbackBodyValidationVectors`).
+    **Amended by card FQ75-OTHER-ADJACENCY-WRITE-READERS**: "never rebound"
+    covers every spelling of a write of the formal. The body arrives one
+    token per punctuation character with only `->` fused, so the check reads
+    its fused stream too (`F op= …`, `F ++`, `-- F`, which it had missed) and
+    every parenthesised write (`( F ) = …`, rule 10o). **Do not** match a
+    multi-character operator on an unfused body.
+    `QCore.OtherAdjacencyWriteReaders`
+    (`a_written_callback_validates_nothing`); [report](../reports/fq75-other-adjacency-write-readers/README.md).
 
 <a id="constraint-13z"></a>
 
@@ -16021,6 +16043,10 @@ vectors test; [report](../reports/forget-mark-borrowed-use/README.md).
     `a_delivery_withholds_the_summary` and six more), bound to
     `DECISION_VECTORS` and `ROOT_VECTORS`; `tests/owned_out_member_slot.rs`;
     [report](../reports/archive/gateway-and-clang/cg10-owned-out-parameter-member-slot/README.md).
+    Amended by card FQ75-OTHER-ADJACENCY-WRITE-READERS: a name written in a
+    parenthesised spelling (`( R ) = …`, `( R ) ++`, `& ( R )`, rule 10o) is
+    no caller root, whatever the value. `QCore.OtherAdjacencyWriteReaders`
+    (`a_derived_root_is_written_from_roots_only`); [report](../reports/fq75-other-adjacency-write-readers/README.md).
 
 <a id="constraint-74"></a>
 

@@ -165,3 +165,17 @@ contract {
     assert!(minted_contract(&contracts, "borrowed").is_none());
     assert!(minted_contract(&contracts, "undeclared").is_none());
 }
+
+#[test]
+fn a_parenthesised_write_is_a_write_of_a_root() {
+    // Card FQ75-OTHER-ADJACENCY-WRITE-READERS (rule 72 amended).
+    let formals = BTreeSet::from(["a", "b", "c", "d", "e"].map(str::to_owned));
+    let body = "( a ) = & local ; ( b ) ++ ; f ( & ( c ) ) ; ( d ) <<= 1 ; x = ( e ) -> f ; \
+                r = e -> f ; s = e -> f ; ( s ) = other ;"
+        .split(' ')
+        .collect::<Vec<_>>();
+    assert_eq!(
+        super::caller_roots(&body, &formals),
+        BTreeSet::from(["e", "r"].map(str::to_owned))
+    );
+}

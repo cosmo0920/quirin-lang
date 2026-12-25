@@ -395,6 +395,12 @@ fn make_fixture_with(
 }
 
 fn facts(fixture: &Fixture) -> TypedFacts {
+    let facts = facts_with_failures(fixture);
+    assert!(facts.failures.is_empty(), "{:#?}", facts.failures);
+    facts
+}
+
+fn facts_with_failures(fixture: &Fixture) -> TypedFacts {
     let units = fixture
         .files
         .iter()
@@ -410,14 +416,12 @@ fn facts(fixture: &Fixture) -> TypedFacts {
             ],
         })
         .collect::<Vec<_>>();
-    let facts = read_units(
+    read_units(
         &units,
         &fixture.root,
         &FLUENT_BIT_HOPS.property_key_options(&FLUENT_BIT_INSTANCE_FLOW, &FLUENT_BIT_PROPERTY_KEYS),
         2,
-    );
-    assert!(facts.failures.is_empty(), "{:#?}", facts.failures);
-    facts
+    )
 }
 
 fn obligations() -> BTreeMap<String, qcore_contract::contract_loader::DeclaredLoopOwner> {
@@ -429,13 +433,16 @@ fn obligations() -> BTreeMap<String, qcore_contract::contract_loader::DeclaredLo
 }
 
 fn run(fixture: &Fixture) -> Census {
-    let typed = facts(fixture);
+    run_typed(fixture, &facts(fixture))
+}
+
+fn run_typed(fixture: &Fixture, typed: &TypedFacts) -> Census {
     census_typed(
         &fixture.files,
         &obligations(),
         &FLUENT_BIT_HOPS,
         None,
-        Some(&typed),
+        Some(typed),
     )
 }
 
@@ -624,6 +631,118 @@ fn nc_a_threaded_flag_toggled_after_start_fixes_no_mode() {
         &verdicts(&census, "in_dummy_collect"),
         "the threaded flag is not derived immutable after start",
     );
+}
+
+/// Card FQ75-OTHER-ADJACENCY-WRITE-READERS (gateway rule 10o amended): a
+/// function that makes an instance and then writes the flag. `rebind` stands
+/// between the two; `(made) = live` hands the write a running instance.
+fn flag_write_after(name: &str, rebind: &str) -> Census {
+    let extra = format!(
+        "struct flb_input_instance *make(struct flb_input_instance *live)\n{{\n    struct flb_input_instance *made;\n    made = flb_calloc(1, sizeof(struct flb_input_instance));\n    {rebind}\n    made->is_threaded = 1;\n    return made;\n}}\n"
+    );
+    run(&make_fixture(
+        name,
+        &dummy_plugin("", "", &extra),
+        &test_file(""),
+        &[],
+    ))
+}
+
+#[test]
+fn nc_a_parenthesised_rebinding_makes_no_fresh_instance() {
+    let fresh = flag_write_after("made", "");
+    assert_eq!(premise(&fresh, "immutable threaded flag")[0], "derived");
+    discharged_on_the_owners(&verdicts(&fresh, "in_dummy_collect"));
+    // The plain spelling was always refused; the others derived at the base.
+    for (name, rebind) in [
+        ("made-plain", "made = live;"),
+        ("made-paren", "(made) = live;"),
+        ("made-double", "((made)) = live;"),
+        ("made-address", "*(&(made)) = live;"),
+        ("made-step", "if (live) (made)++;"),
+    ] {
+        let census = flag_write_after(name, rebind);
+        not_derived(
+            &census,
+            "immutable threaded flag",
+            "is not assigned exactly once",
+        );
+        unresolved_with(
+            &verdicts(&census, "in_dummy_collect"),
+            "the threaded flag is not derived immutable after start",
+        );
+    }
+}
+
+/// Two writes of one line are one typed access: a parenthesised one beside
+/// the fresh allocation's own store hid behind it at the base.
+#[test]
+fn nc_a_parenthesised_member_write_beside_a_fresh_store_is_not_derived() {
+    let plugin = |second: &str| {
+        dummy_plugin(
+            "",
+            "",
+            &format!(
+                "struct flb_input_plugin *copy(struct flb_input_instance *ins)\n{{\n    struct flb_input_plugin *made;\n    made = flb_calloc(1, sizeof(struct flb_input_plugin));\n    made->flags = 0; {second}\n    return made;\n}}\n"
+            ),
+        )
+    };
+    let census = run(&make_fixture("line", &plugin(""), &test_file(""), &[]));
+    assert_eq!(
+        premise(&census, "P-PLUGIN-DIR descriptor flags")[0],
+        "derived"
+    );
+    for (name, second) in [
+        ("line-plain", "ins->p->flags = FLB_INPUT_CORO;"),
+        ("line-paren", "(ins->p->flags) = FLB_INPUT_CORO;"),
+        ("line-compound", "(ins->p->flags) |= FLB_INPUT_CORO;"),
+        ("line-post", "(ins->p->flags)++;"),
+        ("line-pre", "++ins->p->flags;"),
+        ("line-pre-paren", "--(ins->p->flags);"),
+    ] {
+        let census = run(&make_fixture(name, &plugin(second), &test_file(""), &[]));
+        not_derived(
+            &census,
+            "P-PLUGIN-DIR descriptor flags",
+            "the write is not one member store",
+        );
+        unresolved_with(&verdicts(&census, "in_dummy_collect"), "may yield");
+    }
+}
+
+/// A function in a unit Clang could not read is searched by its tokens only.
+#[test]
+fn nc_a_parenthesised_flag_write_in_an_unread_unit_is_not_derived() {
+    let census = |name: &str, statement: &str| {
+        let broken = format!(
+            "#include \"fluent-bit/flb_input.h\"\n#include \"absent.h\"\nvoid toggle(struct flb_input_instance *ins, int on)\n{{\n    {statement}\n}}\n"
+        );
+        let fixture = make_fixture(
+            name,
+            &dummy_plugin("", "", ""),
+            &test_file(""),
+            &[("plugins/in_broken/broken.c", &broken)],
+        );
+        let typed = facts_with_failures(&fixture);
+        assert_eq!(typed.failures.len(), 1, "{:#?}", typed.failures);
+        run_typed(&fixture, &typed)
+    };
+    let read = census("unread-read", "if ((ins->is_threaded) && on) --on;");
+    assert_eq!(premise(&read, "immutable threaded flag")[0], "derived");
+    for (name, statement) in [
+        ("unread-plain", "ins->is_threaded = on;"),
+        ("unread-paren", "(ins->is_threaded) = on;"),
+        ("unread-compound", "(ins->is_threaded) |= on;"),
+        ("unread-post", "if (on) (ins->is_threaded)++;"),
+        ("unread-pre", "--(ins->is_threaded);"),
+        ("unread-pre-plain", "++ins->is_threaded;"),
+    ] {
+        not_derived(
+            &census(name, statement),
+            "immutable threaded flag",
+            "has no typed reading",
+        );
+    }
 }
 
 /// A plugin registering its collector on another plugin's instance.

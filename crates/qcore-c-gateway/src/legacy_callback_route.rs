@@ -2537,7 +2537,28 @@ pub(super) fn parameter_names(tokens: &[super::Token], function: &str) -> Option
 }
 
 /// Whether the formal `name` is rebound or has its address taken in `body`.
+///
+/// `body` arrives one token per punctuation character with only `->` fused,
+/// so the adjacency reading alone sees `NAME = …` and `& NAME`. Card
+/// FQ75-OTHER-ADJACENCY-WRITE-READERS (rule 13y amended) adds, as further
+/// refusals, the same reading of the fused stream (`NAME op= …`, `NAME ++`,
+/// `-- NAME`) and every parenthesised write (`( NAME ) = …`).
 pub(super) fn rebound(body: &[&str], name: &str) -> bool {
+    if rebound_adjacent(body, name) {
+        return true;
+    }
+    let single = crate::lexical_nested_assignment::unfused(body);
+    let fused = super::container_publication::fuse(&single);
+    let fused = fused
+        .iter()
+        .map(|(text, _)| text.as_str())
+        .collect::<Vec<_>>();
+    rebound_adjacent(&fused, name)
+        || crate::lexical_nested_assignment::written_in_parentheses(&single).contains(name)
+}
+
+/// The token-adjacency half of [`rebound`].
+fn rebound_adjacent(body: &[&str], name: &str) -> bool {
     body.iter().enumerate().any(|(at, word)| {
         if *word != name || matches!(at.checked_sub(1).map(|b| body[b]), Some("." | "->")) {
             return false;
@@ -3362,6 +3383,127 @@ mod tests {
                 "{body}"
             );
         }
+    }
+
+    #[test]
+    fn a_rebinding_is_read_in_every_spelling() {
+        // FQ75-OTHER-ADJACENCY-WRITE-READERS (rule 13y amended): `defined_body`
+        // fuses `->` only, so `n -- > 0` arrives as `n - -> 0`.
+        for body in [
+            "{ ( n ) = 0 ; }",
+            "{ ( ( n ) ) = 0 ; }",
+            "{ ( n ) + + ; }",
+            "{ - - ( n ) ; }",
+            "{ ( n ) < < = 1 ; }",
+            "{ if ( c ) ( n ) + + ; }",
+            "{ n + = 1 ; }",
+            "{ n > > = 1 ; }",
+            "{ - - n ; }",
+            "{ while ( n - -> 0 ) { } }",
+        ] {
+            assert!(rebound(&words(body), "n"), "{body}");
+        }
+        for body in [
+            "{ x = n + 1 ; }",
+            "{ x = ( n ) - 1 ; }",
+            "{ ( n ) -> f = 1 ; }",
+            "{ p -> n + + ; }",
+            "{ if ( n ) + + x ; }",
+        ] {
+            assert!(!rebound(&words(body), "n"), "{body}");
+        }
+    }
+
+    /// The single-source form tables
+    /// (`tests/vectors/other_adjacency_write_readers.vectors.json`,
+    /// `QCore.OtherAdjacencyWriteReaders`): rule 13y's rebinding check, the
+    /// group reader and the loop-owner census's member reader, each run on a
+    /// representative of the row.
+    #[test]
+    fn other_adjacency_write_readers_vectors_hold() {
+        use crate::decision_vectors::VectorRow;
+        use crate::lexical_nested_assignment::{
+            member_written_around, parenthesised_names, written_in_parentheses,
+        };
+        let vf = crate::decision_vectors::VectorFile::from_json(include_str!(
+            "../tests/vectors/other_adjacency_write_readers.vectors.json"
+        ));
+        let mut harness = vf.harness();
+        let rows = harness.assert_table(
+            "rebound_form",
+            |row| {
+                let body = match row.str("form") {
+                    "plainAssign" => "x = 1 ;",
+                    "plainCompound" => "x + = 1 ;",
+                    "plainStep" => "x + + ;",
+                    "plainAddress" => "g ( & x ) ;",
+                    "parenAssign" => "( x ) = 1 ;",
+                    "parenCompound" => "( x ) + = 1 ;",
+                    "parenStep" => "( x ) + + ;",
+                    "parenAddress" => "g ( & ( x ) ) ;",
+                    "memberStore" => "x -> f = 1 ;",
+                    "comparison" => "if ( x = = y ) { }",
+                    "plainRead" => "y = x -> f ;",
+                    "parenRead" => "y = ( x ) -> f ;",
+                    other => panic!("unknown form {other}"),
+                };
+                rebound(&words(body), "x")
+            },
+            VectorRow::expected_bool,
+        );
+        assert_eq!(rows.len(), 12);
+        let group = |row: &VectorRow| {
+            let head = match row.str("head") {
+                "plain" => ";",
+                "control" => "if",
+                "applied" => "f",
+                "closed" => "if ( c )",
+                other => panic!("unknown head {other}"),
+            };
+            let suffix = match row.str("suffix") {
+                "compound" => "+ = 1 ;",
+                "greaterEqual" => "> = 1 ;",
+                "step" => "- - ;",
+                "signs" => "- - 1 ;",
+                other => panic!("unknown suffix {other}"),
+            };
+            format!("{head} ( x ) {suffix}")
+        };
+        let rows = harness.assert_table(
+            "group_operand",
+            |row| parenthesised_names(&words(&group(row))).contains("x"),
+            VectorRow::expected_bool,
+        );
+        assert_eq!(rows.len(), 16);
+        let rows = harness.assert_table(
+            "strict_group_operand",
+            |row| written_in_parentheses(&words(&group(row))).contains("x"),
+            VectorRow::expected_bool,
+        );
+        assert_eq!(rows.len(), 16);
+        let rows = harness.assert_table(
+            "member_form",
+            |row| {
+                let body = match row.str("form") {
+                    "store" => "b - > m = 1 ;",
+                    "prefixStep" => "+ + b - > m ;",
+                    "groupAssign" => "( b - > m ) = 1 ;",
+                    "groupCompound" => "( b - > m ) | = 1 ;",
+                    "groupStep" => "if ( c ) ( b - > m ) + + ;",
+                    "groupPrefixStep" => "- - ( b - > m ) ;",
+                    "read" => "y = g ( b - > m ) ;",
+                    "comparison" => "if ( ( b - > m ) = = y ) { }",
+                    "condition" => "if ( b - > m ) + + y ;",
+                    other => panic!("unknown form {other}"),
+                };
+                let body = words(body);
+                let at = body.iter().position(|word| *word == "m").expect("a member");
+                member_written_around(&body, at)
+            },
+            VectorRow::expected_bool,
+        );
+        assert_eq!(rows.len(), 9);
+        harness.finish();
     }
 
     #[test]

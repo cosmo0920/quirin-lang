@@ -212,6 +212,57 @@ pub(crate) fn assignments<'a>(body: &[&'a str]) -> Vec<Assignment<'a>> {
     out
 }
 
+/// Whether `++` or `--` stands right before the operand at `start`.
+fn stepped_before(body: &[&str], start: usize) -> bool {
+    start >= 2 && matches!((body[start - 2], body[start - 1]), ("+", "+") | ("-", "-"))
+}
+
+/// Whether `++`, `--` or a compound assignment stands right after the operand
+/// that ends at `end`.
+fn stepped_or_compounded_after(body: &[&str], end: usize) -> bool {
+    let next = body.get(end + 1).copied();
+    let after = body.get(end + 2).copied();
+    matches!(
+        (next, after),
+        (Some("+"), Some("+")) | (Some("-"), Some("-"))
+    ) || (next.is_some_and(|text| COMPOUND_HEADS[3..].contains(&text)) && after == Some("="))
+        || (matches!(
+            (next, after),
+            (Some("<"), Some("<")) | (Some(">"), Some(">"))
+        ) && body.get(end + 3) == Some(&"="))
+}
+
+/// Card FQ75-OTHER-ADJACENCY-WRITE-READERS: whether the group `open..=close`,
+/// followed by a step or a compound assignment, is that operator's operand
+/// although a `)` stands before it (a controlling expression's or a cast's:
+/// `if (c) (p)++;`, `(void) (p)++;`). It is, unless an operand follows (then
+/// the two signs are a binary and a unary one: `(f) (p) - -1`) or the operator
+/// is `> =` (a comparison, `(int) (p) >= 1`).
+fn statement_operand(body: &[&str], open: usize, close: usize) -> bool {
+    if open.checked_sub(1).map(|at| body[at]) != Some(")") {
+        return false;
+    }
+    let next = body.get(close + 1).copied();
+    let after = body.get(close + 2).copied();
+    if after == Some("=") {
+        return next != Some(">");
+    }
+    !matches!(after, Some("+" | "-"))
+        || !body.get(close + 3).is_some_and(|text| {
+            *text == "("
+                || text.starts_with(|c: char| {
+                    c == '_' || c == '"' || c == '\'' || c.is_ascii_alphanumeric()
+                })
+        })
+}
+
+/// Whether the group at `open` is a controlling expression or `sizeof`'s
+/// operand: what follows it is no operator of the group (`if (p) ++q;`).
+fn controlling_group(body: &[&str], open: usize) -> bool {
+    open.checked_sub(1)
+        .is_some_and(|at| matches!(body[at], "if" | "while" | "switch" | "for" | "sizeof"))
+}
+
 /// The names a parenthesised operand writes or addresses whole: `& ( p )`,
 /// `++ ( p )`, `( p ) ++`, `( p ) op= …`. The unparenthesised forms are the
 /// callers' own seeds; `( p ) = …` is an [`Assignment`].
@@ -228,6 +279,18 @@ pub(crate) fn parenthesised_writes_reading(
     body: &[&str],
     member_operands: bool,
 ) -> BTreeSet<String> {
+    group_writes(body, member_operands, false)
+}
+
+/// The group reader. With `controlling_groups` (card
+/// FQ75-OTHER-ADJACENCY-WRITE-READERS) a [`controlling_group`] is not taken
+/// for the operand of the statement after it; the readers of rule 10o keep
+/// taking `if (p) ++q;` for a write of `p`, a refusal.
+fn group_writes(
+    body: &[&str],
+    member_operands: bool,
+    controlling_groups: bool,
+) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
     for close in 0..body.len() {
         if body[close] != ")" {
@@ -240,9 +303,6 @@ pub(crate) fn parenthesised_writes_reading(
             continue;
         };
         let previous = open.checked_sub(1).map(|at| body[at]);
-        let before = open.checked_sub(2).map(|at| body[at]);
-        let next = body.get(close + 1).copied();
-        let after = body.get(close + 2).copied();
         // A group right after a name or a `)` is an argument list or a
         // callee's, not an operand: `f (p)` does not address `p`.
         let applied = previous.is_some_and(|text| is_name(text) || text == ")" || text == "]");
@@ -255,21 +315,11 @@ pub(crate) fn parenthesised_writes_reading(
             // member, as the plain reader reads `& p -> f`.
             && !(member_operands
                 && crate::parenthesised_member_operand::member_operand(body, close));
-        let pre = matches!(
-            (before, previous),
-            (Some("+"), Some("+")) | (Some("-"), Some("-"))
-        );
-        let post = matches!(
-            (next, after),
-            (Some("+"), Some("+")) | (Some("-"), Some("-"))
-        );
-        let compound = (next.is_some_and(|text| COMPOUND_HEADS[3..].contains(&text))
-            && after == Some("="))
-            || (matches!(
-                (next, after),
-                (Some("<"), Some("<")) | (Some(">"), Some(">"))
-            ) && body.get(close + 3) == Some(&"="));
-        if address || pre || ((post || compound) && !applied) {
+        let written = stepped_before(body, open)
+            || (stepped_or_compounded_after(body, close)
+                && !(controlling_groups && controlling_group(body, open))
+                && (!applied || statement_operand(body, open, close)));
+        if address || written {
             out.insert(name.to_owned());
         }
     }
@@ -297,7 +347,17 @@ pub(crate) fn written_names(body: &[&str]) -> BTreeSet<String> {
 /// monotone refusal: a reader that admits a name only when it finds no write
 /// of it admits nothing more.
 pub(crate) fn parenthesised_names(body: &[&str]) -> BTreeSet<String> {
-    let mut out = parenthesised_writes(body);
+    with_parenthesised_destinations(parenthesised_writes(body), body)
+}
+
+/// Card FQ75-OTHER-ADJACENCY-WRITE-READERS: [`parenthesised_names`] without
+/// the names a controlling expression alone holds (`if (p) ++q;` writes `q`),
+/// for the readers that card amends, whose plain reading never refused them.
+pub(crate) fn written_in_parentheses(body: &[&str]) -> BTreeSet<String> {
+    with_parenthesised_destinations(group_writes(body, false, true), body)
+}
+
+fn with_parenthesised_destinations(mut out: BTreeSet<String>, body: &[&str]) -> BTreeSet<String> {
     out.extend(
         assignments(body)
             .into_iter()
@@ -305,6 +365,104 @@ pub(crate) fn parenthesised_names(body: &[&str]) -> BTreeSet<String> {
             .map(|assignment| assignment.destination.to_owned()),
     );
     out
+}
+
+/// Card FQ75-OTHER-ADJACENCY-WRITE-READERS: the stream with every fused
+/// punctuator (`->`, `+=`, `<<=`) split into the lexer's one token per
+/// character, which the readers of this module expect. Literals keep their
+/// token.
+pub(crate) fn unfused<'a>(body: &[&'a str]) -> Vec<&'a str> {
+    let mut out = Vec::with_capacity(body.len());
+    for text in body {
+        if text.len() > 1 && text.chars().all(|c| "+-*/%&|^<>=!".contains(c)) {
+            out.extend((0..text.len()).map(|at| &text[at..=at]));
+        } else {
+            out.push(*text);
+        }
+    }
+    out
+}
+
+/// The first token of the postfix expression whose last member name stands at
+/// `member`: `b` of `b . a [ i ] - > f`, the `(` of `( b ) - > f`.
+fn postfix_start(body: &[&str], member: usize) -> usize {
+    let mut start = member;
+    loop {
+        let Some(mut at) = start.checked_sub(1) else {
+            return start;
+        };
+        if body[at] == ">" && at > 0 && body[at - 1] == "-" {
+            at -= 1;
+        } else if body[at] != "." {
+            return start;
+        }
+        let Some(mut base) = at.checked_sub(1) else {
+            return start;
+        };
+        // The groups a base ends in: indices, an argument list, or the base's
+        // own parentheses.
+        while matches!(body[base], ")" | "]") {
+            let Some(open) = matching_open(body, base) else {
+                return start;
+            };
+            match open.checked_sub(1) {
+                Some(before) if is_name(body[before]) || matches!(body[before], ")" | "]") => {
+                    base = before;
+                }
+                _ => return open,
+            }
+        }
+        start = base;
+        if !is_name(body[base]) {
+            return start;
+        }
+    }
+}
+
+/// The opening bracket of the `)` or `]` at `close`.
+fn matching_open(body: &[&str], close: usize) -> Option<usize> {
+    let mut depth = 0usize;
+    for index in (0..=close).rev() {
+        match body[index] {
+            ")" | "]" => depth += 1,
+            "(" | "[" => {
+                depth = depth.checked_sub(1)?;
+                if depth == 0 {
+                    return Some(index);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// Card FQ75-OTHER-ADJACENCY-WRITE-READERS: whether the member named at
+/// `member` is written in a spelling the token after the name does not show:
+/// `( b - > f ) = …`, `( b - > f ) op= …`, `( b - > f ) ++`, `++ b - > f`,
+/// `++ ( b - > f )`.
+pub(crate) fn member_written_around(body: &[&str], member: usize) -> bool {
+    let (mut start, mut end) = (postfix_start(body, member), member);
+    if stepped_before(body, start) {
+        return true;
+    }
+    while start > 0 && body[start - 1] == "(" && body.get(end + 1) == Some(&")") {
+        start -= 1;
+        end += 1;
+        let applied = start
+            .checked_sub(1)
+            .is_some_and(|at| is_name(body[at]) || matches!(body[at], ")" | "]"));
+        let assigned = body.get(end + 1) == Some(&"=") && body.get(end + 2) != Some(&"=");
+        if assigned
+            || stepped_before(body, start)
+            || (stepped_or_compounded_after(body, end)
+                && !controlling_group(body, start)
+                && (!applied || statement_operand(body, start, end)))
+        {
+            return true;
+        }
+    }
+    false
 }
 
 /// The index of the first `=` token of every `;{}` run: the one assignment a
@@ -692,6 +850,87 @@ mod tests {
         );
         // Every parenthesised name is a written name.
         assert!(parenthesised_names(&body).is_subset(&written_names(&body)));
+    }
+
+    #[test]
+    fn a_group_after_a_controlling_expression_or_a_cast_is_an_operand() {
+        // FQ75-OTHER-ADJACENCY-WRITE-READERS: each is a write C sees.
+        for body in [
+            "((p)) = v;",
+            "((p))++;",
+            "--((p));",
+            "(p) <<= 1;",
+            "if (c) (p)++;",
+            "if (c) (p) += 1;",
+            "if (c) { } else (p)--;",
+            "do (p)++; while (c);",
+            "while (c) (p) >>= 1;",
+            "return (p)++;",
+            "(void) (p)++;",
+        ] {
+            assert!(written_in_parentheses(&texts(body)).contains("p"), "{body}");
+        }
+        for body in [
+            "if (p) ++q;",
+            "if (p) --q;",
+            "while (p) --q;",
+            "x = f(p) - -1;",
+            "x = (f)(p) - -1;",
+            "x = (int) (p) >= 1;",
+            "x = f(p) >= 1;",
+        ] {
+            assert!(written_in_parentheses(&texts(body)).is_empty(), "{body}");
+        }
+        // Rule 10o's readers keep their wider reading of a condition.
+        assert!(parenthesised_names(&texts("if (p) ++q;")).contains("p"));
+        assert!(parenthesised_names(&texts("if (c) (p)++;")).contains("p"));
+        assert!(parenthesised_names(&texts("x = (f)(p) - -1;")).is_empty());
+    }
+
+    #[test]
+    fn fused_punctuators_split_and_literals_stay() {
+        assert_eq!(
+            unfused(&[
+                "(", "x", ")", "<<=", "1", ";", "p", "->", "f", "\"+=\"", "'-'"
+            ]),
+            [
+                "(", "x", ")", "<", "<", "=", "1", ";", "p", "-", ">", "f", "\"+=\"", "'-'"
+            ]
+        );
+    }
+
+    #[test]
+    fn a_member_write_is_read_around_its_expression() {
+        let read = |source: &str| {
+            let body = texts(source);
+            let at = body.iter().position(|text| *text == "flag").unwrap();
+            member_written_around(&body, at)
+        };
+        for body in [
+            "(p->flag) = 1;",
+            "((p->flag)) = 1;",
+            "(p->flag) |= 1;",
+            "(p->flag)++;",
+            "if (c) (p->flag)++;",
+            "++p->flag;",
+            "--(p->flag);",
+            "++a.b[i]->flag;",
+            "++(p)->flag;",
+            "++((struct s *) q)->flag;",
+        ] {
+            assert!(read(body), "{body}");
+        }
+        for body in [
+            "x = p->flag;",
+            "if (p->flag) ++q;",
+            "if ((p->flag) == 1) { }",
+            "f(p->flag);",
+            "x = (p->flag) ? 1 : 0;",
+            "if (p->flag) *q = 1;",
+            "x = (p->flag);",
+        ] {
+            assert!(!read(body), "{body}");
+        }
     }
 
     #[test]

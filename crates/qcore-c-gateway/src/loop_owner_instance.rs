@@ -533,14 +533,24 @@ pub(super) fn within(extents: &[(usize, usize)], position: usize) -> bool {
 }
 
 /// The positions `name` is assigned at in `range` (`name = …`, not `==`, not
-/// a member).
+/// a member), and those it is written at in parentheses (`( name ) = …`,
+/// `( name ) ++`, `& ( name )`; card FQ75-OTHER-ADJACENCY-WRITE-READERS). Every
+/// caller asks for no assignment or for exactly the one it then reads as
+/// `name = VALUE`, a shape a parenthesised position never has, so each such
+/// position only refuses.
 pub(super) fn assignments(texts: &[&str], range: (usize, usize), name: &str) -> Vec<usize> {
+    let grouped =
+        |k: usize| texts[k] == name && texts[k - 1] == "(" && texts.get(k + 1) == Some(&")");
+    let parenthesised = (range.0..=range.1).any(grouped)
+        && crate::lexical_nested_assignment::written_in_parentheses(&texts[range.0..=range.1])
+            .contains(name);
     (range.0..=range.1)
         .filter(|&k| {
-            texts[k] == name
+            (texts[k] == name
                 && !matches!(texts[k - 1], "." | ">")
                 && texts.get(k + 1) == Some(&"=")
-                && texts.get(k + 2) != Some(&"=")
+                && texts.get(k + 2) != Some(&"="))
+                || (parenthesised && grouped(k))
         })
         .collect()
 }
@@ -2070,5 +2080,26 @@ mod ampersand_run_parity_tests {
         assert!(!address_taken(&texts, (1, texts.len() - 1), "x"));
         let texts = "{ g ( & x - > f ) ; }".split(' ').collect::<Vec<_>>();
         assert!(!address_taken(&texts, (1, texts.len() - 1), "x"));
+    }
+}
+
+#[cfg(test)]
+mod other_adjacency_write_reader_tests {
+    use super::assignments;
+
+    /// Card FQ75-OTHER-ADJACENCY-WRITE-READERS: a parenthesised write is a
+    /// position too, so "not assigned" and "assigned exactly once" both fail.
+    #[test]
+    fn a_parenthesised_write_is_an_assignment_position() {
+        let count = |text: &str| {
+            let texts = text.split(' ').collect::<Vec<_>>();
+            assignments(&texts, (1, texts.len() - 1), "x").len()
+        };
+        assert_eq!(count("{ x = f ( ) ; y = ( x ) ; }"), 1);
+        assert_eq!(count("{ x = f ( ) ; ( x ) = y ; }"), 2);
+        assert_eq!(count("{ ( ( x ) ) = y ; }"), 1);
+        assert_eq!(count("{ ( x ) + + ; }"), 1);
+        assert_eq!(count("{ g ( & ( x ) ) ; }"), 1);
+        assert_eq!(count("{ g ( x ) ; ( x ) - > f = 1 ; }"), 0);
     }
 }
