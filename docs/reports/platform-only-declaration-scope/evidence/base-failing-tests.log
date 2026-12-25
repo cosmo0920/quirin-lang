@@ -1,42 +1,70 @@
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.69s
+gate_slot: build slot (builds open); stall timeout none, deadline none
+   Compiling qcore-e2e-contracts v0.1.0 (
+   Compiling qcore-c-gateway v0.1.0 (
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.01s
      Running tests/platform_only_declaration_scope.rs (target/debug/deps/platform_only_declaration_scope-85c476077b56587a)
 
-running 6 tests
+running 9 tests
 test verdict_lock::verdict_lock_helper_self_checks ... ok
+test a_default_beside_a_scoped_declaration_needs_a_known_target ... FAILED
 test a_second_provider_or_a_union_never_widens_a_scope ... FAILED
 test a_target_outside_the_scope_has_no_contract_in_any_table ... FAILED
 test an_unknown_target_admits_no_platform_only_declaration ... FAILED
 test a_certificate_is_bound_to_the_scope_s_target ... FAILED
+test a_cross_unit_home_reads_its_own_target_s_declaration ... FAILED
+test verdict_lock_matches ... FAILED
 test a_platform_only_declaration_applies_only_where_its_scope_does ... FAILED
 
 failures:
 
+---- a_default_beside_a_scoped_declaration_needs_a_known_target stdout ----
+
+thread 'a_default_beside_a_scoped_declaration_needs_a_known_target' (993169) panicked at crates/qcore-c-gateway/tests/platform_only_declaration_scope.rs:281:9:
+assertion failed: !holds(environment, "h_release")
+
 ---- a_second_provider_or_a_union_never_widens_a_scope stdout ----
 
-thread 'a_second_provider_or_a_union_never_widens_a_scope' panicked at crates/qcore-c-gateway/tests/platform_only_declaration_scope.rs:235:5:
+thread 'a_second_provider_or_a_union_never_widens_a_scope' (993171) panicked at crates/qcore-c-gateway/tests/platform_only_declaration_scope.rs:236:5:
 assertion failed: !holds(&union, "h_release")
 note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
 
 ---- a_target_outside_the_scope_has_no_contract_in_any_table stdout ----
 
-thread 'a_target_outside_the_scope_has_no_contract_in_any_table' panicked at crates/qcore-c-gateway/tests/platform_only_declaration_scope.rs:183:13:
+thread 'a_target_outside_the_scope_has_no_contract_in_any_table' (993172) panicked at crates/qcore-c-gateway/tests/platform_only_declaration_scope.rs:184:13:
 assertion `left == right` failed: x86_64-pc-linux-gnu h_release
   left: true
  right: false
 
 ---- an_unknown_target_admits_no_platform_only_declaration stdout ----
 
-thread 'an_unknown_target_admits_no_platform_only_declaration' panicked at crates/qcore-c-gateway/tests/platform_only_declaration_scope.rs:206:9:
+thread 'an_unknown_target_admits_no_platform_only_declaration' (993173) panicked at crates/qcore-c-gateway/tests/platform_only_declaration_scope.rs:207:9:
 h_release
 
 ---- a_certificate_is_bound_to_the_scope_s_target stdout ----
 
-thread 'a_certificate_is_bound_to_the_scope_s_target' panicked at crates/qcore-c-gateway/tests/platform_only_declaration_scope.rs:281:5:
+thread 'a_certificate_is_bound_to_the_scope_s_target' (993167) panicked at crates/qcore-c-gateway/tests/platform_only_declaration_scope.rs:305:5:
 assertion failed: check_legacy_safety_certificate(&other).is_err()
+
+---- a_cross_unit_home_reads_its_own_target_s_declaration stdout ----
+
+thread 'a_cross_unit_home_reads_its_own_target_s_declaration' (993168) panicked at crates/qcore-c-gateway/tests/platform_only_declaration_scope.rs:333:5:
+assertion `left != right` failed
+  left: ResourceFunctionContract { parameters: [Borrowed], result: None }
+ right: ResourceFunctionContract { parameters: [Borrowed], result: None }
+
+---- verdict_lock_matches stdout ----
+
+thread 'verdict_lock_matches' (993177) panicked at crates/qcore-c-gateway/tests/support/verdict_lock.rs:293:13:
+verdict lock drift in suite `platform_only_declaration_scope` (3 difference(s)):
+  - case `aborts_linux`: verdict mismatch (locked `Unknown`, observed `Safe`)
+  - case `opens_linux`: verdict mismatch (locked `Unknown`, observed `Safe`)
+  - case `pairs_linux`: verdict mismatch (locked `Unknown`, observed `Safe`)
+If this change is intentional, run:
+  python3 scripts/gateway_verdicts.py sync --suite platform_only_declaration_scope [--rule <rule-id>]
 
 ---- a_platform_only_declaration_applies_only_where_its_scope_does stdout ----
 
-thread 'a_platform_only_declaration_applies_only_where_its_scope_does' panicked at crates/qcore-c-gateway/tests/platform_only_declaration_scope.rs:173:9:
+thread 'a_platform_only_declaration_applies_only_where_its_scope_does' (993170) panicked at crates/qcore-c-gateway/tests/platform_only_declaration_scope.rs:174:9:
 assertion `left == right` failed: pairs
   left: Safe
  right: Unknown
@@ -44,11 +72,17 @@ assertion `left == right` failed: pairs
 
 failures:
     a_certificate_is_bound_to_the_scope_s_target
+    a_cross_unit_home_reads_its_own_target_s_declaration
+    a_default_beside_a_scoped_declaration_needs_a_known_target
     a_platform_only_declaration_applies_only_where_its_scope_does
     a_second_provider_or_a_union_never_widens_a_scope
     a_target_outside_the_scope_has_no_contract_in_any_table
     an_unknown_target_admits_no_platform_only_declaration
+    verdict_lock_matches
 
-test result: FAILED. 1 passed; 5 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+test result: FAILED. 1 passed; 8 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
 
 error: test failed, to rerun pass `-p qcore-c-gateway --test platform_only_declaration_scope`
+error: 1 target failed:
+    `-p qcore-c-gateway --test platform_only_declaration_scope`
+gate_slot: exit 101; receipt 
