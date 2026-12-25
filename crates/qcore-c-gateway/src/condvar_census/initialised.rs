@@ -1718,6 +1718,16 @@ impl Reader<'_> {
             {
                 state.end(&name);
             }
+            // `memset(&b, …)`, and of its condvar alone.
+            if call.callees.is_empty()
+                && tables.overwriters.contains(&text)
+                && let Some(range) = call.arguments.first()
+                && let Some(name) = names
+                    .pointed(tokens, *range)
+                    .or_else(|| Some(names.condvar(tokens, *range)?.0.0))
+            {
+                self.overwrite(id, &names, &name, call.name, &mut state);
+            }
             for callee in &call.callees {
                 let Some(leaves) = self.leaves.get(callee).cloned() else {
                     continue;
@@ -1872,18 +1882,7 @@ impl Reader<'_> {
         let through = !declares && index > range.0 && at(index - 1) == "*";
         // A copy over a whole object holds no condvar.
         if through || (names.variable(name).is_some() && !declares) {
-            let site = format!("the copy at {}", self.site(id, index));
-            for held in self.held_by(&names, name) {
-                let Held::Key(key) = &held else { continue };
-                // By whatever name it is known.
-                state.ready.retain(|(_, other)| other != key);
-                let object = Raw {
-                    variable: names.variable(name).map(|_| name.to_owned()),
-                    ..raw(name, true)
-                };
-                state.raw.insert((held, site.clone(), index), object);
-            }
-            return;
+            return self.overwrite(id, &names, name, index, state);
         }
         // The write may stand where it is not made.
         let guarded = (range.0..index).any(|index| evaluated::is_guard(at(index)));
@@ -1932,6 +1931,21 @@ impl Reader<'_> {
         }
         if let Some(before) = before {
             state.join(&before);
+        }
+    }
+
+    /// What `name` stands for, or points at, is written over at `index`.
+    fn overwrite(&self, id: usize, names: &Names, name: &str, index: usize, state: &mut State) {
+        let site = format!("the copy at {}", self.site(id, index));
+        for held in self.held_by(names, name) {
+            let Held::Key(key) = &held else { continue };
+            // By whatever name it is known.
+            state.ready.retain(|(_, other)| other != key);
+            let object = Raw {
+                variable: names.variable(name).map(|_| name.to_owned()),
+                ..raw(name, true)
+            };
+            state.raw.insert((held, site.clone(), index), object);
         }
     }
 

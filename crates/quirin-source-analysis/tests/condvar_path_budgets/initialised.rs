@@ -83,6 +83,8 @@ static void out_ready(struct box **slot)
 { struct box *p = malloc(sizeof(struct box)); if (p == NULL) { return; } make(p); *slot = p; }
 static void *raw_new(int size) { void *v = malloc(size); return v; }
 static void keep(struct engine *e, struct box *b) { e->data = b; }
+static void drop(struct engine *e)
+{ struct box *p = malloc(sizeof(struct box)); e->data = p; p = NULL; }
 static int look(struct box *b) { return b != NULL && b->done; }
 static void kill(struct box *b) { unlink(\"x\"); pthread_cond_destroy(&b->cond); }
 ";
@@ -247,6 +249,9 @@ fn a_declared_condvar_no_init_made_is_refused() {
             "struct box b; struct box *p = e.data; pthread_cond_init(&p->cond, NULL); FINISH",
             "struct box b; struct box *p = &b; p = e.data; pthread_cond_init(&p->cond, NULL); \
              FINISH",
+            "struct box b; INIT memset(&b, 0, sizeof(b)); FINISH",
+            "struct box b; INIT memset(&b.cond, 0, sizeof(b.cond)); FINISH",
+            "struct box b; struct box *p = &b; INIT memcpy(p, e.data, sizeof(*p)); FINISH",
             // The copy of a condvar is none.
             "struct box a; pthread_cond_init(&a.cond, NULL); struct box b = a; FINISH",
             "struct box a; struct box b; pthread_cond_init(&a.cond, NULL); INIT b = a; FINISH",
@@ -279,6 +284,9 @@ fn a_condvar_every_path_initialises_is_admitted() {
         "struct box b; struct box a; INIT FINISH",
         "struct box a; struct box b; e.data = &a; INIT FINISH",
     ]);
+    // The zeroing itself hands the box to a call that is not read.
+    let zeroed = "struct box b; memset(&b, 0, sizeof(b)); INIT FINISH";
+    assert!(last("", zeroed).0);
     let once = "struct box a; struct box b; INIT do { DESTROY b = a; } while (0);";
     assert!(last("", once).0);
     assert!(!last("", &once.replace("(0)", "(i)")).0);
@@ -415,6 +423,7 @@ fn an_allocated_condvar_needs_an_init() {
             "p = calloc(2, sizeof(struct box)); make(p); p++;",
             "struct box b; INIT keep(&e, malloc(sizeof(struct box))); p = e.data;",
             "struct box b; INIT p = bare(); keep(&e, p); p = e.data;",
+            "struct box b; INIT drop(&e); p = e.data;",
             "struct box *q = malloc(sizeof(struct box)); make(q); p = &q[1];",
             "struct box *q = calloc(2, sizeof(struct box)); make(q); p = q + 1;",
             "struct box b; INIT p = (struct box[]) { { .done = 1 } };",
@@ -607,8 +616,13 @@ fn an_object_from_code_that_is_not_read_is_refused() {
         "struct box a; e.data = &a; struct box b; INIT close_a(&b);"
     ));
     let copied = "static void close_a(struct box b) { pthread_cond_destroy(&b.cond); }\n";
-    let copied = census(copied, "struct box b; INIT close_a(b);");
-    assert!(!sites(&copied, "destroy", "close_a")[0].0);
+    for body in [
+        "struct box b; INIT close_a(b);",
+        "struct box b; INIT struct box *p = &b; close_a(*p);",
+    ] {
+        let found = sites(&census(copied, body), "destroy", "close_a")[0].0;
+        assert!(!found, "{body}");
+    }
     assert!(!found(
         "struct box b; struct box a; INIT close_a(&b); close_a(&a);"
     ));
@@ -624,8 +638,17 @@ fn an_object_from_code_that_is_not_read_is_refused() {
         );
     }
     let jumps = "static void jump(struct box *b) { make(b); goto out; out: pthread_cond_destroy(&b->cond); }\n";
-    let jump = census(jumps, "struct box b; jump(&b);");
-    assert!(!sites(&jump, "destroy", "jump")[0].0);
+    let over = "static void jump(struct box *b) { struct box a; goto out; out: *b = a; \
+                pthread_cond_destroy(&b->cond); }\n";
+    for (code, body) in [
+        (jumps, "struct box b; jump(&b);"),
+        (over, "struct box b; INIT jump(&b);"),
+    ] {
+        assert!(
+            !sites(&census(code, body), "destroy", "jump")[0].0,
+            "{code}"
+        );
+    }
 }
 
 /// Waits and signals, and threads.

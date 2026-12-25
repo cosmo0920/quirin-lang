@@ -164,6 +164,8 @@ pub struct ProgramSyncTables {
     pub allocators: &'static [&'static str],
     /// Calls that end the object their first argument points at.
     pub deallocators: &'static [&'static str],
+    /// Calls that write over what their first argument points at.
+    pub overwriters: &'static [&'static str],
     /// Calls that release storage another thread may retain.
     pub releases: &'static [&'static str],
     /// Calls that end the process (no release follows on the path).
@@ -192,6 +194,7 @@ pub const FLUENT_BIT_PROGRAM_SYNC: ProgramSyncTables = ProgramSyncTables {
     truth_macros: &["TEST_CHECK"],
     allocators: &["malloc", "calloc", "flb_malloc", "flb_calloc"],
     deallocators: &["free", "flb_free"],
+    overwriters: &["memset", "memcpy", "memmove", "bzero"],
     releases: &["unlink", "flb_destroy"],
     exits: &["exit", "abort", "_exit"],
     refused: &[
