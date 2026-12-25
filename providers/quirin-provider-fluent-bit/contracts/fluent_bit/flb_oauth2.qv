@@ -148,3 +148,60 @@ contract {
     ensures normal resource_borrowed(ctx);
     ensures normal resource_return_borrowed_from(ctx, nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`src/flb_oauth2.c`, static helpers):
+// - `oauth2_clone_config` (`:204-329`): applies defaults to `dst`, then
+//   deep-copies each `flb_sds_t` field from `src` into `dst` via
+//   `flb_sds_create` (destroying `dst`'s allocated fields via
+//   `flb_oauth2_config_destroy(dst)` and returning `-1` on any OOM). Neither
+//   `dst` nor `src` is freed, and `dst` retains no pointers into `src`.
+// - `oauth2_build_body` (`:985-1077`): returns a fresh caller-owned
+//   `flb_sds_t` (destroyed by `flb_sds_destroy` in `oauth2_refresh_locked`)
+//   or `NULL` on error (destroying temporary `body`/`assertion` on every
+//   error arm). Borrows `ctx`.
+// - `oauth2_refresh_locked` (`:1163-1178`): builds `body` via
+//   `oauth2_build_body`, executes `oauth2_http_request(ctx, body)` (which
+//   releases its upstream connection and destroys its HTTP client on every
+//   path, updating `ctx->access_token`/`token_type`), destroys `body`, and
+//   returns scalar status `i32`. Borrows `ctx`.
+// - `oauth2_get_token_locked` (`:1391-1407`): refreshes via
+//   `oauth2_refresh_locked` when needed, then unconditionally writes
+//   `*token_out = ctx->access_token` (unowned pointer borrowed from `ctx`)
+//   and returns `0` iff `*token_out != NULL` (else `-1`).
+
+extern fn oauth2_clone_config(dst: ptr<mut, u8>,
+                              src: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(dst);
+    ensures normal resource_borrowed(src);
+    ensures normal resource_return_none();
+};
+
+extern fn oauth2_build_body(ctx: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn oauth2_refresh_locked(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn oauth2_get_token_locked(ctx: ptr<mut, u8>,
+                                  token_out: ptr<mut, ptr<mut, u8>>,
+                                  force_refresh: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(token_out);
+    ensures normal resource_on_return(eq, 0, resource_written(token_out));
+    ensures normal resource_out_derived(token_out, ctx, nonnull);
+    ensures normal resource_borrowed(force_refresh);
+    ensures normal resource_return_none();
+};

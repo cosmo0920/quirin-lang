@@ -191,3 +191,27 @@ contract {
     ensures normal resource_borrowed(timestamp);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave M3):
+// - `flb_log_event_encoder_update_internal_state`
+//   (`src/flb_log_event_encoder.c:44-49`, static inline): synchronizes
+//   `context->output_buffer` and `context->output_length` from
+//   `context->buffer`; borrows `context`.
+extern fn flb_log_event_encoder_update_internal_state(context: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_return_none();
+};
+
+// - `flb_log_event_encoder_emit_record` (`src/flb_log_event_encoder.c:188-319`,
+//   `include/fluent-bit/flb_log_event_encoder.h:264`): encodes the current
+//   record from `context`'s own fields into `context->buffer`, rolls back
+//   `context->buffer.size` on failure, updates internal state, and resets
+//   record fields; borrows `context` and returns an `int` status.
+extern fn flb_log_event_encoder_emit_record(context: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_return_none();
+};

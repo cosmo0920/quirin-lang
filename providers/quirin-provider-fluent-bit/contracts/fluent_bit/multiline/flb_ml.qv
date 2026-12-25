@@ -78,3 +78,14 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`src/multiline/flb_ml.c:83-98`, `include/fluent-bit/multiline/flb_ml.h:371`):
+// compares `str` via `strcasecmp` against `"regex"`, `"endswith"`, `"equal"`,
+// `"eq"` and returns the multiline type enum scalar (or `-1`). Borrows `str`.
+extern fn flb_ml_type_lookup(str: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(str);
+    ensures normal resource_return_none();
+};

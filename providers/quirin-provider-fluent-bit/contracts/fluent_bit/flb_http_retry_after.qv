@@ -80,3 +80,24 @@ contract {
     ensures normal resource_borrowed(invalid_count);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`src/flb_http_retry_after.c:205-292`, static):
+// - `parse_http_date`: parses an HTTP-date string (`value[0..length]`) against
+//   `received_wall_time_ms` using only pure local helpers and `memchr`,
+//   writing `*date_ms` on `return 0` (`:289-291`) and returning `-1` on
+//   failure without modifying `*date_ms`; borrows all arguments, no heap
+//   allocation or pointer retention.
+extern fn parse_http_date(value: ptr<const, u8>,
+                          length: usize,
+                          received_wall_time_ms: i64,
+                          date_ms: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_borrowed(received_wall_time_ms);
+    ensures normal resource_borrowed(date_ms);
+    ensures normal resource_on_return(eq, 0, resource_written(date_ms));
+    ensures normal resource_return_none();
+};

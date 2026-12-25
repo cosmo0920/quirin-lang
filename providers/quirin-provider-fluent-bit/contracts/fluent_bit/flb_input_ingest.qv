@@ -84,3 +84,27 @@ contract {
     ensures normal resource_borrowed(allocation_size);
     ensures normal resource_return_none();
 };
+
+// `flb_input_ingress_queue_log_take_records` (`src/flb_input_ingest.c:747-758`,
+// pinned commit da48bebbd8): thin wrapper forwarding directly to
+// `flb_input_ingress_queue_log_take_internal` with `processed = FLB_FALSE`;
+// unconditionally consumes `buf` when non-NULL and borrows all other
+// arguments.
+extern fn flb_input_ingress_queue_log_take_records(ins: ptr<mut, u8>,
+                                                   records: usize,
+                                                   tag: ptr<const, u8>,
+                                                   tag_len: usize,
+                                                   buf: ptr<mut, u8>,
+                                                   buf_size: usize,
+                                                   allocation_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(records);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_consumed(buf, nullable);
+    ensures normal resource_borrowed(buf_size);
+    ensures normal resource_borrowed(allocation_size);
+    ensures normal resource_return_none();
+};

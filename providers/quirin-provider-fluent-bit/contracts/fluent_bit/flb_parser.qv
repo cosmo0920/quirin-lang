@@ -57,3 +57,85 @@ contract {
     ensures normal resource_borrowed(subsec);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave M5):
+// - `flb_parser_conf_file_stat` (`src/flb_parser.c:1696-1715`,
+//   `include/fluent-bit/flb_parser.h:129`): resolves `file` against
+//   `config->conf_path` into a stack buffer via `flb_utils_resolve_config_path`
+//   and calls `stat`; borrows `file` and `config`, returns `0`, `-1`, or `-2`.
+// - `flb_parser_destroy` (`src/flb_parser.c:1080-1119`,
+//   `include/fluent-bit/flb_parser.h:136`): dereferences `parser->type`
+//   unconditionally (`:1084`), frees all owned parser fields (`regex`, `p_regex`,
+//   `name`, `time_fmt*`, `time_key`, `time_zone*`, `types`, `decoders`), unlinks
+//   `parser->_head`, and calls `flb_free(parser)` on every path; releases
+//   non-NULL `parser`.
+// - `proc_types_str` (`src/flb_parser.c:1137-1189`, file-static, single TU
+//   across the tree): splits `types_str` with `flb_utils_split`, allocates
+//   `*types = flb_malloc(sizeof(struct flb_parser_types) * types_num)`
+//   unconditionally, populates entries, frees `split`, and returns the count;
+//   borrows `types_str`, writes a fresh heap-owned array through `types`
+//   (`nullable`), returns `int`.
+// - `tzif_tm2time` (`src/flb_parser.c:560-587`, file-static, single TU across
+//   the tree): copies `src->tm` to a stack `struct tm`, converts via `timegm`
+//   and read-only lookups in `tz`, and returns a `time_t` scalar (`i64`);
+//   borrows `tz` and `src`.
+// - `tzif_load` (`src/flb_parser.c:453-533`, file-static, single TU across
+//   the tree): resolves `iana_zone` into a stack path, reads the TZif file
+//   into a temporary buffer (closed and freed on every path), and delegates to
+//   `tzif_parse_data(..., tz)` which populates caller-owned `tz` in place (or
+//   calls `tzif_destroy(tz)` to clean internal arrays without freeing `tz` on
+//   failure); borrows `iana_zone` and `tz`, returns `0` or `-1`.
+//
+// Omitted fail-closed in Wave M5:
+// - `flb_parser_create_with_time_zone` (`src/flb_parser.c:809-1056`,
+//   `include/fluent-bit/flb_parser.h:113`): links the allocated parser into
+//   `config->parsers` (borrowed from `config` on non-NULL return) and transfers
+//   ownership of `types` (when `types_len != 0`) and `decoders` (when non-NULL)
+//   into the parser ONLY on non-NULL return while leaving both caller-owned on
+//   `NULL` return (`flb_interim_parser_destroy` preserves them and
+//   `flb_parser_load_parser_definitions:1416-1426` frees them on failure);
+//   pointer-return-conditioned parameter consumption is not expressible in
+//   `resource_contract_v1`.
+
+extern fn flb_parser_conf_file_stat(file: ptr<const, u8>,
+                                    config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(file);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_parser_destroy(parser: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(parser, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn proc_types_str(types_str: ptr<const, u8>,
+                         types: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(types_str);
+    ensures normal resource_out(types, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn tzif_tm2time(tz: ptr<mut, u8>,
+                       src: ptr<const, u8>) -> i64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tz);
+    ensures normal resource_borrowed(src);
+    ensures normal resource_return_none();
+};
+
+extern fn tzif_load(iana_zone: ptr<const, u8>,
+                    tz: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(iana_zone);
+    ensures normal resource_borrowed(tz);
+    ensures normal resource_return_none();
+};

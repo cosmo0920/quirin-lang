@@ -120,3 +120,89 @@ contract {
     ensures normal resource_borrowed(config);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave M3):
+// - `log_open_sink` (`src/flb_log.c:148-158`, static): opens `log->out` into
+//   `log->out_fd` (owned internally by `log`), returning `0` or `-1`; borrows
+//   `log`.
+extern fn log_open_sink(log: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(log);
+    ensures normal resource_return_none();
+};
+
+// - `log_close_sink` (`src/flb_log.c:160-166`, static): closes `log->out_fd`
+//   when `!= -1` and resets it to `-1` without freeing `log`; borrows `log`.
+extern fn log_close_sink(log: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(log);
+    ensures normal resource_return_none();
+};
+
+// - `log_queue_cleanup` (`src/flb_log.c:314-321`, static): drains `queue`
+//   (populated exclusively by `log_pipeline_mirror` with freshly cloned
+//   records via `log_record_clone`) by popping and destroying each private
+//   `struct flb_log_record` without freeing `queue`; borrows `queue`.
+extern fn log_queue_cleanup(queue: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(queue);
+    ensures normal resource_return_none();
+};
+
+// - `log_queue_dequeue` (`src/flb_log.c:453-476`, static): locks
+//   `log->queue_mutex`, unlinks and returns the head `struct flb_log_record *`
+//   (caller-owned, freed via `flb_free`/`flb_log_record_destroy`) or `NULL`
+//   when empty; borrows `log`.
+extern fn log_queue_dequeue(log: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(log);
+    ensures normal resource_return_owned(nullable);
+};
+
+// - `flb_log_cache_create` (`src/flb_log.c:572-610`,
+//   `include/fluent-bit/flb_log.h:191`): allocates a fresh
+//   `struct flb_log_cache` with `size` entry nodes and `flb_sds_t` buffers
+//   owned by the cache (destroying partial allocations on failure), returning
+//   the caller-owned cache (freed by `flb_log_cache_destroy`) or `NULL`;
+//   borrows both scalar arguments.
+extern fn flb_log_cache_create(timeout_seconds: i32, size: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(timeout_seconds);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_owned(nullable);
+};
+
+// - `flb_log_cache_get_target` (`src/flb_log.c:664-690`,
+//   `include/fluent-bit/flb_log.h:194`): scans `cache->entries` and returns
+//   an unused, expired, or oldest `struct flb_log_cache_entry *` owned by
+//   `cache`, or `NULL` if empty; borrows `cache` and `ts`.
+extern fn flb_log_cache_get_target(cache: ptr<mut, u8>, ts: u64) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cache);
+    ensures normal resource_borrowed(ts);
+    ensures normal resource_return_borrowed_from(cache, nullable);
+};
+
+// - `flb_log_cache_check_suppress_interval` (`src/flb_log.c:698-746`,
+//   `include/fluent-bit/flb_log.h:197`): looks up `msg_buf[0..msg_size]` in
+//   `cache` and, when absent, copies it into a target entry's `flb_sds_t`
+//   buffer via `flb_sds_copy` without retaining or freeing `msg_buf` or
+//   `cache`; borrows all arguments and returns `FLB_TRUE`/`FLB_FALSE`.
+extern fn flb_log_cache_check_suppress_interval(cache: ptr<mut, u8>,
+                                                msg_buf: ptr<mut, u8>,
+                                                msg_size: usize,
+                                                interval_seconds: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cache);
+    ensures normal resource_borrowed(msg_buf);
+    ensures normal resource_borrowed(msg_size);
+    ensures normal resource_borrowed(interval_seconds);
+    ensures normal resource_return_none();
+};

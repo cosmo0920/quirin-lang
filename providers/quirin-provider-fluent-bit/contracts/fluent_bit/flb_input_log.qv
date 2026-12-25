@@ -43,3 +43,100 @@ contract {
     ensures normal resource_borrowed(buf_size);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `route_payload_destroy` (`src/flb_input_log.c:58-77`, single static
+//   definition): returns early on `NULL`, unlinks `&payload->_head` when
+//   linked, destroys `payload->tag`, frees `payload->data`, and frees
+//   `payload`.
+// - `encode_cfl_object_or_empty` (`src/flb_input_log.c:341-354`, single static
+//   definition): returns `-1` if `out_buf` or `out_size` is `NULL`; otherwise
+//   delegates to `flb_mp_cfl_to_msgpack(obj, out_buf, out_size)` (when
+//   `obj != NULL`) or `encode_empty_map(out_buf, out_size)` (`:319-339`). On
+//   `0` return, `*out_buf` receives an owned heap buffer (nullable if
+//   `mp_sbuf.data` is empty) and `*out_size` receives its length; on nonzero
+//   return, `*out_buf` is unwritten and no ownership transfers.
+// - `input_log_append_processed_internal` (`src/flb_input_log.c:1542-1613`,
+//   single static definition): runs `split_and_append_route_payloads` (which
+//   borrows `buf`/`tag`, appends copies, and destroys all temporary route
+//   payloads, router context, and event chunk before returning), appends by
+//   copy via `flb_input_chunk_append_raw_local` or `flb_input_chunk_append_raw`,
+//   and optionally applies base direct routes. Borrows all arguments; returns
+//   status `i32`.
+// - `input_log_append_output` (`src/flb_input_log.c:1616-1633`, single static
+//   definition): enqueues a copy via
+//   `flb_input_chunk_ring_buffer_enqueue_log_routing` for threaded inputs with
+//   conditional routes, or delegates to `input_log_append_processed_internal`.
+//   Borrows all arguments; returns status `i32`.
+// - `input_log_processor_tag` (`src/flb_input_log.c:1636-1651`, single static
+//   definition): unconditionally dereferences `*tag` (`nonnull`), returning
+//   early without writing `*tag` or `*tag_len` when `*tag != NULL`, and
+//   otherwise populating `*tag` with `ins->tag` or `ins->name` (borrowed from
+//   `ins`) and `*tag_len` with its length.
+
+extern fn route_payload_destroy(payload: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(payload, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn encode_cfl_object_or_empty(obj: ptr<mut, u8>,
+                                     out_buf: ptr<mut, ptr<mut, u8>>,
+                                     out_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(obj);
+    ensures normal resource_on_return(eq, 0, resource_out(out_buf, nullable));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_buf));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_return_none();
+};
+
+extern fn input_log_append_processed_internal(ins: ptr<mut, u8>,
+                                              records: usize,
+                                              tag: ptr<const, u8>,
+                                              tag_len: usize,
+                                              buf: ptr<const, u8>,
+                                              buf_size: usize,
+                                              local_append: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(records);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(buf_size);
+    ensures normal resource_borrowed(local_append);
+    ensures normal resource_return_none();
+};
+
+extern fn input_log_append_output(ins: ptr<mut, u8>,
+                                  records: usize,
+                                  tag: ptr<const, u8>,
+                                  tag_len: usize,
+                                  buf: ptr<const, u8>,
+                                  buf_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(records);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(buf_size);
+    ensures normal resource_return_none();
+};
+
+extern fn input_log_processor_tag(ins: ptr<mut, u8>,
+                                  tag: ptr<mut, ptr<const, u8>>,
+                                  tag_len: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_out_derived(tag, ins, nonnull);
+    ensures normal resource_return_none();
+};

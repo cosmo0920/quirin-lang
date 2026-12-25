@@ -87,3 +87,21 @@ contract {
     ensures normal resource_borrowed(arguments);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave M3):
+// - `flb_log_event_encoder_append_fluent_bit_v1_timestamp`
+//   (`src/flb_log_event_encoder_primitives.c:533-541`,
+//   `include/fluent-bit/flb_log_event_encoder_primitives.h:171-174`): forwards
+//   directly to `flb_log_event_encoder_append_forward_v1_timestamp`, packing
+//   `value`'s timestamp bytes into `context`'s target field; borrows all
+//   arguments and returns an `int` status.
+extern fn flb_log_event_encoder_append_fluent_bit_v1_timestamp(context: ptr<mut, u8>,
+                                                               target_field: i32,
+                                                               value: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(target_field);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};

@@ -64,3 +64,17 @@ contract {
     ensures normal resource_borrowed(field);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave M3):
+// - `flb_log_event_encoder_dynamic_field_destroy`
+//   (`src/flb_log_event_encoder_dynamic_field.c:266-279`,
+//   `include/fluent-bit/flb_log_event_encoder_dynamic_field.h:95-96`): resets
+//   `field` (flushing/freeing its own internal scopes), destroys
+//   `field->buffer` (`msgpack_sbuffer_destroy`), and clears
+//   `field->initialized` without freeing `field` itself; borrows `field`.
+extern fn flb_log_event_encoder_dynamic_field_destroy(field: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(field);
+    ensures normal resource_return_none();
+};

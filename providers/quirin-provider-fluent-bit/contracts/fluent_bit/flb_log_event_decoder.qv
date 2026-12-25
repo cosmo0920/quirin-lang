@@ -73,3 +73,16 @@ contract {
     ensures normal resource_borrowed(input_length);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave M3):
+// - `create_empty_map` (`src/flb_log_event_decoder.c:27-68`, static): packs an
+//   empty msgpack map into a stack `msgpack_sbuffer`, unpacks it into
+//   `context->unpacked_empty_map` (owned by `context`), sets
+//   `context->empty_map` to `&context->unpacked_empty_map.data`, destroys the
+//   temporary sbuffer, and returns a status code; borrows `context`.
+extern fn create_empty_map(context: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_return_none();
+};

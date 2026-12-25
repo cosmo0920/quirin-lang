@@ -11,3 +11,16 @@ contract {
     ensures normal resource_borrowed(pos);
     ensures normal resource_return_interior(uri, nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`src/flb_uri.c:33-69`, `include/fluent-bit/flb_uri.h:60`): allocates a
+// fresh `flb_sds_t` via `flb_sds_create_size(len * 2)`, percent-encodes
+// `uri[0..len]` into it (destroying `buf` and returning `NULL` on any error),
+// and returns the caller-owned `flb_sds_t` (or `NULL`). Borrows `uri` and `len`.
+extern fn flb_uri_encode(uri: ptr<const, u8>, len: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(uri);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_owned(nullable);
+};

@@ -63,3 +63,16 @@ contract {
     ensures normal resource_borrowed(window_size);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`src/flb_ring_buffer.c:165-180`, static): locks `rb->lock`; if
+// `rb->event_loop != NULL`, unregisters `rb->signal_event` via `mk_event_del`,
+// destroys `rb->signal_channels` via `flb_pipe_destroy`, frees
+// `rb->signal_event`, and clears `signal_event`/`data_window`/`event_loop`;
+// unlocks `rb->lock`. Does NOT free `rb` itself; borrows `rb`.
+extern fn flb_ring_buffer_remove_event_loop(rb: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(rb);
+    ensures normal resource_return_none();
+};

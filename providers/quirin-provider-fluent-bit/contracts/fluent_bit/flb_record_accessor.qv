@@ -54,3 +54,51 @@ contract {
     ensures normal resource_released(ra, nonnull);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave M5):
+// - `ra_parse_string` (`src/flb_record_accessor.c:35-48`, file-static, single
+//   TU across the tree): ignores `ra` and passes `buf + start` and
+//   `end - start` to `flb_ra_parser_string_create`, which copies the slice
+//   without retaining `buf` and returns a fresh heap-owned
+//   `struct flb_ra_parser *` (released by `flb_ra_parser_destroy`) or `NULL`.
+// - `flb_ra_create_str_from_list` (`src/flb_record_accessor.c:365-425`,
+//   `include/fluent-bit/flb_record_accessor.h:68`): returns `NULL` if
+//   `str_list` is `NULL` or empty; allocates `str = flb_sds_create_size(256)`
+//   and temporary `strs = flb_sds_list_create_str_array(str_list)` without
+//   retaining `str_list`, formats into `str` (growing via `flb_sds_increase`),
+//   destroys `strs` and `str` on error (returning `NULL`), or destroys `strs`
+//   and returns the fresh heap-owned `flb_sds_t` (released by
+//   `flb_sds_destroy`).
+// - `ra_translate_string` (`src/flb_record_accessor.c:517-523`, file-static,
+//   single TU across the tree): calls
+//   `flb_sds_cat(buf, rp->key->name, flb_sds_len(rp->key->name))` and returns
+//   its result; borrows `rp`, requires a non-NULL owned `buf`, leaves `buf`
+//   intact on `NULL` return, and consumes/replaces `buf` on non-NULL return.
+
+extern fn ra_parse_string(ra: ptr<mut, u8>,
+                          buf: ptr<mut, u8>,
+                          start: i32,
+                          end: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ra);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(start);
+    ensures normal resource_borrowed(end);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_ra_create_str_from_list(str_list: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(str_list);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn ra_translate_string(rp: ptr<mut, u8>, buf: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(rp);
+    ensures normal resource_owned(buf, nonnull);
+    ensures normal resource_return_reallocated(buf, nullable);
+};
