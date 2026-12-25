@@ -506,6 +506,17 @@ impl crate::indexed_collection::Scalars for AbstractState {
 pub(super) const MAX_ALIAS_TARGETS: usize = 8;
 
 impl AbstractState {
+    /// Forget the guard facts of C04.24 ([`Self::guarded_nonnull`],
+    /// [`Self::guarded_null`]). They are branch facts about untracked names,
+    /// not custody relations, and they only ever decide an arena actual's
+    /// nullness: without them that decision refuses (`Unknown`), so
+    /// forgetting is always conservative. [`Self::arena_borrowed`] is a
+    /// custody relation and stays.
+    pub(super) fn forget_guard_facts(&mut self) {
+        self.guarded_nonnull.clear();
+        self.guarded_null.clear();
+    }
+
     /// Join an incoming edge's state into this one; returns whether anything
     /// changed.
     ///
@@ -3793,6 +3804,8 @@ pub(super) fn transfer_dispatch(
             ..
         } => {
             if self_link_init::admits(&state, actual, context.allow_self_init_frame) {
+                let mut state = state;
+                state.forget_guard_facts();
                 state
             } else {
                 base(

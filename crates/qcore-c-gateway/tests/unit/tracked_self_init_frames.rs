@@ -274,6 +274,20 @@ fn framed(s: &AbstractState) -> Option<AbstractState> {
 }
 
 #[test]
+fn the_additive_frame_forgets_branch_facts_and_refuses_an_arena_borrow() {
+    let plain = initial();
+    let mut guarded = plain.clone();
+    guarded.guarded_nonnull.insert("flag".into());
+    guarded.guarded_null.insert("arena".into());
+    let expected = framed(&plain);
+    assert!(expected.is_some());
+    assert_eq!(framed(&guarded), expected);
+    let mut borrowed = plain;
+    borrowed.arena_borrowed.insert("handle".into(), 3);
+    assert!(framed(&borrowed).is_none());
+}
+
+#[test]
 fn the_complete_ledger_partial_links_and_plain_or_derived_aliases_survive() {
     let mut s = initial();
     assert!(

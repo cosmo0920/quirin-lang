@@ -12816,6 +12816,11 @@ that only when every arriving edge has it.
     Current owner identity aliases must be known, nonnull, singleton and source
     type compatible. Older aggregate-store alias refusals remain unchanged.
     A declined optional probe restores its reading and consultation state.
+    The guard facts of C04.24 (an untracked name tested null or non-null) are
+    branch facts, not custody relations: every route, rule 36a's included,
+    admits a state holding them and forgets them in its output, which can only
+    leave a later arena decision undecided (`Unknown`). An arena borrow is a
+    custody relation and still declines.
     The existing indirect-access check must add no diagnostic or state change.
     The default route forgets all owner-rooted member pointer facts through
     every alias. The nondefault route retains only existing protected direct

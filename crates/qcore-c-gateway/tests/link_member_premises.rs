@@ -189,6 +189,21 @@ const FIXTURES: &[(&str, &str, AnalysisStatus, Option<&str>)] = &[
         AnalysisStatus::Unknown,
         Some(NOT_INITIALISED),
     ),
+    // A scalar test before the initialisation says nothing about the links.
+    (
+        "held-initialised-and-destroyed-under-a-flag",
+        "void subject(int c) { struct item *e = q_alloc();
+         if (c) { mk_list_init(&e->_head); item_destroy(e); } else { q_free(e); } }",
+        AnalysisStatus::Safe,
+        None,
+    ),
+    (
+        "held-half-initialised-under-a-flag",
+        "void subject(int c) { struct item *e = q_alloc();
+         if (c) { mk_list_half_init(&e->_head); item_destroy(e); } else { q_free(e); } }",
+        AnalysisStatus::Unknown,
+        Some(NOT_INITIALISED),
+    ),
     (
         "held-other-member-initialised",
         "void subject(void) { struct pair *p = q_alloc(); mk_list_init(&p->_rotate); pair_destroy(p); }",

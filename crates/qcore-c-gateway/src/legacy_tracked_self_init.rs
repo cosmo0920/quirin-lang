@@ -528,6 +528,8 @@ pub(super) fn apply(state: &AbstractState, base: &str) -> Option<AbstractState> 
     // record an earlier initialisation established is a fact about those
     // writes, not a custody relation, and this route's own output.
     frame.link_ready.clear();
+    // Branch facts about untracked names (C04.24): the output forgets them.
+    frame.forget_guard_facts();
     if frame != AbstractState::default() {
         return None;
     }
@@ -552,6 +554,7 @@ pub(super) fn apply(state: &AbstractState, base: &str) -> Option<AbstractState> 
         return None;
     }
     let mut output = state.clone();
+    output.forget_guard_facts();
     output.pointers.retain(|place, _| !affected(place));
     Some(output)
 }
@@ -601,6 +604,8 @@ pub(super) fn apply_frame(
     // Card LERI-HELD-AND-LINK-MEMBER-PREMISES (gateway rule 46): as in
     // [`apply`], a link record is not a custody relation.
     residue.link_ready.clear();
+    // Branch facts about untracked names (C04.24): the output forgets them.
+    residue.forget_guard_facts();
     if residue != AbstractState::default() {
         return None;
     }
@@ -686,6 +691,7 @@ pub(super) fn apply_frame(
         }
     }
     let mut output = state.clone();
+    output.forget_guard_facts();
     output
         .pointers
         .retain(|place, _| name(place) || protected(place));
