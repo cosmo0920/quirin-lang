@@ -86,16 +86,9 @@ contract {
 //   calls `tzif_destroy(tz)` to clean internal arrays without freeing `tz` on
 //   failure); borrows `iana_zone` and `tz`, returns `0` or `-1`.
 //
-// Omitted fail-closed in Wave M5:
-// - `flb_parser_create_with_time_zone` (`src/flb_parser.c:809-1056`,
-//   `include/fluent-bit/flb_parser.h:113`): links the allocated parser into
-//   `config->parsers` (borrowed from `config` on non-NULL return) and transfers
-//   ownership of `types` (when `types_len != 0`) and `decoders` (when non-NULL)
-//   into the parser ONLY on non-NULL return while leaving both caller-owned on
-//   `NULL` return (`flb_interim_parser_destroy` preserves them and
-//   `flb_parser_load_parser_definitions:1416-1426` frees them on failure);
-//   pointer-return-conditioned parameter consumption is not expressible in
-//   `resource_contract_v1`.
+// Note (Card Y7): `flb_parser_create_with_time_zone` (and `flb_parser_create`)
+// previously omitted in Wave M5 are now declared below using C04.28
+// `resource_consumed_on_nonnull_result` for `types` and `decoders`.
 
 extern fn flb_parser_conf_file_stat(file: ptr<const, u8>,
                                     config: ptr<mut, u8>) -> i32
@@ -155,5 +148,144 @@ contract {
     ensures normal resource_borrowed(len);
     ensures normal resource_borrowed(tmdiff);
     ensures normal resource_on_return(eq, 0, resource_written(tmdiff));
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card Y7):
+// - `flb_parser_create_with_time_zone` (`src/flb_parser.c:809-1056`,
+//   `include/fluent-bit/flb_parser.h:113`): allocates `struct flb_parser`,
+//   links it into `config->parsers` (borrowed from `config` on non-NULL
+//   return), and consumes `types` and `decoders` iff the return value is
+//   non-NULL (on every `return NULL` path, `flb_interim_parser_destroy`
+//   preserves `types` and `decoders` so they remain caller-owned). Borrows all
+//   other parameters; invokes no callbacks.
+// - `flb_parser_create` (`src/flb_parser.c:1058-1078`,
+//   `include/fluent-bit/flb_parser.h`): direct wrapper forwarding to
+//   `flb_parser_create_with_time_zone` with `time_zone = NULL`. Same custody.
+// - `flb_interim_parser_destroy` (`src/flb_parser.c:778-807`, `static`, unique
+//   across the tree): dereferences `parser->type` unconditionally (`:780`),
+//   frees all interim fields (excluding `types` and `decoders`), unlinks
+//   `parser->_head` (`:805`), and calls `flb_free(parser)` (`:806`). Releases
+//   non-NULL `parser`; invokes no callbacks.
+// - `time_zone_data_create` (`src/flb_parser.c:640-671`, `static`, unique
+//   across the tree): allocates `struct tzif` (or `struct windows_time_zone`)
+//   via `flb_calloc`, populates it via `tzif_load` (or `windows_time_zone_load`),
+//   frees on failure, and returns the caller-owned handle or `NULL`. Borrows
+//   `iana_zone`.
+// - `time_zone_data_destroy` (`src/flb_parser.c:673-683`, `static`, unique
+//   across the tree): NULL-guarded (`:675`), releases internal `tzif` arrays
+//   via `tzif_destroy` (non-Windows), and calls `flb_free(data)` (`:682`).
+//   Releases nullable `data`.
+// - `tzif_time2tm` (`src/flb_parser.c:589-603`, `static`, unique across the
+//   tree): looks up UTC type via `tzif_type_at_utc`, returns `-1` if out of
+//   range, otherwise converts via `gmtime_r(&local_time, out_tm)` and returns
+//   `0`. Borrows all arguments; writes `*out_tm` on `return 0`.
+extern fn flb_parser_create_with_time_zone(name: ptr<const, u8>,
+                                           format: ptr<const, u8>,
+                                           p_regex: ptr<const, u8>,
+                                           skip_empty: i32,
+                                           time_fmt: ptr<const, u8>,
+                                           time_key: ptr<const, u8>,
+                                           time_offset: ptr<const, u8>,
+                                           time_keep: i32,
+                                           time_strict: i32,
+                                           time_system_timezone: i32,
+                                           time_zone: ptr<const, u8>,
+                                           logfmt_no_bare_keys: i32,
+                                           types: ptr<mut, u8>,
+                                           types_len: i32,
+                                           decoders: ptr<mut, u8>,
+                                           config: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(format);
+    ensures normal resource_borrowed(p_regex);
+    ensures normal resource_borrowed(skip_empty);
+    ensures normal resource_borrowed(time_fmt);
+    ensures normal resource_borrowed(time_key);
+    ensures normal resource_borrowed(time_offset);
+    ensures normal resource_borrowed(time_keep);
+    ensures normal resource_borrowed(time_strict);
+    ensures normal resource_borrowed(time_system_timezone);
+    ensures normal resource_borrowed(time_zone);
+    ensures normal resource_borrowed(logfmt_no_bare_keys);
+    ensures normal resource_borrowed(types);
+    ensures normal resource_consumed_on_nonnull_result(types, nullable);
+    ensures normal resource_borrowed(types_len);
+    ensures normal resource_borrowed(decoders);
+    ensures normal resource_consumed_on_nonnull_result(decoders, nullable);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_borrowed_from(config, nullable);
+};
+
+extern fn flb_parser_create(name: ptr<const, u8>,
+                            format: ptr<const, u8>,
+                            p_regex: ptr<const, u8>,
+                            skip_empty: i32,
+                            time_fmt: ptr<const, u8>,
+                            time_key: ptr<const, u8>,
+                            time_offset: ptr<const, u8>,
+                            time_keep: i32,
+                            time_strict: i32,
+                            time_system_timezone: i32,
+                            logfmt_no_bare_keys: i32,
+                            types: ptr<mut, u8>,
+                            types_len: i32,
+                            decoders: ptr<mut, u8>,
+                            config: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(format);
+    ensures normal resource_borrowed(p_regex);
+    ensures normal resource_borrowed(skip_empty);
+    ensures normal resource_borrowed(time_fmt);
+    ensures normal resource_borrowed(time_key);
+    ensures normal resource_borrowed(time_offset);
+    ensures normal resource_borrowed(time_keep);
+    ensures normal resource_borrowed(time_strict);
+    ensures normal resource_borrowed(time_system_timezone);
+    ensures normal resource_borrowed(logfmt_no_bare_keys);
+    ensures normal resource_borrowed(types);
+    ensures normal resource_consumed_on_nonnull_result(types, nullable);
+    ensures normal resource_borrowed(types_len);
+    ensures normal resource_borrowed(decoders);
+    ensures normal resource_consumed_on_nonnull_result(decoders, nullable);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_borrowed_from(config, nullable);
+};
+
+extern fn flb_interim_parser_destroy(parser: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_unpublished(parser, _head);
+    ensures normal resource_released(parser, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn time_zone_data_create(iana_zone: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(iana_zone);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn time_zone_data_destroy(data: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(data, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn tzif_time2tm(tz: ptr<mut, u8>,
+                       time: i64,
+                       out_tm: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tz);
+    ensures normal resource_borrowed(time);
+    ensures normal resource_borrowed(out_tm);
+    ensures normal resource_on_return(eq, 0, resource_written(out_tm));
     ensures normal resource_return_none();
 };

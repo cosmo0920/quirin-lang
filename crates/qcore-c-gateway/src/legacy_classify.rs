@@ -2057,6 +2057,20 @@ impl Parser<'_> {
                         arguments[effect.param_index] = Some("0".to_owned());
                     }
                 }
+                // Card U15 / Y1 (§C04.25.2 / §C04.31): preserve null pointer
+                // constants at `resource_released_on_return` positions so
+                // transfer can distinguish `ParamState::NullPtr` (`NoOp` under
+                // `nullable`, `UnsafeViolation` under `nonnull`) from
+                // `ParamState::Unknown`.
+                for effect in &contract.conditional_releases {
+                    if let Some(raw_arg) = raw_arguments
+                        .as_ref()
+                        .and_then(|args| args.get(effect.param_index))
+                        && return_call::is_null_pointer_constant(raw_arg)
+                    {
+                        arguments[effect.param_index] = Some("0".to_owned());
+                    }
+                }
                 // Card U14 / X2 (§C04.19.5 / §C04.30): extract the out-slot
                 // destination name (e.g. `&out_buf` -> `out_buf`) at
                 // `callback_return_outs` out-parameter positions.

@@ -1,0 +1,32 @@
+// SPDX-License-Identifier: Apache-2.0
+// Contracts for plugins/in_blob/blob_db.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `blob_db_open` (`plugins/in_blob/blob_db.c:77-105`): borrows `ctx` and
+//   `db_path`, opens an `flb_sqldb` handle via `flb_sqldb_open`, creates the
+//   `in_blob_files` table and prepares statements on `ctx`, closes `db` on any
+//   setup failure, and returns the owned `struct flb_sqldb *` or `NULL`.
+// - `blob_db_close` (`plugins/in_blob/blob_db.c:107-135`): borrows `ctx`;
+//   returns `0` when `ctx->db == NULL`, otherwise finalizes non-NULL prepared
+//   statements (`stmt_get_file`, `stmt_insert_file`, `stmt_delete_file`),
+//   closes `ctx->db` via `flb_sqldb_close`, resets `ctx->db = NULL`, and
+//   returns the close status.
+
+extern fn blob_db_open(ctx: ptr<mut, u8>,
+                       db_path: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(db_path);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn blob_db_close(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+    quant live #ctx: blob_ctx.db |-> #released;
+};

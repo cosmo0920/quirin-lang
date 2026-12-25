@@ -2797,6 +2797,8 @@ fn load_function_in(
     let mut event_registrations: Vec<qcore_schemas::contract::EventRegistrationEffect> = Vec::new();
     let mut callback_return_outs: Vec<qcore_schemas::contract::CallbackReturnOutEffect> =
         Vec::new();
+    let mut conditional_releases: Vec<qcore_schemas::contract::ConditionalReleaseEffect> =
+        Vec::new();
     let mut callback_member_raw: Vec<String> = Vec::new();
     let mut return_out_raw: Vec<String> = Vec::new();
     let mut names = BTreeMap::new();
@@ -3336,6 +3338,79 @@ fn load_function_in(
             field_unchanged.push(qcore_schemas::contract::FieldUnchangedEffect {
                 param_index: parsed.param_index,
                 field_path: parsed.field_path,
+            });
+            continue;
+        }
+        // Card U15 / Y1 (§C04.25.2 / §C04.31, `QCore.ConditionalRelease`):
+        // `resource_released_on_return(p, eq|ne|ge|gt|le|lt, val, nullable|nonnull)`
+        // carries a signed integer threshold literal, so it is read before the
+        // identifier-only `predicate_call`.
+        if expression
+            .trim_start()
+            .strip_prefix(crate::conditional_release::PREDICATE_NAME)
+            .is_some_and(|rest| rest.trim_start().starts_with('('))
+        {
+            let param_names: Vec<&str> = decl
+                .parameters
+                .iter()
+                .map(|p| p.name.value.as_str())
+                .collect();
+            let param_types: Vec<&str> = decl
+                .parameters
+                .iter()
+                .map(|p| p.type_source.as_str())
+                .collect();
+            let return_type = decl
+                .result_type
+                .as_ref()
+                .map_or("", |result| result.source.as_str());
+            let parsed = crate::conditional_release::parse_conditional_release_clause(
+                expression,
+                &param_names,
+                &param_types,
+                return_type,
+            )
+            .map_err(|err| err.to_string())?;
+            if conditional_releases
+                .iter()
+                .any(|existing| existing.param_index == parsed.param_index)
+            {
+                return Err(format!(
+                    "duplicate `{}` for parameter `{}`",
+                    crate::conditional_release::PREDICATE_NAME,
+                    param_names[parsed.param_index]
+                ));
+            }
+            let op = match parsed.op {
+                crate::conditional_release::CmpOp::Eq => {
+                    qcore_schemas::relational_post::RelationOp::Eq
+                }
+                crate::conditional_release::CmpOp::Ne => {
+                    qcore_schemas::relational_post::RelationOp::Ne
+                }
+                crate::conditional_release::CmpOp::Ge => {
+                    qcore_schemas::relational_post::RelationOp::Ge
+                }
+                crate::conditional_release::CmpOp::Gt => {
+                    qcore_schemas::relational_post::RelationOp::Gt
+                }
+                crate::conditional_release::CmpOp::Le => {
+                    qcore_schemas::relational_post::RelationOp::Le
+                }
+                crate::conditional_release::CmpOp::Lt => {
+                    qcore_schemas::relational_post::RelationOp::Lt
+                }
+            };
+            conditional_releases.push(qcore_schemas::contract::ConditionalReleaseEffect {
+                param_index: parsed.param_index,
+                return_relation: qcore_schemas::relational_post::ReturnRelation::new(
+                    op,
+                    parsed.threshold,
+                ),
+                nullable: matches!(
+                    parsed.nullability,
+                    crate::conditional_release::Nullability::Nullable
+                ),
             });
             continue;
         }
@@ -4506,6 +4581,22 @@ fn load_function_in(
                 );
             }
         }
+        for effect in &conditional_releases {
+            let idx = effect.param_index;
+            if !matches!(parameters.get(idx), Some(ResourceParameterMode::Borrowed)) {
+                return Err(
+                    "`resource_released_on_return` requires a `resource_borrowed` parameter".into(),
+                );
+            }
+            if !kinds.parameter_kind(idx).is_heap() {
+                return Err("`resource_released_on_return` is heap only".into());
+            }
+            if result != ResourceReturnMode::None {
+                return Err(
+                    "`resource_released_on_return` requires `resource_return_none()`".into(),
+                );
+            }
+        }
         let failure_uses =
             in_place::check_failure_uses(&kinds, &parameters, &parameter_types, &failure_uses)?;
         let mut contract = ResourceFunctionContract::new(parameters, result);
@@ -4525,6 +4616,7 @@ fn load_function_in(
         contract.ptr_nullness_handoffs = ptr_nullness_handoffs.clone();
         contract.event_registrations = event_registrations.clone();
         contract.callback_return_outs = callback_return_outs.clone();
+        contract.conditional_releases = conditional_releases.clone();
         finished.push(qcore_schemas::relational_post::ExitClass { relation, contract });
     }
     let relational = if is_relational {
@@ -7468,6 +7560,149 @@ contract {
             assert!(
                 load_resource_contract_sources(&sources).is_err(),
                 "invalid CallbackReturnOut case {idx} must be rejected"
+            );
+        }
+    }
+
+    #[test]
+    fn loads_valid_conditional_release_clauses() {
+        let source = "\
+module contract;
+
+extern fn flb_tls_session_destroy(session: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(session);
+    ensures normal resource_released_on_return(session, eq, 0, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn strict_destroy(handle: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(handle);
+    ensures normal resource_released_on_return(handle, ge, 0, nonnull);
+    ensures normal resource_return_none();
+};
+";
+        let sources = BTreeMap::from([("fluent_bit/flb_tls.qv".to_owned(), source.to_owned())]);
+        let contracts = load_resource_contract_sources(&sources)
+            .expect("valid ConditionalRelease (§C04.25.2 / §C04.31) clauses must load");
+
+        let destroy = contracts
+            .contract("flb_tls_session_destroy")
+            .expect("flb_tls_session_destroy contract present");
+        assert_eq!(
+            destroy.conditional_releases,
+            vec![qcore_schemas::contract::ConditionalReleaseEffect {
+                param_index: 0,
+                return_relation: qcore_schemas::relational_post::ReturnRelation::new(
+                    qcore_schemas::relational_post::RelationOp::Eq,
+                    0,
+                ),
+                nullable: true,
+            }]
+        );
+
+        let strict = contracts
+            .contract("strict_destroy")
+            .expect("strict_destroy contract present");
+        assert_eq!(
+            strict.conditional_releases,
+            vec![qcore_schemas::contract::ConditionalReleaseEffect {
+                param_index: 0,
+                return_relation: qcore_schemas::relational_post::ReturnRelation::new(
+                    qcore_schemas::relational_post::RelationOp::Ge,
+                    0,
+                ),
+                nullable: false,
+            }]
+        );
+    }
+
+    #[test]
+    fn rejects_invalid_conditional_release_clauses() {
+        let invalid_cases = [
+            // Non-pointer parameter.
+            "\
+module contract;
+
+extern fn bad_param_ty(fd: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_released_on_return(fd, eq, 0, nullable);
+    ensures normal resource_return_none();
+};
+",
+            // Non-integer return type.
+            "\
+module contract;
+
+extern fn bad_ret_ty(p: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(p);
+    ensures normal resource_released_on_return(p, eq, 0, nullable);
+    ensures normal resource_return_none();
+};
+",
+            // Non-borrowed parameter mode.
+            "\
+module contract;
+
+extern fn bad_mode(p: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(p, nullable);
+    ensures normal resource_released_on_return(p, eq, 0, nullable);
+    ensures normal resource_return_none();
+};
+",
+            // Duplicate clause for the same parameter.
+            "\
+module contract;
+
+extern fn dup_param(p: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(p);
+    ensures normal resource_released_on_return(p, eq, 0, nullable);
+    ensures normal resource_released_on_return(p, ne, 0, nonnull);
+    ensures normal resource_return_none();
+};
+",
+            // Invalid comparison operator.
+            "\
+module contract;
+
+extern fn bad_op(p: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(p);
+    ensures normal resource_released_on_return(p, approx, 0, nullable);
+    ensures normal resource_return_none();
+};
+",
+            // Invalid nullability keyword.
+            "\
+module contract;
+
+extern fn bad_null(p: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(p);
+    ensures normal resource_released_on_return(p, eq, 0, maybe);
+    ensures normal resource_return_none();
+};
+",
+        ];
+
+        for (idx, source) in invalid_cases.iter().enumerate() {
+            let sources = BTreeMap::from([("bad.qv".to_owned(), (*source).to_owned())]);
+            assert!(
+                load_resource_contract_sources(&sources).is_err(),
+                "invalid ConditionalRelease case {idx} must be rejected"
             );
         }
     }

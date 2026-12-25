@@ -134,6 +134,8 @@
     },
     {
       "functions": [
+        "cmt_encode_splunk_hec_create",
+        "cmt_encode_splunk_hec_destroy",
         "double_to_string",
         "format_context_common",
         "format_metric_name"
@@ -202,6 +204,7 @@
       "functions": [
         "cmt_metric_add",
         "cmt_metric_dec",
+        "cmt_metric_exp_hist_lock",
         "cmt_metric_exp_hist_unlock",
         "cmt_metric_hist_bucket_inc",
         "cmt_metric_inc",
@@ -214,8 +217,11 @@
     },
     {
       "functions": [
+        "cmt_metric_hist_count_inc",
         "cmt_metric_hist_count_set",
+        "cmt_metric_hist_inc",
         "cmt_metric_hist_set",
+        "cmt_metric_hist_sum_add",
         "cmt_metric_hist_sum_set"
       ],
       "module": "cmetrics/cmt_metric_histogram.qv",
@@ -991,6 +997,30 @@
       "variadic": false
     },
     {
+      "arity": 5,
+      "function": "cmt_encode_splunk_hec_create",
+      "module": "cmetrics/cmt_encode_splunk_hec.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "ptr<const, u8>",
+        "ptr<const, u8>",
+        "ptr<const, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "cmt_encode_splunk_hec_destroy",
+      "module": "cmetrics/cmt_encode_splunk_hec.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
       "arity": 1,
       "function": "cmt_encode_text_create",
       "module": "cmetrics/cmt_encode_text.qv",
@@ -1452,6 +1482,16 @@
     },
     {
       "arity": 1,
+      "function": "cmt_metric_exp_hist_lock",
+      "module": "cmetrics/cmt_metric.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
       "function": "cmt_metric_exp_hist_snapshot_destroy",
       "module": "cmetrics/resource_metrics.qv",
       "parameters": [
@@ -1566,6 +1606,17 @@
       "variadic": false
     },
     {
+      "arity": 2,
+      "function": "cmt_metric_hist_count_inc",
+      "module": "cmetrics/cmt_metric_histogram.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u64"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
       "arity": 3,
       "function": "cmt_metric_hist_count_set",
       "module": "cmetrics/cmt_metric_histogram.qv",
@@ -1609,6 +1660,18 @@
       "variadic": false
     },
     {
+      "arity": 3,
+      "function": "cmt_metric_hist_inc",
+      "module": "cmetrics/cmt_metric_histogram.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u64",
+        "i32"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
       "arity": 4,
       "function": "cmt_metric_hist_set",
       "module": "cmetrics/cmt_metric_histogram.qv",
@@ -1616,6 +1679,18 @@
         "ptr<mut, u8>",
         "u64",
         "i32",
+        "f64"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "cmt_metric_hist_sum_add",
+      "module": "cmetrics/cmt_metric_histogram.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u64",
         "f64"
       ],
       "result": "unit",

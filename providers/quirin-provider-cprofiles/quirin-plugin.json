@@ -287,6 +287,7 @@
     },
     {
       "functions": [
+        "cprof_mpack_consume_binary_or_nil_tag",
         "cprof_mpack_consume_binary_tag",
         "cprof_mpack_consume_double_tag",
         "cprof_mpack_consume_int32_tag",
@@ -308,6 +309,7 @@
     },
     {
       "functions": [
+        "cprof_mpack_consume_binary_or_nil_tag",
         "cprof_mpack_consume_binary_tag",
         "cprof_mpack_consume_double_tag",
         "cprof_mpack_consume_int32_tag",
@@ -329,6 +331,7 @@
     },
     {
       "functions": [
+        "cprof_mpack_consume_binary_or_nil_tag",
         "cprof_mpack_consume_binary_tag",
         "cprof_mpack_consume_double_tag",
         "cprof_mpack_consume_int32_tag",
@@ -350,6 +353,7 @@
     },
     {
       "functions": [
+        "cprof_mpack_consume_binary_or_nil_tag",
         "cprof_mpack_consume_binary_tag",
         "cprof_mpack_consume_double_tag",
         "cprof_mpack_consume_int32_tag",
@@ -371,6 +375,7 @@
     },
     {
       "functions": [
+        "cprof_mpack_consume_binary_or_nil_tag",
         "cprof_mpack_consume_binary_tag",
         "cprof_mpack_consume_double_tag",
         "cprof_mpack_consume_int32_tag",
@@ -392,6 +397,7 @@
     },
     {
       "functions": [
+        "cprof_mpack_consume_binary_or_nil_tag",
         "cprof_mpack_consume_binary_tag",
         "cprof_mpack_consume_double_tag",
         "cprof_mpack_consume_int32_tag",
@@ -413,6 +419,7 @@
     },
     {
       "functions": [
+        "cprof_mpack_consume_binary_or_nil_tag",
         "cprof_mpack_consume_binary_tag",
         "cprof_mpack_consume_double_tag",
         "cprof_mpack_consume_int32_tag",
@@ -434,6 +441,7 @@
     },
     {
       "functions": [
+        "cprof_mpack_consume_binary_or_nil_tag",
         "cprof_mpack_consume_binary_tag",
         "cprof_mpack_consume_double_tag",
         "cprof_mpack_consume_int32_tag",
@@ -455,6 +463,7 @@
     },
     {
       "functions": [
+        "cprof_mpack_consume_binary_or_nil_tag",
         "cprof_mpack_consume_binary_tag",
         "cprof_mpack_consume_double_tag",
         "cprof_mpack_consume_int32_tag",
@@ -532,7 +541,8 @@
     {
       "functions": [
         "cprof_resource_create",
-        "cprof_resource_destroy"
+        "cprof_resource_destroy",
+        "cprof_resource_profiles_add"
       ],
       "module": "cprofiles/cprof_resource.qv",
       "package": "checkers/cprofiles-check"
@@ -540,7 +550,8 @@
     {
       "functions": [
         "cprof_resource_create",
-        "cprof_resource_destroy"
+        "cprof_resource_destroy",
+        "cprof_resource_profiles_add"
       ],
       "module": "cprofiles/cprof_resource.qv",
       "package": "checkers/cprofiles-check"
@@ -569,7 +580,11 @@
         "cprof_sample_add_value",
         "cprof_sample_create",
         "cprof_sample_destroy",
-        "cprof_sample_type_destroy"
+        "cprof_sample_destroy_all",
+        "cprof_sample_type_create",
+        "cprof_sample_type_destroy",
+        "cprof_sample_type_destroy_all",
+        "cprof_sample_type_str_create"
       ],
       "module": "cprofiles/cprof_sample.qv",
       "package": "checkers/cprofiles-check"
@@ -582,7 +597,11 @@
         "cprof_sample_add_value",
         "cprof_sample_create",
         "cprof_sample_destroy",
-        "cprof_sample_type_destroy"
+        "cprof_sample_destroy_all",
+        "cprof_sample_type_create",
+        "cprof_sample_type_destroy",
+        "cprof_sample_type_destroy_all",
+        "cprof_sample_type_str_create"
       ],
       "module": "cprofiles/cprof_sample.qv",
       "package": "checkers/cprofiles-check"
@@ -595,7 +614,11 @@
         "cprof_sample_add_value",
         "cprof_sample_create",
         "cprof_sample_destroy",
-        "cprof_sample_type_destroy"
+        "cprof_sample_destroy_all",
+        "cprof_sample_type_create",
+        "cprof_sample_type_destroy",
+        "cprof_sample_type_destroy_all",
+        "cprof_sample_type_str_create"
       ],
       "module": "cprofiles/cprof_sample.qv",
       "package": "checkers/cprofiles-check"
@@ -608,7 +631,11 @@
         "cprof_sample_add_value",
         "cprof_sample_create",
         "cprof_sample_destroy",
-        "cprof_sample_type_destroy"
+        "cprof_sample_destroy_all",
+        "cprof_sample_type_create",
+        "cprof_sample_type_destroy",
+        "cprof_sample_type_destroy_all",
+        "cprof_sample_type_str_create"
       ],
       "module": "cprofiles/cprof_sample.qv",
       "package": "checkers/cprofiles-check"
@@ -621,7 +648,11 @@
         "cprof_sample_add_value",
         "cprof_sample_create",
         "cprof_sample_destroy",
-        "cprof_sample_type_destroy"
+        "cprof_sample_destroy_all",
+        "cprof_sample_type_create",
+        "cprof_sample_type_destroy",
+        "cprof_sample_type_destroy_all",
+        "cprof_sample_type_str_create"
       ],
       "module": "cprofiles/cprof_sample.qv",
       "package": "checkers/cprofiles-check"
@@ -634,7 +665,11 @@
         "cprof_sample_add_value",
         "cprof_sample_create",
         "cprof_sample_destroy",
-        "cprof_sample_type_destroy"
+        "cprof_sample_destroy_all",
+        "cprof_sample_type_create",
+        "cprof_sample_type_destroy",
+        "cprof_sample_type_destroy_all",
+        "cprof_sample_type_str_create"
       ],
       "module": "cprofiles/cprof_sample.qv",
       "package": "checkers/cprofiles-check"
@@ -647,7 +682,11 @@
         "cprof_sample_add_value",
         "cprof_sample_create",
         "cprof_sample_destroy",
-        "cprof_sample_type_destroy"
+        "cprof_sample_destroy_all",
+        "cprof_sample_type_create",
+        "cprof_sample_type_destroy",
+        "cprof_sample_type_destroy_all",
+        "cprof_sample_type_str_create"
       ],
       "module": "cprofiles/cprof_sample.qv",
       "package": "checkers/cprofiles-check"

@@ -1,0 +1,35 @@
+// SPDX-License-Identifier: Apache-2.0
+// Contracts for plugins/in_blob/blob.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `cb_scan_path` (`plugins/in_blob/blob.c:603-622`): borrows `ins`,
+//   `config`, and `in_context` (`struct blob_ctx *`), scans `ctx->path` via
+//   `recursive_file_search`, and returns `0`.
+// - `in_blob_exit` (`plugins/in_blob/blob.c:750-764`): returns `0` immediately
+//   when `in_context` is `NULL`; otherwise calls `blob_db_close(ctx)`,
+//   `blob_file_list_remove_all(ctx)`, `flb_log_event_encoder_destroy(ctx->log_encoder)`,
+//   and `flb_free(ctx)`. Releases nullable `in_context` and borrows `config`.
+
+extern fn cb_scan_path(ins: ptr<mut, u8>,
+                       config: ptr<mut, u8>,
+                       in_context: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(in_context);
+    ensures normal resource_return_none();
+};
+
+extern fn in_blob_exit(in_context: ptr<mut, u8>,
+                       config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(in_context, nullable);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+    quant live #in_context: blob_ctx.db |-> #released;
+    quant live #in_context: blob_ctx.log_encoder |-> #released;
+};

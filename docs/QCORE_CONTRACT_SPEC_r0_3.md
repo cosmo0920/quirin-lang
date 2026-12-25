@@ -3567,6 +3567,39 @@ At every call site carrying `CallbackReturnOutEffect { holder_param, struct_tag,
 
 **Implementation & Provenance.** `qcore_schemas::contract::CallbackReturnOutEffect`, `crates/qcore-contract/src/callback_return_out.rs`, `crates/qcore-contract/src/contract_loader.rs`, `crates/qcore-contract/src/extern_bridge.rs`, `crates/qcore-c-gateway/src/legacy_classify.rs`, `crates/qcore-c-gateway/src/legacy_transfer.rs`, `crates/qcore-c-gateway/src/callback_contracts.rs`, `crates/qcore-c-gateway/src/contract_clause_standing.rs`, `crates/qcore-c-gateway/src/legacy_correlated_guard.rs`. Lean model: `QCore.CallbackReturnOut` (`proof/QCore/CallbackReturnOut.lean`, `proof/AuditCallbackReturnOut.lean`, `proof/QCore/Vectors/CallbackReturnOutVectors.lean`). Cards: `U14`, `X2`.
 
+<a id="c0431-conditional-release"></a>
+#### C04.31. Return-correlated conditional destructor (`resource_released_on_return`)
+
+Error-returning destructors (such as Fluent Bit's `flb_tls_session_destroy`, which frees `session` iff returning `0` and skips `flb_free(session)` when returning `-1`) that release a pointer parameter `p` iff their integer return value satisfies a relational comparison `op val` are declared with (cross-referenced as `§C04.25.2` in Card `U15`):
+
+```qcore
+ensures normal resource_borrowed(p);
+ensures normal resource_released_on_return(p, eq, 0, nullable);
+// or `nonnull`, and any `op` in `eq|ne|ge|gt|le|lt`
+ensures normal resource_return_none();
+```
+
+##### Placement rules (total-or-reject)
+
+* The declaration's return type MUST be a supported integer scalar type (`i8`, `i16`, `i32`, `i64`, `isize`, `u8`, `u16`, `u32`, `u64`, `usize`, `int`, `c_int`, `ssize_t`, `size_t`) with `resource_return_none()`.
+* `p` MUST name an existing parameter with a depth-one pointer type (`ptr<mut, T>` or `ptr<const, T>` where `T` is not `ptr<...>`) and parameter custody mode `resource_borrowed(p)`, with default heap kind (non-heap `resource_kind` is rejected).
+* `op` MUST be one of `eq`, `ne`, `ge`, `gt`, `le`, `lt`; `val` MUST be a signed 64-bit integer literal; nullability MUST be `nullable` or `nonnull`.
+* A declaration MUST NOT repeat `resource_released_on_return` for the same parameter `p`.
+
+##### Mandatory consumer semantics (strictly gated, fail-closed)
+
+At every call site carrying `ConditionalReleaseEffect { param_index, return_relation, nullable }`, the consumer classifies `p`'s entry state (`LiveOwned`, `NullPtr`, `Released`, `Unknown`) and evaluates `(nullability, return_knowledge, param_state)` through `qcore_contract::conditional_release::decide_release` (mirroring `QCore.ConditionalRelease.decideRelease`, decision vectors pinned in `conditional_release.vectors.json`):
+
+1. **Immediate entry checks:**
+   * `Released` → `UnsafeViolation` (`Unsafe`, `DoubleRelease`).
+   * `NullPtr` under `nullable` → `NoOp` (`Safe`); `NullPtr` under `nonnull` → `UnsafeViolation` (`Unsafe`).
+   * `Unknown` (unannotated formal, unchecked nullable handle, or derived/ambiguous pointer) → `RefuseUnknown` (`Unknown`, `conditional-release-param-unknown`).
+2. **Release branch (`edge_rel` implies `return_relation` and does not meet `return_relation.negated()`):** `ReleaseOutcome::Released` — `p`'s site transitions from `LIVE` to `RELEASED` identically to `Released`; returning without freeing `p` is `Safe`, while freeing `p` again is `Unsafe` (`DoubleRelease`).
+3. **Keep branch (`edge_rel` implies `return_relation.negated()` and does not meet `return_relation`):** `ReleaseOutcome::StillOwned` — `p`'s site stays `LIVE` and caller-owned; freeing `p` on the fallback/retry path is `Safe`, while dropping `p` without freeing is `Unsafe` (`Leak`).
+4. **Untested, discarded, overwritten, or incomparable return (`ReturnKnowledge::Untested`):** `ReleaseOutcome::RefuseUnknown` — the pending conditional release fails closed as `Unknown` (`conditional-release-result-untested`) regardless of whether the caller frees `p` or exits without freeing.
+
+**Implementation & Provenance.** `qcore_schemas::contract::ConditionalReleaseEffect`, `crates/qcore-contract/src/conditional_release.rs`, `crates/qcore-contract/src/contract_loader.rs`, `crates/qcore-contract/src/extern_bridge.rs`, `crates/qcore-c-gateway/src/legacy_classify.rs`, `crates/qcore-c-gateway/src/legacy_descriptor_custody.rs`, `crates/qcore-c-gateway/src/legacy_transfer.rs`, `crates/qcore-c-gateway/src/callback_contracts.rs`, `crates/qcore-c-gateway/src/contract_clause_standing.rs`, `crates/qcore-c-gateway/src/legacy_correlated_guard.rs`. Lean model: `QCore.ConditionalRelease` (`proof/QCore/ConditionalRelease.lean`, `proof/AuditConditionalRelease.lean`, `proof/QCore/Vectors/ConditionalReleaseVectors.lean`). Cards: `U15`, `Y1`.
+
 
 # Part III — Contract Governance, Trust Standing, and Bundle Lifecycle
 

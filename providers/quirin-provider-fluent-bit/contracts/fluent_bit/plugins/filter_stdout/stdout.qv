@@ -1,0 +1,37 @@
+// SPDX-License-Identifier: Apache-2.0
+// Contracts for plugins/filter_stdout/stdout.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `cb_stdout_filter` (`plugins/filter_stdout/stdout.c:45-92`): borrows all
+//   parameters (`out_buf`, `out_bytes`, `i_ins`, `filter_context`, and
+//   `config` are unused); initializes a stack-local `flb_log_event_decoder`,
+//   prints each decoded record to `stdout`, destroys the local decoder, and
+//   always returns `FLB_FILTER_NOTOUCH` without modifying `*out_buf` or
+//   transferring ownership.
+
+extern fn cb_stdout_filter(data: ptr<const, u8>,
+                           bytes: usize,
+                           tag: ptr<const, u8>,
+                           tag_len: i32,
+                           out_buf: ptr<mut, ptr<mut, u8>>,
+                           out_bytes: ptr<mut, u8>,
+                           f_ins: ptr<mut, u8>,
+                           i_ins: ptr<mut, u8>,
+                           filter_context: ptr<mut, u8>,
+                           config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_borrowed(out_buf);
+    ensures normal resource_borrowed(out_bytes);
+    ensures normal resource_borrowed(f_ins);
+    ensures normal resource_borrowed(i_ins);
+    ensures normal resource_borrowed(filter_context);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

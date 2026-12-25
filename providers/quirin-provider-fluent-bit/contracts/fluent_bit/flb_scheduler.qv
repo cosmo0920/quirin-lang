@@ -146,3 +146,63 @@ contract {
     ensures normal resource_borrowed(sched);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card Y7):
+// - `flb_sched_create` (`src/flb_scheduler.c:737-812`,
+//   `include/fluent-bit/flb_scheduler.h`): allocates `struct flb_sched` via
+//   `flb_calloc`, records non-owning `config` and `evl`, creates the frame
+//   timer and notification channel, cleans up `timer`/`sched` via `flb_free` or
+//   `flb_sched_destroy` on every failure path, and returns the caller-owned
+//   scheduler handle (released by `flb_sched_destroy`) or `NULL`. Borrows
+//   `config` and `evl`; invokes no callbacks.
+// - `flb_sched_request_invalidate` (`src/flb_scheduler.c:354-388`,
+//   `include/fluent-bit/flb_scheduler.h`): scans `config->sched->requests` and
+//   `requests_wait` for `request->data == data`, destroys the matching request
+//   via `flb_sched_request_destroy` (without freeing `data`) and returns `0`,
+//   or returns `-1` when not found. Borrows `config` and `data`; invokes no
+//   callbacks.
+// - `flb_sched_timer_coro_get` (`src/flb_scheduler.c:997-1010`,
+//   `include/fluent-bit/flb_scheduler.h`): scans `sched->timer_coro_list` for
+//   `stc->id == id` and returns the `sched`-owned entry or `NULL`. Borrows
+//   `sched` and `id`.
+// - `flb_sched_retry_now` (`src/flb_scheduler.c:952-995`,
+//   `include/fluent-bit/flb_scheduler.h`): allocates a timer owned by
+//   `config->sched` and a request node holding non-owning `request->data =
+//   retry`, registers it via `schedule_request_now`, cleans up `timer` and
+//   `request` on any failure, and returns `0` or `-1`. Borrows `config` and
+//   `retry`; invokes no callbacks.
+extern fn flb_sched_create(config: ptr<mut, u8>,
+                           evl: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(evl);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_sched_request_invalidate(config: ptr<mut, u8>,
+                                       data: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_sched_timer_coro_get(sched: ptr<mut, u8>,
+                                   id: u32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(sched);
+    ensures normal resource_borrowed(id);
+    ensures normal resource_return_borrowed_from(sched, nullable);
+};
+
+extern fn flb_sched_retry_now(config: ptr<mut, u8>,
+                              retry: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(retry);
+    ensures normal resource_return_none();
+};

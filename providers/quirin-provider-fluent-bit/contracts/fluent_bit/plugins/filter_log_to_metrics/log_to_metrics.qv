@@ -1,0 +1,49 @@
+// SPDX-License-Identifier: Apache-2.0
+// Contracts for plugins/filter_log_to_metrics/log_to_metrics.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `log_to_metrics_destroy`
+//   (`plugins/filter_log_to_metrics/log_to_metrics.c:194-245`): returns `0`
+//   immediately when `!ctx`, otherwise destroys `cmt`, rules, `value_ra`,
+//   `label_ras`, `label_values`, `label_values_buf`, `label_accessors`,
+//   `label_keys`, `buckets`, and calls `flb_free(ctx)`. Releases nullable
+//   `ctx`.
+// - `cb_log_to_metrics_init`
+//   (`plugins/filter_log_to_metrics/log_to_metrics.c:655-968`): borrows
+//   `f_ins`, `config`, and `data`; allocates `struct log_to_metrics_ctx`,
+//   attaches it to `f_ins`, and configures rules, buckets, labels, cmetrics,
+//   emitter instance, and optional flush timer.
+// - `cb_log_to_metrics_exit`
+//   (`plugins/filter_log_to_metrics/log_to_metrics.c:1158-1171`): returns `0`
+//   immediately when `!ctx`, otherwise destroys `ctx->timer` if non-NULL and
+//   calls `log_to_metrics_destroy(ctx)`; borrows `config`. Releases nullable
+//   `data`.
+
+extern fn log_to_metrics_destroy(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ctx, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn cb_log_to_metrics_init(f_ins: ptr<mut, u8>,
+                                 config: ptr<mut, u8>,
+                                 data: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(f_ins);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_return_none();
+};
+
+extern fn cb_log_to_metrics_exit(data: ptr<mut, u8>,
+                                 config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(data, nullable);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

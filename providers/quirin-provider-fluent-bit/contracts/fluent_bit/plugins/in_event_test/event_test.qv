@@ -1,0 +1,38 @@
+// SPDX-License-Identifier: Apache-2.0
+// Contracts for plugins/in_event_test/event_test.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `cb_collector_fd` (`plugins/in_event_test/event_test.c:143-167`): borrows
+//   `ins`, `config`, and `in_context`, reads a 64-bit value from
+//   `ctx->pipe[0]`, pauses the collector, updates unit test status, and
+//   returns `0`.
+// - `in_event_test_exit` (`plugins/in_event_test/event_test.c:386-415`):
+//   dereferences `data` (`struct event_test *`) unconditionally to inspect
+//   `ctx->tests`, aborts via `exit(EXIT_FAILURE)` if any test failed, and on
+//   every normal return delegates to `config_destroy(ctx)` (`:74-100`), which
+//   frees `ctx->tests`, closes pipe/server fds, destroys `ctx->upstream`, and
+//   calls `flb_free(ctx)`. Releases non-NULL `data` and borrows `config`.
+
+extern fn cb_collector_fd(ins: ptr<mut, u8>,
+                          config: ptr<mut, u8>,
+                          in_context: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(in_context);
+    ensures normal resource_return_none();
+};
+
+extern fn in_event_test_exit(data: ptr<mut, u8>,
+                             config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(data, nonnull);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+    quant live #data: event_test.tests |-> #released;
+    quant live #data: event_test.upstream |-> #released;
+};

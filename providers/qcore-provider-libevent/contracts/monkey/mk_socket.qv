@@ -14,3 +14,100 @@ contract {
     ensures normal resource_borrowed(sockfd);
     ensures normal resource_return_none();
 };
+
+// Card Y4, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/monkey/mk_server/mk_socket.c`, prototypes in
+// `lib/monkey/include/monkey/mk_socket.h`):
+// - `mk_socket_set_cork_flag` (`mk_socket.c:41-52`, `mk_socket.h:66`): calls
+//   `setsockopt` with `TCP_CORK` / `TCP_NOPUSH` (or returns `0`) without
+//   allocating or closing. Borrows `fd` and `state`.
+// - `mk_socket_set_tcp_fastopen` (`mk_socket.c:84-93`, `mk_socket.h:67`):
+//   calls `setsockopt(sockfd, SOL_TCP, TCP_FASTOPEN, ...)` on Linux or returns
+//   `-1`. Borrows `sockfd`.
+// - `mk_socket_set_tcp_nodelay` (`mk_socket.c:95-100`, `mk_socket.h:68`):
+//   calls `setsockopt(sockfd, SOL_TCP, TCP_NODELAY, ...)`. Borrows `sockfd`.
+// - `mk_socket_set_tcp_defer_accept` (`mk_socket.c:102-112`, `mk_socket.h:69`):
+//   calls `setsockopt(sockfd, IPPROTO_TCP, TCP_DEFER_ACCEPT, ...)` on Linux or
+//   returns `-1`. Borrows `sockfd`.
+// - `mk_socket_set_tcp_reuseport` (`mk_socket.c:114-118`, `mk_socket.h:70`):
+//   calls `setsockopt(sockfd, SOL_SOCKET, SO_REUSEPORT, ...)`. Borrows
+//   `sockfd`.
+// - `mk_socket_open` (`mk_socket.c:142-177`, `mk_socket.h:75`): creates a
+//   `PF_UNIX`/`SOCK_STREAM` socket via `mk_socket_create`, optionally sets
+//   nonblocking, connects to `path`, closes `socket_fd` and returns `-1` on
+//   non-`EINPROGRESS` error, and otherwise returns the owned socket descriptor.
+//   Borrows `path` and `async_mode`; returns owned descriptor or `-1`.
+// - `mk_socket_bind` (`mk_socket.c:250-286`, `mk_socket.h:77-78`): calls
+//   `bind`, optionally `mk_socket_set_tcp_fastopen`, and `listen` without
+//   closing, allocating, or transferring custody of any parameter. Borrows all
+//   arguments.
+// - `mk_socket_accept` (`mk_socket.c:387-403`, `mk_socket.h:82`): calls
+//   `accept4` (or `accept` + `mk_socket_set_nonblocking`) and returns the
+//   accepted owned socket descriptor or `-1`. Borrows `server_fd`.
+extern fn mk_socket_set_cork_flag(fd: i32, state: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_borrowed(state);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_socket_set_tcp_fastopen(sockfd: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(sockfd);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_socket_set_tcp_nodelay(sockfd: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(sockfd);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_socket_set_tcp_defer_accept(sockfd: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(sockfd);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_socket_set_tcp_reuseport(sockfd: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(sockfd);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_socket_open(path: ptr<mut, u8>, async_mode: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(path);
+    ensures normal resource_borrowed(async_mode);
+    ensures normal resource_return_owned(sentinel);
+    ensures normal resource_return_kind(descriptor);
+};
+
+extern fn mk_socket_bind(socket_fd: i32,
+                         addr: ptr<const, u8>,
+                         addrlen: u32,
+                         backlog: i32,
+                         server: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(socket_fd);
+    ensures normal resource_borrowed(addr);
+    ensures normal resource_borrowed(addrlen);
+    ensures normal resource_borrowed(backlog);
+    ensures normal resource_borrowed(server);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_socket_accept(server_fd: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(server_fd);
+    ensures normal resource_return_owned(sentinel);
+    ensures normal resource_return_kind(descriptor);
+};

@@ -68,3 +68,14 @@ contract {
     ensures normal resource_released(sbuf, nullable);
     ensures normal resource_return_none();
 };
+
+// Card Y8, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `msgpack_sbuffer_clear` (`lib/msgpack-c/include/msgpack/sbuffer.h:103-106`):
+//   sets `sbuf->size = 0` without allocating, reallocating, or freeing
+//   `sbuf->data` or `sbuf`. Borrows `sbuf`.
+extern fn msgpack_sbuffer_clear(sbuf: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(sbuf);
+    ensures normal resource_return_none();
+};

@@ -381,3 +381,76 @@ contract {
     ensures normal resource_borrowed(depth);
     ensures normal resource_return_none();
 };
+
+// Card Y10-OpenSSL-Wave-6. X509_STORE_set_purpose:
+// https://docs.openssl.org/1.1.1/man3/X509_STORE_add_cert/ (also 3.5; no page
+// at 1.0.2; in `doc-snapshots.json`). Twin of X509_STORE_set_depth: HISTORY
+// (3.5) names the *_ex loaders only. DESCRIPTION (3.5): sets the default
+// verification purpose on `xs`; returns 1 on success or 0 on failure. Pure
+// scalar setter; borrows `xs` and `purpose`, and transfers or returns no
+// custody.
+// Pinned prototype: `int X509_STORE_set_purpose(X509_STORE *xs, int purpose)`
+// (openssl/x509_vfy.h).
+extern fn X509_STORE_set_purpose(xs: ptr<mut, u8>, purpose: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(xs);
+    ensures normal resource_borrowed(purpose);
+    ensures normal resource_return_none();
+};
+
+// Card Y10-OpenSSL-Wave-6. X509_STORE_set_trust:
+// https://docs.openssl.org/1.1.1/man3/X509_STORE_add_cert/ (also 3.5; no page
+// at 1.0.2; in `doc-snapshots.json`). Twin of X509_STORE_set_depth: HISTORY
+// (3.5) names the *_ex loaders only. DESCRIPTION (3.5): sets the default
+// verification trust setting on `xs`; returns 1 on success or 0 on failure.
+// Pure scalar setter; borrows `xs` and `trust`, and transfers or returns no
+// custody.
+// Pinned prototype: `int X509_STORE_set_trust(X509_STORE *xs, int trust)`
+// (openssl/x509_vfy.h).
+extern fn X509_STORE_set_trust(xs: ptr<mut, u8>, trust: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(xs);
+    ensures normal resource_borrowed(trust);
+    ensures normal resource_return_none();
+};
+
+// Card Y10-OpenSSL-Wave-6. X509_STORE_lock:
+// https://docs.openssl.org/3.5/man3/X509_STORE_new/ (also 1.1.1; in
+// `doc-snapshots.json`). HISTORY (3.5): "The X509_STORE_up_ref(),
+// X509_STORE_lock() and X509_STORE_unlock() functions were added in OpenSSL
+// 1.1.0." DESCRIPTION (3.5): locks `xs` from modification by other threads;
+// returns 1 on success or 0 on failure. Borrows `xs`; allocates or frees
+// nothing, invokes no callbacks, and transfers or returns no custody.
+// Pinned prototype: `int X509_STORE_lock(X509_STORE *xs)` (openssl/x509_vfy.h).
+extern fn X509_STORE_lock(xs: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_borrowed(xs);
+    ensures normal resource_return_none();
+};
+
+// Card Y10-OpenSSL-Wave-6. X509_STORE_unlock:
+// https://docs.openssl.org/3.5/man3/X509_STORE_new/ (also 1.1.1; in
+// `doc-snapshots.json`). HISTORY (3.5): "The X509_STORE_up_ref(),
+// X509_STORE_lock() and X509_STORE_unlock() functions were added in OpenSSL
+// 1.1.0." DESCRIPTION (3.5): unlocks `xs`; returns 1 on success or 0 on
+// failure. Borrows `xs`; allocates or frees nothing, invokes no callbacks, and
+// transfers or returns no custody.
+// Pinned prototype: `int X509_STORE_unlock(X509_STORE *xs)`
+// (openssl/x509_vfy.h).
+extern fn X509_STORE_unlock(xs: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_borrowed(xs);
+    ensures normal resource_return_none();
+};

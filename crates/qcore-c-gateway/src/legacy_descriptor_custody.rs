@@ -243,14 +243,18 @@ pub(crate) fn result_witness_names(
                 .map(|(name, _)| name.as_str()),
         );
     }
-    // Card U14 / X2 (§C04.19.5 / §C04.30): callers of `callback_return_outs`
-    // declarations may test the integer return code with any relational
-    // operator (`< 0`, `>= 0`, `<= 0`, `== k`, etc.).
+    // Card U14 / X2 (§C04.19.5 / §C04.30) & Card U15 / Y1 (§C04.25.2 / §C04.31):
+    // callers of `callback_return_outs` or `conditional_releases` declarations
+    // may test the integer return code with any relational operator (`< 0`,
+    // `>= 0`, `<= 0`, `== k`, etc.).
     witnessed.extend(
         contracts
             .functions()
             .iter()
-            .filter(|(_, contract)| !contract.callback_return_outs.is_empty())
+            .filter(|(_, contract)| {
+                !contract.callback_return_outs.is_empty()
+                    || !contract.conditional_releases.is_empty()
+            })
             .map(|(name, _)| name.as_str()),
     );
     if witnessed.is_empty() {

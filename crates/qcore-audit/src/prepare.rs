@@ -1841,6 +1841,7 @@ fn build_prepared_pipeline_manifest(
                 config: None,
                 args: contract_args,
             }),
+            contract_union: None,
             parallel_races: Some(crate::pipeline::ParallelRacesStageConfig {
                 enabled: parallel_enabled,
                 compile_database: None,

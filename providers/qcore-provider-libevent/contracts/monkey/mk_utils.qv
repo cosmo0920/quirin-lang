@@ -19,3 +19,27 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_return_none();
 };
+
+// Card Y4, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/monkey/mk_core/mk_utils.c`, prototypes in
+// `lib/monkey/include/monkey/mk_core/mk_utils.h`):
+// - `mk_utils_register_pid` (`mk_utils.c:367-412`, `mk_utils.h:109`): unlinks
+//   any stale PID file at `path`, opens `fd`, acquires `F_WRLCK`, writes the
+//   PID string, closes `fd` on every normal exit path (`fcntl` failure,
+//   `write` failure, and success), and returns `0` or `-1`. Borrows `path`.
+// - `mk_utils_remove_pid` (`mk_utils.c:415-421`, `mk_utils.h:110`): calls
+//   `unlink(path)`, logs a warning on failure, and returns `0`. Borrows
+//   `path`.
+extern fn mk_utils_register_pid(path: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(path);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_utils_remove_pid(path: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(path);
+    ensures normal resource_return_none();
+};

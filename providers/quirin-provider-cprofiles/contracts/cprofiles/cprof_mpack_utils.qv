@@ -209,3 +209,21 @@ contract {
     ensures normal resource_borrowed(reader);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cprofiles/src/cprof_mpack_utils.c:44-61`):
+// - `cprof_mpack_consume_binary_or_nil_tag`: on `mpack_type_bin` delegates to
+//   `cprof_mpack_consume_binary_tag` (allocating an owned `cfl_sds_t` into
+//   `*output_buffer` on `0` and destroying/zeroing it on error); on
+//   `mpack_type_nil` consumes the nil tag and writes `NULL` into
+//   `*output_buffer`. On `0`, `*output_buffer` holds an owned nullable
+//   `cfl_sds_t`; on nonzero, no live ownership is held.
+extern fn cprof_mpack_consume_binary_or_nil_tag(reader: ptr<mut, u8>,
+                                                output_buffer: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_on_return(eq, 0, resource_out(output_buffer, nullable));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(output_buffer));
+    ensures normal resource_return_none();
+};

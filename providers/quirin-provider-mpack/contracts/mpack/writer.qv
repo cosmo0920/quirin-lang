@@ -712,3 +712,54 @@ contract {
     ensures normal resource_borrowed(value);
     ensures normal resource_return_none();
 };
+
+// Card Y8, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// across `lib/mpack-amalgamation-1.1.1/src/mpack/` and the vendored copies
+// under `lib/{cmetrics,ctraces,cprofiles}/lib/mpack/src/mpack/`:
+// - `mpack_tag_ext_length` (`mpack.h:2432-2435` / `:1776-1779`): reads
+//   `tag->v.l` (`uint32_t`). Borrows `tag`; returns scalar.
+// - `mpack_tag_ext_exttype` (`mpack.h:2447-2450` / `:1791-1794`): reads
+//   `tag->exttype` (`int8_t`). Borrows `tag`; returns scalar.
+// - `mpack_tag_float_value` (`mpack.h:2338-2345` / `:1692-1699`): reads
+//   `tag->v.f` (`float`). Borrows `tag`; returns scalar.
+// - `mpack_tag_bool_value` (`mpack.h:2284-2287` / `:1640-1643`): reads
+//   `tag->v.b` (`bool`). Borrows `tag`; returns scalar.
+// - `mpack_write_bool` (`mpack.c:1602-1604` / `:1402-1404`,
+//   `mpack.h:3636` / `:2827`): writes a single `0xc2`/`0xc3` tag byte via
+//   `mpack_write_byte_element(writer, ...)`, matching `mpack_write_true` and
+//   `mpack_write_false`. Borrows `writer` and `value`; returns `unit`.
+extern fn mpack_tag_ext_length(tag: ptr<mut, u8>) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_return_none();
+};
+
+extern fn mpack_tag_ext_exttype(tag: ptr<mut, u8>) -> i8
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_return_none();
+};
+
+extern fn mpack_tag_float_value(tag: ptr<mut, u8>) -> f32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_return_none();
+};
+
+extern fn mpack_tag_bool_value(tag: ptr<mut, u8>) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_return_none();
+};
+
+extern fn mpack_write_bool(writer: ptr<mut, u8>, value: bool) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(writer);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};

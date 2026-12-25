@@ -210,6 +210,7 @@ fn plain(contract: &ResourceFunctionContract) -> bool {
         && contract.ptr_nullness_handoffs.is_empty()
         && contract.event_registrations.is_empty()
         && contract.callback_return_outs.is_empty()
+        && contract.conditional_releases.is_empty()
         && contract.result == ResourceReturnMode::None
 }
 

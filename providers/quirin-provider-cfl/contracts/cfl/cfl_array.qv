@@ -179,3 +179,24 @@ contract {
     ensures normal resource_retained_by(value, array);
     ensures normal resource_return_none();
 };
+
+// Card Y8, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `cfl_array_fetch_by_index` (`lib/cfl/include/cfl/cfl_array.h:50-62`):
+//   returns `NULL` if `array == NULL` or `position >= array->entry_count`,
+//   else returns `array->entries[position]`, which remains owned by `array`.
+// - `cfl_array_size` (`lib/cfl/include/cfl/cfl_array.h:64-71`): returns `0`
+//   if `array == NULL`, else `array->entry_count`. Borrows `array`.
+extern fn cfl_array_fetch_by_index(array: ptr<mut, u8>, position: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(array);
+    ensures normal resource_borrowed(position);
+    ensures normal resource_return_borrowed_from(array, nullable);
+};
+
+extern fn cfl_array_size(array: ptr<mut, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(array);
+    ensures normal resource_return_none();
+};

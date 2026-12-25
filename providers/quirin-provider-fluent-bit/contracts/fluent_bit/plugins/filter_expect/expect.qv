@@ -1,0 +1,44 @@
+// SPDX-License-Identifier: Apache-2.0
+// Contracts for plugins/filter_expect/expect.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `key_to_type` (`plugins/filter_expect/expect.c:33-52`): borrows `key`;
+//   compares `key` with rule names via `strcasecmp` with no allocations or
+//   frees, returning the rule type constant or `-1`.
+// - `cb_expect_init` (`plugins/filter_expect/expect.c:232-252`): borrows
+//   `ins`, `config`, and `data`; creates `struct flb_expect` via
+//   `context_create(ins, config)` (returning `-1` on failure) and attaches
+//   `ctx` to `ins` via `flb_filter_set_context`.
+// - `cb_expect_exit` (`plugins/filter_expect/expect.c:566-577`): returns `0`
+//   immediately when `!ctx`, otherwise calls `context_destroy(ctx)` (which
+//   destroys all rules and calls `flb_free(ctx)`); borrows `config`. Releases
+//   nullable `data`.
+
+extern fn key_to_type(key: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(key);
+    ensures normal resource_return_none();
+};
+
+extern fn cb_expect_init(ins: ptr<mut, u8>,
+                         config: ptr<mut, u8>,
+                         data: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_return_none();
+};
+
+extern fn cb_expect_exit(data: ptr<mut, u8>,
+                         config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(data, nullable);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

@@ -506,6 +506,24 @@ pub(super) struct AbstractState {
     /// on `result_var`. Joined by union; empty in functions without
     /// `callback_return_outs` calls.
     pub(super) pending_callback_return_outs: BTreeSet<PendingCallbackReturnOut>,
+    /// Card U15 / Y1 (§C04.25.2 / §C04.31, `QCore.ConditionalRelease`): pending
+    /// return-correlated conditional releases awaiting a return-code test on
+    /// `result_var`. Joined by union; empty in functions without
+    /// `conditional_releases` calls.
+    pub(super) pending_conditional_releases: BTreeSet<PendingConditionalRelease>,
+}
+
+/// Card U15 / Y1 (§C04.25.2 / §C04.31, `QCore.ConditionalRelease`): one pending
+/// return-correlated conditional release of `param_site` correlated with the
+/// integer return variable `result_var`.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) struct PendingConditionalRelease {
+    pub(super) result_var: String,
+    pub(super) param_site: usize,
+    pub(super) return_relation: qcore_schemas::relational_post::ReturnRelation,
+    pub(super) nullable: bool,
+    pub(super) call_line: usize,
+    pub(super) called: String,
 }
 
 /// Card U14 / X2 (§C04.19.5 / §C04.30, `QCore.CallbackReturnOut`): one pending
@@ -810,6 +828,8 @@ impl AbstractState {
             .extend(incoming.pending_ptr_handoffs.iter().cloned());
         self.pending_callback_return_outs
             .extend(incoming.pending_callback_return_outs.iter().cloned());
+        self.pending_conditional_releases
+            .extend(incoming.pending_conditional_releases.iter().cloned());
         if !self.event_registrations.is_empty() || !incoming.event_registrations.is_empty() {
             let sites: BTreeSet<usize> = self
                 .event_registrations
@@ -2752,6 +2772,7 @@ fn analyze_cfg_with_entry_collected(
             report_interior_exit(&cfg.function, node.line, &output, &mut diagnostics);
             report_ptr_handoff_exit(&cfg.function, node.line, &output, &mut diagnostics);
             report_callback_return_out_exit(&cfg.function, node.line, &output, &mut diagnostics);
+            report_conditional_release_exit(&cfg.function, node.line, &output, &mut diagnostics);
             // Card R134-5 (rule 117): undecided in-out reallocated slot exits.
             if !entry_custody.inout_realloc_slots.is_empty() {
                 super::inout_realloc_slot::report_exit(
@@ -3669,6 +3690,7 @@ pub(super) fn transfer(
     let before_arena_borrowed = state.arena_borrowed.clone();
     let before_pending_ptr_handoffs = state.pending_ptr_handoffs.clone();
     let before_pending_callback_return_outs = state.pending_callback_return_outs.clone();
+    let before_pending_conditional_releases = state.pending_conditional_releases.clone();
     let mut output = transfer_dispatch(
         function,
         node,
@@ -3698,6 +3720,13 @@ pub(super) fn transfer(
             contract,
             ..
         } if !contract.callback_return_outs.is_empty()
+    );
+    let is_conditional_release_call = matches!(
+        &node.instruction,
+        LegacyInstruction::ContractCall {
+            contract,
+            ..
+        } if !contract.conditional_releases.is_empty()
     );
     for name in rebound_names(&node.instruction) {
         output.guarded_nonnull.remove(name);
@@ -3765,6 +3794,30 @@ pub(super) fn transfer(
                 }
             }
             output.pending_callback_return_outs = updated;
+        }
+        if !before_pending_conditional_releases.is_empty() && !is_conditional_release_call {
+            let mut updated = BTreeSet::new();
+            for mut pending in std::mem::take(&mut output.pending_conditional_releases) {
+                if pending.result_var == name {
+                    pending.result_var.clear();
+                }
+                updated.insert(pending);
+            }
+            if let LegacyInstruction::Alias {
+                destination,
+                source,
+            } = &node.instruction
+                && name == destination
+            {
+                for pending in &before_pending_conditional_releases {
+                    if pending.result_var == *source && !source.is_empty() {
+                        let mut aliased = pending.clone();
+                        aliased.result_var = destination.clone();
+                        updated.insert(aliased);
+                    }
+                }
+            }
+            output.pending_conditional_releases = updated;
         }
     }
     null_join_route::transfer(&node.instruction, &null_on_path, &mut output);
@@ -6892,6 +6945,32 @@ fn resource_action(
         return;
     }
     for site in pointer.targets.clone() {
+        // Card U15 / Y1 (§C04.25.2 / §C04.31, `QCore.ConditionalRelease`):
+        // releasing or consuming a site while its conditional-release return
+        // code is still untested must fail closed (`Unknown`), never discharge
+        // optimistically.
+        if state
+            .pending_conditional_releases
+            .iter()
+            .any(|pending| pending.param_site == site)
+        {
+            diagnostics.insert(LegacyDiagnostic {
+                function: function.to_owned(),
+                line,
+                kind: LegacyDiagnosticKind::Unsupported {
+                    description: format!(
+                        "conditional-release-result-untested: resource `{source}` used while conditional release return code is still untested"
+                    ),
+                },
+            });
+            let pending_ptr = AbstractPointer {
+                targets: BTreeSet::from([site]),
+                ..AbstractPointer::default()
+            };
+            mark_unresolved_effect(state, &pending_ptr);
+            state.unmodeled = true;
+            continue;
+        }
         let status = state.resources.get(&site).copied().unwrap_or(0);
         // Card LOOP-NULL-STORE-AFTER-RELEASE: a null-accepting release through
         // a maybe-null binding that no `RELEASED` path binds to `site` is a
@@ -7621,6 +7700,23 @@ pub(super) fn apply_contract_call(
             diagnostics,
         )
     };
+    // Card U15 / Y1 (§C04.25.2 / §C04.31, `QCore.ConditionalRelease`): snapshot
+    // and validate entry states for `resource_released_on_return` before
+    // `contract.result` mutates `destination`.
+    let pending_conditional_release_sites = if contract.conditional_releases.is_empty() {
+        Vec::new()
+    } else {
+        snapshot_and_check_conditional_releases(
+            function,
+            line,
+            called,
+            arguments,
+            &contract.conditional_releases,
+            state,
+            acquisition_lines,
+            diagnostics,
+        )
+    };
 
     match contract.result {
         ResourceReturnMode::Removed { .. } => {
@@ -7864,6 +7960,17 @@ pub(super) fn apply_contract_call(
             destination,
             contract.result,
             &pending_handoff_sites,
+            state,
+            diagnostics,
+        );
+    }
+    if !pending_conditional_release_sites.is_empty() {
+        finalize_conditional_releases(
+            function,
+            line,
+            called,
+            destination,
+            &pending_conditional_release_sites,
             state,
             diagnostics,
         );
@@ -8237,6 +8344,23 @@ pub(super) fn refine_edge<'a>(
                     return Some((source, PointerRefinement::Refined));
                 }
             }
+            // Card U15 / Y1 (§C04.25.2 / §C04.31, `QCore.ConditionalRelease`):
+            // an integer zero/nonzero branch (`rc == 0` / `rc != 0` / `!rc`)
+            // resolves pending conditional releases.
+            if !state.pending_conditional_releases.is_empty() {
+                use qcore_schemas::relational_post::{RelationOp, ReturnRelation};
+                let edge_rel = ReturnRelation::new(
+                    if assume_null {
+                        RelationOp::Eq
+                    } else {
+                        RelationOp::Ne
+                    },
+                    0,
+                );
+                if resolve_conditional_releases(state, source, edge_rel) {
+                    return Some((source, PointerRefinement::Refined));
+                }
+            }
             if let Some((slot_name, guard)) = state.derived_out_witnesses.get(source).cloned() {
                 use qcore_schemas::relational_post::{RelationOp, ReturnRelation};
                 let edge_rel = ReturnRelation::new(
@@ -8305,6 +8429,25 @@ pub(super) fn refine_edge<'a>(
                 let edge_rel = if edge == 0 { rel } else { rel.negated() };
                 resolve_callback_return_outs(state, source, edge_rel);
             }
+            // Card U15 / Y1 (§C04.25.2 / §C04.31, `QCore.ConditionalRelease`):
+            // an integer comparison branch (`rc == k`, `rc < 0`, `rc >= 0`, ...)
+            // resolves pending conditional releases.
+            if !state.pending_conditional_releases.is_empty()
+                && let Ok(constant) = i64::try_from(*literal)
+            {
+                use qcore_schemas::relational_post::{RelationOp, ReturnRelation};
+                let op = match comparison {
+                    super::ResultComparison::Eq => RelationOp::Eq,
+                    super::ResultComparison::Ne => RelationOp::Ne,
+                    super::ResultComparison::Lt => RelationOp::Lt,
+                    super::ResultComparison::Le => RelationOp::Le,
+                    super::ResultComparison::Gt => RelationOp::Gt,
+                    super::ResultComparison::Ge => RelationOp::Ge,
+                };
+                let rel = ReturnRelation::new(op, constant);
+                let edge_rel = if edge == 0 { rel } else { rel.negated() };
+                resolve_conditional_releases(state, source, edge_rel);
+            }
             super::descriptor_cells_route::refine(
                 source,
                 super::descriptor_cells_route::EdgeFact::Compared(
@@ -8334,6 +8477,22 @@ pub(super) fn refine_edge<'a>(
                 };
                 if let Some(edge_rel) = edge_rel
                     && resolve_callback_return_outs(state, source, edge_rel)
+                {
+                    return Some((source, PointerRefinement::Refined));
+                }
+            }
+            // Card U15 / Y1 (§C04.25.2 / §C04.31, `QCore.ConditionalRelease`):
+            // `rc < 0` / `rc >= 0` is lowered as `BranchOnValidity` (`Invalid`
+            // = `rc < 0`, `Valid` = `rc >= 0`).
+            if !state.pending_conditional_releases.is_empty() {
+                use qcore_schemas::relational_post::{RelationOp, ReturnRelation};
+                let edge_rel = match fact {
+                    ValidityFact::Valid => Some(ReturnRelation::new(RelationOp::Ge, 0)),
+                    ValidityFact::Invalid => Some(ReturnRelation::new(RelationOp::Lt, 0)),
+                    ValidityFact::Unrefined => None,
+                };
+                if let Some(edge_rel) = edge_rel
+                    && resolve_conditional_releases(state, source, edge_rel)
                 {
                     return Some((source, PointerRefinement::Refined));
                 }
@@ -8909,6 +9068,14 @@ pub(super) fn report_leaks(
             // is still pending (`result` untested) is refused `Unknown` by
             // `report_ptr_handoff_exit`, not falsely accused as `Leak`.
             && !state.pending_ptr_handoffs.iter().any(|h| h.param_site == site)
+            // Card U15 / Y1 (§C04.25.2 / §C04.31): a site whose conditional
+            // release is still pending (`result` untested) is refused `Unknown`
+            // by `report_conditional_release_exit`, not falsely accused as
+            // `Leak`.
+            && !state
+                .pending_conditional_releases
+                .iter()
+                .any(|r| r.param_site == site)
         {
             // Card LOOP-REACQUISITION-LEAK-ACCUSATION (rule 42): an earlier
             // generation's report waits for the settled refusal.
@@ -9619,6 +9786,304 @@ fn report_callback_return_out_exit(
             kind: LegacyDiagnosticKind::Unsupported {
                 description: format!(
                     "callback-return-out-result-untested: return value of `{}` (line {}) was not tested against `{}` before exit",
+                    pending.called,
+                    pending.call_line,
+                    pending.return_relation.op.spelling()
+                ),
+            },
+        });
+    }
+}
+
+/// Card U15 / Y1 (§C04.25.2 / §C04.31, `QCore.ConditionalRelease`): snapshot
+/// each `resource_released_on_return(p, op, val, nullable|nonnull)` parameter's
+/// entry state before `contract.result` mutates `destination`. Immediate
+/// call-site outcomes (`Released`, `NullPtr`, `Unknown`) are discharged here
+/// via `decide_release`; `LiveOwned` sites are returned for post-result
+/// correlation.
+#[allow(clippy::too_many_arguments)]
+fn snapshot_and_check_conditional_releases(
+    function: &str,
+    line: usize,
+    called: &str,
+    arguments: &[Option<String>],
+    effects: &[qcore_schemas::contract::ConditionalReleaseEffect],
+    state: &mut AbstractState,
+    acquisition_lines: &BTreeMap<usize, usize>,
+    diagnostics: &mut BTreeSet<LegacyDiagnostic>,
+) -> Vec<(qcore_schemas::contract::ConditionalReleaseEffect, usize)> {
+    use qcore_contract::conditional_release::{
+        Nullability, ParamState, ReleaseOutcome, ReturnKnowledge, decide_release,
+    };
+
+    let mut live_owned = Vec::new();
+    for effect in effects {
+        let nullability = if effect.nullable {
+            Nullability::Nullable
+        } else {
+            Nullability::Nonnull
+        };
+        let arg = arguments.get(effect.param_index).and_then(Option::as_deref);
+        let (param_state, param_site, released_acq, param_ptr) = match arg {
+            None => (ParamState::Unknown, None, None, None),
+            Some("0") => (ParamState::NullPtr, None, None, None),
+            Some(source) if source.starts_with('&') => (ParamState::Unknown, None, None, None),
+            Some(source) => {
+                if let Some(ptr) = state.pointers.get(source).cloned() {
+                    if !ptr.derivation.is_identity() || ptr.unknown {
+                        (ParamState::Unknown, None, None, Some(ptr))
+                    } else if ptr.targets.is_empty() {
+                        if ptr.may_be_null {
+                            (ParamState::NullPtr, None, None, Some(ptr))
+                        } else {
+                            (ParamState::Unknown, None, None, Some(ptr))
+                        }
+                    } else if ptr.targets.len() == 1 {
+                        let site = *ptr.targets.first().expect("single target");
+                        let status = state.resources.get(&site).copied().unwrap_or(0);
+                        if status & LIVE == 0 && status & RELEASED != 0 {
+                            (
+                                ParamState::Released,
+                                None,
+                                Some(acquisition_line(acquisition_lines, site)),
+                                Some(ptr),
+                            )
+                        } else if status == LIVE
+                            && !ptr.may_be_null
+                            && !state.nullable_sites.contains(&site)
+                            && !state.unresolved_effect_sites.contains(&site)
+                            && !state.arena_borrowed.contains_key(source)
+                            && !state
+                                .pending_conditional_releases
+                                .iter()
+                                .any(|r| r.param_site == site)
+                        {
+                            (ParamState::LiveOwned, Some(site), None, Some(ptr))
+                        } else {
+                            (ParamState::Unknown, None, None, Some(ptr))
+                        }
+                    } else {
+                        let all_released = ptr.targets.iter().all(|site| {
+                            let status = state.resources.get(site).copied().unwrap_or(0);
+                            status & LIVE == 0 && status & RELEASED != 0
+                        });
+                        if all_released {
+                            let acq = ptr
+                                .targets
+                                .iter()
+                                .next()
+                                .map(|site| acquisition_line(acquisition_lines, *site));
+                            (ParamState::Released, None, acq, Some(ptr))
+                        } else {
+                            (ParamState::Unknown, None, None, Some(ptr))
+                        }
+                    }
+                } else if state.guarded_null.contains(source) {
+                    (ParamState::NullPtr, None, None, None)
+                } else {
+                    (ParamState::Unknown, None, None, None)
+                }
+            }
+        };
+
+        match param_state {
+            ParamState::LiveOwned => {
+                if let Some(site) = param_site {
+                    live_owned.push((*effect, site));
+                }
+            }
+            ParamState::Released => {
+                debug_assert_eq!(
+                    decide_release(nullability, ReturnKnowledge::Untested, ParamState::Released),
+                    ReleaseOutcome::UnsafeViolation
+                );
+                diagnostics.insert(LegacyDiagnostic {
+                    function: function.to_owned(),
+                    line,
+                    kind: LegacyDiagnosticKind::DoubleRelease {
+                        acquisition_line: released_acq.unwrap_or(line),
+                    },
+                });
+            }
+            ParamState::NullPtr => {
+                match decide_release(nullability, ReturnKnowledge::Untested, ParamState::NullPtr) {
+                    ReleaseOutcome::NoOp => {}
+                    ReleaseOutcome::UnsafeViolation => {
+                        diagnostics.insert(LegacyDiagnostic {
+                            function: function.to_owned(),
+                            line,
+                            kind: LegacyDiagnosticKind::CustodyConflict {
+                                acquisition_line: line,
+                            },
+                        });
+                    }
+                    _ => {}
+                }
+            }
+            ParamState::Unknown => {
+                debug_assert_eq!(
+                    decide_release(nullability, ReturnKnowledge::Untested, ParamState::Unknown),
+                    ReleaseOutcome::RefuseUnknown
+                );
+                diagnostics.insert(LegacyDiagnostic {
+                    function: function.to_owned(),
+                    line,
+                    kind: LegacyDiagnosticKind::Unsupported {
+                        description: format!(
+                            "conditional-release-param-unknown: argument {} to `{called}` has unknown ownership or liveness",
+                            effect.param_index
+                        ),
+                    },
+                });
+                state.unmodeled = true;
+                if let Some(ptr) = param_ptr {
+                    mark_unresolved_effect(state, &ptr);
+                }
+            }
+        }
+    }
+    live_owned
+}
+
+/// Card U15 / Y1 (§C04.25.2 / §C04.31, `QCore.ConditionalRelease`): after
+/// `contract.result` has cleared/bound `destination`, record a
+/// `PendingConditionalRelease` correlated with `destination`, or fail closed
+/// immediately (`Unknown`) when the return value is discarded.
+#[allow(clippy::too_many_arguments)]
+fn finalize_conditional_releases(
+    function: &str,
+    line: usize,
+    called: &str,
+    destination: Option<&str>,
+    live_owned: &[(qcore_schemas::contract::ConditionalReleaseEffect, usize)],
+    state: &mut AbstractState,
+    diagnostics: &mut BTreeSet<LegacyDiagnostic>,
+) {
+    use qcore_contract::conditional_release::{
+        Nullability, ParamState, ReleaseOutcome, ReturnKnowledge, decide_release,
+    };
+
+    for &(effect, param_site) in live_owned {
+        let nullability = if effect.nullable {
+            Nullability::Nullable
+        } else {
+            Nullability::Nonnull
+        };
+        if let Some(dest) = destination {
+            state
+                .pending_conditional_releases
+                .insert(PendingConditionalRelease {
+                    result_var: dest.to_owned(),
+                    param_site,
+                    return_relation: effect.return_relation,
+                    nullable: effect.nullable,
+                    call_line: line,
+                    called: called.to_owned(),
+                });
+        } else {
+            debug_assert_eq!(
+                decide_release(
+                    nullability,
+                    ReturnKnowledge::Untested,
+                    ParamState::LiveOwned
+                ),
+                ReleaseOutcome::RefuseUnknown
+            );
+            diagnostics.insert(LegacyDiagnostic {
+                function: function.to_owned(),
+                line,
+                kind: LegacyDiagnosticKind::Unsupported {
+                    description: format!(
+                        "conditional-release-result-untested: return value of `{called}` is discarded while conditional release is pending"
+                    ),
+                },
+            });
+            state.unmodeled = true;
+            state.unresolved_effect_sites.insert(param_site);
+        }
+    }
+}
+
+/// Card U15 / Y1 (§C04.25.2 / §C04.31, `QCore.ConditionalRelease`): resolve any
+/// pending conditional release correlated with `source` when a return-code
+/// branch proves `edge_rel`.
+fn resolve_conditional_releases(
+    state: &mut AbstractState,
+    source: &str,
+    edge_rel: qcore_schemas::relational_post::ReturnRelation,
+) -> bool {
+    if state.pending_conditional_releases.is_empty() {
+        return false;
+    }
+    use qcore_contract::conditional_release::{
+        Nullability, ParamState, ReleaseOutcome, ReturnKnowledge, decide_release,
+    };
+
+    let matching: Vec<PendingConditionalRelease> = state
+        .pending_conditional_releases
+        .iter()
+        .filter(|entry| !entry.result_var.is_empty() && entry.result_var == source)
+        .cloned()
+        .collect();
+    if matching.is_empty() {
+        return false;
+    }
+
+    let mut resolved_any = false;
+    for entry in matching {
+        let meets_release = edge_rel.meets(entry.return_relation);
+        let meets_keep = edge_rel.meets(entry.return_relation.negated());
+        let return_knowledge = match (meets_release, meets_keep) {
+            (true, false) => ReturnKnowledge::MatchesRelease,
+            (false, true) => ReturnKnowledge::NegatesRelease,
+            _ => ReturnKnowledge::Untested,
+        };
+        let nullability = if entry.nullable {
+            Nullability::Nullable
+        } else {
+            Nullability::Nonnull
+        };
+        match decide_release(nullability, return_knowledge, ParamState::LiveOwned) {
+            ReleaseOutcome::Released => {
+                state.pending_conditional_releases.remove(&entry);
+                let status = state.resources.get(&entry.param_site).copied().unwrap_or(0);
+                state
+                    .resources
+                    .insert(entry.param_site, (status & !LIVE) | RELEASED);
+                released_binding_route::mark_released(state, entry.param_site);
+                resolved_any = true;
+            }
+            ReleaseOutcome::StillOwned => {
+                state.pending_conditional_releases.remove(&entry);
+                // `entry.param_site` remains `LIVE` and caller-owned.
+                resolved_any = true;
+            }
+            ReleaseOutcome::RefuseUnknown
+            | ReleaseOutcome::NoOp
+            | ReleaseOutcome::UnsafeViolation => {
+                // Keep pending so exit refuses fail-closed as `Unknown`.
+            }
+        }
+    }
+    resolved_any
+}
+
+/// Card U15 / Y1 (§C04.25.2 / §C04.31, `QCore.ConditionalRelease`): fail closed
+/// (`Unknown`) at exit for any conditional release whose integer return value
+/// was never decided on a matching release or keep branch.
+fn report_conditional_release_exit(
+    function: &str,
+    line: usize,
+    state: &AbstractState,
+    diagnostics: &mut BTreeSet<LegacyDiagnostic>,
+) {
+    for pending in &state.pending_conditional_releases {
+        diagnostics.insert(LegacyDiagnostic {
+            function: function.to_owned(),
+            line,
+            kind: LegacyDiagnosticKind::Unsupported {
+                description: format!(
+                    "conditional-release-result-untested: return value of `{}` (line {}) was not tested against `{}` before exit",
                     pending.called,
                     pending.call_line,
                     pending.return_relation.op.spelling()

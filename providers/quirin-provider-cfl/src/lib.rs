@@ -36,6 +36,7 @@ pub const PUBLISHED: &[&str] = &[];
 /// is the name `contract/corpus.json` resolves (for example `cfl/lifetime/arena_lifetime.qv`).
 pub const CONTRACTS: &[(&str, &str)] = &[
     ("cfl/atomic.qv", include_str!("../contracts/cfl/atomic.qv")),
+    ("cfl/cfl.qv", include_str!("../contracts/cfl/cfl.qv")),
     (
         "cfl/cfl_arena.qv",
         include_str!("../contracts/cfl/cfl_arena.qv"),
@@ -43,6 +44,14 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     (
         "cfl/cfl_array.qv",
         include_str!("../contracts/cfl/cfl_array.qv"),
+    ),
+    (
+        "cfl/cfl_checksum.qv",
+        include_str!("../contracts/cfl/cfl_checksum.qv"),
+    ),
+    (
+        "cfl/cfl_container.qv",
+        include_str!("../contracts/cfl/cfl_container.qv"),
     ),
     ("cfl/cfl_kv.qv", include_str!("../contracts/cfl/cfl_kv.qv")),
     (

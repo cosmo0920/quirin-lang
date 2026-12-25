@@ -2165,6 +2165,35 @@
       ]
     },
     {
+      "function": "ctr_span_event_add",
+      "module": "ctraces/ctr_span.qv",
+      "contract_sha256": "2614b54709e5f1d6b8429740db99a097dd63a3f19bac3a53abc911f949ef19d2",
+      "pinned_at": "2026-12-25T13:48:20Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/ctraces/include/ctraces/ctr_span.h",
+              "kind": "declaration",
+              "declaration_sha256": "c6d28d747769c548ad7a7219f6d7f73c97fd00aaab6a835612fbd1777d998b6b"
+            },
+            {
+              "path": "lib/ctraces/src/ctr_span.c",
+              "kind": "definition",
+              "declaration_sha256": "c6d28d747769c548ad7a7219f6d7f73c97fd00aaab6a835612fbd1777d998b6b",
+              "body_sha256": "34094d852107cc93a62072d5d4265666d0fc6d8cc080613c2827a7453a8e642e"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "ctr_span_event_add_ts",
       "module": "ctraces/resource_mpack_core.qv",
       "contract_sha256": "3583c4b7abe2bd4fe843ade5b1a279fc2552bdcc26e1385c14b89f46ece5a2e7",
@@ -2221,6 +2250,151 @@
               "kind": "definition",
               "declaration_sha256": "bb22699ebf5887b251369d30754b83935edc87c987dabf52b0f46749c10a8fd1",
               "body_sha256": "48adc96daf5f7340c3f21f7e5073199ca73dccf3aaa2732e7903d34c9389dc7e"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "ctr_span_event_set_attribute_bool",
+      "module": "ctraces/ctr_span.qv",
+      "contract_sha256": "86a1a3543aa7294392fd569005d10a5eff0e56b761d4d06ac1b0fa36597826a3",
+      "pinned_at": "2026-12-25T13:48:20Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/ctraces/include/ctraces/ctr_span.h",
+              "kind": "declaration",
+              "declaration_sha256": "cc8445e536fb381a27b6898d2aeb7d60ce068e75da5497f781cf92b0bf1bfbd5"
+            },
+            {
+              "path": "lib/ctraces/src/ctr_span.c",
+              "kind": "definition",
+              "declaration_sha256": "cc8445e536fb381a27b6898d2aeb7d60ce068e75da5497f781cf92b0bf1bfbd5",
+              "body_sha256": "ad221472434a28bde1fe4f5dd185ca2fe32caff4d8efc0dda3c9fd493e14f79b"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "ctr_span_event_set_attribute_double",
+      "module": "ctraces/ctr_span.qv",
+      "contract_sha256": "d7e97efb5603871b3cd9e189cba68ba0ff7aec4d1a947f34935b33aad487c311",
+      "pinned_at": "2026-12-25T13:48:20Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/ctraces/include/ctraces/ctr_span.h",
+              "kind": "declaration",
+              "declaration_sha256": "a61ab710f1ffa49231d2d0152fbe3bf6a7b9d5f1c1d7dc9137b4150077c7395e"
+            },
+            {
+              "path": "lib/ctraces/src/ctr_span.c",
+              "kind": "definition",
+              "declaration_sha256": "a61ab710f1ffa49231d2d0152fbe3bf6a7b9d5f1c1d7dc9137b4150077c7395e",
+              "body_sha256": "c072eab06fea79175dcc6696b0c8490fa1c5f6b24c672fce078b26f37e240fb4"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "ctr_span_event_set_attribute_int",
+      "module": "ctraces/ctr_span.qv",
+      "contract_sha256": "71850c22b3c7d63f12aa94d43d02eb3325360b8cf68fe8701071498b5a96b524",
+      "pinned_at": "2026-12-25T13:48:20Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/ctraces/include/ctraces/ctr_span.h",
+              "kind": "declaration",
+              "declaration_sha256": "64c8cb582b89fca2f31ca8e6d3e202bbafb88fd00120fc5cef352fcd2203994c"
+            },
+            {
+              "path": "lib/ctraces/src/ctr_span.c",
+              "kind": "definition",
+              "declaration_sha256": "64c8cb582b89fca2f31ca8e6d3e202bbafb88fd00120fc5cef352fcd2203994c",
+              "body_sha256": "2973ec7342cfddb3f99a1312b603a9f09893d687c6766c304f795836cb74f214"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "ctr_span_event_set_attribute_int64",
+      "module": "ctraces/ctr_span.qv",
+      "contract_sha256": "69919e456297294af001dd68ce6d62ee37ae66fcd123bc49728742c845d69f69",
+      "pinned_at": "2026-12-25T13:48:20Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/ctraces/include/ctraces/ctr_span.h",
+              "kind": "declaration",
+              "declaration_sha256": "dc05eeba34532929dc5492e80a63faf797fcecc29a0ac9887ce77cd21bf79b46"
+            },
+            {
+              "path": "lib/ctraces/src/ctr_span.c",
+              "kind": "definition",
+              "declaration_sha256": "dc05eeba34532929dc5492e80a63faf797fcecc29a0ac9887ce77cd21bf79b46",
+              "body_sha256": "3e91fc5471e1ed22df9962169ff8cb205662b858247a3655ec609d9f6237e76a"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "ctr_span_event_set_attribute_string",
+      "module": "ctraces/ctr_span.qv",
+      "contract_sha256": "4d78b667f48471f93229a3bab57dd60677d8e54ff0e8469891a7b5d448ee3754",
+      "pinned_at": "2026-12-25T13:48:20Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/ctraces/include/ctraces/ctr_span.h",
+              "kind": "declaration",
+              "declaration_sha256": "e445570cf911207899d15a8f161e06863bcfa89282b7dfa14d1977462dc5a88a"
+            },
+            {
+              "path": "lib/ctraces/src/ctr_span.c",
+              "kind": "definition",
+              "declaration_sha256": "e445570cf911207899d15a8f161e06863bcfa89282b7dfa14d1977462dc5a88a",
+              "body_sha256": "da96e2aaf3c0409d52bd360545754cc221b911b5e7474fb43fea2b21ab806075"
             }
           ]
         }

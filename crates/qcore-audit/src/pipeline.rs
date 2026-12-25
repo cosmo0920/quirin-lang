@@ -41,8 +41,8 @@ use crate::array_bounds_pass::{audited_project, format_ignored, format_providers
 use crate::compile_db::{CompileEntry, compile_entries};
 
 /// Usage string for `quirin-audit --pipeline` / `quirin-audit pipeline`.
-pub const USAGE: &str = "quirin-audit --pipeline <MANIFEST.toml|MANIFEST.json> [--stage contracts|parallel-races|array-bounds]... [--show-unknown] [--output REPORT.json] [--verbose]
-       quirin-audit pipeline <MANIFEST.toml|MANIFEST.json> [--stage contracts|parallel-races|array-bounds]... [--show-unknown] [--output REPORT.json] [--verbose]";
+pub const USAGE: &str = "quirin-audit --pipeline <MANIFEST.toml|MANIFEST.json> [--stage contracts|contract-union|parallel-races|array-bounds]... [--show-unknown] [--output REPORT.json] [--verbose]
+       quirin-audit pipeline <MANIFEST.toml|MANIFEST.json> [--stage contracts|contract-union|parallel-races|array-bounds]... [--show-unknown] [--output REPORT.json] [--verbose]";
 
 /// Supported pipeline manifest schema identifier.
 pub const SCHEMA_V1: &str = "quirin-audit-pipeline-v1";
@@ -128,9 +128,21 @@ pub struct PipelineStages {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub contracts: Option<ContractsStageConfig>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub contract_union: Option<ContractUnionStageConfig>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parallel_races: Option<ParallelRacesStageConfig>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub array_bounds: Option<ArrayBoundsStageConfig>,
+}
+
+/// Configuration for the fail-closed contract-union composition stage (`contract-union`).
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ContractUnionStageConfig {
+    #[serde(default = "default_true")]
+    pub enabled: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub contract_files: Vec<PathBuf>,
 }
 
 /// Configuration for Stage 1: normal contract audit (`quirin-audit current`).
@@ -536,6 +548,74 @@ fn run_contracts_stage(
     })
 }
 
+fn run_contract_union_stage(
+    base_dir: &Path,
+    cfg: &ContractUnionStageConfig,
+) -> Result<StageOutcome, String> {
+    let started = Instant::now();
+    let mut sources = BTreeMap::new();
+    for path in &cfg.contract_files {
+        let anchored = anchor_path(base_dir, path);
+        let text = fs::read_to_string(&anchored).map_err(|err| {
+            format!(
+                "pipeline stage `contract-union`: failed to read contract `{}`: {err}",
+                anchored.display()
+            )
+        })?;
+        sources.insert(anchored.display().to_string(), text);
+    }
+
+    match crate::contract_union_pass::union_contract_sources(&sources) {
+        Ok((_merged, report)) => {
+            let elapsed_ms = started.elapsed().as_millis();
+            let verdict = report.verdict;
+            let unioned_count = report.unioned_functions.len();
+            let conflicts_count = report.conflicts.len();
+            Ok(StageOutcome {
+                stage: "contract-union".to_owned(),
+                verdict,
+                blocking: false,
+                elapsed_ms,
+                summary: format!(
+                    "contract-union: verdict={} total_functions={} unioned_functions={} conflicts={} ({elapsed_ms} ms)",
+                    verdict.as_str(),
+                    report.total_functions,
+                    unioned_count,
+                    conflicts_count,
+                ),
+                metrics: json!({
+                    "total_functions": report.total_functions,
+                    "unioned_functions": unioned_count,
+                    "unioned_function_names": report.unioned_functions,
+                    "conflicts": conflicts_count,
+                }),
+                verdict_elements: BTreeMap::from([(VerdictElementKind::Contracts, verdict)]),
+            })
+        }
+        Err(err) => {
+            let elapsed_ms = started.elapsed().as_millis();
+            let verdict = PipelineVerdict::Unknown;
+            Ok(StageOutcome {
+                stage: "contract-union".to_owned(),
+                verdict,
+                blocking: false,
+                elapsed_ms,
+                summary: format!(
+                    "contract-union: verdict={} conflict={err} ({elapsed_ms} ms)",
+                    verdict.as_str(),
+                ),
+                metrics: json!({
+                    "total_functions": 0,
+                    "unioned_functions": 0,
+                    "conflicts": 1,
+                    "conflict_error": err,
+                }),
+                verdict_elements: BTreeMap::from([(VerdictElementKind::Contracts, verdict)]),
+            })
+        }
+    }
+}
+
 fn run_parallel_races_stage(
     base_dir: &Path,
     manifest: &PipelineManifest,
@@ -771,6 +851,12 @@ pub fn run_pipeline(
             .contracts
             .as_ref()
             .is_some_and(|cfg| cfg.enabled);
+    let contract_union_requested = want("contract-union")
+        && manifest
+            .stages
+            .contract_union
+            .as_ref()
+            .is_some_and(|cfg| cfg.enabled);
     let parallel_races_requested = want("parallel-races")
         && manifest
             .stages
@@ -788,7 +874,7 @@ pub fn run_pipeline(
     // until it executes and discharges its obligations; unrequested stages stay
     // at the lattice identity (`Safe`) so they do not alter the join.
     let mut verdict_elements = VerdictElements {
-        contracts: if contracts_requested {
+        contracts: if contracts_requested || contract_union_requested {
             PipelineVerdict::Unknown
         } else {
             PipelineVerdict::Safe
@@ -835,6 +921,24 @@ pub fn run_pipeline(
                 outcomes,
             ));
         }
+    }
+
+    // Stage 1b: Fail-closed contract-union composition (`contract-union`).
+    if contract_union_requested && let Some(cfg) = &manifest.stages.contract_union {
+        let outcome = run_contract_union_stage(base_dir, cfg)?;
+        let stage_verdict = outcome
+            .verdict_elements
+            .get(&VerdictElementKind::Contracts)
+            .copied()
+            .unwrap_or(PipelineVerdict::Unknown)
+            .join(outcome.verdict);
+        verdict_elements.contracts = if contracts_requested {
+            verdict_elements.contracts.join(stage_verdict)
+        } else {
+            stage_verdict
+        };
+        any_blocking |= outcome.blocking;
+        outcomes.push(outcome);
     }
 
     // Stage 2: Parallel-races & async-signal-safety audit (`parallel-races`).
@@ -978,10 +1082,10 @@ pub fn main(arguments: Vec<String>) -> ExitCode {
                 };
                 if !matches!(
                     name.as_str(),
-                    "contracts" | "parallel-races" | "array-bounds"
+                    "contracts" | "contract-union" | "parallel-races" | "array-bounds"
                 ) {
                     eprintln!(
-                        "pipeline: unknown stage `{name}` (expected `contracts`, `parallel-races`, or `array-bounds`)"
+                        "pipeline: unknown stage `{name}` (expected `contracts`, `contract-union`, `parallel-races`, or `array-bounds`)"
                     );
                     return ExitCode::FAILURE;
                 }
@@ -1542,6 +1646,148 @@ int read_at(int idx) {
         assert_eq!(stages[1]["verdict"], "Unknown");
         assert_eq!(stages[1]["verdict_elements"]["ArrayRefinement"], "Unknown");
         assert_eq!(stages[1]["verdict_elements"]["IndexRefinement"], "Unknown");
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn contract_union_stage_composes_safe_for_compatible_multi_file_custody() {
+        let dir = temp_dir("contract_union_safe");
+        let contracts_dir = dir.join("contracts");
+        fs::create_dir_all(&contracts_dir).unwrap();
+        fs::write(
+            contracts_dir.join("base.qv"),
+            r#"module contract;
+
+extern fn mk_event_add_demo(evl: ptr<mut, u8>, owner: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(evl);
+    ensures normal resource_borrowed(owner);
+    ensures normal resource_return_none();
+};
+"#,
+        )
+        .unwrap();
+        fs::write(
+            contracts_dir.join("events.qv"),
+            r#"module contract;
+
+extern fn mk_event_add_demo(evl: ptr<mut, u8>, owner: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(evl);
+    ensures normal resource_borrowed(owner);
+    ensures normal resource_event_registered(evl, owner);
+    ensures normal resource_return_none();
+};
+"#,
+        )
+        .unwrap();
+
+        let manifest_path = dir.join("pipeline.toml");
+        fs::write(
+            &manifest_path,
+            r#"
+schema = "quirin-audit-pipeline-v1"
+name = "unit-contract-union-safe"
+
+[stages.contract_union]
+enabled = true
+contract_files = ["contracts/base.qv", "contracts/events.qv"]
+"#,
+        )
+        .unwrap();
+
+        let manifest = load_manifest(&manifest_path).unwrap();
+        let report = run_pipeline(&manifest_path, &manifest, &BTreeSet::new(), false).unwrap();
+
+        assert_eq!(report.verdict, PipelineVerdict::Safe);
+        assert_eq!(report.verdict_elements.contracts, PipelineVerdict::Safe);
+        assert_eq!(report.verdict_elements.composed(), PipelineVerdict::Safe);
+        assert!(!report.blocking);
+        assert_eq!(report.stages.len(), 1);
+        assert_eq!(report.stages[0].stage, "contract-union");
+        assert_eq!(report.stages[0].verdict, PipelineVerdict::Safe);
+        assert!(!report.stages[0].blocking);
+        assert_eq!(report.stages[0].metrics["total_functions"], 1);
+        assert_eq!(report.stages[0].metrics["unioned_functions"], 1);
+        assert_eq!(report.stages[0].metrics["conflicts"], 0);
+        assert_eq!(
+            report.stages[0]
+                .verdict_elements
+                .get(&VerdictElementKind::Contracts),
+            Some(&PipelineVerdict::Safe)
+        );
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn contract_union_stage_composes_unknown_fail_closed_on_conflict() {
+        let dir = temp_dir("contract_union_conflict");
+        let contracts_dir = dir.join("contracts");
+        fs::create_dir_all(&contracts_dir).unwrap();
+        fs::write(
+            contracts_dir.join("base.qv"),
+            r#"module contract;
+
+extern fn mk_event_add_demo(evl: ptr<mut, u8>, owner: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(evl);
+    ensures normal resource_borrowed(owner);
+    ensures normal resource_return_none();
+};
+"#,
+        )
+        .unwrap();
+        fs::write(
+            contracts_dir.join("conflict.qv"),
+            r#"module contract;
+
+extern fn mk_event_add_demo(evl: ptr<mut, u8>, owner: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(evl);
+    ensures normal resource_released(owner, nonnull);
+    ensures normal resource_return_none();
+};
+"#,
+        )
+        .unwrap();
+
+        let manifest_path = dir.join("pipeline.toml");
+        fs::write(
+            &manifest_path,
+            r#"
+schema = "quirin-audit-pipeline-v1"
+name = "unit-contract-union-conflict"
+
+[stages.contract_union]
+contract_files = ["contracts/base.qv", "contracts/conflict.qv"]
+"#,
+        )
+        .unwrap();
+
+        let manifest = load_manifest(&manifest_path).unwrap();
+        let report = run_pipeline(&manifest_path, &manifest, &BTreeSet::new(), false).unwrap();
+
+        assert_eq!(report.verdict, PipelineVerdict::Unknown);
+        assert_eq!(report.verdict_elements.contracts, PipelineVerdict::Unknown);
+        assert_eq!(report.verdict_elements.composed(), PipelineVerdict::Unknown);
+        assert!(!report.blocking);
+        assert_eq!(report.stages.len(), 1);
+        assert_eq!(report.stages[0].stage, "contract-union");
+        assert_eq!(report.stages[0].verdict, PipelineVerdict::Unknown);
+        assert!(!report.stages[0].blocking);
+        assert_eq!(report.stages[0].metrics["conflicts"], 1);
+        assert_eq!(
+            report.stages[0]
+                .verdict_elements
+                .get(&VerdictElementKind::Contracts),
+            Some(&PipelineVerdict::Unknown)
+        );
 
         let _ = fs::remove_dir_all(&dir);
     }

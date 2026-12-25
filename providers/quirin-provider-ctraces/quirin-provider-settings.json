@@ -116,7 +116,13 @@
       "functions": [
         "ctr_span_end",
         "ctr_span_end_ts",
+        "ctr_span_event_add",
         "ctr_span_event_delete",
+        "ctr_span_event_set_attribute_bool",
+        "ctr_span_event_set_attribute_double",
+        "ctr_span_event_set_attribute_int",
+        "ctr_span_event_set_attribute_int64",
+        "ctr_span_event_set_attribute_string",
         "ctr_span_kind_set",
         "ctr_span_set_attribute_bool",
         "ctr_span_set_attribute_double",
@@ -938,6 +944,17 @@
       "variadic": false
     },
     {
+      "arity": 2,
+      "function": "ctr_span_event_add",
+      "module": "ctraces/ctr_span.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
       "arity": 3,
       "function": "ctr_span_event_add_ts",
       "module": "ctraces/resource_mpack_core.qv",
@@ -957,6 +974,66 @@
         "ptr<mut, u8>"
       ],
       "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ctr_span_event_set_attribute_bool",
+      "module": "ctraces/ctr_span.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "i32"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ctr_span_event_set_attribute_double",
+      "module": "ctraces/ctr_span.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "f64"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ctr_span_event_set_attribute_int",
+      "module": "ctraces/ctr_span.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "i32"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ctr_span_event_set_attribute_int64",
+      "module": "ctraces/ctr_span.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "i64"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ctr_span_event_set_attribute_string",
+      "module": "ctraces/ctr_span.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
       "variadic": false
     },
     {

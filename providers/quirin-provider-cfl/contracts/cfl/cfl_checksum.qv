@@ -1,0 +1,17 @@
+// Contracts for lib/cfl/src/cfl_checksum.c.
+
+module contract;
+
+// Card Y8, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `cfl_checksum_crc32c` (`lib/cfl/src/cfl_checksum.c:90-115`,
+//   `lib/cfl/include/cfl/cfl_checksum.h:26`): returns `0` if
+//   `buffer == NULL && length > 0`; otherwise computes the CRC32C checksum
+//   over `buffer[0..length)` using the static lookup table `crc32c_table`.
+//   Allocates, frees, and retains nothing; borrows both arguments.
+extern fn cfl_checksum_crc32c(buffer: ptr<mut, u8>, length: usize) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buffer);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_return_none();
+};

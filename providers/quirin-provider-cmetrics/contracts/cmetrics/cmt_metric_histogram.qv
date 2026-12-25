@@ -32,3 +32,46 @@ contract {
     ensures normal resource_borrowed(val);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_metric_histogram.c`):
+// - `cmt_metric_hist_inc` (`:78-91`): atomically increments
+//   `metric->hist_buckets[bucket_id]` via CAS loop (`metric_hist_exchange`)
+//   and updates `metric->timestamp`. Borrows all parameters; returns void.
+// - `cmt_metric_hist_count_inc` (`:93-106`): atomically increments
+//   `metric->hist_count` via CAS loop (`metric_hist_count_exchange`) and
+//   updates `metric->timestamp`. Borrows all parameters; returns void.
+// - `cmt_metric_hist_sum_add` (`:124-137`): atomically adds `val` to
+//   `metric->hist_sum` via CAS loop (`metric_sum_exchange`) and updates
+//   `metric->timestamp`. Borrows all parameters; returns void.
+
+extern fn cmt_metric_hist_inc(metric: ptr<mut, u8>,
+                              timestamp: u64,
+                              bucket_id: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(metric);
+    ensures normal resource_borrowed(timestamp);
+    ensures normal resource_borrowed(bucket_id);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_metric_hist_count_inc(metric: ptr<mut, u8>,
+                                    timestamp: u64) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(metric);
+    ensures normal resource_borrowed(timestamp);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_metric_hist_sum_add(metric: ptr<mut, u8>,
+                                  timestamp: u64,
+                                  val: f64) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(metric);
+    ensures normal resource_borrowed(timestamp);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};

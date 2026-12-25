@@ -1,0 +1,36 @@
+// SPDX-License-Identifier: Apache-2.0
+// Contracts for plugins/in_calyptia_fleet/in_calyptia_fleet.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `in_calyptia_fleet_destroy` (`plugins/in_calyptia_fleet/in_calyptia_fleet.c:3239-3266`):
+//   returns immediately when `ctx` is `NULL`; otherwise destroys `fleet_url`,
+//   `fleet_files_url`, `fleet_id` (only when `fleet_id_found` is set), deletes
+//   the collector when `collect_fd >= 0`, destroys `ctx->u` via
+//   `flb_upstream_destroy`, and calls `flb_free(ctx)`.
+// - `in_calyptia_fleet_exit` (`plugins/in_calyptia_fleet/in_calyptia_fleet.c:3268-3273`):
+//   borrows `config`, delegates `data` directly to `in_calyptia_fleet_destroy`,
+//   and returns `0`.
+
+extern fn in_calyptia_fleet_destroy(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ctx, nullable);
+    ensures normal resource_return_none();
+    quant live #ctx: flb_in_calyptia_fleet_config.fleet_url |-> #released;
+    quant live #ctx: flb_in_calyptia_fleet_config.fleet_files_url |-> #released;
+    quant live #ctx: flb_in_calyptia_fleet_config.u |-> #released;
+};
+
+extern fn in_calyptia_fleet_exit(data: ptr<mut, u8>,
+                                 config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(data, nullable);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+    quant live #data: flb_in_calyptia_fleet_config.fleet_url |-> #released;
+    quant live #data: flb_in_calyptia_fleet_config.fleet_files_url |-> #released;
+    quant live #data: flb_in_calyptia_fleet_config.u |-> #released;
+};

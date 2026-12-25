@@ -85,3 +85,15 @@ contract {
     ensures normal resource_borrowed(metric);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_metric.c:297-301`):
+// - `cmt_metric_exp_hist_lock`: spin-locks `metric->exp_hist_lock` via
+//   `cmt_atomic_compare_exchange(&metric->exp_hist_lock, 0, 1)`. Borrows
+//   `metric`; returns void.
+extern fn cmt_metric_exp_hist_lock(metric: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(metric);
+    ensures normal resource_return_none();
+};

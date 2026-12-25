@@ -155,3 +155,43 @@ contract {
     ensures normal resource_released(router, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card Y7):
+// - `flb_router_connect` (`src/flb_router.c:151-167`,
+//   `include/fluent-bit/flb_router.h`): allocates `struct flb_router_path`,
+//   stores non-owning `p->ins = out`, links `p->_head` into `in->routes`
+//   (freed by `flb_router_exit`), and returns `0` (or `-1` on OOM). Borrows
+//   both `in_ins` and `out_ins`; invokes no callbacks.
+// - `flb_router_connect_direct` (`src/flb_router.c:169-185`,
+//   `include/fluent-bit/flb_router.h`): identical to `flb_router_connect`,
+//   linking `p->_head` into `in->routes_direct`. Borrows both `in_ins` and
+//   `out_ins`; invokes no callbacks.
+// - `flb_router_exit` (`src/flb_router.c:282-309`,
+//   `include/fluent-bit/flb_router.h`): iterates `config->inputs` and unlinks
+//   and frees every `struct flb_router_path` on `in->routes` and
+//   `in->routes_direct` without freeing `in`, `out`, or `config`. Borrows
+//   `config`; invokes no callbacks.
+extern fn flb_router_connect(in_ins: ptr<mut, u8>,
+                             out_ins: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(in_ins);
+    ensures normal resource_borrowed(out_ins);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_router_connect_direct(in_ins: ptr<mut, u8>,
+                                    out_ins: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(in_ins);
+    ensures normal resource_borrowed(out_ins);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_router_exit(config: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

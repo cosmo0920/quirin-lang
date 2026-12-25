@@ -1,0 +1,36 @@
+// SPDX-License-Identifier: Apache-2.0
+// Contracts for plugins/in_ebpf/in_ebpf.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `in_ebpf_collect` (`plugins/in_ebpf/in_ebpf.c:124-142`): borrows `ins`,
+//   `config`, and `in_context`, polls each registered trace ring buffer via
+//   `ring_buffer__consume`, and returns `0`.
+// - `in_ebpf_exit` (`plugins/in_ebpf/in_ebpf.c:227-249`): returns `0` when
+//   `in_context` is `NULL`; otherwise frees each trace ring buffer and
+//   skeleton, destroys `ctx->log_encoder` when non-NULL, frees `ctx->traces`,
+//   and calls `flb_free(ctx)`. Releases nullable `in_context` and borrows
+//   `config`.
+
+extern fn in_ebpf_collect(ins: ptr<mut, u8>,
+                          config: ptr<mut, u8>,
+                          in_context: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(in_context);
+    ensures normal resource_return_none();
+};
+
+extern fn in_ebpf_exit(in_context: ptr<mut, u8>,
+                       config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(in_context, nullable);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+    quant live #in_context: flb_in_ebpf_context.log_encoder |-> #released;
+    quant live #in_context: flb_in_ebpf_context.traces |-> #released;
+};

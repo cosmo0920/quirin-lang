@@ -856,8 +856,28 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/plugins/custom_calyptia/calyptia.qv"),
     ),
     (
+        "fluent_bit/plugins/filter_alter_size/alter_size.qv",
+        include_str!("../contracts/fluent_bit/plugins/filter_alter_size/alter_size.qv"),
+    ),
+    (
         "fluent_bit/plugins/filter_aws/aws.qv",
         include_str!("../contracts/fluent_bit/plugins/filter_aws/aws.qv"),
+    ),
+    (
+        "fluent_bit/plugins/filter_checklist/checklist.qv",
+        include_str!("../contracts/fluent_bit/plugins/filter_checklist/checklist.qv"),
+    ),
+    (
+        "fluent_bit/plugins/filter_ecs/ecs.qv",
+        include_str!("../contracts/fluent_bit/plugins/filter_ecs/ecs.qv"),
+    ),
+    (
+        "fluent_bit/plugins/filter_expect/expect.qv",
+        include_str!("../contracts/fluent_bit/plugins/filter_expect/expect.qv"),
+    ),
+    (
+        "fluent_bit/plugins/filter_geoip2/geoip2.qv",
+        include_str!("../contracts/fluent_bit/plugins/filter_geoip2/geoip2.qv"),
     ),
     (
         "fluent_bit/plugins/filter_grep/grep.qv",
@@ -878,6 +898,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     (
         "fluent_bit/plugins/filter_kubernetes/kube_regex.qv",
         include_str!("../contracts/fluent_bit/plugins/filter_kubernetes/kube_regex.qv"),
+    ),
+    (
+        "fluent_bit/plugins/filter_log_to_metrics/log_to_metrics.qv",
+        include_str!("../contracts/fluent_bit/plugins/filter_log_to_metrics/log_to_metrics.qv"),
     ),
     (
         "fluent_bit/plugins/filter_lua/lua_config.qv",
@@ -912,6 +936,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/plugins/filter_rewrite_tag/rewrite_tag.qv"),
     ),
     (
+        "fluent_bit/plugins/filter_stdout/stdout.qv",
+        include_str!("../contracts/fluent_bit/plugins/filter_stdout/stdout.qv"),
+    ),
+    (
         "fluent_bit/plugins/filter_sysinfo/sysinfo_platform.qv",
         include_str!("../contracts/fluent_bit/plugins/filter_sysinfo/sysinfo_platform.qv"),
     ),
@@ -922,6 +950,26 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     (
         "fluent_bit/plugins/filter_throttle_size/size_window.qv",
         include_str!("../contracts/fluent_bit/plugins/filter_throttle_size/size_window.qv"),
+    ),
+    (
+        "fluent_bit/plugins/filter_type_converter/type_converter.qv",
+        include_str!("../contracts/fluent_bit/plugins/filter_type_converter/type_converter.qv"),
+    ),
+    (
+        "fluent_bit/plugins/in_blob/blob.qv",
+        include_str!("../contracts/fluent_bit/plugins/in_blob/blob.qv"),
+    ),
+    (
+        "fluent_bit/plugins/in_blob/blob_db.qv",
+        include_str!("../contracts/fluent_bit/plugins/in_blob/blob_db.qv"),
+    ),
+    (
+        "fluent_bit/plugins/in_blob/blob_file.qv",
+        include_str!("../contracts/fluent_bit/plugins/in_blob/blob_file.qv"),
+    ),
+    (
+        "fluent_bit/plugins/in_calyptia_fleet/in_calyptia_fleet.qv",
+        include_str!("../contracts/fluent_bit/plugins/in_calyptia_fleet/in_calyptia_fleet.qv"),
     ),
     (
         "fluent_bit/plugins/in_collectd/typesdb.qv",
@@ -948,8 +996,20 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/plugins/in_docker/docker.qv"),
     ),
     (
+        "fluent_bit/plugins/in_docker_events/docker_events.qv",
+        include_str!("../contracts/fluent_bit/plugins/in_docker_events/docker_events.qv"),
+    ),
+    (
+        "fluent_bit/plugins/in_docker_events/docker_events_config.qv",
+        include_str!("../contracts/fluent_bit/plugins/in_docker_events/docker_events_config.qv"),
+    ),
+    (
         "fluent_bit/plugins/in_dummy/in_dummy.qv",
         include_str!("../contracts/fluent_bit/plugins/in_dummy/in_dummy.qv"),
+    ),
+    (
+        "fluent_bit/plugins/in_ebpf/in_ebpf.qv",
+        include_str!("../contracts/fluent_bit/plugins/in_ebpf/in_ebpf.qv"),
     ),
     (
         "fluent_bit/plugins/in_elasticsearch.qv",
@@ -964,6 +1024,22 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     (
         "fluent_bit/plugins/in_emitter/emitter.qv",
         include_str!("../contracts/fluent_bit/plugins/in_emitter/emitter.qv"),
+    ),
+    (
+        "fluent_bit/plugins/in_event_test/event_test.qv",
+        include_str!("../contracts/fluent_bit/plugins/in_event_test/event_test.qv"),
+    ),
+    (
+        "fluent_bit/plugins/in_event_type/event_type.qv",
+        include_str!("../contracts/fluent_bit/plugins/in_event_type/event_type.qv"),
+    ),
+    (
+        "fluent_bit/plugins/in_exec/in_exec.qv",
+        include_str!("../contracts/fluent_bit/plugins/in_exec/in_exec.qv"),
+    ),
+    (
+        "fluent_bit/plugins/in_fluentbit_metrics/metrics.qv",
+        include_str!("../contracts/fluent_bit/plugins/in_fluentbit_metrics/metrics.qv"),
     ),
     (
         "fluent_bit/plugins/in_forward/fw_config.qv",
@@ -1046,12 +1122,20 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         ),
     ),
     (
+        "fluent_bit/plugins/in_random/random.qv",
+        include_str!("../contracts/fluent_bit/plugins/in_random/random.qv"),
+    ),
+    (
         "fluent_bit/plugins/in_serial/in_serial_config.qv",
         include_str!("../contracts/fluent_bit/plugins/in_serial/in_serial_config.qv"),
     ),
     (
         "fluent_bit/plugins/in_splunk/splunk_config.qv",
         include_str!("../contracts/fluent_bit/plugins/in_splunk/splunk_config.qv"),
+    ),
+    (
+        "fluent_bit/plugins/in_stdin/in_stdin.qv",
+        include_str!("../contracts/fluent_bit/plugins/in_stdin/in_stdin.qv"),
     ),
     (
         "fluent_bit/plugins/in_storage_backlog/sb.qv",

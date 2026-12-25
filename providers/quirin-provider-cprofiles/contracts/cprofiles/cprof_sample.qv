@@ -87,3 +87,62 @@ contract {
     ensures normal resource_borrowed(timestamp);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cprofiles/src/cprof_sample.c`):
+// - `cprof_sample_destroy_all` (`:207-217`): walks `&profile->samples` with
+//   `cfl_list_foreach_safe` and destroys each child via `cprof_sample_destroy`
+//   without freeing `profile`. Borrows `profile`; returns void.
+// - `cprof_sample_type_create` (`:219-235`): allocates a
+//   `struct cprof_value_type` via `calloc`, links it into
+//   `&profile->sample_type` (destroyed by `cprof_profile_destroy` at
+//   `cprof_profile.c:129-139`), and returns the child pointer or `NULL`.
+// - `cprof_sample_type_str_create` (`:237-264`): NULL-guards `profile`,
+//   `type_str`, and `unit_str`, copies both strings into
+//   `profile->string_table` via `cprof_profile_string_add`, delegates to
+//   `cprof_sample_type_create`, and returns the `profile`-owned child pointer
+//   or `NULL`. Borrows all arguments.
+// - `cprof_sample_type_destroy_all` (`:277-287`): walks `&profile->sample_type`
+//   with `cfl_list_foreach_safe` and destroys each child via
+//   `cprof_sample_type_destroy` without freeing `profile`. Borrows `profile`;
+//   returns void.
+
+extern fn cprof_sample_destroy_all(profile: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(profile);
+    ensures normal resource_return_none();
+};
+
+extern fn cprof_sample_type_create(profile: ptr<mut, u8>,
+                                   type_idx: i64,
+                                   unit_idx: i64,
+                                   aggregation_temporality: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(profile);
+    ensures normal resource_borrowed(type_idx);
+    ensures normal resource_borrowed(unit_idx);
+    ensures normal resource_borrowed(aggregation_temporality);
+    ensures normal resource_return_borrowed_from(profile, nullable);
+};
+
+extern fn cprof_sample_type_str_create(profile: ptr<mut, u8>,
+                                       type_str: ptr<mut, u8>,
+                                       unit_str: ptr<mut, u8>,
+                                       aggregation_temporality: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(profile);
+    ensures normal resource_borrowed(type_str);
+    ensures normal resource_borrowed(unit_str);
+    ensures normal resource_borrowed(aggregation_temporality);
+    ensures normal resource_return_borrowed_from(profile, nullable);
+};
+
+extern fn cprof_sample_type_destroy_all(profile: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(profile);
+    ensures normal resource_return_none();
+};

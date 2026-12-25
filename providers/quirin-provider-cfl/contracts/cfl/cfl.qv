@@ -1,0 +1,13 @@
+// Contracts for lib/cfl/src/cfl.c.
+
+module contract;
+
+// Card Y8, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `cfl_init` (`lib/cfl/src/cfl.c:22-25`, `lib/cfl/include/cfl/cfl.h:45`):
+//   delegates directly to `cfl_atomic_initialize()` and returns its `int`
+//   status. Allocates, frees, and retains nothing.
+extern fn cfl_init() -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};

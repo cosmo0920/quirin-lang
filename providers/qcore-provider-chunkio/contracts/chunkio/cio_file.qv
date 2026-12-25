@@ -95,3 +95,61 @@ contract {
     ensures normal resource_callback_member_invoked(ch, cio_options.log_cb);
     ensures normal resource_return_none();
 };
+
+// Card Y3, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/chunkio/src/cio_file.c`, prototypes in
+// `lib/chunkio/include/chunkio/cio_file.h`):
+// - `cio_file_read_prepare` (`cio_file.c:790-793`, `cio_file.h:75`): delegates
+//   to `mmap_file(ctx, ch, 0)` (`cio_file.c:603-778`), which maps `ch->backend`
+//   if unmapped, validates size and format, and may invoke `cio_options.log_cb`
+//   via `cio_log_*`. Borrows `ctx` and `ch`; never frees or stores them.
+// - `cio_file_write` (`cio_file.c:1280-1383`, `cio_file.h:67`): checks `ch`
+//   and residency, resizes the file mapping via `cio_file_resize` if needed,
+//   updates CRC32, and copies `buf[0..count)` into the mapped content area.
+//   May invoke `cio_options.log_cb` via `ch->ctx`. Borrows `ch`, `buf`, `count`.
+// - `cio_file_write_metadata` (`cio_file.c:1385-1467`, `cio_file.h:68`):
+//   verifies `cio_file_is_up(ch, cf)`, resizes the mapping if needed (logging
+//   via `cio_log_error(ch->ctx, ...)` on failure), moves content bytes as
+//   needed, copies `buf[0..size)` into the metadata region, and updates layout.
+//   Borrows `ch`, `buf`, `size`.
+// - `cio_file_hash_print` (`cio_file.c:1656-1660`, `cio_file.h:72`): prints
+//   `cf->crc_cur` via `printf`. Allocates, frees, and logs nothing; borrows `cf`.
+extern fn cio_file_read_prepare(ctx: ptr<mut, u8>, ch: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_callback_member_invoked(ctx, cio_options.log_cb, _, _, _, _, _);
+    ensures normal resource_return_none();
+};
+
+extern fn cio_file_write(ch: ptr<mut, u8>,
+                         buf: ptr<const, u8>,
+                         count: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_callback_member_invoked(ch, cio_options.log_cb, _, _, _, _, _);
+    ensures normal resource_return_none();
+};
+
+extern fn cio_file_write_metadata(ch: ptr<mut, u8>,
+                                  buf: ptr<mut, u8>,
+                                  size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_callback_member_invoked(ch, cio_options.log_cb, _, _, _, _, _);
+    ensures normal resource_return_none();
+};
+
+extern fn cio_file_hash_print(cf: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cf);
+    ensures normal resource_return_none();
+};

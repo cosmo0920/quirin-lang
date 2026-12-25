@@ -542,6 +542,18 @@ fn contract_clauses(contract: &ResourceFunctionContract, function_map: bool) -> 
             ),
         ));
     }
+    for effect in &contract.conditional_releases {
+        clauses.push(Clause::new(
+            ClauseKind::Parameter,
+            format!(
+                "resource_released_on_return(#{}, {}, {}, {})",
+                effect.param_index,
+                effect.return_relation.op.spelling(),
+                effect.return_relation.constant,
+                nullability(effect.nullable, ResourceKind::Heap)
+            ),
+        ));
+    }
     clauses
 }
 

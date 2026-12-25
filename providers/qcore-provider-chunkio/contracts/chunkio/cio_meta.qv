@@ -38,3 +38,22 @@ contract {
     ensures normal resource_callback_member_invoked(ch, cio_options.log_cb, _, _, _, _, _);
     ensures normal resource_return_none();
 };
+
+// Card Y3, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/chunkio/src/cio_meta.c:139-185`, prototype in
+// `lib/chunkio/include/chunkio/cio_meta.h:28`): compares `meta_buf[0..meta_len)`
+// against the chunk's stored metadata via `memcmp`. For `CIO_STORE_FS`, calls
+// `cio_file_read_prepare(ch->ctx, ch)` -> `mmap_file`, which may invoke
+// `cio_options.log_cb` via `ch->ctx`. Allocates, frees, and retains nothing;
+// borrows `ch`, `meta_buf`, and `meta_len`.
+extern fn cio_meta_cmp(ch: ptr<mut, u8>,
+                       meta_buf: ptr<mut, u8>,
+                       meta_len: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_borrowed(meta_buf);
+    ensures normal resource_borrowed(meta_len);
+    ensures normal resource_callback_member_invoked(ch, cio_options.log_cb, _, _, _, _, _);
+    ensures normal resource_return_none();
+};

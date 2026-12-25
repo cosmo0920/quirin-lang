@@ -135,6 +135,8 @@
     },
     {
       "functions": [
+        "cmt_encode_splunk_hec_create",
+        "cmt_encode_splunk_hec_destroy",
         "double_to_string",
         "format_context_common",
         "format_metric_name"
@@ -203,6 +205,7 @@
       "functions": [
         "cmt_metric_add",
         "cmt_metric_dec",
+        "cmt_metric_exp_hist_lock",
         "cmt_metric_exp_hist_unlock",
         "cmt_metric_hist_bucket_inc",
         "cmt_metric_inc",
@@ -215,8 +218,11 @@
     },
     {
       "functions": [
+        "cmt_metric_hist_count_inc",
         "cmt_metric_hist_count_set",
+        "cmt_metric_hist_inc",
         "cmt_metric_hist_set",
+        "cmt_metric_hist_sum_add",
         "cmt_metric_hist_sum_set"
       ],
       "module": "cmetrics/cmt_metric_histogram.qv",

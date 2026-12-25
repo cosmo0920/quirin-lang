@@ -1,0 +1,34 @@
+// SPDX-License-Identifier: Apache-2.0
+// Contracts for plugins/in_stdin/in_stdin.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `in_stdin_config_destroy` (`plugins/in_stdin/in_stdin.c:436-451`):
+//   returns immediately when `ctx` is `NULL`; otherwise destroys
+//   `ctx->log_encoder` when non-NULL, frees `ctx->buf` when non-NULL, and
+//   calls `flb_free(ctx)`.
+// - `in_stdin_exit` (`plugins/in_stdin/in_stdin.c:561-580`): returns `0` when
+//   `in_context` is `NULL`; otherwise closes `ctx->fd` if `>= 0`, resets
+//   `&ctx->pack_state`, delegates to `in_stdin_config_destroy(ctx)`, and
+//   returns `0`. Releases nullable `in_context` and borrows `config`.
+
+extern fn in_stdin_config_destroy(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ctx, nullable);
+    ensures normal resource_return_none();
+    quant live #ctx: flb_in_stdin_config.log_encoder |-> #released;
+    quant live #ctx: flb_in_stdin_config.buf |-> #released;
+};
+
+extern fn in_stdin_exit(in_context: ptr<mut, u8>,
+                        config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(in_context, nullable);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+    quant live #in_context: flb_in_stdin_config.log_encoder |-> #released;
+    quant live #in_context: flb_in_stdin_config.buf |-> #released;
+};

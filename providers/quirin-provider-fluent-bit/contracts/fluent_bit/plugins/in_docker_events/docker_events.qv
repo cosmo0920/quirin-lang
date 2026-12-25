@@ -1,0 +1,38 @@
+// SPDX-License-Identifier: Apache-2.0
+// Contracts for plugins/in_docker_events/docker_events.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `in_de_collect` (`plugins/in_docker_events/docker_events.c:231-358`):
+//   borrows `ins`, `config`, and `in_context`, reads events from `ctx->fd`
+//   into `ctx->buf`, encodes and appends records via `&ctx->log_encoder`
+//   (freeing temporary parser output `out_buf` before resetting the encoder),
+//   handles reconnect on EOF/recoverable errors, and returns `0` or a negative
+//   error code.
+// - `in_de_exit` (`plugins/in_docker_events/docker_events.c:415-427`): returns
+//   `0` when `data` is `NULL`; otherwise delegates to `de_config_destroy(ctx)`
+//   (`docker_events_config.c:96-106`), which frees `ctx->buf`, destroys
+//   `&ctx->log_encoder`, and calls `flb_free(ctx)`. Releases nullable `data`
+//   and borrows `config`.
+
+extern fn in_de_collect(ins: ptr<mut, u8>,
+                        config: ptr<mut, u8>,
+                        in_context: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(in_context);
+    ensures normal resource_return_none();
+};
+
+extern fn in_de_exit(data: ptr<mut, u8>,
+                     config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(data, nullable);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+    quant live #data: flb_in_de_config.buf |-> #released;
+};

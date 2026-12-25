@@ -1,0 +1,34 @@
+// SPDX-License-Identifier: Apache-2.0
+// Contracts for plugins/in_random/random.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `in_random_collect` (`plugins/in_random/random.c:52-105`): borrows `ins`,
+//   `config`, and `in_context`, generates a random 64-bit value, encodes and
+//   appends it via `ctx->log_encoder`, resets `ctx->log_encoder`, and returns
+//   `0` or `-1`.
+// - `in_random_exit` (`plugins/in_random/random.c:192-207`): returns `0` when
+//   `data` is `NULL`; otherwise destroys `ctx->log_encoder` if non-NULL and
+//   calls `flb_free(ctx)`. Releases nullable `data` and borrows `config`.
+
+extern fn in_random_collect(ins: ptr<mut, u8>,
+                            config: ptr<mut, u8>,
+                            in_context: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(in_context);
+    ensures normal resource_return_none();
+};
+
+extern fn in_random_exit(data: ptr<mut, u8>,
+                         config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(data, nullable);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+    quant live #data: flb_in_random_config.log_encoder |-> #released;
+};

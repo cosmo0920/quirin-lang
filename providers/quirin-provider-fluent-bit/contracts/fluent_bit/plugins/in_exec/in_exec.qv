@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: Apache-2.0
+// Contracts for plugins/in_exec/in_exec.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `delete_exec_config` (`plugins/in_exec/in_exec.c:473-499`): returns
+//   immediately when `ctx` is `NULL`; otherwise destroys `&ctx->log_encoder`,
+//   frees `ctx->buf` if non-NULL, closes open `ch_manager` pipe ends,
+//   destroys `child_mutex` on POSIX, and calls `flb_free(ctx)`.
+// - `in_exec_exit` (`plugins/in_exec/in_exec.c:592-599`): borrows `config`,
+//   delegates `data` directly to `delete_exec_config`, and returns `0`.
+
+extern fn delete_exec_config(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ctx, nullable);
+    ensures normal resource_return_none();
+    quant live #ctx: flb_exec.buf |-> #released;
+};
+
+extern fn in_exec_exit(data: ptr<mut, u8>,
+                       config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(data, nullable);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+    quant live #data: flb_exec.buf |-> #released;
+};

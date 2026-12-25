@@ -1,0 +1,80 @@
+// SPDX-License-Identifier: Apache-2.0
+// Contracts for plugins/filter_ecs/ecs.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `parse_id_from_arn` (`plugins/filter_ecs/ecs.c:287-312`): borrows `arn`
+//   and `len`; scans for the last `'/'`, returning `NULL` when absent or too
+//   short, otherwise allocates and returns a fresh owned `flb_sds_t` via
+//   `flb_sds_create_len` (or `NULL` on allocation failure).
+// - `flb_ecs_metadata_buffer_destroy` (`plugins/filter_ecs/ecs.c:350-362`):
+//   checks `if (meta)`, frees `meta->buf`, destroys `meta->unpacked` when
+//   `meta->free_packer == FLB_TRUE`, destroys `meta->id` if set, and calls
+//   `flb_free(meta)`. Releases nullable `meta`.
+// - `flb_ecs_metadata_key_destroy` (`plugins/filter_ecs/ecs.c:1624-1638`):
+//   checks `if (metadata_key)`, destroys `key`, `template`, and `ra` when
+//   non-NULL, and calls `flb_free(metadata_key)`. Releases nullable
+//   `metadata_key`.
+// - `flb_filter_ecs_destroy` (`plugins/filter_ecs/ecs.c:1640-1686`): checks
+//   `if (ctx)`, destroys `ecs_upstream`, cluster metadata SDS strings,
+//   `cluster_meta_buf`, `metadata_keys`, `metadata_buffers`, hash tables, and
+//   calls `flb_free(ctx)`. Releases nullable `ctx`.
+// - `cb_ecs_init` (`plugins/filter_ecs/ecs.c:82-213`): borrows `f_ins`,
+//   `config`, and `data`; allocates `struct flb_filter_ecs`, loads config map,
+//   metadata keys, upstream, and hash tables (destroying `ctx` on error),
+//   attempts initial cluster metadata fetch, and attaches `ctx` to `f_ins` via
+//   `flb_filter_set_context`.
+// - `cb_ecs_exit` (`plugins/filter_ecs/ecs.c:1688-1694`): delegates `data` to
+//   `flb_filter_ecs_destroy(ctx)` (which handles `NULL`) and returns `0`;
+//   borrows `config`. Releases nullable `data`.
+
+extern fn parse_id_from_arn(arn: ptr<const, u8>,
+                            len: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(arn);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_ecs_metadata_buffer_destroy(meta: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(meta, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_ecs_metadata_key_destroy(metadata_key: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(metadata_key, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_filter_ecs_destroy(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ctx, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn cb_ecs_init(f_ins: ptr<mut, u8>,
+                      config: ptr<mut, u8>,
+                      data: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(f_ins);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_return_none();
+};
+
+extern fn cb_ecs_exit(data: ptr<mut, u8>,
+                      config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(data, nullable);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

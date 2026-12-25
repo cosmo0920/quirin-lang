@@ -439,6 +439,26 @@ pub struct ResourceFunctionContract {
     /// so existing serialized contracts remain byte-identical.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub callback_return_outs: Vec<CallbackReturnOutEffect>,
+    /// Card U15 / Y1 (§C04.25.2 / §C04.31, `QCore.ConditionalRelease`):
+    /// `resource_released_on_return(p, eq|ne|ge|gt|le|lt, val, nullable|nonnull)`
+    /// clauses declaring that parameter `param_index` is released iff the
+    /// integer return value satisfies `return_relation`, and remains
+    /// caller-owned otherwise. Omitted when empty so existing serialized
+    /// contracts remain byte-identical.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub conditional_releases: Vec<ConditionalReleaseEffect>,
+}
+
+/// Card U15 / Y1 (§C04.25.2 / §C04.31, `QCore.ConditionalRelease`):
+/// `resource_released_on_return(p, eq|ne|ge|gt|le|lt, val, nullable|nonnull)`
+/// effect on a `ResourceFunctionContract`, declaring that parameter
+/// `param_index` is released iff the integer return value satisfies
+/// `return_relation`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct ConditionalReleaseEffect {
+    pub param_index: usize,
+    pub return_relation: crate::relational_post::ReturnRelation,
+    pub nullable: bool,
 }
 
 /// Card U14 / X2 (§C04.19.5 / §C04.30, `QCore.CallbackReturnOut`):
@@ -702,6 +722,9 @@ impl std::fmt::Debug for ResourceFunctionContract {
         if !self.callback_return_outs.is_empty() {
             debug.field("callback_return_outs", &self.callback_return_outs);
         }
+        if !self.conditional_releases.is_empty() {
+            debug.field("conditional_releases", &self.conditional_releases);
+        }
         debug.finish()
     }
 }
@@ -731,6 +754,7 @@ impl ResourceFunctionContract {
             ptr_nullness_handoffs: Vec::new(),
             event_registrations: Vec::new(),
             callback_return_outs: Vec::new(),
+            conditional_releases: Vec::new(),
         }
     }
 
@@ -772,6 +796,9 @@ impl ResourceFunctionContract {
         // Card U14 / X2 (§C04.19.5 / §C04.30): no derived summary states
         // callback-member + return-correlated out-parameter custody.
         projection.callback_return_outs.clear();
+        // Card U15 / Y1 (§C04.25.2 / §C04.31): no derived summary states
+        // return-correlated conditional release custody.
+        projection.conditional_releases.clear();
         projection
     }
 
@@ -1002,6 +1029,24 @@ impl ResourceFunctionContract {
         callback_return_outs.sort();
         callback_return_outs.dedup();
 
+        let mut conditional_releases = self.conditional_releases.clone();
+        for &effect in &other.conditional_releases {
+            if let Some(existing) = conditional_releases
+                .iter()
+                .find(|e| e.param_index == effect.param_index)
+            {
+                if *existing != effect {
+                    return Err(ContractUnionConflict::ConditionalReleaseConflict {
+                        parameter: effect.param_index,
+                    });
+                }
+            } else {
+                conditional_releases.push(effect);
+            }
+        }
+        conditional_releases.sort();
+        conditional_releases.dedup();
+
         Ok(Self {
             parameters: self.parameters.clone(),
             result: self.result,
@@ -1021,6 +1066,7 @@ impl ResourceFunctionContract {
             ptr_nullness_handoffs,
             event_registrations,
             callback_return_outs,
+            conditional_releases,
         })
     }
 }
@@ -1065,6 +1111,9 @@ pub enum ContractUnionConflict {
     },
     CallbackReturnOutConflict {
         out_param: usize,
+    },
+    ConditionalReleaseConflict {
+        parameter: usize,
     },
 }
 
@@ -1119,6 +1168,12 @@ impl std::fmt::Display for ContractUnionConflict {
                 write!(
                     f,
                     "conflicting callback-return out-param effect on parameter {out_param}"
+                )
+            }
+            Self::ConditionalReleaseConflict { parameter } => {
+                write!(
+                    f,
+                    "conflicting conditional-release effect on parameter {parameter}"
                 )
             }
         }
@@ -3655,6 +3710,51 @@ mod contract_union_tests {
         assert_eq!(
             a.try_union(&conflicting),
             Err(ContractUnionConflict::CallbackReturnOutConflict { out_param: 1 })
+        );
+    }
+
+    #[test]
+    fn conditional_release_union_and_projection_fail_closed() {
+        use crate::relational_post::{RelationOp, ReturnRelation};
+
+        let mut a = borrowed_two_param();
+        let eff = ConditionalReleaseEffect {
+            param_index: 0,
+            return_relation: ReturnRelation::new(RelationOp::Eq, 0),
+            nullable: true,
+        };
+        a.conditional_releases.push(eff);
+
+        let b = borrowed_two_param();
+        let merged = a
+            .try_union(&b)
+            .expect("compatible conditional_release must union");
+        assert_eq!(merged, b.try_union(&a).expect("union must be commutative"));
+        assert_eq!(merged.conditional_releases, vec![eff]);
+        assert!(merged.custody_projection().conditional_releases.is_empty());
+
+        let mut conflicting_null = borrowed_two_param();
+        conflicting_null
+            .conditional_releases
+            .push(ConditionalReleaseEffect {
+                nullable: false,
+                ..eff
+            });
+        assert_eq!(
+            a.try_union(&conflicting_null),
+            Err(ContractUnionConflict::ConditionalReleaseConflict { parameter: 0 })
+        );
+
+        let mut conflicting_guard = borrowed_two_param();
+        conflicting_guard
+            .conditional_releases
+            .push(ConditionalReleaseEffect {
+                return_relation: ReturnRelation::new(RelationOp::Ne, 0),
+                ..eff
+            });
+        assert_eq!(
+            a.try_union(&conflicting_guard),
+            Err(ContractUnionConflict::ConditionalReleaseConflict { parameter: 0 })
         );
     }
 }

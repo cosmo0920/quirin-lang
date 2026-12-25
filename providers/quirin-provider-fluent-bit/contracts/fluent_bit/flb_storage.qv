@@ -80,3 +80,65 @@ contract {
     ensures normal resource_borrowed(sm);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card Y7):
+// - `flb_storage_metrics_update` (`src/flb_storage.c:68-85`,
+//   `include/fluent-bit/flb_storage.h`): reads `ctx->cio` via `cio_stats_get`
+//   (leaving `ctx->cio` unchanged), updates five cmetrics gauges on `sm`, and
+//   returns `0`. Borrows `ctx` and `sm`; invokes no callbacks.
+// - `flb_storage_chunk_count` (`src/flb_storage.c:771-779`,
+//   `include/fluent-bit/flb_storage.h`): queries `cio_stats_get(ctx->cio,
+//   &storage_st)` and unconditionally writes `*mem_chunks` and `*fs_chunks`.
+//   Borrows all three arguments; invokes no callbacks.
+// - `flb_storage_destroy` (`src/flb_storage.c:981-1002`,
+//   `include/fluent-bit/flb_storage.h`): returns early if `!ctx->cio`;
+//   otherwise destroys `ctx->storage_metrics_ctx` when enabled and non-NULL,
+//   destroys `ctx->cio`, and sets `ctx->cio = NULL` without freeing `ctx`.
+//   Borrows `ctx`; invokes no callbacks.
+// - `parse_stamp` (`src/flb_storage.c:394-412`, `static`, unique across the
+//   tree): parses `"<sec>.<nsec>.flb"` via `sscanf`, returning `-1` on NULL
+//   arguments, parse mismatch, or `ns >= 1000000000ULL`, and writing `*sec`
+//   and `*nsec` on every `return 0` path (`:409-410`). Borrows all three
+//   arguments.
+extern fn flb_storage_metrics_update(ctx: ptr<mut, u8>,
+                                     sm: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(sm);
+    ensures normal resource_field_unchanged(ctx, cio);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_storage_chunk_count(ctx: ptr<mut, u8>,
+                                  mem_chunks: ptr<mut, u8>,
+                                  fs_chunks: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(mem_chunks);
+    ensures normal resource_borrowed(fs_chunks);
+    ensures normal resource_written(mem_chunks);
+    ensures normal resource_written(fs_chunks);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_storage_destroy(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn parse_stamp(p: ptr<const, u8>,
+                      sec: ptr<mut, u8>,
+                      nsec: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(p);
+    ensures normal resource_borrowed(sec);
+    ensures normal resource_borrowed(nsec);
+    ensures normal resource_on_return(eq, 0, resource_written(sec));
+    ensures normal resource_on_return(eq, 0, resource_written(nsec));
+    ensures normal resource_return_none();
+};

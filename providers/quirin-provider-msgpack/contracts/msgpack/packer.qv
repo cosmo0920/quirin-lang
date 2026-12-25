@@ -202,3 +202,51 @@ contract {
     ensures normal resource_borrowed(o);
     ensures normal resource_return_none();
 };
+
+// Card Y8, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `msgpack_pack_str_with_body` (`lib/msgpack-c/include/msgpack/pack.h:92`,
+//   `:149-154`): delegates to `msgpack_pack_str(pk, l)` and
+//   `msgpack_pack_str_body(pk, b, l)`, borrowing `pk`, `b`, and `l` and
+//   invoking `pk->callback(pk->data, ...)` via the registered callback.
+// - `msgpack_pack_int` (`pack.h:52`, `pack_template.h:436-454`): packs an `int`
+//   via `msgpack_pack_real_int*`, invoking `pk->callback`.
+// - `msgpack_pack_uint32` (`pack.h:63`, `pack_template.h:350-353`): packs a
+//   `uint32_t` via `msgpack_pack_real_uint32`, invoking `pk->callback`.
+// - `msgpack_pack_bin` (`pack.h:97`, `pack_template.h:816-831`): packs a binary
+//   header for `l` bytes, invoking `pk->callback`.
+extern fn msgpack_pack_str_with_body(pk: ptr<mut, u8>, b: ptr<const, u8>, l: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pk);
+    ensures normal resource_borrowed(b);
+    ensures normal resource_borrowed(l);
+    ensures normal resource_callback_registry_invoked(pk, _, _, _);
+    ensures normal resource_return_none();
+};
+
+extern fn msgpack_pack_int(pk: ptr<mut, u8>, d: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pk);
+    ensures normal resource_borrowed(d);
+    ensures normal resource_callback_registry_invoked(pk, _, _, _);
+    ensures normal resource_return_none();
+};
+
+extern fn msgpack_pack_uint32(pk: ptr<mut, u8>, d: u32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pk);
+    ensures normal resource_borrowed(d);
+    ensures normal resource_callback_registry_invoked(pk, _, _, _);
+    ensures normal resource_return_none();
+};
+
+extern fn msgpack_pack_bin(pk: ptr<mut, u8>, l: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pk);
+    ensures normal resource_borrowed(l);
+    ensures normal resource_callback_registry_invoked(pk, _, _, _);
+    ensures normal resource_return_none();
+};

@@ -39,3 +39,36 @@ contract {
     ensures normal resource_borrowed(val);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_encode_splunk_hec.c`):
+// - `cmt_encode_splunk_hec_create` (`:820-887`): initializes a temporary
+//   `cmt_splunk_hec_context` borrowing `cmt`, `host`, `index`, `source`, and
+//   `source_type` (freed before return via `destroy_splunk_hec_context`),
+//   formats all metrics into a freshly allocated `cfl_sds_t` (released by
+//   `cmt_encode_splunk_hec_destroy`), and returns the owned `cfl_sds_t` or
+//   `NULL` on allocation or invalid-argument failure.
+// - `cmt_encode_splunk_hec_destroy` (`:889-892`): delegates to NULL-guarded
+//   `cfl_sds_destroy(text)`; releases `text` (`nullable`).
+
+extern fn cmt_encode_splunk_hec_create(cmt: ptr<mut, u8>,
+                                       host: ptr<const, u8>,
+                                       index: ptr<const, u8>,
+                                       source: ptr<const, u8>,
+                                       source_type: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmt);
+    ensures normal resource_borrowed(host);
+    ensures normal resource_borrowed(index);
+    ensures normal resource_borrowed(source);
+    ensures normal resource_borrowed(source_type);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn cmt_encode_splunk_hec_destroy(text: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(text, nullable);
+    ensures normal resource_return_none();
+};

@@ -4121,6 +4121,10 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         CountedConstructor,
         BIO_MEM_BUF,
     ),
+    // Card Y10-OpenSSL-Wave-6.
+    entry("BIO_s_dgram_mem", "BIO_s_mem", "3.5", SINCE_3_2_0, Plain),
+    // Card Y10-OpenSSL-Wave-6.
+    entry("BIO_s_file", "BIO_s_file", "1.0.2", DOC_1_0_2, Plain),
     // Card S6-OpenSSL-Batch.
     entry("BIO_s_mem", "BIO_s_mem", "1.0.2", DOC_1_0_2, Plain),
     // Card X10-OpenSSL-Wave-5.
@@ -4647,6 +4651,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         SINCE_3_0_0,
         registers(1, "ssl_ctx_st.async_cb"),
     ),
+    // Card Y10-OpenSSL-Wave-6.
+    entry(
+        "SSL_CTX_set_block_padding",
+        "SSL_CTX_set_record_padding_callback",
+        "3.5",
+        SINCE_1_1_1,
+        Plain,
+    ),
     entry(
         "SSL_CTX_set_cert_cb",
         "SSL_CTX_set_cert_cb",
@@ -4790,6 +4802,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         "SSL_CTX_set_options",
         "3.5",
         SINCE_3_0_0,
+        Plain,
+    ),
+    // Card Y10-OpenSSL-Wave-6.
+    entry(
+        "SSL_CTX_set_post_handshake_auth",
+        "SSL_CTX_set_verify",
+        "1.1.1",
+        DOC_1_1_1,
         Plain,
     ),
     entry(
@@ -5066,6 +5086,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         SINCE_3_0_0,
         Plain,
     ),
+    // Card Y10-OpenSSL-Wave-6.
+    entry(
+        "SSL_get_privatekey",
+        "SSL_get_certificate",
+        "3.0",
+        DOC_3_0,
+        BorrowedResult(0, Nullable),
+    ),
     // Card T6-OpenSSL-Batch.
     entry(
         "SSL_get_security_level",
@@ -5120,6 +5148,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         "3.5",
         SINCE_3_0_0,
         registers(1, "ssl_ctx_st.async_cb"),
+    ),
+    // Card Y10-OpenSSL-Wave-6.
+    entry(
+        "SSL_set_block_padding",
+        "SSL_CTX_set_record_padding_callback",
+        "3.5",
+        SINCE_1_1_1,
+        Plain,
     ),
     entry(
         "SSL_set_cert_cb",
@@ -5181,6 +5217,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         SINCE_3_0_0,
         Plain,
     ),
+    // Card Y10-OpenSSL-Wave-6.
+    entry(
+        "SSL_set_post_handshake_auth",
+        "SSL_CTX_set_verify",
+        "3.5",
+        SINCE_1_1_1,
+        Plain,
+    ),
     entry(
         "SSL_set_psk_client_callback",
         "SSL_CTX_set_psk_client_callback",
@@ -5222,6 +5266,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         "3.5",
         SINCE_1_1_0,
         registers(1, "ssl_ctx_st.sec_cb"),
+    ),
+    // Card Y10-OpenSSL-Wave-6.
+    entry(
+        "SSL_set_security_level",
+        "SSL_CTX_set_security_level",
+        "3.5",
+        SINCE_1_1_0,
+        Plain,
     ),
     entry(
         "SSL_set_session_secret_cb",
@@ -5438,6 +5490,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         SINCE_1_1_0,
         BorrowedResult(0, Nullable),
     ),
+    // Card Y10-OpenSSL-Wave-6.
+    entry(
+        "X509_STORE_lock",
+        "X509_STORE_new",
+        "3.5",
+        SINCE_1_1_0,
+        Plain,
+    ),
     store("X509_STORE_set_cert_crl", "x509_store_st.cert_crl"),
     store("X509_STORE_set_check_crl", "x509_store_st.check_crl"),
     store("X509_STORE_set_check_issued", "x509_store_st.check_issued"),
@@ -5466,8 +5526,32 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
     store("X509_STORE_set_get_issuer", "x509_store_st.get_issuer"),
     store("X509_STORE_set_lookup_certs", "x509_store_st.lookup_certs"),
     store("X509_STORE_set_lookup_crls", "x509_store_st.lookup_crls"),
+    // Card Y10-OpenSSL-Wave-6.
+    entry(
+        "X509_STORE_set_purpose",
+        "X509_STORE_add_cert",
+        "1.1.1",
+        DOC_1_1_1,
+        Plain,
+    ),
+    // Card Y10-OpenSSL-Wave-6.
+    entry(
+        "X509_STORE_set_trust",
+        "X509_STORE_add_cert",
+        "1.1.1",
+        DOC_1_1_1,
+        Plain,
+    ),
     store("X509_STORE_set_verify", "x509_store_st.verify"),
     store("X509_STORE_set_verify_cb", "x509_store_st.verify_cb"),
+    // Card Y10-OpenSSL-Wave-6.
+    entry(
+        "X509_STORE_unlock",
+        "X509_STORE_new",
+        "3.5",
+        SINCE_1_1_0,
+        Plain,
+    ),
     with(
         "X509_free",
         "X509_new",

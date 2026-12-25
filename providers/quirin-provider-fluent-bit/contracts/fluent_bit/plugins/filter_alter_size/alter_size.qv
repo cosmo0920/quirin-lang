@@ -1,0 +1,34 @@
+// SPDX-License-Identifier: Apache-2.0
+// Contracts for plugins/filter_alter_size/alter_size.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `cb_alter_size_init` (`plugins/filter_alter_size/alter_size.c:36-89`):
+//   borrows `ins`, `config`, and `data`; allocates `struct flb_alter_size`
+//   via `flb_calloc`, creates `log_decoder` and `log_encoder`, loads config
+//   map (destroying decoder/encoder and freeing `ctx` on every error path),
+//   and attaches `ctx` to `ins` via `flb_filter_set_context`.
+// - `cb_alter_size_exit` (`plugins/filter_alter_size/alter_size.c:181-192`):
+//   returns `0` immediately when `!ctx`, otherwise calls `flb_free(ctx)`;
+//   borrows `config`. Releases nullable `data`.
+
+extern fn cb_alter_size_init(ins: ptr<mut, u8>,
+                             config: ptr<mut, u8>,
+                             data: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_return_none();
+};
+
+extern fn cb_alter_size_exit(data: ptr<mut, u8>,
+                             config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(data, nullable);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

@@ -147,6 +147,14 @@
    "declaration": "BIO *BIO_new_mem_buf(const void *buf, int len)",
    "header": "/usr/include/openssl/bio.h"
   },
+  "BIO_s_dgram_mem": {
+   "declaration": "const BIO_METHOD *BIO_s_dgram_mem(void)",
+   "header": "/usr/include/openssl/bio.h"
+  },
+  "BIO_s_file": {
+   "declaration": "const BIO_METHOD *BIO_s_file(void)",
+   "header": "/usr/include/openssl/bio.h"
+  },
   "BIO_s_mem": {
    "declaration": "const BIO_METHOD *BIO_s_mem(void)",
    "header": "/usr/include/openssl/bio.h"
@@ -515,6 +523,10 @@
    "declaration": "int SSL_CTX_set_async_callback(SSL_CTX *ctx, SSL_async_callback_fn callback)",
    "header": "/usr/include/openssl/ssl.h"
   },
+  "SSL_CTX_set_block_padding": {
+   "declaration": "int SSL_CTX_set_block_padding(SSL_CTX *ctx, size_t block_size)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
   "SSL_CTX_set_cert_cb": {
    "declaration": "void SSL_CTX_set_cert_cb(SSL_CTX *c, int (*cb)(SSL *ssl, void *arg), void *arg)",
    "header": "/usr/include/openssl/ssl.h"
@@ -589,6 +601,10 @@
   },
   "SSL_CTX_set_options": {
    "declaration": "uint64_t SSL_CTX_set_options(SSL_CTX *ctx, uint64_t op)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
+  "SSL_CTX_set_post_handshake_auth": {
+   "declaration": "void SSL_CTX_set_post_handshake_auth(SSL_CTX *ctx, int val)",
    "header": "/usr/include/openssl/ssl.h"
   },
   "SSL_CTX_set_psk_client_callback": {
@@ -715,6 +731,10 @@
    "declaration": "uint64_t SSL_get_options(const SSL *s)",
    "header": "/usr/include/openssl/ssl.h"
   },
+  "SSL_get_privatekey": {
+   "declaration": "struct evp_pkey_st *SSL_get_privatekey(const SSL *ssl)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
   "SSL_get_security_level": {
    "declaration": "int SSL_get_security_level(const SSL *s)",
    "header": "/usr/include/openssl/ssl.h"
@@ -745,6 +765,10 @@
   },
   "SSL_set_async_callback": {
    "declaration": "int SSL_set_async_callback(SSL *s, SSL_async_callback_fn callback)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
+  "SSL_set_block_padding": {
+   "declaration": "int SSL_set_block_padding(SSL *ssl, size_t block_size)",
    "header": "/usr/include/openssl/ssl.h"
   },
   "SSL_set_cert_cb": {
@@ -779,6 +803,10 @@
    "declaration": "uint64_t SSL_set_options(SSL *s, uint64_t op)",
    "header": "/usr/include/openssl/ssl.h"
   },
+  "SSL_set_post_handshake_auth": {
+   "declaration": "void SSL_set_post_handshake_auth(SSL *s, int val)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
   "SSL_set_psk_client_callback": {
    "declaration": "void SSL_set_psk_client_callback(SSL *ssl, SSL_psk_client_cb_func cb)",
    "header": "/usr/include/openssl/ssl.h"
@@ -801,6 +829,10 @@
   },
   "SSL_set_security_callback": {
    "declaration": "void SSL_set_security_callback(SSL *s, int (*cb)(const SSL *s, const SSL_CTX *ctx, int op, int bits, int nid, void *other, void *ex))",
+   "header": "/usr/include/openssl/ssl.h"
+  },
+  "SSL_set_security_level": {
+   "declaration": "void SSL_set_security_level(SSL *s, int level)",
    "header": "/usr/include/openssl/ssl.h"
   },
   "SSL_set_session_secret_cb": {
@@ -935,6 +967,10 @@
    "declaration": "X509_VERIFY_PARAM *X509_STORE_get0_param(const X509_STORE *xs)",
    "header": "/usr/include/openssl/x509_vfy.h"
   },
+  "X509_STORE_lock": {
+   "declaration": "int X509_STORE_lock(X509_STORE *xs)",
+   "header": "/usr/include/openssl/x509_vfy.h"
+  },
   "X509_STORE_set_cert_crl": {
    "declaration": "void X509_STORE_set_cert_crl(X509_STORE *xs, X509_STORE_CTX_cert_crl_fn cert_crl)",
    "header": "/usr/include/openssl/x509_vfy.h"
@@ -983,12 +1019,24 @@
    "declaration": "void X509_STORE_set_lookup_crls(X509_STORE *xs, X509_STORE_CTX_lookup_crls_fn lookup_crls)",
    "header": "/usr/include/openssl/x509_vfy.h"
   },
+  "X509_STORE_set_purpose": {
+   "declaration": "int X509_STORE_set_purpose(X509_STORE *xs, int purpose)",
+   "header": "/usr/include/openssl/x509_vfy.h"
+  },
+  "X509_STORE_set_trust": {
+   "declaration": "int X509_STORE_set_trust(X509_STORE *xs, int trust)",
+   "header": "/usr/include/openssl/x509_vfy.h"
+  },
   "X509_STORE_set_verify": {
    "declaration": "void X509_STORE_set_verify(X509_STORE *xs, X509_STORE_CTX_verify_fn verify)",
    "header": "/usr/include/openssl/x509_vfy.h"
   },
   "X509_STORE_set_verify_cb": {
    "declaration": "void X509_STORE_set_verify_cb(X509_STORE *xs, X509_STORE_CTX_verify_cb verify_cb)",
+   "header": "/usr/include/openssl/x509_vfy.h"
+  },
+  "X509_STORE_unlock": {
+   "declaration": "int X509_STORE_unlock(X509_STORE *xs)",
    "header": "/usr/include/openssl/x509_vfy.h"
   },
   "X509_free": {

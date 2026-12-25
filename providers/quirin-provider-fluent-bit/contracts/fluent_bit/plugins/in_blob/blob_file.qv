@@ -1,0 +1,17 @@
+// SPDX-License-Identifier: Apache-2.0
+// Contracts for plugins/in_blob/blob_file.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `blob_file_list_remove` (`plugins/in_blob/blob_file.c:115-121`):
+//   dereferences `bfile` unconditionally, destroys `bfile->path` via
+//   `cfl_sds_destroy` when non-NULL, and frees `bfile` via `flb_free`.
+
+extern fn blob_file_list_remove(bfile: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(bfile, nonnull);
+    ensures normal resource_return_none();
+    quant live #bfile: blob_file.path |-> #released;
+};

@@ -65,3 +65,49 @@ contract {
     ensures normal resource_borrowed(ins);
     ensures normal resource_return_borrowed_from(task, nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card Y7):
+// - `flb_task_map_get_task_id` (`src/flb_task.c:579-581`,
+//   `include/fluent-bit/flb_task.h`): direct wrapper delegating to
+//   `map_get_task_id(config)`. Borrows `config`, returns `i32`.
+// - `flb_task_running_print` (`src/flb_task.c:531-577`,
+//   `include/fluent-bit/flb_task.h`): allocates a temporary `flb_sds_t routes`
+//   buffer, iterates `config->inputs`, `ins->tasks`, and `task->routes` to log
+//   pending tasks, destroys `routes` on every return path (`:563`, `:575`), and
+//   returns `0` or `-1`. Borrows `config`; invokes no callbacks.
+// - `task_collect_output_references` (`src/flb_task.c:149-282`, `static`,
+//   unique across the tree): returns `-1` on NULL arguments without writing
+//   out-parameters; otherwise initializes `*out_matches = NULL` and
+//   `*out_count = 0`, counts matching outputs in `config->outputs` via
+//   read-only `flb_chunk_route_plugin_matches`, returns `0` with
+//   `*out_matches == NULL` when `count == 0`, else allocates a caller-owned
+//   pointer array via `flb_calloc` (returning `-1` on OOM), stores non-owning
+//   `o_ins` pointers, writes `*out_matches` and `*out_count`, and returns `0`.
+extern fn flb_task_map_get_task_id(config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_task_running_print(config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};
+
+extern fn task_collect_output_references(config: ptr<mut, u8>,
+                                         route: ptr<const, u8>,
+                                         out_matches: ptr<mut, ptr<mut, u8>>,
+                                         out_count: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(route);
+    ensures normal resource_on_return(eq, 0, resource_out(out_matches, nullable));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_matches));
+    ensures normal resource_borrowed(out_count);
+    ensures normal resource_on_return(eq, 0, resource_written(out_count));
+    ensures normal resource_return_none();
+};

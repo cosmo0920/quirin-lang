@@ -130,3 +130,20 @@ contract {
     ensures normal resource_borrowed(cf);
     ensures normal resource_return_none();
 };
+
+// Card Y3, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/chunkio/src/cio_file_unix.c:283-327`, prototype in
+// `lib/chunkio/include/chunkio/cio_file_native.h:39`): reads numeric user/group
+// and `chmod` settings from `ctx` and applies `chown`/`chmod` to `cf->path`.
+// On `chmod` failure calls `cio_log_error(ctx, ...)`, invoking
+// `cio_options.log_cb` with `(ctx, _, _, _, _)`. Allocates and frees nothing;
+// borrows `ctx` and `cf`.
+extern fn cio_file_native_apply_acl_and_settings(ctx: ptr<mut, u8>,
+                                                 cf: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(cf);
+    ensures normal resource_callback_member_invoked(ctx, cio_options.log_cb, ctx, _, _, _, _);
+    ensures normal resource_return_none();
+};

@@ -75,6 +75,29 @@
       ]
     },
     {
+      "function": "msgpack_pack_bin",
+      "module": "msgpack/packer.qv",
+      "contract_sha256": "96aab4921808d7644f047c86ae21d842529c797475b0d1da7feed8c0dfec91e2",
+      "pinned_at": "2026-12-25T13:48:12Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/msgpack-c/include/msgpack/pack.h",
+              "kind": "declaration",
+              "declaration_sha256": "60916f1bdcbd2625fda29bd29af44cbfb9696c316e3f1e2e4b8302540c56446a"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "msgpack_pack_double",
       "module": "msgpack/packer.qv",
       "contract_sha256": "7bb977f78f1eeeda47bfe0390be562b5810ca8b97f141cb2e04d0ed89e229392",
@@ -131,6 +154,29 @@
               "path": "lib/msgpack-c/include/msgpack/pack.h",
               "kind": "declaration",
               "declaration_sha256": "7c1a424d703359fb4332ae2b75830d9d8f3e64d7c6819b173420839eacbf6748"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "msgpack_pack_int",
+      "module": "msgpack/packer.qv",
+      "contract_sha256": "91cddc7b6f83bafca3872164a85939c95521eed0c173cac25efa9fe390b05939",
+      "pinned_at": "2026-12-25T13:48:12Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/msgpack-c/include/msgpack/pack.h",
+              "kind": "declaration",
+              "declaration_sha256": "11bffc29b812b1aa873a1187f937a5297a3eda9130b0242e8eda49ca7717ab7f"
             }
           ]
         }
@@ -329,6 +375,35 @@
       ]
     },
     {
+      "function": "msgpack_pack_str_with_body",
+      "module": "msgpack/packer.qv",
+      "contract_sha256": "28401b0feff807e524ad9c6a23880bafdee34c801d9f09f5768b250465f71546",
+      "pinned_at": "2026-12-25T13:48:12Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/msgpack-c/include/msgpack/pack.h",
+              "kind": "declaration",
+              "declaration_sha256": "59d8f783eeebe5dc7001e82ae06d3da068f664a31c76471a8035aa0b1911d5df"
+            },
+            {
+              "path": "lib/msgpack-c/include/msgpack/pack.h",
+              "kind": "definition",
+              "declaration_sha256": "8df160ae206266278478016af54e1f3a756ef09510a351686654e0949ccb93c0",
+              "body_sha256": "6787af85f029f5be9f868b767b78cbe9538d44c13edfac5cd17dad3def536838"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "msgpack_pack_true",
       "module": "msgpack/packer.qv",
       "contract_sha256": "c864f92cd8a99dcb4cda1fa468ad13eb49d79ec085c1a3fdbe497f5719a85cbf",
@@ -354,6 +429,29 @@
               "path": "lib/msgpack-c/include/msgpack/pack.h",
               "kind": "declaration",
               "declaration_sha256": "2690e2044c8771a3eba1c15c602cf07a613f40dd841cfe0dfa354593b0c5080b"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "msgpack_pack_uint32",
+      "module": "msgpack/packer.qv",
+      "contract_sha256": "3e1404a833b487153b50411783abf4470d775a5835c63c72458ed39fdc396d3d",
+      "pinned_at": "2026-12-25T13:48:12Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/msgpack-c/include/msgpack/pack.h",
+              "kind": "declaration",
+              "declaration_sha256": "73cbba2846f586680c0a3206ab1276414bfea2ad8588aadf8e4e3f13047e7a64"
             }
           ]
         }
@@ -430,6 +528,30 @@
               "kind": "definition",
               "declaration_sha256": "2f5f3a32b213c4be8a3e119a613682077e57b7c9732d05826098c33dee9a6dcb",
               "body_sha256": "73ab627254ee98d27364752128399cf049bd6ba05fa246c6b15d708be13d4211"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "msgpack_sbuffer_clear",
+      "module": "msgpack/sbuffer.qv",
+      "contract_sha256": "dbf5e9d9b99a44ee76402222a6092a70ecb4d662c8eab25bb642a08991f2a503",
+      "pinned_at": "2026-12-25T13:48:12Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/msgpack-c/include/msgpack/sbuffer.h",
+              "kind": "definition",
+              "declaration_sha256": "6674a0ac6a95ffdc7832b028de979ff9b81bc4f2faebde092da2621d2fc87c1d",
+              "body_sha256": "b4dda4660e2466628d2d26575804d7a7090c2e6f4b63a13f2dfd87029e9d5c7c"
             }
           ]
         }

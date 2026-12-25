@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: Apache-2.0
+// Contracts for plugins/filter_type_converter/type_converter.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `delete_conv_entry`
+//   (`plugins/filter_type_converter/type_converter.c:32-55`): returns `0`
+//   immediately when `conv == NULL`, otherwise destroys `from_key`, `to_key`,
+//   `rule`, and `from_ra` if non-NULL, unlinks `&conv->_head`, and calls
+//   `flb_free(conv)`. Releases nullable `conv`.
+// - `cb_type_converter_init`
+//   (`plugins/filter_type_converter/type_converter.c:155-180`): borrows `ins`,
+//   `config`, and `data`; allocates `struct type_converter_ctx` via
+//   `flb_calloc`, runs `configure(ctx, ins)` (freeing `ctx` on failure), and
+//   attaches `ctx` to `ins` via `flb_filter_set_context`.
+// - `cb_type_converter_exit`
+//   (`plugins/filter_type_converter/type_converter.c:355-364`): returns `0`
+//   immediately when `ctx == NULL`, otherwise calls `delete_list(ctx)` and
+//   `flb_free(ctx)`; borrows `config`. Releases nullable `data`.
+
+extern fn delete_conv_entry(conv: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(conv, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn cb_type_converter_init(ins: ptr<mut, u8>,
+                                 config: ptr<mut, u8>,
+                                 data: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_return_none();
+};
+
+extern fn cb_type_converter_exit(data: ptr<mut, u8>,
+                                 config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(data, nullable);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

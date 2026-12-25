@@ -590,3 +590,80 @@ contract {
     ensures normal resource_borrowed(depth);
     ensures normal resource_return_none();
 };
+
+// Card Y10-OpenSSL-Wave-6. SSL_get_privatekey:
+// https://docs.openssl.org/3.0/man3/SSL_get_certificate/ (also 3.5; in
+// `doc-snapshots.json`). Twin of SSL_get_certificate: no HISTORY version names
+// it, so the bound is the oldest series checked that documents it (`3.0`).
+// DESCRIPTION (3.5): returns a pointer to the active `EVP_PKEY` private key
+// configured in `ssl`, or NULL if none is available; the returned object is
+// owned by `ssl` and must not be freed by the caller. A borrowed result of
+// `ssl`.
+// Pinned prototype: `struct evp_pkey_st *SSL_get_privatekey(const SSL *ssl)`
+// (openssl/ssl.h).
+extern fn SSL_get_privatekey(ssl: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "3.0");
+    ensures normal resource_borrowed(ssl);
+    ensures normal resource_return_borrowed_from(ssl, nullable);
+};
+
+// Card Y10-OpenSSL-Wave-6. SSL_set_block_padding:
+// https://docs.openssl.org/3.5/man3/SSL_CTX_set_record_padding_callback/ (also
+// 1.1.1; in `doc-snapshots.json`). HISTORY (3.5): "The record padding API was
+// added for TLS 1.3 support in OpenSSL 1.1.1." DESCRIPTION (3.5): sets the
+// TLS 1.3 record padding block size on `ssl`; returns 1 on success or 0 on
+// error. Pure scalar setter; listed as a non-writer on
+// `ssl_ctx_st.record_padding_cb`; borrows `ssl` and `block_size`, and
+// transfers or returns no custody.
+// Pinned prototype: `int SSL_set_block_padding(SSL *ssl, size_t block_size)`
+// (openssl/ssl.h).
+extern fn SSL_set_block_padding(ssl: ptr<mut, u8>, block_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.1");
+    ensures normal resource_borrowed(ssl);
+    ensures normal resource_borrowed(block_size);
+    ensures normal resource_return_none();
+};
+
+// Card Y10-OpenSSL-Wave-6. SSL_set_post_handshake_auth:
+// https://docs.openssl.org/3.5/man3/SSL_CTX_set_verify/ (also 1.1.1; in
+// `doc-snapshots.json`). HISTORY (3.5): "The SSL_VERIFY_POST_HANDSHAKE option,
+// and the SSL_verify_client_post_handshake() and SSL_set_post_handshake_auth()
+// functions were added in OpenSSL 1.1.1." DESCRIPTION (3.5): enables or
+// disables TLS 1.3 post-handshake client authentication on `s`. Pure scalar
+// setter; listed as a non-writer on `ssl_ctx_st.verify_callback`; borrows `s`
+// and `val`, and transfers or returns no custody.
+// Pinned prototype: `void SSL_set_post_handshake_auth(SSL *s, int val)`
+// (openssl/ssl.h).
+extern fn SSL_set_post_handshake_auth(s: ptr<mut, u8>, val: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.1");
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
+
+// Card Y10-OpenSSL-Wave-6. SSL_set_security_level:
+// https://docs.openssl.org/3.5/man3/SSL_CTX_set_security_level/ (also 1.1.1;
+// in `doc-snapshots.json`). HISTORY (3.5): "These functions were added in
+// OpenSSL 1.1.0." DESCRIPTION (3.5): sets the security level of `s` to
+// `level`. Pure scalar setter; listed as a non-writer on `ssl_ctx_st.sec_cb`;
+// borrows `s` and `level`, and transfers or returns no custody.
+// Pinned prototype: `void SSL_set_security_level(SSL *s, int level)`
+// (openssl/ssl.h).
+extern fn SSL_set_security_level(s: ptr<mut, u8>, level: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(level);
+    ensures normal resource_return_none();
+};

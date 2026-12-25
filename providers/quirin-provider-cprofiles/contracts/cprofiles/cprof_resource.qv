@@ -27,3 +27,18 @@ contract {
     ensures normal resource_released(resource, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cprofiles/src/cprof_resource.c:62-68`):
+// - `cprof_resource_profiles_add`: unconditionally links
+//   `&resource_profiles->_head` into `&context->profiles` (destroyed when
+//   `context` is destroyed by `cprof_destroy` at `cprofiles.c:47-57`) and
+//   returns `0`. Borrows `context` and consumes `resource_profiles` (`nonnull`).
+extern fn cprof_resource_profiles_add(context: ptr<mut, u8>,
+                                      resource_profiles: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_consumed(resource_profiles, nonnull);
+    ensures normal resource_return_none();
+};
