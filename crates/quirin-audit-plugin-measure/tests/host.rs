@@ -111,6 +111,8 @@ fn the_record_is_a_verified_artifact_and_the_tool_claims_no_verdict() {
             "--side",
             "y=run:b",
             "--no-slots",
+            "--repository",
+            ".",
         ],
     );
     assert!(
@@ -176,6 +178,8 @@ fn a_failed_measurement_is_an_unknown_run_with_its_receipt() {
             "--side",
             "y=run:b",
             "--no-slots",
+            "--repository",
+            ".",
             "--declared",
             &prediction,
         ],

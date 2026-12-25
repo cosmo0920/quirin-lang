@@ -54,6 +54,7 @@ use serde_json::Value;
 
 pub mod json_text;
 pub mod testing;
+pub mod tool_checkout;
 
 /// The protocol's name, carried in every request and response.
 pub const PROTOCOL: &str = "quirin-audit-plugin";

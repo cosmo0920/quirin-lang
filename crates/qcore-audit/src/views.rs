@@ -26,6 +26,7 @@ use std::process::ExitCode;
 use qcore_contract::contract_views::{
     REGISTERED_RELATIONS, format_views_lock, generate_views_lock, read_corpus, verify_views_lock,
 };
+use quirin_audit_plugin::tool_checkout::accept_default;
 
 pub const USAGE: &str = "quirin-audit views (--check | --sync) [--corpus FILE] [--lock FILE]";
 
@@ -44,8 +45,8 @@ pub fn main(args: Vec<String>) -> ExitCode {
 
 fn run(args: Vec<String>) -> Result<String, String> {
     let mut mode: Option<&str> = None;
-    let mut corpus_path = PathBuf::from("contract/corpus.json");
-    let mut lock_path = PathBuf::from("providers/contract-views.lock");
+    let mut corpus_path = None;
+    let mut lock_path = None;
     let mut idx = 0;
     while idx < args.len() {
         match args[idx].as_str() {
@@ -71,14 +72,14 @@ fn run(args: Vec<String>) -> Result<String, String> {
                 let value = args
                     .get(idx + 1)
                     .ok_or_else(|| format!("missing value for --corpus\nusage: {USAGE}"))?;
-                corpus_path = PathBuf::from(value);
+                corpus_path = Some(PathBuf::from(value));
                 idx += 2;
             }
             "--lock" => {
                 let value = args
                     .get(idx + 1)
                     .ok_or_else(|| format!("missing value for --lock\nusage: {USAGE}"))?;
-                lock_path = PathBuf::from(value);
+                lock_path = Some(PathBuf::from(value));
                 idx += 2;
             }
             other => {
@@ -89,6 +90,14 @@ fn run(args: Vec<String>) -> Result<String, String> {
     let Some(mode) = mode else {
         return Err(format!("missing --check or --sync\nusage: {USAGE}"));
     };
+
+    if corpus_path.is_none() || lock_path.is_none() {
+        // Only the tool's own repository supplies a file nobody named.
+        let cwd = std::env::current_dir().map_err(|error| error.to_string())?;
+        accept_default(&cwd, "--corpus FILE and --lock FILE")?;
+    }
+    let corpus_path = corpus_path.unwrap_or_else(|| PathBuf::from("contract/corpus.json"));
+    let lock_path = lock_path.unwrap_or_else(|| PathBuf::from("providers/contract-views.lock"));
 
     let modules = read_corpus(&corpus_path)?;
     match mode {

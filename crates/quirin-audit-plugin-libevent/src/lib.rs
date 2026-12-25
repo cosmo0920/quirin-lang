@@ -51,6 +51,7 @@
 use std::path::{Path, PathBuf};
 
 use quirin_audit_plugin::json_text::JsonText;
+use quirin_audit_plugin::tool_checkout::accept_default;
 use quirin_audit_plugin::{Request, Response, Severity};
 use serde_json::Value;
 
@@ -150,7 +151,14 @@ pub fn repository(request: &Request, flag: Option<&str>) -> Result<PathBuf, Stri
     };
     let candidate = match flag {
         Some(flag) => request.resolve_argument(flag),
-        None => from_load_path().unwrap_or_else(|| PathBuf::from(&request.invocation_directory)),
+        None => match from_load_path() {
+            Some(root) => root,
+            None => {
+                let directory = PathBuf::from(&request.invocation_directory);
+                accept_default(&directory, "--repository DIR")?;
+                directory
+            }
+        },
     };
     let root = candidate
         .canonicalize()
@@ -533,6 +541,27 @@ mod tests {
         assert!(parse(&["--clang".into()]).is_err());
         assert!(parse(&["--cmake".into(), "a".into(), "--cmake".into(), "b".into()]).is_err());
         assert!(parse(&["--output".into(), "x".into()]).is_err());
+    }
+
+    /// Card PREPARE-PIN-DEFAULT-REPOSITORY-TRUST: CMake runs on the
+    /// repository's `third_party/libevent`.
+    #[test]
+    fn a_project_laid_out_like_the_repository_is_used_only_when_named() {
+        let project =
+            std::env::temp_dir().join(format!("quirin-libevent-default-{}", std::process::id()));
+        let profile = project.join(PROFILE_DIRECTORY);
+        std::fs::create_dir_all(&profile).unwrap();
+        std::fs::write(profile.join("profile.json"), "{}").unwrap();
+        let request = Request::new("libevent", Vec::new(), &project, &project);
+        let refused = repository(&request, None).unwrap_err();
+        let named = repository(&request, Some("."));
+        std::fs::remove_dir_all(&project).unwrap();
+        assert!(refused.contains("--repository DIR"), "{refused}");
+        assert!(named.is_ok(), "{named:?}");
+
+        let own = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let request = Request::new("libevent", Vec::new(), &own, &own);
+        assert!(repository(&request, None).is_ok());
     }
 
     #[test]

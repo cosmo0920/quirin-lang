@@ -325,8 +325,14 @@ pub fn request(arguments: &[&str], invocation: &Path, output: &Path) -> Request 
     )
 }
 
+/// Run the plugin. A measurement that names no repository gets the fixture's:
+/// a directory outside the tool's own repository is not a default.
 pub fn run(arguments: &[&str], invocation: &Path, output: &Path) -> (Invocation, Request) {
-    let request = request(arguments, invocation, output);
+    let mut arguments = arguments.to_vec();
+    if arguments.contains(&"--side") && !arguments.contains(&"--repository") {
+        arguments.extend(["--repository", "."]);
+    }
+    let request = request(&arguments, invocation, output);
     (invoke(Path::new(PLUGIN), &request).unwrap(), request)
 }
 

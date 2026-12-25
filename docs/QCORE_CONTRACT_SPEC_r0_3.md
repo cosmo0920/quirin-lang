@@ -3854,7 +3854,7 @@ When a contract targets an upstream fix residing on an active release-candidate 
 
 ##### `quirin-audit pin` CLI workflow
 
-Locks are written exclusively by `quirin-audit pin` after human review, never during audit runs:
+Locks are written exclusively by `quirin-audit pin` after human review, never during audit runs. Without `--load-path`, `pin` and `repin` use the working directory's `providers/contract-load-path.json` only if that directory is the source tree the tool was built from or another worktree of its Git repository; elsewhere they refuse:
 
 | Flag / invocation | Behavior |
 |---|---|
