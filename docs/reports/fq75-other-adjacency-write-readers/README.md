@@ -98,7 +98,10 @@ failed at the base: `nc_a_parenthesised_rebinding_makes_no_fresh_instance`,
 `nc_a_parenthesised_flag_write_in_an_unread_unit_is_not_derived`. Each holds a
 positive control and a plain twin.
 
-GATE_MOVED
+**Existing suites.** The whole Rust suite ran, and no existing pin or lock moved.
+Five gateway locks and one contract test fail, with the same text on the base
+sources ([gate](gate.md)); every lock difference is a contract digest, not a
+verdict.
 
 **Fluent Bit.** [`scripts/write_form_census.py`](scripts/write_form_census.py)
 reads the sources without expanding macros. On `1a9b0d532`
