@@ -8,3 +8,48 @@ contract {
     ensures normal resource_released(v, nonnull);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card U5-Harvest-FB):
+// - `flb_ra_key_to_value_ext` (`src/flb_ra_key.c:238-294`): looks up `ckey`
+//   (and optional `subkeys`) in by-value `msgpack_object map` (projected as
+//   `record`), allocates `struct flb_ra_value` via `flb_calloc`, populates it
+//   via `msgpack_object_to_ra_value`, frees `result` and returns `NULL` on
+//   failure, or returns the fresh heap-owned `struct flb_ra_value *` (released
+//   by `flb_ra_key_value_destroy`). Borrows all arguments.
+// - `flb_ra_key_to_value` (`src/flb_ra_key.c:296-301`): delegates directly to
+//   `flb_ra_key_to_value_ext(ckey, map, subkeys, FLB_TRUE)`.
+// - `flb_ra_value_buffer` (`src/flb_ra_key.c:853-874`): optionally writes
+//   length to `*len` when non-NULL and returns the string/binary buffer
+//   borrowed from `v` (`v->val.ref.buf`, `v->val.string`, or `v->val.binary`).
+extern fn flb_ra_key_to_value_ext(ckey: ptr<mut, u8>,
+                                  map: record,
+                                  subkeys: ptr<mut, u8>,
+                                  copy: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ckey);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(subkeys);
+    ensures normal resource_borrowed(copy);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_ra_key_to_value(ckey: ptr<mut, u8>,
+                              map: record,
+                              subkeys: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ckey);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(subkeys);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_ra_value_buffer(v: ptr<mut, u8>,
+                              len: ptr<mut, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(v);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_borrowed_from(v, nullable);
+};

@@ -4099,6 +4099,8 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         CountedConstructor,
         BIO_MEM_BUF,
     ),
+    // Card S6-OpenSSL-Batch.
+    entry("BIO_s_mem", "BIO_s_mem", "1.0.2", DOC_1_0_2, Plain),
     // Card OPENSSL-BIO-METHODS-AND-CALLBACKS: the 1.0.2 page documents
     // BIO_set_callback as a macro, so both callback setters cite 1.1.1.
     entry(
@@ -4175,6 +4177,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         "resource_library_version(openssl, since \"0.9.7\")",
         Plain,
     ),
+    // Card S6-OpenSSL-Batch.
+    entry(
+        "EVP_DecodeBlock",
+        "EVP_EncodeInit",
+        "1.0.2",
+        DOC_1_0_2,
+        Plain,
+    ),
     // Card Q6-OpenSSL-EVP-X509.
     with(
         "EVP_DigestFinalXOF",
@@ -4240,6 +4250,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         SINCE_3_0_0,
         CountedConstructor,
         EX_DATA_ONLY,
+    ),
+    // Card S6-OpenSSL-Batch.
+    entry(
+        "EVP_MD_get_block_size",
+        "EVP_DigestInit",
+        "3.5",
+        SINCE_3_0_0,
+        Plain,
     ),
     // Card Q6-OpenSSL-EVP-X509.
     entry(
@@ -4308,7 +4326,11 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
     ),
     // Card MISSING-CONTRACTS-53.
     entry("EVP_md5", "EVP_DigestInit", "1.0.2", DOC_1_0_2, Plain),
+    // Card S6-OpenSSL-Batch.
+    entry("EVP_sha1", "EVP_DigestInit", "1.0.2", DOC_1_0_2, Plain),
     entry("EVP_sha256", "EVP_DigestInit", "1.0.2", DOC_1_0_2, Plain),
+    // Card S6-OpenSSL-Batch.
+    entry("EVP_sha384", "EVP_DigestInit", "1.0.2", DOC_1_0_2, Plain),
     entry("EVP_sha512", "EVP_DigestInit", "1.0.2", DOC_1_0_2, Plain),
     with(
         "OPENSSL_init_ssl",
@@ -4332,6 +4354,8 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         DOC_3_0,
         Constructor,
     ),
+    // Card S6-OpenSSL-Batch.
+    entry("OPENSSL_sk_num", "DEFINE_STACK_OF", "3.0", DOC_3_0, Plain),
     entry(
         "OPENSSL_sk_push",
         "DEFINE_STACK_OF",
@@ -4427,6 +4451,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         "1.0.2",
         DOC_1_0_2,
         BorrowedResult(0, Nullable),
+    ),
+    // Card S6-OpenSSL-Batch.
+    entry(
+        "SSL_CTX_get_options",
+        "SSL_CTX_set_options",
+        "3.5",
+        SINCE_3_0_0,
+        Plain,
     ),
     with(
         "SSL_CTX_load_verify_locations",
@@ -4843,6 +4875,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         },
         SSL_FREED,
     ),
+    // Card S6-OpenSSL-Batch.
+    entry(
+        "SSL_get0_peer_certificate",
+        "SSL_get_peer_certificate",
+        "3.5",
+        SINCE_3_0_0,
+        BorrowedResult(0, Nullable),
+    ),
     entry(
         "SSL_get1_peer_certificate",
         "SSL_get_peer_certificate",
@@ -5043,6 +5083,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         Plain,
         HANDSHAKE,
     ),
+    // Card S6-OpenSSL-Batch.
+    entry(
+        "TLS_client_method",
+        "SSL_CTX_new",
+        "3.5",
+        SINCE_1_1_0,
+        Plain,
+    ),
     entry(
         "TLS_server_method",
         "SSL_CTX_new",
@@ -5166,6 +5214,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
     ),
     entry(
         "X509_STORE_get0_objects",
+        "X509_STORE_get0_param",
+        "3.5",
+        SINCE_1_1_0,
+        BorrowedResult(0, Nullable),
+    ),
+    // Card S6-OpenSSL-Batch.
+    entry(
+        "X509_STORE_get0_param",
         "X509_STORE_get0_param",
         "3.5",
         SINCE_1_1_0,

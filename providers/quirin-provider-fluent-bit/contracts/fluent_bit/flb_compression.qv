@@ -59,3 +59,57 @@ contract {
     ensures normal resource_borrowed(context);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card S4-FB-Core-Remaining):
+// - `flb_decompression_context_get_available_space` (`src/flb_compression.c:83-103`,
+//   `include/fluent-bit/flb_compression.h:68-69`): returns `0` if `context == NULL`;
+//   otherwise compacts the internal buffer via `flb_decompression_context_adjust_buffer`
+//   and returns remaining free bytes as `size_t`. Borrows `context`.
+// - `flb_decompression_context_resize_buffer` (`src/flb_compression.c:105-132`,
+//   `include/fluent-bit/flb_compression.h:71-72`): reallocates `context->input_buffer`
+//   when `new_size > context->input_buffer_length` and adjusts `context->read_buffer`.
+//   Borrows `context` and `new_size`; returns `FLB_DECOMPRESSOR_*` status.
+// - `flb_decompress_buffer` (`src/flb_compression.c:341-427`,
+//   `include/fluent-bit/flb_compression.h:92-93`): returns `FLB_DECOMPRESSOR_FAILURE`
+//   (`-1`) if `payload == NULL || payload_size == NULL`; otherwise initializes
+//   `*payload = NULL` and `*payload_size = 0`, decodes bounded chunks into a
+//   grown `flb_realloc` buffer, and destroys temporary `chunk` and `decoder`.
+//   On `FLB_DECOMPRESSOR_SUCCESS` (`0`), transfers the (possibly NULL if zero
+//   bytes were produced) owned buffer through `*payload` (released by `flb_free`)
+//   and writes `*payload_size`. On non-zero error, frees `buffer` and transfers
+//   no custody through `payload`. Borrows `algorithm`, `input`, `input_size`,
+//   `limit`, and `payload_size`.
+extern fn flb_decompression_context_get_available_space(context: ptr<mut, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_decompression_context_resize_buffer(context: ptr<mut, u8>,
+                                                  new_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(new_size);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_decompress_buffer(algorithm: i32,
+                                input: ptr<mut, u8>,
+                                input_size: usize,
+                                limit: usize,
+                                payload: ptr<mut, ptr<mut, u8>>,
+                                payload_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(algorithm);
+    ensures normal resource_borrowed(input);
+    ensures normal resource_borrowed(input_size);
+    ensures normal resource_borrowed(limit);
+    ensures normal resource_on_return(eq, 0, resource_out(payload, nullable));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(payload));
+    ensures normal resource_borrowed(payload_size);
+    ensures normal resource_on_return(eq, 0, resource_written(payload_size));
+    ensures normal resource_return_none();
+};

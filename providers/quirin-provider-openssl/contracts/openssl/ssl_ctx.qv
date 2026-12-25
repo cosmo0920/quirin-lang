@@ -697,3 +697,20 @@ contract {
     ensures normal resource_borrowed(ctx);
     ensures normal resource_return_none();
 };
+
+// Card S6-OpenSSL-Batch. SSL_CTX_get_options:
+// https://docs.openssl.org/3.5/man3/SSL_CTX_set_options/ (in
+// `doc-snapshots.json`). HISTORY (3.5): return type changed to `uint64_t` in
+// OpenSSL 3.0 (twin of SSL_CTX_set_options and SSL_CTX_clear_options).
+// DESCRIPTION (3.5): returns the option bitmask set on `ctx`. Pure scalar
+// getter; `ctx` is borrowed and no custody is transferred or returned.
+// Pinned prototype: `uint64_t SSL_CTX_get_options(const SSL_CTX *ctx)`
+// (openssl/ssl.h).
+extern fn SSL_CTX_get_options(ctx: ptr<const, u8>) -> u64
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "3.0.0");
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};

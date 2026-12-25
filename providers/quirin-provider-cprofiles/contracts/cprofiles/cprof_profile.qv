@@ -38,3 +38,28 @@ contract {
     ensures normal resource_borrowed(str_len);
     ensures normal resource_return_none();
 };
+
+// `cprof_profile_add_location_index`
+// (`lib/cprofiles/src/cprof_profile.c:60-93`): allocates or grows
+// `profile->location_indices` and appends `index`, returning `0` or `-1`.
+// Borrows `profile` and `index`.
+extern fn cprof_profile_add_location_index(profile: ptr<mut, u8>,
+                                           index: i64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(profile);
+    ensures normal resource_borrowed(index);
+    ensures normal resource_return_none();
+};
+
+// `cprof_profile_add_comment` (`lib/cprofiles/src/cprof_profile.c:290-323`):
+// allocates or grows `profile->comments` and appends `comment`, returning `0`
+// or `-1`. Borrows `profile` and `comment`.
+extern fn cprof_profile_add_comment(profile: ptr<mut, u8>,
+                                    comment: i64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(profile);
+    ensures normal resource_borrowed(comment);
+    ensures normal resource_return_none();
+};

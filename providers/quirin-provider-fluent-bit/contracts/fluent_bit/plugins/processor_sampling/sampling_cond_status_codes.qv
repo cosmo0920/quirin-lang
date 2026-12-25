@@ -10,3 +10,16 @@ contract {
     ensures normal resource_borrowed(span);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `cond_status_codes_destroy`
+//   (`plugins/processor_sampling/sampling_cond_status_codes.c:121-125`): frees
+//   `sampling_condition->type_context` without freeing `sampling_condition`.
+//   Borrows `sampling_condition`.
+
+extern fn cond_status_codes_destroy(sampling_condition: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(sampling_condition);
+    ensures normal resource_return_none();
+};

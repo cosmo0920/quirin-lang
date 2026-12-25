@@ -26,3 +26,32 @@ contract {
     ensures normal resource_released(resource_span, nullable);
     ensures normal resource_return_none();
 };
+
+// `ctr_resource_create` (`lib/ctraces/src/ctr_resource.c:23-42`): allocates
+// `struct ctrace_resource` via `calloc` and initializes `res->attr` via
+// `ctr_attributes_create()` (destroying `res` and returning `NULL` on failure);
+// returns owned nullable `struct ctrace_resource *`.
+extern fn ctr_resource_create() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_owned(nullable);
+};
+
+// `ctr_resource_create_default` (`lib/ctraces/src/ctr_resource.c:44-58`):
+// calls `ctr_resource_create()`, populates default string and int64 attributes,
+// and returns owned nullable `struct ctrace_resource *`.
+extern fn ctr_resource_create_default() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_owned(nullable);
+};
+
+// `ctr_resource_destroy` (`lib/ctraces/src/ctr_resource.c:80-86`): no leading
+// NULL guard (dereferences `res->attr` immediately), destroys `res->attr` if
+// non-NULL, and frees `res`; releases `res` (`nonnull`).
+extern fn ctr_resource_destroy(res: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(res, nonnull);
+    ensures normal resource_return_none();
+};

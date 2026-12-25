@@ -2585,6 +2585,7 @@ fn load_function_in(
     let mut written_slots: BTreeSet<usize> = BTreeSet::new();
     let mut interior_limited: Vec<qcore_schemas::contract::InteriorLimitedEffect> = Vec::new();
     let mut member_slot_outs: Vec<qcore_schemas::contract::MemberSlotOutEffect> = Vec::new();
+    let mut field_unchanged: Vec<qcore_schemas::contract::FieldUnchangedEffect> = Vec::new();
     let mut names = BTreeMap::new();
     for (index, parameter) in decl.parameters.iter().enumerate() {
         if names.insert(parameter.name.value.as_str(), index).is_some() {
@@ -3072,6 +3073,47 @@ fn load_function_in(
         }
         if let Some(written) = slot_move::parse_raw(expression)? {
             slot_clauses.push(written);
+            continue;
+        }
+        // Card S3 (Rule 11rb, §C04.27, `QCore.FieldInvarianceAcrossCall`):
+        // `resource_field_unchanged(p, field.path)` carries a dotted field
+        // path, so it is read before the identifier-only `predicate_call`.
+        if expression
+            .trim_start()
+            .strip_prefix(crate::field_invariance::PREDICATE_NAME)
+            .is_some_and(|rest| rest.trim_start().starts_with('('))
+        {
+            let param_names: Vec<&str> = decl
+                .parameters
+                .iter()
+                .map(|p| p.name.value.as_str())
+                .collect();
+            let param_types: Vec<&str> = decl
+                .parameters
+                .iter()
+                .map(|p| p.type_source.as_str())
+                .collect();
+            let parsed = crate::field_invariance::parse_field_invariance_clause(
+                expression,
+                &param_names,
+                &param_types,
+            )
+            .map_err(|err| err.to_string())?;
+            if field_unchanged.iter().any(|existing| {
+                existing.param_index == parsed.param_index
+                    && existing.field_path == parsed.field_path
+            }) {
+                return Err(format!(
+                    "duplicate `{}` for parameter `{}` field `{}`",
+                    crate::field_invariance::PREDICATE_NAME,
+                    param_names[parsed.param_index],
+                    parsed.dotted_path()
+                ));
+            }
+            field_unchanged.push(qcore_schemas::contract::FieldUnchangedEffect {
+                param_index: parsed.param_index,
+                field_path: parsed.field_path,
+            });
             continue;
         }
         let words = predicate_call(expression)?;
@@ -3978,6 +4020,14 @@ fn load_function_in(
                 return Err("`resource_member_out` is heap only".into());
             }
         }
+        for effect in &field_unchanged {
+            let idx = effect.param_index;
+            if !matches!(parameters.get(idx), Some(ResourceParameterMode::Borrowed)) {
+                return Err(
+                    "`resource_field_unchanged` requires a `resource_borrowed` parameter".into(),
+                );
+            }
+        }
         let failure_uses =
             in_place::check_failure_uses(&kinds, &parameters, &parameter_types, &failure_uses)?;
         let mut contract = ResourceFunctionContract::new(parameters, result);
@@ -3993,6 +4043,7 @@ fn load_function_in(
         contract.interior_limited = interior_limited.clone();
         contract.simd_align_bytes = simd_align_bytes;
         contract.member_slot_outs = member_slot_outs.clone();
+        contract.field_unchanged = field_unchanged.clone();
         finished.push(qcore_schemas::relational_post::ExitClass { relation, contract });
     }
     let relational = if is_relational {
@@ -6379,6 +6430,108 @@ contract {
             assert!(
                 load_single(src).is_err(),
                 "invalid resource_member_out case {idx} must be rejected"
+            );
+        }
+    }
+
+    #[test]
+    fn loads_valid_resource_field_unchanged_clauses() {
+        let contracts = load_single(
+            "\
+extern fn sp_process(task: ptr<mut, u8>, cfg: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(task);
+    ensures normal resource_borrowed(cfg);
+    ensures normal resource_field_unchanged(task, aggregate_keys);
+    ensures normal resource_field_unchanged(task, window.type);
+    ensures normal resource_field_unchanged(cfg, storage_rejected_limit);
+    ensures normal resource_return_none();
+};
+",
+        )
+        .expect("valid `resource_field_unchanged` clauses must load");
+        let contract = contracts
+            .contract("sp_process")
+            .expect("sp_process contract present");
+        assert_eq!(
+            contract.field_unchanged,
+            vec![
+                qcore_schemas::contract::FieldUnchangedEffect {
+                    param_index: 0,
+                    field_path: vec!["aggregate_keys".to_owned()],
+                },
+                qcore_schemas::contract::FieldUnchangedEffect {
+                    param_index: 0,
+                    field_path: vec!["window".to_owned(), "type".to_owned()],
+                },
+                qcore_schemas::contract::FieldUnchangedEffect {
+                    param_index: 1,
+                    field_path: vec!["storage_rejected_limit".to_owned()],
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn rejects_invalid_resource_field_unchanged_clauses() {
+        let cases = [
+            // Non-borrowed parameter mode
+            "\
+extern fn bad_mode(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_owned(ctx, nonnull);
+    ensures normal resource_field_unchanged(ctx, flags);
+    ensures normal resource_return_none();
+};
+",
+            // Non-pointer parameter
+            "\
+extern fn bad_scalar(n: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(n);
+    ensures normal resource_field_unchanged(n, flags);
+    ensures normal resource_return_none();
+};
+",
+            // Depth-two pointer parameter
+            "\
+extern fn bad_double_ptr(pp: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pp);
+    ensures normal resource_field_unchanged(pp, flags);
+    ensures normal resource_return_none();
+};
+",
+            // Invalid dotted path
+            "\
+extern fn bad_path(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_field_unchanged(ctx, window..type);
+    ensures normal resource_return_none();
+};
+",
+            // Duplicate (param, field_path)
+            "\
+extern fn bad_dup(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_field_unchanged(ctx, window.type);
+    ensures normal resource_field_unchanged(ctx, window.type);
+    ensures normal resource_return_none();
+};
+",
+        ];
+        for (idx, src) in cases.iter().enumerate() {
+            assert!(
+                load_single(src).is_err(),
+                "invalid resource_field_unchanged case {idx} must be rejected"
             );
         }
     }

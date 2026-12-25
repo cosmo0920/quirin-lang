@@ -1,0 +1,31 @@
+// Contracts for plugins/processor_labels/labels.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `metrics_data_point_remove_label_value`
+//   (`plugins/processor_labels/labels.c:683-705`): iterates `metric->labels`
+//   and destroys the label at `label_index` without freeing `metric`. Borrows
+//   `metric` and `label_index`.
+// - `metrics_map_remove_label_value`
+//   (`plugins/processor_labels/labels.c:892-912`): removes the label value at
+//   `label_index` from each metric in `map->metrics` without freeing `map`.
+//   Borrows `map` and `label_index`.
+
+extern fn metrics_data_point_remove_label_value(metric: ptr<mut, u8>,
+                                                label_index: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(metric);
+    ensures normal resource_borrowed(label_index);
+    ensures normal resource_return_none();
+};
+
+extern fn metrics_map_remove_label_value(map: ptr<mut, u8>,
+                                         label_index: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(label_index);
+    ensures normal resource_return_none();
+};

@@ -23,3 +23,15 @@ contract {
     ensures normal resource_borrowed(tp);
     ensures normal resource_return_borrowed_from(tp, nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card S4-FB-Core-Remaining):
+// - `flb_tp_destroy` (`src/flb_thread_pool.c:48-61`,
+//   `include/fluent-bit/flb_thread_pool.h:58`): dereferences `&tp->list_threads`
+//   unconditionally (`:54`), unlinks and frees every `struct flb_tp_thread` entry
+//   via `flb_free`, and calls `flb_free(tp)` (`:60`). Releases non-NULL `tp`.
+extern fn flb_tp_destroy(tp: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(tp, nonnull);
+    ensures normal resource_return_none();
+};

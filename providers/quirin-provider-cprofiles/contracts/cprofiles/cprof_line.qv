@@ -13,3 +13,13 @@ contract {
     ensures normal resource_borrowed(location);
     ensures normal resource_return_borrowed_from(location, nullable);
 };
+
+// `cprof_line_destroy` (`lib/cprofiles/src/cprof_line.c:38-47`): leading
+// `if (instance != NULL)`, unlinks `_head` if not orphan, and frees
+// `instance`; releases `instance` (`nullable`).
+extern fn cprof_line_destroy(instance: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(instance, nullable);
+    ensures normal resource_return_none();
+};

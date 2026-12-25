@@ -185,8 +185,11 @@ contract {
 //   borrows `c` and `bytes_consumed`.
 // - `flb_http_client_ng_init` (`:2420-2480`,
 //   `include/fluent-bit/flb_http_client.h:332-336`): zeroes and initializes
-//   caller-owned `client`, allocates `client->temporary_buffer`, configures
-//   ALPN on `upstream->base.tls_context`, and stores unowned pointers
+//   caller-owned `client`, allocates `client->temporary_buffer` via
+//   `cfl_sds_create_size` (`:2439`, transferred to `client` as a §C04.26
+//   `resource_member_out(client, temporary_buffer, nullable)` slot and freed
+//   by `flb_http_client_ng_destroy`), configures ALPN on
+//   `upstream->base.tls_context`, and stores unowned pointers
 //   `client->upstream_ha = upstream_ha` (`:2451`) and
 //   `client->upstream = upstream` (`:2452`) (neither is freed by
 //   `flb_http_client_ng_destroy`); retains `upstream_ha` and `upstream` on
@@ -241,6 +244,7 @@ extern fn flb_http_client_ng_init(client: ptr<mut, u8>,
 contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(client);
+    ensures normal resource_member_out(client, temporary_buffer, nullable);
     ensures normal resource_borrowed(upstream_ha);
     ensures normal resource_borrowed(upstream);
     ensures normal resource_borrowed(protocol_version);
@@ -315,5 +319,64 @@ extern fn flb_http_client_session_destroy(session: ptr<mut, u8>) -> unit
 contract {
     requires resource_contract_v1;
     ensures normal resource_released_if_heap(session, nullable);
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card U5-Harvest-FB):
+// - `flb_http_encode_bearer_auth_value` (`src/flb_http_client.c:3227-3254`,
+//   static, unique across the tree): clears `*output_buffer = NULL`, allocates
+//   `"Bearer %s"` via `cfl_sds_create_size` / `cfl_sds_printf`, destroys and
+//   clears `*output_buffer` on error returning `-1`, or stores a fresh
+//   non-null owned `cfl_sds_t` into `*output_buffer` returning `0`.
+// - `flb_http_get_header` (`src/flb_http_client.c:1344-1361`): searches
+//   `&c->headers` and returns a freshly allocated `flb_sds_t` copy of the
+//   matching value (released by `flb_sds_destroy`) or `NULL`; borrows all args.
+// - `flb_http_get_response_header` (`src/flb_http_client.c:1363-1385`):
+//   searches response headers and trailers via `raw_header_lookup` (`:500-550`,
+//   returning `flb_sds_create_len(...)` or `NULL`), returning a fresh
+//   heap-owned `flb_sds_t` or `NULL`; borrows all args.
+// - `flb_http_remove_header` (`src/flb_http_client.c:1320-1337`): removes and
+//   destroys matching internal `flb_kv` items owned by `c->headers` and returns
+//   the count removed; borrows all args.
+extern fn flb_http_encode_bearer_auth_value(output_buffer: ptr<mut, ptr<mut, u8>>,
+                                            token: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_on_return(eq, 0, resource_out(output_buffer, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(output_buffer));
+    ensures normal resource_borrowed(token);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_get_header(c: ptr<mut, u8>,
+                              key: ptr<const, u8>,
+                              key_len: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(key_len);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_http_get_response_header(c: ptr<mut, u8>,
+                                       key: ptr<const, u8>,
+                                       key_len: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(key_len);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_http_remove_header(c: ptr<mut, u8>,
+                                 key: ptr<const, u8>,
+                                 key_len: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(key_len);
     ensures normal resource_return_none();
 };

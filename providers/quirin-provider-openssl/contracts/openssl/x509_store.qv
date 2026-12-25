@@ -327,3 +327,20 @@ contract {
     ensures normal resource_borrowed(n);
     ensures normal resource_return_none();
 };
+
+// Card S6-OpenSSL-Batch. X509_STORE_get0_param:
+// https://docs.openssl.org/3.5/man3/X509_STORE_get0_param/ (in
+// `doc-snapshots.json`). HISTORY (3.5): "X509_STORE_get0_param and
+// X509_STORE_get0_objects were added in OpenSSL 1.1.0." Twin of
+// X509_STORE_get0_objects: returns an internal pointer to the
+// `X509_VERIFY_PARAM` owned by `xs` (caller MUST NOT free it).
+// Pinned prototype: `X509_VERIFY_PARAM *X509_STORE_get0_param(const
+// X509_STORE *xs)` (openssl/x509_vfy.h).
+extern fn X509_STORE_get0_param(xs: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_borrowed(xs);
+    ensures normal resource_return_borrowed_from(xs, nullable);
+};

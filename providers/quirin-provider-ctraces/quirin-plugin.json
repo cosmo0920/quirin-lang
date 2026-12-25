@@ -105,6 +105,9 @@
     },
     {
       "functions": [
+        "ctr_resource_create",
+        "ctr_resource_create_default",
+        "ctr_resource_destroy",
         "ctr_resource_span_destroy"
       ],
       "module": "ctraces/ctr_resource.qv",
@@ -113,9 +116,13 @@
     {
       "functions": [
         "ctr_span_event_delete",
+        "ctr_span_kind_set",
         "ctr_span_set_parent_span_id",
+        "ctr_span_set_parent_span_id_with_cid",
         "ctr_span_set_span_id",
-        "ctr_span_set_trace_id"
+        "ctr_span_set_span_id_with_cid",
+        "ctr_span_set_trace_id",
+        "ctr_span_set_trace_id_with_cid"
       ],
       "module": "ctraces/ctr_span.qv",
       "package": "checkers/ctraces-check"

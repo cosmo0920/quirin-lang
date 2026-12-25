@@ -16,3 +16,68 @@ contract {
     ensures normal resource_on_return(ne, -1, resource_written(out_len));
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card S4-FB-Core-Remaining):
+// - `flb_zstd_uncompress` (`src/flb_zstd.c:146-185`,
+//   `include/fluent-bit/flb_zstd.h:30`): delegates unknown-size frames to
+//   `zstd_uncompress_unknown_size` (`src/flb_zstd.c:62-144`) or allocates
+//   `flb_malloc(size)` and calls `ZSTD_decompress`. On every path returning `0`,
+//   writes a fresh non-NULL `flb_malloc`/`flb_realloc` buffer into `*out_data`
+//   (released by `flb_free`) and its byte length into `*out_len`. On every
+//   non-zero error return (`-1`), frees any internal buffer and leaves
+//   `out_data` without custody transfer. Borrows `in_data`, `in_len`, and
+//   `out_len`.
+// - `flb_zstd_decompressor_dispatch` (`src/flb_zstd.c:187-252`,
+//   `include/fluent-bit/flb_zstd.h:32-34`): returns `FLB_DECOMPRESSOR_FAILURE`
+//   (`-1`) if `context`, `context->inner_context`, or `output_length` is NULL;
+//   otherwise resets `*output_length = 0`, streams into caller-owned
+//   `output_buffer`, and writes `*output_length = output.pos` on success (`0`,
+//   `FLB_DECOMPRESSOR_SUCCESS` / `FLB_DECOMPRESSOR_INSUFFICIENT_DATA`). Borrows
+//   all arguments.
+// - `flb_zstd_decompression_context_create` (`src/flb_zstd.c:254-273`,
+//   `include/fluent-bit/flb_zstd.h:35`): allocates `flb_zstd_decompression_context`
+//   via `flb_calloc` and initializes `dctx` via `ZSTD_createDCtx()` (freeing
+//   `context` on error); returns owned nullable pointer freed by
+//   `flb_zstd_decompression_context_destroy`.
+// - `flb_zstd_decompression_context_destroy` (`src/flb_zstd.c:275-285`,
+//   `include/fluent-bit/flb_zstd.h:36`): guards `if (zstd_ctx != NULL)`, frees
+//   `zstd_ctx->dctx` if non-NULL via `ZSTD_freeDCtx`, and calls `flb_free`.
+extern fn flb_zstd_uncompress(in_data: ptr<mut, u8>,
+                              in_len: usize,
+                              out_data: ptr<mut, ptr<mut, u8>>,
+                              out_len: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(in_data);
+    ensures normal resource_borrowed(in_len);
+    ensures normal resource_on_return(eq, 0, resource_out(out_data, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_data));
+    ensures normal resource_borrowed(out_len);
+    ensures normal resource_on_return(eq, 0, resource_written(out_len));
+    ensures normal resource_return_none();
+};
+
+extern fn flb_zstd_decompressor_dispatch(context: ptr<mut, u8>,
+                                         output_buffer: ptr<mut, u8>,
+                                         output_length: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(output_buffer);
+    ensures normal resource_borrowed(output_length);
+    ensures normal resource_on_return(eq, 0, resource_written(output_length));
+    ensures normal resource_return_none();
+};
+
+extern fn flb_zstd_decompression_context_create() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_zstd_decompression_context_destroy(context: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(context, nullable);
+    ensures normal resource_return_none();
+};

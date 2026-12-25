@@ -44,7 +44,8 @@
     },
     {
       "functions": [
-        "cmt_decode_prometheus_create"
+        "cmt_decode_prometheus_create",
+        "cmt_decode_prometheus_destroy"
       ],
       "module": "cmetrics/cmt_decode_prometheus.qv",
       "package": "checkers/cmetrics-check"
@@ -52,6 +53,7 @@
     {
       "functions": [
         "cmt_decode_prometheus_remote_write_create_with_budget",
+        "cmt_decode_prometheus_remote_write_destroy",
         "create_map_label",
         "decode_histogram_time_series",
         "decode_numerical_time_series"
@@ -61,6 +63,7 @@
     },
     {
       "functions": [
+        "cmt_decode_statsd_destroy",
         "decode_labels",
         "decode_metrics_lines",
         "decode_numerical_message"
@@ -108,6 +111,8 @@
     },
     {
       "functions": [
+        "cmt_encode_prometheus_create",
+        "cmt_encode_prometheus_destroy",
         "label_keys_collide",
         "prom_label_iter_init",
         "prom_names_claim"
@@ -166,7 +171,8 @@
     },
     {
       "functions": [
-        "cmt_gauge_get_val"
+        "cmt_gauge_get_val",
+        "cmt_gauge_sub"
       ],
       "module": "cmetrics/cmt_gauge.qv",
       "package": "checkers/cmetrics-check"
@@ -239,6 +245,7 @@
     },
     {
       "functions": [
+        "cmt_untyped_get_val",
         "cmt_untyped_set"
       ],
       "module": "cmetrics/cmt_untyped.qv",
@@ -811,6 +818,16 @@
       "variadic": false
     },
     {
+      "arity": 1,
+      "function": "cmt_decode_prometheus_destroy",
+      "module": "cmetrics/cmt_decode_prometheus.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
       "arity": 4,
       "function": "cmt_decode_prometheus_remote_write_create_with_budget",
       "module": "cmetrics/cmt_decode_prometheus_remote_write.qv",
@@ -821,6 +838,26 @@
         "usize"
       ],
       "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "cmt_decode_prometheus_remote_write_destroy",
+      "module": "cmetrics/cmt_decode_prometheus_remote_write.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "cmt_decode_statsd_destroy",
+      "module": "cmetrics/cmt_decode_statsd.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
       "variadic": false
     },
     {
@@ -905,6 +942,27 @@
       "arity": 1,
       "function": "cmt_encode_opentelemetry_destroy_batches",
       "module": "cmetrics/cmt_encode_opentelemetry_batch.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "cmt_encode_prometheus_create",
+      "module": "cmetrics/cmt_encode_prometheus.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "cmt_encode_prometheus_destroy",
+      "module": "cmetrics/cmt_encode_prometheus.qv",
       "parameters": [
         "ptr<mut, u8>"
       ],
@@ -1053,6 +1111,20 @@
       "arity": 5,
       "function": "cmt_gauge_set",
       "module": "cmetrics/resource_metrics.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u64",
+        "f64",
+        "i32",
+        "ptr<mut, ptr<mut, u8>>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 5,
+      "function": "cmt_gauge_sub",
+      "module": "cmetrics/cmt_gauge.qv",
       "parameters": [
         "ptr<mut, u8>",
         "u64",
@@ -1782,6 +1854,19 @@
       "function": "cmt_untyped_destroy",
       "module": "cmetrics/resource_metrics.qv",
       "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 4,
+      "function": "cmt_untyped_get_val",
+      "module": "cmetrics/cmt_untyped.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32",
+        "ptr<mut, ptr<mut, u8>>",
         "ptr<mut, u8>"
       ],
       "result": "i32",

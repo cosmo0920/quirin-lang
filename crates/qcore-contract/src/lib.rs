@@ -60,6 +60,8 @@ pub mod frame_effects;
 pub mod library_version;
 pub mod literal_facts;
 pub mod member_slot_out;
+pub mod multi_parent_borrow;
+pub mod ptr_nullness_handoff;
 pub mod refcount_acquire;
 pub mod struct_field_arena;
 pub mod vtable_dispatch;

@@ -67,3 +67,27 @@ contract {
     ensures normal resource_borrowed(cmt);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card U5-Harvest-FB):
+// - `flb_metrics_create` (`src/flb_metrics.c:77-100`): allocates
+//   `struct flb_metrics` via `flb_calloc`, copies `title` via
+//   `flb_metrics_title` (freeing `metrics` and returning `NULL` on failure),
+//   initializes `&metrics->list`, and returns the fresh heap-owned
+//   `struct flb_metrics *` (released by `flb_metrics_destroy`). Borrows `title`.
+// - `flb_metrics_get_id` (`src/flb_metrics.c:62-75`): walks `&metrics->list`
+//   and returns the matching `struct flb_metric *` owned by `metrics` or `NULL`.
+extern fn flb_metrics_create(title: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(title);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_metrics_get_id(id: i32,
+                             metrics: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(id);
+    ensures normal resource_borrowed(metrics);
+    ensures normal resource_return_borrowed_from(metrics, nullable);
+};

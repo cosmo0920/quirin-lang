@@ -401,3 +401,37 @@ contract {
     ensures normal resource_borrowed(protos_len);
     ensures normal resource_return_none();
 };
+
+// Card S6-OpenSSL-Batch. SSL_get0_peer_certificate:
+// https://docs.openssl.org/3.5/man3/SSL_get_peer_certificate/ (in
+// `doc-snapshots.json`). HISTORY (3.5): "SSL_get0_peer_certificate() and
+// SSL_get1_peer_certificate() were added in 3.0.0." DESCRIPTION (3.5): returns
+// an internal pointer to the X509 certificate presented by the peer (owned by
+// `s`, reference count NOT incremented, caller MUST NOT free it), or NULL if
+// no certificate was presented.
+// Pinned prototype: `X509 *SSL_get0_peer_certificate(const SSL *s)`
+// (openssl/ssl.h).
+extern fn SSL_get0_peer_certificate(s: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "3.0.0");
+    ensures normal resource_borrowed(s);
+    ensures normal resource_return_borrowed_from(s, nullable);
+};
+
+// Card S6-OpenSSL-Batch. TLS_client_method:
+// https://docs.openssl.org/3.5/man3/SSL_CTX_new/ (in `doc-snapshots.json`).
+// HISTORY (3.5): "TLS_method(), TLS_server_method() and TLS_client_method()
+// functions were added in OpenSSL 1.1.0." Twin of TLS_server_method: returns a
+// pointer to the static built-in TLS client `const SSL_METHOD` table;
+// allocates nothing and returns no custody.
+// Pinned prototype: `const SSL_METHOD *TLS_client_method(void)`
+// (openssl/ssl.h).
+extern fn TLS_client_method() -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_return_none();
+};

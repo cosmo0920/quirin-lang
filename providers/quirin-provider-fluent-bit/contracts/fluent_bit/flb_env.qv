@@ -86,3 +86,15 @@ contract {
     ensures normal resource_borrowed(depth);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card U5-Harvest-FB):
+// - `env_file_path` (`src/flb_env.c:127-144`, static, unique across the tree):
+//   strips optional `"file://"` prefix (and leading `'/'` before a Windows
+//   drive letter) and returns a non-null interior pointer into `uri`; borrows
+//   `uri`.
+extern fn env_file_path(uri: ptr<const, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(uri);
+    ensures normal resource_return_interior(uri, nonnull);
+};

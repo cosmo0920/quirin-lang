@@ -283,3 +283,66 @@ contract {
     ensures normal resource_borrowed(md);
     ensures normal resource_return_none();
 };
+
+// Card S6-OpenSSL-Batch. EVP_DecodeBlock:
+// https://docs.openssl.org/1.0.2/man3/EVP_EncodeInit/ (also 1.1.1, 3.5; in
+// `doc-snapshots.json`). Twin of EVP_EncodeBlock. DESCRIPTION (3.5): decodes
+// `n` base64 bytes from `f` into caller buffer `t`; returns decoded length or
+// -1 on error. All parameters are borrowed and no custody is transferred or
+// returned. Pinned prototype: `int EVP_DecodeBlock(unsigned char *t, const
+// unsigned char *f, int n)` (openssl/evp.h).
+extern fn EVP_DecodeBlock(t: ptr<mut, u8>, f: ptr<const, u8>, n: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.0.2");
+    ensures normal resource_borrowed(t);
+    ensures normal resource_borrowed(f);
+    ensures normal resource_borrowed(n);
+    ensures normal resource_return_none();
+};
+
+// Card S6-OpenSSL-Batch. EVP_MD_get_block_size:
+// https://docs.openssl.org/3.5/man3/EVP_DigestInit/ (in `doc-snapshots.json`).
+// HISTORY (3.5): "The ... EVP_MD_block_size() ... functions were renamed to
+// include get or get0 in their names in OpenSSL 3.0" (with `EVP_MD_block_size`
+// kept as an alias macro). DESCRIPTION (3.5): returns the block size of the
+// message digest `md` in bytes (or -1 if `md` is NULL). Pure scalar getter;
+// `md` is borrowed and no custody is transferred or returned.
+// Pinned prototype: `int EVP_MD_get_block_size(const EVP_MD *md)` (openssl/evp.h).
+extern fn EVP_MD_get_block_size(md: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "3.0.0");
+    ensures normal resource_borrowed(md);
+    ensures normal resource_return_none();
+};
+
+// Card S6-OpenSSL-Batch. EVP_sha1:
+// https://docs.openssl.org/1.0.2/man3/EVP_DigestInit/ (also 1.1.1, 3.5; in
+// `doc-snapshots.json`). Twin of EVP_md5, EVP_sha256, and EVP_sha512: returns
+// a pointer to the static built-in SHA-1 `const EVP_MD` table; allocates
+// nothing and returns no custody.
+// Pinned prototype: `const EVP_MD *EVP_sha1(void)` (openssl/evp.h).
+extern fn EVP_sha1() -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.0.2");
+    ensures normal resource_return_none();
+};
+
+// Card S6-OpenSSL-Batch. EVP_sha384:
+// https://docs.openssl.org/1.0.2/man3/EVP_DigestInit/ (also 1.1.1, 3.5; in
+// `doc-snapshots.json`). Twin of EVP_md5, EVP_sha256, and EVP_sha512: returns
+// a pointer to the static built-in SHA-384 `const EVP_MD` table; allocates
+// nothing and returns no custody.
+// Pinned prototype: `const EVP_MD *EVP_sha384(void)` (openssl/evp.h).
+extern fn EVP_sha384() -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.0.2");
+    ensures normal resource_return_none();
+};

@@ -170,7 +170,21 @@
     },
     {
       "functions": [
+        "cprof_line_destroy"
+      ],
+      "module": "cprofiles/cprof_line.qv",
+      "package": "checkers/cprofiles-check"
+    },
+    {
+      "functions": [
         "cprof_mapping_add_attribute"
+      ],
+      "module": "cprofiles/cprof_mapping.qv",
+      "package": "checkers/cprofiles-check"
+    },
+    {
+      "functions": [
+        "cprof_mapping_destroy"
       ],
       "module": "cprofiles/cprof_mapping.qv",
       "package": "checkers/cprofiles-check"
@@ -240,6 +254,20 @@
     },
     {
       "functions": [
+        "cprof_profile_add_comment"
+      ],
+      "module": "cprofiles/cprof_profile.qv",
+      "package": "checkers/cprofiles-check"
+    },
+    {
+      "functions": [
+        "cprof_profile_add_location_index"
+      ],
+      "module": "cprofiles/cprof_profile.qv",
+      "package": "checkers/cprofiles-check"
+    },
+    {
+      "functions": [
         "cprof_profile_create"
       ],
       "module": "cprofiles/cprof_profile.qv",
@@ -268,6 +296,13 @@
     },
     {
       "functions": [
+        "cprof_resource_destroy"
+      ],
+      "module": "cprofiles/cprof_resource.qv",
+      "package": "checkers/cprofiles-check"
+    },
+    {
+      "functions": [
         "cprof_resource_profiles_create"
       ],
       "module": "cprofiles/cprof_resource_profiles.qv",
@@ -283,6 +318,13 @@
     {
       "functions": [
         "cprof_sample_add_location_index"
+      ],
+      "module": "cprofiles/cprof_sample.qv",
+      "package": "checkers/cprofiles-check"
+    },
+    {
+      "functions": [
+        "cprof_sample_add_value"
       ],
       "module": "cprofiles/cprof_sample.qv",
       "package": "checkers/cprofiles-check"
@@ -550,6 +592,16 @@
       "variadic": false
     },
     {
+      "arity": 1,
+      "function": "cprof_line_destroy",
+      "module": "cprofiles/cprof_line.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
       "arity": 2,
       "function": "cprof_mapping_add_attribute",
       "module": "cprofiles/cprof_mapping.qv",
@@ -558,6 +610,16 @@
         "u64"
       ],
       "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "cprof_mapping_destroy",
+      "module": "cprofiles/cprof_mapping.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
       "variadic": false
     },
     {
@@ -661,6 +723,28 @@
       "variadic": false
     },
     {
+      "arity": 2,
+      "function": "cprof_profile_add_comment",
+      "module": "cprofiles/cprof_profile.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i64"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "cprof_profile_add_location_index",
+      "module": "cprofiles/cprof_profile.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i64"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
       "arity": 0,
       "function": "cprof_profile_create",
       "module": "cprofiles/cprof_profile.qv",
@@ -702,6 +786,16 @@
     },
     {
       "arity": 1,
+      "function": "cprof_resource_destroy",
+      "module": "cprofiles/cprof_resource.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
       "function": "cprof_resource_profiles_create",
       "module": "cprofiles/cprof_resource_profiles.qv",
       "parameters": [
@@ -727,6 +821,17 @@
       "parameters": [
         "ptr<mut, u8>",
         "u64"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "cprof_sample_add_value",
+      "module": "cprofiles/cprof_sample.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i64"
       ],
       "result": "i32",
       "variadic": false

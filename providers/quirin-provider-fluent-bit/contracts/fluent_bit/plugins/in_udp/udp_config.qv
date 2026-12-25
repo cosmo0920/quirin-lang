@@ -1,0 +1,31 @@
+// Contracts for plugins/in_udp/udp_config.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `udp_config_init` (`plugins/in_udp/udp_config.c:30-158`): borrows `ins`,
+//   allocates a fresh `struct flb_in_udp_config *`, cleans up via `flb_free`
+//   or `udp_config_destroy` on every failure path, and returns the owned
+//   config or `NULL`.
+// - `udp_config_destroy` (`plugins/in_udp/udp_config.c:160-186`):
+//   dereferences `ctx`, destroys `log_encoder`, deletes collector if active,
+//   unregisters listener event, destroys `downstream` and `separator`, frees
+//   `port`, and calls `flb_free(ctx)`. Releases non-NULL `ctx`.
+
+extern fn udp_config_init(ins: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn udp_config_destroy(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ctx, nonnull);
+    ensures normal resource_return_none();
+    quant live #ctx: flb_in_udp_config.log_encoder |-> #released;
+    quant live #ctx: flb_in_udp_config.downstream |-> #released;
+    quant live #ctx: flb_in_udp_config.separator |-> #released;
+    quant live #ctx: flb_in_udp_config.port |-> #released;
+};

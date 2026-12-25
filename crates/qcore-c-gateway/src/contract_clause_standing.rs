@@ -488,6 +488,16 @@ fn contract_clauses(contract: &ResourceFunctionContract, function_map: bool) -> 
             ),
         ));
     }
+    for effect in &contract.field_unchanged {
+        clauses.push(Clause::new(
+            ClauseKind::Premise,
+            format!(
+                "resource_field_unchanged(#{}, {})",
+                effect.param_index,
+                effect.field_path.join(".")
+            ),
+        ));
+    }
     clauses
 }
 

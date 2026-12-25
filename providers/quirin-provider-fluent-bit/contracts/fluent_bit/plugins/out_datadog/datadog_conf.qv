@@ -1,0 +1,29 @@
+// Contracts for plugins/out_datadog/datadog_conf.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `flb_datadog_conf_create` (`plugins/out_datadog/datadog_conf.c:28-202`):
+//   borrows `ins` and `config`; allocates `struct flb_out_datadog` via
+//   `flb_calloc`, freeing or destroying `ctx` on every error path and
+//   returning owned `ctx` or `NULL`.
+// - `flb_datadog_conf_destroy` (`plugins/out_datadog/datadog_conf.c:204-228`):
+//   returns `-1` immediately when `!ctx`, otherwise frees `proxy_host`,
+//   destroys `scheme`, `host`, `uri`, and `upstream`, and calls
+//   `flb_free(ctx)`. Releases nullable `ctx`.
+
+extern fn flb_datadog_conf_create(ins: ptr<mut, u8>,
+                                  config: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_datadog_conf_destroy(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ctx, nullable);
+    ensures normal resource_return_none();
+};

@@ -16,6 +16,13 @@
     },
     {
       "functions": [
+        "BIO_s_mem"
+      ],
+      "module": "openssl/bio.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
         "BIO_set_callback_ex"
       ],
       "module": "openssl/bio_slots.qv",
@@ -303,6 +310,34 @@
     },
     {
       "functions": [
+        "EVP_DecodeBlock"
+      ],
+      "module": "openssl/evp_digest.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "EVP_MD_get_block_size"
+      ],
+      "module": "openssl/evp_digest.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "EVP_sha1"
+      ],
+      "module": "openssl/evp_digest.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "EVP_sha384"
+      ],
+      "module": "openssl/evp_digest.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
         "EVP_default_properties_is_fips_enabled"
       ],
       "module": "openssl/init.qv",
@@ -402,6 +437,20 @@
     {
       "functions": [
         "SSL_set_alpn_protos"
+      ],
+      "module": "openssl/ssl.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_get0_peer_certificate"
+      ],
+      "module": "openssl/ssl.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "TLS_client_method"
       ],
       "module": "openssl/ssl.qv",
       "package": "checkers/openssl-check"
@@ -556,6 +605,13 @@
     {
       "functions": [
         "SSL_CTX_set_alpn_protos"
+      ],
+      "module": "openssl/ssl_ctx.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_CTX_get_options"
       ],
       "module": "openssl/ssl_ctx.qv",
       "package": "checkers/openssl-check"
@@ -982,6 +1038,13 @@
     },
     {
       "functions": [
+        "OPENSSL_sk_num"
+      ],
+      "module": "openssl/stack.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
         "RSA_meth_set_finish"
       ],
       "module": "openssl/teardown_slots.qv",
@@ -1249,6 +1312,13 @@
     {
       "functions": [
         "X509_STORE_add_crl"
+      ],
+      "module": "openssl/x509_store.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "X509_STORE_get0_param"
       ],
       "module": "openssl/x509_store.qv",
       "package": "checkers/openssl-check"
@@ -1576,6 +1646,14 @@
       "variadic": false
     },
     {
+      "arity": 0,
+      "function": "BIO_s_mem",
+      "module": "openssl/bio.qv",
+      "parameters": [],
+      "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
       "arity": 2,
       "function": "BIO_set_callback",
       "module": "openssl/bio_slots.qv",
@@ -1789,6 +1867,18 @@
     },
     {
       "arity": 3,
+      "function": "EVP_DecodeBlock",
+      "module": "openssl/evp_digest.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "i32"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
       "function": "EVP_DigestFinalXOF",
       "module": "openssl/evp_digest.qv",
       "parameters": [
@@ -1875,6 +1965,16 @@
         "ptr<const, u8>"
       ],
       "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "EVP_MD_get_block_size",
+      "module": "openssl/evp_digest.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "i32",
       "variadic": false
     },
     {
@@ -1998,7 +2098,23 @@
     },
     {
       "arity": 0,
+      "function": "EVP_sha1",
+      "module": "openssl/evp_digest.qv",
+      "parameters": [],
+      "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 0,
       "function": "EVP_sha256",
+      "module": "openssl/evp_digest.qv",
+      "parameters": [],
+      "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 0,
+      "function": "EVP_sha384",
       "module": "openssl/evp_digest.qv",
       "parameters": [],
       "result": "ptr<const, u8>",
@@ -2039,6 +2155,16 @@
       "module": "openssl/stack.qv",
       "parameters": [],
       "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "OPENSSL_sk_num",
+      "module": "openssl/stack.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "i32",
       "variadic": false
     },
     {
@@ -2198,6 +2324,16 @@
         "ptr<const, u8>"
       ],
       "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "SSL_CTX_get_options",
+      "module": "openssl/ssl_ctx.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "u64",
       "variadic": false
     },
     {
@@ -2751,6 +2887,16 @@
     },
     {
       "arity": 1,
+      "function": "SSL_get0_peer_certificate",
+      "module": "openssl/ssl.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
       "function": "SSL_get1_peer_certificate",
       "module": "openssl/ssl_io.qv",
       "parameters": [
@@ -3070,6 +3216,14 @@
     },
     {
       "arity": 0,
+      "function": "TLS_client_method",
+      "module": "openssl/ssl.qv",
+      "parameters": [],
+      "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 0,
       "function": "TLS_server_method",
       "module": "openssl/ssl.qv",
       "parameters": [],
@@ -3284,6 +3438,16 @@
     {
       "arity": 1,
       "function": "X509_STORE_get0_objects",
+      "module": "openssl/x509_store.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "X509_STORE_get0_param",
       "module": "openssl/x509_store.qv",
       "parameters": [
         "ptr<const, u8>"

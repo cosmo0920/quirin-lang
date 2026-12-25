@@ -147,6 +147,10 @@
    "declaration": "BIO *BIO_new_mem_buf(const void *buf, int len)",
    "header": "/usr/include/openssl/bio.h"
   },
+  "BIO_s_mem": {
+   "declaration": "const BIO_METHOD *BIO_s_mem(void)",
+   "header": "/usr/include/openssl/bio.h"
+  },
   "BIO_set_callback": {
    "declaration": "void BIO_set_callback(BIO *b, BIO_callback_fn callback)",
    "header": "/usr/include/openssl/bio.h"
@@ -227,6 +231,10 @@
    "declaration": "int EVP_CIPHER_meth_set_cleanup(EVP_CIPHER *cipher, int (*cleanup)(EVP_CIPHER_CTX *))",
    "header": "/usr/include/openssl/evp.h"
   },
+  "EVP_DecodeBlock": {
+   "declaration": "int EVP_DecodeBlock(unsigned char *t, const unsigned char *f, int n)",
+   "header": "/usr/include/openssl/evp.h"
+  },
   "EVP_DigestFinalXOF": {
    "declaration": "int EVP_DigestFinalXOF(EVP_MD_CTX *ctx, unsigned char *out, size_t outlen)",
    "header": "/usr/include/openssl/evp.h"
@@ -257,6 +265,10 @@
   },
   "EVP_MD_fetch": {
    "declaration": "EVP_MD *EVP_MD_fetch(OSSL_LIB_CTX *ctx, const char *algorithm, const char *properties)",
+   "header": "/usr/include/openssl/evp.h"
+  },
+  "EVP_MD_get_block_size": {
+   "declaration": "int EVP_MD_get_block_size(const EVP_MD *md)",
    "header": "/usr/include/openssl/evp.h"
   },
   "EVP_MD_get_size": {
@@ -303,8 +315,16 @@
    "declaration": "const EVP_MD *EVP_md5(void)",
    "header": "/usr/include/openssl/evp.h"
   },
+  "EVP_sha1": {
+   "declaration": "const EVP_MD *EVP_sha1(void)",
+   "header": "/usr/include/openssl/evp.h"
+  },
   "EVP_sha256": {
    "declaration": "const EVP_MD *EVP_sha256(void)",
+   "header": "/usr/include/openssl/evp.h"
+  },
+  "EVP_sha384": {
+   "declaration": "const EVP_MD *EVP_sha384(void)",
    "header": "/usr/include/openssl/evp.h"
   },
   "EVP_sha512": {
@@ -321,6 +341,10 @@
   },
   "OPENSSL_sk_new_null": {
    "declaration": "OPENSSL_STACK *OPENSSL_sk_new_null(void)",
+   "header": "/usr/include/openssl/stack.h"
+  },
+  "OPENSSL_sk_num": {
+   "declaration": "int OPENSSL_sk_num(const OPENSSL_STACK *)",
    "header": "/usr/include/openssl/stack.h"
   },
   "OPENSSL_sk_push": {
@@ -373,6 +397,10 @@
   },
   "SSL_CTX_get_cert_store": {
    "declaration": "X509_STORE *SSL_CTX_get_cert_store(const SSL_CTX *)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
+  "SSL_CTX_get_options": {
+   "declaration": "uint64_t SSL_CTX_get_options(const SSL_CTX *ctx)",
    "header": "/usr/include/openssl/ssl.h"
   },
   "SSL_CTX_load_verify_locations": {
@@ -571,6 +599,10 @@
    "declaration": "void SSL_free(SSL *ssl)",
    "header": "/usr/include/openssl/ssl.h"
   },
+  "SSL_get0_peer_certificate": {
+   "declaration": "X509 *SSL_get0_peer_certificate(const SSL *s)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
   "SSL_get1_peer_certificate": {
    "declaration": "X509 *SSL_get1_peer_certificate(const SSL *s)",
    "header": "/usr/include/openssl/ssl.h"
@@ -687,6 +719,10 @@
    "declaration": "int SSL_write(SSL *ssl, const void *buf, int num)",
    "header": "/usr/include/openssl/ssl.h"
   },
+  "TLS_client_method": {
+   "declaration": "const SSL_METHOD *TLS_client_method(void)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
   "TLS_server_method": {
    "declaration": "const SSL_METHOD *TLS_server_method(void)",
    "header": "/usr/include/openssl/ssl.h"
@@ -769,6 +805,10 @@
   },
   "X509_STORE_get0_objects": {
    "declaration": "struct stack_st_X509_OBJECT *X509_STORE_get0_objects(const X509_STORE *xs)",
+   "header": "/usr/include/openssl/x509_vfy.h"
+  },
+  "X509_STORE_get0_param": {
+   "declaration": "X509_VERIFY_PARAM *X509_STORE_get0_param(const X509_STORE *xs)",
    "header": "/usr/include/openssl/x509_vfy.h"
   },
   "X509_STORE_set_cert_crl": {

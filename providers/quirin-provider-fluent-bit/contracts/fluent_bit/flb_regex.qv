@@ -63,3 +63,25 @@ contract {
     ensures normal resource_on_return(eq, 0, resource_written(end));
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card S4-FB-Core-Remaining):
+// - `flb_regex_results_release` (`src/flb_regex.c:254-257`,
+//   `include/fluent-bit/flb_regex.h:61`): calls `onig_region_free(result->region, 1)`
+//   to release the inner `OnigRegion` without freeing `result` itself. Borrows
+//   `result`.
+// - `flb_regex_results_size` (`src/flb_regex.c:259-269`,
+//   `include/fluent-bit/flb_regex.h:62`): reads `result->region`, returning `-1`
+//   if NULL else `region->num_regs`. Pure read; borrows `result`.
+extern fn flb_regex_results_release(result: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(result);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_regex_results_size(result: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(result);
+    ensures normal resource_return_none();
+};
