@@ -501,6 +501,26 @@ pub(super) struct AbstractState {
     /// budget (`loop_key -> BoundedLoopSeats`, default 256 seats).
     pub(super) event_loop_seats:
         BTreeMap<String, qcore_contract::event_loop_concurrency::BoundedLoopSeats>,
+    /// Card U14 / X2 (§C04.19.5 / §C04.30, `QCore.CallbackReturnOut`): pending
+    /// return-correlated out-parameter allocations awaiting a return-code test
+    /// on `result_var`. Joined by union; empty in functions without
+    /// `callback_return_outs` calls.
+    pub(super) pending_callback_return_outs: BTreeSet<PendingCallbackReturnOut>,
+}
+
+/// Card U14 / X2 (§C04.19.5 / §C04.30, `QCore.CallbackReturnOut`): one pending
+/// conditional out-parameter allocation of `out_slot` (at pre-allocated `site`)
+/// correlated with the integer return variable `result_var`.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) struct PendingCallbackReturnOut {
+    pub(super) result_var: String,
+    pub(super) out_slot: String,
+    pub(super) out_param: usize,
+    pub(super) site: usize,
+    pub(super) return_relation: qcore_schemas::relational_post::ReturnRelation,
+    pub(super) nullable: bool,
+    pub(super) call_line: usize,
+    pub(super) called: String,
 }
 
 /// Card V1 (§C04.29, `QCore.EventLoopConcurrency`): per-owner abstract
@@ -788,6 +808,8 @@ impl AbstractState {
         }
         self.pending_ptr_handoffs
             .extend(incoming.pending_ptr_handoffs.iter().cloned());
+        self.pending_callback_return_outs
+            .extend(incoming.pending_callback_return_outs.iter().cloned());
         if !self.event_registrations.is_empty() || !incoming.event_registrations.is_empty() {
             let sites: BTreeSet<usize> = self
                 .event_registrations
@@ -2729,6 +2751,7 @@ fn analyze_cfg_with_entry_collected(
             );
             report_interior_exit(&cfg.function, node.line, &output, &mut diagnostics);
             report_ptr_handoff_exit(&cfg.function, node.line, &output, &mut diagnostics);
+            report_callback_return_out_exit(&cfg.function, node.line, &output, &mut diagnostics);
             // Card R134-5 (rule 117): undecided in-out reallocated slot exits.
             if !entry_custody.inout_realloc_slots.is_empty() {
                 super::inout_realloc_slot::report_exit(
@@ -3645,6 +3668,7 @@ pub(super) fn transfer(
     let before_released_bindings = state.released_bindings.clone();
     let before_arena_borrowed = state.arena_borrowed.clone();
     let before_pending_ptr_handoffs = state.pending_ptr_handoffs.clone();
+    let before_pending_callback_return_outs = state.pending_callback_return_outs.clone();
     let mut output = transfer_dispatch(
         function,
         node,
@@ -3667,6 +3691,13 @@ pub(super) fn transfer(
             contract,
             ..
         } if !contract.ptr_nullness_handoffs.is_empty()
+    );
+    let is_callback_return_out_call = matches!(
+        &node.instruction,
+        LegacyInstruction::ContractCall {
+            contract,
+            ..
+        } if !contract.callback_return_outs.is_empty()
     );
     for name in rebound_names(&node.instruction) {
         output.guarded_nonnull.remove(name);
@@ -3710,6 +3741,30 @@ pub(super) fn transfer(
                 }
             }
             output.pending_ptr_handoffs = updated;
+        }
+        if !before_pending_callback_return_outs.is_empty() && !is_callback_return_out_call {
+            let mut updated = BTreeSet::new();
+            for mut pending in std::mem::take(&mut output.pending_callback_return_outs) {
+                if pending.result_var == name {
+                    pending.result_var.clear();
+                }
+                updated.insert(pending);
+            }
+            if let LegacyInstruction::Alias {
+                destination,
+                source,
+            } = &node.instruction
+                && name == destination
+            {
+                for pending in &before_pending_callback_return_outs {
+                    if pending.result_var == *source && !source.is_empty() {
+                        let mut aliased = pending.clone();
+                        aliased.result_var = destination.clone();
+                        updated.insert(aliased);
+                    }
+                }
+            }
+            output.pending_callback_return_outs = updated;
         }
     }
     null_join_route::transfer(&node.instruction, &null_on_path, &mut output);
@@ -7824,6 +7879,56 @@ pub(super) fn apply_contract_call(
             create_resource(state, destination, site, nullable);
         }
     }
+
+    // Card U14 / X2 (§C04.19.5 / §C04.30, `QCore.CallbackReturnOut`): record
+    // pending conditional out-parameter allocations correlated with the integer
+    // return value. On a discarded return value or unmodeled out-slot, fail
+    // closed immediately (`Unknown`).
+    for effect in &contract.callback_return_outs {
+        let out_slot = arguments.get(effect.out_param).and_then(Option::as_deref);
+        let site = sites.next();
+        match (destination, out_slot, site) {
+            (Some(result_var), Some(out_slot), Some(site)) => {
+                state
+                    .pending_callback_return_outs
+                    .insert(PendingCallbackReturnOut {
+                        result_var: result_var.to_owned(),
+                        out_slot: out_slot.to_owned(),
+                        out_param: effect.out_param,
+                        site,
+                        return_relation: effect.return_relation,
+                        nullable: effect.nullable,
+                        call_line: line,
+                        called: called.to_owned(),
+                    });
+            }
+            (None, _, _) => {
+                diagnostics.insert(LegacyDiagnostic {
+                    function: function.to_owned(),
+                    line,
+                    kind: LegacyDiagnosticKind::Unsupported {
+                        description: format!(
+                            "callback-return-out-result-untested: return value of `{called}` is discarded while conditional out-parameter allocation is pending"
+                        ),
+                    },
+                });
+                state.unmodeled = true;
+            }
+            _ => {
+                diagnostics.insert(LegacyDiagnostic {
+                    function: function.to_owned(),
+                    line,
+                    kind: LegacyDiagnosticKind::Unsupported {
+                        description: format!(
+                            "callback-return-out-slot-unmodeled: out-parameter #{} of `{called}` is not a modeled slot address",
+                            effect.out_param
+                        ),
+                    },
+                });
+                state.unmodeled = true;
+            }
+        }
+    }
 }
 
 /// The binding a declared derived result gives its destination (card
@@ -8115,6 +8220,23 @@ pub(super) fn refine_edge<'a>(
             if let Some(storage) = in_place_custody::witnessed_storage(state, source) {
                 return Some((source, refine_pointer_null(state, &storage, !assume_null)));
             }
+            // Card U14 / X2 (§C04.19.5 / §C04.30, `QCore.CallbackReturnOut`):
+            // an integer zero/nonzero branch (`rc == 0` / `rc != 0` / `!rc`)
+            // resolves pending callback-return out-parameter allocations.
+            if !state.pending_callback_return_outs.is_empty() {
+                use qcore_schemas::relational_post::{RelationOp, ReturnRelation};
+                let edge_rel = ReturnRelation::new(
+                    if assume_null {
+                        RelationOp::Eq
+                    } else {
+                        RelationOp::Ne
+                    },
+                    0,
+                );
+                if resolve_callback_return_outs(state, source, edge_rel) {
+                    return Some((source, PointerRefinement::Refined));
+                }
+            }
             if let Some((slot_name, guard)) = state.derived_out_witnesses.get(source).cloned() {
                 use qcore_schemas::relational_post::{RelationOp, ReturnRelation};
                 let edge_rel = ReturnRelation::new(
@@ -8164,6 +8286,25 @@ pub(super) fn refine_edge<'a>(
                     }
                 }
             }
+            // Card U14 / X2 (§C04.19.5 / §C04.30, `QCore.CallbackReturnOut`):
+            // an integer comparison branch (`rc == k`, `rc < 0`, `rc >= 0`, ...)
+            // resolves pending callback-return out-parameter allocations.
+            if !state.pending_callback_return_outs.is_empty()
+                && let Ok(constant) = i64::try_from(*literal)
+            {
+                use qcore_schemas::relational_post::{RelationOp, ReturnRelation};
+                let op = match comparison {
+                    super::ResultComparison::Eq => RelationOp::Eq,
+                    super::ResultComparison::Ne => RelationOp::Ne,
+                    super::ResultComparison::Lt => RelationOp::Lt,
+                    super::ResultComparison::Le => RelationOp::Le,
+                    super::ResultComparison::Gt => RelationOp::Gt,
+                    super::ResultComparison::Ge => RelationOp::Ge,
+                };
+                let rel = ReturnRelation::new(op, constant);
+                let edge_rel = if edge == 0 { rel } else { rel.negated() };
+                resolve_callback_return_outs(state, source, edge_rel);
+            }
             super::descriptor_cells_route::refine(
                 source,
                 super::descriptor_cells_route::EdgeFact::Compared(
@@ -8181,6 +8322,22 @@ pub(super) fn refine_edge<'a>(
             when_false,
         } => {
             let fact = descriptor_custody::edge_fact(*when_true, *when_false, edge);
+            // Card U14 / X2 (§C04.19.5 / §C04.30, `QCore.CallbackReturnOut`):
+            // `rc < 0` / `rc >= 0` is lowered as `BranchOnValidity` (`Invalid`
+            // = `rc < 0`, `Valid` = `rc >= 0`).
+            if !state.pending_callback_return_outs.is_empty() {
+                use qcore_schemas::relational_post::{RelationOp, ReturnRelation};
+                let edge_rel = match fact {
+                    ValidityFact::Valid => Some(ReturnRelation::new(RelationOp::Ge, 0)),
+                    ValidityFact::Invalid => Some(ReturnRelation::new(RelationOp::Lt, 0)),
+                    ValidityFact::Unrefined => None,
+                };
+                if let Some(edge_rel) = edge_rel
+                    && resolve_callback_return_outs(state, source, edge_rel)
+                {
+                    return Some((source, PointerRefinement::Refined));
+                }
+            }
             // Card MK-EVENT-DESCRIPTOR-QUANT (rule 38): a validity test of a
             // cell-creating call's descriptor-valued witness decides its class.
             if state.cell_witnesses.contains_key(source.as_str()) {
@@ -9381,6 +9538,90 @@ fn report_ptr_handoff_exit(
                 description: format!(
                     "ptr-nullness-handoff-result-untested: result of `{}` (line {}) was not tested for NULL before exit",
                     handoff.called, handoff.call_line
+                ),
+            },
+        });
+    }
+}
+
+/// Card U14 / X2 (§C04.19.5 / §C04.30, `QCore.CallbackReturnOut`): resolve any
+/// pending callback-return out-parameter allocation correlated with `source`
+/// when a return-code branch proves `edge_rel`.
+fn resolve_callback_return_outs(
+    state: &mut AbstractState,
+    source: &str,
+    edge_rel: qcore_schemas::relational_post::ReturnRelation,
+) -> bool {
+    if state.pending_callback_return_outs.is_empty() {
+        return false;
+    }
+    use qcore_contract::callback_return_out::{
+        CallbackMemberState, CallbackReturnOutDecision, ReturnBranchState,
+        resolve_callback_return_out,
+    };
+
+    let matching: Vec<PendingCallbackReturnOut> = state
+        .pending_callback_return_outs
+        .iter()
+        .filter(|entry| !entry.result_var.is_empty() && entry.result_var == source)
+        .cloned()
+        .collect();
+    if matching.is_empty() {
+        return false;
+    }
+
+    let mut resolved_any = false;
+    for entry in matching {
+        let meets_success = edge_rel.meets(entry.return_relation);
+        let meets_failure = edge_rel.meets(entry.return_relation.negated());
+        let ret_state = match (meets_success, meets_failure) {
+            (true, false) => ReturnBranchState::MatchesSuccess,
+            (false, true) => ReturnBranchState::MatchesFailure,
+            _ => ReturnBranchState::Untested,
+        };
+        match resolve_callback_return_out(
+            entry.out_param,
+            CallbackMemberState::ProvedInert,
+            ret_state,
+            entry.nullable,
+        ) {
+            CallbackReturnOutDecision::OutOwned { nullable, .. } => {
+                state.pending_callback_return_outs.remove(&entry);
+                create_resource(state, &entry.out_slot, entry.site, nullable);
+                resolved_any = true;
+            }
+            CallbackReturnOutDecision::OutUnwritten { .. } => {
+                state.pending_callback_return_outs.remove(&entry);
+                resolved_any = true;
+            }
+            CallbackReturnOutDecision::RefuseUnknown
+            | CallbackReturnOutDecision::UnsafeCallback => {
+                // Keep pending so exit refuses fail-closed as `Unknown`.
+            }
+        }
+    }
+    resolved_any
+}
+
+/// Card U14 / X2 (§C04.19.5 / §C04.30, `QCore.CallbackReturnOut`): fail closed
+/// (`Unknown`) at exit for any conditional out-parameter allocation whose
+/// return code was never decided on a matching success or failure branch.
+fn report_callback_return_out_exit(
+    function: &str,
+    line: usize,
+    state: &AbstractState,
+    diagnostics: &mut BTreeSet<LegacyDiagnostic>,
+) {
+    for pending in &state.pending_callback_return_outs {
+        diagnostics.insert(LegacyDiagnostic {
+            function: function.to_owned(),
+            line,
+            kind: LegacyDiagnosticKind::Unsupported {
+                description: format!(
+                    "callback-return-out-result-untested: return value of `{}` (line {}) was not tested against `{}` before exit",
+                    pending.called,
+                    pending.call_line,
+                    pending.return_relation.op.spelling()
                 ),
             },
         });

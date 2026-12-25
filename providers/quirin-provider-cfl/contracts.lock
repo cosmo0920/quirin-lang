@@ -87,6 +87,35 @@
       ]
     },
     {
+      "function": "cfl_arena_alloc_object",
+      "module": "cfl/cfl_arena.qv",
+      "contract_sha256": "2dd16796699083a813ea2dd0c4fe13119110503bfc27157464ab7e82b10aac48",
+      "pinned_at": "2026-12-25T12:44:59Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cfl/src/cfl_arena.c",
+              "kind": "definition",
+              "declaration_sha256": "577df08b0baab6e10f480143adb8f09ec9266cff57db8bc0b5ebc9838dcc5a4d",
+              "body_sha256": "dd399147ecc60a49aff9e30110c0943fa962408d9677906c0295e3dd370dbd8f"
+            },
+            {
+              "path": "lib/cfl/src/cfl_arena_internal.h",
+              "kind": "declaration",
+              "declaration_sha256": "577df08b0baab6e10f480143adb8f09ec9266cff57db8bc0b5ebc9838dcc5a4d"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "cfl_arena_bytes_reserved",
       "module": "cfl/cfl_arena.qv",
       "contract_sha256": "cfc999b57b3a73a6936c30ddcbd17e85b88a5cbbac9e3317717c132d3b8a6155",
@@ -947,6 +976,35 @@
       ]
     },
     {
+      "function": "cfl_array_append_reference",
+      "module": "cfl/cfl_array.qv",
+      "contract_sha256": "cae7e039798af4910199f24e9e154f79b10a2bc31a5ab5b4054ee840e4229cfb",
+      "pinned_at": "2026-12-25T12:44:59Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cfl/include/cfl/cfl_array.h",
+              "kind": "declaration",
+              "declaration_sha256": "4ba665bd46d0c654a268ef82bda7492a930500fcb6a6a9b1c6ad99a7b1069db1"
+            },
+            {
+              "path": "lib/cfl/src/cfl_array.c",
+              "kind": "definition",
+              "declaration_sha256": "4ba665bd46d0c654a268ef82bda7492a930500fcb6a6a9b1c6ad99a7b1069db1",
+              "body_sha256": "2d9d630ade65eba6241b963956466bff0400b1f7e121b3b29ab6e90564569f0f"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "cfl_array_append_string",
       "module": "cfl/sds_lifetime.qv",
       "contract_sha256": "decd820928ebc9c51fa51a9a19923865083a8596c9d1dbdc529b7a0e4a7efb13",
@@ -1670,6 +1728,35 @@
       ]
     },
     {
+      "function": "cfl_kvlist_contains_ex",
+      "module": "cfl/cfl_kvlist.qv",
+      "contract_sha256": "b272551a0082d40b7928b408e411a51dba9b9c36835dc30b032f9584bd3adf20",
+      "pinned_at": "2026-12-25T12:44:59Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cfl/include/cfl/cfl_kvlist.h",
+              "kind": "declaration",
+              "declaration_sha256": "91b7a6906defa4ebd36e4911a401cb97fe77ffc4272558792b44e01ea1a6ed8e"
+            },
+            {
+              "path": "lib/cfl/src/cfl_kvlist.c",
+              "kind": "definition",
+              "declaration_sha256": "91b7a6906defa4ebd36e4911a401cb97fe77ffc4272558792b44e01ea1a6ed8e",
+              "body_sha256": "65899d5e9ea6af0fcb4e88d617fd063698552353c4acca381714c494284d1d3c"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "cfl_kvlist_count",
       "module": "cfl/sds_lifetime.qv",
       "contract_sha256": "9ff5af34f51bbc0732f4f044c1557f393afca2170c5aa2903ebe25fc1a62a62f",
@@ -1920,6 +2007,35 @@
       ]
     },
     {
+      "function": "cfl_kvlist_fetch_ex",
+      "module": "cfl/cfl_kvlist.qv",
+      "contract_sha256": "5470d6a364c81da8e933ca8c268714dcb1a23cf73ed51ad3ec0ac9d42e3519f1",
+      "pinned_at": "2026-12-25T12:44:59Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cfl/include/cfl/cfl_kvlist.h",
+              "kind": "declaration",
+              "declaration_sha256": "495c9ea181b15ffe560f1bd888bb71c0d89d0a39840c871a1074496be9b7f82e"
+            },
+            {
+              "path": "lib/cfl/src/cfl_kvlist.c",
+              "kind": "definition",
+              "declaration_sha256": "495c9ea181b15ffe560f1bd888bb71c0d89d0a39840c871a1074496be9b7f82e",
+              "body_sha256": "25631cbeed5e408c2a3f5a5400238ddd1ffd596af23f2a4e84dc48c838c4d9ad"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "cfl_kvlist_fetch_s",
       "module": "cfl/cfl_kvlist.qv",
       "contract_sha256": "863ddb486f972c51d18d17175c9efcf2b10e7d915089f25a9901a4e75a999e8e",
@@ -1951,6 +2067,35 @@
               "kind": "definition",
               "declaration_sha256": "882ab2abf807e0ec09d66c8530f5d899070eff62ebe26bcaff2d22c2e5b08e94",
               "body_sha256": "dcde372af9c720f0ae3d953d0c53283801d97def77b9e84422e61e1da0a07df1"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "cfl_kvlist_fetch_s_ex",
+      "module": "cfl/cfl_kvlist.qv",
+      "contract_sha256": "89305a6fe59eab4797c1954ec2ad5f01b96efed08ab8fd6b96e776c2bea4fd40",
+      "pinned_at": "2026-12-25T12:44:59Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cfl/include/cfl/cfl_kvlist.h",
+              "kind": "declaration",
+              "declaration_sha256": "cd8c3cd0daa7414421b3494f48483a778be73b24f6890eacf2d3c9b86d06c2b2"
+            },
+            {
+              "path": "lib/cfl/src/cfl_kvlist.c",
+              "kind": "definition",
+              "declaration_sha256": "cd8c3cd0daa7414421b3494f48483a778be73b24f6890eacf2d3c9b86d06c2b2",
+              "body_sha256": "39a635aca4a0d03de6631a2cb66aeebab65809d55bcd0fc00d579ea2facbefcb"
             }
           ]
         }
@@ -2520,6 +2665,64 @@
       ]
     },
     {
+      "function": "cfl_kvlist_insert_reference",
+      "module": "cfl/cfl_kvlist.qv",
+      "contract_sha256": "b25e9e67cb46cee62fc06336c67e215acb24fb75bd1701bf1facfe0d255b3939",
+      "pinned_at": "2026-12-25T12:44:59Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cfl/include/cfl/cfl_kvlist.h",
+              "kind": "declaration",
+              "declaration_sha256": "0214999349ae865e7cccb9458c7882432b865acd76dc9f37fa18812343c0c8be"
+            },
+            {
+              "path": "lib/cfl/src/cfl_kvlist.c",
+              "kind": "definition",
+              "declaration_sha256": "0214999349ae865e7cccb9458c7882432b865acd76dc9f37fa18812343c0c8be",
+              "body_sha256": "44e305e016037dee756ad467f74b71838527f3966f2ee1a7b4aa0dae4a082428"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "cfl_kvlist_insert_reference_s",
+      "module": "cfl/cfl_kvlist.qv",
+      "contract_sha256": "976c7fdbe07ad99695886ee642e797cd88d3e8f942dc26c525b0dacf13ee71d2",
+      "pinned_at": "2026-12-25T12:44:59Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cfl/include/cfl/cfl_kvlist.h",
+              "kind": "declaration",
+              "declaration_sha256": "9dde46d2599e53e860a6fc22bb40f3515d81326e61557d01ecbdfeb967f7b63b"
+            },
+            {
+              "path": "lib/cfl/src/cfl_kvlist.c",
+              "kind": "definition",
+              "declaration_sha256": "9dde46d2599e53e860a6fc22bb40f3515d81326e61557d01ecbdfeb967f7b63b",
+              "body_sha256": "d297152228f11330a52a38e85dd3495f2dc562e50a1926097cf389cb8962a150"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "cfl_kvlist_insert_s",
       "module": "cfl/cfl_kvlist.qv",
       "contract_sha256": "3dfceb0ac47708fc90e18babdb2cf47c988546623695522982e75517b1901afa",
@@ -2761,6 +2964,35 @@
               "kind": "definition",
               "declaration_sha256": "6d5c5203cb4fd515d41efc5e869dce58a29c9d4efc72da27d4b2257c4c3a6fb1",
               "body_sha256": "0c06b70d8fe18828f2e6984a8c27793fbd0e6f476078b90d5ae9dca9a3d69b78"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "cfl_kvlist_remove_ex",
+      "module": "cfl/cfl_kvlist.qv",
+      "contract_sha256": "f31b93de973a5b1f8b33591435ee9ec9b27f1335a886e5e854adb0055cb76652",
+      "pinned_at": "2026-12-25T12:44:59Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cfl/include/cfl/cfl_kvlist.h",
+              "kind": "declaration",
+              "declaration_sha256": "dfaecaeb183d0099d22efb75e461c27ac54d4b8556f640518aef8bda6e783bdb"
+            },
+            {
+              "path": "lib/cfl/src/cfl_kvlist.c",
+              "kind": "definition",
+              "declaration_sha256": "dfaecaeb183d0099d22efb75e461c27ac54d4b8556f640518aef8bda6e783bdb",
+              "body_sha256": "f71097cd53b651273c0e596f95a02fbb2b6f8d37cfb814a5a24e95220603dcb7"
             }
           ]
         }

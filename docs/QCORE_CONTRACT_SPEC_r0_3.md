@@ -3535,6 +3535,38 @@ The consumer tracks per-owner registration state (`Unregistered` / `Registered(l
 
 **Implementation & Provenance.** `qcore_schemas::contract::{EventRegistrationOp, EventRegistrationEffect}`, `crates/qcore-contract/src/event_loop_concurrency.rs`, `crates/qcore-contract/src/contract_loader.rs`, `crates/qcore-contract/src/extern_bridge.rs`, `crates/qcore-c-gateway/src/legacy_transfer.rs`, `crates/qcore-c-gateway/src/callback_contracts.rs`, `crates/qcore-c-gateway/src/contract_clause_standing.rs`, `crates/qcore-c-gateway/src/legacy_correlated_guard.rs`. Lean model: `QCore.EventLoopConcurrency` (`proof/QCore/EventLoopConcurrency.lean`, `proof/AuditEventLoopConcurrency.lean`, `proof/QCore/Vectors/EventLoopConcurrencyVectors.lean`). Cards: `U16`, `V1`.
 
+<a id="c0430-callback-return-out"></a>
+#### C04.30. Callback-member invocation with return-correlated out-parameter (`resource_callback_member_invoked` + `resource_on_return(..., resource_out(...))`)
+
+Functions (such as ChunkIO's `cio_chunk_get_content_copy`) that both invoke a closed/inert struct-member callback (e.g. a logging hook) AND conditionally allocate an owned heap pointer into an out-parameter slot iff the signed integer return value satisfies a relational comparison are declared with the paired clauses (cross-referenced as `§C04.19.5` in Card `U14`):
+
+```qcore
+ensures normal resource_callback_member_invoked(holder, TAG.FIELD);
+ensures normal resource_on_return(eq, 0, resource_out(out_buf, nonnull));
+// or `nullable`
+```
+
+##### Placement rules (total-or-reject)
+
+* The declaration's return type MUST be a signed integer type (`i8`, `i16`, `i32`, `i64`, `isize`) with `resource_return_none()`.
+* `holder` MUST name an existing parameter with a depth-one pointer type (`ptr<mut, T>` or `ptr<const, T>` where `T` is not `ptr<...>`) and parameter custody mode `resource_borrowed(holder)`.
+* `TAG.FIELD` MUST be a single-level `IDENT.IDENT` member path.
+* `out_buf` MUST name a distinct existing parameter (`out_buf != holder`) with a mutable depth-two pointer type (`ptr<mut, ptr<mut|const, T>>`), parameter custody mode `resource_borrowed(out_buf)`, and default heap kind (non-heap `resource_kind` is rejected).
+* `op` MUST be one of `eq`, `ne`, `lt`, `le`, `gt`, `ge`; `k` MUST be a signed 64-bit integer literal; nullability MUST be `nullable` or `nonnull`.
+* A declaration MUST carry exactly one `resource_callback_member_invoked` clause alongside its `resource_on_return(..., resource_out(...))` clause(s), and MUST NOT name the same `out_buf` parameter more than once.
+
+##### Mandatory consumer semantics (strictly gated, fail-closed)
+
+At every call site carrying `CallbackReturnOutEffect { holder_param, struct_tag, field_name, return_relation, out_param, nullable }`, the consumer tracks a pending conditional out-parameter allocation correlated with the integer return variable and evaluates `(cb_state, ret_state)` through `qcore_contract::callback_return_out::resolve_callback_return_out` (mirroring `QCore.CallbackReturnOut.resolveCallbackReturnOut`, 26-row decision table pinned in `callback_return_out.vectors.json`):
+
+1. **Success branch (`edge_rel` implies `return_relation` and does not meet `return_relation.negated()`):** `OutOwned { out_param, nullable }` — the out-slot receives owned heap custody (`LIVE`); freeing it before exit is `Safe`, while dropping it without freeing is `Unsafe` (`Leak`).
+2. **Failure branch (`edge_rel` implies `return_relation.negated()` and does not meet `return_relation`):** `OutUnwritten { out_param }` — no ownership is minted on the out-slot; returning early without freeing is `Safe`.
+3. **Unguarded, discarded, overwritten, or incomparable return (`ReturnBranchState::Untested`):** `RefuseUnknown` — the pending allocation remains unresolved and fails closed as `Unknown` (`callback-return-out-result-untested`).
+4. **Unmodeled out-slot actual:** fails closed immediately as `Unknown` (`callback-return-out-slot-unmodeled`).
+5. **Open/unproved/mutating callback (`OpenCandidateSet`, `UnprovedMutating`):** fails closed as `Unknown`; **known-violating callback (`KnownViolating`):** refuses as `Unsafe`.
+
+**Implementation & Provenance.** `qcore_schemas::contract::CallbackReturnOutEffect`, `crates/qcore-contract/src/callback_return_out.rs`, `crates/qcore-contract/src/contract_loader.rs`, `crates/qcore-contract/src/extern_bridge.rs`, `crates/qcore-c-gateway/src/legacy_classify.rs`, `crates/qcore-c-gateway/src/legacy_transfer.rs`, `crates/qcore-c-gateway/src/callback_contracts.rs`, `crates/qcore-c-gateway/src/contract_clause_standing.rs`, `crates/qcore-c-gateway/src/legacy_correlated_guard.rs`. Lean model: `QCore.CallbackReturnOut` (`proof/QCore/CallbackReturnOut.lean`, `proof/AuditCallbackReturnOut.lean`, `proof/QCore/Vectors/CallbackReturnOutVectors.lean`). Cards: `U14`, `X2`.
+
 
 # Part III — Contract Governance, Trust Standing, and Bundle Lifecycle
 

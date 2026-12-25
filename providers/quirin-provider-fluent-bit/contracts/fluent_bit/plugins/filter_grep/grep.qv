@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: Apache-2.0
+// Contracts for plugins/filter_grep/grep.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `grep_filter_data_and_or` (`plugins/filter_grep/grep.c:250-284`): borrows
+//   by-value `msgpack_object map` and `ctx`; evaluates each rule in
+//   `ctx->rules` via `flb_ra_regex_match` with no heap allocations or frees,
+//   returning `GREP_RET_KEEP` or `GREP_RET_EXCLUDE`.
+// - `cb_grep_init` (`plugins/filter_grep/grep.c:196-248`): borrows `f_ins`,
+//   `config`, and `data`; allocates `struct grep_ctx` via `flb_malloc`, loads
+//   config map and rules (freeing `ctx` on every error path), and attaches
+//   `ctx` to `f_ins` via `flb_filter_set_context`.
+// - `cb_grep_exit` (`plugins/filter_grep/grep.c:394-405`): returns `0`
+//   immediately when `ctx == NULL`, otherwise destroys all rules via
+//   `delete_rules(ctx)` and calls `flb_free(ctx)`; borrows `config`. Releases
+//   nullable `data`.
+
+extern fn grep_filter_data_and_or(map: record,
+                                  ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn cb_grep_init(f_ins: ptr<mut, u8>,
+                       config: ptr<mut, u8>,
+                       data: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(f_ins);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_return_none();
+};
+
+extern fn cb_grep_exit(data: ptr<mut, u8>,
+                       config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(data, nullable);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

@@ -36,3 +36,16 @@ contract {
     ensures normal resource_borrowed(stats);
     ensures normal resource_return_none();
 };
+
+// Card X8, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/chunkio/src/cio_stats.c:65-79`,
+// `lib/chunkio/include/chunkio/cio_stats.h:38`):
+// - `cio_stats_print_summary`: calls `cio_stats_get(ctx, &st)` and prints
+//   summary counts to `stdout` via `printf`. Allocates, frees, and retains
+//   nothing, and reaches no `cio_log_*` call. Borrows `ctx`.
+extern fn cio_stats_print_summary(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};

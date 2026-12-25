@@ -1,0 +1,61 @@
+// SPDX-License-Identifier: Apache-2.0
+// Contracts for plugins/filter_record_modifier/filter_modifier.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `config_allowlist_key`
+//   (`plugins/filter_record_modifier/filter_modifier.c:37-67`): borrows `ctx`
+//   and `list`; returns `-1` when either is `NULL`, otherwise allocates
+//   `struct modifier_key` entries and links them into `ctx->allowlist_keys`.
+// - `create_uuid`
+//   (`plugins/filter_record_modifier/filter_modifier.c:281-295`): borrows
+//   `ctx` and `uuid`; writes a UUID v4 string into caller-owned `uuid` via
+//   `flb_utils_uuid_v4_gen`, returning `0` or `-1`.
+// - `cb_modifier_init`
+//   (`plugins/filter_record_modifier/filter_modifier.c:185-211`): borrows
+//   `f_ins`, `config`, and `data`; allocates `struct record_modifier_ctx` via
+//   `flb_calloc`, runs `configure` (destroying lists and freeing `ctx` on
+//   failure), and attaches `ctx` to `f_ins` via `flb_filter_set_context`.
+// - `cb_modifier_exit`
+//   (`plugins/filter_record_modifier/filter_modifier.c:487-496`): checks
+//   `ctx != NULL`, calls `delete_list(ctx)` and `flb_free(ctx)`, and returns
+//   `0`; borrows `config`. Releases nullable `data`.
+
+extern fn config_allowlist_key(ctx: ptr<mut, u8>,
+                               list: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(list);
+    ensures normal resource_return_none();
+};
+
+extern fn create_uuid(ctx: ptr<mut, u8>,
+                      uuid: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(uuid);
+    ensures normal resource_return_none();
+};
+
+extern fn cb_modifier_init(f_ins: ptr<mut, u8>,
+                           config: ptr<mut, u8>,
+                           data: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(f_ins);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_return_none();
+};
+
+extern fn cb_modifier_exit(data: ptr<mut, u8>,
+                           config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(data, nullable);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

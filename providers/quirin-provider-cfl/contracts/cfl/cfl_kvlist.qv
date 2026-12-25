@@ -244,3 +244,90 @@ contract {
     ensures normal resource_borrowed(new_key_size);
     ensures normal resource_return_none();
 };
+
+// Card X8, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `cfl_kvlist_insert_reference_s` (`lib/cfl/src/cfl_kvlist.c:218-243`,
+//   `lib/cfl/include/cfl/cfl_kvlist.h:116-118`): returns -1 if
+//   `list == NULL || key == NULL || key_size > INT_MAX`; allocates a
+//   `CFL_VARIANT_REFERENCE` wrapper in `list->arena` storing `value` in
+//   `as_reference` (not freed by `cfl_variant_destroy`) and inserts it into
+//   `list` via `cfl_kvlist_insert_s` (destroying the wrapper on failure).
+//   Borrows all arguments and retains `value` in `list`.
+extern fn cfl_kvlist_insert_reference_s(list: ptr<mut, u8>, key: ptr<mut, u8>, key_size: usize, value: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(list);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(key_size);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_retained_by(value, list);
+    ensures normal resource_return_none();
+};
+
+// - `cfl_kvlist_insert_reference` (`lib/cfl/src/cfl_kvlist.c:591-599`,
+//   `lib/cfl/include/cfl/cfl_kvlist.h:74-75`): returns -1 if `!list || !key`;
+//   delegates to `cfl_kvlist_insert_reference_s(list, key, strlen(key), value)`.
+extern fn cfl_kvlist_insert_reference(list: ptr<mut, u8>, key: ptr<mut, u8>, value: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(list);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_retained_by(value, list);
+    ensures normal resource_return_none();
+};
+
+// - `cfl_kvlist_fetch_s_ex` (`lib/cfl/src/cfl_kvlist.c:525-545`,
+//   `lib/cfl/include/cfl/cfl_kvlist.h:157-159`): returns `NULL` if
+//   `list == NULL || key == NULL`; otherwise iterates `list->list` and returns
+//   `pair->val` (borrowed from `list`) or `NULL`. `enum cfl_kvlist_match_mode`
+//   (`cfl_kvlist.h:34-37`) has only non-negative enumerators (`0`, `1`) -> `u32`
+//   under C04.1 rule 12u.
+extern fn cfl_kvlist_fetch_s_ex(list: ptr<mut, u8>, key: ptr<mut, u8>, key_size: usize, mode: u32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(list);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(key_size);
+    ensures normal resource_borrowed(mode);
+    ensures normal resource_return_borrowed_from(list, nullable);
+};
+
+// - `cfl_kvlist_fetch_ex` (`lib/cfl/src/cfl_kvlist.c:687-696`,
+//   `lib/cfl/include/cfl/cfl_kvlist.h:154-156`): returns `NULL` if
+//   `list == NULL || key == NULL`; delegates to
+//   `cfl_kvlist_fetch_s_ex(list, key, strlen(key), mode)`.
+extern fn cfl_kvlist_fetch_ex(list: ptr<mut, u8>, key: ptr<mut, u8>, mode: u32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(list);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(mode);
+    ensures normal resource_return_borrowed_from(list, nullable);
+};
+
+// - `cfl_kvlist_contains_ex` (`lib/cfl/src/cfl_kvlist.c:768-791`,
+//   `lib/cfl/include/cfl/cfl_kvlist.h:164-165`): returns `CFL_FALSE` if
+//   `kvlist == NULL || name == NULL`; otherwise scans `kvlist->list` with
+//   `key_matches(..., mode)`. Allocates, frees, and retains nothing.
+extern fn cfl_kvlist_contains_ex(kvlist: ptr<mut, u8>, name: ptr<mut, u8>, mode: u32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(kvlist);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(mode);
+    ensures normal resource_return_none();
+};
+
+// - `cfl_kvlist_remove_ex` (`lib/cfl/src/cfl_kvlist.c:800-827`,
+//   `lib/cfl/include/cfl/cfl_kvlist.h:167-168`): returns `CFL_FALSE` if
+//   `kvlist == NULL || name == NULL`; otherwise removes and destroys matching
+//   pairs from `kvlist` without freeing `kvlist`. Borrows all arguments.
+extern fn cfl_kvlist_remove_ex(kvlist: ptr<mut, u8>, name: ptr<mut, u8>, mode: u32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(kvlist);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(mode);
+    ensures normal resource_return_none();
+};

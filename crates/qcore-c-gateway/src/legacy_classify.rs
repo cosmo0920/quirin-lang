@@ -1877,6 +1877,10 @@ impl Parser<'_> {
                                 && !self.is_borrowed_pointer_offset(function, index, argument)
                                 && !self.interior_limited_address(&contract, index, argument)
                                 && !self.member_slot_out_address(&contract, index, argument)
+                                && !contract
+                                    .callback_return_outs
+                                    .iter()
+                                    .any(|effect| effect.out_param == index)
                                 && (((!matches!(mode, ResourceParameterMode::Out { .. })
                                     && argument.contains(&"&"))
                                     || (matches!(mode, ResourceParameterMode::Borrowed)
@@ -2053,6 +2057,22 @@ impl Parser<'_> {
                         arguments[effect.param_index] = Some("0".to_owned());
                     }
                 }
+                // Card U14 / X2 (§C04.19.5 / §C04.30): extract the out-slot
+                // destination name (e.g. `&out_buf` -> `out_buf`) at
+                // `callback_return_outs` out-parameter positions.
+                for effect in &contract.callback_return_outs {
+                    if let Some(raw_arg) = raw_arguments
+                        .as_ref()
+                        .and_then(|args| args.get(effect.out_param))
+                    {
+                        arguments[effect.out_param] = contract_argument_place(
+                            raw_arg,
+                            ResourceParameterMode::Out {
+                                nullable: effect.nullable,
+                            },
+                        );
+                    }
+                }
                 // Card W43-LIBC-RESULT-ALIAS: a derived result names its base,
                 // and the base must be something this projection can look up.
                 // `derived_base` reads a place, a place plus or minus one
@@ -2115,7 +2135,8 @@ impl Parser<'_> {
                     .parameters
                     .iter()
                     .filter(|mode| matches!(mode, ResourceParameterMode::Out { .. }))
-                    .count();
+                    .count()
+                    + contract.callback_return_outs.len();
                 let produced_sites = (0..produced_count)
                     .map(|_| {
                         let site = self.next_site;

@@ -1,0 +1,66 @@
+// SPDX-License-Identifier: Apache-2.0
+// Contracts for plugins/filter_nest/nest.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `helper_pack_string_remove_prefix` (`plugins/filter_nest/nest.c:177-195`):
+//   borrows `log_encoder`, `ctx`, `str`, and `len`; appends `str` (or its
+//   suffix after `ctx->prefix`) to `log_encoder` without transferring custody.
+// - `helper_pack_string_add_prefix` (`plugins/filter_nest/nest.c:197-217`):
+//   borrows `log_encoder`, `ctx`, `str`, and `len`; appends `ctx->prefix`
+//   concatenated with `str` to `log_encoder` without transferring custody.
+// - `cb_nest_init` (`plugins/filter_nest/nest.c:628-649`): borrows `f_ins`,
+//   `config`, and `data`; allocates `struct filter_nest_ctx`, configures it
+//   (freeing `ctx` on failure), and attaches `ctx` to `f_ins` via
+//   `flb_filter_set_context`.
+// - `cb_nest_exit` (`plugins/filter_nest/nest.c:739-746`): unconditionally
+//   calls `teardown(ctx)` (dereferencing `ctx->prefix`, `ctx->key`, and
+//   `&ctx->wildcards`) and `flb_free(ctx)`; borrows `config`. Releases nonnull
+//   `data`.
+
+extern fn helper_pack_string_remove_prefix(log_encoder: ptr<mut, u8>,
+                                           ctx: ptr<mut, u8>,
+                                           str: ptr<const, u8>,
+                                           len: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(log_encoder);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(str);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+extern fn helper_pack_string_add_prefix(log_encoder: ptr<mut, u8>,
+                                        ctx: ptr<mut, u8>,
+                                        str: ptr<const, u8>,
+                                        len: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(log_encoder);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(str);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+extern fn cb_nest_init(f_ins: ptr<mut, u8>,
+                       config: ptr<mut, u8>,
+                       data: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(f_ins);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_return_none();
+};
+
+extern fn cb_nest_exit(data: ptr<mut, u8>,
+                       config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(data, nonnull);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

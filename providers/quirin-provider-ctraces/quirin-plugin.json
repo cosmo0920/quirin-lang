@@ -115,9 +115,14 @@
     },
     {
       "functions": [
+        "ctr_span_end",
         "ctr_span_end_ts",
         "ctr_span_event_delete",
         "ctr_span_kind_set",
+        "ctr_span_set_attribute_bool",
+        "ctr_span_set_attribute_double",
+        "ctr_span_set_attribute_int64",
+        "ctr_span_set_dropped_link_count",
         "ctr_span_set_parent_span_id",
         "ctr_span_set_parent_span_id_with_cid",
         "ctr_span_set_schema_url",
@@ -127,6 +132,7 @@
         "ctr_span_set_trace_id",
         "ctr_span_set_trace_id_with_cid",
         "ctr_span_set_trace_state",
+        "ctr_span_start",
         "ctr_span_start_ts"
       ],
       "module": "ctraces/ctr_span.qv",

@@ -344,3 +344,40 @@ contract {
     ensures normal resource_borrowed(xs);
     ensures normal resource_return_borrowed_from(xs, nullable);
 };
+
+// Card X10-OpenSSL-Wave-5. X509_STORE_CTX_set_error_depth:
+// https://docs.openssl.org/1.0.2/man3/X509_STORE_CTX_get_error/ (also 1.1.1,
+// 3.5; in `doc-snapshots.json`). Twin of X509_STORE_CTX_set_error: HISTORY
+// (1.0.2) is "TBA", no version. DESCRIPTION (3.5): sets the error depth of
+// `ctx` to `depth`. Pure scalar setter; borrows `ctx` and `depth`, and
+// transfers or returns no custody.
+// Pinned prototype: `void X509_STORE_CTX_set_error_depth(X509_STORE_CTX *ctx, int depth)`
+// (openssl/x509_vfy.h).
+extern fn X509_STORE_CTX_set_error_depth(ctx: ptr<mut, u8>, depth: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.0.2");
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(depth);
+    ensures normal resource_return_none();
+};
+
+// Card X10-OpenSSL-Wave-5. X509_STORE_set_depth:
+// https://docs.openssl.org/1.1.1/man3/X509_STORE_add_cert/ (also 3.5; no page
+// at 1.0.2; in `doc-snapshots.json`). Twin of X509_STORE_set_flags: HISTORY
+// (3.5) names the *_ex loaders only. DESCRIPTION (3.5): sets the default
+// verification depth for certificate chain validation on `store`; returns 1 on
+// success or 0 on failure. Pure scalar setter; borrows `store` and `depth`,
+// and transfers or returns no custody.
+// Pinned prototype: `int X509_STORE_set_depth(X509_STORE *store, int depth)`
+// (openssl/x509_vfy.h).
+extern fn X509_STORE_set_depth(store: ptr<mut, u8>, depth: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(store);
+    ensures normal resource_borrowed(depth);
+    ensures normal resource_return_none();
+};

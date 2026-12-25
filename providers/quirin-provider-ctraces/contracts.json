@@ -11,7 +11,7 @@
     "contracts/ctraces/ctr_id.qv": "8e5ca2dbb2c2124732d28f9d816a9645e86bde127e346a31f92d577b8d4f7980",
     "contracts/ctraces/ctr_random.qv": "c9a9d799d873c70e98469273a7946162e0ba80a01d6b17d89bfd34264ed4abc2",
     "contracts/ctraces/ctr_resource.qv": "402652669f9a2f959778f405a6afa54be66434763fe2f793b867c534ac665ef8",
-    "contracts/ctraces/ctr_span.qv": "e43cb9cad8548d25131b36d08f60ee6f8be69857f8e968ab6f70f1959b932b7d",
+    "contracts/ctraces/ctr_span.qv": "a98da2c9eba8a7f78ba5f3e41d63f3fc76f6b8dd8a9dbae03f0a9e569ef8c0b0",
     "contracts/ctraces/mpack_string_out.qv": "cc83ed7eb0911364a697edf9f79e585ad6db8e423fc245adfe57c84984b38140",
     "contracts/ctraces/resource_mpack_core.qv": "4073e4057786feef09247fe2eaac4f97f9fd3bc7097e0d3afb4a9faff2e53a03"
   }

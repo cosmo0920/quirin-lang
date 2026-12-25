@@ -1,0 +1,49 @@
+// SPDX-License-Identifier: Apache-2.0
+// Contracts for plugins/in_disk/in_disk.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `update_disk_stats` (`plugins/in_disk/in_disk.c:66-117`): borrows `ctx`,
+//   opens `/proc/diskstats`, parses per-device read/write sector counters into
+//   `ctx` arrays, closes the file stream on every path, and returns `0` or
+//   `-1`.
+// - `in_disk_collect` (`plugins/in_disk/in_disk.c:121-210`): borrows `i_ins`,
+//   `config`, and `in_context`, refreshes disk stats, encodes and appends
+//   records via `&ctx->log_encoder`, resets the encoder, and returns `0`.
+// - `in_disk_exit` (`plugins/in_disk/in_disk.c:342-355`): dereferences `data`
+//   (`struct flb_in_disk_config *`) unconditionally, destroys
+//   `&disk_config->log_encoder`, frees `read_total`, `write_total`,
+//   `prev_read_total`, `prev_write_total`, and calls `flb_free(disk_config)`.
+//   Releases non-NULL `data` and borrows `config`.
+
+extern fn update_disk_stats(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn in_disk_collect(i_ins: ptr<mut, u8>,
+                          config: ptr<mut, u8>,
+                          in_context: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(i_ins);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(in_context);
+    ensures normal resource_return_none();
+};
+
+extern fn in_disk_exit(data: ptr<mut, u8>,
+                       config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(data, nonnull);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+    quant live #data: flb_in_disk_config.read_total |-> #released;
+    quant live #data: flb_in_disk_config.write_total |-> #released;
+    quant live #data: flb_in_disk_config.prev_read_total |-> #released;
+    quant live #data: flb_in_disk_config.prev_write_total |-> #released;
+};

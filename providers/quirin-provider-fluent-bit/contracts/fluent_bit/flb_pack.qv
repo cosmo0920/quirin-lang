@@ -672,3 +672,28 @@ contract {
     ensures normal resource_borrowed(buf_size);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card X7):
+// - `flb_pack_print_metrics` (`src/flb_pack.c:1018-1042`): decodes
+//   `data[0..bytes]` via `cmt_decode_msgpack_create`, encodes to text via
+//   `cmt_encode_text_create`, destroys `cmt`, prints and destroys `text`.
+//   Borrows `data` and `bytes`.
+// - `yyjson_root_type` (`src/flb_pack.c:447-459`, `static inline`, unique):
+//   switches on `yyjson_get_type(val)` and returns `JSMN_OBJECT`/`JSMN_ARRAY`/
+//   `JSMN_STRING`/`JSMN_PRIMITIVE`. Pure read-only borrow of `val`.
+
+extern fn flb_pack_print_metrics(data: ptr<const, u8>,
+                                 bytes: usize) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_return_none();
+};
+
+extern fn yyjson_root_type(val: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};

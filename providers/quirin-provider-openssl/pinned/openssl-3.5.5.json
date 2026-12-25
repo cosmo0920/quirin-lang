@@ -151,6 +151,10 @@
    "declaration": "const BIO_METHOD *BIO_s_mem(void)",
    "header": "/usr/include/openssl/bio.h"
   },
+  "BIO_s_secmem": {
+   "declaration": "const BIO_METHOD *BIO_s_secmem(void)",
+   "header": "/usr/include/openssl/bio.h"
+  },
   "BIO_set_callback": {
    "declaration": "void BIO_set_callback(BIO *b, BIO_callback_fn callback)",
    "header": "/usr/include/openssl/bio.h"
@@ -165,6 +169,14 @@
   },
   "BN_bn2bin": {
    "declaration": "int BN_bn2bin(const BIGNUM *a, unsigned char *to)",
+   "header": "/usr/include/openssl/bn.h"
+  },
+  "BN_bn2binpad": {
+   "declaration": "int BN_bn2binpad(const BIGNUM *a, unsigned char *to, int tolen)",
+   "header": "/usr/include/openssl/bn.h"
+  },
+  "BN_bn2lebinpad": {
+   "declaration": "int BN_bn2lebinpad(const BIGNUM *a, unsigned char *to, int tolen)",
    "header": "/usr/include/openssl/bn.h"
   },
   "BN_clear": {
@@ -295,8 +307,20 @@
    "declaration": "int EVP_MD_get_block_size(const EVP_MD *md)",
    "header": "/usr/include/openssl/evp.h"
   },
+  "EVP_MD_get_flags": {
+   "declaration": "unsigned long EVP_MD_get_flags(const EVP_MD *md)",
+   "header": "/usr/include/openssl/evp.h"
+  },
+  "EVP_MD_get_pkey_type": {
+   "declaration": "int EVP_MD_get_pkey_type(const EVP_MD *md)",
+   "header": "/usr/include/openssl/evp.h"
+  },
   "EVP_MD_get_size": {
    "declaration": "int EVP_MD_get_size(const EVP_MD *md)",
+   "header": "/usr/include/openssl/evp.h"
+  },
+  "EVP_MD_get_type": {
+   "declaration": "int EVP_MD_get_type(const EVP_MD *md)",
    "header": "/usr/include/openssl/evp.h"
   },
   "EVP_MD_meth_set_cleanup": {
@@ -433,6 +457,14 @@
   },
   "SSL_CTX_free": {
    "declaration": "void SSL_CTX_free(SSL_CTX *)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
+  "SSL_CTX_get0_certificate": {
+   "declaration": "X509 *SSL_CTX_get0_certificate(const SSL_CTX *ctx)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
+  "SSL_CTX_get0_privatekey": {
+   "declaration": "EVP_PKEY *SSL_CTX_get0_privatekey(const SSL_CTX *ctx)",
    "header": "/usr/include/openssl/ssl.h"
   },
   "SSL_CTX_get_cert_store": {
@@ -619,6 +651,10 @@
    "declaration": "void SSL_CTX_set_verify(SSL_CTX *ctx, int mode, SSL_verify_cb callback)",
    "header": "/usr/include/openssl/ssl.h"
   },
+  "SSL_CTX_set_verify_depth": {
+   "declaration": "void SSL_CTX_set_verify_depth(SSL_CTX *ctx, int depth)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
   "SSL_CTX_use_PrivateKey": {
    "declaration": "int SSL_CTX_use_PrivateKey(SSL_CTX *ctx, EVP_PKEY *pkey)",
    "header": "/usr/include/openssl/ssl.h"
@@ -779,6 +815,10 @@
    "declaration": "void SSL_set_verify(SSL *s, int mode, SSL_verify_cb callback)",
    "header": "/usr/include/openssl/ssl.h"
   },
+  "SSL_set_verify_depth": {
+   "declaration": "void SSL_set_verify_depth(SSL *s, int depth)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
   "SSL_shutdown": {
    "declaration": "int SSL_shutdown(SSL *s)",
    "header": "/usr/include/openssl/ssl.h"
@@ -871,6 +911,10 @@
    "declaration": "void X509_STORE_CTX_set_error(X509_STORE_CTX *ctx, int s)",
    "header": "/usr/include/openssl/x509_vfy.h"
   },
+  "X509_STORE_CTX_set_error_depth": {
+   "declaration": "void X509_STORE_CTX_set_error_depth(X509_STORE_CTX *ctx, int depth)",
+   "header": "/usr/include/openssl/x509_vfy.h"
+  },
   "X509_STORE_add_cert": {
    "declaration": "int X509_STORE_add_cert(X509_STORE *xs, X509 *x)",
    "header": "/usr/include/openssl/x509_vfy.h"
@@ -913,6 +957,10 @@
   },
   "X509_STORE_set_cleanup": {
    "declaration": "void X509_STORE_set_cleanup(X509_STORE *xs, X509_STORE_CTX_cleanup_fn cleanup)",
+   "header": "/usr/include/openssl/x509_vfy.h"
+  },
+  "X509_STORE_set_depth": {
+   "declaration": "int X509_STORE_set_depth(X509_STORE *store, int depth)",
    "header": "/usr/include/openssl/x509_vfy.h"
   },
   "X509_STORE_set_flags": {

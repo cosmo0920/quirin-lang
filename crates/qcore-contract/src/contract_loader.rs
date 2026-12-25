@@ -2795,6 +2795,10 @@ fn load_function_in(
     let mut ptr_nullness_handoffs: Vec<qcore_schemas::contract::PtrNullnessHandoffEffect> =
         Vec::new();
     let mut event_registrations: Vec<qcore_schemas::contract::EventRegistrationEffect> = Vec::new();
+    let mut callback_return_outs: Vec<qcore_schemas::contract::CallbackReturnOutEffect> =
+        Vec::new();
+    let mut callback_member_raw: Vec<String> = Vec::new();
+    let mut return_out_raw: Vec<String> = Vec::new();
     let mut names = BTreeMap::new();
     for (index, parameter) in decl.parameters.iter().enumerate() {
         if names.insert(parameter.name.value.as_str(), index).is_some() {
@@ -3229,6 +3233,9 @@ fn load_function_in(
             continue;
         }
         if let Some(written) = callback::member_clause(expression)? {
+            if written.keyword == callback::MEMBER_INVOKED && written.by_id.is_none() {
+                callback_member_raw.push(expression.to_owned());
+            }
             callback_clauses.push(written);
             continue;
         }
@@ -3270,6 +3277,13 @@ fn load_function_in(
         // Card CG23-RELATIONAL-POSTCONDITIONS: a return-code disposition
         // (§C04.13), read before the identifier-only predicate reader.
         if let Some(disposition) = relational::clause(expression)? {
+            if disposition
+                .1
+                .trim_start()
+                .starts_with(crate::callback_return_out::OUT_PARAM_PREDICATE)
+            {
+                return_out_raw.push(expression.to_owned());
+            }
             conditional.push(disposition);
             continue;
         }
@@ -3950,6 +3964,90 @@ fn load_function_in(
             relation: *relation,
         });
     }
+    // Card U14 / X2 (§C04.19.5 / §C04.30, `QCore.CallbackReturnOut`):
+    // When a declaration pairs `resource_callback_member_invoked(holder, TAG.FIELD, ...)`
+    // with `resource_on_return(op, k, resource_out(out_buf, nullable|nonnull))`
+    // (and no other relational or callback clauses), validate the pair via
+    // `callback_return_out::validate_callback_return_out` and attach it as a
+    // `CallbackReturnOutEffect` on `ResourceFunctionContract`.
+    if !callback_member_raw.is_empty()
+        && !return_out_raw.is_empty()
+        && callback_clauses.len() == callback_member_raw.len()
+        && conditional.len() == return_out_raw.len()
+    {
+        if callback_member_raw.len() != 1 {
+            return Err("`CallbackReturnOut` (§C04.30) requires exactly one \
+                 `resource_callback_member_invoked` clause"
+                .into());
+        }
+        if !relational::SIGNED_RESULTS.contains(&return_type) {
+            return Err(
+                "`CallbackReturnOut` (§C04.30) requires a signed integer return type".into(),
+            );
+        }
+        let param_names: Vec<&str> = decl
+            .parameters
+            .iter()
+            .map(|p| p.name.value.as_str())
+            .collect();
+        let param_types: Vec<&str> = decl
+            .parameters
+            .iter()
+            .map(|p| p.type_source.as_str())
+            .collect();
+        let cb_raw = &callback_member_raw[0];
+        for ret_raw in &return_out_raw {
+            let parsed = crate::callback_return_out::validate_callback_return_out(
+                cb_raw,
+                ret_raw,
+                &param_names,
+                &param_types,
+            )
+            .map_err(|err| err.to_string())?;
+            if callback_return_outs
+                .iter()
+                .any(|existing| existing.out_param == parsed.on_return_out.out_param)
+            {
+                return Err(format!(
+                    "duplicate `CallbackReturnOut` (§C04.30) for out parameter `{}`",
+                    parsed.on_return_out.out_name
+                ));
+            }
+            let op = match parsed.on_return_out.op {
+                crate::callback_return_out::ReturnOp::Eq => {
+                    qcore_schemas::relational_post::RelationOp::Eq
+                }
+                crate::callback_return_out::ReturnOp::Ne => {
+                    qcore_schemas::relational_post::RelationOp::Ne
+                }
+                crate::callback_return_out::ReturnOp::Lt => {
+                    qcore_schemas::relational_post::RelationOp::Lt
+                }
+                crate::callback_return_out::ReturnOp::Le => {
+                    qcore_schemas::relational_post::RelationOp::Le
+                }
+                crate::callback_return_out::ReturnOp::Gt => {
+                    qcore_schemas::relational_post::RelationOp::Gt
+                }
+                crate::callback_return_out::ReturnOp::Ge => {
+                    qcore_schemas::relational_post::RelationOp::Ge
+                }
+            };
+            callback_return_outs.push(qcore_schemas::contract::CallbackReturnOutEffect {
+                holder_param: parsed.callback.holder_param,
+                struct_tag: parsed.callback.struct_tag,
+                field_name: parsed.callback.field_name,
+                return_relation: qcore_schemas::relational_post::ReturnRelation::new(
+                    op,
+                    parsed.on_return_out.threshold,
+                ),
+                out_param: parsed.on_return_out.out_param,
+                nullable: parsed.on_return_out.nullable,
+            });
+        }
+        callback_clauses.clear();
+        conditional.clear();
+    }
     // Card CG23-RELATIONAL-POSTCONDITIONS: one parameter vector per exit
     // class, each finished by the same checks as a plain declaration.
     let relational_classes = if conditional.is_empty() {
@@ -4380,6 +4478,34 @@ fn load_function_in(
                 );
             }
         }
+        for effect in &callback_return_outs {
+            if !matches!(
+                parameters.get(effect.holder_param),
+                Some(ResourceParameterMode::Borrowed)
+            ) {
+                return Err(
+                    "`CallbackReturnOut` (§C04.30) requires a `resource_borrowed` holder parameter"
+                        .into(),
+                );
+            }
+            if !matches!(
+                parameters.get(effect.out_param),
+                Some(ResourceParameterMode::Borrowed)
+            ) {
+                return Err(
+                    "`CallbackReturnOut` (§C04.30) requires a `resource_borrowed` out parameter"
+                        .into(),
+                );
+            }
+            if !kinds.parameter_kind(effect.out_param).is_heap() {
+                return Err("`CallbackReturnOut` (§C04.30) out parameter is heap only".into());
+            }
+            if result != ResourceReturnMode::None {
+                return Err(
+                    "`CallbackReturnOut` (§C04.30) requires `resource_return_none()`".into(),
+                );
+            }
+        }
         let failure_uses =
             in_place::check_failure_uses(&kinds, &parameters, &parameter_types, &failure_uses)?;
         let mut contract = ResourceFunctionContract::new(parameters, result);
@@ -4398,6 +4524,7 @@ fn load_function_in(
         contract.field_unchanged = field_unchanged.clone();
         contract.ptr_nullness_handoffs = ptr_nullness_handoffs.clone();
         contract.event_registrations = event_registrations.clone();
+        contract.callback_return_outs = callback_return_outs.clone();
         finished.push(qcore_schemas::relational_post::ExitClass { relation, contract });
     }
     let relational = if is_relational {
@@ -7216,5 +7343,132 @@ contract {
         let err = load_resource_contract_sources_unioned(&ev_conflict)
             .expect_err("conflicting register vs unregister must fail closed");
         assert!(err.contains("conflicting event registration op"), "{err}");
+    }
+
+    #[test]
+    fn loads_valid_callback_return_out_clauses() {
+        let source = "\
+module contract;
+
+extern fn cio_chunk_get_content_copy(
+    ch: ptr<mut, u8>,
+    out_buf: ptr<mut, ptr<mut, u8>>,
+    out_size: ptr<mut, u8>
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_borrowed(out_buf);
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_return_none();
+    ensures normal resource_callback_member_invoked(ch, cio_ctx.log_cb);
+    ensures normal resource_on_return(eq, 0, resource_out(out_buf, nonnull));
+};
+";
+        let sources = BTreeMap::from([("chunkio/cio_chunk.qv".to_owned(), source.to_owned())]);
+        let contracts = load_resource_contract_sources(&sources)
+            .expect("valid CallbackReturnOut (§C04.30) clauses must load");
+        let contract = contracts
+            .contract("cio_chunk_get_content_copy")
+            .expect("function contract present in plain function map");
+        assert_eq!(
+            contract.callback_return_outs,
+            vec![qcore_schemas::contract::CallbackReturnOutEffect {
+                holder_param: 0,
+                struct_tag: "cio_ctx".to_owned(),
+                field_name: "log_cb".to_owned(),
+                return_relation: qcore_schemas::relational_post::ReturnRelation::new(
+                    qcore_schemas::relational_post::RelationOp::Eq,
+                    0,
+                ),
+                out_param: 1,
+                nullable: false,
+            }]
+        );
+    }
+
+    #[test]
+    fn rejects_invalid_callback_return_out_clauses() {
+        let invalid_cases = [
+            // Non-pointer-to-pointer out parameter.
+            "\
+module contract;
+
+extern fn bad_out_ty(ch: ptr<mut, u8>, out_buf: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_borrowed(out_buf);
+    ensures normal resource_return_none();
+    ensures normal resource_callback_member_invoked(ch, cio_ctx.log_cb);
+    ensures normal resource_on_return(eq, 0, resource_out(out_buf, nonnull));
+};
+",
+            // Malformed callback member path (not TAG.FIELD).
+            "\
+module contract;
+
+extern fn bad_member(ch: ptr<mut, u8>, out_buf: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_borrowed(out_buf);
+    ensures normal resource_return_none();
+    ensures normal resource_callback_member_invoked(ch, log_cb);
+    ensures normal resource_on_return(eq, 0, resource_out(out_buf, nonnull));
+};
+",
+            // Non-borrowed out parameter mode.
+            "\
+module contract;
+
+extern fn bad_mode(ch: ptr<mut, u8>, out_buf: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_out(out_buf, nonnull);
+    ensures normal resource_return_none();
+    ensures normal resource_callback_member_invoked(ch, cio_ctx.log_cb);
+    ensures normal resource_on_return(eq, 0, resource_out(out_buf, nonnull));
+};
+",
+            // Non-signed-integer return type.
+            "\
+module contract;
+
+extern fn bad_ret(ch: ptr<mut, u8>, out_buf: ptr<mut, ptr<mut, u8>>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_borrowed(out_buf);
+    ensures normal resource_return_none();
+    ensures normal resource_callback_member_invoked(ch, cio_ctx.log_cb);
+    ensures normal resource_on_return(eq, 0, resource_out(out_buf, nonnull));
+};
+",
+            // Duplicate out parameter.
+            "\
+module contract;
+
+extern fn dup_out(ch: ptr<mut, u8>, out_buf: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_borrowed(out_buf);
+    ensures normal resource_return_none();
+    ensures normal resource_callback_member_invoked(ch, cio_ctx.log_cb);
+    ensures normal resource_on_return(eq, 0, resource_out(out_buf, nonnull));
+    ensures normal resource_on_return(eq, 1, resource_out(out_buf, nullable));
+};
+",
+        ];
+
+        for (idx, source) in invalid_cases.iter().enumerate() {
+            let sources = BTreeMap::from([("bad.qv".to_owned(), (*source).to_owned())]);
+            assert!(
+                load_resource_contract_sources(&sources).is_err(),
+                "invalid CallbackReturnOut case {idx} must be rejected"
+            );
+        }
     }
 }

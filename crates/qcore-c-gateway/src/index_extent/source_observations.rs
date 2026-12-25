@@ -5,8 +5,7 @@
 
 use super::{
     ANALYSIS_STACK, BoundsContracts, C11TranslationUnit, Shape, address_actual, analyze_function,
-    callee_name, decl_ref, index_unit, kids, kind, offset_of, qual, selected_ast, shape, strip,
-    target_facts,
+    callee_name, decl_ref, index_unit, kids, kind, offset_of, qual, shape, strip, target_facts,
 };
 use crate::legacy_c::{PreparedTranslationUnit, ResourceContracts};
 use crate::loop_walk_order::{LoopKind, PassEnd, rejoins_pass};
@@ -58,7 +57,11 @@ pub(crate) fn collect(
         std::thread::Builder::new()
             .stack_size(ANALYSIS_STACK)
             .spawn_scoped(scope, || {
-                let ast = selected_ast(source, &unit, &names.iter().cloned().collect())?;
+                let (ast, struct_embeddings) = selected_ast_and_struct_embeddings(
+                    source,
+                    &unit,
+                    &names.iter().cloned().collect(),
+                )?;
                 let index = index_unit(&ast);
                 let intra_tu_writes = infer_intra_tu_write_summaries(&index.functions, contracts);
                 let variadic_tails =
@@ -93,7 +96,10 @@ pub(crate) fn collect(
                         variadic_tails: &variadic_tails,
                         depends_on: &depends_on,
                         array_bounds: &array_bounds,
+                        struct_embeddings: &struct_embeddings,
+                        typedefs: &index.typedefs,
                         formal_params: BTreeSet::new(),
+                        decl_desugared_types: BTreeMap::new(),
                         local_types: BTreeMap::new(),
                         unsigned_locals: BTreeSet::new(),
                         unsigned_bit_widths: BTreeMap::new(),
@@ -136,6 +142,9 @@ pub(crate) fn collect(
                             let id = parm["id"].as_str()?;
                             let ty = qual(parm);
                             let written_ty = parm["type"]["qualType"].as_str().unwrap_or(&ty);
+                            review
+                                .decl_desugared_types
+                                .insert(id.to_owned(), ty.clone());
                             if is_unsigned_int_type(&ty) || is_unsigned_int_type(written_ty) {
                                 review.unsigned_locals.insert(id.to_owned());
                             }
@@ -288,6 +297,325 @@ pub(crate) fn collect(
             .join()
             .map_err(|_| "source review worker panicked".to_owned())?
     })
+}
+
+/// Read the selected Clang JSON AST declarations for `wanted` functions while
+/// simultaneously populating the closed TU [`StructEmbeddingRegistry`] from
+/// complete `RecordDecl` definitions in the same single pass (Card X1 / U17,
+/// Rule 11rb). Preserves rule 13r (`DepthGuard` / `DEPTH_REFUSAL`).
+fn selected_ast_and_struct_embeddings(
+    source: &str,
+    unit: &C11TranslationUnit<'_>,
+    wanted: &BTreeSet<String>,
+) -> Result<
+    (
+        Value,
+        qcore_contract::distinct_type_disjointness::StructEmbeddingRegistry,
+    ),
+    String,
+> {
+    use crate::deep_unit_ast::DEPTH_REFUSAL;
+    crate::typed_c_ast::translation_unit_ast_read(source, unit, |reader| {
+        select_declarations_with_struct_embeddings(reader, wanted)
+    })
+    .map_err(|error| {
+        if error.contains(DEPTH_REFUSAL) {
+            DEPTH_REFUSAL.to_owned()
+        } else {
+            error
+        }
+    })
+}
+
+fn select_declarations_with_struct_embeddings(
+    input: impl std::io::Read,
+    wanted: &BTreeSet<String>,
+) -> Result<
+    (
+        Value,
+        qcore_contract::distinct_type_disjointness::StructEmbeddingRegistry,
+    ),
+    serde_json::Error,
+> {
+    use serde::de::DeserializeSeed;
+    let mut kept = Vec::new();
+    let mut struct_embeddings =
+        qcore_contract::distinct_type_disjointness::StructEmbeddingRegistry::new();
+    let mut typedefs = BTreeMap::new();
+    let mut deserializer = serde_json::Deserializer::from_reader(std::io::BufReader::new(
+        crate::deep_unit_ast::DepthGuard::new(input),
+    ));
+    deserializer.disable_recursion_limit();
+    SourceObsTopSeed {
+        wanted,
+        kept: &mut kept,
+        struct_embeddings: &mut struct_embeddings,
+        typedefs: &mut typedefs,
+    }
+    .deserialize(&mut deserializer)?;
+    Ok((
+        serde_json::json!({ "kind": "TranslationUnitDecl", "inner": kept }),
+        struct_embeddings,
+    ))
+}
+
+struct SourceObsTopSeed<'a> {
+    wanted: &'a BTreeSet<String>,
+    kept: &'a mut Vec<Value>,
+    struct_embeddings: &'a mut qcore_contract::distinct_type_disjointness::StructEmbeddingRegistry,
+    typedefs: &'a mut BTreeMap<String, String>,
+}
+
+impl<'de> serde::de::DeserializeSeed<'de> for SourceObsTopSeed<'_> {
+    type Value = ();
+    fn deserialize<D: serde::Deserializer<'de>>(self, deserializer: D) -> Result<(), D::Error> {
+        deserializer.deserialize_map(self)
+    }
+}
+
+impl<'de> serde::de::Visitor<'de> for SourceObsTopSeed<'_> {
+    type Value = ();
+    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("a Clang translation-unit AST")
+    }
+    fn visit_map<A: serde::de::MapAccess<'de>>(self, mut map: A) -> Result<(), A::Error> {
+        while let Some(key) = map.next_key::<String>()? {
+            if key == "inner" {
+                map.next_value_seed(SourceObsInnerSeed {
+                    wanted: self.wanted,
+                    kept: &mut *self.kept,
+                    struct_embeddings: &mut *self.struct_embeddings,
+                    typedefs: &mut *self.typedefs,
+                })?;
+            } else {
+                map.next_value::<serde::de::IgnoredAny>()?;
+            }
+        }
+        Ok(())
+    }
+}
+
+struct SourceObsInnerSeed<'a> {
+    wanted: &'a BTreeSet<String>,
+    kept: &'a mut Vec<Value>,
+    struct_embeddings: &'a mut qcore_contract::distinct_type_disjointness::StructEmbeddingRegistry,
+    typedefs: &'a mut BTreeMap<String, String>,
+}
+
+impl<'de> serde::de::DeserializeSeed<'de> for SourceObsInnerSeed<'_> {
+    type Value = ();
+    fn deserialize<D: serde::Deserializer<'de>>(self, deserializer: D) -> Result<(), D::Error> {
+        deserializer.deserialize_seq(self)
+    }
+}
+
+impl<'de> serde::de::Visitor<'de> for SourceObsInnerSeed<'_> {
+    type Value = ();
+    fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("the translation unit's declarations")
+    }
+    fn visit_seq<A: serde::de::SeqAccess<'de>>(self, mut seq: A) -> Result<(), A::Error> {
+        while let Some(decl) = seq.next_element::<Value>()? {
+            let name = decl["name"].as_str().unwrap_or("");
+            match kind(&decl) {
+                "FunctionDecl" if self.wanted.contains(name) => self.kept.push(decl),
+                "FunctionDecl" => {
+                    let parameters = kids(&decl)
+                        .filter(|c| kind(c) == "ParmVarDecl")
+                        .map(|c| {
+                            serde_json::json!({"kind": "ParmVarDecl", "type": c["type"].clone()})
+                        })
+                        .collect::<Vec<_>>();
+                    self.kept.push(serde_json::json!({
+                        "kind": "FunctionDecl", "name": name, "inner": parameters,
+                    }));
+                }
+                "VarDecl" => self.kept.push(serde_json::json!({
+                    "kind": "VarDecl", "id": decl["id"].clone(), "name": name, "type": decl["type"].clone(),
+                })),
+                "EnumDecl" => self.kept.push(decl),
+                "TypedefDecl" => {
+                    if !name.is_empty() {
+                        self.typedefs.insert(name.to_owned(), qual(&decl));
+                    }
+                    self.kept.push(serde_json::json!({
+                        "kind": "TypedefDecl", "name": name, "type": decl["type"].clone(),
+                    }));
+                }
+                "RecordDecl" => {
+                    collect_struct_embeddings(&decl, self.struct_embeddings, self.typedefs);
+                }
+                _ => {}
+            }
+        }
+        Ok(())
+    }
+}
+
+fn collect_struct_embeddings(
+    decl: &Value,
+    registry: &mut qcore_contract::distinct_type_disjointness::StructEmbeddingRegistry,
+    typedefs: &BTreeMap<String, String>,
+) {
+    if kind(decl) != "RecordDecl" || decl["completeDefinition"].as_bool() != Some(true) {
+        return;
+    }
+    let tag_used = decl["tagUsed"].as_str().unwrap_or("");
+    if !matches!(tag_used, "struct" | "union") {
+        return;
+    }
+    let name = decl["name"].as_str().unwrap_or("");
+    if name.is_empty() {
+        return;
+    }
+    let mut embedded = BTreeSet::new();
+    collect_record_member_embeds(decl, &mut embedded, registry, typedefs);
+    let key = if tag_used == "struct" {
+        name.to_owned()
+    } else {
+        format!("union:{name}")
+    };
+    registry.register_struct(key, embedded);
+}
+
+fn collect_record_member_embeds(
+    record: &Value,
+    embedded: &mut BTreeSet<String>,
+    registry: &mut qcore_contract::distinct_type_disjointness::StructEmbeddingRegistry,
+    typedefs: &BTreeMap<String, String>,
+) {
+    for child in kids(record) {
+        match kind(child) {
+            "FieldDecl" => {
+                if let Some(tag) = extract_by_value_record_embed(&qual(child), typedefs) {
+                    embedded.insert(tag);
+                }
+            }
+            "RecordDecl" => {
+                let child_name = child["name"].as_str().unwrap_or("");
+                if child_name.is_empty() {
+                    // Anonymous nested struct/union contributes its fields directly
+                    // to the enclosing record's by-value storage.
+                    collect_record_member_embeds(child, embedded, registry, typedefs);
+                } else {
+                    // Named nested struct/union is registered under its own tag;
+                    // any field of that type will link it via its `FieldDecl`.
+                    collect_struct_embeddings(child, registry, typedefs);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+fn is_c_qualifier_tok(tok: &str) -> bool {
+    matches!(
+        tok,
+        "const" | "volatile" | "restrict" | "__restrict" | "__restrict__" | "_Atomic"
+    )
+}
+
+fn is_c_ident_tok(s: &str) -> bool {
+    let mut chars = s.chars();
+    let Some(first) = chars.next() else {
+        return false;
+    };
+    (first.is_ascii_alphabetic() || first == '_')
+        && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
+}
+
+fn resolve_typedef_chain<'a>(
+    mut ident: &'a str,
+    typedefs: &'a BTreeMap<String, String>,
+) -> Option<&'a str> {
+    let mut resolved = None;
+    for _ in 0..8 {
+        let next = typedefs.get(ident)?.trim();
+        resolved = Some(next);
+        let tokens: Vec<&str> = next
+            .split_whitespace()
+            .filter(|tok| !is_c_qualifier_tok(tok))
+            .collect();
+        if let [single] = tokens.as_slice()
+            && is_c_ident_tok(single)
+            && *single != ident
+            && typedefs.contains_key(*single)
+        {
+            ident = single;
+            continue;
+        }
+        break;
+    }
+    resolved
+}
+
+fn resolve_pointer_type_with_typedefs(ty: &str, typedefs: &BTreeMap<String, String>) -> String {
+    let trimmed = ty.trim();
+    let star_count = trimmed.bytes().filter(|&b| b == b'*').count();
+    if star_count == 1
+        && let Some((lhs, rhs)) = trimmed.split_once('*')
+        && rhs.split_whitespace().all(is_c_qualifier_tok)
+    {
+        let tokens: Vec<&str> = lhs
+            .split_whitespace()
+            .filter(|tok| !is_c_qualifier_tok(tok))
+            .collect();
+        if let [ident] = tokens.as_slice()
+            && is_c_ident_tok(ident)
+            && let Some(target) = resolve_typedef_chain(ident, typedefs)
+        {
+            return format!("{target} *");
+        }
+    } else if star_count == 0 {
+        let tokens: Vec<&str> = trimmed
+            .split_whitespace()
+            .filter(|tok| !is_c_qualifier_tok(tok))
+            .collect();
+        if let [ident] = tokens.as_slice()
+            && is_c_ident_tok(ident)
+            && let Some(target) = resolve_typedef_chain(ident, typedefs)
+        {
+            return target.to_owned();
+        }
+    }
+    trimmed.to_owned()
+}
+
+fn extract_by_value_record_embed(ty: &str, typedefs: &BTreeMap<String, String>) -> Option<String> {
+    let trimmed = ty.trim();
+    if trimmed.contains('*') || trimmed.contains('(') {
+        return None;
+    }
+    // Strip array dimensions (e.g. `struct inner[4]`, `struct inner[]`) because
+    // an array member embeds elements of `struct inner` by value.
+    let base = trimmed.split('[').next().unwrap_or("").trim();
+    let tokens: Vec<&str> = base
+        .split_whitespace()
+        .filter(|tok| !is_c_qualifier_tok(tok))
+        .collect();
+    match tokens.as_slice() {
+        ["struct", tag] if is_c_ident_tok(tag) => Some((*tag).to_owned()),
+        ["union", tag] if is_c_ident_tok(tag) => Some(format!("union:{tag}")),
+        [ident] if is_c_ident_tok(ident) => {
+            let resolved = resolve_typedef_chain(ident, typedefs)?;
+            if resolved.contains('*') || resolved.contains('(') {
+                return None;
+            }
+            let r_tokens: Vec<&str> = resolved
+                .split('[')
+                .next()
+                .unwrap_or("")
+                .split_whitespace()
+                .filter(|tok| !is_c_qualifier_tok(tok))
+                .collect();
+            match r_tokens.as_slice() {
+                ["struct", tag] if is_c_ident_tok(tag) => Some((*tag).to_owned()),
+                ["union", tag] if is_c_ident_tok(tag) => Some(format!("union:{tag}")),
+                _ => None,
+            }
+        }
+        _ => None,
+    }
 }
 
 /// Card SOURCE-REVIEW-RELATIONAL-STATUS-WITNESS (rule 11rb): the locals of a
@@ -1395,8 +1723,17 @@ struct Review<'a> {
     depends_on: &'a qcore_contract::depends_on_contract::DependsOnContractTable,
     /// Loaded `quant #bounds` contracts (`out_range`, `ret_range`).
     array_bounds: &'a qcore_contract::array_bounds_contract::ArrayBoundsContractTable,
+    /// Card X1 (U17, Rule 11rb): closed TU registry of complete named `struct`
+    /// definitions and their direct by-value embedded `struct` member tags.
+    struct_embeddings: &'a qcore_contract::distinct_type_disjointness::StructEmbeddingRegistry,
+    /// File-scope `TypedefDecl` map (`name -> desugared type`) for resolving
+    /// pointer-to-typedef spellings (e.g. `flb_a_t *` -> `struct flb_a *`).
+    typedefs: &'a BTreeMap<String, String>,
     /// Formal parameter declaration IDs of the current function (`ParmVarDecl`).
     formal_params: BTreeSet<String>,
+    /// Desugared C types (`qual(decl)`) for formal parameters and automatic
+    /// locals, used for C11 §6.5(7) distinct-struct-type disjointness (Card X1).
+    decl_desugared_types: BTreeMap<String, String>,
     /// Declared `qualType` for automatic locals, used to prove exact-size
     /// `memcpy`/`memset` full-object initialization.
     local_types: BTreeMap<String, String>,
@@ -1609,6 +1946,7 @@ impl Review<'_> {
                 }
                 let ty = qual(node);
                 let written_ty = node["type"]["qualType"].as_str().unwrap_or(&ty).to_owned();
+                self.decl_desugared_types.insert(id.to_owned(), ty.clone());
                 self.local_types.insert(id.to_owned(), written_ty.clone());
                 let is_unsigned = is_unsigned_int_type(&ty) || is_unsigned_int_type(&written_ty);
                 if is_unsigned {
@@ -2904,6 +3242,31 @@ impl Review<'_> {
             && (self.formal_params.contains(base_id) || !pre_call_address_taken.contains(id))
         {
             return true;
+        }
+        // Card X1 (U17, Rule 11rb): C11 §6.5(7) strict-aliasing distinct-struct-type
+        // disjointness. Require both the argument expression's type and its
+        // cast-stripped operand type to be provably disjoint from the guarded
+        // base pointer's declared type so C-style casts from `void *`/`char *`
+        // or the same struct type cannot spoof disjointness.
+        if let Some(base_ty) = self.decl_desugared_types.get(base_id) {
+            let resolved_base = resolve_pointer_type_with_typedefs(base_ty, self.typedefs);
+            let resolved_arg = resolve_pointer_type_with_typedefs(ty, self.typedefs);
+            let inner_ty = inner["type"]["desugaredQualType"]
+                .as_str()
+                .or_else(|| inner["type"]["qualType"].as_str())
+                .unwrap_or("");
+            let resolved_inner = resolve_pointer_type_with_typedefs(inner_ty, self.typedefs);
+            if self
+                .struct_embeddings
+                .decide_c_pointer_pair(&resolved_base, &resolved_arg)
+                == qcore_contract::distinct_type_disjointness::AliasDecision::Disjoint
+                && self
+                    .struct_embeddings
+                    .decide_c_pointer_pair(&resolved_base, &resolved_inner)
+                    == qcore_contract::distinct_type_disjointness::AliasDecision::Disjoint
+            {
+                return true;
+            }
         }
         false
     }

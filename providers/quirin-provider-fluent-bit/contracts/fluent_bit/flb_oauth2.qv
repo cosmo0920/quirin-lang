@@ -221,3 +221,69 @@ contract {
     ensures normal resource_borrowed(cfg);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card X7):
+// - `flb_oauth2_get_access_token` (`src/flb_oauth2.c:1409-1433`,
+//   `include/fluent-bit/flb_oauth2.h:119`): checks `ctx->cfg.enabled`, acquires
+//   `&ctx->lock`, delegates to `oauth2_get_token_locked(ctx, token_out,
+//   force_refresh)`, releases `&ctx->lock`, and returns its status. On `0`,
+//   `*token_out` is written with non-NULL `ctx->access_token` (borrowed from
+//   `ctx`). Borrows all arguments.
+// - `flb_oauth2_token_get_ng` (`src/flb_oauth2.c:1448-1451`,
+//   `include/fluent-bit/flb_oauth2.h:117`): delegates directly to
+//   `flb_oauth2_token_get(ctx)`, returning `ctx->access_token` (borrowed from
+//   `ctx`) or `NULL`.
+// - `flb_oauth2_token_len` (`src/flb_oauth2.c:1471-1478`,
+//   `include/fluent-bit/flb_oauth2.h:112`): returns `-1` if `!ctx->access_token`,
+//   else `flb_sds_len(ctx->access_token)`. Borrows `ctx`.
+// - `flb_oauth2_get_config_map` (`src/flb_oauth2.c:1496-1507`,
+//   `include/fluent-bit/flb_oauth2.h:128`): delegates to
+//   `flb_config_map_create(config, oauth2_config_map)`, returning a freshly
+//   allocated caller-owned `struct mk_list *` or `NULL`. Borrows `config`.
+// - `oauth2_token_needs_refresh` (`src/flb_oauth2.c:1180-1203`, `static`):
+//   pure read-only check of `force_refresh`, `ctx->access_token`,
+//   `ctx->expires_at`, and `ctx->refresh_skew` against `time(NULL)`; returns
+//   `FLB_TRUE`/`FLB_FALSE`. Borrows both arguments.
+
+extern fn flb_oauth2_get_access_token(ctx: ptr<mut, u8>,
+                                      token_out: ptr<mut, ptr<mut, u8>>,
+                                      force_refresh: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(token_out);
+    ensures normal resource_on_return(eq, 0, resource_written(token_out));
+    ensures normal resource_out_derived(token_out, ctx, nonnull);
+    ensures normal resource_borrowed(force_refresh);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_oauth2_token_get_ng(ctx: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_borrowed_from(ctx, nullable);
+};
+
+extern fn flb_oauth2_token_len(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_oauth2_get_config_map(config: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn oauth2_token_needs_refresh(ctx: ptr<mut, u8>,
+                                     force_refresh: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(force_refresh);
+    ensures normal resource_return_none();
+};

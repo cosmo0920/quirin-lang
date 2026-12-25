@@ -119,3 +119,18 @@ contract {
     requires resource_library_version(openssl, documented "1.0.2");
     ensures normal resource_return_none();
 };
+
+// Card X10-OpenSSL-Wave-5. BIO_s_secmem: https://docs.openssl.org/1.1.1/man3/BIO_s_mem/
+// (also 3.5; in `doc-snapshots.json`). Twin of BIO_s_mem: no HISTORY entry
+// names its introduction, so the bound is the oldest series checked that
+// documents it (`1.1.1`). DESCRIPTION (3.5): returns the static built-in
+// secure memory BIO method table (`const BIO_METHOD *`); allocates nothing,
+// frees nothing, invokes no callbacks, and returns no custody.
+// Pinned prototype: `const BIO_METHOD *BIO_s_secmem(void)` (openssl/bio.h).
+extern fn BIO_s_secmem() -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_return_none();
+};

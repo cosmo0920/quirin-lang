@@ -1,0 +1,60 @@
+// SPDX-License-Identifier: Apache-2.0
+// Contracts for plugins/in_netif/in_netif.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `parse_proc_line` (`plugins/in_netif/in_netif.c:139-177`): borrows `line`
+//   and `ctx`, splits `line` via `flb_utils_split`, frees the split list via
+//   `flb_utils_split_free` on every exit path, updates `ctx->entry` counters,
+//   and returns `0` or `-1`.
+// - `read_proc_file_linux` (`plugins/in_netif/in_netif.c:190-212`): borrows
+//   `ctx`, opens `/proc/net/dev`, parses each line via `parse_proc_line`,
+//   closes the file stream via `fclose`, and returns `0` or `-1`.
+// - `in_netif_collect` (`plugins/in_netif/in_netif.c:285-289`): delegates to
+//   `in_netif_collect_linux` (`:214-283`), borrowing `i_ins`, `config`, and
+//   `in_context`, encoding and appending interface deltas via
+//   `ctx->log_encoder`, resetting the encoder, and returning `0` or `-1`.
+// - `in_netif_exit` (`plugins/in_netif/in_netif.c:59-68`): delegates to
+//   `config_destroy(ctx)` (`:47-56`), which dereferences `ctx`
+//   unconditionally, destroys `ctx->log_encoder` if non-NULL, frees
+//   `ctx->entry`, and calls `flb_free(ctx)`. Releases non-NULL `data` and
+//   borrows `config`.
+
+extern fn parse_proc_line(line: ptr<mut, u8>,
+                          ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(line);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn read_proc_file_linux(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn in_netif_collect(i_ins: ptr<mut, u8>,
+                           config: ptr<mut, u8>,
+                           in_context: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(i_ins);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(in_context);
+    ensures normal resource_return_none();
+};
+
+extern fn in_netif_exit(data: ptr<mut, u8>,
+                        config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(data, nonnull);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+    quant live #data: flb_in_netif_config.log_encoder |-> #released;
+    quant live #data: flb_in_netif_config.entry |-> #released;
+};

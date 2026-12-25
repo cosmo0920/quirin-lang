@@ -34,3 +34,64 @@ contract {
     ensures normal resource_written(out);
     ensures normal resource_return_none();
 };
+
+// Card X8, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/chunkio/src/cio_file.c`, prototypes in
+// `lib/chunkio/include/chunkio/cio_file.h`):
+// - `cio_file_real_size` (`cio_file.c:861-873`, `cio_file.h:58`): queries
+//   `cio_file_native_get_size(cf, &file_size)` and returns `0` on error or
+//   `file_size` on `CIO_OK`. Allocates/frees nothing and reaches no `cio_log_*`
+//   call; borrows `cf`.
+// - `cio_file_up_force` (`cio_file.c:1187-1190`, `cio_file.h:83`): delegates to
+//   `_cio_file_up(ch, CIO_FALSE)`; borrows `ch`, may invoke `cio_options.log_cb`
+//   via `ch->ctx`.
+// - `cio_file_delete` (`cio_file.c:1073-1095`, `cio_file.h:66`): validates
+//   `name` (logging via `cio_log_error(ctx, ...)` on failure), composes a
+//   temporary heap path via `cio_file_native_compose_path`, deletes it via
+//   `cio_file_native_delete_by_path`, and frees the path. Borrows `ctx`, `st`,
+//   and `name`; may invoke `cio_options.log_cb` on `ctx`.
+// - `cio_file_content_copy` (`cio_file.c:795-843`, `cio_file.h:76-77`): maps
+//   `ch` via `cio_chunk_up_force(ch)` if down (putting it back down before
+//   returning), allocates `cf->data_size + 1` bytes via `malloc`, copies the
+//   content with a NUL terminator, and on `CIO_OK` (`0`) writes the owned
+//   non-null heap buffer to `*out_buf` and size to `*out_size`. On error
+//   returns `CIO_ERROR` (`-1`) without writing `*out_buf` or `*out_size`.
+//   May invoke `cio_options.log_cb` via `ch->ctx`.
+extern fn cio_file_real_size(cf: ptr<mut, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cf);
+    ensures normal resource_return_none();
+};
+
+extern fn cio_file_up_force(ch: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_callback_member_invoked(ch, cio_options.log_cb, _, _, _, _, _);
+    ensures normal resource_return_none();
+};
+
+extern fn cio_file_delete(ctx: ptr<mut, u8>, st: ptr<mut, u8>, name: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(st);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_callback_member_invoked(ctx, cio_options.log_cb, ctx, _, _, _, _);
+    ensures normal resource_return_none();
+};
+
+extern fn cio_file_content_copy(ch: ptr<mut, u8>,
+                                out_buf: ptr<mut, ptr<mut, u8>>,
+                                out_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_borrowed(out_buf);
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_on_return(eq, 0, resource_out(out_buf, nonnull));
+    ensures normal resource_on_return(eq, 0, resource_written(out_size));
+    ensures normal resource_callback_member_invoked(ch, cio_options.log_cb);
+    ensures normal resource_return_none();
+};

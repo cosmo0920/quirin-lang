@@ -1,0 +1,60 @@
+// SPDX-License-Identifier: Apache-2.0
+// Contracts for plugins/in_dummy/in_dummy.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `generate_timestamp` (`plugins/in_dummy/in_dummy.c:38-70`): borrows `ctx`
+//   and `result`, computes either a fixed or elapsed dummy timestamp into
+//   `*result`, and performs no heap allocations or releases.
+// - `generate_event` (`plugins/in_dummy/in_dummy.c:75-201`): borrows `ctx`,
+//   translates dynamic body/metadata templates and packs msgpack records into
+//   `ctx->encoder`, destroys temporary `msgpack_unpacked`, `flb_sds_t`
+//   buffers, and any non-cached msgpack buffers before returning `0` or `-1`.
+// - `in_dummy_collect` (`plugins/in_dummy/in_dummy.c:204-247`): borrows `ins`,
+//   `config`, and `in_context`, resets `ctx->encoder`, generates dummy events,
+//   appends them via `flb_input_log_append`, and returns `0` or `-1`.
+// - `in_dummy_exit` (`plugins/in_dummy/in_dummy.c:494-509`): dereferences
+//   `data` (`struct flb_dummy *`) unconditionally and delegates to
+//   `config_destroy(ctx)` (`:249-268`), which frees `ref_body_msgpack`,
+//   `ref_metadata_msgpack`, destroys `encoder`, and calls `flb_free(ctx)`.
+//   Releases non-NULL `data` and borrows `config`.
+
+extern fn generate_timestamp(ctx: ptr<mut, u8>,
+                             result: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(result);
+    ensures normal resource_return_none();
+};
+
+extern fn generate_event(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn in_dummy_collect(ins: ptr<mut, u8>,
+                           config: ptr<mut, u8>,
+                           in_context: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(in_context);
+    ensures normal resource_return_none();
+};
+
+extern fn in_dummy_exit(data: ptr<mut, u8>,
+                        config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(data, nonnull);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+    quant live #data: flb_dummy.ref_body_msgpack |-> #released;
+    quant live #data: flb_dummy.ref_metadata_msgpack |-> #released;
+    quant live #data: flb_dummy.encoder |-> #released;
+};

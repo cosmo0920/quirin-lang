@@ -355,3 +355,142 @@ contract {
     ensures normal resource_borrowed(name);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card X7):
+// - `flb_http_request_set_port` (`src/flb_http_common.c:619-625`,
+//   `include/fluent-bit/flb_http_common.h:185`): sets `request->port = port`
+//   and returns `0`. Borrows both arguments.
+// - `flb_http_request_set_uri` (`src/flb_http_common.c:785-801`,
+//   `include/fluent-bit/flb_http_common.h:191`): destroys any prior
+//   `request->path`, stores a fresh `cfl_sds_create(uri)` copy, and returns `0`
+//   or `-1`. Borrows both arguments.
+// - `flb_http_request_set_query_string` (`src/flb_http_common.c:803-819`,
+//   `include/fluent-bit/flb_http_common.h:194`): destroys any prior
+//   `request->query_string`, stores a fresh `cfl_sds_create(query_string)`
+//   copy, and returns `0` or `-1`. Borrows both arguments.
+// - `flb_http_request_set_content_type` (`src/flb_http_common.c:821-837`,
+//   `include/fluent-bit/flb_http_common.h:197`): destroys any prior
+//   `request->content_type`, stores a fresh `cfl_sds_create(content_type)`
+//   copy, and returns `0` or `-1`. Borrows both arguments.
+// - `flb_http_request_set_user_agent` (`src/flb_http_common.c:839-855`,
+//   `include/fluent-bit/flb_http_common.h:200`): destroys any prior
+//   `request->user_agent`, stores a fresh `cfl_sds_create(user_agent)` copy,
+//   and returns `0` or `-1`. Borrows both arguments.
+// - `flb_http_request_set_content_length` (`src/flb_http_common.c:857-863`,
+//   `include/fluent-bit/flb_http_common.h:203`): sets
+//   `request->content_length = content_length` and returns `0`. Borrows both.
+// - `flb_http_request_set_content_encoding` (`src/flb_http_common.c:865-872`,
+//   `include/fluent-bit/flb_http_common.h:206`): delegates directly to
+//   `flb_http_request_set_header(request, "Content-Encoding", 0, encoding, 0)`.
+//   Borrows both arguments.
+// - `flb_http_request_normalize` (`src/flb_http_common.c:912-955`,
+//   `include/fluent-bit/flb_http_common.h:213`): NULL-guards `request` and
+//   `request->path`, splits `request->path` at `'?'` into freshly allocated
+//   `normalized_path` and `normalized_query_string` (destroying
+//   `normalized_path` on second OOM), destroys replaced `request->query_string`
+//   and `original_path`, and returns `0` or `-1`. Borrows `request`.
+// - `flb_http_response_set_trailer_header` (`src/flb_http_common.c:1271-1311`,
+//   `include/fluent-bit/flb_http_common.h:259`): lowercases `name` into a
+//   temporary buffer, inserts key/value copy into `response->trailer_headers`,
+//   frees the temporary buffer, and returns `0` or `-1`. Borrows all arguments.
+// - `flb_http_response_append_to_body` (`src/flb_http_common.c:1368-1389`,
+//   `include/fluent-bit/flb_http_common.h:272`): delegates to
+//   `flb_http_response_set_body` if `response->body == NULL`, else appends
+//   `body[0..body_length]` via `cfl_sds_cat`, updating `response->body` on
+//   success. Borrows all arguments.
+
+extern fn flb_http_request_set_port(request: ptr<mut, u8>,
+                                    port: u16) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(request);
+    ensures normal resource_borrowed(port);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_request_set_uri(request: ptr<mut, u8>,
+                                   uri: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(request);
+    ensures normal resource_borrowed(uri);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_request_set_query_string(request: ptr<mut, u8>,
+                                            query_string: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(request);
+    ensures normal resource_borrowed(query_string);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_request_set_content_type(request: ptr<mut, u8>,
+                                            content_type: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(request);
+    ensures normal resource_borrowed(content_type);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_request_set_user_agent(request: ptr<mut, u8>,
+                                          user_agent: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(request);
+    ensures normal resource_borrowed(user_agent);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_request_set_content_length(request: ptr<mut, u8>,
+                                              content_length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(request);
+    ensures normal resource_borrowed(content_length);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_request_set_content_encoding(request: ptr<mut, u8>,
+                                                encoding: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(request);
+    ensures normal resource_borrowed(encoding);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_request_normalize(request: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(request);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_response_set_trailer_header(response: ptr<mut, u8>,
+                                               name: ptr<mut, u8>,
+                                               name_length: usize,
+                                               value: ptr<mut, u8>,
+                                               value_length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(response);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(name_length);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(value_length);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_response_append_to_body(response: ptr<mut, u8>,
+                                           body: ptr<mut, u8>,
+                                           body_length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(response);
+    ensures normal resource_borrowed(body);
+    ensures normal resource_borrowed(body_length);
+    ensures normal resource_return_none();
+};

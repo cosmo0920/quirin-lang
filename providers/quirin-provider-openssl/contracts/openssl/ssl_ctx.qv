@@ -768,3 +768,60 @@ contract {
     ensures normal resource_borrowed(ctx);
     ensures normal resource_return_none();
 };
+
+// Card X10-OpenSSL-Wave-5. SSL_CTX_set_verify_depth:
+// https://docs.openssl.org/1.0.2/man3/SSL_CTX_set_verify/ (also 1.1.1, 3.5; in
+// `doc-snapshots.json`). No HISTORY version names it, so the bound is the
+// oldest series checked (`1.0.2`). DESCRIPTION (3.5): sets the maximum depth
+// for certificate chain verification on `ctx`. Pure scalar setter; listed as a
+// non-writer on `ssl_ctx_st.verify_callback`; borrows `ctx` and `depth`, and
+// transfers or returns no custody.
+// Pinned prototype: `void SSL_CTX_set_verify_depth(SSL_CTX *ctx, int depth)`
+// (openssl/ssl.h).
+extern fn SSL_CTX_set_verify_depth(ctx: ptr<mut, u8>, depth: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.0.2");
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(depth);
+    ensures normal resource_return_none();
+};
+
+// Card X10-OpenSSL-Wave-5. SSL_CTX_get0_certificate:
+// https://docs.openssl.org/3.0/man3/SSL_get_certificate/ (also 3.5; in
+// `doc-snapshots.json`). Twin of SSL_get_certificate: no HISTORY version names
+// it, so the bound is the oldest series checked that documents it (`3.0`).
+// DESCRIPTION (3.5): returns a pointer to the active `X509` certificate
+// configured in `ctx`, or NULL if none is set; "Returned objects are owned by
+// the SSL_CTX object and should not be freed by users of these functions."
+// A borrowed result of `ctx`.
+// Pinned prototype: `X509 *SSL_CTX_get0_certificate(const SSL_CTX *ctx)`
+// (openssl/ssl.h).
+extern fn SSL_CTX_get0_certificate(ctx: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "3.0");
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_borrowed_from(ctx, nullable);
+};
+
+// Card X10-OpenSSL-Wave-5. SSL_CTX_get0_privatekey:
+// https://docs.openssl.org/3.0/man3/SSL_get_certificate/ (also 3.5; in
+// `doc-snapshots.json`). Twin of SSL_get_certificate: no HISTORY version names
+// it, so the bound is the oldest series checked that documents it (`3.0`).
+// DESCRIPTION (3.5): returns a pointer to the active `EVP_PKEY` private key
+// configured in `ctx`, or NULL if none is set; "Returned objects are owned by
+// the SSL_CTX object and should not be freed by users of these functions."
+// A borrowed result of `ctx`.
+// Pinned prototype: `EVP_PKEY *SSL_CTX_get0_privatekey(const SSL_CTX *ctx)`
+// (openssl/ssl.h).
+extern fn SSL_CTX_get0_privatekey(ctx: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "3.0");
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_borrowed_from(ctx, nullable);
+};

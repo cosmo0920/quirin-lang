@@ -1,0 +1,50 @@
+// Contracts for lib/monkey/mk_core/mk_iov.c and
+// lib/monkey/include/monkey/mk_core/mk_iov.h.
+//
+// Already contracted elsewhere in this crate (not duplicated here):
+// - `monkey/server_core.qv`: `mk_iov_create`, `mk_iov_free`,
+//   `mk_iov_free_marked`, `mk_iov_send`.
+//
+// Deliberately omitted (fail-closed):
+// - `mk_iov_realloc` (`mk_iov.c:67-98`): copies `buf_to_free` pointers from
+//   `mk_io` into the newly allocated `mk_iov`, aliasing owned entries across
+//   both structs.
+// - `mk_iov_add`, `mk_iov_set_entry` (`mk_iov.h:107-125`, `mk_iov.c:100-112`):
+//   conditionally transfer ownership of `buf` to `mk_io->buf_to_free` when
+//   `free == MK_TRUE`.
+
+module contract;
+
+// Card X4, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `mk_iov_init` (`include/monkey/mk_core/mk_iov.h:78-99`): static inline
+//   helper resetting `iov_idx`, `buf_idx`, `total_len`, `size`, and zeroing
+//   the first `offset` `iov->io` entries. Borrows all arguments.
+// - `mk_iov_consume` (`mk_core/mk_iov.c:173-209`, `mk_iov.h:75`): advances
+//   `io[i].iov_base` / decrements `io[i].iov_len` and `total_len` in place
+//   without allocating, freeing, or transferring custody. Borrows `mk_io` and
+//   `bytes`.
+// - `mk_iov_print` (`mk_core/mk_iov.c:153-171`, `mk_iov.h:74`): writes each
+//   `mk_io->io` entry to stdout with `printf`/`fflush`. Borrows `mk_io`.
+extern fn mk_iov_init(iov: ptr<mut, u8>, n: i32, offset: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(iov);
+    ensures normal resource_borrowed(n);
+    ensures normal resource_borrowed(offset);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_iov_consume(mk_io: ptr<mut, u8>, bytes: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mk_io);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_iov_print(mk_io: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mk_io);
+    ensures normal resource_return_none();
+};

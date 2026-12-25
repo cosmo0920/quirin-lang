@@ -1,0 +1,57 @@
+// SPDX-License-Identifier: Apache-2.0
+// Contracts for plugins/in_head/in_head.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `in_head_collect` (`plugins/in_head/in_head.c:256-270`): borrows `i_ins`,
+//   `config`, and `in_context`, dispatches to `split_lines_per_record` or
+//   `single_value_per_record` (each closing its file handle and resetting
+//   `&ctx->log_encoder`), and returns `0` or `-1`.
+// - `in_head_config_read` (`plugins/in_head/in_head.c:273-317`): borrows `ctx`
+//   and `in_ins`, loads the config map via `flb_input_config_map_set`,
+//   initializes `&ctx->log_encoder`, and returns `0` or `-1`.
+// - `delete_head_config` (`plugins/in_head/in_head.c:319-333`): returns early
+//   when `ctx == NULL`, otherwise destroys `&ctx->log_encoder`, frees
+//   `ctx->buf` if non-NULL, and calls `flb_free(ctx)`. Releases nullable `ctx`.
+// - `in_head_exit` (`plugins/in_head/in_head.c:407-414`): delegates directly
+//   to `delete_head_config(data)` and returns `0`. Releases nullable `data`
+//   and borrows `config`.
+
+extern fn in_head_collect(i_ins: ptr<mut, u8>,
+                          config: ptr<mut, u8>,
+                          in_context: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(i_ins);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(in_context);
+    ensures normal resource_return_none();
+};
+
+extern fn in_head_config_read(ctx: ptr<mut, u8>,
+                              in_ins: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(in_ins);
+    ensures normal resource_return_none();
+};
+
+extern fn delete_head_config(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ctx, nullable);
+    ensures normal resource_return_none();
+    quant live #ctx: flb_in_head_config.buf |-> #released;
+};
+
+extern fn in_head_exit(data: ptr<mut, u8>,
+                       config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(data, nullable);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+    quant live #data: flb_in_head_config.buf |-> #released;
+};

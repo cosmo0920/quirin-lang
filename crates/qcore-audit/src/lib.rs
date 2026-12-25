@@ -81,6 +81,7 @@ pub mod cross_unit_links;
 // pre-pass of the pinned route.
 pub mod contract_dependencies;
 pub mod contract_tip;
+pub mod contract_union_pass;
 pub mod library_version;
 // Card QUIRIN-AUDIT-CONNECT: declared cross-crate contract dependencies (C15.2).
 pub mod array_bounds_pass;

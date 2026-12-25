@@ -1,0 +1,38 @@
+// SPDX-License-Identifier: Apache-2.0
+// Contracts for plugins/in_health/health.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `in_health_collect` (`plugins/in_health/health.c:64-140`): borrows `ins`,
+//   `config`, and `in_context`, checks TCP connectivity via
+//   `flb_upstream_conn_get` and releases the connection immediately via
+//   `flb_upstream_conn_release` when acquired, encodes and appends status via
+//   `&ctx->log_encoder`, resets the encoder, and returns `0` or `-1`.
+// - `in_health_exit` (`plugins/in_health/health.c:237-250`): dereferences
+//   `data` (`struct flb_in_health_config *`) unconditionally, destroys
+//   `&ctx->log_encoder`, calls `flb_upstream_destroy(ctx->u)`, frees
+//   `ctx->hostname`, and calls `flb_free(ctx)`. Releases non-NULL `data` and
+//   borrows `config`.
+
+extern fn in_health_collect(ins: ptr<mut, u8>,
+                            config: ptr<mut, u8>,
+                            in_context: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(in_context);
+    ensures normal resource_return_none();
+};
+
+extern fn in_health_exit(data: ptr<mut, u8>,
+                         config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(data, nonnull);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+    quant live #data: flb_in_health_config.u |-> #released;
+    quant live #data: flb_in_health_config.hostname |-> #released;
+};

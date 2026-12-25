@@ -4,27 +4,49 @@
     {
       "module": "openssl/bio.qv",
       "functions": [
-        "BIO_free"
+        "BIO_free",
+        "BIO_new_mem_buf",
+        "BIO_s_mem",
+        "BIO_s_secmem"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/bio.qv",
       "functions": [
-        "BIO_new_mem_buf"
+        "BIO_free",
+        "BIO_new_mem_buf",
+        "BIO_s_mem",
+        "BIO_s_secmem"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/bio.qv",
       "functions": [
-        "BIO_s_mem"
+        "BIO_free",
+        "BIO_new_mem_buf",
+        "BIO_s_mem",
+        "BIO_s_secmem"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/bio_slots.qv",
       "functions": [
+        "BIO_meth_set_callback_ctrl",
+        "BIO_meth_set_create",
+        "BIO_meth_set_ctrl",
+        "BIO_meth_set_destroy",
+        "BIO_meth_set_gets",
+        "BIO_meth_set_puts",
+        "BIO_meth_set_read",
+        "BIO_meth_set_read_ex",
+        "BIO_meth_set_recvmmsg",
+        "BIO_meth_set_sendmmsg",
+        "BIO_meth_set_write",
+        "BIO_meth_set_write_ex",
+        "BIO_set_callback",
         "BIO_set_callback_ex"
       ],
       "package": "checkers/openssl-check"
@@ -32,118 +54,273 @@
     {
       "module": "openssl/bio_slots.qv",
       "functions": [
-        "BIO_set_callback"
+        "BIO_meth_set_callback_ctrl",
+        "BIO_meth_set_create",
+        "BIO_meth_set_ctrl",
+        "BIO_meth_set_destroy",
+        "BIO_meth_set_gets",
+        "BIO_meth_set_puts",
+        "BIO_meth_set_read",
+        "BIO_meth_set_read_ex",
+        "BIO_meth_set_recvmmsg",
+        "BIO_meth_set_sendmmsg",
+        "BIO_meth_set_write",
+        "BIO_meth_set_write_ex",
+        "BIO_set_callback",
+        "BIO_set_callback_ex"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/bio_slots.qv",
       "functions": [
-        "BIO_meth_set_write_ex"
+        "BIO_meth_set_callback_ctrl",
+        "BIO_meth_set_create",
+        "BIO_meth_set_ctrl",
+        "BIO_meth_set_destroy",
+        "BIO_meth_set_gets",
+        "BIO_meth_set_puts",
+        "BIO_meth_set_read",
+        "BIO_meth_set_read_ex",
+        "BIO_meth_set_recvmmsg",
+        "BIO_meth_set_sendmmsg",
+        "BIO_meth_set_write",
+        "BIO_meth_set_write_ex",
+        "BIO_set_callback",
+        "BIO_set_callback_ex"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/bio_slots.qv",
       "functions": [
-        "BIO_meth_set_write"
+        "BIO_meth_set_callback_ctrl",
+        "BIO_meth_set_create",
+        "BIO_meth_set_ctrl",
+        "BIO_meth_set_destroy",
+        "BIO_meth_set_gets",
+        "BIO_meth_set_puts",
+        "BIO_meth_set_read",
+        "BIO_meth_set_read_ex",
+        "BIO_meth_set_recvmmsg",
+        "BIO_meth_set_sendmmsg",
+        "BIO_meth_set_write",
+        "BIO_meth_set_write_ex",
+        "BIO_set_callback",
+        "BIO_set_callback_ex"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/bio_slots.qv",
       "functions": [
-        "BIO_meth_set_read_ex"
+        "BIO_meth_set_callback_ctrl",
+        "BIO_meth_set_create",
+        "BIO_meth_set_ctrl",
+        "BIO_meth_set_destroy",
+        "BIO_meth_set_gets",
+        "BIO_meth_set_puts",
+        "BIO_meth_set_read",
+        "BIO_meth_set_read_ex",
+        "BIO_meth_set_recvmmsg",
+        "BIO_meth_set_sendmmsg",
+        "BIO_meth_set_write",
+        "BIO_meth_set_write_ex",
+        "BIO_set_callback",
+        "BIO_set_callback_ex"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/bio_slots.qv",
       "functions": [
-        "BIO_meth_set_read"
+        "BIO_meth_set_callback_ctrl",
+        "BIO_meth_set_create",
+        "BIO_meth_set_ctrl",
+        "BIO_meth_set_destroy",
+        "BIO_meth_set_gets",
+        "BIO_meth_set_puts",
+        "BIO_meth_set_read",
+        "BIO_meth_set_read_ex",
+        "BIO_meth_set_recvmmsg",
+        "BIO_meth_set_sendmmsg",
+        "BIO_meth_set_write",
+        "BIO_meth_set_write_ex",
+        "BIO_set_callback",
+        "BIO_set_callback_ex"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/bio_slots.qv",
       "functions": [
-        "BIO_meth_set_puts"
+        "BIO_meth_set_callback_ctrl",
+        "BIO_meth_set_create",
+        "BIO_meth_set_ctrl",
+        "BIO_meth_set_destroy",
+        "BIO_meth_set_gets",
+        "BIO_meth_set_puts",
+        "BIO_meth_set_read",
+        "BIO_meth_set_read_ex",
+        "BIO_meth_set_recvmmsg",
+        "BIO_meth_set_sendmmsg",
+        "BIO_meth_set_write",
+        "BIO_meth_set_write_ex",
+        "BIO_set_callback",
+        "BIO_set_callback_ex"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/bio_slots.qv",
       "functions": [
-        "BIO_meth_set_gets"
+        "BIO_meth_set_callback_ctrl",
+        "BIO_meth_set_create",
+        "BIO_meth_set_ctrl",
+        "BIO_meth_set_destroy",
+        "BIO_meth_set_gets",
+        "BIO_meth_set_puts",
+        "BIO_meth_set_read",
+        "BIO_meth_set_read_ex",
+        "BIO_meth_set_recvmmsg",
+        "BIO_meth_set_sendmmsg",
+        "BIO_meth_set_write",
+        "BIO_meth_set_write_ex",
+        "BIO_set_callback",
+        "BIO_set_callback_ex"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/bio_slots.qv",
       "functions": [
-        "BIO_meth_set_ctrl"
+        "BIO_meth_set_callback_ctrl",
+        "BIO_meth_set_create",
+        "BIO_meth_set_ctrl",
+        "BIO_meth_set_destroy",
+        "BIO_meth_set_gets",
+        "BIO_meth_set_puts",
+        "BIO_meth_set_read",
+        "BIO_meth_set_read_ex",
+        "BIO_meth_set_recvmmsg",
+        "BIO_meth_set_sendmmsg",
+        "BIO_meth_set_write",
+        "BIO_meth_set_write_ex",
+        "BIO_set_callback",
+        "BIO_set_callback_ex"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/bio_slots.qv",
       "functions": [
-        "BIO_meth_set_create"
+        "BIO_meth_set_callback_ctrl",
+        "BIO_meth_set_create",
+        "BIO_meth_set_ctrl",
+        "BIO_meth_set_destroy",
+        "BIO_meth_set_gets",
+        "BIO_meth_set_puts",
+        "BIO_meth_set_read",
+        "BIO_meth_set_read_ex",
+        "BIO_meth_set_recvmmsg",
+        "BIO_meth_set_sendmmsg",
+        "BIO_meth_set_write",
+        "BIO_meth_set_write_ex",
+        "BIO_set_callback",
+        "BIO_set_callback_ex"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/bio_slots.qv",
       "functions": [
-        "BIO_meth_set_destroy"
+        "BIO_meth_set_callback_ctrl",
+        "BIO_meth_set_create",
+        "BIO_meth_set_ctrl",
+        "BIO_meth_set_destroy",
+        "BIO_meth_set_gets",
+        "BIO_meth_set_puts",
+        "BIO_meth_set_read",
+        "BIO_meth_set_read_ex",
+        "BIO_meth_set_recvmmsg",
+        "BIO_meth_set_sendmmsg",
+        "BIO_meth_set_write",
+        "BIO_meth_set_write_ex",
+        "BIO_set_callback",
+        "BIO_set_callback_ex"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/bio_slots.qv",
       "functions": [
-        "BIO_meth_set_callback_ctrl"
+        "BIO_meth_set_callback_ctrl",
+        "BIO_meth_set_create",
+        "BIO_meth_set_ctrl",
+        "BIO_meth_set_destroy",
+        "BIO_meth_set_gets",
+        "BIO_meth_set_puts",
+        "BIO_meth_set_read",
+        "BIO_meth_set_read_ex",
+        "BIO_meth_set_recvmmsg",
+        "BIO_meth_set_sendmmsg",
+        "BIO_meth_set_write",
+        "BIO_meth_set_write_ex",
+        "BIO_set_callback",
+        "BIO_set_callback_ex"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/bio_slots.qv",
       "functions": [
-        "BIO_meth_set_sendmmsg"
+        "BIO_meth_set_callback_ctrl",
+        "BIO_meth_set_create",
+        "BIO_meth_set_ctrl",
+        "BIO_meth_set_destroy",
+        "BIO_meth_set_gets",
+        "BIO_meth_set_puts",
+        "BIO_meth_set_read",
+        "BIO_meth_set_read_ex",
+        "BIO_meth_set_recvmmsg",
+        "BIO_meth_set_sendmmsg",
+        "BIO_meth_set_write",
+        "BIO_meth_set_write_ex",
+        "BIO_set_callback",
+        "BIO_set_callback_ex"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/bio_slots.qv",
       "functions": [
-        "BIO_meth_set_recvmmsg"
+        "BIO_meth_set_callback_ctrl",
+        "BIO_meth_set_create",
+        "BIO_meth_set_ctrl",
+        "BIO_meth_set_destroy",
+        "BIO_meth_set_gets",
+        "BIO_meth_set_puts",
+        "BIO_meth_set_read",
+        "BIO_meth_set_read_ex",
+        "BIO_meth_set_recvmmsg",
+        "BIO_meth_set_sendmmsg",
+        "BIO_meth_set_write",
+        "BIO_meth_set_write_ex",
+        "BIO_set_callback",
+        "BIO_set_callback_ex"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/bn.qv",
       "functions": [
-        "BN_bin2bn"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/bn.qv",
-      "functions": [
-        "BN_free"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/bn.qv",
-      "functions": [
-        "BN_clear"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/bn.qv",
-      "functions": [
+        "BN_bin2bn",
+        "BN_bn2bin",
+        "BN_bn2binpad",
+        "BN_bn2lebinpad",
+        "BN_clear",
+        "BN_clear_free",
+        "BN_free",
         "BN_new"
       ],
       "package": "checkers/openssl-check"
@@ -151,27 +328,85 @@
     {
       "module": "openssl/bn.qv",
       "functions": [
-        "BN_clear_free"
+        "BN_bin2bn",
+        "BN_bn2bin",
+        "BN_bn2binpad",
+        "BN_bn2lebinpad",
+        "BN_clear",
+        "BN_clear_free",
+        "BN_free",
+        "BN_new"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/bn.qv",
       "functions": [
-        "BN_bn2bin"
+        "BN_bin2bn",
+        "BN_bn2bin",
+        "BN_bn2binpad",
+        "BN_bn2lebinpad",
+        "BN_clear",
+        "BN_clear_free",
+        "BN_free",
+        "BN_new"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/bn.qv",
+      "functions": [
+        "BN_bin2bn",
+        "BN_bn2bin",
+        "BN_bn2binpad",
+        "BN_bn2lebinpad",
+        "BN_clear",
+        "BN_clear_free",
+        "BN_free",
+        "BN_new"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/bn.qv",
+      "functions": [
+        "BN_bin2bn",
+        "BN_bn2bin",
+        "BN_bn2binpad",
+        "BN_bn2lebinpad",
+        "BN_clear",
+        "BN_clear_free",
+        "BN_free",
+        "BN_new"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/bn.qv",
+      "functions": [
+        "BN_bin2bn",
+        "BN_bn2bin",
+        "BN_bn2binpad",
+        "BN_bn2lebinpad",
+        "BN_clear",
+        "BN_clear_free",
+        "BN_free",
+        "BN_new"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/client_cert_engine.qv",
       "functions": [
-        "ENGINE_set_init_function"
+        "ENGINE_set_init_function",
+        "SSL_CTX_set_client_cert_engine"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/client_cert_engine.qv",
       "functions": [
+        "ENGINE_set_init_function",
         "SSL_CTX_set_client_cert_engine"
       ],
       "package": "checkers/openssl-check"
@@ -186,48 +421,90 @@
     {
       "module": "openssl/err.qv",
       "functions": [
-        "ERR_clear_error"
+        "ERR_clear_error",
+        "ERR_error_string_n",
+        "ERR_get_error",
+        "ERR_lib_error_string",
+        "ERR_peek_error",
+        "ERR_peek_last_error",
+        "ERR_reason_error_string"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/err.qv",
       "functions": [
-        "ERR_error_string_n"
+        "ERR_clear_error",
+        "ERR_error_string_n",
+        "ERR_get_error",
+        "ERR_lib_error_string",
+        "ERR_peek_error",
+        "ERR_peek_last_error",
+        "ERR_reason_error_string"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/err.qv",
       "functions": [
-        "ERR_get_error"
+        "ERR_clear_error",
+        "ERR_error_string_n",
+        "ERR_get_error",
+        "ERR_lib_error_string",
+        "ERR_peek_error",
+        "ERR_peek_last_error",
+        "ERR_reason_error_string"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/err.qv",
       "functions": [
-        "ERR_peek_error"
+        "ERR_clear_error",
+        "ERR_error_string_n",
+        "ERR_get_error",
+        "ERR_lib_error_string",
+        "ERR_peek_error",
+        "ERR_peek_last_error",
+        "ERR_reason_error_string"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/err.qv",
       "functions": [
-        "ERR_peek_last_error"
+        "ERR_clear_error",
+        "ERR_error_string_n",
+        "ERR_get_error",
+        "ERR_lib_error_string",
+        "ERR_peek_error",
+        "ERR_peek_last_error",
+        "ERR_reason_error_string"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/err.qv",
       "functions": [
-        "ERR_lib_error_string"
+        "ERR_clear_error",
+        "ERR_error_string_n",
+        "ERR_get_error",
+        "ERR_lib_error_string",
+        "ERR_peek_error",
+        "ERR_peek_last_error",
+        "ERR_reason_error_string"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/err.qv",
       "functions": [
+        "ERR_clear_error",
+        "ERR_error_string_n",
+        "ERR_get_error",
+        "ERR_lib_error_string",
+        "ERR_peek_error",
+        "ERR_peek_last_error",
         "ERR_reason_error_string"
       ],
       "package": "checkers/openssl-check"
@@ -235,27 +512,10 @@
     {
       "module": "openssl/evp.qv",
       "functions": [
-        "EVP_PKEY_free"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/evp.qv",
-      "functions": [
-        "EVP_PKEY_sign_init"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/evp.qv",
-      "functions": [
-        "EVP_PKEY_sign"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/evp.qv",
-      "functions": [
+        "EVP_PKEY_free",
+        "EVP_PKEY_sign",
+        "EVP_PKEY_sign_init",
+        "EVP_PKEY_sign_message_final",
         "EVP_PKEY_sign_message_update"
       ],
       "package": "checkers/openssl-check"
@@ -263,139 +523,575 @@
     {
       "module": "openssl/evp.qv",
       "functions": [
-        "EVP_PKEY_sign_message_final"
+        "EVP_PKEY_free",
+        "EVP_PKEY_sign",
+        "EVP_PKEY_sign_init",
+        "EVP_PKEY_sign_message_final",
+        "EVP_PKEY_sign_message_update"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/evp.qv",
+      "functions": [
+        "EVP_PKEY_free",
+        "EVP_PKEY_sign",
+        "EVP_PKEY_sign_init",
+        "EVP_PKEY_sign_message_final",
+        "EVP_PKEY_sign_message_update"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/evp.qv",
+      "functions": [
+        "EVP_PKEY_free",
+        "EVP_PKEY_sign",
+        "EVP_PKEY_sign_init",
+        "EVP_PKEY_sign_message_final",
+        "EVP_PKEY_sign_message_update"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/evp.qv",
+      "functions": [
+        "EVP_PKEY_free",
+        "EVP_PKEY_sign",
+        "EVP_PKEY_sign_init",
+        "EVP_PKEY_sign_message_final",
+        "EVP_PKEY_sign_message_update"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/evp_digest.qv",
       "functions": [
-        "EVP_DigestFinal_ex"
+        "EVP_DecodeBlock",
+        "EVP_DigestFinalXOF",
+        "EVP_DigestFinal_ex",
+        "EVP_DigestSqueeze",
+        "EVP_DigestUpdate",
+        "EVP_EncodeBlock",
+        "EVP_MD_CTX_free",
+        "EVP_MD_CTX_new",
+        "EVP_MD_fetch",
+        "EVP_MD_get_block_size",
+        "EVP_MD_get_flags",
+        "EVP_MD_get_pkey_type",
+        "EVP_MD_get_size",
+        "EVP_MD_get_type",
+        "EVP_md5",
+        "EVP_sha1",
+        "EVP_sha224",
+        "EVP_sha256",
+        "EVP_sha384",
+        "EVP_sha512",
+        "EVP_sha512_224",
+        "EVP_sha512_256"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/evp_digest.qv",
       "functions": [
-        "EVP_DigestUpdate"
+        "EVP_DecodeBlock",
+        "EVP_DigestFinalXOF",
+        "EVP_DigestFinal_ex",
+        "EVP_DigestSqueeze",
+        "EVP_DigestUpdate",
+        "EVP_EncodeBlock",
+        "EVP_MD_CTX_free",
+        "EVP_MD_CTX_new",
+        "EVP_MD_fetch",
+        "EVP_MD_get_block_size",
+        "EVP_MD_get_flags",
+        "EVP_MD_get_pkey_type",
+        "EVP_MD_get_size",
+        "EVP_MD_get_type",
+        "EVP_md5",
+        "EVP_sha1",
+        "EVP_sha224",
+        "EVP_sha256",
+        "EVP_sha384",
+        "EVP_sha512",
+        "EVP_sha512_224",
+        "EVP_sha512_256"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/evp_digest.qv",
       "functions": [
-        "EVP_EncodeBlock"
+        "EVP_DecodeBlock",
+        "EVP_DigestFinalXOF",
+        "EVP_DigestFinal_ex",
+        "EVP_DigestSqueeze",
+        "EVP_DigestUpdate",
+        "EVP_EncodeBlock",
+        "EVP_MD_CTX_free",
+        "EVP_MD_CTX_new",
+        "EVP_MD_fetch",
+        "EVP_MD_get_block_size",
+        "EVP_MD_get_flags",
+        "EVP_MD_get_pkey_type",
+        "EVP_MD_get_size",
+        "EVP_MD_get_type",
+        "EVP_md5",
+        "EVP_sha1",
+        "EVP_sha224",
+        "EVP_sha256",
+        "EVP_sha384",
+        "EVP_sha512",
+        "EVP_sha512_224",
+        "EVP_sha512_256"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/evp_digest.qv",
       "functions": [
-        "EVP_MD_CTX_free"
+        "EVP_DecodeBlock",
+        "EVP_DigestFinalXOF",
+        "EVP_DigestFinal_ex",
+        "EVP_DigestSqueeze",
+        "EVP_DigestUpdate",
+        "EVP_EncodeBlock",
+        "EVP_MD_CTX_free",
+        "EVP_MD_CTX_new",
+        "EVP_MD_fetch",
+        "EVP_MD_get_block_size",
+        "EVP_MD_get_flags",
+        "EVP_MD_get_pkey_type",
+        "EVP_MD_get_size",
+        "EVP_MD_get_type",
+        "EVP_md5",
+        "EVP_sha1",
+        "EVP_sha224",
+        "EVP_sha256",
+        "EVP_sha384",
+        "EVP_sha512",
+        "EVP_sha512_224",
+        "EVP_sha512_256"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/evp_digest.qv",
       "functions": [
-        "EVP_MD_CTX_new"
+        "EVP_DecodeBlock",
+        "EVP_DigestFinalXOF",
+        "EVP_DigestFinal_ex",
+        "EVP_DigestSqueeze",
+        "EVP_DigestUpdate",
+        "EVP_EncodeBlock",
+        "EVP_MD_CTX_free",
+        "EVP_MD_CTX_new",
+        "EVP_MD_fetch",
+        "EVP_MD_get_block_size",
+        "EVP_MD_get_flags",
+        "EVP_MD_get_pkey_type",
+        "EVP_MD_get_size",
+        "EVP_MD_get_type",
+        "EVP_md5",
+        "EVP_sha1",
+        "EVP_sha224",
+        "EVP_sha256",
+        "EVP_sha384",
+        "EVP_sha512",
+        "EVP_sha512_224",
+        "EVP_sha512_256"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/evp_digest.qv",
       "functions": [
-        "EVP_MD_fetch"
+        "EVP_DecodeBlock",
+        "EVP_DigestFinalXOF",
+        "EVP_DigestFinal_ex",
+        "EVP_DigestSqueeze",
+        "EVP_DigestUpdate",
+        "EVP_EncodeBlock",
+        "EVP_MD_CTX_free",
+        "EVP_MD_CTX_new",
+        "EVP_MD_fetch",
+        "EVP_MD_get_block_size",
+        "EVP_MD_get_flags",
+        "EVP_MD_get_pkey_type",
+        "EVP_MD_get_size",
+        "EVP_MD_get_type",
+        "EVP_md5",
+        "EVP_sha1",
+        "EVP_sha224",
+        "EVP_sha256",
+        "EVP_sha384",
+        "EVP_sha512",
+        "EVP_sha512_224",
+        "EVP_sha512_256"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/evp_digest.qv",
       "functions": [
-        "EVP_md5"
+        "EVP_DecodeBlock",
+        "EVP_DigestFinalXOF",
+        "EVP_DigestFinal_ex",
+        "EVP_DigestSqueeze",
+        "EVP_DigestUpdate",
+        "EVP_EncodeBlock",
+        "EVP_MD_CTX_free",
+        "EVP_MD_CTX_new",
+        "EVP_MD_fetch",
+        "EVP_MD_get_block_size",
+        "EVP_MD_get_flags",
+        "EVP_MD_get_pkey_type",
+        "EVP_MD_get_size",
+        "EVP_MD_get_type",
+        "EVP_md5",
+        "EVP_sha1",
+        "EVP_sha224",
+        "EVP_sha256",
+        "EVP_sha384",
+        "EVP_sha512",
+        "EVP_sha512_224",
+        "EVP_sha512_256"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/evp_digest.qv",
       "functions": [
-        "EVP_sha256"
+        "EVP_DecodeBlock",
+        "EVP_DigestFinalXOF",
+        "EVP_DigestFinal_ex",
+        "EVP_DigestSqueeze",
+        "EVP_DigestUpdate",
+        "EVP_EncodeBlock",
+        "EVP_MD_CTX_free",
+        "EVP_MD_CTX_new",
+        "EVP_MD_fetch",
+        "EVP_MD_get_block_size",
+        "EVP_MD_get_flags",
+        "EVP_MD_get_pkey_type",
+        "EVP_MD_get_size",
+        "EVP_MD_get_type",
+        "EVP_md5",
+        "EVP_sha1",
+        "EVP_sha224",
+        "EVP_sha256",
+        "EVP_sha384",
+        "EVP_sha512",
+        "EVP_sha512_224",
+        "EVP_sha512_256"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/evp_digest.qv",
       "functions": [
-        "EVP_sha512"
+        "EVP_DecodeBlock",
+        "EVP_DigestFinalXOF",
+        "EVP_DigestFinal_ex",
+        "EVP_DigestSqueeze",
+        "EVP_DigestUpdate",
+        "EVP_EncodeBlock",
+        "EVP_MD_CTX_free",
+        "EVP_MD_CTX_new",
+        "EVP_MD_fetch",
+        "EVP_MD_get_block_size",
+        "EVP_MD_get_flags",
+        "EVP_MD_get_pkey_type",
+        "EVP_MD_get_size",
+        "EVP_MD_get_type",
+        "EVP_md5",
+        "EVP_sha1",
+        "EVP_sha224",
+        "EVP_sha256",
+        "EVP_sha384",
+        "EVP_sha512",
+        "EVP_sha512_224",
+        "EVP_sha512_256"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/evp_digest.qv",
       "functions": [
-        "EVP_DigestFinalXOF"
+        "EVP_DecodeBlock",
+        "EVP_DigestFinalXOF",
+        "EVP_DigestFinal_ex",
+        "EVP_DigestSqueeze",
+        "EVP_DigestUpdate",
+        "EVP_EncodeBlock",
+        "EVP_MD_CTX_free",
+        "EVP_MD_CTX_new",
+        "EVP_MD_fetch",
+        "EVP_MD_get_block_size",
+        "EVP_MD_get_flags",
+        "EVP_MD_get_pkey_type",
+        "EVP_MD_get_size",
+        "EVP_MD_get_type",
+        "EVP_md5",
+        "EVP_sha1",
+        "EVP_sha224",
+        "EVP_sha256",
+        "EVP_sha384",
+        "EVP_sha512",
+        "EVP_sha512_224",
+        "EVP_sha512_256"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/evp_digest.qv",
       "functions": [
-        "EVP_DigestSqueeze"
+        "EVP_DecodeBlock",
+        "EVP_DigestFinalXOF",
+        "EVP_DigestFinal_ex",
+        "EVP_DigestSqueeze",
+        "EVP_DigestUpdate",
+        "EVP_EncodeBlock",
+        "EVP_MD_CTX_free",
+        "EVP_MD_CTX_new",
+        "EVP_MD_fetch",
+        "EVP_MD_get_block_size",
+        "EVP_MD_get_flags",
+        "EVP_MD_get_pkey_type",
+        "EVP_MD_get_size",
+        "EVP_MD_get_type",
+        "EVP_md5",
+        "EVP_sha1",
+        "EVP_sha224",
+        "EVP_sha256",
+        "EVP_sha384",
+        "EVP_sha512",
+        "EVP_sha512_224",
+        "EVP_sha512_256"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/evp_digest.qv",
       "functions": [
-        "EVP_MD_get_size"
+        "EVP_DecodeBlock",
+        "EVP_DigestFinalXOF",
+        "EVP_DigestFinal_ex",
+        "EVP_DigestSqueeze",
+        "EVP_DigestUpdate",
+        "EVP_EncodeBlock",
+        "EVP_MD_CTX_free",
+        "EVP_MD_CTX_new",
+        "EVP_MD_fetch",
+        "EVP_MD_get_block_size",
+        "EVP_MD_get_flags",
+        "EVP_MD_get_pkey_type",
+        "EVP_MD_get_size",
+        "EVP_MD_get_type",
+        "EVP_md5",
+        "EVP_sha1",
+        "EVP_sha224",
+        "EVP_sha256",
+        "EVP_sha384",
+        "EVP_sha512",
+        "EVP_sha512_224",
+        "EVP_sha512_256"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/evp_digest.qv",
       "functions": [
-        "EVP_DecodeBlock"
+        "EVP_DecodeBlock",
+        "EVP_DigestFinalXOF",
+        "EVP_DigestFinal_ex",
+        "EVP_DigestSqueeze",
+        "EVP_DigestUpdate",
+        "EVP_EncodeBlock",
+        "EVP_MD_CTX_free",
+        "EVP_MD_CTX_new",
+        "EVP_MD_fetch",
+        "EVP_MD_get_block_size",
+        "EVP_MD_get_flags",
+        "EVP_MD_get_pkey_type",
+        "EVP_MD_get_size",
+        "EVP_MD_get_type",
+        "EVP_md5",
+        "EVP_sha1",
+        "EVP_sha224",
+        "EVP_sha256",
+        "EVP_sha384",
+        "EVP_sha512",
+        "EVP_sha512_224",
+        "EVP_sha512_256"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/evp_digest.qv",
       "functions": [
-        "EVP_MD_get_block_size"
+        "EVP_DecodeBlock",
+        "EVP_DigestFinalXOF",
+        "EVP_DigestFinal_ex",
+        "EVP_DigestSqueeze",
+        "EVP_DigestUpdate",
+        "EVP_EncodeBlock",
+        "EVP_MD_CTX_free",
+        "EVP_MD_CTX_new",
+        "EVP_MD_fetch",
+        "EVP_MD_get_block_size",
+        "EVP_MD_get_flags",
+        "EVP_MD_get_pkey_type",
+        "EVP_MD_get_size",
+        "EVP_MD_get_type",
+        "EVP_md5",
+        "EVP_sha1",
+        "EVP_sha224",
+        "EVP_sha256",
+        "EVP_sha384",
+        "EVP_sha512",
+        "EVP_sha512_224",
+        "EVP_sha512_256"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/evp_digest.qv",
       "functions": [
-        "EVP_sha1"
+        "EVP_DecodeBlock",
+        "EVP_DigestFinalXOF",
+        "EVP_DigestFinal_ex",
+        "EVP_DigestSqueeze",
+        "EVP_DigestUpdate",
+        "EVP_EncodeBlock",
+        "EVP_MD_CTX_free",
+        "EVP_MD_CTX_new",
+        "EVP_MD_fetch",
+        "EVP_MD_get_block_size",
+        "EVP_MD_get_flags",
+        "EVP_MD_get_pkey_type",
+        "EVP_MD_get_size",
+        "EVP_MD_get_type",
+        "EVP_md5",
+        "EVP_sha1",
+        "EVP_sha224",
+        "EVP_sha256",
+        "EVP_sha384",
+        "EVP_sha512",
+        "EVP_sha512_224",
+        "EVP_sha512_256"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/evp_digest.qv",
       "functions": [
-        "EVP_sha384"
+        "EVP_DecodeBlock",
+        "EVP_DigestFinalXOF",
+        "EVP_DigestFinal_ex",
+        "EVP_DigestSqueeze",
+        "EVP_DigestUpdate",
+        "EVP_EncodeBlock",
+        "EVP_MD_CTX_free",
+        "EVP_MD_CTX_new",
+        "EVP_MD_fetch",
+        "EVP_MD_get_block_size",
+        "EVP_MD_get_flags",
+        "EVP_MD_get_pkey_type",
+        "EVP_MD_get_size",
+        "EVP_MD_get_type",
+        "EVP_md5",
+        "EVP_sha1",
+        "EVP_sha224",
+        "EVP_sha256",
+        "EVP_sha384",
+        "EVP_sha512",
+        "EVP_sha512_224",
+        "EVP_sha512_256"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/evp_digest.qv",
       "functions": [
-        "EVP_sha224"
+        "EVP_DecodeBlock",
+        "EVP_DigestFinalXOF",
+        "EVP_DigestFinal_ex",
+        "EVP_DigestSqueeze",
+        "EVP_DigestUpdate",
+        "EVP_EncodeBlock",
+        "EVP_MD_CTX_free",
+        "EVP_MD_CTX_new",
+        "EVP_MD_fetch",
+        "EVP_MD_get_block_size",
+        "EVP_MD_get_flags",
+        "EVP_MD_get_pkey_type",
+        "EVP_MD_get_size",
+        "EVP_MD_get_type",
+        "EVP_md5",
+        "EVP_sha1",
+        "EVP_sha224",
+        "EVP_sha256",
+        "EVP_sha384",
+        "EVP_sha512",
+        "EVP_sha512_224",
+        "EVP_sha512_256"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/evp_digest.qv",
       "functions": [
-        "EVP_sha512_224"
+        "EVP_DecodeBlock",
+        "EVP_DigestFinalXOF",
+        "EVP_DigestFinal_ex",
+        "EVP_DigestSqueeze",
+        "EVP_DigestUpdate",
+        "EVP_EncodeBlock",
+        "EVP_MD_CTX_free",
+        "EVP_MD_CTX_new",
+        "EVP_MD_fetch",
+        "EVP_MD_get_block_size",
+        "EVP_MD_get_flags",
+        "EVP_MD_get_pkey_type",
+        "EVP_MD_get_size",
+        "EVP_MD_get_type",
+        "EVP_md5",
+        "EVP_sha1",
+        "EVP_sha224",
+        "EVP_sha256",
+        "EVP_sha384",
+        "EVP_sha512",
+        "EVP_sha512_224",
+        "EVP_sha512_256"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/evp_digest.qv",
       "functions": [
+        "EVP_DecodeBlock",
+        "EVP_DigestFinalXOF",
+        "EVP_DigestFinal_ex",
+        "EVP_DigestSqueeze",
+        "EVP_DigestUpdate",
+        "EVP_EncodeBlock",
+        "EVP_MD_CTX_free",
+        "EVP_MD_CTX_new",
+        "EVP_MD_fetch",
+        "EVP_MD_get_block_size",
+        "EVP_MD_get_flags",
+        "EVP_MD_get_pkey_type",
+        "EVP_MD_get_size",
+        "EVP_MD_get_type",
+        "EVP_md5",
+        "EVP_sha1",
+        "EVP_sha224",
+        "EVP_sha256",
+        "EVP_sha384",
+        "EVP_sha512",
+        "EVP_sha512_224",
         "EVP_sha512_256"
       ],
       "package": "checkers/openssl-check"
@@ -403,13 +1099,15 @@
     {
       "module": "openssl/init.qv",
       "functions": [
-        "EVP_default_properties_is_fips_enabled"
+        "EVP_default_properties_is_fips_enabled",
+        "OPENSSL_init_ssl"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/init.qv",
       "functions": [
+        "EVP_default_properties_is_fips_enabled",
         "OPENSSL_init_ssl"
       ],
       "package": "checkers/openssl-check"
@@ -417,13 +1115,15 @@
     {
       "module": "openssl/lookup.qv",
       "functions": [
-        "BIO_new_file"
+        "BIO_new_file",
+        "ENGINE_by_id"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/lookup.qv",
       "functions": [
+        "BIO_new_file",
         "ENGINE_by_id"
       ],
       "package": "checkers/openssl-check"
@@ -431,13 +1131,15 @@
     {
       "module": "openssl/pem.qv",
       "functions": [
-        "PEM_read_bio_PrivateKey"
+        "PEM_read_bio_PrivateKey",
+        "PEM_read_bio_X509"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/pem.qv",
       "functions": [
+        "PEM_read_bio_PrivateKey",
         "PEM_read_bio_X509"
       ],
       "package": "checkers/openssl-check"
@@ -445,13 +1147,15 @@
     {
       "module": "openssl/pkcs12.qv",
       "functions": [
-        "PKCS12_free"
+        "PKCS12_free",
+        "d2i_PKCS12_bio"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/pkcs12.qv",
       "functions": [
+        "PKCS12_free",
         "d2i_PKCS12_bio"
       ],
       "package": "checkers/openssl-check"
@@ -459,41 +1163,23 @@
     {
       "module": "openssl/ssl.qv",
       "functions": [
-        "SSL_CTX_free"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/ssl.qv",
-      "functions": [
-        "SSL_CTX_new"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/ssl.qv",
-      "functions": [
-        "SSL_free"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/ssl.qv",
-      "functions": [
-        "SSL_new"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/ssl.qv",
-      "functions": [
-        "SSL_shutdown"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/ssl.qv",
-      "functions": [
+        "SSL_CTX_free",
+        "SSL_CTX_new",
+        "SSL_clear_options",
+        "SSL_ct_is_enabled",
+        "SSL_free",
+        "SSL_get0_peer_certificate",
+        "SSL_get_options",
+        "SSL_get_security_level",
+        "SSL_is_server",
+        "SSL_new",
+        "SSL_set_alpn_protos",
+        "SSL_set_options",
+        "SSL_set_verify_depth",
+        "SSL_shutdown",
+        "SSL_state_string",
+        "TLS_client_method",
+        "TLS_method",
         "TLS_server_method"
       ],
       "package": "checkers/openssl-check"
@@ -501,216 +1187,418 @@
     {
       "module": "openssl/ssl.qv",
       "functions": [
-        "SSL_set_alpn_protos"
+        "SSL_CTX_free",
+        "SSL_CTX_new",
+        "SSL_clear_options",
+        "SSL_ct_is_enabled",
+        "SSL_free",
+        "SSL_get0_peer_certificate",
+        "SSL_get_options",
+        "SSL_get_security_level",
+        "SSL_is_server",
+        "SSL_new",
+        "SSL_set_alpn_protos",
+        "SSL_set_options",
+        "SSL_set_verify_depth",
+        "SSL_shutdown",
+        "SSL_state_string",
+        "TLS_client_method",
+        "TLS_method",
+        "TLS_server_method"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/ssl.qv",
       "functions": [
-        "SSL_get0_peer_certificate"
+        "SSL_CTX_free",
+        "SSL_CTX_new",
+        "SSL_clear_options",
+        "SSL_ct_is_enabled",
+        "SSL_free",
+        "SSL_get0_peer_certificate",
+        "SSL_get_options",
+        "SSL_get_security_level",
+        "SSL_is_server",
+        "SSL_new",
+        "SSL_set_alpn_protos",
+        "SSL_set_options",
+        "SSL_set_verify_depth",
+        "SSL_shutdown",
+        "SSL_state_string",
+        "TLS_client_method",
+        "TLS_method",
+        "TLS_server_method"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/ssl.qv",
       "functions": [
-        "TLS_client_method"
+        "SSL_CTX_free",
+        "SSL_CTX_new",
+        "SSL_clear_options",
+        "SSL_ct_is_enabled",
+        "SSL_free",
+        "SSL_get0_peer_certificate",
+        "SSL_get_options",
+        "SSL_get_security_level",
+        "SSL_is_server",
+        "SSL_new",
+        "SSL_set_alpn_protos",
+        "SSL_set_options",
+        "SSL_set_verify_depth",
+        "SSL_shutdown",
+        "SSL_state_string",
+        "TLS_client_method",
+        "TLS_method",
+        "TLS_server_method"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/ssl.qv",
       "functions": [
-        "SSL_clear_options"
+        "SSL_CTX_free",
+        "SSL_CTX_new",
+        "SSL_clear_options",
+        "SSL_ct_is_enabled",
+        "SSL_free",
+        "SSL_get0_peer_certificate",
+        "SSL_get_options",
+        "SSL_get_security_level",
+        "SSL_is_server",
+        "SSL_new",
+        "SSL_set_alpn_protos",
+        "SSL_set_options",
+        "SSL_set_verify_depth",
+        "SSL_shutdown",
+        "SSL_state_string",
+        "TLS_client_method",
+        "TLS_method",
+        "TLS_server_method"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/ssl.qv",
       "functions": [
-        "SSL_get_options"
+        "SSL_CTX_free",
+        "SSL_CTX_new",
+        "SSL_clear_options",
+        "SSL_ct_is_enabled",
+        "SSL_free",
+        "SSL_get0_peer_certificate",
+        "SSL_get_options",
+        "SSL_get_security_level",
+        "SSL_is_server",
+        "SSL_new",
+        "SSL_set_alpn_protos",
+        "SSL_set_options",
+        "SSL_set_verify_depth",
+        "SSL_shutdown",
+        "SSL_state_string",
+        "TLS_client_method",
+        "TLS_method",
+        "TLS_server_method"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/ssl.qv",
       "functions": [
-        "SSL_get_security_level"
+        "SSL_CTX_free",
+        "SSL_CTX_new",
+        "SSL_clear_options",
+        "SSL_ct_is_enabled",
+        "SSL_free",
+        "SSL_get0_peer_certificate",
+        "SSL_get_options",
+        "SSL_get_security_level",
+        "SSL_is_server",
+        "SSL_new",
+        "SSL_set_alpn_protos",
+        "SSL_set_options",
+        "SSL_set_verify_depth",
+        "SSL_shutdown",
+        "SSL_state_string",
+        "TLS_client_method",
+        "TLS_method",
+        "TLS_server_method"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/ssl.qv",
       "functions": [
-        "SSL_set_options"
+        "SSL_CTX_free",
+        "SSL_CTX_new",
+        "SSL_clear_options",
+        "SSL_ct_is_enabled",
+        "SSL_free",
+        "SSL_get0_peer_certificate",
+        "SSL_get_options",
+        "SSL_get_security_level",
+        "SSL_is_server",
+        "SSL_new",
+        "SSL_set_alpn_protos",
+        "SSL_set_options",
+        "SSL_set_verify_depth",
+        "SSL_shutdown",
+        "SSL_state_string",
+        "TLS_client_method",
+        "TLS_method",
+        "TLS_server_method"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/ssl.qv",
       "functions": [
-        "TLS_method"
+        "SSL_CTX_free",
+        "SSL_CTX_new",
+        "SSL_clear_options",
+        "SSL_ct_is_enabled",
+        "SSL_free",
+        "SSL_get0_peer_certificate",
+        "SSL_get_options",
+        "SSL_get_security_level",
+        "SSL_is_server",
+        "SSL_new",
+        "SSL_set_alpn_protos",
+        "SSL_set_options",
+        "SSL_set_verify_depth",
+        "SSL_shutdown",
+        "SSL_state_string",
+        "TLS_client_method",
+        "TLS_method",
+        "TLS_server_method"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/ssl.qv",
       "functions": [
-        "SSL_ct_is_enabled"
+        "SSL_CTX_free",
+        "SSL_CTX_new",
+        "SSL_clear_options",
+        "SSL_ct_is_enabled",
+        "SSL_free",
+        "SSL_get0_peer_certificate",
+        "SSL_get_options",
+        "SSL_get_security_level",
+        "SSL_is_server",
+        "SSL_new",
+        "SSL_set_alpn_protos",
+        "SSL_set_options",
+        "SSL_set_verify_depth",
+        "SSL_shutdown",
+        "SSL_state_string",
+        "TLS_client_method",
+        "TLS_method",
+        "TLS_server_method"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/ssl.qv",
       "functions": [
-        "SSL_is_server"
+        "SSL_CTX_free",
+        "SSL_CTX_new",
+        "SSL_clear_options",
+        "SSL_ct_is_enabled",
+        "SSL_free",
+        "SSL_get0_peer_certificate",
+        "SSL_get_options",
+        "SSL_get_security_level",
+        "SSL_is_server",
+        "SSL_new",
+        "SSL_set_alpn_protos",
+        "SSL_set_options",
+        "SSL_set_verify_depth",
+        "SSL_shutdown",
+        "SSL_state_string",
+        "TLS_client_method",
+        "TLS_method",
+        "TLS_server_method"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/ssl.qv",
       "functions": [
-        "SSL_state_string"
+        "SSL_CTX_free",
+        "SSL_CTX_new",
+        "SSL_clear_options",
+        "SSL_ct_is_enabled",
+        "SSL_free",
+        "SSL_get0_peer_certificate",
+        "SSL_get_options",
+        "SSL_get_security_level",
+        "SSL_is_server",
+        "SSL_new",
+        "SSL_set_alpn_protos",
+        "SSL_set_options",
+        "SSL_set_verify_depth",
+        "SSL_shutdown",
+        "SSL_state_string",
+        "TLS_client_method",
+        "TLS_method",
+        "TLS_server_method"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl.qv",
+      "functions": [
+        "SSL_CTX_free",
+        "SSL_CTX_new",
+        "SSL_clear_options",
+        "SSL_ct_is_enabled",
+        "SSL_free",
+        "SSL_get0_peer_certificate",
+        "SSL_get_options",
+        "SSL_get_security_level",
+        "SSL_is_server",
+        "SSL_new",
+        "SSL_set_alpn_protos",
+        "SSL_set_options",
+        "SSL_set_verify_depth",
+        "SSL_shutdown",
+        "SSL_state_string",
+        "TLS_client_method",
+        "TLS_method",
+        "TLS_server_method"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl.qv",
+      "functions": [
+        "SSL_CTX_free",
+        "SSL_CTX_new",
+        "SSL_clear_options",
+        "SSL_ct_is_enabled",
+        "SSL_free",
+        "SSL_get0_peer_certificate",
+        "SSL_get_options",
+        "SSL_get_security_level",
+        "SSL_is_server",
+        "SSL_new",
+        "SSL_set_alpn_protos",
+        "SSL_set_options",
+        "SSL_set_verify_depth",
+        "SSL_shutdown",
+        "SSL_state_string",
+        "TLS_client_method",
+        "TLS_method",
+        "TLS_server_method"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl.qv",
+      "functions": [
+        "SSL_CTX_free",
+        "SSL_CTX_new",
+        "SSL_clear_options",
+        "SSL_ct_is_enabled",
+        "SSL_free",
+        "SSL_get0_peer_certificate",
+        "SSL_get_options",
+        "SSL_get_security_level",
+        "SSL_is_server",
+        "SSL_new",
+        "SSL_set_alpn_protos",
+        "SSL_set_options",
+        "SSL_set_verify_depth",
+        "SSL_shutdown",
+        "SSL_state_string",
+        "TLS_client_method",
+        "TLS_method",
+        "TLS_server_method"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl.qv",
+      "functions": [
+        "SSL_CTX_free",
+        "SSL_CTX_new",
+        "SSL_clear_options",
+        "SSL_ct_is_enabled",
+        "SSL_free",
+        "SSL_get0_peer_certificate",
+        "SSL_get_options",
+        "SSL_get_security_level",
+        "SSL_is_server",
+        "SSL_new",
+        "SSL_set_alpn_protos",
+        "SSL_set_options",
+        "SSL_set_verify_depth",
+        "SSL_shutdown",
+        "SSL_state_string",
+        "TLS_client_method",
+        "TLS_method",
+        "TLS_server_method"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl.qv",
+      "functions": [
+        "SSL_CTX_free",
+        "SSL_CTX_new",
+        "SSL_clear_options",
+        "SSL_ct_is_enabled",
+        "SSL_free",
+        "SSL_get0_peer_certificate",
+        "SSL_get_options",
+        "SSL_get_security_level",
+        "SSL_is_server",
+        "SSL_new",
+        "SSL_set_alpn_protos",
+        "SSL_set_options",
+        "SSL_set_verify_depth",
+        "SSL_shutdown",
+        "SSL_state_string",
+        "TLS_client_method",
+        "TLS_method",
+        "TLS_server_method"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/ssl_ctx.qv",
       "functions": [
-        "SSL_CTX_check_private_key"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/ssl_ctx.qv",
-      "functions": [
-        "SSL_CTX_get_cert_store"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/ssl_ctx.qv",
-      "functions": [
-        "SSL_CTX_load_verify_locations"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/ssl_ctx.qv",
-      "functions": [
-        "SSL_CTX_sess_set_get_cb"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/ssl_ctx.qv",
-      "functions": [
-        "SSL_CTX_sess_set_new_cb"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/ssl_ctx.qv",
-      "functions": [
-        "SSL_CTX_sess_set_remove_cb"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/ssl_ctx.qv",
-      "functions": [
-        "SSL_CTX_set_cert_cb"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/ssl_ctx.qv",
-      "functions": [
-        "SSL_CTX_set_client_cert_cb"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/ssl_ctx.qv",
-      "functions": [
-        "SSL_CTX_set_default_passwd_cb"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/ssl_ctx.qv",
-      "functions": [
-        "SSL_CTX_set_default_passwd_cb_userdata"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/ssl_ctx.qv",
-      "functions": [
-        "SSL_CTX_set_default_verify_paths"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/ssl_ctx.qv",
-      "functions": [
-        "SSL_CTX_set_info_callback"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/ssl_ctx.qv",
-      "functions": [
-        "SSL_CTX_set_msg_callback"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/ssl_ctx.qv",
-      "functions": [
-        "SSL_CTX_set_options"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/ssl_ctx.qv",
-      "functions": [
-        "SSL_CTX_set_security_callback"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/ssl_ctx.qv",
-      "functions": [
-        "SSL_CTX_set_verify"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/ssl_ctx.qv",
-      "functions": [
-        "SSL_CTX_use_PrivateKey"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/ssl_ctx.qv",
-      "functions": [
-        "SSL_CTX_use_PrivateKey_file"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/ssl_ctx.qv",
-      "functions": [
-        "SSL_CTX_use_certificate"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/ssl_ctx.qv",
-      "functions": [
+        "SSL_CTX_check_private_key",
+        "SSL_CTX_clear_options",
+        "SSL_CTX_ct_is_enabled",
+        "SSL_CTX_get0_certificate",
+        "SSL_CTX_get0_privatekey",
+        "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_options",
+        "SSL_CTX_get_security_level",
+        "SSL_CTX_load_verify_locations",
+        "SSL_CTX_sess_set_get_cb",
+        "SSL_CTX_sess_set_new_cb",
+        "SSL_CTX_sess_set_remove_cb",
+        "SSL_CTX_set_alpn_protos",
+        "SSL_CTX_set_cert_cb",
+        "SSL_CTX_set_client_cert_cb",
+        "SSL_CTX_set_default_passwd_cb",
+        "SSL_CTX_set_default_passwd_cb_userdata",
+        "SSL_CTX_set_default_verify_paths",
+        "SSL_CTX_set_info_callback",
+        "SSL_CTX_set_msg_callback",
+        "SSL_CTX_set_options",
+        "SSL_CTX_set_security_callback",
+        "SSL_CTX_set_security_level",
+        "SSL_CTX_set_verify",
+        "SSL_CTX_set_verify_depth",
+        "SSL_CTX_use_PrivateKey",
+        "SSL_CTX_use_PrivateKey_file",
+        "SSL_CTX_use_certificate",
         "SSL_CTX_use_certificate_chain_file"
       ],
       "package": "checkers/openssl-check"
@@ -718,188 +1606,1441 @@
     {
       "module": "openssl/ssl_ctx.qv",
       "functions": [
-        "SSL_CTX_clear_options"
+        "SSL_CTX_check_private_key",
+        "SSL_CTX_clear_options",
+        "SSL_CTX_ct_is_enabled",
+        "SSL_CTX_get0_certificate",
+        "SSL_CTX_get0_privatekey",
+        "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_options",
+        "SSL_CTX_get_security_level",
+        "SSL_CTX_load_verify_locations",
+        "SSL_CTX_sess_set_get_cb",
+        "SSL_CTX_sess_set_new_cb",
+        "SSL_CTX_sess_set_remove_cb",
+        "SSL_CTX_set_alpn_protos",
+        "SSL_CTX_set_cert_cb",
+        "SSL_CTX_set_client_cert_cb",
+        "SSL_CTX_set_default_passwd_cb",
+        "SSL_CTX_set_default_passwd_cb_userdata",
+        "SSL_CTX_set_default_verify_paths",
+        "SSL_CTX_set_info_callback",
+        "SSL_CTX_set_msg_callback",
+        "SSL_CTX_set_options",
+        "SSL_CTX_set_security_callback",
+        "SSL_CTX_set_security_level",
+        "SSL_CTX_set_verify",
+        "SSL_CTX_set_verify_depth",
+        "SSL_CTX_use_PrivateKey",
+        "SSL_CTX_use_PrivateKey_file",
+        "SSL_CTX_use_certificate",
+        "SSL_CTX_use_certificate_chain_file"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/ssl_ctx.qv",
       "functions": [
-        "SSL_CTX_set_alpn_protos"
+        "SSL_CTX_check_private_key",
+        "SSL_CTX_clear_options",
+        "SSL_CTX_ct_is_enabled",
+        "SSL_CTX_get0_certificate",
+        "SSL_CTX_get0_privatekey",
+        "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_options",
+        "SSL_CTX_get_security_level",
+        "SSL_CTX_load_verify_locations",
+        "SSL_CTX_sess_set_get_cb",
+        "SSL_CTX_sess_set_new_cb",
+        "SSL_CTX_sess_set_remove_cb",
+        "SSL_CTX_set_alpn_protos",
+        "SSL_CTX_set_cert_cb",
+        "SSL_CTX_set_client_cert_cb",
+        "SSL_CTX_set_default_passwd_cb",
+        "SSL_CTX_set_default_passwd_cb_userdata",
+        "SSL_CTX_set_default_verify_paths",
+        "SSL_CTX_set_info_callback",
+        "SSL_CTX_set_msg_callback",
+        "SSL_CTX_set_options",
+        "SSL_CTX_set_security_callback",
+        "SSL_CTX_set_security_level",
+        "SSL_CTX_set_verify",
+        "SSL_CTX_set_verify_depth",
+        "SSL_CTX_use_PrivateKey",
+        "SSL_CTX_use_PrivateKey_file",
+        "SSL_CTX_use_certificate",
+        "SSL_CTX_use_certificate_chain_file"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/ssl_ctx.qv",
       "functions": [
-        "SSL_CTX_get_options"
+        "SSL_CTX_check_private_key",
+        "SSL_CTX_clear_options",
+        "SSL_CTX_ct_is_enabled",
+        "SSL_CTX_get0_certificate",
+        "SSL_CTX_get0_privatekey",
+        "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_options",
+        "SSL_CTX_get_security_level",
+        "SSL_CTX_load_verify_locations",
+        "SSL_CTX_sess_set_get_cb",
+        "SSL_CTX_sess_set_new_cb",
+        "SSL_CTX_sess_set_remove_cb",
+        "SSL_CTX_set_alpn_protos",
+        "SSL_CTX_set_cert_cb",
+        "SSL_CTX_set_client_cert_cb",
+        "SSL_CTX_set_default_passwd_cb",
+        "SSL_CTX_set_default_passwd_cb_userdata",
+        "SSL_CTX_set_default_verify_paths",
+        "SSL_CTX_set_info_callback",
+        "SSL_CTX_set_msg_callback",
+        "SSL_CTX_set_options",
+        "SSL_CTX_set_security_callback",
+        "SSL_CTX_set_security_level",
+        "SSL_CTX_set_verify",
+        "SSL_CTX_set_verify_depth",
+        "SSL_CTX_use_PrivateKey",
+        "SSL_CTX_use_PrivateKey_file",
+        "SSL_CTX_use_certificate",
+        "SSL_CTX_use_certificate_chain_file"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/ssl_ctx.qv",
       "functions": [
-        "SSL_CTX_get_security_level"
+        "SSL_CTX_check_private_key",
+        "SSL_CTX_clear_options",
+        "SSL_CTX_ct_is_enabled",
+        "SSL_CTX_get0_certificate",
+        "SSL_CTX_get0_privatekey",
+        "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_options",
+        "SSL_CTX_get_security_level",
+        "SSL_CTX_load_verify_locations",
+        "SSL_CTX_sess_set_get_cb",
+        "SSL_CTX_sess_set_new_cb",
+        "SSL_CTX_sess_set_remove_cb",
+        "SSL_CTX_set_alpn_protos",
+        "SSL_CTX_set_cert_cb",
+        "SSL_CTX_set_client_cert_cb",
+        "SSL_CTX_set_default_passwd_cb",
+        "SSL_CTX_set_default_passwd_cb_userdata",
+        "SSL_CTX_set_default_verify_paths",
+        "SSL_CTX_set_info_callback",
+        "SSL_CTX_set_msg_callback",
+        "SSL_CTX_set_options",
+        "SSL_CTX_set_security_callback",
+        "SSL_CTX_set_security_level",
+        "SSL_CTX_set_verify",
+        "SSL_CTX_set_verify_depth",
+        "SSL_CTX_use_PrivateKey",
+        "SSL_CTX_use_PrivateKey_file",
+        "SSL_CTX_use_certificate",
+        "SSL_CTX_use_certificate_chain_file"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/ssl_ctx.qv",
       "functions": [
-        "SSL_CTX_set_security_level"
+        "SSL_CTX_check_private_key",
+        "SSL_CTX_clear_options",
+        "SSL_CTX_ct_is_enabled",
+        "SSL_CTX_get0_certificate",
+        "SSL_CTX_get0_privatekey",
+        "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_options",
+        "SSL_CTX_get_security_level",
+        "SSL_CTX_load_verify_locations",
+        "SSL_CTX_sess_set_get_cb",
+        "SSL_CTX_sess_set_new_cb",
+        "SSL_CTX_sess_set_remove_cb",
+        "SSL_CTX_set_alpn_protos",
+        "SSL_CTX_set_cert_cb",
+        "SSL_CTX_set_client_cert_cb",
+        "SSL_CTX_set_default_passwd_cb",
+        "SSL_CTX_set_default_passwd_cb_userdata",
+        "SSL_CTX_set_default_verify_paths",
+        "SSL_CTX_set_info_callback",
+        "SSL_CTX_set_msg_callback",
+        "SSL_CTX_set_options",
+        "SSL_CTX_set_security_callback",
+        "SSL_CTX_set_security_level",
+        "SSL_CTX_set_verify",
+        "SSL_CTX_set_verify_depth",
+        "SSL_CTX_use_PrivateKey",
+        "SSL_CTX_use_PrivateKey_file",
+        "SSL_CTX_use_certificate",
+        "SSL_CTX_use_certificate_chain_file"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/ssl_ctx.qv",
       "functions": [
-        "SSL_CTX_ct_is_enabled"
+        "SSL_CTX_check_private_key",
+        "SSL_CTX_clear_options",
+        "SSL_CTX_ct_is_enabled",
+        "SSL_CTX_get0_certificate",
+        "SSL_CTX_get0_privatekey",
+        "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_options",
+        "SSL_CTX_get_security_level",
+        "SSL_CTX_load_verify_locations",
+        "SSL_CTX_sess_set_get_cb",
+        "SSL_CTX_sess_set_new_cb",
+        "SSL_CTX_sess_set_remove_cb",
+        "SSL_CTX_set_alpn_protos",
+        "SSL_CTX_set_cert_cb",
+        "SSL_CTX_set_client_cert_cb",
+        "SSL_CTX_set_default_passwd_cb",
+        "SSL_CTX_set_default_passwd_cb_userdata",
+        "SSL_CTX_set_default_verify_paths",
+        "SSL_CTX_set_info_callback",
+        "SSL_CTX_set_msg_callback",
+        "SSL_CTX_set_options",
+        "SSL_CTX_set_security_callback",
+        "SSL_CTX_set_security_level",
+        "SSL_CTX_set_verify",
+        "SSL_CTX_set_verify_depth",
+        "SSL_CTX_use_PrivateKey",
+        "SSL_CTX_use_PrivateKey_file",
+        "SSL_CTX_use_certificate",
+        "SSL_CTX_use_certificate_chain_file"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl_ctx.qv",
+      "functions": [
+        "SSL_CTX_check_private_key",
+        "SSL_CTX_clear_options",
+        "SSL_CTX_ct_is_enabled",
+        "SSL_CTX_get0_certificate",
+        "SSL_CTX_get0_privatekey",
+        "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_options",
+        "SSL_CTX_get_security_level",
+        "SSL_CTX_load_verify_locations",
+        "SSL_CTX_sess_set_get_cb",
+        "SSL_CTX_sess_set_new_cb",
+        "SSL_CTX_sess_set_remove_cb",
+        "SSL_CTX_set_alpn_protos",
+        "SSL_CTX_set_cert_cb",
+        "SSL_CTX_set_client_cert_cb",
+        "SSL_CTX_set_default_passwd_cb",
+        "SSL_CTX_set_default_passwd_cb_userdata",
+        "SSL_CTX_set_default_verify_paths",
+        "SSL_CTX_set_info_callback",
+        "SSL_CTX_set_msg_callback",
+        "SSL_CTX_set_options",
+        "SSL_CTX_set_security_callback",
+        "SSL_CTX_set_security_level",
+        "SSL_CTX_set_verify",
+        "SSL_CTX_set_verify_depth",
+        "SSL_CTX_use_PrivateKey",
+        "SSL_CTX_use_PrivateKey_file",
+        "SSL_CTX_use_certificate",
+        "SSL_CTX_use_certificate_chain_file"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl_ctx.qv",
+      "functions": [
+        "SSL_CTX_check_private_key",
+        "SSL_CTX_clear_options",
+        "SSL_CTX_ct_is_enabled",
+        "SSL_CTX_get0_certificate",
+        "SSL_CTX_get0_privatekey",
+        "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_options",
+        "SSL_CTX_get_security_level",
+        "SSL_CTX_load_verify_locations",
+        "SSL_CTX_sess_set_get_cb",
+        "SSL_CTX_sess_set_new_cb",
+        "SSL_CTX_sess_set_remove_cb",
+        "SSL_CTX_set_alpn_protos",
+        "SSL_CTX_set_cert_cb",
+        "SSL_CTX_set_client_cert_cb",
+        "SSL_CTX_set_default_passwd_cb",
+        "SSL_CTX_set_default_passwd_cb_userdata",
+        "SSL_CTX_set_default_verify_paths",
+        "SSL_CTX_set_info_callback",
+        "SSL_CTX_set_msg_callback",
+        "SSL_CTX_set_options",
+        "SSL_CTX_set_security_callback",
+        "SSL_CTX_set_security_level",
+        "SSL_CTX_set_verify",
+        "SSL_CTX_set_verify_depth",
+        "SSL_CTX_use_PrivateKey",
+        "SSL_CTX_use_PrivateKey_file",
+        "SSL_CTX_use_certificate",
+        "SSL_CTX_use_certificate_chain_file"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl_ctx.qv",
+      "functions": [
+        "SSL_CTX_check_private_key",
+        "SSL_CTX_clear_options",
+        "SSL_CTX_ct_is_enabled",
+        "SSL_CTX_get0_certificate",
+        "SSL_CTX_get0_privatekey",
+        "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_options",
+        "SSL_CTX_get_security_level",
+        "SSL_CTX_load_verify_locations",
+        "SSL_CTX_sess_set_get_cb",
+        "SSL_CTX_sess_set_new_cb",
+        "SSL_CTX_sess_set_remove_cb",
+        "SSL_CTX_set_alpn_protos",
+        "SSL_CTX_set_cert_cb",
+        "SSL_CTX_set_client_cert_cb",
+        "SSL_CTX_set_default_passwd_cb",
+        "SSL_CTX_set_default_passwd_cb_userdata",
+        "SSL_CTX_set_default_verify_paths",
+        "SSL_CTX_set_info_callback",
+        "SSL_CTX_set_msg_callback",
+        "SSL_CTX_set_options",
+        "SSL_CTX_set_security_callback",
+        "SSL_CTX_set_security_level",
+        "SSL_CTX_set_verify",
+        "SSL_CTX_set_verify_depth",
+        "SSL_CTX_use_PrivateKey",
+        "SSL_CTX_use_PrivateKey_file",
+        "SSL_CTX_use_certificate",
+        "SSL_CTX_use_certificate_chain_file"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl_ctx.qv",
+      "functions": [
+        "SSL_CTX_check_private_key",
+        "SSL_CTX_clear_options",
+        "SSL_CTX_ct_is_enabled",
+        "SSL_CTX_get0_certificate",
+        "SSL_CTX_get0_privatekey",
+        "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_options",
+        "SSL_CTX_get_security_level",
+        "SSL_CTX_load_verify_locations",
+        "SSL_CTX_sess_set_get_cb",
+        "SSL_CTX_sess_set_new_cb",
+        "SSL_CTX_sess_set_remove_cb",
+        "SSL_CTX_set_alpn_protos",
+        "SSL_CTX_set_cert_cb",
+        "SSL_CTX_set_client_cert_cb",
+        "SSL_CTX_set_default_passwd_cb",
+        "SSL_CTX_set_default_passwd_cb_userdata",
+        "SSL_CTX_set_default_verify_paths",
+        "SSL_CTX_set_info_callback",
+        "SSL_CTX_set_msg_callback",
+        "SSL_CTX_set_options",
+        "SSL_CTX_set_security_callback",
+        "SSL_CTX_set_security_level",
+        "SSL_CTX_set_verify",
+        "SSL_CTX_set_verify_depth",
+        "SSL_CTX_use_PrivateKey",
+        "SSL_CTX_use_PrivateKey_file",
+        "SSL_CTX_use_certificate",
+        "SSL_CTX_use_certificate_chain_file"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl_ctx.qv",
+      "functions": [
+        "SSL_CTX_check_private_key",
+        "SSL_CTX_clear_options",
+        "SSL_CTX_ct_is_enabled",
+        "SSL_CTX_get0_certificate",
+        "SSL_CTX_get0_privatekey",
+        "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_options",
+        "SSL_CTX_get_security_level",
+        "SSL_CTX_load_verify_locations",
+        "SSL_CTX_sess_set_get_cb",
+        "SSL_CTX_sess_set_new_cb",
+        "SSL_CTX_sess_set_remove_cb",
+        "SSL_CTX_set_alpn_protos",
+        "SSL_CTX_set_cert_cb",
+        "SSL_CTX_set_client_cert_cb",
+        "SSL_CTX_set_default_passwd_cb",
+        "SSL_CTX_set_default_passwd_cb_userdata",
+        "SSL_CTX_set_default_verify_paths",
+        "SSL_CTX_set_info_callback",
+        "SSL_CTX_set_msg_callback",
+        "SSL_CTX_set_options",
+        "SSL_CTX_set_security_callback",
+        "SSL_CTX_set_security_level",
+        "SSL_CTX_set_verify",
+        "SSL_CTX_set_verify_depth",
+        "SSL_CTX_use_PrivateKey",
+        "SSL_CTX_use_PrivateKey_file",
+        "SSL_CTX_use_certificate",
+        "SSL_CTX_use_certificate_chain_file"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl_ctx.qv",
+      "functions": [
+        "SSL_CTX_check_private_key",
+        "SSL_CTX_clear_options",
+        "SSL_CTX_ct_is_enabled",
+        "SSL_CTX_get0_certificate",
+        "SSL_CTX_get0_privatekey",
+        "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_options",
+        "SSL_CTX_get_security_level",
+        "SSL_CTX_load_verify_locations",
+        "SSL_CTX_sess_set_get_cb",
+        "SSL_CTX_sess_set_new_cb",
+        "SSL_CTX_sess_set_remove_cb",
+        "SSL_CTX_set_alpn_protos",
+        "SSL_CTX_set_cert_cb",
+        "SSL_CTX_set_client_cert_cb",
+        "SSL_CTX_set_default_passwd_cb",
+        "SSL_CTX_set_default_passwd_cb_userdata",
+        "SSL_CTX_set_default_verify_paths",
+        "SSL_CTX_set_info_callback",
+        "SSL_CTX_set_msg_callback",
+        "SSL_CTX_set_options",
+        "SSL_CTX_set_security_callback",
+        "SSL_CTX_set_security_level",
+        "SSL_CTX_set_verify",
+        "SSL_CTX_set_verify_depth",
+        "SSL_CTX_use_PrivateKey",
+        "SSL_CTX_use_PrivateKey_file",
+        "SSL_CTX_use_certificate",
+        "SSL_CTX_use_certificate_chain_file"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl_ctx.qv",
+      "functions": [
+        "SSL_CTX_check_private_key",
+        "SSL_CTX_clear_options",
+        "SSL_CTX_ct_is_enabled",
+        "SSL_CTX_get0_certificate",
+        "SSL_CTX_get0_privatekey",
+        "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_options",
+        "SSL_CTX_get_security_level",
+        "SSL_CTX_load_verify_locations",
+        "SSL_CTX_sess_set_get_cb",
+        "SSL_CTX_sess_set_new_cb",
+        "SSL_CTX_sess_set_remove_cb",
+        "SSL_CTX_set_alpn_protos",
+        "SSL_CTX_set_cert_cb",
+        "SSL_CTX_set_client_cert_cb",
+        "SSL_CTX_set_default_passwd_cb",
+        "SSL_CTX_set_default_passwd_cb_userdata",
+        "SSL_CTX_set_default_verify_paths",
+        "SSL_CTX_set_info_callback",
+        "SSL_CTX_set_msg_callback",
+        "SSL_CTX_set_options",
+        "SSL_CTX_set_security_callback",
+        "SSL_CTX_set_security_level",
+        "SSL_CTX_set_verify",
+        "SSL_CTX_set_verify_depth",
+        "SSL_CTX_use_PrivateKey",
+        "SSL_CTX_use_PrivateKey_file",
+        "SSL_CTX_use_certificate",
+        "SSL_CTX_use_certificate_chain_file"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl_ctx.qv",
+      "functions": [
+        "SSL_CTX_check_private_key",
+        "SSL_CTX_clear_options",
+        "SSL_CTX_ct_is_enabled",
+        "SSL_CTX_get0_certificate",
+        "SSL_CTX_get0_privatekey",
+        "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_options",
+        "SSL_CTX_get_security_level",
+        "SSL_CTX_load_verify_locations",
+        "SSL_CTX_sess_set_get_cb",
+        "SSL_CTX_sess_set_new_cb",
+        "SSL_CTX_sess_set_remove_cb",
+        "SSL_CTX_set_alpn_protos",
+        "SSL_CTX_set_cert_cb",
+        "SSL_CTX_set_client_cert_cb",
+        "SSL_CTX_set_default_passwd_cb",
+        "SSL_CTX_set_default_passwd_cb_userdata",
+        "SSL_CTX_set_default_verify_paths",
+        "SSL_CTX_set_info_callback",
+        "SSL_CTX_set_msg_callback",
+        "SSL_CTX_set_options",
+        "SSL_CTX_set_security_callback",
+        "SSL_CTX_set_security_level",
+        "SSL_CTX_set_verify",
+        "SSL_CTX_set_verify_depth",
+        "SSL_CTX_use_PrivateKey",
+        "SSL_CTX_use_PrivateKey_file",
+        "SSL_CTX_use_certificate",
+        "SSL_CTX_use_certificate_chain_file"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl_ctx.qv",
+      "functions": [
+        "SSL_CTX_check_private_key",
+        "SSL_CTX_clear_options",
+        "SSL_CTX_ct_is_enabled",
+        "SSL_CTX_get0_certificate",
+        "SSL_CTX_get0_privatekey",
+        "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_options",
+        "SSL_CTX_get_security_level",
+        "SSL_CTX_load_verify_locations",
+        "SSL_CTX_sess_set_get_cb",
+        "SSL_CTX_sess_set_new_cb",
+        "SSL_CTX_sess_set_remove_cb",
+        "SSL_CTX_set_alpn_protos",
+        "SSL_CTX_set_cert_cb",
+        "SSL_CTX_set_client_cert_cb",
+        "SSL_CTX_set_default_passwd_cb",
+        "SSL_CTX_set_default_passwd_cb_userdata",
+        "SSL_CTX_set_default_verify_paths",
+        "SSL_CTX_set_info_callback",
+        "SSL_CTX_set_msg_callback",
+        "SSL_CTX_set_options",
+        "SSL_CTX_set_security_callback",
+        "SSL_CTX_set_security_level",
+        "SSL_CTX_set_verify",
+        "SSL_CTX_set_verify_depth",
+        "SSL_CTX_use_PrivateKey",
+        "SSL_CTX_use_PrivateKey_file",
+        "SSL_CTX_use_certificate",
+        "SSL_CTX_use_certificate_chain_file"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl_ctx.qv",
+      "functions": [
+        "SSL_CTX_check_private_key",
+        "SSL_CTX_clear_options",
+        "SSL_CTX_ct_is_enabled",
+        "SSL_CTX_get0_certificate",
+        "SSL_CTX_get0_privatekey",
+        "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_options",
+        "SSL_CTX_get_security_level",
+        "SSL_CTX_load_verify_locations",
+        "SSL_CTX_sess_set_get_cb",
+        "SSL_CTX_sess_set_new_cb",
+        "SSL_CTX_sess_set_remove_cb",
+        "SSL_CTX_set_alpn_protos",
+        "SSL_CTX_set_cert_cb",
+        "SSL_CTX_set_client_cert_cb",
+        "SSL_CTX_set_default_passwd_cb",
+        "SSL_CTX_set_default_passwd_cb_userdata",
+        "SSL_CTX_set_default_verify_paths",
+        "SSL_CTX_set_info_callback",
+        "SSL_CTX_set_msg_callback",
+        "SSL_CTX_set_options",
+        "SSL_CTX_set_security_callback",
+        "SSL_CTX_set_security_level",
+        "SSL_CTX_set_verify",
+        "SSL_CTX_set_verify_depth",
+        "SSL_CTX_use_PrivateKey",
+        "SSL_CTX_use_PrivateKey_file",
+        "SSL_CTX_use_certificate",
+        "SSL_CTX_use_certificate_chain_file"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl_ctx.qv",
+      "functions": [
+        "SSL_CTX_check_private_key",
+        "SSL_CTX_clear_options",
+        "SSL_CTX_ct_is_enabled",
+        "SSL_CTX_get0_certificate",
+        "SSL_CTX_get0_privatekey",
+        "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_options",
+        "SSL_CTX_get_security_level",
+        "SSL_CTX_load_verify_locations",
+        "SSL_CTX_sess_set_get_cb",
+        "SSL_CTX_sess_set_new_cb",
+        "SSL_CTX_sess_set_remove_cb",
+        "SSL_CTX_set_alpn_protos",
+        "SSL_CTX_set_cert_cb",
+        "SSL_CTX_set_client_cert_cb",
+        "SSL_CTX_set_default_passwd_cb",
+        "SSL_CTX_set_default_passwd_cb_userdata",
+        "SSL_CTX_set_default_verify_paths",
+        "SSL_CTX_set_info_callback",
+        "SSL_CTX_set_msg_callback",
+        "SSL_CTX_set_options",
+        "SSL_CTX_set_security_callback",
+        "SSL_CTX_set_security_level",
+        "SSL_CTX_set_verify",
+        "SSL_CTX_set_verify_depth",
+        "SSL_CTX_use_PrivateKey",
+        "SSL_CTX_use_PrivateKey_file",
+        "SSL_CTX_use_certificate",
+        "SSL_CTX_use_certificate_chain_file"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl_ctx.qv",
+      "functions": [
+        "SSL_CTX_check_private_key",
+        "SSL_CTX_clear_options",
+        "SSL_CTX_ct_is_enabled",
+        "SSL_CTX_get0_certificate",
+        "SSL_CTX_get0_privatekey",
+        "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_options",
+        "SSL_CTX_get_security_level",
+        "SSL_CTX_load_verify_locations",
+        "SSL_CTX_sess_set_get_cb",
+        "SSL_CTX_sess_set_new_cb",
+        "SSL_CTX_sess_set_remove_cb",
+        "SSL_CTX_set_alpn_protos",
+        "SSL_CTX_set_cert_cb",
+        "SSL_CTX_set_client_cert_cb",
+        "SSL_CTX_set_default_passwd_cb",
+        "SSL_CTX_set_default_passwd_cb_userdata",
+        "SSL_CTX_set_default_verify_paths",
+        "SSL_CTX_set_info_callback",
+        "SSL_CTX_set_msg_callback",
+        "SSL_CTX_set_options",
+        "SSL_CTX_set_security_callback",
+        "SSL_CTX_set_security_level",
+        "SSL_CTX_set_verify",
+        "SSL_CTX_set_verify_depth",
+        "SSL_CTX_use_PrivateKey",
+        "SSL_CTX_use_PrivateKey_file",
+        "SSL_CTX_use_certificate",
+        "SSL_CTX_use_certificate_chain_file"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl_ctx.qv",
+      "functions": [
+        "SSL_CTX_check_private_key",
+        "SSL_CTX_clear_options",
+        "SSL_CTX_ct_is_enabled",
+        "SSL_CTX_get0_certificate",
+        "SSL_CTX_get0_privatekey",
+        "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_options",
+        "SSL_CTX_get_security_level",
+        "SSL_CTX_load_verify_locations",
+        "SSL_CTX_sess_set_get_cb",
+        "SSL_CTX_sess_set_new_cb",
+        "SSL_CTX_sess_set_remove_cb",
+        "SSL_CTX_set_alpn_protos",
+        "SSL_CTX_set_cert_cb",
+        "SSL_CTX_set_client_cert_cb",
+        "SSL_CTX_set_default_passwd_cb",
+        "SSL_CTX_set_default_passwd_cb_userdata",
+        "SSL_CTX_set_default_verify_paths",
+        "SSL_CTX_set_info_callback",
+        "SSL_CTX_set_msg_callback",
+        "SSL_CTX_set_options",
+        "SSL_CTX_set_security_callback",
+        "SSL_CTX_set_security_level",
+        "SSL_CTX_set_verify",
+        "SSL_CTX_set_verify_depth",
+        "SSL_CTX_use_PrivateKey",
+        "SSL_CTX_use_PrivateKey_file",
+        "SSL_CTX_use_certificate",
+        "SSL_CTX_use_certificate_chain_file"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl_ctx.qv",
+      "functions": [
+        "SSL_CTX_check_private_key",
+        "SSL_CTX_clear_options",
+        "SSL_CTX_ct_is_enabled",
+        "SSL_CTX_get0_certificate",
+        "SSL_CTX_get0_privatekey",
+        "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_options",
+        "SSL_CTX_get_security_level",
+        "SSL_CTX_load_verify_locations",
+        "SSL_CTX_sess_set_get_cb",
+        "SSL_CTX_sess_set_new_cb",
+        "SSL_CTX_sess_set_remove_cb",
+        "SSL_CTX_set_alpn_protos",
+        "SSL_CTX_set_cert_cb",
+        "SSL_CTX_set_client_cert_cb",
+        "SSL_CTX_set_default_passwd_cb",
+        "SSL_CTX_set_default_passwd_cb_userdata",
+        "SSL_CTX_set_default_verify_paths",
+        "SSL_CTX_set_info_callback",
+        "SSL_CTX_set_msg_callback",
+        "SSL_CTX_set_options",
+        "SSL_CTX_set_security_callback",
+        "SSL_CTX_set_security_level",
+        "SSL_CTX_set_verify",
+        "SSL_CTX_set_verify_depth",
+        "SSL_CTX_use_PrivateKey",
+        "SSL_CTX_use_PrivateKey_file",
+        "SSL_CTX_use_certificate",
+        "SSL_CTX_use_certificate_chain_file"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl_ctx.qv",
+      "functions": [
+        "SSL_CTX_check_private_key",
+        "SSL_CTX_clear_options",
+        "SSL_CTX_ct_is_enabled",
+        "SSL_CTX_get0_certificate",
+        "SSL_CTX_get0_privatekey",
+        "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_options",
+        "SSL_CTX_get_security_level",
+        "SSL_CTX_load_verify_locations",
+        "SSL_CTX_sess_set_get_cb",
+        "SSL_CTX_sess_set_new_cb",
+        "SSL_CTX_sess_set_remove_cb",
+        "SSL_CTX_set_alpn_protos",
+        "SSL_CTX_set_cert_cb",
+        "SSL_CTX_set_client_cert_cb",
+        "SSL_CTX_set_default_passwd_cb",
+        "SSL_CTX_set_default_passwd_cb_userdata",
+        "SSL_CTX_set_default_verify_paths",
+        "SSL_CTX_set_info_callback",
+        "SSL_CTX_set_msg_callback",
+        "SSL_CTX_set_options",
+        "SSL_CTX_set_security_callback",
+        "SSL_CTX_set_security_level",
+        "SSL_CTX_set_verify",
+        "SSL_CTX_set_verify_depth",
+        "SSL_CTX_use_PrivateKey",
+        "SSL_CTX_use_PrivateKey_file",
+        "SSL_CTX_use_certificate",
+        "SSL_CTX_use_certificate_chain_file"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl_ctx.qv",
+      "functions": [
+        "SSL_CTX_check_private_key",
+        "SSL_CTX_clear_options",
+        "SSL_CTX_ct_is_enabled",
+        "SSL_CTX_get0_certificate",
+        "SSL_CTX_get0_privatekey",
+        "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_options",
+        "SSL_CTX_get_security_level",
+        "SSL_CTX_load_verify_locations",
+        "SSL_CTX_sess_set_get_cb",
+        "SSL_CTX_sess_set_new_cb",
+        "SSL_CTX_sess_set_remove_cb",
+        "SSL_CTX_set_alpn_protos",
+        "SSL_CTX_set_cert_cb",
+        "SSL_CTX_set_client_cert_cb",
+        "SSL_CTX_set_default_passwd_cb",
+        "SSL_CTX_set_default_passwd_cb_userdata",
+        "SSL_CTX_set_default_verify_paths",
+        "SSL_CTX_set_info_callback",
+        "SSL_CTX_set_msg_callback",
+        "SSL_CTX_set_options",
+        "SSL_CTX_set_security_callback",
+        "SSL_CTX_set_security_level",
+        "SSL_CTX_set_verify",
+        "SSL_CTX_set_verify_depth",
+        "SSL_CTX_use_PrivateKey",
+        "SSL_CTX_use_PrivateKey_file",
+        "SSL_CTX_use_certificate",
+        "SSL_CTX_use_certificate_chain_file"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl_ctx.qv",
+      "functions": [
+        "SSL_CTX_check_private_key",
+        "SSL_CTX_clear_options",
+        "SSL_CTX_ct_is_enabled",
+        "SSL_CTX_get0_certificate",
+        "SSL_CTX_get0_privatekey",
+        "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_options",
+        "SSL_CTX_get_security_level",
+        "SSL_CTX_load_verify_locations",
+        "SSL_CTX_sess_set_get_cb",
+        "SSL_CTX_sess_set_new_cb",
+        "SSL_CTX_sess_set_remove_cb",
+        "SSL_CTX_set_alpn_protos",
+        "SSL_CTX_set_cert_cb",
+        "SSL_CTX_set_client_cert_cb",
+        "SSL_CTX_set_default_passwd_cb",
+        "SSL_CTX_set_default_passwd_cb_userdata",
+        "SSL_CTX_set_default_verify_paths",
+        "SSL_CTX_set_info_callback",
+        "SSL_CTX_set_msg_callback",
+        "SSL_CTX_set_options",
+        "SSL_CTX_set_security_callback",
+        "SSL_CTX_set_security_level",
+        "SSL_CTX_set_verify",
+        "SSL_CTX_set_verify_depth",
+        "SSL_CTX_use_PrivateKey",
+        "SSL_CTX_use_PrivateKey_file",
+        "SSL_CTX_use_certificate",
+        "SSL_CTX_use_certificate_chain_file"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl_ctx.qv",
+      "functions": [
+        "SSL_CTX_check_private_key",
+        "SSL_CTX_clear_options",
+        "SSL_CTX_ct_is_enabled",
+        "SSL_CTX_get0_certificate",
+        "SSL_CTX_get0_privatekey",
+        "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_options",
+        "SSL_CTX_get_security_level",
+        "SSL_CTX_load_verify_locations",
+        "SSL_CTX_sess_set_get_cb",
+        "SSL_CTX_sess_set_new_cb",
+        "SSL_CTX_sess_set_remove_cb",
+        "SSL_CTX_set_alpn_protos",
+        "SSL_CTX_set_cert_cb",
+        "SSL_CTX_set_client_cert_cb",
+        "SSL_CTX_set_default_passwd_cb",
+        "SSL_CTX_set_default_passwd_cb_userdata",
+        "SSL_CTX_set_default_verify_paths",
+        "SSL_CTX_set_info_callback",
+        "SSL_CTX_set_msg_callback",
+        "SSL_CTX_set_options",
+        "SSL_CTX_set_security_callback",
+        "SSL_CTX_set_security_level",
+        "SSL_CTX_set_verify",
+        "SSL_CTX_set_verify_depth",
+        "SSL_CTX_use_PrivateKey",
+        "SSL_CTX_use_PrivateKey_file",
+        "SSL_CTX_use_certificate",
+        "SSL_CTX_use_certificate_chain_file"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl_ctx.qv",
+      "functions": [
+        "SSL_CTX_check_private_key",
+        "SSL_CTX_clear_options",
+        "SSL_CTX_ct_is_enabled",
+        "SSL_CTX_get0_certificate",
+        "SSL_CTX_get0_privatekey",
+        "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_options",
+        "SSL_CTX_get_security_level",
+        "SSL_CTX_load_verify_locations",
+        "SSL_CTX_sess_set_get_cb",
+        "SSL_CTX_sess_set_new_cb",
+        "SSL_CTX_sess_set_remove_cb",
+        "SSL_CTX_set_alpn_protos",
+        "SSL_CTX_set_cert_cb",
+        "SSL_CTX_set_client_cert_cb",
+        "SSL_CTX_set_default_passwd_cb",
+        "SSL_CTX_set_default_passwd_cb_userdata",
+        "SSL_CTX_set_default_verify_paths",
+        "SSL_CTX_set_info_callback",
+        "SSL_CTX_set_msg_callback",
+        "SSL_CTX_set_options",
+        "SSL_CTX_set_security_callback",
+        "SSL_CTX_set_security_level",
+        "SSL_CTX_set_verify",
+        "SSL_CTX_set_verify_depth",
+        "SSL_CTX_use_PrivateKey",
+        "SSL_CTX_use_PrivateKey_file",
+        "SSL_CTX_use_certificate",
+        "SSL_CTX_use_certificate_chain_file"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/ssl_handshake.qv",
       "functions": [
-        "SSL_CTX_add_client_custom_ext"
+        "SSL_CTX_add_client_custom_ext",
+        "SSL_CTX_add_custom_ext",
+        "SSL_CTX_add_server_custom_ext",
+        "SSL_CTX_set_allow_early_data_cb",
+        "SSL_CTX_set_alpn_select_cb",
+        "SSL_CTX_set_cert_verify_callback",
+        "SSL_CTX_set_client_hello_cb",
+        "SSL_CTX_set_keylog_callback",
+        "SSL_CTX_set_next_proto_select_cb",
+        "SSL_CTX_set_next_protos_advertised_cb",
+        "SSL_CTX_set_psk_client_callback",
+        "SSL_CTX_set_psk_find_session_callback",
+        "SSL_CTX_set_psk_server_callback",
+        "SSL_CTX_set_psk_use_session_callback",
+        "SSL_CTX_set_record_padding_callback",
+        "SSL_set_allow_early_data_cb",
+        "SSL_set_psk_client_callback",
+        "SSL_set_psk_find_session_callback",
+        "SSL_set_psk_server_callback",
+        "SSL_set_psk_use_session_callback",
+        "SSL_set_record_padding_callback"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/ssl_handshake.qv",
       "functions": [
-        "SSL_CTX_add_custom_ext"
+        "SSL_CTX_add_client_custom_ext",
+        "SSL_CTX_add_custom_ext",
+        "SSL_CTX_add_server_custom_ext",
+        "SSL_CTX_set_allow_early_data_cb",
+        "SSL_CTX_set_alpn_select_cb",
+        "SSL_CTX_set_cert_verify_callback",
+        "SSL_CTX_set_client_hello_cb",
+        "SSL_CTX_set_keylog_callback",
+        "SSL_CTX_set_next_proto_select_cb",
+        "SSL_CTX_set_next_protos_advertised_cb",
+        "SSL_CTX_set_psk_client_callback",
+        "SSL_CTX_set_psk_find_session_callback",
+        "SSL_CTX_set_psk_server_callback",
+        "SSL_CTX_set_psk_use_session_callback",
+        "SSL_CTX_set_record_padding_callback",
+        "SSL_set_allow_early_data_cb",
+        "SSL_set_psk_client_callback",
+        "SSL_set_psk_find_session_callback",
+        "SSL_set_psk_server_callback",
+        "SSL_set_psk_use_session_callback",
+        "SSL_set_record_padding_callback"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/ssl_handshake.qv",
       "functions": [
-        "SSL_CTX_add_server_custom_ext"
+        "SSL_CTX_add_client_custom_ext",
+        "SSL_CTX_add_custom_ext",
+        "SSL_CTX_add_server_custom_ext",
+        "SSL_CTX_set_allow_early_data_cb",
+        "SSL_CTX_set_alpn_select_cb",
+        "SSL_CTX_set_cert_verify_callback",
+        "SSL_CTX_set_client_hello_cb",
+        "SSL_CTX_set_keylog_callback",
+        "SSL_CTX_set_next_proto_select_cb",
+        "SSL_CTX_set_next_protos_advertised_cb",
+        "SSL_CTX_set_psk_client_callback",
+        "SSL_CTX_set_psk_find_session_callback",
+        "SSL_CTX_set_psk_server_callback",
+        "SSL_CTX_set_psk_use_session_callback",
+        "SSL_CTX_set_record_padding_callback",
+        "SSL_set_allow_early_data_cb",
+        "SSL_set_psk_client_callback",
+        "SSL_set_psk_find_session_callback",
+        "SSL_set_psk_server_callback",
+        "SSL_set_psk_use_session_callback",
+        "SSL_set_record_padding_callback"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/ssl_handshake.qv",
       "functions": [
-        "SSL_CTX_set_allow_early_data_cb"
+        "SSL_CTX_add_client_custom_ext",
+        "SSL_CTX_add_custom_ext",
+        "SSL_CTX_add_server_custom_ext",
+        "SSL_CTX_set_allow_early_data_cb",
+        "SSL_CTX_set_alpn_select_cb",
+        "SSL_CTX_set_cert_verify_callback",
+        "SSL_CTX_set_client_hello_cb",
+        "SSL_CTX_set_keylog_callback",
+        "SSL_CTX_set_next_proto_select_cb",
+        "SSL_CTX_set_next_protos_advertised_cb",
+        "SSL_CTX_set_psk_client_callback",
+        "SSL_CTX_set_psk_find_session_callback",
+        "SSL_CTX_set_psk_server_callback",
+        "SSL_CTX_set_psk_use_session_callback",
+        "SSL_CTX_set_record_padding_callback",
+        "SSL_set_allow_early_data_cb",
+        "SSL_set_psk_client_callback",
+        "SSL_set_psk_find_session_callback",
+        "SSL_set_psk_server_callback",
+        "SSL_set_psk_use_session_callback",
+        "SSL_set_record_padding_callback"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/ssl_handshake.qv",
       "functions": [
-        "SSL_CTX_set_alpn_select_cb"
+        "SSL_CTX_add_client_custom_ext",
+        "SSL_CTX_add_custom_ext",
+        "SSL_CTX_add_server_custom_ext",
+        "SSL_CTX_set_allow_early_data_cb",
+        "SSL_CTX_set_alpn_select_cb",
+        "SSL_CTX_set_cert_verify_callback",
+        "SSL_CTX_set_client_hello_cb",
+        "SSL_CTX_set_keylog_callback",
+        "SSL_CTX_set_next_proto_select_cb",
+        "SSL_CTX_set_next_protos_advertised_cb",
+        "SSL_CTX_set_psk_client_callback",
+        "SSL_CTX_set_psk_find_session_callback",
+        "SSL_CTX_set_psk_server_callback",
+        "SSL_CTX_set_psk_use_session_callback",
+        "SSL_CTX_set_record_padding_callback",
+        "SSL_set_allow_early_data_cb",
+        "SSL_set_psk_client_callback",
+        "SSL_set_psk_find_session_callback",
+        "SSL_set_psk_server_callback",
+        "SSL_set_psk_use_session_callback",
+        "SSL_set_record_padding_callback"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/ssl_handshake.qv",
       "functions": [
-        "SSL_CTX_set_cert_verify_callback"
+        "SSL_CTX_add_client_custom_ext",
+        "SSL_CTX_add_custom_ext",
+        "SSL_CTX_add_server_custom_ext",
+        "SSL_CTX_set_allow_early_data_cb",
+        "SSL_CTX_set_alpn_select_cb",
+        "SSL_CTX_set_cert_verify_callback",
+        "SSL_CTX_set_client_hello_cb",
+        "SSL_CTX_set_keylog_callback",
+        "SSL_CTX_set_next_proto_select_cb",
+        "SSL_CTX_set_next_protos_advertised_cb",
+        "SSL_CTX_set_psk_client_callback",
+        "SSL_CTX_set_psk_find_session_callback",
+        "SSL_CTX_set_psk_server_callback",
+        "SSL_CTX_set_psk_use_session_callback",
+        "SSL_CTX_set_record_padding_callback",
+        "SSL_set_allow_early_data_cb",
+        "SSL_set_psk_client_callback",
+        "SSL_set_psk_find_session_callback",
+        "SSL_set_psk_server_callback",
+        "SSL_set_psk_use_session_callback",
+        "SSL_set_record_padding_callback"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/ssl_handshake.qv",
       "functions": [
-        "SSL_CTX_set_client_hello_cb"
+        "SSL_CTX_add_client_custom_ext",
+        "SSL_CTX_add_custom_ext",
+        "SSL_CTX_add_server_custom_ext",
+        "SSL_CTX_set_allow_early_data_cb",
+        "SSL_CTX_set_alpn_select_cb",
+        "SSL_CTX_set_cert_verify_callback",
+        "SSL_CTX_set_client_hello_cb",
+        "SSL_CTX_set_keylog_callback",
+        "SSL_CTX_set_next_proto_select_cb",
+        "SSL_CTX_set_next_protos_advertised_cb",
+        "SSL_CTX_set_psk_client_callback",
+        "SSL_CTX_set_psk_find_session_callback",
+        "SSL_CTX_set_psk_server_callback",
+        "SSL_CTX_set_psk_use_session_callback",
+        "SSL_CTX_set_record_padding_callback",
+        "SSL_set_allow_early_data_cb",
+        "SSL_set_psk_client_callback",
+        "SSL_set_psk_find_session_callback",
+        "SSL_set_psk_server_callback",
+        "SSL_set_psk_use_session_callback",
+        "SSL_set_record_padding_callback"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/ssl_handshake.qv",
       "functions": [
-        "SSL_CTX_set_keylog_callback"
+        "SSL_CTX_add_client_custom_ext",
+        "SSL_CTX_add_custom_ext",
+        "SSL_CTX_add_server_custom_ext",
+        "SSL_CTX_set_allow_early_data_cb",
+        "SSL_CTX_set_alpn_select_cb",
+        "SSL_CTX_set_cert_verify_callback",
+        "SSL_CTX_set_client_hello_cb",
+        "SSL_CTX_set_keylog_callback",
+        "SSL_CTX_set_next_proto_select_cb",
+        "SSL_CTX_set_next_protos_advertised_cb",
+        "SSL_CTX_set_psk_client_callback",
+        "SSL_CTX_set_psk_find_session_callback",
+        "SSL_CTX_set_psk_server_callback",
+        "SSL_CTX_set_psk_use_session_callback",
+        "SSL_CTX_set_record_padding_callback",
+        "SSL_set_allow_early_data_cb",
+        "SSL_set_psk_client_callback",
+        "SSL_set_psk_find_session_callback",
+        "SSL_set_psk_server_callback",
+        "SSL_set_psk_use_session_callback",
+        "SSL_set_record_padding_callback"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/ssl_handshake.qv",
       "functions": [
-        "SSL_CTX_set_next_proto_select_cb"
+        "SSL_CTX_add_client_custom_ext",
+        "SSL_CTX_add_custom_ext",
+        "SSL_CTX_add_server_custom_ext",
+        "SSL_CTX_set_allow_early_data_cb",
+        "SSL_CTX_set_alpn_select_cb",
+        "SSL_CTX_set_cert_verify_callback",
+        "SSL_CTX_set_client_hello_cb",
+        "SSL_CTX_set_keylog_callback",
+        "SSL_CTX_set_next_proto_select_cb",
+        "SSL_CTX_set_next_protos_advertised_cb",
+        "SSL_CTX_set_psk_client_callback",
+        "SSL_CTX_set_psk_find_session_callback",
+        "SSL_CTX_set_psk_server_callback",
+        "SSL_CTX_set_psk_use_session_callback",
+        "SSL_CTX_set_record_padding_callback",
+        "SSL_set_allow_early_data_cb",
+        "SSL_set_psk_client_callback",
+        "SSL_set_psk_find_session_callback",
+        "SSL_set_psk_server_callback",
+        "SSL_set_psk_use_session_callback",
+        "SSL_set_record_padding_callback"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/ssl_handshake.qv",
       "functions": [
-        "SSL_CTX_set_next_protos_advertised_cb"
+        "SSL_CTX_add_client_custom_ext",
+        "SSL_CTX_add_custom_ext",
+        "SSL_CTX_add_server_custom_ext",
+        "SSL_CTX_set_allow_early_data_cb",
+        "SSL_CTX_set_alpn_select_cb",
+        "SSL_CTX_set_cert_verify_callback",
+        "SSL_CTX_set_client_hello_cb",
+        "SSL_CTX_set_keylog_callback",
+        "SSL_CTX_set_next_proto_select_cb",
+        "SSL_CTX_set_next_protos_advertised_cb",
+        "SSL_CTX_set_psk_client_callback",
+        "SSL_CTX_set_psk_find_session_callback",
+        "SSL_CTX_set_psk_server_callback",
+        "SSL_CTX_set_psk_use_session_callback",
+        "SSL_CTX_set_record_padding_callback",
+        "SSL_set_allow_early_data_cb",
+        "SSL_set_psk_client_callback",
+        "SSL_set_psk_find_session_callback",
+        "SSL_set_psk_server_callback",
+        "SSL_set_psk_use_session_callback",
+        "SSL_set_record_padding_callback"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/ssl_handshake.qv",
       "functions": [
-        "SSL_CTX_set_psk_client_callback"
+        "SSL_CTX_add_client_custom_ext",
+        "SSL_CTX_add_custom_ext",
+        "SSL_CTX_add_server_custom_ext",
+        "SSL_CTX_set_allow_early_data_cb",
+        "SSL_CTX_set_alpn_select_cb",
+        "SSL_CTX_set_cert_verify_callback",
+        "SSL_CTX_set_client_hello_cb",
+        "SSL_CTX_set_keylog_callback",
+        "SSL_CTX_set_next_proto_select_cb",
+        "SSL_CTX_set_next_protos_advertised_cb",
+        "SSL_CTX_set_psk_client_callback",
+        "SSL_CTX_set_psk_find_session_callback",
+        "SSL_CTX_set_psk_server_callback",
+        "SSL_CTX_set_psk_use_session_callback",
+        "SSL_CTX_set_record_padding_callback",
+        "SSL_set_allow_early_data_cb",
+        "SSL_set_psk_client_callback",
+        "SSL_set_psk_find_session_callback",
+        "SSL_set_psk_server_callback",
+        "SSL_set_psk_use_session_callback",
+        "SSL_set_record_padding_callback"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/ssl_handshake.qv",
       "functions": [
-        "SSL_CTX_set_psk_find_session_callback"
+        "SSL_CTX_add_client_custom_ext",
+        "SSL_CTX_add_custom_ext",
+        "SSL_CTX_add_server_custom_ext",
+        "SSL_CTX_set_allow_early_data_cb",
+        "SSL_CTX_set_alpn_select_cb",
+        "SSL_CTX_set_cert_verify_callback",
+        "SSL_CTX_set_client_hello_cb",
+        "SSL_CTX_set_keylog_callback",
+        "SSL_CTX_set_next_proto_select_cb",
+        "SSL_CTX_set_next_protos_advertised_cb",
+        "SSL_CTX_set_psk_client_callback",
+        "SSL_CTX_set_psk_find_session_callback",
+        "SSL_CTX_set_psk_server_callback",
+        "SSL_CTX_set_psk_use_session_callback",
+        "SSL_CTX_set_record_padding_callback",
+        "SSL_set_allow_early_data_cb",
+        "SSL_set_psk_client_callback",
+        "SSL_set_psk_find_session_callback",
+        "SSL_set_psk_server_callback",
+        "SSL_set_psk_use_session_callback",
+        "SSL_set_record_padding_callback"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/ssl_handshake.qv",
       "functions": [
-        "SSL_CTX_set_psk_server_callback"
+        "SSL_CTX_add_client_custom_ext",
+        "SSL_CTX_add_custom_ext",
+        "SSL_CTX_add_server_custom_ext",
+        "SSL_CTX_set_allow_early_data_cb",
+        "SSL_CTX_set_alpn_select_cb",
+        "SSL_CTX_set_cert_verify_callback",
+        "SSL_CTX_set_client_hello_cb",
+        "SSL_CTX_set_keylog_callback",
+        "SSL_CTX_set_next_proto_select_cb",
+        "SSL_CTX_set_next_protos_advertised_cb",
+        "SSL_CTX_set_psk_client_callback",
+        "SSL_CTX_set_psk_find_session_callback",
+        "SSL_CTX_set_psk_server_callback",
+        "SSL_CTX_set_psk_use_session_callback",
+        "SSL_CTX_set_record_padding_callback",
+        "SSL_set_allow_early_data_cb",
+        "SSL_set_psk_client_callback",
+        "SSL_set_psk_find_session_callback",
+        "SSL_set_psk_server_callback",
+        "SSL_set_psk_use_session_callback",
+        "SSL_set_record_padding_callback"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/ssl_handshake.qv",
       "functions": [
-        "SSL_CTX_set_psk_use_session_callback"
+        "SSL_CTX_add_client_custom_ext",
+        "SSL_CTX_add_custom_ext",
+        "SSL_CTX_add_server_custom_ext",
+        "SSL_CTX_set_allow_early_data_cb",
+        "SSL_CTX_set_alpn_select_cb",
+        "SSL_CTX_set_cert_verify_callback",
+        "SSL_CTX_set_client_hello_cb",
+        "SSL_CTX_set_keylog_callback",
+        "SSL_CTX_set_next_proto_select_cb",
+        "SSL_CTX_set_next_protos_advertised_cb",
+        "SSL_CTX_set_psk_client_callback",
+        "SSL_CTX_set_psk_find_session_callback",
+        "SSL_CTX_set_psk_server_callback",
+        "SSL_CTX_set_psk_use_session_callback",
+        "SSL_CTX_set_record_padding_callback",
+        "SSL_set_allow_early_data_cb",
+        "SSL_set_psk_client_callback",
+        "SSL_set_psk_find_session_callback",
+        "SSL_set_psk_server_callback",
+        "SSL_set_psk_use_session_callback",
+        "SSL_set_record_padding_callback"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/ssl_handshake.qv",
       "functions": [
-        "SSL_CTX_set_record_padding_callback"
+        "SSL_CTX_add_client_custom_ext",
+        "SSL_CTX_add_custom_ext",
+        "SSL_CTX_add_server_custom_ext",
+        "SSL_CTX_set_allow_early_data_cb",
+        "SSL_CTX_set_alpn_select_cb",
+        "SSL_CTX_set_cert_verify_callback",
+        "SSL_CTX_set_client_hello_cb",
+        "SSL_CTX_set_keylog_callback",
+        "SSL_CTX_set_next_proto_select_cb",
+        "SSL_CTX_set_next_protos_advertised_cb",
+        "SSL_CTX_set_psk_client_callback",
+        "SSL_CTX_set_psk_find_session_callback",
+        "SSL_CTX_set_psk_server_callback",
+        "SSL_CTX_set_psk_use_session_callback",
+        "SSL_CTX_set_record_padding_callback",
+        "SSL_set_allow_early_data_cb",
+        "SSL_set_psk_client_callback",
+        "SSL_set_psk_find_session_callback",
+        "SSL_set_psk_server_callback",
+        "SSL_set_psk_use_session_callback",
+        "SSL_set_record_padding_callback"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/ssl_handshake.qv",
       "functions": [
-        "SSL_set_allow_early_data_cb"
+        "SSL_CTX_add_client_custom_ext",
+        "SSL_CTX_add_custom_ext",
+        "SSL_CTX_add_server_custom_ext",
+        "SSL_CTX_set_allow_early_data_cb",
+        "SSL_CTX_set_alpn_select_cb",
+        "SSL_CTX_set_cert_verify_callback",
+        "SSL_CTX_set_client_hello_cb",
+        "SSL_CTX_set_keylog_callback",
+        "SSL_CTX_set_next_proto_select_cb",
+        "SSL_CTX_set_next_protos_advertised_cb",
+        "SSL_CTX_set_psk_client_callback",
+        "SSL_CTX_set_psk_find_session_callback",
+        "SSL_CTX_set_psk_server_callback",
+        "SSL_CTX_set_psk_use_session_callback",
+        "SSL_CTX_set_record_padding_callback",
+        "SSL_set_allow_early_data_cb",
+        "SSL_set_psk_client_callback",
+        "SSL_set_psk_find_session_callback",
+        "SSL_set_psk_server_callback",
+        "SSL_set_psk_use_session_callback",
+        "SSL_set_record_padding_callback"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/ssl_handshake.qv",
       "functions": [
-        "SSL_set_psk_client_callback"
+        "SSL_CTX_add_client_custom_ext",
+        "SSL_CTX_add_custom_ext",
+        "SSL_CTX_add_server_custom_ext",
+        "SSL_CTX_set_allow_early_data_cb",
+        "SSL_CTX_set_alpn_select_cb",
+        "SSL_CTX_set_cert_verify_callback",
+        "SSL_CTX_set_client_hello_cb",
+        "SSL_CTX_set_keylog_callback",
+        "SSL_CTX_set_next_proto_select_cb",
+        "SSL_CTX_set_next_protos_advertised_cb",
+        "SSL_CTX_set_psk_client_callback",
+        "SSL_CTX_set_psk_find_session_callback",
+        "SSL_CTX_set_psk_server_callback",
+        "SSL_CTX_set_psk_use_session_callback",
+        "SSL_CTX_set_record_padding_callback",
+        "SSL_set_allow_early_data_cb",
+        "SSL_set_psk_client_callback",
+        "SSL_set_psk_find_session_callback",
+        "SSL_set_psk_server_callback",
+        "SSL_set_psk_use_session_callback",
+        "SSL_set_record_padding_callback"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/ssl_handshake.qv",
       "functions": [
-        "SSL_set_psk_find_session_callback"
+        "SSL_CTX_add_client_custom_ext",
+        "SSL_CTX_add_custom_ext",
+        "SSL_CTX_add_server_custom_ext",
+        "SSL_CTX_set_allow_early_data_cb",
+        "SSL_CTX_set_alpn_select_cb",
+        "SSL_CTX_set_cert_verify_callback",
+        "SSL_CTX_set_client_hello_cb",
+        "SSL_CTX_set_keylog_callback",
+        "SSL_CTX_set_next_proto_select_cb",
+        "SSL_CTX_set_next_protos_advertised_cb",
+        "SSL_CTX_set_psk_client_callback",
+        "SSL_CTX_set_psk_find_session_callback",
+        "SSL_CTX_set_psk_server_callback",
+        "SSL_CTX_set_psk_use_session_callback",
+        "SSL_CTX_set_record_padding_callback",
+        "SSL_set_allow_early_data_cb",
+        "SSL_set_psk_client_callback",
+        "SSL_set_psk_find_session_callback",
+        "SSL_set_psk_server_callback",
+        "SSL_set_psk_use_session_callback",
+        "SSL_set_record_padding_callback"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/ssl_handshake.qv",
       "functions": [
-        "SSL_set_psk_server_callback"
+        "SSL_CTX_add_client_custom_ext",
+        "SSL_CTX_add_custom_ext",
+        "SSL_CTX_add_server_custom_ext",
+        "SSL_CTX_set_allow_early_data_cb",
+        "SSL_CTX_set_alpn_select_cb",
+        "SSL_CTX_set_cert_verify_callback",
+        "SSL_CTX_set_client_hello_cb",
+        "SSL_CTX_set_keylog_callback",
+        "SSL_CTX_set_next_proto_select_cb",
+        "SSL_CTX_set_next_protos_advertised_cb",
+        "SSL_CTX_set_psk_client_callback",
+        "SSL_CTX_set_psk_find_session_callback",
+        "SSL_CTX_set_psk_server_callback",
+        "SSL_CTX_set_psk_use_session_callback",
+        "SSL_CTX_set_record_padding_callback",
+        "SSL_set_allow_early_data_cb",
+        "SSL_set_psk_client_callback",
+        "SSL_set_psk_find_session_callback",
+        "SSL_set_psk_server_callback",
+        "SSL_set_psk_use_session_callback",
+        "SSL_set_record_padding_callback"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/ssl_handshake.qv",
       "functions": [
-        "SSL_set_psk_use_session_callback"
+        "SSL_CTX_add_client_custom_ext",
+        "SSL_CTX_add_custom_ext",
+        "SSL_CTX_add_server_custom_ext",
+        "SSL_CTX_set_allow_early_data_cb",
+        "SSL_CTX_set_alpn_select_cb",
+        "SSL_CTX_set_cert_verify_callback",
+        "SSL_CTX_set_client_hello_cb",
+        "SSL_CTX_set_keylog_callback",
+        "SSL_CTX_set_next_proto_select_cb",
+        "SSL_CTX_set_next_protos_advertised_cb",
+        "SSL_CTX_set_psk_client_callback",
+        "SSL_CTX_set_psk_find_session_callback",
+        "SSL_CTX_set_psk_server_callback",
+        "SSL_CTX_set_psk_use_session_callback",
+        "SSL_CTX_set_record_padding_callback",
+        "SSL_set_allow_early_data_cb",
+        "SSL_set_psk_client_callback",
+        "SSL_set_psk_find_session_callback",
+        "SSL_set_psk_server_callback",
+        "SSL_set_psk_use_session_callback",
+        "SSL_set_record_padding_callback"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/ssl_handshake.qv",
       "functions": [
+        "SSL_CTX_add_client_custom_ext",
+        "SSL_CTX_add_custom_ext",
+        "SSL_CTX_add_server_custom_ext",
+        "SSL_CTX_set_allow_early_data_cb",
+        "SSL_CTX_set_alpn_select_cb",
+        "SSL_CTX_set_cert_verify_callback",
+        "SSL_CTX_set_client_hello_cb",
+        "SSL_CTX_set_keylog_callback",
+        "SSL_CTX_set_next_proto_select_cb",
+        "SSL_CTX_set_next_protos_advertised_cb",
+        "SSL_CTX_set_psk_client_callback",
+        "SSL_CTX_set_psk_find_session_callback",
+        "SSL_CTX_set_psk_server_callback",
+        "SSL_CTX_set_psk_use_session_callback",
+        "SSL_CTX_set_record_padding_callback",
+        "SSL_set_allow_early_data_cb",
+        "SSL_set_psk_client_callback",
+        "SSL_set_psk_find_session_callback",
+        "SSL_set_psk_server_callback",
+        "SSL_set_psk_use_session_callback",
         "SSL_set_record_padding_callback"
       ],
       "package": "checkers/openssl-check"
@@ -907,34 +3048,23 @@
     {
       "module": "openssl/ssl_handshake_setters.qv",
       "functions": [
-        "SSL_CTX_set_session_ticket_cb"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/ssl_handshake_setters.qv",
-      "functions": [
-        "SSL_CTX_set_generate_session_id"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/ssl_handshake_setters.qv",
-      "functions": [
-        "SSL_set_generate_session_id"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/ssl_handshake_setters.qv",
-      "functions": [
-        "SSL_CTX_set_tmp_dh_callback"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/ssl_handshake_setters.qv",
-      "functions": [
+        "SSL_CTX_set_async_callback",
+        "SSL_CTX_set_cookie_generate_cb",
+        "SSL_CTX_set_cookie_verify_cb",
+        "SSL_CTX_set_ct_validation_callback",
+        "SSL_CTX_set_generate_session_id",
+        "SSL_CTX_set_new_pending_conn_cb",
+        "SSL_CTX_set_session_ticket_cb",
+        "SSL_CTX_set_srp_client_pwd_callback",
+        "SSL_CTX_set_srp_username_callback",
+        "SSL_CTX_set_srp_verify_param_callback",
+        "SSL_CTX_set_stateless_cookie_generate_cb",
+        "SSL_CTX_set_stateless_cookie_verify_cb",
+        "SSL_CTX_set_tmp_dh_callback",
+        "SSL_set_async_callback",
+        "SSL_set_ct_validation_callback",
+        "SSL_set_generate_session_id",
+        "SSL_set_session_secret_cb",
         "SSL_set_tmp_dh_callback"
       ],
       "package": "checkers/openssl-check"
@@ -942,202 +3072,430 @@
     {
       "module": "openssl/ssl_handshake_setters.qv",
       "functions": [
-        "SSL_CTX_set_stateless_cookie_generate_cb"
+        "SSL_CTX_set_async_callback",
+        "SSL_CTX_set_cookie_generate_cb",
+        "SSL_CTX_set_cookie_verify_cb",
+        "SSL_CTX_set_ct_validation_callback",
+        "SSL_CTX_set_generate_session_id",
+        "SSL_CTX_set_new_pending_conn_cb",
+        "SSL_CTX_set_session_ticket_cb",
+        "SSL_CTX_set_srp_client_pwd_callback",
+        "SSL_CTX_set_srp_username_callback",
+        "SSL_CTX_set_srp_verify_param_callback",
+        "SSL_CTX_set_stateless_cookie_generate_cb",
+        "SSL_CTX_set_stateless_cookie_verify_cb",
+        "SSL_CTX_set_tmp_dh_callback",
+        "SSL_set_async_callback",
+        "SSL_set_ct_validation_callback",
+        "SSL_set_generate_session_id",
+        "SSL_set_session_secret_cb",
+        "SSL_set_tmp_dh_callback"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/ssl_handshake_setters.qv",
       "functions": [
-        "SSL_CTX_set_stateless_cookie_verify_cb"
+        "SSL_CTX_set_async_callback",
+        "SSL_CTX_set_cookie_generate_cb",
+        "SSL_CTX_set_cookie_verify_cb",
+        "SSL_CTX_set_ct_validation_callback",
+        "SSL_CTX_set_generate_session_id",
+        "SSL_CTX_set_new_pending_conn_cb",
+        "SSL_CTX_set_session_ticket_cb",
+        "SSL_CTX_set_srp_client_pwd_callback",
+        "SSL_CTX_set_srp_username_callback",
+        "SSL_CTX_set_srp_verify_param_callback",
+        "SSL_CTX_set_stateless_cookie_generate_cb",
+        "SSL_CTX_set_stateless_cookie_verify_cb",
+        "SSL_CTX_set_tmp_dh_callback",
+        "SSL_set_async_callback",
+        "SSL_set_ct_validation_callback",
+        "SSL_set_generate_session_id",
+        "SSL_set_session_secret_cb",
+        "SSL_set_tmp_dh_callback"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/ssl_handshake_setters.qv",
       "functions": [
-        "SSL_CTX_set_cookie_generate_cb"
+        "SSL_CTX_set_async_callback",
+        "SSL_CTX_set_cookie_generate_cb",
+        "SSL_CTX_set_cookie_verify_cb",
+        "SSL_CTX_set_ct_validation_callback",
+        "SSL_CTX_set_generate_session_id",
+        "SSL_CTX_set_new_pending_conn_cb",
+        "SSL_CTX_set_session_ticket_cb",
+        "SSL_CTX_set_srp_client_pwd_callback",
+        "SSL_CTX_set_srp_username_callback",
+        "SSL_CTX_set_srp_verify_param_callback",
+        "SSL_CTX_set_stateless_cookie_generate_cb",
+        "SSL_CTX_set_stateless_cookie_verify_cb",
+        "SSL_CTX_set_tmp_dh_callback",
+        "SSL_set_async_callback",
+        "SSL_set_ct_validation_callback",
+        "SSL_set_generate_session_id",
+        "SSL_set_session_secret_cb",
+        "SSL_set_tmp_dh_callback"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/ssl_handshake_setters.qv",
       "functions": [
-        "SSL_CTX_set_cookie_verify_cb"
+        "SSL_CTX_set_async_callback",
+        "SSL_CTX_set_cookie_generate_cb",
+        "SSL_CTX_set_cookie_verify_cb",
+        "SSL_CTX_set_ct_validation_callback",
+        "SSL_CTX_set_generate_session_id",
+        "SSL_CTX_set_new_pending_conn_cb",
+        "SSL_CTX_set_session_ticket_cb",
+        "SSL_CTX_set_srp_client_pwd_callback",
+        "SSL_CTX_set_srp_username_callback",
+        "SSL_CTX_set_srp_verify_param_callback",
+        "SSL_CTX_set_stateless_cookie_generate_cb",
+        "SSL_CTX_set_stateless_cookie_verify_cb",
+        "SSL_CTX_set_tmp_dh_callback",
+        "SSL_set_async_callback",
+        "SSL_set_ct_validation_callback",
+        "SSL_set_generate_session_id",
+        "SSL_set_session_secret_cb",
+        "SSL_set_tmp_dh_callback"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/ssl_handshake_setters.qv",
       "functions": [
-        "SSL_set_session_secret_cb"
+        "SSL_CTX_set_async_callback",
+        "SSL_CTX_set_cookie_generate_cb",
+        "SSL_CTX_set_cookie_verify_cb",
+        "SSL_CTX_set_ct_validation_callback",
+        "SSL_CTX_set_generate_session_id",
+        "SSL_CTX_set_new_pending_conn_cb",
+        "SSL_CTX_set_session_ticket_cb",
+        "SSL_CTX_set_srp_client_pwd_callback",
+        "SSL_CTX_set_srp_username_callback",
+        "SSL_CTX_set_srp_verify_param_callback",
+        "SSL_CTX_set_stateless_cookie_generate_cb",
+        "SSL_CTX_set_stateless_cookie_verify_cb",
+        "SSL_CTX_set_tmp_dh_callback",
+        "SSL_set_async_callback",
+        "SSL_set_ct_validation_callback",
+        "SSL_set_generate_session_id",
+        "SSL_set_session_secret_cb",
+        "SSL_set_tmp_dh_callback"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/ssl_handshake_setters.qv",
       "functions": [
-        "SSL_CTX_set_srp_username_callback"
+        "SSL_CTX_set_async_callback",
+        "SSL_CTX_set_cookie_generate_cb",
+        "SSL_CTX_set_cookie_verify_cb",
+        "SSL_CTX_set_ct_validation_callback",
+        "SSL_CTX_set_generate_session_id",
+        "SSL_CTX_set_new_pending_conn_cb",
+        "SSL_CTX_set_session_ticket_cb",
+        "SSL_CTX_set_srp_client_pwd_callback",
+        "SSL_CTX_set_srp_username_callback",
+        "SSL_CTX_set_srp_verify_param_callback",
+        "SSL_CTX_set_stateless_cookie_generate_cb",
+        "SSL_CTX_set_stateless_cookie_verify_cb",
+        "SSL_CTX_set_tmp_dh_callback",
+        "SSL_set_async_callback",
+        "SSL_set_ct_validation_callback",
+        "SSL_set_generate_session_id",
+        "SSL_set_session_secret_cb",
+        "SSL_set_tmp_dh_callback"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/ssl_handshake_setters.qv",
       "functions": [
-        "SSL_CTX_set_srp_client_pwd_callback"
+        "SSL_CTX_set_async_callback",
+        "SSL_CTX_set_cookie_generate_cb",
+        "SSL_CTX_set_cookie_verify_cb",
+        "SSL_CTX_set_ct_validation_callback",
+        "SSL_CTX_set_generate_session_id",
+        "SSL_CTX_set_new_pending_conn_cb",
+        "SSL_CTX_set_session_ticket_cb",
+        "SSL_CTX_set_srp_client_pwd_callback",
+        "SSL_CTX_set_srp_username_callback",
+        "SSL_CTX_set_srp_verify_param_callback",
+        "SSL_CTX_set_stateless_cookie_generate_cb",
+        "SSL_CTX_set_stateless_cookie_verify_cb",
+        "SSL_CTX_set_tmp_dh_callback",
+        "SSL_set_async_callback",
+        "SSL_set_ct_validation_callback",
+        "SSL_set_generate_session_id",
+        "SSL_set_session_secret_cb",
+        "SSL_set_tmp_dh_callback"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/ssl_handshake_setters.qv",
       "functions": [
-        "SSL_CTX_set_srp_verify_param_callback"
+        "SSL_CTX_set_async_callback",
+        "SSL_CTX_set_cookie_generate_cb",
+        "SSL_CTX_set_cookie_verify_cb",
+        "SSL_CTX_set_ct_validation_callback",
+        "SSL_CTX_set_generate_session_id",
+        "SSL_CTX_set_new_pending_conn_cb",
+        "SSL_CTX_set_session_ticket_cb",
+        "SSL_CTX_set_srp_client_pwd_callback",
+        "SSL_CTX_set_srp_username_callback",
+        "SSL_CTX_set_srp_verify_param_callback",
+        "SSL_CTX_set_stateless_cookie_generate_cb",
+        "SSL_CTX_set_stateless_cookie_verify_cb",
+        "SSL_CTX_set_tmp_dh_callback",
+        "SSL_set_async_callback",
+        "SSL_set_ct_validation_callback",
+        "SSL_set_generate_session_id",
+        "SSL_set_session_secret_cb",
+        "SSL_set_tmp_dh_callback"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/ssl_handshake_setters.qv",
       "functions": [
-        "SSL_CTX_set_async_callback"
+        "SSL_CTX_set_async_callback",
+        "SSL_CTX_set_cookie_generate_cb",
+        "SSL_CTX_set_cookie_verify_cb",
+        "SSL_CTX_set_ct_validation_callback",
+        "SSL_CTX_set_generate_session_id",
+        "SSL_CTX_set_new_pending_conn_cb",
+        "SSL_CTX_set_session_ticket_cb",
+        "SSL_CTX_set_srp_client_pwd_callback",
+        "SSL_CTX_set_srp_username_callback",
+        "SSL_CTX_set_srp_verify_param_callback",
+        "SSL_CTX_set_stateless_cookie_generate_cb",
+        "SSL_CTX_set_stateless_cookie_verify_cb",
+        "SSL_CTX_set_tmp_dh_callback",
+        "SSL_set_async_callback",
+        "SSL_set_ct_validation_callback",
+        "SSL_set_generate_session_id",
+        "SSL_set_session_secret_cb",
+        "SSL_set_tmp_dh_callback"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/ssl_handshake_setters.qv",
       "functions": [
-        "SSL_set_async_callback"
+        "SSL_CTX_set_async_callback",
+        "SSL_CTX_set_cookie_generate_cb",
+        "SSL_CTX_set_cookie_verify_cb",
+        "SSL_CTX_set_ct_validation_callback",
+        "SSL_CTX_set_generate_session_id",
+        "SSL_CTX_set_new_pending_conn_cb",
+        "SSL_CTX_set_session_ticket_cb",
+        "SSL_CTX_set_srp_client_pwd_callback",
+        "SSL_CTX_set_srp_username_callback",
+        "SSL_CTX_set_srp_verify_param_callback",
+        "SSL_CTX_set_stateless_cookie_generate_cb",
+        "SSL_CTX_set_stateless_cookie_verify_cb",
+        "SSL_CTX_set_tmp_dh_callback",
+        "SSL_set_async_callback",
+        "SSL_set_ct_validation_callback",
+        "SSL_set_generate_session_id",
+        "SSL_set_session_secret_cb",
+        "SSL_set_tmp_dh_callback"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/ssl_handshake_setters.qv",
       "functions": [
-        "SSL_CTX_set_new_pending_conn_cb"
+        "SSL_CTX_set_async_callback",
+        "SSL_CTX_set_cookie_generate_cb",
+        "SSL_CTX_set_cookie_verify_cb",
+        "SSL_CTX_set_ct_validation_callback",
+        "SSL_CTX_set_generate_session_id",
+        "SSL_CTX_set_new_pending_conn_cb",
+        "SSL_CTX_set_session_ticket_cb",
+        "SSL_CTX_set_srp_client_pwd_callback",
+        "SSL_CTX_set_srp_username_callback",
+        "SSL_CTX_set_srp_verify_param_callback",
+        "SSL_CTX_set_stateless_cookie_generate_cb",
+        "SSL_CTX_set_stateless_cookie_verify_cb",
+        "SSL_CTX_set_tmp_dh_callback",
+        "SSL_set_async_callback",
+        "SSL_set_ct_validation_callback",
+        "SSL_set_generate_session_id",
+        "SSL_set_session_secret_cb",
+        "SSL_set_tmp_dh_callback"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/ssl_handshake_setters.qv",
       "functions": [
-        "SSL_CTX_set_ct_validation_callback"
+        "SSL_CTX_set_async_callback",
+        "SSL_CTX_set_cookie_generate_cb",
+        "SSL_CTX_set_cookie_verify_cb",
+        "SSL_CTX_set_ct_validation_callback",
+        "SSL_CTX_set_generate_session_id",
+        "SSL_CTX_set_new_pending_conn_cb",
+        "SSL_CTX_set_session_ticket_cb",
+        "SSL_CTX_set_srp_client_pwd_callback",
+        "SSL_CTX_set_srp_username_callback",
+        "SSL_CTX_set_srp_verify_param_callback",
+        "SSL_CTX_set_stateless_cookie_generate_cb",
+        "SSL_CTX_set_stateless_cookie_verify_cb",
+        "SSL_CTX_set_tmp_dh_callback",
+        "SSL_set_async_callback",
+        "SSL_set_ct_validation_callback",
+        "SSL_set_generate_session_id",
+        "SSL_set_session_secret_cb",
+        "SSL_set_tmp_dh_callback"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/ssl_handshake_setters.qv",
       "functions": [
-        "SSL_set_ct_validation_callback"
+        "SSL_CTX_set_async_callback",
+        "SSL_CTX_set_cookie_generate_cb",
+        "SSL_CTX_set_cookie_verify_cb",
+        "SSL_CTX_set_ct_validation_callback",
+        "SSL_CTX_set_generate_session_id",
+        "SSL_CTX_set_new_pending_conn_cb",
+        "SSL_CTX_set_session_ticket_cb",
+        "SSL_CTX_set_srp_client_pwd_callback",
+        "SSL_CTX_set_srp_username_callback",
+        "SSL_CTX_set_srp_verify_param_callback",
+        "SSL_CTX_set_stateless_cookie_generate_cb",
+        "SSL_CTX_set_stateless_cookie_verify_cb",
+        "SSL_CTX_set_tmp_dh_callback",
+        "SSL_set_async_callback",
+        "SSL_set_ct_validation_callback",
+        "SSL_set_generate_session_id",
+        "SSL_set_session_secret_cb",
+        "SSL_set_tmp_dh_callback"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl_handshake_setters.qv",
+      "functions": [
+        "SSL_CTX_set_async_callback",
+        "SSL_CTX_set_cookie_generate_cb",
+        "SSL_CTX_set_cookie_verify_cb",
+        "SSL_CTX_set_ct_validation_callback",
+        "SSL_CTX_set_generate_session_id",
+        "SSL_CTX_set_new_pending_conn_cb",
+        "SSL_CTX_set_session_ticket_cb",
+        "SSL_CTX_set_srp_client_pwd_callback",
+        "SSL_CTX_set_srp_username_callback",
+        "SSL_CTX_set_srp_verify_param_callback",
+        "SSL_CTX_set_stateless_cookie_generate_cb",
+        "SSL_CTX_set_stateless_cookie_verify_cb",
+        "SSL_CTX_set_tmp_dh_callback",
+        "SSL_set_async_callback",
+        "SSL_set_ct_validation_callback",
+        "SSL_set_generate_session_id",
+        "SSL_set_session_secret_cb",
+        "SSL_set_tmp_dh_callback"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl_handshake_setters.qv",
+      "functions": [
+        "SSL_CTX_set_async_callback",
+        "SSL_CTX_set_cookie_generate_cb",
+        "SSL_CTX_set_cookie_verify_cb",
+        "SSL_CTX_set_ct_validation_callback",
+        "SSL_CTX_set_generate_session_id",
+        "SSL_CTX_set_new_pending_conn_cb",
+        "SSL_CTX_set_session_ticket_cb",
+        "SSL_CTX_set_srp_client_pwd_callback",
+        "SSL_CTX_set_srp_username_callback",
+        "SSL_CTX_set_srp_verify_param_callback",
+        "SSL_CTX_set_stateless_cookie_generate_cb",
+        "SSL_CTX_set_stateless_cookie_verify_cb",
+        "SSL_CTX_set_tmp_dh_callback",
+        "SSL_set_async_callback",
+        "SSL_set_ct_validation_callback",
+        "SSL_set_generate_session_id",
+        "SSL_set_session_secret_cb",
+        "SSL_set_tmp_dh_callback"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl_handshake_setters.qv",
+      "functions": [
+        "SSL_CTX_set_async_callback",
+        "SSL_CTX_set_cookie_generate_cb",
+        "SSL_CTX_set_cookie_verify_cb",
+        "SSL_CTX_set_ct_validation_callback",
+        "SSL_CTX_set_generate_session_id",
+        "SSL_CTX_set_new_pending_conn_cb",
+        "SSL_CTX_set_session_ticket_cb",
+        "SSL_CTX_set_srp_client_pwd_callback",
+        "SSL_CTX_set_srp_username_callback",
+        "SSL_CTX_set_srp_verify_param_callback",
+        "SSL_CTX_set_stateless_cookie_generate_cb",
+        "SSL_CTX_set_stateless_cookie_verify_cb",
+        "SSL_CTX_set_tmp_dh_callback",
+        "SSL_set_async_callback",
+        "SSL_set_ct_validation_callback",
+        "SSL_set_generate_session_id",
+        "SSL_set_session_secret_cb",
+        "SSL_set_tmp_dh_callback"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl_handshake_setters.qv",
+      "functions": [
+        "SSL_CTX_set_async_callback",
+        "SSL_CTX_set_cookie_generate_cb",
+        "SSL_CTX_set_cookie_verify_cb",
+        "SSL_CTX_set_ct_validation_callback",
+        "SSL_CTX_set_generate_session_id",
+        "SSL_CTX_set_new_pending_conn_cb",
+        "SSL_CTX_set_session_ticket_cb",
+        "SSL_CTX_set_srp_client_pwd_callback",
+        "SSL_CTX_set_srp_username_callback",
+        "SSL_CTX_set_srp_verify_param_callback",
+        "SSL_CTX_set_stateless_cookie_generate_cb",
+        "SSL_CTX_set_stateless_cookie_verify_cb",
+        "SSL_CTX_set_tmp_dh_callback",
+        "SSL_set_async_callback",
+        "SSL_set_ct_validation_callback",
+        "SSL_set_generate_session_id",
+        "SSL_set_session_secret_cb",
+        "SSL_set_tmp_dh_callback"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/ssl_io.qv",
       "functions": [
-        "SSL_connect"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/ssl_io.qv",
-      "functions": [
-        "SSL_do_handshake"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/ssl_io.qv",
-      "functions": [
-        "SSL_get1_peer_certificate"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/ssl_io.qv",
-      "functions": [
-        "SSL_get_certificate"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/ssl_io.qv",
-      "functions": [
-        "SSL_get_client_CA_list"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/ssl_io.qv",
-      "functions": [
-        "SSL_get_error"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/ssl_io.qv",
-      "functions": [
-        "SSL_read"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/ssl_io.qv",
-      "functions": [
-        "SSL_set_accept_state"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/ssl_io.qv",
-      "functions": [
-        "SSL_set_fd"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/ssl_io.qv",
-      "functions": [
-        "SSL_set_cert_cb"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/ssl_io.qv",
-      "functions": [
-        "SSL_set_info_callback"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/ssl_io.qv",
-      "functions": [
-        "SSL_set_msg_callback"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/ssl_io.qv",
-      "functions": [
-        "SSL_set_security_callback"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/ssl_io.qv",
-      "functions": [
-        "SSL_set_verify"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/ssl_io.qv",
-      "functions": [
-        "SSL_state_string_long"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/ssl_io.qv",
-      "functions": [
+        "SSL_connect",
+        "SSL_do_handshake",
+        "SSL_get1_peer_certificate",
+        "SSL_get_certificate",
+        "SSL_get_client_CA_list",
+        "SSL_get_error",
+        "SSL_read",
+        "SSL_set_accept_state",
+        "SSL_set_cert_cb",
+        "SSL_set_connect_state",
+        "SSL_set_fd",
+        "SSL_set_info_callback",
+        "SSL_set_msg_callback",
+        "SSL_set_security_callback",
+        "SSL_set_verify",
+        "SSL_state_string_long",
         "SSL_write"
       ],
       "package": "checkers/openssl-check"
@@ -1145,34 +3503,378 @@
     {
       "module": "openssl/ssl_io.qv",
       "functions": [
-        "SSL_set_connect_state"
+        "SSL_connect",
+        "SSL_do_handshake",
+        "SSL_get1_peer_certificate",
+        "SSL_get_certificate",
+        "SSL_get_client_CA_list",
+        "SSL_get_error",
+        "SSL_read",
+        "SSL_set_accept_state",
+        "SSL_set_cert_cb",
+        "SSL_set_connect_state",
+        "SSL_set_fd",
+        "SSL_set_info_callback",
+        "SSL_set_msg_callback",
+        "SSL_set_security_callback",
+        "SSL_set_verify",
+        "SSL_state_string_long",
+        "SSL_write"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl_io.qv",
+      "functions": [
+        "SSL_connect",
+        "SSL_do_handshake",
+        "SSL_get1_peer_certificate",
+        "SSL_get_certificate",
+        "SSL_get_client_CA_list",
+        "SSL_get_error",
+        "SSL_read",
+        "SSL_set_accept_state",
+        "SSL_set_cert_cb",
+        "SSL_set_connect_state",
+        "SSL_set_fd",
+        "SSL_set_info_callback",
+        "SSL_set_msg_callback",
+        "SSL_set_security_callback",
+        "SSL_set_verify",
+        "SSL_state_string_long",
+        "SSL_write"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl_io.qv",
+      "functions": [
+        "SSL_connect",
+        "SSL_do_handshake",
+        "SSL_get1_peer_certificate",
+        "SSL_get_certificate",
+        "SSL_get_client_CA_list",
+        "SSL_get_error",
+        "SSL_read",
+        "SSL_set_accept_state",
+        "SSL_set_cert_cb",
+        "SSL_set_connect_state",
+        "SSL_set_fd",
+        "SSL_set_info_callback",
+        "SSL_set_msg_callback",
+        "SSL_set_security_callback",
+        "SSL_set_verify",
+        "SSL_state_string_long",
+        "SSL_write"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl_io.qv",
+      "functions": [
+        "SSL_connect",
+        "SSL_do_handshake",
+        "SSL_get1_peer_certificate",
+        "SSL_get_certificate",
+        "SSL_get_client_CA_list",
+        "SSL_get_error",
+        "SSL_read",
+        "SSL_set_accept_state",
+        "SSL_set_cert_cb",
+        "SSL_set_connect_state",
+        "SSL_set_fd",
+        "SSL_set_info_callback",
+        "SSL_set_msg_callback",
+        "SSL_set_security_callback",
+        "SSL_set_verify",
+        "SSL_state_string_long",
+        "SSL_write"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl_io.qv",
+      "functions": [
+        "SSL_connect",
+        "SSL_do_handshake",
+        "SSL_get1_peer_certificate",
+        "SSL_get_certificate",
+        "SSL_get_client_CA_list",
+        "SSL_get_error",
+        "SSL_read",
+        "SSL_set_accept_state",
+        "SSL_set_cert_cb",
+        "SSL_set_connect_state",
+        "SSL_set_fd",
+        "SSL_set_info_callback",
+        "SSL_set_msg_callback",
+        "SSL_set_security_callback",
+        "SSL_set_verify",
+        "SSL_state_string_long",
+        "SSL_write"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl_io.qv",
+      "functions": [
+        "SSL_connect",
+        "SSL_do_handshake",
+        "SSL_get1_peer_certificate",
+        "SSL_get_certificate",
+        "SSL_get_client_CA_list",
+        "SSL_get_error",
+        "SSL_read",
+        "SSL_set_accept_state",
+        "SSL_set_cert_cb",
+        "SSL_set_connect_state",
+        "SSL_set_fd",
+        "SSL_set_info_callback",
+        "SSL_set_msg_callback",
+        "SSL_set_security_callback",
+        "SSL_set_verify",
+        "SSL_state_string_long",
+        "SSL_write"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl_io.qv",
+      "functions": [
+        "SSL_connect",
+        "SSL_do_handshake",
+        "SSL_get1_peer_certificate",
+        "SSL_get_certificate",
+        "SSL_get_client_CA_list",
+        "SSL_get_error",
+        "SSL_read",
+        "SSL_set_accept_state",
+        "SSL_set_cert_cb",
+        "SSL_set_connect_state",
+        "SSL_set_fd",
+        "SSL_set_info_callback",
+        "SSL_set_msg_callback",
+        "SSL_set_security_callback",
+        "SSL_set_verify",
+        "SSL_state_string_long",
+        "SSL_write"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl_io.qv",
+      "functions": [
+        "SSL_connect",
+        "SSL_do_handshake",
+        "SSL_get1_peer_certificate",
+        "SSL_get_certificate",
+        "SSL_get_client_CA_list",
+        "SSL_get_error",
+        "SSL_read",
+        "SSL_set_accept_state",
+        "SSL_set_cert_cb",
+        "SSL_set_connect_state",
+        "SSL_set_fd",
+        "SSL_set_info_callback",
+        "SSL_set_msg_callback",
+        "SSL_set_security_callback",
+        "SSL_set_verify",
+        "SSL_state_string_long",
+        "SSL_write"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl_io.qv",
+      "functions": [
+        "SSL_connect",
+        "SSL_do_handshake",
+        "SSL_get1_peer_certificate",
+        "SSL_get_certificate",
+        "SSL_get_client_CA_list",
+        "SSL_get_error",
+        "SSL_read",
+        "SSL_set_accept_state",
+        "SSL_set_cert_cb",
+        "SSL_set_connect_state",
+        "SSL_set_fd",
+        "SSL_set_info_callback",
+        "SSL_set_msg_callback",
+        "SSL_set_security_callback",
+        "SSL_set_verify",
+        "SSL_state_string_long",
+        "SSL_write"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl_io.qv",
+      "functions": [
+        "SSL_connect",
+        "SSL_do_handshake",
+        "SSL_get1_peer_certificate",
+        "SSL_get_certificate",
+        "SSL_get_client_CA_list",
+        "SSL_get_error",
+        "SSL_read",
+        "SSL_set_accept_state",
+        "SSL_set_cert_cb",
+        "SSL_set_connect_state",
+        "SSL_set_fd",
+        "SSL_set_info_callback",
+        "SSL_set_msg_callback",
+        "SSL_set_security_callback",
+        "SSL_set_verify",
+        "SSL_state_string_long",
+        "SSL_write"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl_io.qv",
+      "functions": [
+        "SSL_connect",
+        "SSL_do_handshake",
+        "SSL_get1_peer_certificate",
+        "SSL_get_certificate",
+        "SSL_get_client_CA_list",
+        "SSL_get_error",
+        "SSL_read",
+        "SSL_set_accept_state",
+        "SSL_set_cert_cb",
+        "SSL_set_connect_state",
+        "SSL_set_fd",
+        "SSL_set_info_callback",
+        "SSL_set_msg_callback",
+        "SSL_set_security_callback",
+        "SSL_set_verify",
+        "SSL_state_string_long",
+        "SSL_write"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl_io.qv",
+      "functions": [
+        "SSL_connect",
+        "SSL_do_handshake",
+        "SSL_get1_peer_certificate",
+        "SSL_get_certificate",
+        "SSL_get_client_CA_list",
+        "SSL_get_error",
+        "SSL_read",
+        "SSL_set_accept_state",
+        "SSL_set_cert_cb",
+        "SSL_set_connect_state",
+        "SSL_set_fd",
+        "SSL_set_info_callback",
+        "SSL_set_msg_callback",
+        "SSL_set_security_callback",
+        "SSL_set_verify",
+        "SSL_state_string_long",
+        "SSL_write"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl_io.qv",
+      "functions": [
+        "SSL_connect",
+        "SSL_do_handshake",
+        "SSL_get1_peer_certificate",
+        "SSL_get_certificate",
+        "SSL_get_client_CA_list",
+        "SSL_get_error",
+        "SSL_read",
+        "SSL_set_accept_state",
+        "SSL_set_cert_cb",
+        "SSL_set_connect_state",
+        "SSL_set_fd",
+        "SSL_set_info_callback",
+        "SSL_set_msg_callback",
+        "SSL_set_security_callback",
+        "SSL_set_verify",
+        "SSL_state_string_long",
+        "SSL_write"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl_io.qv",
+      "functions": [
+        "SSL_connect",
+        "SSL_do_handshake",
+        "SSL_get1_peer_certificate",
+        "SSL_get_certificate",
+        "SSL_get_client_CA_list",
+        "SSL_get_error",
+        "SSL_read",
+        "SSL_set_accept_state",
+        "SSL_set_cert_cb",
+        "SSL_set_connect_state",
+        "SSL_set_fd",
+        "SSL_set_info_callback",
+        "SSL_set_msg_callback",
+        "SSL_set_security_callback",
+        "SSL_set_verify",
+        "SSL_state_string_long",
+        "SSL_write"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl_io.qv",
+      "functions": [
+        "SSL_connect",
+        "SSL_do_handshake",
+        "SSL_get1_peer_certificate",
+        "SSL_get_certificate",
+        "SSL_get_client_CA_list",
+        "SSL_get_error",
+        "SSL_read",
+        "SSL_set_accept_state",
+        "SSL_set_cert_cb",
+        "SSL_set_connect_state",
+        "SSL_set_fd",
+        "SSL_set_info_callback",
+        "SSL_set_msg_callback",
+        "SSL_set_security_callback",
+        "SSL_set_verify",
+        "SSL_state_string_long",
+        "SSL_write"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl_io.qv",
+      "functions": [
+        "SSL_connect",
+        "SSL_do_handshake",
+        "SSL_get1_peer_certificate",
+        "SSL_get_certificate",
+        "SSL_get_client_CA_list",
+        "SSL_get_error",
+        "SSL_read",
+        "SSL_set_accept_state",
+        "SSL_set_cert_cb",
+        "SSL_set_connect_state",
+        "SSL_set_fd",
+        "SSL_set_info_callback",
+        "SSL_set_msg_callback",
+        "SSL_set_security_callback",
+        "SSL_set_verify",
+        "SSL_state_string_long",
+        "SSL_write"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/stack.qv",
       "functions": [
-        "OPENSSL_sk_free"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/stack.qv",
-      "functions": [
-        "OPENSSL_sk_new_null"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/stack.qv",
-      "functions": [
-        "OPENSSL_sk_push"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/stack.qv",
-      "functions": [
+        "OPENSSL_sk_free",
+        "OPENSSL_sk_new_null",
+        "OPENSSL_sk_num",
+        "OPENSSL_sk_push",
         "OPENSSL_sk_value"
       ],
       "package": "checkers/openssl-check"
@@ -1180,13 +3882,62 @@
     {
       "module": "openssl/stack.qv",
       "functions": [
-        "OPENSSL_sk_num"
+        "OPENSSL_sk_free",
+        "OPENSSL_sk_new_null",
+        "OPENSSL_sk_num",
+        "OPENSSL_sk_push",
+        "OPENSSL_sk_value"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/stack.qv",
+      "functions": [
+        "OPENSSL_sk_free",
+        "OPENSSL_sk_new_null",
+        "OPENSSL_sk_num",
+        "OPENSSL_sk_push",
+        "OPENSSL_sk_value"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/stack.qv",
+      "functions": [
+        "OPENSSL_sk_free",
+        "OPENSSL_sk_new_null",
+        "OPENSSL_sk_num",
+        "OPENSSL_sk_push",
+        "OPENSSL_sk_value"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/stack.qv",
+      "functions": [
+        "OPENSSL_sk_free",
+        "OPENSSL_sk_new_null",
+        "OPENSSL_sk_num",
+        "OPENSSL_sk_push",
+        "OPENSSL_sk_value"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/teardown_slots.qv",
       "functions": [
+        "ASYNC_WAIT_CTX_set_wait_fd",
+        "DH_meth_set_finish",
+        "DSA_meth_set_finish",
+        "EC_KEY_METHOD_set_init",
+        "ENGINE_set_destroy_function",
+        "ENGINE_set_finish_function",
+        "ENGINE_set_pkey_asn1_meths",
+        "ENGINE_set_pkey_meths",
+        "EVP_CIPHER_meth_set_cleanup",
+        "EVP_MD_meth_set_cleanup",
+        "EVP_PKEY_asn1_set_free",
+        "EVP_PKEY_meth_set_cleanup",
         "RSA_meth_set_finish"
       ],
       "package": "checkers/openssl-check"
@@ -1194,90 +3945,235 @@
     {
       "module": "openssl/teardown_slots.qv",
       "functions": [
-        "DSA_meth_set_finish"
+        "ASYNC_WAIT_CTX_set_wait_fd",
+        "DH_meth_set_finish",
+        "DSA_meth_set_finish",
+        "EC_KEY_METHOD_set_init",
+        "ENGINE_set_destroy_function",
+        "ENGINE_set_finish_function",
+        "ENGINE_set_pkey_asn1_meths",
+        "ENGINE_set_pkey_meths",
+        "EVP_CIPHER_meth_set_cleanup",
+        "EVP_MD_meth_set_cleanup",
+        "EVP_PKEY_asn1_set_free",
+        "EVP_PKEY_meth_set_cleanup",
+        "RSA_meth_set_finish"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/teardown_slots.qv",
       "functions": [
-        "DH_meth_set_finish"
+        "ASYNC_WAIT_CTX_set_wait_fd",
+        "DH_meth_set_finish",
+        "DSA_meth_set_finish",
+        "EC_KEY_METHOD_set_init",
+        "ENGINE_set_destroy_function",
+        "ENGINE_set_finish_function",
+        "ENGINE_set_pkey_asn1_meths",
+        "ENGINE_set_pkey_meths",
+        "EVP_CIPHER_meth_set_cleanup",
+        "EVP_MD_meth_set_cleanup",
+        "EVP_PKEY_asn1_set_free",
+        "EVP_PKEY_meth_set_cleanup",
+        "RSA_meth_set_finish"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/teardown_slots.qv",
       "functions": [
-        "EC_KEY_METHOD_set_init"
+        "ASYNC_WAIT_CTX_set_wait_fd",
+        "DH_meth_set_finish",
+        "DSA_meth_set_finish",
+        "EC_KEY_METHOD_set_init",
+        "ENGINE_set_destroy_function",
+        "ENGINE_set_finish_function",
+        "ENGINE_set_pkey_asn1_meths",
+        "ENGINE_set_pkey_meths",
+        "EVP_CIPHER_meth_set_cleanup",
+        "EVP_MD_meth_set_cleanup",
+        "EVP_PKEY_asn1_set_free",
+        "EVP_PKEY_meth_set_cleanup",
+        "RSA_meth_set_finish"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/teardown_slots.qv",
       "functions": [
-        "ENGINE_set_finish_function"
+        "ASYNC_WAIT_CTX_set_wait_fd",
+        "DH_meth_set_finish",
+        "DSA_meth_set_finish",
+        "EC_KEY_METHOD_set_init",
+        "ENGINE_set_destroy_function",
+        "ENGINE_set_finish_function",
+        "ENGINE_set_pkey_asn1_meths",
+        "ENGINE_set_pkey_meths",
+        "EVP_CIPHER_meth_set_cleanup",
+        "EVP_MD_meth_set_cleanup",
+        "EVP_PKEY_asn1_set_free",
+        "EVP_PKEY_meth_set_cleanup",
+        "RSA_meth_set_finish"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/teardown_slots.qv",
       "functions": [
-        "ENGINE_set_destroy_function"
+        "ASYNC_WAIT_CTX_set_wait_fd",
+        "DH_meth_set_finish",
+        "DSA_meth_set_finish",
+        "EC_KEY_METHOD_set_init",
+        "ENGINE_set_destroy_function",
+        "ENGINE_set_finish_function",
+        "ENGINE_set_pkey_asn1_meths",
+        "ENGINE_set_pkey_meths",
+        "EVP_CIPHER_meth_set_cleanup",
+        "EVP_MD_meth_set_cleanup",
+        "EVP_PKEY_asn1_set_free",
+        "EVP_PKEY_meth_set_cleanup",
+        "RSA_meth_set_finish"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/teardown_slots.qv",
       "functions": [
-        "ENGINE_set_pkey_meths"
+        "ASYNC_WAIT_CTX_set_wait_fd",
+        "DH_meth_set_finish",
+        "DSA_meth_set_finish",
+        "EC_KEY_METHOD_set_init",
+        "ENGINE_set_destroy_function",
+        "ENGINE_set_finish_function",
+        "ENGINE_set_pkey_asn1_meths",
+        "ENGINE_set_pkey_meths",
+        "EVP_CIPHER_meth_set_cleanup",
+        "EVP_MD_meth_set_cleanup",
+        "EVP_PKEY_asn1_set_free",
+        "EVP_PKEY_meth_set_cleanup",
+        "RSA_meth_set_finish"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/teardown_slots.qv",
       "functions": [
-        "ENGINE_set_pkey_asn1_meths"
+        "ASYNC_WAIT_CTX_set_wait_fd",
+        "DH_meth_set_finish",
+        "DSA_meth_set_finish",
+        "EC_KEY_METHOD_set_init",
+        "ENGINE_set_destroy_function",
+        "ENGINE_set_finish_function",
+        "ENGINE_set_pkey_asn1_meths",
+        "ENGINE_set_pkey_meths",
+        "EVP_CIPHER_meth_set_cleanup",
+        "EVP_MD_meth_set_cleanup",
+        "EVP_PKEY_asn1_set_free",
+        "EVP_PKEY_meth_set_cleanup",
+        "RSA_meth_set_finish"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/teardown_slots.qv",
       "functions": [
-        "EVP_PKEY_asn1_set_free"
+        "ASYNC_WAIT_CTX_set_wait_fd",
+        "DH_meth_set_finish",
+        "DSA_meth_set_finish",
+        "EC_KEY_METHOD_set_init",
+        "ENGINE_set_destroy_function",
+        "ENGINE_set_finish_function",
+        "ENGINE_set_pkey_asn1_meths",
+        "ENGINE_set_pkey_meths",
+        "EVP_CIPHER_meth_set_cleanup",
+        "EVP_MD_meth_set_cleanup",
+        "EVP_PKEY_asn1_set_free",
+        "EVP_PKEY_meth_set_cleanup",
+        "RSA_meth_set_finish"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/teardown_slots.qv",
       "functions": [
-        "ASYNC_WAIT_CTX_set_wait_fd"
+        "ASYNC_WAIT_CTX_set_wait_fd",
+        "DH_meth_set_finish",
+        "DSA_meth_set_finish",
+        "EC_KEY_METHOD_set_init",
+        "ENGINE_set_destroy_function",
+        "ENGINE_set_finish_function",
+        "ENGINE_set_pkey_asn1_meths",
+        "ENGINE_set_pkey_meths",
+        "EVP_CIPHER_meth_set_cleanup",
+        "EVP_MD_meth_set_cleanup",
+        "EVP_PKEY_asn1_set_free",
+        "EVP_PKEY_meth_set_cleanup",
+        "RSA_meth_set_finish"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/teardown_slots.qv",
       "functions": [
-        "EVP_MD_meth_set_cleanup"
+        "ASYNC_WAIT_CTX_set_wait_fd",
+        "DH_meth_set_finish",
+        "DSA_meth_set_finish",
+        "EC_KEY_METHOD_set_init",
+        "ENGINE_set_destroy_function",
+        "ENGINE_set_finish_function",
+        "ENGINE_set_pkey_asn1_meths",
+        "ENGINE_set_pkey_meths",
+        "EVP_CIPHER_meth_set_cleanup",
+        "EVP_MD_meth_set_cleanup",
+        "EVP_PKEY_asn1_set_free",
+        "EVP_PKEY_meth_set_cleanup",
+        "RSA_meth_set_finish"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/teardown_slots.qv",
       "functions": [
-        "EVP_CIPHER_meth_set_cleanup"
+        "ASYNC_WAIT_CTX_set_wait_fd",
+        "DH_meth_set_finish",
+        "DSA_meth_set_finish",
+        "EC_KEY_METHOD_set_init",
+        "ENGINE_set_destroy_function",
+        "ENGINE_set_finish_function",
+        "ENGINE_set_pkey_asn1_meths",
+        "ENGINE_set_pkey_meths",
+        "EVP_CIPHER_meth_set_cleanup",
+        "EVP_MD_meth_set_cleanup",
+        "EVP_PKEY_asn1_set_free",
+        "EVP_PKEY_meth_set_cleanup",
+        "RSA_meth_set_finish"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/teardown_slots.qv",
       "functions": [
-        "EVP_PKEY_meth_set_cleanup"
+        "ASYNC_WAIT_CTX_set_wait_fd",
+        "DH_meth_set_finish",
+        "DSA_meth_set_finish",
+        "EC_KEY_METHOD_set_init",
+        "ENGINE_set_destroy_function",
+        "ENGINE_set_finish_function",
+        "ENGINE_set_pkey_asn1_meths",
+        "ENGINE_set_pkey_meths",
+        "EVP_CIPHER_meth_set_cleanup",
+        "EVP_MD_meth_set_cleanup",
+        "EVP_PKEY_asn1_set_free",
+        "EVP_PKEY_meth_set_cleanup",
+        "RSA_meth_set_finish"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/x509.qv",
       "functions": [
+        "X509_NAME_oneline",
         "X509_free"
       ],
       "package": "checkers/openssl-check"
@@ -1285,34 +4181,22 @@
     {
       "module": "openssl/x509.qv",
       "functions": [
-        "X509_NAME_oneline"
+        "X509_NAME_oneline",
+        "X509_free"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/x509_lookup_slots.qv",
       "functions": [
-        "X509_LOOKUP_meth_set_new_item"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/x509_lookup_slots.qv",
-      "functions": [
-        "X509_LOOKUP_meth_set_free"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/x509_lookup_slots.qv",
-      "functions": [
-        "X509_LOOKUP_meth_set_init"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/x509_lookup_slots.qv",
-      "functions": [
+        "X509_LOOKUP_meth_set_ctrl",
+        "X509_LOOKUP_meth_set_free",
+        "X509_LOOKUP_meth_set_get_by_alias",
+        "X509_LOOKUP_meth_set_get_by_fingerprint",
+        "X509_LOOKUP_meth_set_get_by_issuer_serial",
+        "X509_LOOKUP_meth_set_get_by_subject",
+        "X509_LOOKUP_meth_set_init",
+        "X509_LOOKUP_meth_set_new_item",
         "X509_LOOKUP_meth_set_shutdown"
       ],
       "package": "checkers/openssl-check"
@@ -1320,125 +4204,143 @@
     {
       "module": "openssl/x509_lookup_slots.qv",
       "functions": [
-        "X509_LOOKUP_meth_set_ctrl"
+        "X509_LOOKUP_meth_set_ctrl",
+        "X509_LOOKUP_meth_set_free",
+        "X509_LOOKUP_meth_set_get_by_alias",
+        "X509_LOOKUP_meth_set_get_by_fingerprint",
+        "X509_LOOKUP_meth_set_get_by_issuer_serial",
+        "X509_LOOKUP_meth_set_get_by_subject",
+        "X509_LOOKUP_meth_set_init",
+        "X509_LOOKUP_meth_set_new_item",
+        "X509_LOOKUP_meth_set_shutdown"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/x509_lookup_slots.qv",
       "functions": [
-        "X509_LOOKUP_meth_set_get_by_subject"
+        "X509_LOOKUP_meth_set_ctrl",
+        "X509_LOOKUP_meth_set_free",
+        "X509_LOOKUP_meth_set_get_by_alias",
+        "X509_LOOKUP_meth_set_get_by_fingerprint",
+        "X509_LOOKUP_meth_set_get_by_issuer_serial",
+        "X509_LOOKUP_meth_set_get_by_subject",
+        "X509_LOOKUP_meth_set_init",
+        "X509_LOOKUP_meth_set_new_item",
+        "X509_LOOKUP_meth_set_shutdown"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/x509_lookup_slots.qv",
       "functions": [
-        "X509_LOOKUP_meth_set_get_by_issuer_serial"
+        "X509_LOOKUP_meth_set_ctrl",
+        "X509_LOOKUP_meth_set_free",
+        "X509_LOOKUP_meth_set_get_by_alias",
+        "X509_LOOKUP_meth_set_get_by_fingerprint",
+        "X509_LOOKUP_meth_set_get_by_issuer_serial",
+        "X509_LOOKUP_meth_set_get_by_subject",
+        "X509_LOOKUP_meth_set_init",
+        "X509_LOOKUP_meth_set_new_item",
+        "X509_LOOKUP_meth_set_shutdown"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/x509_lookup_slots.qv",
       "functions": [
-        "X509_LOOKUP_meth_set_get_by_fingerprint"
+        "X509_LOOKUP_meth_set_ctrl",
+        "X509_LOOKUP_meth_set_free",
+        "X509_LOOKUP_meth_set_get_by_alias",
+        "X509_LOOKUP_meth_set_get_by_fingerprint",
+        "X509_LOOKUP_meth_set_get_by_issuer_serial",
+        "X509_LOOKUP_meth_set_get_by_subject",
+        "X509_LOOKUP_meth_set_init",
+        "X509_LOOKUP_meth_set_new_item",
+        "X509_LOOKUP_meth_set_shutdown"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/x509_lookup_slots.qv",
       "functions": [
-        "X509_LOOKUP_meth_set_get_by_alias"
+        "X509_LOOKUP_meth_set_ctrl",
+        "X509_LOOKUP_meth_set_free",
+        "X509_LOOKUP_meth_set_get_by_alias",
+        "X509_LOOKUP_meth_set_get_by_fingerprint",
+        "X509_LOOKUP_meth_set_get_by_issuer_serial",
+        "X509_LOOKUP_meth_set_get_by_subject",
+        "X509_LOOKUP_meth_set_init",
+        "X509_LOOKUP_meth_set_new_item",
+        "X509_LOOKUP_meth_set_shutdown"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/x509_lookup_slots.qv",
+      "functions": [
+        "X509_LOOKUP_meth_set_ctrl",
+        "X509_LOOKUP_meth_set_free",
+        "X509_LOOKUP_meth_set_get_by_alias",
+        "X509_LOOKUP_meth_set_get_by_fingerprint",
+        "X509_LOOKUP_meth_set_get_by_issuer_serial",
+        "X509_LOOKUP_meth_set_get_by_subject",
+        "X509_LOOKUP_meth_set_init",
+        "X509_LOOKUP_meth_set_new_item",
+        "X509_LOOKUP_meth_set_shutdown"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/x509_lookup_slots.qv",
+      "functions": [
+        "X509_LOOKUP_meth_set_ctrl",
+        "X509_LOOKUP_meth_set_free",
+        "X509_LOOKUP_meth_set_get_by_alias",
+        "X509_LOOKUP_meth_set_get_by_fingerprint",
+        "X509_LOOKUP_meth_set_get_by_issuer_serial",
+        "X509_LOOKUP_meth_set_get_by_subject",
+        "X509_LOOKUP_meth_set_init",
+        "X509_LOOKUP_meth_set_new_item",
+        "X509_LOOKUP_meth_set_shutdown"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/x509_lookup_slots.qv",
+      "functions": [
+        "X509_LOOKUP_meth_set_ctrl",
+        "X509_LOOKUP_meth_set_free",
+        "X509_LOOKUP_meth_set_get_by_alias",
+        "X509_LOOKUP_meth_set_get_by_fingerprint",
+        "X509_LOOKUP_meth_set_get_by_issuer_serial",
+        "X509_LOOKUP_meth_set_get_by_subject",
+        "X509_LOOKUP_meth_set_init",
+        "X509_LOOKUP_meth_set_new_item",
+        "X509_LOOKUP_meth_set_shutdown"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/x509_store.qv",
       "functions": [
-        "X509_NAME_cmp"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/x509_store.qv",
-      "functions": [
-        "X509_STORE_CTX_get_current_cert"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/x509_store.qv",
-      "functions": [
-        "X509_STORE_CTX_get_error"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/x509_store.qv",
-      "functions": [
-        "X509_STORE_CTX_get_error_depth"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/x509_store.qv",
-      "functions": [
-        "X509_STORE_CTX_set_error"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/x509_store.qv",
-      "functions": [
-        "X509_STORE_add_cert"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/x509_store.qv",
-      "functions": [
-        "X509_STORE_free"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/x509_store.qv",
-      "functions": [
-        "X509_STORE_get0_objects"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/x509_store.qv",
-      "functions": [
-        "X509_STORE_set_flags"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/x509_store.qv",
-      "functions": [
-        "X509_get_issuer_name"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/x509_store.qv",
-      "functions": [
-        "X509_new"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/x509_store.qv",
-      "functions": [
-        "X509_get_subject_name"
-      ],
-      "package": "checkers/openssl-check"
-    },
-    {
-      "module": "openssl/x509_store.qv",
-      "functions": [
+        "X509_NAME_cmp",
+        "X509_STORE_CTX_get0_cert",
+        "X509_STORE_CTX_get_current_cert",
+        "X509_STORE_CTX_get_error",
+        "X509_STORE_CTX_get_error_depth",
+        "X509_STORE_CTX_set_error",
+        "X509_STORE_CTX_set_error_depth",
+        "X509_STORE_add_cert",
+        "X509_STORE_add_crl",
+        "X509_STORE_free",
+        "X509_STORE_get0_objects",
+        "X509_STORE_get0_param",
+        "X509_STORE_set_depth",
+        "X509_STORE_set_flags",
+        "X509_get_issuer_name",
+        "X509_get_subject_name",
+        "X509_new",
         "X509_verify_cert_error_string"
       ],
       "package": "checkers/openssl-check"
@@ -1446,27 +4348,377 @@
     {
       "module": "openssl/x509_store.qv",
       "functions": [
-        "X509_STORE_CTX_get0_cert"
+        "X509_NAME_cmp",
+        "X509_STORE_CTX_get0_cert",
+        "X509_STORE_CTX_get_current_cert",
+        "X509_STORE_CTX_get_error",
+        "X509_STORE_CTX_get_error_depth",
+        "X509_STORE_CTX_set_error",
+        "X509_STORE_CTX_set_error_depth",
+        "X509_STORE_add_cert",
+        "X509_STORE_add_crl",
+        "X509_STORE_free",
+        "X509_STORE_get0_objects",
+        "X509_STORE_get0_param",
+        "X509_STORE_set_depth",
+        "X509_STORE_set_flags",
+        "X509_get_issuer_name",
+        "X509_get_subject_name",
+        "X509_new",
+        "X509_verify_cert_error_string"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/x509_store.qv",
       "functions": [
-        "X509_STORE_add_crl"
+        "X509_NAME_cmp",
+        "X509_STORE_CTX_get0_cert",
+        "X509_STORE_CTX_get_current_cert",
+        "X509_STORE_CTX_get_error",
+        "X509_STORE_CTX_get_error_depth",
+        "X509_STORE_CTX_set_error",
+        "X509_STORE_CTX_set_error_depth",
+        "X509_STORE_add_cert",
+        "X509_STORE_add_crl",
+        "X509_STORE_free",
+        "X509_STORE_get0_objects",
+        "X509_STORE_get0_param",
+        "X509_STORE_set_depth",
+        "X509_STORE_set_flags",
+        "X509_get_issuer_name",
+        "X509_get_subject_name",
+        "X509_new",
+        "X509_verify_cert_error_string"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/x509_store.qv",
       "functions": [
-        "X509_STORE_get0_param"
+        "X509_NAME_cmp",
+        "X509_STORE_CTX_get0_cert",
+        "X509_STORE_CTX_get_current_cert",
+        "X509_STORE_CTX_get_error",
+        "X509_STORE_CTX_get_error_depth",
+        "X509_STORE_CTX_set_error",
+        "X509_STORE_CTX_set_error_depth",
+        "X509_STORE_add_cert",
+        "X509_STORE_add_crl",
+        "X509_STORE_free",
+        "X509_STORE_get0_objects",
+        "X509_STORE_get0_param",
+        "X509_STORE_set_depth",
+        "X509_STORE_set_flags",
+        "X509_get_issuer_name",
+        "X509_get_subject_name",
+        "X509_new",
+        "X509_verify_cert_error_string"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/x509_store.qv",
+      "functions": [
+        "X509_NAME_cmp",
+        "X509_STORE_CTX_get0_cert",
+        "X509_STORE_CTX_get_current_cert",
+        "X509_STORE_CTX_get_error",
+        "X509_STORE_CTX_get_error_depth",
+        "X509_STORE_CTX_set_error",
+        "X509_STORE_CTX_set_error_depth",
+        "X509_STORE_add_cert",
+        "X509_STORE_add_crl",
+        "X509_STORE_free",
+        "X509_STORE_get0_objects",
+        "X509_STORE_get0_param",
+        "X509_STORE_set_depth",
+        "X509_STORE_set_flags",
+        "X509_get_issuer_name",
+        "X509_get_subject_name",
+        "X509_new",
+        "X509_verify_cert_error_string"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/x509_store.qv",
+      "functions": [
+        "X509_NAME_cmp",
+        "X509_STORE_CTX_get0_cert",
+        "X509_STORE_CTX_get_current_cert",
+        "X509_STORE_CTX_get_error",
+        "X509_STORE_CTX_get_error_depth",
+        "X509_STORE_CTX_set_error",
+        "X509_STORE_CTX_set_error_depth",
+        "X509_STORE_add_cert",
+        "X509_STORE_add_crl",
+        "X509_STORE_free",
+        "X509_STORE_get0_objects",
+        "X509_STORE_get0_param",
+        "X509_STORE_set_depth",
+        "X509_STORE_set_flags",
+        "X509_get_issuer_name",
+        "X509_get_subject_name",
+        "X509_new",
+        "X509_verify_cert_error_string"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/x509_store.qv",
+      "functions": [
+        "X509_NAME_cmp",
+        "X509_STORE_CTX_get0_cert",
+        "X509_STORE_CTX_get_current_cert",
+        "X509_STORE_CTX_get_error",
+        "X509_STORE_CTX_get_error_depth",
+        "X509_STORE_CTX_set_error",
+        "X509_STORE_CTX_set_error_depth",
+        "X509_STORE_add_cert",
+        "X509_STORE_add_crl",
+        "X509_STORE_free",
+        "X509_STORE_get0_objects",
+        "X509_STORE_get0_param",
+        "X509_STORE_set_depth",
+        "X509_STORE_set_flags",
+        "X509_get_issuer_name",
+        "X509_get_subject_name",
+        "X509_new",
+        "X509_verify_cert_error_string"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/x509_store.qv",
+      "functions": [
+        "X509_NAME_cmp",
+        "X509_STORE_CTX_get0_cert",
+        "X509_STORE_CTX_get_current_cert",
+        "X509_STORE_CTX_get_error",
+        "X509_STORE_CTX_get_error_depth",
+        "X509_STORE_CTX_set_error",
+        "X509_STORE_CTX_set_error_depth",
+        "X509_STORE_add_cert",
+        "X509_STORE_add_crl",
+        "X509_STORE_free",
+        "X509_STORE_get0_objects",
+        "X509_STORE_get0_param",
+        "X509_STORE_set_depth",
+        "X509_STORE_set_flags",
+        "X509_get_issuer_name",
+        "X509_get_subject_name",
+        "X509_new",
+        "X509_verify_cert_error_string"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/x509_store.qv",
+      "functions": [
+        "X509_NAME_cmp",
+        "X509_STORE_CTX_get0_cert",
+        "X509_STORE_CTX_get_current_cert",
+        "X509_STORE_CTX_get_error",
+        "X509_STORE_CTX_get_error_depth",
+        "X509_STORE_CTX_set_error",
+        "X509_STORE_CTX_set_error_depth",
+        "X509_STORE_add_cert",
+        "X509_STORE_add_crl",
+        "X509_STORE_free",
+        "X509_STORE_get0_objects",
+        "X509_STORE_get0_param",
+        "X509_STORE_set_depth",
+        "X509_STORE_set_flags",
+        "X509_get_issuer_name",
+        "X509_get_subject_name",
+        "X509_new",
+        "X509_verify_cert_error_string"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/x509_store.qv",
+      "functions": [
+        "X509_NAME_cmp",
+        "X509_STORE_CTX_get0_cert",
+        "X509_STORE_CTX_get_current_cert",
+        "X509_STORE_CTX_get_error",
+        "X509_STORE_CTX_get_error_depth",
+        "X509_STORE_CTX_set_error",
+        "X509_STORE_CTX_set_error_depth",
+        "X509_STORE_add_cert",
+        "X509_STORE_add_crl",
+        "X509_STORE_free",
+        "X509_STORE_get0_objects",
+        "X509_STORE_get0_param",
+        "X509_STORE_set_depth",
+        "X509_STORE_set_flags",
+        "X509_get_issuer_name",
+        "X509_get_subject_name",
+        "X509_new",
+        "X509_verify_cert_error_string"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/x509_store.qv",
+      "functions": [
+        "X509_NAME_cmp",
+        "X509_STORE_CTX_get0_cert",
+        "X509_STORE_CTX_get_current_cert",
+        "X509_STORE_CTX_get_error",
+        "X509_STORE_CTX_get_error_depth",
+        "X509_STORE_CTX_set_error",
+        "X509_STORE_CTX_set_error_depth",
+        "X509_STORE_add_cert",
+        "X509_STORE_add_crl",
+        "X509_STORE_free",
+        "X509_STORE_get0_objects",
+        "X509_STORE_get0_param",
+        "X509_STORE_set_depth",
+        "X509_STORE_set_flags",
+        "X509_get_issuer_name",
+        "X509_get_subject_name",
+        "X509_new",
+        "X509_verify_cert_error_string"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/x509_store.qv",
+      "functions": [
+        "X509_NAME_cmp",
+        "X509_STORE_CTX_get0_cert",
+        "X509_STORE_CTX_get_current_cert",
+        "X509_STORE_CTX_get_error",
+        "X509_STORE_CTX_get_error_depth",
+        "X509_STORE_CTX_set_error",
+        "X509_STORE_CTX_set_error_depth",
+        "X509_STORE_add_cert",
+        "X509_STORE_add_crl",
+        "X509_STORE_free",
+        "X509_STORE_get0_objects",
+        "X509_STORE_get0_param",
+        "X509_STORE_set_depth",
+        "X509_STORE_set_flags",
+        "X509_get_issuer_name",
+        "X509_get_subject_name",
+        "X509_new",
+        "X509_verify_cert_error_string"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/x509_store.qv",
+      "functions": [
+        "X509_NAME_cmp",
+        "X509_STORE_CTX_get0_cert",
+        "X509_STORE_CTX_get_current_cert",
+        "X509_STORE_CTX_get_error",
+        "X509_STORE_CTX_get_error_depth",
+        "X509_STORE_CTX_set_error",
+        "X509_STORE_CTX_set_error_depth",
+        "X509_STORE_add_cert",
+        "X509_STORE_add_crl",
+        "X509_STORE_free",
+        "X509_STORE_get0_objects",
+        "X509_STORE_get0_param",
+        "X509_STORE_set_depth",
+        "X509_STORE_set_flags",
+        "X509_get_issuer_name",
+        "X509_get_subject_name",
+        "X509_new",
+        "X509_verify_cert_error_string"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/x509_store.qv",
+      "functions": [
+        "X509_NAME_cmp",
+        "X509_STORE_CTX_get0_cert",
+        "X509_STORE_CTX_get_current_cert",
+        "X509_STORE_CTX_get_error",
+        "X509_STORE_CTX_get_error_depth",
+        "X509_STORE_CTX_set_error",
+        "X509_STORE_CTX_set_error_depth",
+        "X509_STORE_add_cert",
+        "X509_STORE_add_crl",
+        "X509_STORE_free",
+        "X509_STORE_get0_objects",
+        "X509_STORE_get0_param",
+        "X509_STORE_set_depth",
+        "X509_STORE_set_flags",
+        "X509_get_issuer_name",
+        "X509_get_subject_name",
+        "X509_new",
+        "X509_verify_cert_error_string"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/x509_store.qv",
+      "functions": [
+        "X509_NAME_cmp",
+        "X509_STORE_CTX_get0_cert",
+        "X509_STORE_CTX_get_current_cert",
+        "X509_STORE_CTX_get_error",
+        "X509_STORE_CTX_get_error_depth",
+        "X509_STORE_CTX_set_error",
+        "X509_STORE_CTX_set_error_depth",
+        "X509_STORE_add_cert",
+        "X509_STORE_add_crl",
+        "X509_STORE_free",
+        "X509_STORE_get0_objects",
+        "X509_STORE_get0_param",
+        "X509_STORE_set_depth",
+        "X509_STORE_set_flags",
+        "X509_get_issuer_name",
+        "X509_get_subject_name",
+        "X509_new",
+        "X509_verify_cert_error_string"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/x509_store.qv",
+      "functions": [
+        "X509_NAME_cmp",
+        "X509_STORE_CTX_get0_cert",
+        "X509_STORE_CTX_get_current_cert",
+        "X509_STORE_CTX_get_error",
+        "X509_STORE_CTX_get_error_depth",
+        "X509_STORE_CTX_set_error",
+        "X509_STORE_CTX_set_error_depth",
+        "X509_STORE_add_cert",
+        "X509_STORE_add_crl",
+        "X509_STORE_free",
+        "X509_STORE_get0_objects",
+        "X509_STORE_get0_param",
+        "X509_STORE_set_depth",
+        "X509_STORE_set_flags",
+        "X509_get_issuer_name",
+        "X509_get_subject_name",
+        "X509_new",
+        "X509_verify_cert_error_string"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/x509_store_slots.qv",
       "functions": [
+        "X509_STORE_set_cert_crl",
+        "X509_STORE_set_check_crl",
+        "X509_STORE_set_check_issued",
+        "X509_STORE_set_check_policy",
+        "X509_STORE_set_check_revocation",
+        "X509_STORE_set_cleanup",
+        "X509_STORE_set_get_crl",
+        "X509_STORE_set_get_issuer",
+        "X509_STORE_set_lookup_certs",
+        "X509_STORE_set_lookup_crls",
+        "X509_STORE_set_verify",
         "X509_STORE_set_verify_cb"
       ],
       "package": "checkers/openssl-check"
@@ -1474,77 +4726,198 @@
     {
       "module": "openssl/x509_store_slots.qv",
       "functions": [
-        "X509_STORE_set_verify"
+        "X509_STORE_set_cert_crl",
+        "X509_STORE_set_check_crl",
+        "X509_STORE_set_check_issued",
+        "X509_STORE_set_check_policy",
+        "X509_STORE_set_check_revocation",
+        "X509_STORE_set_cleanup",
+        "X509_STORE_set_get_crl",
+        "X509_STORE_set_get_issuer",
+        "X509_STORE_set_lookup_certs",
+        "X509_STORE_set_lookup_crls",
+        "X509_STORE_set_verify",
+        "X509_STORE_set_verify_cb"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/x509_store_slots.qv",
       "functions": [
-        "X509_STORE_set_get_issuer"
+        "X509_STORE_set_cert_crl",
+        "X509_STORE_set_check_crl",
+        "X509_STORE_set_check_issued",
+        "X509_STORE_set_check_policy",
+        "X509_STORE_set_check_revocation",
+        "X509_STORE_set_cleanup",
+        "X509_STORE_set_get_crl",
+        "X509_STORE_set_get_issuer",
+        "X509_STORE_set_lookup_certs",
+        "X509_STORE_set_lookup_crls",
+        "X509_STORE_set_verify",
+        "X509_STORE_set_verify_cb"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/x509_store_slots.qv",
       "functions": [
-        "X509_STORE_set_check_issued"
+        "X509_STORE_set_cert_crl",
+        "X509_STORE_set_check_crl",
+        "X509_STORE_set_check_issued",
+        "X509_STORE_set_check_policy",
+        "X509_STORE_set_check_revocation",
+        "X509_STORE_set_cleanup",
+        "X509_STORE_set_get_crl",
+        "X509_STORE_set_get_issuer",
+        "X509_STORE_set_lookup_certs",
+        "X509_STORE_set_lookup_crls",
+        "X509_STORE_set_verify",
+        "X509_STORE_set_verify_cb"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/x509_store_slots.qv",
       "functions": [
-        "X509_STORE_set_check_revocation"
+        "X509_STORE_set_cert_crl",
+        "X509_STORE_set_check_crl",
+        "X509_STORE_set_check_issued",
+        "X509_STORE_set_check_policy",
+        "X509_STORE_set_check_revocation",
+        "X509_STORE_set_cleanup",
+        "X509_STORE_set_get_crl",
+        "X509_STORE_set_get_issuer",
+        "X509_STORE_set_lookup_certs",
+        "X509_STORE_set_lookup_crls",
+        "X509_STORE_set_verify",
+        "X509_STORE_set_verify_cb"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/x509_store_slots.qv",
       "functions": [
-        "X509_STORE_set_get_crl"
+        "X509_STORE_set_cert_crl",
+        "X509_STORE_set_check_crl",
+        "X509_STORE_set_check_issued",
+        "X509_STORE_set_check_policy",
+        "X509_STORE_set_check_revocation",
+        "X509_STORE_set_cleanup",
+        "X509_STORE_set_get_crl",
+        "X509_STORE_set_get_issuer",
+        "X509_STORE_set_lookup_certs",
+        "X509_STORE_set_lookup_crls",
+        "X509_STORE_set_verify",
+        "X509_STORE_set_verify_cb"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/x509_store_slots.qv",
       "functions": [
-        "X509_STORE_set_check_crl"
+        "X509_STORE_set_cert_crl",
+        "X509_STORE_set_check_crl",
+        "X509_STORE_set_check_issued",
+        "X509_STORE_set_check_policy",
+        "X509_STORE_set_check_revocation",
+        "X509_STORE_set_cleanup",
+        "X509_STORE_set_get_crl",
+        "X509_STORE_set_get_issuer",
+        "X509_STORE_set_lookup_certs",
+        "X509_STORE_set_lookup_crls",
+        "X509_STORE_set_verify",
+        "X509_STORE_set_verify_cb"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/x509_store_slots.qv",
       "functions": [
-        "X509_STORE_set_cert_crl"
+        "X509_STORE_set_cert_crl",
+        "X509_STORE_set_check_crl",
+        "X509_STORE_set_check_issued",
+        "X509_STORE_set_check_policy",
+        "X509_STORE_set_check_revocation",
+        "X509_STORE_set_cleanup",
+        "X509_STORE_set_get_crl",
+        "X509_STORE_set_get_issuer",
+        "X509_STORE_set_lookup_certs",
+        "X509_STORE_set_lookup_crls",
+        "X509_STORE_set_verify",
+        "X509_STORE_set_verify_cb"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/x509_store_slots.qv",
       "functions": [
-        "X509_STORE_set_check_policy"
+        "X509_STORE_set_cert_crl",
+        "X509_STORE_set_check_crl",
+        "X509_STORE_set_check_issued",
+        "X509_STORE_set_check_policy",
+        "X509_STORE_set_check_revocation",
+        "X509_STORE_set_cleanup",
+        "X509_STORE_set_get_crl",
+        "X509_STORE_set_get_issuer",
+        "X509_STORE_set_lookup_certs",
+        "X509_STORE_set_lookup_crls",
+        "X509_STORE_set_verify",
+        "X509_STORE_set_verify_cb"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/x509_store_slots.qv",
       "functions": [
-        "X509_STORE_set_lookup_certs"
+        "X509_STORE_set_cert_crl",
+        "X509_STORE_set_check_crl",
+        "X509_STORE_set_check_issued",
+        "X509_STORE_set_check_policy",
+        "X509_STORE_set_check_revocation",
+        "X509_STORE_set_cleanup",
+        "X509_STORE_set_get_crl",
+        "X509_STORE_set_get_issuer",
+        "X509_STORE_set_lookup_certs",
+        "X509_STORE_set_lookup_crls",
+        "X509_STORE_set_verify",
+        "X509_STORE_set_verify_cb"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/x509_store_slots.qv",
       "functions": [
-        "X509_STORE_set_lookup_crls"
+        "X509_STORE_set_cert_crl",
+        "X509_STORE_set_check_crl",
+        "X509_STORE_set_check_issued",
+        "X509_STORE_set_check_policy",
+        "X509_STORE_set_check_revocation",
+        "X509_STORE_set_cleanup",
+        "X509_STORE_set_get_crl",
+        "X509_STORE_set_get_issuer",
+        "X509_STORE_set_lookup_certs",
+        "X509_STORE_set_lookup_crls",
+        "X509_STORE_set_verify",
+        "X509_STORE_set_verify_cb"
       ],
       "package": "checkers/openssl-check"
     },
     {
       "module": "openssl/x509_store_slots.qv",
       "functions": [
-        "X509_STORE_set_cleanup"
+        "X509_STORE_set_cert_crl",
+        "X509_STORE_set_check_crl",
+        "X509_STORE_set_check_issued",
+        "X509_STORE_set_check_policy",
+        "X509_STORE_set_check_revocation",
+        "X509_STORE_set_cleanup",
+        "X509_STORE_set_get_crl",
+        "X509_STORE_set_get_issuer",
+        "X509_STORE_set_lookup_certs",
+        "X509_STORE_set_lookup_crls",
+        "X509_STORE_set_verify",
+        "X509_STORE_set_verify_cb"
       ],
       "package": "checkers/openssl-check"
     }

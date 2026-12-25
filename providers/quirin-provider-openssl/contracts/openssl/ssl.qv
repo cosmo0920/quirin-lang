@@ -571,3 +571,22 @@ contract {
     ensures normal resource_borrowed(s);
     ensures normal resource_return_none();
 };
+
+// Card X10-OpenSSL-Wave-5. SSL_set_verify_depth:
+// https://docs.openssl.org/1.0.2/man3/SSL_CTX_set_verify/ (also 1.1.1, 3.5; in
+// `doc-snapshots.json`). No HISTORY version names it, so the bound is the
+// oldest series checked (`1.0.2`). DESCRIPTION (3.5): sets the maximum depth
+// for certificate chain verification on `s`. Pure scalar setter; listed as a
+// non-writer on `ssl_ctx_st.verify_callback`; borrows `s` and `depth`, and
+// transfers or returns no custody.
+// Pinned prototype: `void SSL_set_verify_depth(SSL *s, int depth)`
+// (openssl/ssl.h).
+extern fn SSL_set_verify_depth(s: ptr<mut, u8>, depth: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.0.2");
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(depth);
+    ensures normal resource_return_none();
+};

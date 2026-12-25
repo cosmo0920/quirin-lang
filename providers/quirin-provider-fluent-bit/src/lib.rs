@@ -860,6 +860,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/plugins/filter_aws/aws.qv"),
     ),
     (
+        "fluent_bit/plugins/filter_grep/grep.qv",
+        include_str!("../contracts/fluent_bit/plugins/filter_grep/grep.qv"),
+    ),
+    (
         "fluent_bit/plugins/filter_kubernetes/kube_conf.qv",
         include_str!("../contracts/fluent_bit/plugins/filter_kubernetes/kube_conf.qv"),
     ),
@@ -880,12 +884,32 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/plugins/filter_lua/lua_config.qv"),
     ),
     (
+        "fluent_bit/plugins/filter_modify/modify.qv",
+        include_str!("../contracts/fluent_bit/plugins/filter_modify/modify.qv"),
+    ),
+    (
         "fluent_bit/plugins/filter_multiline/ml.qv",
         include_str!("../contracts/fluent_bit/plugins/filter_multiline/ml.qv"),
     ),
     (
         "fluent_bit/plugins/filter_multiline/ml_concat.qv",
         include_str!("../contracts/fluent_bit/plugins/filter_multiline/ml_concat.qv"),
+    ),
+    (
+        "fluent_bit/plugins/filter_nest/nest.qv",
+        include_str!("../contracts/fluent_bit/plugins/filter_nest/nest.qv"),
+    ),
+    (
+        "fluent_bit/plugins/filter_parser/filter_parser.qv",
+        include_str!("../contracts/fluent_bit/plugins/filter_parser/filter_parser.qv"),
+    ),
+    (
+        "fluent_bit/plugins/filter_record_modifier/filter_modifier.qv",
+        include_str!("../contracts/fluent_bit/plugins/filter_record_modifier/filter_modifier.qv"),
+    ),
+    (
+        "fluent_bit/plugins/filter_rewrite_tag/rewrite_tag.qv",
+        include_str!("../contracts/fluent_bit/plugins/filter_rewrite_tag/rewrite_tag.qv"),
     ),
     (
         "fluent_bit/plugins/filter_sysinfo/sysinfo_platform.qv",
@@ -908,6 +932,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/plugins/in_cpu/cpu.qv"),
     ),
     (
+        "fluent_bit/plugins/in_disk/in_disk.qv",
+        include_str!("../contracts/fluent_bit/plugins/in_disk/in_disk.qv"),
+    ),
+    (
         "fluent_bit/plugins/in_docker/cgroup_v1.qv",
         include_str!("../contracts/fluent_bit/plugins/in_docker/cgroup_v1.qv"),
     ),
@@ -918,6 +946,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     (
         "fluent_bit/plugins/in_docker/docker.qv",
         include_str!("../contracts/fluent_bit/plugins/in_docker/docker.qv"),
+    ),
+    (
+        "fluent_bit/plugins/in_dummy/in_dummy.qv",
+        include_str!("../contracts/fluent_bit/plugins/in_dummy/in_dummy.qv"),
     ),
     (
         "fluent_bit/plugins/in_elasticsearch.qv",
@@ -942,8 +974,20 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/plugins/in_forward/fw_conn.qv"),
     ),
     (
+        "fluent_bit/plugins/in_head/in_head.qv",
+        include_str!("../contracts/fluent_bit/plugins/in_head/in_head.qv"),
+    ),
+    (
+        "fluent_bit/plugins/in_health/health.qv",
+        include_str!("../contracts/fluent_bit/plugins/in_health/health.qv"),
+    ),
+    (
         "fluent_bit/plugins/in_http/http_config.qv",
         include_str!("../contracts/fluent_bit/plugins/in_http/http_config.qv"),
+    ),
+    (
+        "fluent_bit/plugins/in_kmsg/in_kmsg.qv",
+        include_str!("../contracts/fluent_bit/plugins/in_kmsg/in_kmsg.qv"),
     ),
     (
         "fluent_bit/plugins/in_kubernetes_events/kubernetes_events_conf.qv",
@@ -962,6 +1006,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     (
         "fluent_bit/plugins/in_mqtt/mqtt_conn.qv",
         include_str!("../contracts/fluent_bit/plugins/in_mqtt/mqtt_conn.qv"),
+    ),
+    (
+        "fluent_bit/plugins/in_netif/in_netif.qv",
+        include_str!("../contracts/fluent_bit/plugins/in_netif/in_netif.qv"),
     ),
     (
         "fluent_bit/plugins/in_nginx_exporter_metrics/nginx.qv",
@@ -986,6 +1034,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     (
         "fluent_bit/plugins/in_podman_metrics/podman_metrics_data.qv",
         include_str!("../contracts/fluent_bit/plugins/in_podman_metrics/podman_metrics_data.qv"),
+    ),
+    (
+        "fluent_bit/plugins/in_proc/in_proc.qv",
+        include_str!("../contracts/fluent_bit/plugins/in_proc/in_proc.qv"),
     ),
     (
         "fluent_bit/plugins/in_prometheus_remote_write/prom_rw_config.qv",

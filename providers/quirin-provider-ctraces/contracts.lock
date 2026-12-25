@@ -2107,6 +2107,35 @@
       ]
     },
     {
+      "function": "ctr_span_end",
+      "module": "ctraces/ctr_span.qv",
+      "contract_sha256": "2757e44384d6c88b03844616511388146077d57c897254b2e8ac99c05531a591",
+      "pinned_at": "2026-12-25T12:47:40Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/ctraces/include/ctraces/ctr_span.h",
+              "kind": "declaration",
+              "declaration_sha256": "e1d9c3b392b7cf79e3eba55c748db673730d9025b989732e9fb7b7d5fff2d5bb"
+            },
+            {
+              "path": "lib/ctraces/src/ctr_span.c",
+              "kind": "definition",
+              "declaration_sha256": "e1d9c3b392b7cf79e3eba55c748db673730d9025b989732e9fb7b7d5fff2d5bb",
+              "body_sha256": "dc3c742d1d5677dfbebaf0fe0d9a7061bcb73f6c40cff078d87bbcbeda29e92e"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "ctr_span_end_ts",
       "module": "ctraces/ctr_span.qv",
       "contract_sha256": "07d7714ce0babb60d959edfe1aff8a2290ae8a463af4cd02c3ba867ea958eaab",
@@ -2227,6 +2256,93 @@
       ]
     },
     {
+      "function": "ctr_span_set_attribute_bool",
+      "module": "ctraces/ctr_span.qv",
+      "contract_sha256": "320748d1ce4ae505fa531e831d76856f8bb44649b302e18a540c45308e71bf0c",
+      "pinned_at": "2026-12-25T12:47:40Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/ctraces/include/ctraces/ctr_span.h",
+              "kind": "declaration",
+              "declaration_sha256": "06ffeb65617537d8851ff85b8d0c16f946b2e3a7652f2823002df7d8815b36d7"
+            },
+            {
+              "path": "lib/ctraces/src/ctr_span.c",
+              "kind": "definition",
+              "declaration_sha256": "06ffeb65617537d8851ff85b8d0c16f946b2e3a7652f2823002df7d8815b36d7",
+              "body_sha256": "abc5615b9590fb093fa07a2b5da6588907e191a420d4d6c6df0ebf020b072f86"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "ctr_span_set_attribute_double",
+      "module": "ctraces/ctr_span.qv",
+      "contract_sha256": "a053a7e8c87a3dd56c75fbae3eb1dcb2195ba4c3cd10bd598ac63ef89aa937d9",
+      "pinned_at": "2026-12-25T12:47:40Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/ctraces/include/ctraces/ctr_span.h",
+              "kind": "declaration",
+              "declaration_sha256": "2f05e8a3666a9630cd90fb26a3d44ac855fecd3e232ec2cb5bdf72c9e3af8c0c"
+            },
+            {
+              "path": "lib/ctraces/src/ctr_span.c",
+              "kind": "definition",
+              "declaration_sha256": "2f05e8a3666a9630cd90fb26a3d44ac855fecd3e232ec2cb5bdf72c9e3af8c0c",
+              "body_sha256": "49a6d2a61a1edd24157aeeeb1d82850d08b6e4ae38651073a82b9c03a6a7a5eb"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "ctr_span_set_attribute_int64",
+      "module": "ctraces/ctr_span.qv",
+      "contract_sha256": "8ff5cd24ee2b82f689a360e84bdeeeb17e07a57eb3886ca1c01a2e64decc20fc",
+      "pinned_at": "2026-12-25T12:47:40Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/ctraces/include/ctraces/ctr_span.h",
+              "kind": "declaration",
+              "declaration_sha256": "5dbc22510bf19387d49d838935256de54f5dbda9ecb5e1b0624934114691d274"
+            },
+            {
+              "path": "lib/ctraces/src/ctr_span.c",
+              "kind": "definition",
+              "declaration_sha256": "5dbc22510bf19387d49d838935256de54f5dbda9ecb5e1b0624934114691d274",
+              "body_sha256": "6ae79334ff408a84cd11dc0046f533ee436b817841ea2da93c51f43ed1ce8631"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "ctr_span_set_attribute_string",
       "module": "ctraces/builders_otel.qv",
       "contract_sha256": "bd8fb9895849ebea04eddebe11ac003475f7a51ffe527179ba73d5d1b9eefb4b",
@@ -2320,6 +2436,30 @@
               "kind": "definition",
               "declaration_sha256": "b3302d49081c5573767f7700b4bc872dda4d22046d5f579c7579c0378c5ae31c",
               "body_sha256": "a8378b24a626156ac8cf7f87db6429ed8aa26eb2c5de1313c128b37eed8d8704"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "ctr_span_set_dropped_link_count",
+      "module": "ctraces/ctr_span.qv",
+      "contract_sha256": "aadb6df334ce285c0c1bcefbfccd26a4f1102bf81c2f6f1c32aa5e877dfe142c",
+      "pinned_at": "2026-12-25T12:47:40Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/ctraces/src/ctr_span.c",
+              "kind": "definition",
+              "declaration_sha256": "2dd00416b541ebbeb407b71988fcc63613dc24336a8d1a84d68a3eca3410897d",
+              "body_sha256": "6dece73694fe1da6411f40ce10d408e775e4b936b40450f956ea623528f3b043"
             }
           ]
         }
@@ -2647,6 +2787,35 @@
               "kind": "definition",
               "declaration_sha256": "a5001f885e29fd8cf94fb3e3d051551f5e62c9a9b1f53e085763a77da0b98734",
               "body_sha256": "ea2fbea62d15ddb2c80464b966dd47b8446b38a3b2a065241267add375ef5dfe"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "ctr_span_start",
+      "module": "ctraces/ctr_span.qv",
+      "contract_sha256": "cd02e8a1a91823e69c455e0ba2806cc2aa0a02b43380ce616d87fe84ff3c33c9",
+      "pinned_at": "2026-12-25T12:47:40Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/ctraces/include/ctraces/ctr_span.h",
+              "kind": "declaration",
+              "declaration_sha256": "27ef2abdccf8007e4e9fb704be76b7b0d0bfec35ca9bb6eefe6e396c02d6d623"
+            },
+            {
+              "path": "lib/ctraces/src/ctr_span.c",
+              "kind": "definition",
+              "declaration_sha256": "27ef2abdccf8007e4e9fb704be76b7b0d0bfec35ca9bb6eefe6e396c02d6d623",
+              "body_sha256": "4071f1417f736a76e86e48e5bfd423398dee0c2217970bc75cea509d8773e803"
             }
           ]
         }

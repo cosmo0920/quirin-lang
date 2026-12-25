@@ -994,6 +994,53 @@
       "premises": {},
       "sha256": "61cf07e0aa47b1297458904188f6924bcd7b65f08dffe7576283694348c9b02d"
     },
+    "monkey/mk_iov.qv": {
+      "clause_count": 12,
+      "declaration_count": 3,
+      "declarations": [
+        {
+          "clauses": 5,
+          "name": "mk_iov_init",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "mk_iov_consume",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "mk_iov_print",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "2b100e515526bef70046bee4cf0179c09d593f334c3b39e7bd9f8147801e79bb"
+    },
     "monkey/mk_list.qv": {
       "clause_count": 3,
       "declaration_count": 1,
@@ -1050,8 +1097,8 @@
       "sha256": "fb86a1655444327e5a825d6c5118e57763c626d21e0a50a2697eeb9fb4c99c8c"
     },
     "monkey/mk_rconf.qv": {
-      "clause_count": 13,
-      "declaration_count": 4,
+      "clause_count": 24,
+      "declaration_count": 7,
       "declarations": [
         {
           "clauses": 3,
@@ -1112,13 +1159,66 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "mk_rconf_create",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "mk_rconf_section_add",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "borrowed",
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "mk_rconf_meta_get",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "borrowed",
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "7760bc6fe9f68de623af96096d9a884819b58e4f4802973c22268fed1ff5e7f9"
+      "sha256": "85cbe080ddd275d9a75fa713eaf758d2b3b693d121e3e3f0d53860f00216beec"
     },
     "monkey/mk_socket.qv": {
       "clause_count": 3,
@@ -1169,8 +1269,8 @@
       "sha256": "f9d037009ef7a4c3fb8cbc52834b15f3ca14513a2b762cb1e7ba94e5d1fc57bd"
     },
     "monkey/mk_string.qv": {
-      "clause_count": 23,
-      "declaration_count": 6,
+      "clause_count": 39,
+      "declaration_count": 10,
       "declarations": [
         {
           "clauses": 5,
@@ -1258,17 +1358,76 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "mk_string_search",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "mk_string_casestr",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "borrowed",
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "mk_string_html_escape",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "mk_string_itop",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "58a7e6d8db667ba0c91685952fb694cc258905b2dff262fd740d9c8cfa705c2d"
+      "sha256": "75f226c126b1a6684948d30d27776277d84d355e37b43b99a54073da5e022281"
     },
     "monkey/mk_thread_channel.qv": {
-      "clause_count": 3,
-      "declaration_count": 1,
+      "clause_count": 6,
+      "declaration_count": 2,
       "declarations": [
         {
           "clauses": 3,
@@ -1284,17 +1443,32 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "mk_thread_channel_create",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "5ac03c7c130200d8e21db650697b2ebe9328016ed05563934a402636369c2acc"
+      "sha256": "ff9b84cdb06162a36eb70f8b976583b76a98a7dbb4cba5ce8393a03a8676f831"
     },
     "monkey/mk_utils.qv": {
-      "clause_count": 3,
-      "declaration_count": 1,
+      "clause_count": 5,
+      "declaration_count": 2,
       "declarations": [
         {
           "clauses": 3,
@@ -1306,13 +1480,22 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 2,
+          "name": "mk_core_init",
+          "resource_mode": {
+            "parameters": [],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "458000344c2fbc8de9bf999f95ab227c65540d5d5655c8260d3807ae3da875f5"
+      "sha256": "b012ba28016ad289b9957c834f1746eea92f14c5333a90ec9e6bd8f21d4a6ba8"
     },
     "monkey/native_platform_matrix.qv": {
       "clause_count": 70,
@@ -2336,6 +2519,7 @@
     "monkey/mk_header.qv",
     "monkey/mk_http_parser.qv",
     "monkey/mk_http_thread.qv",
+    "monkey/mk_iov.qv",
     "monkey/mk_list.qv",
     "monkey/mk_memory.qv",
     "monkey/mk_rconf.qv",

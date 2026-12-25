@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: Apache-2.0
+// Contracts for plugins/in_kmsg/in_kmsg.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `boot_time` (`plugins/in_kmsg/in_kmsg.c:53-106`): borrows `boot_time`,
+//   opens `/proc/uptime`, reads uptime into a stack buffer, closes the file
+//   descriptor on every path, computes system boot time into `*boot_time`,
+//   and returns `0` or `-1`.
+// - `in_kmsg_collect` (`plugins/in_kmsg/in_kmsg.c:239-275`): borrows `i_ins`,
+//   `config`, and `in_context`, reads a kernel log line from `ctx->fd` into
+//   `ctx->buf_data`, optionally flushes the engine, encodes and appends via
+//   `process_line`, and returns `0` or `-1`.
+// - `in_kmsg_exit` (`plugins/in_kmsg/in_kmsg.c:356-370`): dereferences `data`
+//   (`struct flb_in_kmsg_config *`) unconditionally, destroys
+//   `&ctx->log_encoder`, closes `ctx->fd` if non-negative, frees
+//   `ctx->buf_data`, and calls `flb_free(ctx)`. Releases non-NULL `data` and
+//   borrows `config`.
+
+extern fn boot_time(boot_time: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(boot_time);
+    ensures normal resource_return_none();
+};
+
+extern fn in_kmsg_collect(i_ins: ptr<mut, u8>,
+                          config: ptr<mut, u8>,
+                          in_context: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(i_ins);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(in_context);
+    ensures normal resource_return_none();
+};
+
+extern fn in_kmsg_exit(data: ptr<mut, u8>,
+                       config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(data, nonnull);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+    quant live #data: flb_in_kmsg_config.buf_data |-> #released;
+};

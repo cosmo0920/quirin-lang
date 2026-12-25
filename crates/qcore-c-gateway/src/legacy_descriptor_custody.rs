@@ -227,21 +227,32 @@ pub(crate) fn result_witness_names(
     body: &[&str],
     contracts: &ResourceContracts,
 ) -> DescriptorNames {
-    if contracts.result_ranges().is_empty() {
-        return DescriptorNames::default();
-    }
-    let witnessed = contracts
-        .retaining()
-        .iter()
-        .filter(|(name, declaration)| {
-            contracts.result_range_in_force(name).is_some()
-                && declaration.descriptor_cells.states.iter().any(|state| {
-                    state.value == qcore_schemas::descriptor_cell::CellValue::Fresh
-                        && state.guard.is_some_and(|guard| !guard.is_validity())
+    let mut witnessed = BTreeSet::new();
+    if !contracts.result_ranges().is_empty() {
+        witnessed.extend(
+            contracts
+                .retaining()
+                .iter()
+                .filter(|(name, declaration)| {
+                    contracts.result_range_in_force(name).is_some()
+                        && declaration.descriptor_cells.states.iter().any(|state| {
+                            state.value == qcore_schemas::descriptor_cell::CellValue::Fresh
+                                && state.guard.is_some_and(|guard| !guard.is_validity())
+                        })
                 })
-        })
-        .map(|(name, _)| name.as_str())
-        .collect::<BTreeSet<_>>();
+                .map(|(name, _)| name.as_str()),
+        );
+    }
+    // Card U14 / X2 (§C04.19.5 / §C04.30): callers of `callback_return_outs`
+    // declarations may test the integer return code with any relational
+    // operator (`< 0`, `>= 0`, `<= 0`, `== k`, etc.).
+    witnessed.extend(
+        contracts
+            .functions()
+            .iter()
+            .filter(|(_, contract)| !contract.callback_return_outs.is_empty())
+            .map(|(name, _)| name.as_str()),
+    );
     if witnessed.is_empty() {
         return DescriptorNames::default();
     }

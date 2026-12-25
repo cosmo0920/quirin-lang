@@ -390,3 +390,57 @@ contract {
     requires resource_library_version(openssl, documented "1.1.1");
     ensures normal resource_return_none();
 };
+
+// Card X10-OpenSSL-Wave-5. EVP_MD_get_type:
+// https://docs.openssl.org/3.5/man3/EVP_DigestInit/ (in `doc-snapshots.json`).
+// HISTORY (3.5): "The EVP_MD_type(), ... EVP_MD_pkey_type(), EVP_MD_size(),
+// EVP_MD_block_size(), EVP_MD_flags(), ... functions were renamed to include
+// get or get0 in their names in OpenSSL 3.0" (with `EVP_MD_type` kept as an
+// alias macro). DESCRIPTION (3.5): returns the NID of the OBJECT IDENTIFIER
+// representing the message digest `md`. Pure scalar getter; `md` is borrowed
+// and no custody is transferred or returned.
+// Pinned prototype: `int EVP_MD_get_type(const EVP_MD *md)` (openssl/evp.h).
+extern fn EVP_MD_get_type(md: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "3.0.0");
+    ensures normal resource_borrowed(md);
+    ensures normal resource_return_none();
+};
+
+// Card X10-OpenSSL-Wave-5. EVP_MD_get_pkey_type:
+// https://docs.openssl.org/3.5/man3/EVP_DigestInit/ (in `doc-snapshots.json`).
+// HISTORY (3.5): "The EVP_MD_type(), ... EVP_MD_pkey_type(), EVP_MD_size(),
+// EVP_MD_block_size(), EVP_MD_flags(), ... functions were renamed to include
+// get or get0 in their names in OpenSSL 3.0" (with `EVP_MD_pkey_type` kept as
+// an alias macro). DESCRIPTION (3.5): returns the NID of the public key
+// signing algorithm associated with `md`. Pure scalar getter; `md` is borrowed
+// and no custody is transferred or returned.
+// Pinned prototype: `int EVP_MD_get_pkey_type(const EVP_MD *md)` (openssl/evp.h).
+extern fn EVP_MD_get_pkey_type(md: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "3.0.0");
+    ensures normal resource_borrowed(md);
+    ensures normal resource_return_none();
+};
+
+// Card X10-OpenSSL-Wave-5. EVP_MD_get_flags:
+// https://docs.openssl.org/3.5/man3/EVP_DigestInit/ (in `doc-snapshots.json`).
+// HISTORY (3.5): "The EVP_MD_type(), ... EVP_MD_pkey_type(), EVP_MD_size(),
+// EVP_MD_block_size(), EVP_MD_flags(), ... functions were renamed to include
+// get or get0 in their names in OpenSSL 3.0" (with `EVP_MD_flags` kept as an
+// alias macro). DESCRIPTION (3.5): returns the message digest flags bitmask
+// for `md`. Pure scalar getter; `md` is borrowed and no custody is transferred
+// or returned.
+// Pinned prototype: `unsigned long EVP_MD_get_flags(const EVP_MD *md)` (openssl/evp.h).
+extern fn EVP_MD_get_flags(md: ptr<const, u8>) -> u64
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "3.0.0");
+    ensures normal resource_borrowed(md);
+    ensures normal resource_return_none();
+};

@@ -1,0 +1,72 @@
+// SPDX-License-Identifier: Apache-2.0
+// Contracts for plugins/filter_rewrite_tag/rewrite_tag.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `match_record` (`plugins/filter_rewrite_tag/rewrite_tag.c:385-429`):
+//   borrows `tag`, `tag_len`, by-value `msgpack_object map`, `keep`, and `ctx`;
+//   evaluates `ctx->rules`, translates the destination tag into a fresh owned
+//   `flb_sds_t` via `flb_ra_translate`, releases regex captures, destroys an
+//   empty tag and returns `NULL` on empty/no-match, or returns owned `out_tag`.
+// - `encode_grouped_record`
+//   (`plugins/filter_rewrite_tag/rewrite_tag.c:469-496`): borrows `encoder`,
+//   `event`, `record`, and `length`; resets `encoder` and encodes the group
+//   metadata/attributes wrapper around `record`.
+// - `cb_rewrite_tag_init`
+//   (`plugins/filter_rewrite_tag/rewrite_tag.c:214-350`): borrows `ins`,
+//   `config`, and `data`; allocates `struct flb_rewrite_tag`, configures rules
+//   and emitter (destroying rules, clearing context, and freeing `ctx` on
+//   error), and attaches `ctx` to `ins` via `flb_filter_set_context`.
+// - `cb_rewrite_tag_exit`
+//   (`plugins/filter_rewrite_tag/rewrite_tag.c:879-891`): returns `0`
+//   immediately when `!ctx`, otherwise calls `destroy_rules(ctx)` and
+//   `flb_free(ctx)`; borrows `config`. Releases nullable `data`.
+
+extern fn match_record(tag: ptr<const, u8>,
+                       tag_len: i32,
+                       map: record,
+                       keep: ptr<mut, u8>,
+                       ctx: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(keep);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn encode_grouped_record(encoder: ptr<mut, u8>,
+                                event: ptr<mut, u8>,
+                                record: ptr<const, u8>,
+                                length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(encoder);
+    ensures normal resource_borrowed(event);
+    ensures normal resource_borrowed(record);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_return_none();
+};
+
+extern fn cb_rewrite_tag_init(ins: ptr<mut, u8>,
+                              config: ptr<mut, u8>,
+                              data: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_return_none();
+};
+
+extern fn cb_rewrite_tag_exit(data: ptr<mut, u8>,
+                              config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(data, nullable);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

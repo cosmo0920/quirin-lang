@@ -24,7 +24,7 @@
     "contracts/cmetrics/cmt_gauge.qv": "705e8c37e6e3267e760485a9edc92dec455cd1724cf45d64baa6dbfc87778e2c",
     "contracts/cmetrics/cmt_histogram.qv": "e6bebbba8f3ba1152f1d2e5d43ab5a3830ea5a51d82e30222b5f35874f1eb11e",
     "contracts/cmetrics/cmt_label_index.qv": "4049a20511660bc1b722ccfea52f384cd649bce4c72e10f7c327465137b036f0",
-    "contracts/cmetrics/cmt_metric.qv": "885bb0fbc560a39afb06df608f8b89700fac5326d07452f8663749efb778392b",
+    "contracts/cmetrics/cmt_metric.qv": "f8e41348439fe9d6b70c09b1b705c3c37c41725ad520536030c090497ce3dc5f",
     "contracts/cmetrics/cmt_metric_histogram.qv": "f2f06235eb0cc417ab804416349d4ab278924d5329579316b464a654d8bf552f",
     "contracts/cmetrics/cmt_otlp_metadata.qv": "bc71d4a5104daf5c326ef79c092cc01ca1658023a75f26fd55ebe872b24d7f8a",
     "contracts/cmetrics/cmt_summary.qv": "7ac8dbf8a9a46747499a6dca3c5dd62bc85f7d8bbba404d5f67c974da70c7ee8",

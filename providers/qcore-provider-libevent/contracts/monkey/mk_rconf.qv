@@ -34,3 +34,46 @@ contract {
     ensures normal resource_borrowed(section);
     ensures normal resource_return_none();
 };
+
+// Card X4, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/monkey/mk_core/mk_rconf.c`, prototypes in
+// `lib/monkey/include/monkey/mk_core/mk_rconf.h`):
+// - `mk_rconf_create` (`mk_rconf.c:99-114`, `mk_rconf.h:83`): allocates a
+//   zeroed `struct mk_rconf` via `mk_mem_alloc_z`, duplicates `name` into
+//   `conf->file`, initializes `&conf->sections`, and returns the owned handle
+//   or `NULL`. Borrows `name`.
+// - `mk_rconf_section_add` (`mk_rconf.c:726-741`, `mk_rconf.h:84-85`):
+//   allocates a `struct mk_rconf_section`, duplicates `name` into `new->name`,
+//   links `&new->_head` into `&conf->sections` (released by `mk_rconf_free`),
+//   and returns the `conf`-owned section pointer or `NULL`. Borrows `conf` and
+//   `name`.
+// - `mk_rconf_meta_get` (`mk_rconf.c:131-144`, `mk_rconf.h:90`): scans
+//   `&conf->metas` for `key` and returns the `conf`-owned `meta->val` pointer
+//   or `NULL`. Borrows `conf` and `key`.
+//
+// Deliberately omitted (fail-closed):
+// - `mk_rconf_section_get_key` (`mk_rconf.c:744-779`): mode-dependent return
+//   custody (owned string/list for `MK_RCONF_STR`/`MK_RCONF_LIST` vs. integer
+//   cast to `void *` for `MK_RCONF_NUM`/`MK_RCONF_BOOL`).
+extern fn mk_rconf_create(name: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn mk_rconf_section_add(conf: ptr<mut, u8>, name: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(conf);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_borrowed_from(conf, nullable);
+};
+
+extern fn mk_rconf_meta_get(conf: ptr<mut, u8>, key: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(conf);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_return_borrowed_from(conf, nullable);
+};

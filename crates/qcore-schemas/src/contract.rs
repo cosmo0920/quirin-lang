@@ -430,6 +430,29 @@ pub struct ResourceFunctionContract {
     /// byte-identical.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub event_registrations: Vec<EventRegistrationEffect>,
+    /// Card U14 / X2 (§C04.19.5 / §C04.30, `QCore.CallbackReturnOut`):
+    /// paired `resource_callback_member_invoked(holder, TAG.FIELD, ...)` and
+    /// `resource_on_return(op, k, resource_out(out_param, nullable|nonnull))`
+    /// clauses declaring that the callee invokes a callback member on
+    /// `holder_param` and allocates an owned heap handle into `*out_param` iff
+    /// the integer return code satisfies `return_relation`. Omitted when empty
+    /// so existing serialized contracts remain byte-identical.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub callback_return_outs: Vec<CallbackReturnOutEffect>,
+}
+
+/// Card U14 / X2 (§C04.19.5 / §C04.30, `QCore.CallbackReturnOut`):
+/// paired `resource_callback_member_invoked(holder, TAG.FIELD, ...)` and
+/// `resource_on_return(op, k, resource_out(out_param, nullable|nonnull))`
+/// effect on a `ResourceFunctionContract`.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct CallbackReturnOutEffect {
+    pub holder_param: usize,
+    pub struct_tag: String,
+    pub field_name: String,
+    pub return_relation: crate::relational_post::ReturnRelation,
+    pub out_param: usize,
+    pub nullable: bool,
 }
 
 /// Card V1 (§C04.29, `QCore.EventLoopConcurrency`): event-loop registration
@@ -676,6 +699,9 @@ impl std::fmt::Debug for ResourceFunctionContract {
         if !self.event_registrations.is_empty() {
             debug.field("event_registrations", &self.event_registrations);
         }
+        if !self.callback_return_outs.is_empty() {
+            debug.field("callback_return_outs", &self.callback_return_outs);
+        }
         debug.finish()
     }
 }
@@ -704,6 +730,7 @@ impl ResourceFunctionContract {
             field_unchanged: Vec::new(),
             ptr_nullness_handoffs: Vec::new(),
             event_registrations: Vec::new(),
+            callback_return_outs: Vec::new(),
         }
     }
 
@@ -742,6 +769,9 @@ impl ResourceFunctionContract {
         // Card V1 (§C04.29): no derived summary states event-loop registration
         // custody.
         projection.event_registrations.clear();
+        // Card U14 / X2 (§C04.19.5 / §C04.30): no derived summary states
+        // callback-member + return-correlated out-parameter custody.
+        projection.callback_return_outs.clear();
         projection
     }
 
@@ -954,6 +984,24 @@ impl ResourceFunctionContract {
         event_registrations.sort();
         event_registrations.dedup();
 
+        let mut callback_return_outs = self.callback_return_outs.clone();
+        for effect in &other.callback_return_outs {
+            if let Some(existing) = callback_return_outs
+                .iter()
+                .find(|e| e.out_param == effect.out_param)
+            {
+                if existing != effect {
+                    return Err(ContractUnionConflict::CallbackReturnOutConflict {
+                        out_param: effect.out_param,
+                    });
+                }
+            } else {
+                callback_return_outs.push(effect.clone());
+            }
+        }
+        callback_return_outs.sort();
+        callback_return_outs.dedup();
+
         Ok(Self {
             parameters: self.parameters.clone(),
             result: self.result,
@@ -972,6 +1020,7 @@ impl ResourceFunctionContract {
             field_unchanged,
             ptr_nullness_handoffs,
             event_registrations,
+            callback_return_outs,
         })
     }
 }
@@ -1013,6 +1062,9 @@ pub enum ContractUnionConflict {
     EventRegistrationConflict {
         loop_param: usize,
         owner_param: usize,
+    },
+    CallbackReturnOutConflict {
+        out_param: usize,
     },
 }
 
@@ -1061,6 +1113,12 @@ impl std::fmt::Display for ContractUnionConflict {
                 write!(
                     f,
                     "conflicting event registration op for loop parameter {loop_param} and owner parameter {owner_param}"
+                )
+            }
+            Self::CallbackReturnOutConflict { out_param } => {
+                write!(
+                    f,
+                    "conflicting callback-return out-param effect on parameter {out_param}"
                 )
             }
         }
@@ -3562,5 +3620,41 @@ mod contract_union_tests {
         bad.insert_contract("f", f_bad);
         assert!(left.union_functions_from(&bad).is_err());
         assert!(left.contract("g").is_none());
+    }
+
+    #[test]
+    fn callback_return_out_union_and_projection_fail_closed() {
+        use crate::relational_post::{RelationOp, ReturnRelation};
+
+        let mut a = borrowed_two_param();
+        let eff = CallbackReturnOutEffect {
+            holder_param: 0,
+            struct_tag: "cio_ctx".into(),
+            field_name: "log_cb".into(),
+            return_relation: ReturnRelation::new(RelationOp::Eq, 0),
+            out_param: 1,
+            nullable: false,
+        };
+        a.callback_return_outs.push(eff.clone());
+
+        let b = borrowed_two_param();
+        let merged = a
+            .try_union(&b)
+            .expect("compatible callback_return_out must union");
+        assert_eq!(merged, b.try_union(&a).expect("union must be commutative"));
+        assert_eq!(merged.callback_return_outs, vec![eff.clone()]);
+        assert!(merged.custody_projection().callback_return_outs.is_empty());
+
+        let mut conflicting = borrowed_two_param();
+        conflicting
+            .callback_return_outs
+            .push(CallbackReturnOutEffect {
+                nullable: true,
+                ..eff
+            });
+        assert_eq!(
+            a.try_union(&conflicting),
+            Err(ContractUnionConflict::CallbackReturnOutConflict { out_param: 1 })
+        );
     }
 }

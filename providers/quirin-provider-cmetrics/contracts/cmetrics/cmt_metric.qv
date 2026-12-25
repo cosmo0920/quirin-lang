@@ -20,3 +20,68 @@ contract {
     ensures normal resource_borrowed(sum);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_metric.c`):
+// - `cmt_metric_hist_bucket_inc` (`:127-140`): atomically increments
+//   `metric->hist_buckets[bucket_id]` via CAS loop (`metric_hist_exchange`)
+//   and updates `metric->timestamp`. Borrows all parameters; returns void.
+// - `cmt_metric_inc` (`:143-146`), `cmt_metric_dec` (`:148-153`),
+//   `cmt_metric_add` (`:155-158`), `cmt_metric_sub` (`:160-163`): delegate to
+//   static `add` (`:46-64`), which performs an atomic CAS update of
+//   `metric->val` and atomic stores to `val_int64`, `val_uint64`, `timestamp`,
+//   and `value_type`. Borrow all parameters; return void.
+// - `cmt_metric_exp_hist_unlock` (`:303-306`): atomically stores `0` to
+//   `metric->exp_hist_lock`. Borrows `metric`; returns void.
+
+extern fn cmt_metric_hist_bucket_inc(metric: ptr<mut, u8>,
+                                     timestamp: u64,
+                                     bucket_id: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(metric);
+    ensures normal resource_borrowed(timestamp);
+    ensures normal resource_borrowed(bucket_id);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_metric_inc(metric: ptr<mut, u8>, timestamp: u64) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(metric);
+    ensures normal resource_borrowed(timestamp);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_metric_dec(metric: ptr<mut, u8>, timestamp: u64) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(metric);
+    ensures normal resource_borrowed(timestamp);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_metric_add(metric: ptr<mut, u8>, timestamp: u64, val: f64) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(metric);
+    ensures normal resource_borrowed(timestamp);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_metric_sub(metric: ptr<mut, u8>, timestamp: u64, val: f64) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(metric);
+    ensures normal resource_borrowed(timestamp);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_metric_exp_hist_unlock(metric: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(metric);
+    ensures normal resource_return_none();
+};

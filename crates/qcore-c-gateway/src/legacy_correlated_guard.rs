@@ -305,6 +305,7 @@ pub(super) fn plain(state: &AbstractState, site: usize) -> bool {
         && state.interior_limited.is_empty()
         && state.member_slot_states.is_empty()
         && state.pending_ptr_handoffs.is_empty()
+        && state.pending_callback_return_outs.is_empty()
         && state.event_registrations.is_empty()
         && state.cells == Default::default()
         && state.cell_witnesses.is_empty()

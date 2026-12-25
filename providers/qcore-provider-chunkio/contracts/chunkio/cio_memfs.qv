@@ -110,3 +110,30 @@ contract {
     ensures normal resource_on_return(eq, 0, resource_written(out_size));
     ensures normal resource_return_none();
 };
+
+// Card X8, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/chunkio/src/cio_memfs.c`, prototypes in
+// `lib/chunkio/include/chunkio/cio_memfs.h`):
+// - `cio_memfs_write` (`cio_memfs.c:85-128`, `cio_memfs.h:48`): returns `0` if
+//   `count == 0` or `CIO_ERROR` on NULL `buf` / overflow; otherwise grows
+//   `mf->buf_data` internally via `realloc` as needed and copies `buf[0..count)`.
+//   Never frees or retains `ch` or `buf` and reaches no `cio_log_*` call.
+// - `cio_memfs_scan_dump` (`cio_memfs.c:152-169`, `cio_memfs.h:50`): discards
+//   `ctx`, iterates `st->chunks`, and prints chunk metadata to `stdout` via
+//   `snprintf`/`printf`. Allocates, frees, and retains nothing; no `cio_log_*`.
+extern fn cio_memfs_write(ch: ptr<mut, u8>, buf: ptr<const, u8>, count: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_return_none();
+};
+
+extern fn cio_memfs_scan_dump(ctx: ptr<mut, u8>, st: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(st);
+    ensures normal resource_return_none();
+};

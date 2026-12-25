@@ -4123,6 +4123,8 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
     ),
     // Card S6-OpenSSL-Batch.
     entry("BIO_s_mem", "BIO_s_mem", "1.0.2", DOC_1_0_2, Plain),
+    // Card X10-OpenSSL-Wave-5.
+    entry("BIO_s_secmem", "BIO_s_mem", "1.1.1", DOC_1_1_1, Plain),
     // Card OPENSSL-BIO-METHODS-AND-CALLBACKS: the 1.0.2 page documents
     // BIO_set_callback as a macro, so both callback setters cite 1.1.1.
     entry(
@@ -4149,6 +4151,10 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
     ),
     // Card W4-OpenSSL-Batch.
     entry("BN_bn2bin", "BN_bn2bin", "1.0.2", DOC_1_0_2, Plain),
+    // Card X10-OpenSSL-Wave-5.
+    entry("BN_bn2binpad", "BN_bn2bin", "1.1.1", DOC_1_1_1, Plain),
+    // Card X10-OpenSSL-Wave-5.
+    entry("BN_bn2lebinpad", "BN_bn2bin", "1.1.1", DOC_1_1_1, Plain),
     // Card T6-OpenSSL-Batch.
     entry("BN_clear", "BN_new", "1.0.2", DOC_1_0_2, Plain),
     // Card W4-OpenSSL-Batch: not reference counted; "If a is NULL, nothing is
@@ -4312,9 +4318,33 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         SINCE_3_0_0,
         Plain,
     ),
+    // Card X10-OpenSSL-Wave-5.
+    entry(
+        "EVP_MD_get_flags",
+        "EVP_DigestInit",
+        "3.5",
+        SINCE_3_0_0,
+        Plain,
+    ),
+    // Card X10-OpenSSL-Wave-5.
+    entry(
+        "EVP_MD_get_pkey_type",
+        "EVP_DigestInit",
+        "3.5",
+        SINCE_3_0_0,
+        Plain,
+    ),
     // Card Q6-OpenSSL-EVP-X509.
     entry(
         "EVP_MD_get_size",
+        "EVP_DigestInit",
+        "3.5",
+        SINCE_3_0_0,
+        Plain,
+    ),
+    // Card X10-OpenSSL-Wave-5.
+    entry(
+        "EVP_MD_get_type",
         "EVP_DigestInit",
         "3.5",
         SINCE_3_0_0,
@@ -4511,6 +4541,22 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
             sentence: "If ctx is NULL nothing is done.",
         },
         SSL_CTX_FREED,
+    ),
+    // Card X10-OpenSSL-Wave-5.
+    entry(
+        "SSL_CTX_get0_certificate",
+        "SSL_get_certificate",
+        "3.0",
+        DOC_3_0,
+        BorrowedResult(0, Nullable),
+    ),
+    // Card X10-OpenSSL-Wave-5.
+    entry(
+        "SSL_CTX_get0_privatekey",
+        "SSL_get_certificate",
+        "3.0",
+        DOC_3_0,
+        BorrowedResult(0, Nullable),
     ),
     entry(
         "SSL_CTX_get_cert_store",
@@ -4853,6 +4899,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         DOC_1_0_2,
         registers(2, "ssl_ctx_st.verify_callback"),
     ),
+    // Card X10-OpenSSL-Wave-5.
+    entry(
+        "SSL_CTX_set_verify_depth",
+        "SSL_CTX_set_verify",
+        "1.0.2",
+        DOC_1_0_2,
+        Plain,
+    ),
     with(
         "SSL_CTX_use_PrivateKey",
         "SSL_CTX_use_certificate",
@@ -5190,6 +5244,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         DOC_1_0_2,
         registers(2, "ssl_ctx_st.verify_callback"),
     ),
+    // Card X10-OpenSSL-Wave-5.
+    entry(
+        "SSL_set_verify_depth",
+        "SSL_CTX_set_verify",
+        "1.0.2",
+        DOC_1_0_2,
+        Plain,
+    ),
     with(
         "SSL_shutdown",
         "SSL_shutdown",
@@ -5328,6 +5390,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         DOC_1_0_2,
         Plain,
     ),
+    // Card X10-OpenSSL-Wave-5.
+    entry(
+        "X509_STORE_CTX_set_error_depth",
+        "X509_STORE_CTX_get_error",
+        "1.0.2",
+        DOC_1_0_2,
+        Plain,
+    ),
     // Card MISSING-CONTRACTS-53: the store takes its own reference ("the
     // caller retains ownership of the object").
     entry(
@@ -5377,6 +5447,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         "x509_store_st.check_revocation",
     ),
     store("X509_STORE_set_cleanup", "x509_store_st.cleanup_fn"),
+    // Card X10-OpenSSL-Wave-5.
+    entry(
+        "X509_STORE_set_depth",
+        "X509_STORE_add_cert",
+        "1.1.1",
+        DOC_1_1_1,
+        Plain,
+    ),
     entry(
         "X509_STORE_set_flags",
         "X509_STORE_add_cert",

@@ -1,0 +1,69 @@
+// SPDX-License-Identifier: Apache-2.0
+// Contracts for plugins/filter_modify/modify.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `condition_free` (`plugins/filter_modify/modify.c:42-75`): returns
+//   immediately when `condition == NULL`, otherwise destroys interior SDS,
+//   regex, and record-accessor fields, frees string copies, unlinks `_head`
+//   when attached, and calls `flb_free(condition)`. Releases nullable
+//   `condition`.
+// - `rule_free` (`plugins/filter_modify/modify.c:77-105`): returns immediately
+//   when `rule == NULL`, otherwise frees string fields, destroys regex fields,
+//   unlinks `_head` when attached, and calls `flb_free(rule)`. Releases
+//   nullable `rule`.
+// - `evaluate_conditions` (`plugins/filter_modify/modify.c:950-969`): borrows
+//   `map` and `ctx`; evaluates all rules in `ctx->conditions` against `map`
+//   without allocating or freeing, returning `bool`.
+// - `cb_modify_init` (`plugins/filter_modify/modify.c:1475-1500`): borrows
+//   `f_ins`, `config`, and `data`; allocates `struct filter_modify_ctx` via
+//   `flb_malloc`, runs `setup` (freeing `ctx` on failure), and attaches `ctx`
+//   to `f_ins` via `flb_filter_set_context`.
+// - `cb_modify_exit` (`plugins/filter_modify/modify.c:1596-1603`):
+//   unconditionally calls `teardown(ctx)` (dereferencing `&ctx->conditions`
+//   and `&ctx->rules`) and `flb_free(ctx)`; borrows `config`. Releases nonnull
+//   `data`.
+
+extern fn condition_free(condition: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(condition, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn rule_free(rule: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(rule, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn evaluate_conditions(map: ptr<mut, u8>,
+                              ctx: ptr<mut, u8>) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn cb_modify_init(f_ins: ptr<mut, u8>,
+                         config: ptr<mut, u8>,
+                         data: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(f_ins);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_return_none();
+};
+
+extern fn cb_modify_exit(data: ptr<mut, u8>,
+                         config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(data, nonnull);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

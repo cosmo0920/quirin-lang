@@ -200,3 +200,76 @@ contract {
     ensures normal resource_borrowed(len);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/ctraces/src/ctr_span.c`):
+// - `ctr_span_set_attribute_bool` (`:236-239`),
+//   `ctr_span_set_attribute_int64` (`:241-244`),
+//   `ctr_span_set_attribute_double` (`:246-249`): delegate to the contracted
+//   copying setters `ctr_attributes_set_bool`, `ctr_attributes_set_int64`, and
+//   `ctr_attributes_set_double` (`context_lifetime.qv`), borrowing all
+//   parameters and returning `i32` status.
+// - `ctr_span_start` (`:264-270`) and `ctr_span_end` (`:281-287`): read
+//   `cfl_time_now()` and delegate to `ctr_span_start_ts` / `ctr_span_end_ts`.
+//   Borrow `ctx` and `span`; return void.
+// - `ctr_span_set_dropped_link_count` (`:373-376`): assigns
+//   `span->dropped_links_count = count`. Borrows `span` and `count`; returns
+//   void.
+
+extern fn ctr_span_set_attribute_bool(span: ptr<mut, u8>,
+                                      key: ptr<mut, u8>,
+                                      b: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(span);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(b);
+    ensures normal resource_return_none();
+};
+
+extern fn ctr_span_set_attribute_int64(span: ptr<mut, u8>,
+                                       key: ptr<mut, u8>,
+                                       value: i64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(span);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};
+
+extern fn ctr_span_set_attribute_double(span: ptr<mut, u8>,
+                                        key: ptr<mut, u8>,
+                                        value: f64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(span);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};
+
+extern fn ctr_span_start(ctx: ptr<mut, u8>, span: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(span);
+    ensures normal resource_return_none();
+};
+
+extern fn ctr_span_end(ctx: ptr<mut, u8>, span: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(span);
+    ensures normal resource_return_none();
+};
+
+extern fn ctr_span_set_dropped_link_count(span: ptr<mut, u8>,
+                                          count: u32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(span);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_return_none();
+};

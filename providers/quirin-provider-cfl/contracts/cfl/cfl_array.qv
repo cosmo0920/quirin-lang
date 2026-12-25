@@ -163,3 +163,19 @@ contract {
     ensures normal resource_borrowed(array);
     ensures normal resource_return_none();
 };
+
+// Card X8, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `cfl_array_append_reference` (`lib/cfl/src/cfl_array.c:324-345`,
+//   `lib/cfl/include/cfl/cfl_array.h:83`): wraps `value` in a
+//   `CFL_VARIANT_REFERENCE` allocated in `array == NULL ? NULL : array->arena`
+//   (storing `value` in `as_reference`, not freed by `cfl_variant_destroy`)
+//   and appends it to `array` (destroying the wrapper on failure). Borrows
+//   `array` and `value`, and retains `value` in `array`.
+extern fn cfl_array_append_reference(array: ptr<mut, u8>, value: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(array);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_retained_by(value, array);
+    ensures normal resource_return_none();
+};

@@ -12,3 +12,16 @@ contract {
     ensures normal resource_released(chan, nonnull);
     ensures normal resource_return_none();
 };
+
+// Card X4, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/monkey/mk_core/mk_thread_channel.c:59-76`, prototype in
+// `lib/monkey/include/monkey/mk_core/mk_thread_channel.h:122`): allocates a
+// `struct mk_thread_channel` via `mk_mem_alloc`, initializes fields and
+// `&chan->bufs`, and returns the owned handle (released by
+// `mk_thread_channel_free`) or `NULL`. Borrows `size`.
+extern fn mk_thread_channel_create(size: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_owned(nullable);
+};

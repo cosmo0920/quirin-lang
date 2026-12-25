@@ -8,3 +8,14 @@ contract {
     ensures normal resource_borrowed(title);
     ensures normal resource_return_none();
 };
+
+// Card X4, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/monkey/mk_core/mk_utils.c:424-432`, prototype in
+// `lib/monkey/include/monkey/mk_core/mk_utils.h:113`): optionally records
+// `mk_core_init_time = time(NULL)` and `env_trace_filter = getenv(...)` when
+// `MK_HAVE_TRACE` is defined, then returns `0`. No allocation or release.
+extern fn mk_core_init() -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};

@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: Apache-2.0
+// Contracts for plugins/filter_parser/filter_parser.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `add_parser` (`plugins/filter_parser/filter_parser.c:57-77`): borrows
+//   `parser`, `ctx`, and `config`; resolves `flb_parser` via `flb_parser_get`,
+//   allocates a `struct filter_parser` node, and links it into `ctx->parsers`.
+// - `delete_parsers` (`plugins/filter_parser/filter_parser.c:79-94`): borrows
+//   `ctx`; unlinks and frees every `struct filter_parser` entry in
+//   `ctx->parsers` without freeing `ctx`, returning the freed count.
+// - `cb_parser_init` (`plugins/filter_parser/filter_parser.c:151-172`):
+//   borrows `f_ins`, `config`, and `data`; allocates `struct filter_parser_ctx`
+//   via `flb_malloc`, runs `configure` (freeing `ctx` on failure), and attaches
+//   `ctx` to `f_ins` via `flb_filter_set_context`.
+// - `cb_parser_exit` (`plugins/filter_parser/filter_parser.c:455-469`):
+//   returns `0` immediately when `!ctx`, otherwise calls `delete_parsers(ctx)`,
+//   destroys `ctx->ra_key` if set, and calls `flb_free(ctx)`; borrows `config`.
+//   Releases nullable `data`.
+
+extern fn add_parser(parser: ptr<const, u8>,
+                     ctx: ptr<mut, u8>,
+                     config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(parser);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};
+
+extern fn delete_parsers(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn cb_parser_init(f_ins: ptr<mut, u8>,
+                         config: ptr<mut, u8>,
+                         data: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(f_ins);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_return_none();
+};
+
+extern fn cb_parser_exit(data: ptr<mut, u8>,
+                         config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(data, nullable);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

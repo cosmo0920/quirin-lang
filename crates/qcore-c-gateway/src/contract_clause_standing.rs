@@ -523,6 +523,25 @@ fn contract_clauses(contract: &ResourceFunctionContract, function_map: bool) -> 
             ),
         ));
     }
+    for effect in &contract.callback_return_outs {
+        clauses.push(Clause::new(
+            ClauseKind::Parameter,
+            format!(
+                "resource_callback_member_invoked(#{}, {}.{})",
+                effect.holder_param, effect.struct_tag, effect.field_name
+            ),
+        ));
+        clauses.push(Clause::new(
+            ClauseKind::Parameter,
+            format!(
+                "resource_on_return({}, {}, resource_out(#{}, {}))",
+                effect.return_relation.op.spelling(),
+                effect.return_relation.constant,
+                effect.out_param,
+                nullability(effect.nullable, ResourceKind::Heap)
+            ),
+        ));
+    }
     clauses
 }
 

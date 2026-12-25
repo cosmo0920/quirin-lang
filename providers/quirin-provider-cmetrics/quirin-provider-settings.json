@@ -200,8 +200,14 @@
     },
     {
       "functions": [
+        "cmt_metric_add",
+        "cmt_metric_dec",
+        "cmt_metric_exp_hist_unlock",
+        "cmt_metric_hist_bucket_inc",
+        "cmt_metric_inc",
         "cmt_metric_set_exp_hist_count",
-        "cmt_metric_set_exp_hist_sum"
+        "cmt_metric_set_exp_hist_sum",
+        "cmt_metric_sub"
       ],
       "module": "cmetrics/cmt_metric.qv",
       "package": "checkers/cmetrics-check"
@@ -1411,6 +1417,29 @@
       "variadic": false
     },
     {
+      "arity": 3,
+      "function": "cmt_metric_add",
+      "module": "cmetrics/cmt_metric.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u64",
+        "f64"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "cmt_metric_dec",
+      "module": "cmetrics/cmt_metric.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u64"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
       "arity": 2,
       "function": "cmt_metric_exp_hist_get_snapshot",
       "module": "cmetrics/resource_metrics.qv",
@@ -1425,6 +1454,16 @@
       "arity": 1,
       "function": "cmt_metric_exp_hist_snapshot_destroy",
       "module": "cmetrics/resource_metrics.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "cmt_metric_exp_hist_unlock",
+      "module": "cmetrics/cmt_metric.qv",
       "parameters": [
         "ptr<mut, u8>"
       ],
@@ -1516,6 +1555,18 @@
     },
     {
       "arity": 3,
+      "function": "cmt_metric_hist_bucket_inc",
+      "module": "cmetrics/cmt_metric.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u64",
+        "i32"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 3,
       "function": "cmt_metric_hist_count_set",
       "module": "cmetrics/cmt_metric_histogram.qv",
       "parameters": [
@@ -1578,6 +1629,17 @@
         "ptr<mut, u8>",
         "u64",
         "f64"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "cmt_metric_inc",
+      "module": "cmetrics/cmt_metric.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u64"
       ],
       "result": "unit",
       "variadic": false
@@ -1671,6 +1733,18 @@
         "ptr<mut, u8>",
         "u64",
         "u64"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "cmt_metric_sub",
+      "module": "cmetrics/cmt_metric.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u64",
+        "f64"
       ],
       "result": "unit",
       "variadic": false

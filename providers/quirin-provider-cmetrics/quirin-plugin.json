@@ -201,8 +201,14 @@
     },
     {
       "functions": [
+        "cmt_metric_add",
+        "cmt_metric_dec",
+        "cmt_metric_exp_hist_unlock",
+        "cmt_metric_hist_bucket_inc",
+        "cmt_metric_inc",
         "cmt_metric_set_exp_hist_count",
-        "cmt_metric_set_exp_hist_sum"
+        "cmt_metric_set_exp_hist_sum",
+        "cmt_metric_sub"
       ],
       "module": "cmetrics/cmt_metric.qv",
       "package": "checkers/cmetrics-check"

@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: Apache-2.0
+// Contracts for plugins/in_proc/in_proc.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `get_pid_from_procname_linux` (`plugins/in_proc/in_proc.c:101-156`):
+//   borrows `ctx` and `proc`, globs `/proc/*/cmdline`, opens/reads/closes each
+//   descriptor, releases `glb` via `globfree`, and returns the matched PID or
+//   `-1`.
+// - `update_fds_linux` (`plugins/in_proc/in_proc.c:356-382`): borrows `ctx`
+//   and `fds`, opens `/proc/<pid>/fd` via `opendir`, counts entries, closes
+//   the directory stream via `closedir`, and returns `0` or `-1`.
+// - `in_proc_collect` (`plugins/in_proc/in_proc.c:408-412`): delegates to
+//   `in_proc_collect_linux` (`:384-406`), borrowing `i_ins`, `config`, and
+//   `in_context`, sampling process liveness/memory/fd counts, encoding and
+//   appending via `ctx->log_encoder`, and returning `0`.
+// - `in_proc_exit` (`plugins/in_proc/in_proc.c:469-486`): returns `0` early
+//   when `data == NULL`, otherwise destroys `ctx->log_encoder` if non-NULL and
+//   calls `flb_free(ctx)`. Releases nullable `data` and borrows `config`.
+
+extern fn get_pid_from_procname_linux(ctx: ptr<mut, u8>,
+                                      proc: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(proc);
+    ensures normal resource_return_none();
+};
+
+extern fn update_fds_linux(ctx: ptr<mut, u8>,
+                           fds: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(fds);
+    ensures normal resource_return_none();
+};
+
+extern fn in_proc_collect(i_ins: ptr<mut, u8>,
+                          config: ptr<mut, u8>,
+                          in_context: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(i_ins);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(in_context);
+    ensures normal resource_return_none();
+};
+
+extern fn in_proc_exit(data: ptr<mut, u8>,
+                       config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(data, nullable);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+    quant live #data: flb_in_proc_config.log_encoder |-> #released;
+};

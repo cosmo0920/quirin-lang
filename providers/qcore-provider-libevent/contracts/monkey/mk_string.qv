@@ -84,3 +84,54 @@ contract {
     ensures normal resource_borrowed(len);
     ensures normal resource_return_none();
 };
+
+// Card X4, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/monkey/mk_core/mk_string.c`, prototypes in
+// `lib/monkey/include/monkey/mk_core/mk_string.h`):
+// - `mk_string_search` (`mk_string.c:300-303`, `mk_string.h:66`): delegates to
+//   `_mk_string_search(haystack, needle, sensitive, -1)` without allocating or
+//   freeing. Borrows all arguments.
+// - `mk_string_casestr` (`mk_string.c:310-317`, `mk_string.h:72`): returns
+//   `NULL` when `!heystack || !needle`, otherwise `strcasestr(heystack, needle)`
+//   pointing into `heystack` or `NULL`. Borrows both arguments; returns a
+//   nullable pointer borrowed from `heystack`.
+// - `mk_string_html_escape` (`mk_string.c:457-525`, `mk_string.h:79`): returns
+//   `mk_string_dup("")` if `!str`, otherwise allocates `mk_mem_alloc(escaped_len
+//   + 1)` and writes the HTML-escaped copy. Borrows `str`; returns owned heap
+//   string or `NULL`.
+// - `mk_string_itop` (`mk_string.c:603-641`, `mk_string.h:82`): formats
+//   `value` into `p->data` followed by `"\r\n\0"`, updates `p->len`, and
+//   returns `p->len` without allocating or releasing. Borrows `value` and `p`.
+extern fn mk_string_search(haystack: ptr<const, u8>,
+                           needle: ptr<const, u8>,
+                           sensitive: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(haystack);
+    ensures normal resource_borrowed(needle);
+    ensures normal resource_borrowed(sensitive);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_string_casestr(heystack: ptr<mut, u8>, needle: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(heystack);
+    ensures normal resource_borrowed(needle);
+    ensures normal resource_return_borrowed_from(heystack, nullable);
+};
+
+extern fn mk_string_html_escape(str: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(str);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn mk_string_itop(value: u64, p: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(p);
+    ensures normal resource_return_none();
+};
