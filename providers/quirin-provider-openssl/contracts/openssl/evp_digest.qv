@@ -360,3 +360,33 @@ contract {
     requires resource_library_version(openssl, documented "1.0.2");
     ensures normal resource_return_none();
 };
+
+// Card W4-OpenSSL-Batch. EVP_sha512_224:
+// https://docs.openssl.org/1.1.1/man3/EVP_sha224/ (also 3.5; in
+// `doc-snapshots.json`). No HISTORY version names it, so the bound is the
+// oldest series checked that documents it (`1.1.1`). Returns a pointer to the
+// static built-in SHA-512/224 `const EVP_MD` table; allocates nothing and
+// returns no custody.
+// Pinned prototype: `const EVP_MD *EVP_sha512_224(void)` (openssl/evp.h).
+extern fn EVP_sha512_224() -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_return_none();
+};
+
+// Card W4-OpenSSL-Batch. EVP_sha512_256:
+// https://docs.openssl.org/1.1.1/man3/EVP_sha224/ (also 3.5; in
+// `doc-snapshots.json`). No HISTORY version names it, so the bound is the
+// oldest series checked that documents it (`1.1.1`). Returns a pointer to the
+// static built-in SHA-512/256 `const EVP_MD` table; allocates nothing and
+// returns no custody.
+// Pinned prototype: `const EVP_MD *EVP_sha512_256(void)` (openssl/evp.h).
+extern fn EVP_sha512_256() -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_return_none();
+};

@@ -4,8 +4,8 @@
   "contracts": {
     "contracts/chunkio/chunk_destructor.qv": "4dd2ba9f99a10d06892d452bc656d76dba593d264170608f59be4639715709f2",
     "contracts/chunkio/chunk_residency.qv": "356391f2e1921eee92394192735315e055f5f0b186d29deaf627c5c5ad6daf99",
-    "contracts/chunkio/chunkio.qv": "fae0c36ee1e885859ad7e8f606ba06e9a86a37dd60620cd3bc7fcedaad7229a6",
-    "contracts/chunkio/cio_chunk.qv": "3d45a0b2f4faef720cfed054eeded1cd7c87473fd45b1f29fec4614d9f3cadce",
+    "contracts/chunkio/chunkio.qv": "ec82e454bccdbff6887683d5399901502da0f2447839960184319536456d6b03",
+    "contracts/chunkio/cio_chunk.qv": "25bed642798bcbce4bc184b775188e7d75b3955929c011739c6e07a50293e89e",
     "contracts/chunkio/cio_error.qv": "7e3ef1298a9a0ac5ae61d70cd98dd09da68d0678c6e7155b8654c30f9aa66770",
     "contracts/chunkio/cio_file.qv": "a9a024e210d9f735a9888a949f421e76b571afeac9b0dd54846ced367ccd8a45",
     "contracts/chunkio/cio_file_st.qv": "59f8186905dc4b4879a4b00bd50686f9763bf3ad8c27f6a81a5024bda255470a",

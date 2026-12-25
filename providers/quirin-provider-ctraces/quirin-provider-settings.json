@@ -114,14 +114,19 @@
     },
     {
       "functions": [
+        "ctr_span_end_ts",
         "ctr_span_event_delete",
         "ctr_span_kind_set",
         "ctr_span_set_parent_span_id",
         "ctr_span_set_parent_span_id_with_cid",
+        "ctr_span_set_schema_url",
         "ctr_span_set_span_id",
         "ctr_span_set_span_id_with_cid",
+        "ctr_span_set_status",
         "ctr_span_set_trace_id",
-        "ctr_span_set_trace_id_with_cid"
+        "ctr_span_set_trace_id_with_cid",
+        "ctr_span_set_trace_state",
+        "ctr_span_start_ts"
       ],
       "module": "ctraces/ctr_span.qv",
       "package": "checkers/ctraces-check"
@@ -905,6 +910,18 @@
     },
     {
       "arity": 3,
+      "function": "ctr_span_end_ts",
+      "module": "ctraces/ctr_span.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "u64"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 3,
       "function": "ctr_span_event_add_ts",
       "module": "ctraces/resource_mpack_core.qv",
       "parameters": [
@@ -1016,6 +1033,17 @@
       "variadic": false
     },
     {
+      "arity": 2,
+      "function": "ctr_span_set_schema_url",
+      "module": "ctraces/ctr_span.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
       "arity": 3,
       "function": "ctr_span_set_span_id",
       "module": "ctraces/ctr_span.qv",
@@ -1033,6 +1061,18 @@
       "module": "ctraces/ctr_span.qv",
       "parameters": [
         "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ctr_span_set_status",
+      "module": "ctraces/ctr_span.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32",
         "ptr<mut, u8>"
       ],
       "result": "i32",
@@ -1059,6 +1099,30 @@
         "ptr<mut, u8>"
       ],
       "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ctr_span_set_trace_state",
+      "module": "ctraces/ctr_span.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "i32"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ctr_span_start_ts",
+      "module": "ctraces/ctr_span.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "u64"
+      ],
+      "result": "unit",
       "variadic": false
     },
     {

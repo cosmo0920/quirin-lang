@@ -13,6 +13,7 @@
     "contracts/monkey/logging.qv": "4dae299d4d2894999b608a1a3c52cf92aae87a3133f68db9ea619287c084f8df",
     "contracts/monkey/memory.qv": "6635b0d4037c727251abe9cbd3907bb925b628bc9fd6a1d5d0b3f25073f245a9",
     "contracts/monkey/mk_config.qv": "8a982bfef7a5e93bc6b6bc5b954e13afa98334d3663640d0c8619cfd2f991eb8",
+    "contracts/monkey/mk_event.qv": "74915d9d1dc3793eaa47ec5a59920574a6d728f2dc7689ac60023a08aa0eefb2",
     "contracts/monkey/mk_fifo.qv": "5e283d86d6e132689c47c22a61651e4573d8ac7ec6dc695adb496fdb7a2ed440",
     "contracts/monkey/mk_file.qv": "4e1873f8228c345e179330e1cfa5468ad61b2ade6a0357b806ad4ac460baaa22",
     "contracts/monkey/mk_header.qv": "7a0bd6ed61d9a24285482daa60feba41092463368e93753756488eb06c014906",

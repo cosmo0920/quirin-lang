@@ -185,6 +185,13 @@
     },
     {
       "functions": [
+        "cprof_mapping_create"
+      ],
+      "module": "cprofiles/cprof_mapping.qv",
+      "package": "checkers/cprofiles-check"
+    },
+    {
+      "functions": [
         "cprof_mapping_destroy"
       ],
       "module": "cprofiles/cprof_mapping.qv",
@@ -318,6 +325,13 @@
     },
     {
       "functions": [
+        "cprof_sample_add_attribute"
+      ],
+      "module": "cprofiles/cprof_sample.qv",
+      "package": "checkers/cprofiles-check"
+    },
+    {
+      "functions": [
         "cprof_sample_add_location_index"
       ],
       "module": "cprofiles/cprof_sample.qv",
@@ -325,7 +339,21 @@
     },
     {
       "functions": [
+        "cprof_sample_add_timestamp"
+      ],
+      "module": "cprofiles/cprof_sample.qv",
+      "package": "checkers/cprofiles-check"
+    },
+    {
+      "functions": [
         "cprof_sample_add_value"
+      ],
+      "module": "cprofiles/cprof_sample.qv",
+      "package": "checkers/cprofiles-check"
+    },
+    {
+      "functions": [
+        "cprof_sample_create"
       ],
       "module": "cprofiles/cprof_sample.qv",
       "package": "checkers/cprofiles-check"
@@ -354,6 +382,13 @@
     {
       "functions": [
         "cprof_destroy"
+      ],
+      "module": "cprofiles/cprofiles.qv",
+      "package": "checkers/cprofiles-check"
+    },
+    {
+      "functions": [
+        "cprof_version"
       ],
       "module": "cprofiles/cprofiles.qv",
       "package": "checkers/cprofiles-check"

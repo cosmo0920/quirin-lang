@@ -1,0 +1,16 @@
+// Contracts for plugins/out_kinesis_firehose/firehose.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `flb_firehose_ctx_destroy`
+//   (`plugins/out_kinesis_firehose/firehose.c:402-435`): guards `ctx != NULL`,
+//   destroys AWS providers, TLS contexts, HTTP client, and non-custom
+//   `ctx->endpoint`, and calls `flb_free(ctx)`. Releases nullable `ctx`.
+
+extern fn flb_firehose_ctx_destroy(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ctx, nullable);
+    ensures normal resource_return_none();
+};

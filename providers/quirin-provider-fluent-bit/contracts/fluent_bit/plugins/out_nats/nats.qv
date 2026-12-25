@@ -1,0 +1,18 @@
+// Contracts for plugins/out_nats/nats.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `cb_nats_exit` (`plugins/out_nats/nats.c:332-341`): casts `data` to
+//   `struct flb_out_nats_config *`, unconditionally destroys `ctx->u` via
+//   `flb_upstream_destroy`, and calls `flb_free(ctx)`; borrows `config`.
+//   Releases nonnull `data`.
+
+extern fn cb_nats_exit(data: ptr<mut, u8>,
+                       config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(data, nonnull);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

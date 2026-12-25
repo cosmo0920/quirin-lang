@@ -3,7 +3,10 @@
   "checkers": [
     {
       "functions": [
-        "cmt_label_add"
+        "cmt_expire",
+        "cmt_initialize",
+        "cmt_label_add",
+        "cmt_version"
       ],
       "module": "cmetrics/cmetrics.qv",
       "package": "checkers/cmetrics-check"
@@ -74,6 +77,7 @@
     },
     {
       "functions": [
+        "cmt_encode_cloudwatch_emf_destroy",
         "pack_metrics"
       ],
       "module": "cmetrics/cmt_encode_cloudwatch_emf.qv",
@@ -155,6 +159,7 @@
     },
     {
       "functions": [
+        "cmt_exp_histogram_destroy",
         "cmt_exp_histogram_set_default",
         "exp_histogram_get_metric"
       ],

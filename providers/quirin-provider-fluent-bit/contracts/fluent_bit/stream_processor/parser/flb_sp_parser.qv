@@ -44,3 +44,43 @@ contract {
     ensures normal resource_borrowed(sql);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (Card U18-SP-Rule11rb-Harvest):
+// - `flb_sp_cmd_gb_key_del`
+//   (`src/stream_processor/parser/flb_sp_parser.c:114-124`,
+//   `include/fluent-bit/stream_processor/flb_sp_parser.h:281`, single external
+//   definition): unguarded dereference of `key->name` (`:116`), destroys
+//   `key->name` and `key->subkeys`, and calls `flb_free(key)` (`:123`) on
+//   every path.
+extern fn flb_sp_cmd_gb_key_del(key: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(key, nonnull);
+    ensures normal resource_return_none();
+};
+
+// - `flb_sp_cmd_stream_prop_del`
+//   (`src/stream_processor/parser/flb_sp_parser.c:483-492`,
+//   `include/fluent-bit/stream_processor/flb_sp_parser.h:245`, single external
+//   definition): unguarded dereference of `prop->key` (`:485`), destroys
+//   `prop->key` and `prop->val`, and calls `flb_free(prop)` (`:491`) on every
+//   path.
+extern fn flb_sp_cmd_stream_prop_del(prop: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(prop, nonnull);
+    ensures normal resource_return_none();
+};
+
+// - `flb_sp_cmd_condition_del`
+//   (`src/stream_processor/parser/flb_sp_parser.c:792-823`,
+//   `include/fluent-bit/stream_processor/flb_sp_parser.h:278`, single external
+//   definition): iterates `&cmd->cond_list`, frees every expression node and
+//   its owned strings/subkeys, without freeing `cmd`. Borrows `cmd`.
+extern fn flb_sp_cmd_condition_del(cmd: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmd);
+    ensures normal resource_return_none();
+};

@@ -184,3 +184,30 @@ contract {
     ensures normal resource_borrowed(u);
     ensures normal resource_return_none();
 };
+
+// Card W2-U12-Harvest-CFL-Core, audited against Fluent Bit
+// da48bebbd878116853252914d9766491449e770f:
+// - `flb_upstream_is_async` (`src/flb_upstream.c:1291-1294`,
+//   `include/fluent-bit/flb_upstream.h:126`): delegates to
+//   `flb_stream_is_async(&u->base)`; read-only query, borrows `u`.
+extern fn flb_upstream_is_async(u: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(u);
+    ensures normal resource_return_none();
+};
+
+// - `flb_upstream_needs_proxy` (`src/flb_upstream.c:477-521`,
+//   `include/fluent-bit/flb_upstream.h:129`): parses `no_proxy` into a
+//   stack-local `mk_list`, compares against `host`, destroys the temporary
+//   slist, and returns `FLB_TRUE`/`FLB_FALSE`. Borrows all three strings.
+extern fn flb_upstream_needs_proxy(host: ptr<const, u8>,
+                                   proxy: ptr<const, u8>,
+                                   no_proxy: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(host);
+    ensures normal resource_borrowed(proxy);
+    ensures normal resource_borrowed(no_proxy);
+    ensures normal resource_return_none();
+};

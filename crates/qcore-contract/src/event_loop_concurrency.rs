@@ -399,7 +399,17 @@ fn is_valid_ident(ident: &str) -> bool {
 
 fn is_depth_one_pointer_type(ty: &str) -> bool {
     let trimmed = ty.trim();
-    (trimmed.starts_with("ptr<mut,") || trimmed.starts_with("ptr<const,")) && trimmed.ends_with('>')
+    let Some(rest) = trimmed
+        .strip_prefix("ptr<mut,")
+        .or_else(|| trimmed.strip_prefix("ptr<const,"))
+    else {
+        return false;
+    };
+    let Some(inner) = rest.strip_suffix('>') else {
+        return false;
+    };
+    let inner = inner.trim();
+    !inner.is_empty() && !inner.starts_with("ptr<")
 }
 
 fn strip_clause_prefix(clause: &str) -> &str {

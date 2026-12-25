@@ -1,0 +1,121 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+// Contracts for remaining Monkey event-loop functions in
+// `lib/monkey/mk_core/mk_event.c`, its backend headers/sources
+// (`mk_event_epoll.c`, `mk_event_kqueue.c`, `mk_event_select.c`,
+// `mk_event_poll.c`, `mk_event_libevent.c`), and
+// `lib/monkey/include/monkey/mk_core/mk_event.h`.
+//
+// Already contracted elsewhere in this crate (not duplicated here):
+// - `monkey/event_loop.qv`: `mk_event_loop_create`, `mk_event_loop_destroy`,
+//   `mk_event_add`, `mk_event_del`, `mk_event_timeout_create`,
+//   `mk_event_timeout_disable`, `mk_event_timeout_destroy`,
+//   `mk_event_channel_create`, `mk_event_channel_destroy`, `mk_event_wait`.
+// - `monkey/wrapper_paths.qv`: `_mk_event_init`, `_mk_event_backend`.
+// - `monkey/server_core.qv`: `_mk_event_loop_create`, `_mk_event_loop_destroy`,
+//   `_mk_event_add`, `_mk_event_del`, `_mk_event_inject`,
+//   `_mk_event_timeout_create`, `_mk_event_timeout_destroy`,
+//   `_mk_event_channel_create`, `_mk_event_channel_destroy`, `_mk_event_wait_2`.
+//
+// Omitted (header-only prototypes with no C definition in Fluent Bit
+// da48bebbd878116853252914d9766491449e770f):
+// - `mk_event_initialize`, `mk_event_translate`, `mk_event_get_fdt`.
+
+module contract;
+
+// Card V4, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `mk_event_init` (`lib/monkey/mk_core/mk_event.c:55-58`, prototype
+//   `lib/monkey/include/monkey/mk_core/mk_event.h:146`): forwards directly to
+//   `_mk_event_init()`, which returns `0` on epoll (`mk_event_epoll.c:43-46`),
+//   kqueue (`mk_event_kqueue.c:29-32`), select (`mk_event_select.c:49-52`), and
+//   poll (`mk_event_poll.c:42-45`), or performs one-time `WSAStartup` on Win32
+//   libevent (`mk_event_libevent.c:63-83`). No allocation or release.
+extern fn mk_event_init() -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+// - `mk_event_inject` (`lib/monkey/mk_core/mk_event.c:119-129`, prototype
+//   `lib/monkey/include/monkey/mk_core/mk_event.h:153-154`): checks
+//   `loop->n_events + 1 >= loop->size` (returning `-1`), then calls
+//   `_mk_event_inject(loop, event, flags, prevent_duplication)`
+//   (`mk_event_epoll.c:409-434`, `mk_event_kqueue.c:333-358`,
+//   `mk_event_select.c:355-380`, `mk_event_poll.c:431-458`,
+//   `mk_event_libevent.c:458-486`), writing `event->mask` and placing `event`
+//   in the current fired-events scratch array. Borrows all parameters; does not
+//   allocate, release, or transfer ownership. Matches `_mk_event_inject` in
+//   `monkey/server_core.qv`.
+extern fn mk_event_inject(loop: ptr<mut, u8>, event: ptr<mut, u8>, flags: i32, prevent_duplication: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(loop);
+    ensures normal resource_borrowed(event);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_borrowed(prevent_duplication);
+    ensures normal resource_return_none();
+};
+
+// - `mk_event_wait_2` (`lib/monkey/mk_core/mk_event.c:215-218`, prototype
+//   `lib/monkey/include/monkey/mk_core/mk_event.h:164`): forwards to
+//   `_mk_event_wait_2(loop, timeout)` (`mk_event_epoll.c:436-454`,
+//   `mk_event_kqueue.c:360-368`, `mk_event_select.c:382-431`,
+//   `mk_event_poll.c:538-602`, `mk_event_libevent.c:511-550`), polling into the
+//   loop's own array and returning the event count or error. Borrows `loop` and
+//   `timeout`; matches `mk_event_wait` (`monkey/event_loop.qv`) and
+//   `_mk_event_wait_2` (`monkey/server_core.qv`).
+extern fn mk_event_wait_2(loop: ptr<mut, u8>, timeout: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(loop);
+    ensures normal resource_borrowed(timeout);
+    ensures normal resource_return_none();
+};
+
+// - `mk_event_backend` (`lib/monkey/mk_core/mk_event.c:221-224`, prototype
+//   `lib/monkey/include/monkey/mk_core/mk_event.h:166`): forwards to
+//   `_mk_event_backend()`, returning a static string literal (`"epoll"`,
+//   `"kqueue"`, `"libkqueue"`, `"select"`, `"poll"`, or `"libevent"`). Caller
+//   acquires no ownership (`resource_return_none()`, matching `strerror`).
+extern fn mk_event_backend() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+// - `MK_EVENT_INIT` (`lib/monkey/include/monkey/mk_core/mk_event.h:124-133`):
+//   static inline helper initializing `ev->fd`, `ev->type`, `ev->mask`,
+//   `ev->status`, `ev->data`, and `ev->handler`. Allocates, frees, and takes
+//   ownership of nothing; all parameters are borrowed.
+extern fn MK_EVENT_INIT(ev: ptr<mut, u8>, fd: i32, data: ptr<mut, u8>, callback: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ev);
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(callback);
+    ensures normal resource_return_none();
+};
+
+// - `MK_EVENT_ZERO` (`lib/monkey/include/monkey/mk_core/mk_event.h:135-138`):
+//   static inline helper calling `MK_EVENT_INIT(e, -1, NULL, NULL)`. Borrows
+//   `e`; allocates and releases nothing. Complements `MK_EVENT_NEW` in
+//   `monkey/scalar_observation.qv`.
+extern fn MK_EVENT_ZERO(e: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(e);
+    ensures normal resource_return_none();
+};

@@ -46,3 +46,44 @@ contract {
     ensures normal resource_borrowed(value);
     ensures normal resource_return_none();
 };
+
+// `cprof_sample_add_attribute` (`lib/cprofiles/src/cprof_sample.c:108-141`,
+// `lib/cprofiles/include/cprofiles/cprofiles.h:348`, audited at
+// da48bebbd878116853252914d9766491449e770f): allocates or grows
+// `sample->attributes` and appends `attribute`, returning `0` or `-1`. Borrows
+// `sample` and `attribute`.
+extern fn cprof_sample_add_attribute(sample: ptr<mut, u8>,
+                                     attribute: u64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(sample);
+    ensures normal resource_borrowed(attribute);
+    ensures normal resource_return_none();
+};
+
+// `cprof_sample_create` (`lib/cprofiles/src/cprof_sample.c:23-34`,
+// `lib/cprofiles/include/cprofiles/cprofiles.h:341`, audited at Fluent Bit
+// da48bebbd878116853252914d9766491449e770f): allocates a `struct cprof_sample`
+// via `calloc`, links it into `&profile->samples` (destroyed when `profile` is
+// destroyed by `cprof_profile_destroy` at `cprof_profile.c:141-151`), and
+// returns the child pointer or `NULL`.
+extern fn cprof_sample_create(profile: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(profile);
+    ensures normal resource_return_borrowed_from(profile, nullable);
+};
+
+// `cprof_sample_add_timestamp` (`lib/cprofiles/src/cprof_sample.c:143-176`,
+// `lib/cprofiles/include/cprofiles/cprofiles.h:344`, audited at Fluent Bit
+// da48bebbd878116853252914d9766491449e770f): allocates or grows
+// `sample->timestamps_unix_nano` and appends `timestamp`, returning `0` or
+// `-1`. Borrows `sample` and `timestamp`.
+extern fn cprof_sample_add_timestamp(sample: ptr<mut, u8>,
+                                     timestamp: u64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(sample);
+    ensures normal resource_borrowed(timestamp);
+    ensures normal resource_return_none();
+};

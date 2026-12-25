@@ -1,0 +1,88 @@
+// Contracts for src/stream_processor/flb_sp_aggregate_func.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (Card U18-SP-Rule11rb-Harvest):
+// - `aggregate_func_calc_avg`
+//   (`src/stream_processor/flb_sp_aggregate_func.c:170-184`, single external
+//   definition): reads `aggr_node->nums[key_id]` and `aggr_node->records`,
+//   packs the float average into `mp_pck`. Allocates, frees, and retains
+//   nothing; borrows all four arguments.
+extern fn aggregate_func_calc_avg(aggr_node: ptr<mut, u8>,
+                                  ckey: ptr<mut, u8>,
+                                  mp_pck: ptr<mut, u8>,
+                                  key_id: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(aggr_node);
+    ensures normal resource_borrowed(ckey);
+    ensures normal resource_borrowed(mp_pck);
+    ensures normal resource_borrowed(key_id);
+    ensures normal resource_return_none();
+};
+
+// - `aggregate_func_calc_sum`
+//   (`src/stream_processor/flb_sp_aggregate_func.c:186-197`, single external
+//   definition): reads `aggr_node->nums[key_id]` and packs int64 or float
+//   into `mp_pck`. Allocates, frees, and retains nothing; borrows all four
+//   arguments.
+extern fn aggregate_func_calc_sum(aggr_node: ptr<mut, u8>,
+                                  ckey: ptr<mut, u8>,
+                                  mp_pck: ptr<mut, u8>,
+                                  key_id: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(aggr_node);
+    ensures normal resource_borrowed(ckey);
+    ensures normal resource_borrowed(mp_pck);
+    ensures normal resource_borrowed(key_id);
+    ensures normal resource_return_none();
+};
+
+// - `aggregate_func_calc_count`
+//   (`src/stream_processor/flb_sp_aggregate_func.c:199-205`, single external
+//   definition): packs `aggr_node->records` into `mp_pck`. Allocates, frees,
+//   and retains nothing; borrows all four arguments.
+extern fn aggregate_func_calc_count(aggr_node: ptr<mut, u8>,
+                                    ckey: ptr<mut, u8>,
+                                    mp_pck: ptr<mut, u8>,
+                                    key_id: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(aggr_node);
+    ensures normal resource_borrowed(ckey);
+    ensures normal resource_borrowed(mp_pck);
+    ensures normal resource_borrowed(key_id);
+    ensures normal resource_return_none();
+};
+
+// - `aggregate_func_remove_sum`
+//   (`src/stream_processor/flb_sp_aggregate_func.c:207-216`, single external
+//   definition): subtracts `aggr_node_prev->nums[key_id]` from
+//   `aggr_node->nums[key_id]`. Allocates, frees, and retains nothing; borrows
+//   all three arguments.
+extern fn aggregate_func_remove_sum(aggr_node: ptr<mut, u8>,
+                                    aggr_node_prev: ptr<mut, u8>,
+                                    key_id: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(aggr_node);
+    ensures normal resource_borrowed(aggr_node_prev);
+    ensures normal resource_borrowed(key_id);
+    ensures normal resource_return_none();
+};
+
+// - `aggregate_func_destroy_timeseries_forecast`
+//   (`src/stream_processor/flb_sp_aggregate_func.c:315-319`, single external
+//   definition): calls `flb_free(aggr_node->aggregate_data[key_id])` (`:318`),
+//   releasing the interior forecast slot without freeing `aggr_node` itself.
+//   Borrows `aggr_node` and `key_id`.
+extern fn aggregate_func_destroy_timeseries_forecast(aggr_node: ptr<mut, u8>,
+                                                     key_id: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(aggr_node);
+    ensures normal resource_borrowed(key_id);
+    ensures normal resource_return_none();
+};

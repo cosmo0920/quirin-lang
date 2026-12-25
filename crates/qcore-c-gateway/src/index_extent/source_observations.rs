@@ -102,6 +102,7 @@ pub(crate) fn collect(
                         array_extents: BTreeMap::new(),
                         array_byte_sizes: BTreeMap::new(),
                         proved_safe_writes: BTreeSet::new(),
+                        proved_unsafe_writes: BTreeMap::new(),
                         witnesses: BTreeSet::new(),
                         guard_decls: BTreeMap::new(),
                         arrays: BTreeSet::new(),
@@ -232,33 +233,53 @@ pub(crate) fn collect(
                             }
                             if let Some(offset) = access.offset
                                 && !review.proved_safe_writes.contains(&offset)
+                                && !review.proved_unsafe_writes.contains_key(&offset)
                                 && let Some(array) = review.writes.get(&offset)
                             {
-                                review.observations.insert((
-                                    offset,
-                                    ObservationKind::FixedArrayWrite,
-                                    format!("write to automatic array {array}: {}", access.actual),
-                                ));
+                                if access.actual == "violation" {
+                                    review.proved_unsafe_writes.insert(
+                                        offset,
+                                        format!("write to automatic array {array}: violation"),
+                                    );
+                                } else {
+                                    review.observations.insert((
+                                        offset,
+                                        ObservationKind::FixedArrayWrite,
+                                        format!(
+                                            "write to automatic array {array}: {}",
+                                            access.actual
+                                        ),
+                                    ));
+                                }
                             }
                         }
                     }
-                    if !review.observations.is_empty() {
-                        by_function.insert(
-                            name.clone(),
-                            review
-                                .observations
-                                .into_iter()
-                                .map(|(offset, kind, message)| {
-                                    let line = lines.partition_point(|start| *start <= offset);
-                                    SourceObservation {
-                                        status: qcore_schemas::verdict::Verdict::Unknown,
-                                        kind,
-                                        site: prepared.locations().site(line, primary),
-                                        message,
-                                    }
-                                })
-                                .collect(),
-                        );
+                    let mut function_observations: Vec<SourceObservation> = review
+                        .observations
+                        .into_iter()
+                        .map(|(offset, kind, message)| {
+                            let line = lines.partition_point(|start| *start <= offset);
+                            SourceObservation {
+                                status: qcore_schemas::verdict::Verdict::Unknown,
+                                kind,
+                                site: prepared.locations().site(line, primary),
+                                message,
+                            }
+                        })
+                        .collect();
+                    for (offset, message) in review.proved_unsafe_writes {
+                        let line = lines.partition_point(|start| *start <= offset);
+                        function_observations.push(SourceObservation {
+                            status: qcore_schemas::verdict::Verdict::Unsafe,
+                            kind: ObservationKind::FixedArrayWrite,
+                            site: prepared.locations().site(line, primary),
+                            message,
+                        });
+                    }
+                    if !function_observations.is_empty() {
+                        function_observations.sort();
+                        function_observations.dedup();
+                        by_function.insert(name.clone(), function_observations);
                     }
                 }
                 Ok(by_function)
@@ -644,6 +665,16 @@ struct CallStatus {
     outputs: Vec<(usize, String)>,
     written: Vec<(String, ReturnRelation)>,
     possible_returns: Option<BTreeSet<i64>>,
+}
+
+fn format_refinement_range(r: &IndexRefinement) -> String {
+    match (r.lo, r.hi) {
+        (Some(lo), Some(hi)) if lo == hi => format!("exact {lo}"),
+        (Some(lo), Some(hi)) => format!("[{lo}, {hi}]"),
+        (Some(lo), None) => format!("[{lo}, +inf)"),
+        (None, Some(hi)) => format!("(-inf, {hi}]"),
+        (None, None) => "unconstrained".to_owned(),
+    }
 }
 
 fn relation_impossible_in_refinement(rel: ReturnRelation, r: &IndexRefinement) -> bool {
@@ -1383,6 +1414,8 @@ struct Review<'a> {
     array_byte_sizes: BTreeMap<String, u64>,
     /// Source offsets of fixed-array writes proved in bounds by `ArrayRefinement`.
     proved_safe_writes: BTreeSet<usize>,
+    /// Source offsets of fixed-array writes proved out-of-bounds by `ArrayRefinement`.
+    proved_unsafe_writes: BTreeMap<usize, String>,
     /// Card SOURCE-REVIEW-RELATIONAL-STATUS-WITNESS: [`protected_witnesses`]
     /// of the body.
     witnesses: BTreeSet<String>,
@@ -1648,17 +1681,23 @@ impl Review<'_> {
                 let lhs_stripped = strip(left);
                 // Evaluate subscript index refinement BEFORE walking `left` so
                 // postfix `arr[i++] = v` sees `i`'s pre-increment refinement.
-                let pre_write_safe = if kind(lhs_stripped) == "ArraySubscriptExpr"
+                let pre_write_verdict = if kind(lhs_stripped) == "ArraySubscriptExpr"
                     && let [base, index] = crate::typed_c_ast::children(lhs_stripped)
-                    && kind(operand(index)) != "IntegerLiteral"
                     && let Some((id, _, _)) = decl_ref(operand(base))
                     && self.arrays.contains(id)
                     && let Some(&count) = self.array_extents.get(id)
                     && let Some(idx_ref) = self.index_refinement(index, state)
                 {
-                    idx_ref.check_bounds(&ArrayExtent::Const(count)) == RefinementVerdict::Safe
+                    let verdict = if let (Some(lo), Some(hi)) = (idx_ref.lo, idx_ref.hi)
+                        && lo > hi
+                    {
+                        RefinementVerdict::Unknown
+                    } else {
+                        idx_ref.check_bounds(&ArrayExtent::Const(count))
+                    };
+                    Some((verdict, count, idx_ref))
                 } else {
-                    false
+                    None
                 };
                 self.walk(left, state);
                 if let Some((id, _, _)) = decl_ref(left) {
@@ -1740,15 +1779,32 @@ impl Review<'_> {
                 }
                 if kind(lhs_stripped) == "ArraySubscriptExpr"
                     && let [base, index] = crate::typed_c_ast::children(lhs_stripped)
-                    && kind(operand(index)) != "IntegerLiteral"
                     && let Some((id, _, name)) = decl_ref(operand(base))
                     && self.arrays.contains(id)
                     && let Some(offset) = offset_of(lhs_stripped)
                 {
-                    if pre_write_safe {
-                        self.proved_safe_writes.insert(offset);
+                    match pre_write_verdict {
+                        Some((RefinementVerdict::Unsafe, count, ref idx_ref)) => {
+                            self.proved_unsafe_writes.insert(
+                                offset,
+                                format!(
+                                    "write to automatic array {name}[{count}]: out-of-bounds index ({})",
+                                    format_refinement_range(idx_ref)
+                                ),
+                            );
+                        }
+                        Some((RefinementVerdict::Safe, _, _)) => {
+                            if kind(operand(index)) != "IntegerLiteral" {
+                                self.proved_safe_writes.insert(offset);
+                                self.writes.insert(offset, name.to_owned());
+                            }
+                        }
+                        _ => {
+                            if kind(operand(index)) != "IntegerLiteral" {
+                                self.writes.insert(offset, name.to_owned());
+                            }
+                        }
                     }
-                    self.writes.insert(offset, name.to_owned());
                 }
             }
             ("BinaryOperator", [left, right])
@@ -2893,6 +2949,7 @@ impl Review<'_> {
         let saved_observations = self.observations.clone();
         let saved_writes = self.writes.clone();
         let saved_proved = self.proved_safe_writes.clone();
+        let saved_unsafe = self.proved_unsafe_writes.clone();
         let saved_gotos = self.goto_targets.clone();
         let saved_break = self.break_exit.clone();
         let saved_continue = self.continue_exit.clone();
@@ -2950,6 +3007,7 @@ impl Review<'_> {
         self.observations = saved_observations;
         self.writes = saved_writes;
         self.proved_safe_writes = saved_proved;
+        self.proved_unsafe_writes = saved_unsafe;
         self.goto_targets = saved_gotos;
         self.break_exit = saved_break;
         self.continue_exit = saved_continue;
@@ -2969,6 +3027,7 @@ impl Review<'_> {
         let saved_observations = self.observations.clone();
         let saved_writes = self.writes.clone();
         let saved_proved = self.proved_safe_writes.clone();
+        let saved_unsafe = self.proved_unsafe_writes.clone();
         let saved_gotos = self.goto_targets.clone();
         let saved_break = self.break_exit.clone();
         let saved_continue = self.continue_exit.clone();
@@ -3020,6 +3079,7 @@ impl Review<'_> {
         self.observations = saved_observations;
         self.writes = saved_writes;
         self.proved_safe_writes = saved_proved;
+        self.proved_unsafe_writes = saved_unsafe;
         self.goto_targets = saved_gotos;
         self.break_exit = saved_break;
         self.continue_exit = saved_continue;
@@ -3642,6 +3702,34 @@ impl Review<'_> {
             return Some(i128::from(bytes));
         }
         if kind(node) == "BinaryOperator"
+            && node["opcode"] == "/"
+            && let [left, right] = crate::typed_c_ast::children(node)
+            && let (left_op, right_op) = (operand(left), operand(right))
+            && kind(left_op) == "UnaryExprOrTypeTraitExpr"
+            && left_op["name"].as_str() == Some("sizeof")
+            && kind(right_op) == "UnaryExprOrTypeTraitExpr"
+            && right_op["name"].as_str() == Some("sizeof")
+            && let Some(left_inner) = kids(left_op).next()
+            && let Some((arr_id, _, _)) = decl_ref(operand(left_inner))
+            && let Some(&count) = self.array_extents.get(arr_id)
+            && let Some(right_inner) = kids(right_op).next().map(operand)
+        {
+            let matches_elem = match (kind(right_inner), crate::typed_c_ast::children(right_inner))
+            {
+                ("ArraySubscriptExpr", [base, idx]) => {
+                    decl_ref(operand(base)).is_some_and(|(id, _, _)| id == arr_id)
+                        && signed_int_literal(operand(idx)) == Some(0)
+                }
+                ("UnaryOperator", [inner]) if right_inner["opcode"] == "*" => {
+                    decl_ref(operand(inner)).is_some_and(|(id, _, _)| id == arr_id)
+                }
+                _ => false,
+            };
+            if matches_elem {
+                return Some(i128::from(count));
+            }
+        }
+        if kind(node) == "BinaryOperator"
             && let [left, right] = crate::typed_c_ast::children(node)
         {
             let l = self.eval_refinement_bound(left)?;
@@ -3879,6 +3967,50 @@ impl Review<'_> {
                         && mask >= 0
                     {
                         return Some(IndexRefinement::range(0, mask));
+                    }
+                }
+                Some(">>") => {
+                    if let Some(shift) = self.eval_refinement_bound(right)
+                        && (0..64).contains(&shift)
+                        && let Some(lhs_ref) = self.index_refinement(left, state)
+                        && let Some(lo) = lhs_ref.lo
+                        && lo >= 0
+                    {
+                        let type_bits = decl_ref(operand(left))
+                            .and_then(|(id, _, _)| self.unsigned_bit_widths.get(id).copied())
+                            .or_else(|| {
+                                let ty = qual(left);
+                                let written_ty = left["type"]["qualType"].as_str().unwrap_or(&ty);
+                                unsigned_int_bit_width(&ty, written_ty)
+                            });
+                        let shift_u32 = shift as u32;
+                        // Fail closed when shift count is >= the operand's bit width (C11 §6.5.7p3 UB).
+                        if let Some(bits) = type_bits
+                            && shift_u32 >= bits
+                        {
+                            return None;
+                        }
+                        let effective_hi = lhs_ref.hi.or_else(|| {
+                            type_bits.and_then(|bits| {
+                                if bits <= 64 {
+                                    let max_u128 = if bits == 64 {
+                                        u128::from(u64::MAX)
+                                    } else {
+                                        (1u128 << bits) - 1
+                                    };
+                                    i128::try_from(max_u128).ok()
+                                } else {
+                                    None
+                                }
+                            })
+                        });
+                        let new_lo = lo >> shift_u32;
+                        let new_hi = effective_hi.map(|hi| hi >> shift_u32);
+                        return Some(IndexRefinement {
+                            lo: Some(new_lo),
+                            hi: new_hi,
+                            symbolic_lt: Vec::new(),
+                        });
                     }
                 }
                 Some("%") => {
@@ -8018,5 +8150,66 @@ void j1_signed_shift_unknown(int num, const char *hex) {
             obs.contains_key("j1_signed_shift_unknown"),
             "signed right shift must stay Unknown"
         );
+    }
+
+    #[test]
+    fn v2_array_index_refinement_unsigned_shift_sizeof_and_oob_unsafe() {
+        let source = r#"
+void v2_unsigned_mod_ok(unsigned int i) {
+    char buf[32];
+    buf[i % 32] = 1;
+}
+void v2_bitmask_ok(unsigned int i) {
+    char buf[16];
+    buf[i & 15] = 1;
+}
+void v2_unsigned_shift_ok(unsigned int x) {
+    char buf[16];
+    buf[x >> 28] = 1;
+}
+void v2_sizeof_elem_loop_ok(void) {
+    int events[16];
+    for (__SIZE_TYPE__ i = 0; i < sizeof(events) / sizeof(events[0]); i++) {
+        events[i] = 1;
+    }
+}
+void v2_signed_mod_unknown(int i) {
+    char buf[32];
+    buf[i % 32] = 1;
+}
+void v2_signed_shift_unknown(int x) {
+    char buf[16];
+    buf[x >> 28] = 1;
+}
+void v2_provable_oob_unsafe(void) {
+    char buf[32];
+    buf[32] = 1;
+}
+"#;
+        let obs = observe(source, &ResourceContracts::default());
+        for ok_fn in [
+            "v2_unsigned_mod_ok",
+            "v2_bitmask_ok",
+            "v2_unsigned_shift_ok",
+            "v2_sizeof_elem_loop_ok",
+        ] {
+            assert!(
+                !obs.contains_key(ok_fn),
+                "{ok_fn} should discharge Safe, got: {:?}",
+                obs.get(ok_fn)
+            );
+        }
+        for unk_fn in ["v2_signed_mod_unknown", "v2_signed_shift_unknown"] {
+            let rows = obs.get(unk_fn).expect("must stay Unknown");
+            assert_eq!(rows.len(), 1, "{unk_fn}: {rows:?}");
+            assert_eq!(rows[0].kind, ObservationKind::FixedArrayWrite);
+            assert_eq!(rows[0].status, qcore_schemas::verdict::Verdict::Unknown);
+        }
+        let oob = obs
+            .get("v2_provable_oob_unsafe")
+            .expect("provable OOB must be flagged");
+        assert_eq!(oob.len(), 1, "oob: {oob:?}");
+        assert_eq!(oob[0].kind, ObservationKind::FixedArrayWrite);
+        assert_eq!(oob[0].status, qcore_schemas::verdict::Verdict::Unsafe);
     }
 }

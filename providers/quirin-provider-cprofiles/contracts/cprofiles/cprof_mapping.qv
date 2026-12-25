@@ -24,3 +24,16 @@ contract {
     ensures normal resource_released(instance, nullable);
     ensures normal resource_return_none();
 };
+
+// `cprof_mapping_create` (`lib/cprofiles/src/cprof_mapping.c:23-36`,
+// `lib/cprofiles/include/cprofiles/cprofiles.h:293`, audited at Fluent Bit
+// da48bebbd878116853252914d9766491449e770f): allocates a `struct cprof_mapping`
+// via `calloc`, links it into `&profile->mappings` (destroyed when `profile`
+// is destroyed by `cprof_profile_destroy` at `cprof_profile.c:153-163`), and
+// returns the child pointer or `NULL`.
+extern fn cprof_mapping_create(profile: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(profile);
+    ensures normal resource_return_borrowed_from(profile, nullable);
+};

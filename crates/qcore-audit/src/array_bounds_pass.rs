@@ -32,9 +32,47 @@ use qcore_contract::provider_location::{IgnoredLocation, LocatedProvider};
 use qcore_schemas::contract::ResourceContracts;
 
 use crate::compile_db::CompileEntry;
+use crate::pipeline::PipelineVerdict;
 
 /// Usage string for `quirin-audit array-bounds`.
 pub const USAGE: &str = "quirin-audit array-bounds (--source-dir DIR ... | --compile-database FILE) [--bounds-provider NAME_OR_DIR ...] [--contracts FILE.qv ...] [--show-unknown] [--verbose]";
+
+/// Fail-closed four-value refinement verdict derived from an [`ArrayBoundsReport`].
+#[must_use]
+fn derive_refinement_verdict(report: &ArrayBoundsReport) -> PipelineVerdict {
+    let from_counts = if report.unsafe_accesses > 0 {
+        PipelineVerdict::Unsafe
+    } else if report.unknown_accesses > 0 {
+        PipelineVerdict::Unknown
+    } else {
+        PipelineVerdict::Safe
+    };
+    PipelineVerdict::from(report.verdict).join(from_counts)
+}
+
+/// Derive the `ArrayRefinement` four-value verdict from an [`ArrayBoundsReport`].
+///
+/// Fail-closed (`Safe < Pending < Unknown < Unsafe`):
+/// - `Unsafe` when `unsafe_accesses > 0` or `report.verdict == RefinementVerdict::Unsafe`
+/// - `Unknown` when `unknown_accesses > 0` or `report.verdict == RefinementVerdict::Unknown`
+/// - `Safe` only when `unsafe_accesses == 0 && unknown_accesses == 0` and
+///   `report.verdict == RefinementVerdict::Safe`.
+#[must_use]
+pub fn array_refinement_verdict(report: &ArrayBoundsReport) -> PipelineVerdict {
+    derive_refinement_verdict(report)
+}
+
+/// Derive the `IndexRefinement` four-value verdict from an [`ArrayBoundsReport`].
+///
+/// Fail-closed (`Safe < Pending < Unknown < Unsafe`):
+/// - `Unsafe` when `unsafe_accesses > 0` or `report.verdict == RefinementVerdict::Unsafe`
+/// - `Unknown` when `unknown_accesses > 0` or `report.verdict == RefinementVerdict::Unknown`
+/// - `Safe` only when `unsafe_accesses == 0 && unknown_accesses == 0` and
+///   `report.verdict == RefinementVerdict::Safe`.
+#[must_use]
+pub fn index_refinement_verdict(report: &ArrayBoundsReport) -> PipelineVerdict {
+    derive_refinement_verdict(report)
+}
 
 /// Resolve the active [`ArrayBoundsContractTable`] when enabled either by
 /// `--array-bounds` (`explicit_flag`) or by `#import std.contract.bounds;` in

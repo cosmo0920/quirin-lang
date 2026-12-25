@@ -79,3 +79,25 @@ contract {
     ensures normal resource_borrowed(stream);
     ensures normal resource_return_none();
 };
+
+// Card W2-U12-Harvest-CFL-Core, audited against Fluent Bit
+// da48bebbd878116853252914d9766491449e770f:
+// - `flb_downstream_thread_safe` (`src/flb_downstream.c:306-309`,
+//   `include/fluent-bit/flb_downstream.h:144`): delegates to
+//   `flb_stream_enable_thread_safety(&stream->base)`; borrows `stream`.
+extern fn flb_downstream_thread_safe(stream: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_return_none();
+};
+
+// - `flb_downstream_is_async` (`src/flb_downstream.c:1362-1365`,
+//   `include/fluent-bit/flb_downstream.h:142`): delegates to
+//   `flb_stream_is_async(&stream->base)`; read-only query, borrows `stream`.
+extern fn flb_downstream_is_async(stream: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_return_none();
+};

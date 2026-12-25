@@ -1,0 +1,39 @@
+{
+  "cases": {
+    "v2_fail_closed_negative_controls_unknown_and_unsafe#01": {
+      "contracts": "none",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "v2_provable_negative_oob_unsafe: Unsafe: write to automatic array buf[32]: out-of-bounds index (exact -1)",
+        "v2_provable_oob_unsafe: Unsafe: write to automatic array buf[32]: out-of-bounds index (exact 32)",
+        "v2_signed_modulo_unknown: Unknown: write to automatic array buf: bounds-unsupported-range: buf[Unknown] of Const(32) elements",
+        "v2_signed_shift_unknown: Unknown: write to automatic array buf: bounds-unsupported-range: buf[Unknown] of Const(16) elements",
+        "v2_signed_upper_only_clamp_unknown: Unknown: write to automatic array buf: bounds-range-not-contained: buf[Range { lo: -2147483648, hi: Const(256) }] of Const(256) elements",
+        "v2_unguarded_index_unknown: Unknown: write to automatic array buf: bounds-unsupported-range: buf[Unknown] of Const(32) elements"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "47dc35505ba95cdf561918316bffffe494cd0f57b6b5f5bd47e3840b08d5840a",
+      "verdict": "Unsafe"
+    },
+    "v2_positive_refinement_discharges_safe#01": {
+      "contracts": "none",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "v2_bitmask_index: Safe",
+        "v2_bounded_capacity_loop: Safe",
+        "v2_early_return_upper_clamp: Safe",
+        "v2_event_loop_clamped_iteration: Safe",
+        "v2_sizeof_array_elem_loop: Safe",
+        "v2_unsigned_modulo: Safe",
+        "v2_unsigned_shift_index: Safe"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "0a5760b87d878559e0199957a24c135df9b970a32485b774b00fa2373a330651",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "array_index_refinement_verdict"
+}

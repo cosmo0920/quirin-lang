@@ -20,3 +20,16 @@ contract {
     ensures normal resource_borrowed(map);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `cmt_encode_cloudwatch_emf_destroy`
+//   (`lib/cmetrics/src/cmt_encode_cloudwatch_emf.c:552-557`,
+//   `lib/cmetrics/include/cmetrics/cmt_encode_cloudwatch_emf.h:41`): leading
+//   `if (out_buf != NULL)` guard followed by `MPACK_FREE(out_buf)`. Releases
+//   `out_buf` (`nullable`).
+extern fn cmt_encode_cloudwatch_emf_destroy(out_buf: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(out_buf, nullable);
+    ensures normal resource_return_none();
+};

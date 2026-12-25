@@ -17,3 +17,32 @@ contract {
     ensures normal resource_borrowed(cmd_key);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (Card U18-SP-Rule11rb-Harvest):
+// - `func_unix_timestamp`
+//   (`src/stream_processor/flb_sp_func_time.c:68-79`, single static definition
+//   across the tree): reads current `time(NULL)`, packs key and uint64
+//   timestamp into `mp_pck`, and returns `1`. Borrows `mp_pck` and `cmd_key`.
+extern fn func_unix_timestamp(mp_pck: ptr<mut, u8>,
+                              cmd_key: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mp_pck);
+    ensures normal resource_borrowed(cmd_key);
+    ensures normal resource_return_none();
+};
+
+// - `flb_sp_func_time` (`src/stream_processor/flb_sp_func_time.c:85-95`,
+//   `include/fluent-bit/stream_processor/flb_sp_func_time.h:26`, single
+//   external definition): dispatches on `cmd_key->time_func` to `func_now`
+//   (`:40-66`, frees its temporary `struct tm`) or `func_unix_timestamp`
+//   (`:68-79`) and returns `1` or `0`. Borrows `mp_pck` and `cmd_key`.
+extern fn flb_sp_func_time(mp_pck: ptr<mut, u8>,
+                           cmd_key: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mp_pck);
+    ensures normal resource_borrowed(cmd_key);
+    ensures normal resource_return_none();
+};

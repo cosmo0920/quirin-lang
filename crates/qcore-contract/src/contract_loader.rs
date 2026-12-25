@@ -2588,6 +2588,7 @@ fn load_function_in(
     let mut field_unchanged: Vec<qcore_schemas::contract::FieldUnchangedEffect> = Vec::new();
     let mut ptr_nullness_handoffs: Vec<qcore_schemas::contract::PtrNullnessHandoffEffect> =
         Vec::new();
+    let mut event_registrations: Vec<qcore_schemas::contract::EventRegistrationEffect> = Vec::new();
     let mut names = BTreeMap::new();
     for (index, parameter) in decl.parameters.iter().enumerate() {
         if names.insert(parameter.name.value.as_str(), index).is_some() {
@@ -3326,6 +3327,72 @@ fn load_function_in(
                     crate::ptr_nullness_handoff::Nullability::Nullable
                 ),
             });
+            continue;
+        }
+        // Card V1 (§C04.29, `QCore.EventLoopConcurrency`):
+        // `resource_event_registered(evl, owner)` and
+        // `resource_event_unregistered(evl, owner)` declare event-loop
+        // registration custody transitions for `owner` on event loop `evl`.
+        if matches!(
+            words.first().copied(),
+            Some(
+                crate::event_loop_concurrency::PREDICATE_EVENT_REGISTERED
+                    | crate::event_loop_concurrency::PREDICATE_EVENT_UNREGISTERED
+            )
+        ) {
+            let param_names: Vec<&str> = decl
+                .parameters
+                .iter()
+                .map(|p| p.name.value.as_str())
+                .collect();
+            let param_types: Vec<&str> = decl
+                .parameters
+                .iter()
+                .map(|p| p.type_source.as_str())
+                .collect();
+            let parsed = crate::event_loop_concurrency::parse_event_loop_concurrency_clause(
+                expression,
+                &param_names,
+                &param_types,
+            )
+            .map_err(|err| err.to_string())?;
+            let effect = match parsed {
+                crate::event_loop_concurrency::EventLoopConcurrencyClause::EventRegistered {
+                    evl_param,
+                    owner_param,
+                    ..
+                } => qcore_schemas::contract::EventRegistrationEffect {
+                    loop_param: evl_param,
+                    owner_param,
+                    op: qcore_schemas::contract::EventRegistrationOp::Register,
+                },
+                crate::event_loop_concurrency::EventLoopConcurrencyClause::EventUnregistered {
+                    evl_param,
+                    owner_param,
+                    ..
+                } => qcore_schemas::contract::EventRegistrationEffect {
+                    loop_param: evl_param,
+                    owner_param,
+                    op: qcore_schemas::contract::EventRegistrationOp::Unregister,
+                },
+                crate::event_loop_concurrency::EventLoopConcurrencyClause::ChannelSync {
+                    ..
+                } => {
+                    return Err(
+                        "unexpected `concurrency_channel_sync` in event-registration parser".into(),
+                    );
+                }
+            };
+            if event_registrations.iter().any(|existing| {
+                existing.loop_param == effect.loop_param
+                    && existing.owner_param == effect.owner_param
+            }) {
+                return Err(format!(
+                    "duplicate event-loop registration clause for (`{}`, `{}`)",
+                    param_names[effect.loop_param], param_names[effect.owner_param]
+                ));
+            }
+            event_registrations.push(effect);
             continue;
         }
         if words.as_slice() == ["resource_variadic_data_tail"] {
@@ -4087,6 +4154,26 @@ fn load_function_in(
                 return Err("`resource_consumed_on_nonnull_result` is heap only".into());
             }
         }
+        for effect in &event_registrations {
+            if !matches!(
+                parameters.get(effect.loop_param),
+                Some(ResourceParameterMode::Borrowed)
+            ) {
+                return Err(
+                    "`resource_event_registered` / `resource_event_unregistered` requires a `resource_borrowed` loop parameter"
+                        .into(),
+                );
+            }
+            if !matches!(
+                parameters.get(effect.owner_param),
+                Some(ResourceParameterMode::Borrowed)
+            ) {
+                return Err(
+                    "`resource_event_registered` / `resource_event_unregistered` requires a `resource_borrowed` owner parameter"
+                        .into(),
+                );
+            }
+        }
         let failure_uses =
             in_place::check_failure_uses(&kinds, &parameters, &parameter_types, &failure_uses)?;
         let mut contract = ResourceFunctionContract::new(parameters, result);
@@ -4104,6 +4191,7 @@ fn load_function_in(
         contract.member_slot_outs = member_slot_outs.clone();
         contract.field_unchanged = field_unchanged.clone();
         contract.ptr_nullness_handoffs = ptr_nullness_handoffs.clone();
+        contract.event_registrations = event_registrations.clone();
         finished.push(qcore_schemas::relational_post::ExitClass { relation, contract });
     }
     let relational = if is_relational {
@@ -6711,6 +6799,135 @@ contract {
             assert!(
                 load_single(src).is_err(),
                 "invalid resource_consumed_on_nonnull_result case {idx} must be rejected"
+            );
+        }
+    }
+
+    #[test]
+    fn loads_valid_event_registration_clauses() {
+        let contracts = load_single(
+            "\
+extern fn mk_event_add(evl: ptr<mut, u8>, fd: i32, type_id: i32, mask: u32, event: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(evl);
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_borrowed(type_id);
+    ensures normal resource_borrowed(mask);
+    ensures normal resource_borrowed(event);
+    ensures normal resource_event_registered(evl, event);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_event_del(evl: ptr<mut, u8>, event: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(evl);
+    ensures normal resource_borrowed(event);
+    ensures normal resource_event_unregistered(evl, event);
+    ensures normal resource_return_none();
+};
+",
+        )
+        .expect("valid event registration clauses must load");
+        assert_eq!(
+            contracts
+                .contract("mk_event_add")
+                .expect("mk_event_add contract present")
+                .event_registrations,
+            vec![qcore_schemas::contract::EventRegistrationEffect {
+                loop_param: 0,
+                owner_param: 4,
+                op: qcore_schemas::contract::EventRegistrationOp::Register,
+            }]
+        );
+        assert_eq!(
+            contracts
+                .contract("mk_event_del")
+                .expect("mk_event_del contract present")
+                .event_registrations,
+            vec![qcore_schemas::contract::EventRegistrationEffect {
+                loop_param: 0,
+                owner_param: 1,
+                op: qcore_schemas::contract::EventRegistrationOp::Unregister,
+            }]
+        );
+    }
+
+    #[test]
+    fn rejects_invalid_event_registration_clauses() {
+        let cases = [
+            // Non-borrowed loop parameter
+            "\
+extern fn bad_loop_mode(evl: ptr<mut, u8>, owner: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(evl, nonnull);
+    ensures normal resource_borrowed(owner);
+    ensures normal resource_event_registered(evl, owner);
+    ensures normal resource_return_none();
+};
+",
+            // Non-borrowed owner parameter
+            "\
+extern fn bad_owner_mode(evl: ptr<mut, u8>, owner: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(evl);
+    ensures normal resource_owned(owner, nonnull);
+    ensures normal resource_event_unregistered(evl, owner);
+    ensures normal resource_return_none();
+};
+",
+            // Duplicate parameter (evl == owner)
+            "\
+extern fn bad_same_param(evl: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(evl);
+    ensures normal resource_event_registered(evl, evl);
+    ensures normal resource_return_none();
+};
+",
+            // Non-pointer parameter
+            "\
+extern fn bad_scalar(evl: i32, owner: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(evl);
+    ensures normal resource_borrowed(owner);
+    ensures normal resource_event_registered(evl, owner);
+    ensures normal resource_return_none();
+};
+",
+            // Depth-two pointer parameter
+            "\
+extern fn bad_double_ptr(evl: ptr<mut, u8>, owner: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(evl);
+    ensures normal resource_borrowed(owner);
+    ensures normal resource_event_registered(evl, owner);
+    ensures normal resource_return_none();
+};
+",
+            // Duplicate clause for same (evl, owner)
+            "\
+extern fn bad_dup(evl: ptr<mut, u8>, owner: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(evl);
+    ensures normal resource_borrowed(owner);
+    ensures normal resource_event_registered(evl, owner);
+    ensures normal resource_event_unregistered(evl, owner);
+    ensures normal resource_return_none();
+};
+",
+        ];
+        for (idx, src) in cases.iter().enumerate() {
+            assert!(
+                load_single(src).is_err(),
+                "invalid event registration case {idx} must be rejected"
             );
         }
     }

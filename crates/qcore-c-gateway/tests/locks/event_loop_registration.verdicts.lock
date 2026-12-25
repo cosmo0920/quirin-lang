@@ -1,0 +1,78 @@
+{
+  "cases": {
+    "branch_register_joined_before_free_is_unknown#01": {
+      "contracts": "event_loop_registration",
+      "contracts_sha256": "be80e91deac63ca834f3265b07369a32864483972aafaf4500c00700982f765e",
+      "diagnostics": [
+        "Unsupported { description: \"event-loop-registration-unknown: event-loop registration state of `owner` is unknown at release\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "74c77558f4f3926eef3e4fc09379a0a727c7c15fd474fc94b1b38c9b2b4ff83e",
+      "verdict": "Unknown"
+    },
+    "heap_loop_register_unregister_free_is_safe#01": {
+      "contracts": "event_loop_registration",
+      "contracts_sha256": "be80e91deac63ca834f3265b07369a32864483972aafaf4500c00700982f765e",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c3408dda3e8c11943311604a9ac7aa39bda4fb0cd36d22aa2b70c59e6f1e77d6",
+      "verdict": "Safe"
+    },
+    "plain_free_without_registration_is_safe#01": {
+      "contracts": "event_loop_registration",
+      "contracts_sha256": "be80e91deac63ca834f3265b07369a32864483972aafaf4500c00700982f765e",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "93732e41171a8d125231753ee7a0820f5765ec776cf6b650a1dd33b0a5ec2739",
+      "verdict": "Safe"
+    },
+    "register_then_free_without_unregister_is_unsafe_uaf#01": {
+      "contracts": "event_loop_registration",
+      "contracts_sha256": "be80e91deac63ca834f3265b07369a32864483972aafaf4500c00700982f765e",
+      "diagnostics": [
+        "UseAfterRelease { acquisition_line: 12 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "2aa27ff1351cc9a531f2442533becc52a97a945ffa19497a3254e5aa21a337a7",
+      "verdict": "Unsafe"
+    },
+    "register_then_released_if_heap_without_unregister_is_unsafe_uaf#01": {
+      "contracts": "event_loop_registration",
+      "contracts_sha256": "be80e91deac63ca834f3265b07369a32864483972aafaf4500c00700982f765e",
+      "diagnostics": [
+        "UseAfterRelease { acquisition_line: 12 }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "91a51ebeacf2cecfbc7761cdd09d9bff03aa6d392afd44d7169e634deb9bbfb4",
+      "verdict": "Unsafe"
+    },
+    "register_then_unregister_then_free_is_safe#01": {
+      "contracts": "event_loop_registration",
+      "contracts_sha256": "be80e91deac63ca834f3265b07369a32864483972aafaf4500c00700982f765e",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6cd32d8619514bd91e81d2b2671bf900224b0a14e512c0d2a32b3b72c4128041",
+      "verdict": "Safe"
+    },
+    "wrong_loop_unregister_before_free_is_unknown#01": {
+      "contracts": "event_loop_registration",
+      "contracts_sha256": "be80e91deac63ca834f3265b07369a32864483972aafaf4500c00700982f765e",
+      "diagnostics": [
+        "Unsupported { description: \"event-loop-registration-unknown: event-loop registration state of `owner` is unknown at release\" }",
+        "Unsupported { description: \"event-loop-registration-unknown: event-loop registration transition refused at `mk_event_del`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3069f7e16620517b53dd5d6fcafde5ced5e5628227919192040f37e9dd9c670b",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "event_loop_registration"
+}

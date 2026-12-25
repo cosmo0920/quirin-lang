@@ -85,3 +85,40 @@ contract {
     ensures normal resource_borrowed(cmd_key);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (Card U18-SP-Rule11rb-Harvest):
+// - `func_time` (`src/stream_processor/flb_sp_func_record.c:50-60`, single
+//   static definition across the tree): converts `tms` via
+//   `flb_time_to_double`, calls `pack_key` and `msgpack_pack_double`, and
+//   returns `1`. Borrows `tms`, `mp_pck`, and `cmd_key`.
+extern fn func_time(tms: ptr<mut, u8>,
+                    mp_pck: ptr<mut, u8>,
+                    cmd_key: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tms);
+    ensures normal resource_borrowed(mp_pck);
+    ensures normal resource_borrowed(cmd_key);
+    ensures normal resource_return_none();
+};
+
+// - `flb_sp_func_record` (`src/stream_processor/flb_sp_func_record.c:66-77`,
+//   `include/fluent-bit/stream_processor/flb_sp_func_record.h:27-28`, single
+//   external definition): dispatches on `cmd_key->record_func` to `func_tag`
+//   (`:40-48`) or `func_time` (`:50-60`), packing by copy, and returns `1` or
+//   `0`. Borrows all five arguments.
+extern fn flb_sp_func_record(tag: ptr<const, u8>,
+                             tag_len: i32,
+                             tms: ptr<mut, u8>,
+                             mp_pck: ptr<mut, u8>,
+                             cmd_key: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_borrowed(tms);
+    ensures normal resource_borrowed(mp_pck);
+    ensures normal resource_borrowed(cmd_key);
+    ensures normal resource_return_none();
+};

@@ -750,3 +750,21 @@ contract {
     ensures normal resource_borrowed(level);
     ensures normal resource_return_none();
 };
+
+// Card W4-OpenSSL-Batch. SSL_CTX_ct_is_enabled:
+// https://docs.openssl.org/1.1.1/man3/SSL_CTX_set_ct_validation_callback/
+// (also 3.5; in `doc-snapshots.json`). No HISTORY version names it, so the
+// bound is the oldest series checked that documents it (`1.1.1`). DESCRIPTION
+// (3.5): returns 1 if a non-null CT validation callback is set on `ctx`, or 0
+// otherwise. Pure scalar getter; listed as a non-writer on
+// `ssl_ctx_st.ct_validation_callback`; borrows `ctx` and returns no custody.
+// Pinned prototype: `int SSL_CTX_ct_is_enabled(const SSL_CTX *ctx)`
+// (openssl/ssl.h).
+extern fn SSL_CTX_ct_is_enabled(ctx: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};

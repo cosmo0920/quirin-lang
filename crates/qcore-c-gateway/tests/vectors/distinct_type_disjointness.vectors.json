@@ -1,0 +1,1353 @@
+{
+  "lean_audit": "AuditDistinctTypeDisjointness.lean",
+  "lean_module": "QCore.DistinctTypeDisjointness",
+  "module": "distinct_type_disjointness",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 25,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "PointeeKind",
+          "name": "k1"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "PointeeKind",
+          "name": "k2"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "TypeRelation",
+          "name": "rel"
+        }
+      ],
+      "lean_fn": "decideAlias",
+      "lean_output_type": "AliasDecision",
+      "name": "decide_alias_distinct_unrelated",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "disjoint",
+          "id": "alias_struct_struct_distinct_unrelated",
+          "input": {
+            "k1": "namedStruct",
+            "k2": "namedStruct",
+            "rel": "distinctUnrelated"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_struct_union_distinct_unrelated",
+          "input": {
+            "k1": "namedStruct",
+            "k2": "unionType",
+            "rel": "distinctUnrelated"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_struct_char_distinct_unrelated",
+          "input": {
+            "k1": "namedStruct",
+            "k2": "charType",
+            "rel": "distinctUnrelated"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_struct_void_distinct_unrelated",
+          "input": {
+            "k1": "namedStruct",
+            "k2": "voidType",
+            "rel": "distinctUnrelated"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_struct_unknown_distinct_unrelated",
+          "input": {
+            "k1": "namedStruct",
+            "k2": "unknownType",
+            "rel": "distinctUnrelated"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_union_struct_distinct_unrelated",
+          "input": {
+            "k1": "unionType",
+            "k2": "namedStruct",
+            "rel": "distinctUnrelated"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_union_union_distinct_unrelated",
+          "input": {
+            "k1": "unionType",
+            "k2": "unionType",
+            "rel": "distinctUnrelated"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_union_char_distinct_unrelated",
+          "input": {
+            "k1": "unionType",
+            "k2": "charType",
+            "rel": "distinctUnrelated"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_union_void_distinct_unrelated",
+          "input": {
+            "k1": "unionType",
+            "k2": "voidType",
+            "rel": "distinctUnrelated"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_union_unknown_distinct_unrelated",
+          "input": {
+            "k1": "unionType",
+            "k2": "unknownType",
+            "rel": "distinctUnrelated"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_char_struct_distinct_unrelated",
+          "input": {
+            "k1": "charType",
+            "k2": "namedStruct",
+            "rel": "distinctUnrelated"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_char_union_distinct_unrelated",
+          "input": {
+            "k1": "charType",
+            "k2": "unionType",
+            "rel": "distinctUnrelated"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_char_char_distinct_unrelated",
+          "input": {
+            "k1": "charType",
+            "k2": "charType",
+            "rel": "distinctUnrelated"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_char_void_distinct_unrelated",
+          "input": {
+            "k1": "charType",
+            "k2": "voidType",
+            "rel": "distinctUnrelated"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_char_unknown_distinct_unrelated",
+          "input": {
+            "k1": "charType",
+            "k2": "unknownType",
+            "rel": "distinctUnrelated"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_void_struct_distinct_unrelated",
+          "input": {
+            "k1": "voidType",
+            "k2": "namedStruct",
+            "rel": "distinctUnrelated"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_void_union_distinct_unrelated",
+          "input": {
+            "k1": "voidType",
+            "k2": "unionType",
+            "rel": "distinctUnrelated"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_void_char_distinct_unrelated",
+          "input": {
+            "k1": "voidType",
+            "k2": "charType",
+            "rel": "distinctUnrelated"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_void_void_distinct_unrelated",
+          "input": {
+            "k1": "voidType",
+            "k2": "voidType",
+            "rel": "distinctUnrelated"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_void_unknown_distinct_unrelated",
+          "input": {
+            "k1": "voidType",
+            "k2": "unknownType",
+            "rel": "distinctUnrelated"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_unknown_struct_distinct_unrelated",
+          "input": {
+            "k1": "unknownType",
+            "k2": "namedStruct",
+            "rel": "distinctUnrelated"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_unknown_union_distinct_unrelated",
+          "input": {
+            "k1": "unknownType",
+            "k2": "unionType",
+            "rel": "distinctUnrelated"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_unknown_char_distinct_unrelated",
+          "input": {
+            "k1": "unknownType",
+            "k2": "charType",
+            "rel": "distinctUnrelated"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_unknown_void_distinct_unrelated",
+          "input": {
+            "k1": "unknownType",
+            "k2": "voidType",
+            "rel": "distinctUnrelated"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_unknown_unknown_distinct_unrelated",
+          "input": {
+            "k1": "unknownType",
+            "k2": "unknownType",
+            "rel": "distinctUnrelated"
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 25,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "PointeeKind",
+          "name": "k1"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "PointeeKind",
+          "name": "k2"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "TypeRelation",
+          "name": "rel"
+        }
+      ],
+      "lean_fn": "decideAlias",
+      "lean_output_type": "AliasDecision",
+      "name": "decide_alias_same_type",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "possibleAlias",
+          "id": "alias_struct_struct_same_type",
+          "input": {
+            "k1": "namedStruct",
+            "k2": "namedStruct",
+            "rel": "sameType"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_struct_union_same_type",
+          "input": {
+            "k1": "namedStruct",
+            "k2": "unionType",
+            "rel": "sameType"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_struct_char_same_type",
+          "input": {
+            "k1": "namedStruct",
+            "k2": "charType",
+            "rel": "sameType"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_struct_void_same_type",
+          "input": {
+            "k1": "namedStruct",
+            "k2": "voidType",
+            "rel": "sameType"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_struct_unknown_same_type",
+          "input": {
+            "k1": "namedStruct",
+            "k2": "unknownType",
+            "rel": "sameType"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_union_struct_same_type",
+          "input": {
+            "k1": "unionType",
+            "k2": "namedStruct",
+            "rel": "sameType"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_union_union_same_type",
+          "input": {
+            "k1": "unionType",
+            "k2": "unionType",
+            "rel": "sameType"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_union_char_same_type",
+          "input": {
+            "k1": "unionType",
+            "k2": "charType",
+            "rel": "sameType"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_union_void_same_type",
+          "input": {
+            "k1": "unionType",
+            "k2": "voidType",
+            "rel": "sameType"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_union_unknown_same_type",
+          "input": {
+            "k1": "unionType",
+            "k2": "unknownType",
+            "rel": "sameType"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_char_struct_same_type",
+          "input": {
+            "k1": "charType",
+            "k2": "namedStruct",
+            "rel": "sameType"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_char_union_same_type",
+          "input": {
+            "k1": "charType",
+            "k2": "unionType",
+            "rel": "sameType"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_char_char_same_type",
+          "input": {
+            "k1": "charType",
+            "k2": "charType",
+            "rel": "sameType"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_char_void_same_type",
+          "input": {
+            "k1": "charType",
+            "k2": "voidType",
+            "rel": "sameType"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_char_unknown_same_type",
+          "input": {
+            "k1": "charType",
+            "k2": "unknownType",
+            "rel": "sameType"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_void_struct_same_type",
+          "input": {
+            "k1": "voidType",
+            "k2": "namedStruct",
+            "rel": "sameType"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_void_union_same_type",
+          "input": {
+            "k1": "voidType",
+            "k2": "unionType",
+            "rel": "sameType"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_void_char_same_type",
+          "input": {
+            "k1": "voidType",
+            "k2": "charType",
+            "rel": "sameType"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_void_void_same_type",
+          "input": {
+            "k1": "voidType",
+            "k2": "voidType",
+            "rel": "sameType"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_void_unknown_same_type",
+          "input": {
+            "k1": "voidType",
+            "k2": "unknownType",
+            "rel": "sameType"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_unknown_struct_same_type",
+          "input": {
+            "k1": "unknownType",
+            "k2": "namedStruct",
+            "rel": "sameType"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_unknown_union_same_type",
+          "input": {
+            "k1": "unknownType",
+            "k2": "unionType",
+            "rel": "sameType"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_unknown_char_same_type",
+          "input": {
+            "k1": "unknownType",
+            "k2": "charType",
+            "rel": "sameType"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_unknown_void_same_type",
+          "input": {
+            "k1": "unknownType",
+            "k2": "voidType",
+            "rel": "sameType"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_unknown_unknown_same_type",
+          "input": {
+            "k1": "unknownType",
+            "k2": "unknownType",
+            "rel": "sameType"
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 25,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "PointeeKind",
+          "name": "k1"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "PointeeKind",
+          "name": "k2"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "TypeRelation",
+          "name": "rel"
+        }
+      ],
+      "lean_fn": "decideAlias",
+      "lean_output_type": "AliasDecision",
+      "name": "decide_alias_left_embeds_right",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "possibleAlias",
+          "id": "alias_struct_struct_left_embeds_right",
+          "input": {
+            "k1": "namedStruct",
+            "k2": "namedStruct",
+            "rel": "leftEmbedsRight"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_struct_union_left_embeds_right",
+          "input": {
+            "k1": "namedStruct",
+            "k2": "unionType",
+            "rel": "leftEmbedsRight"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_struct_char_left_embeds_right",
+          "input": {
+            "k1": "namedStruct",
+            "k2": "charType",
+            "rel": "leftEmbedsRight"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_struct_void_left_embeds_right",
+          "input": {
+            "k1": "namedStruct",
+            "k2": "voidType",
+            "rel": "leftEmbedsRight"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_struct_unknown_left_embeds_right",
+          "input": {
+            "k1": "namedStruct",
+            "k2": "unknownType",
+            "rel": "leftEmbedsRight"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_union_struct_left_embeds_right",
+          "input": {
+            "k1": "unionType",
+            "k2": "namedStruct",
+            "rel": "leftEmbedsRight"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_union_union_left_embeds_right",
+          "input": {
+            "k1": "unionType",
+            "k2": "unionType",
+            "rel": "leftEmbedsRight"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_union_char_left_embeds_right",
+          "input": {
+            "k1": "unionType",
+            "k2": "charType",
+            "rel": "leftEmbedsRight"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_union_void_left_embeds_right",
+          "input": {
+            "k1": "unionType",
+            "k2": "voidType",
+            "rel": "leftEmbedsRight"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_union_unknown_left_embeds_right",
+          "input": {
+            "k1": "unionType",
+            "k2": "unknownType",
+            "rel": "leftEmbedsRight"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_char_struct_left_embeds_right",
+          "input": {
+            "k1": "charType",
+            "k2": "namedStruct",
+            "rel": "leftEmbedsRight"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_char_union_left_embeds_right",
+          "input": {
+            "k1": "charType",
+            "k2": "unionType",
+            "rel": "leftEmbedsRight"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_char_char_left_embeds_right",
+          "input": {
+            "k1": "charType",
+            "k2": "charType",
+            "rel": "leftEmbedsRight"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_char_void_left_embeds_right",
+          "input": {
+            "k1": "charType",
+            "k2": "voidType",
+            "rel": "leftEmbedsRight"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_char_unknown_left_embeds_right",
+          "input": {
+            "k1": "charType",
+            "k2": "unknownType",
+            "rel": "leftEmbedsRight"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_void_struct_left_embeds_right",
+          "input": {
+            "k1": "voidType",
+            "k2": "namedStruct",
+            "rel": "leftEmbedsRight"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_void_union_left_embeds_right",
+          "input": {
+            "k1": "voidType",
+            "k2": "unionType",
+            "rel": "leftEmbedsRight"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_void_char_left_embeds_right",
+          "input": {
+            "k1": "voidType",
+            "k2": "charType",
+            "rel": "leftEmbedsRight"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_void_void_left_embeds_right",
+          "input": {
+            "k1": "voidType",
+            "k2": "voidType",
+            "rel": "leftEmbedsRight"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_void_unknown_left_embeds_right",
+          "input": {
+            "k1": "voidType",
+            "k2": "unknownType",
+            "rel": "leftEmbedsRight"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_unknown_struct_left_embeds_right",
+          "input": {
+            "k1": "unknownType",
+            "k2": "namedStruct",
+            "rel": "leftEmbedsRight"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_unknown_union_left_embeds_right",
+          "input": {
+            "k1": "unknownType",
+            "k2": "unionType",
+            "rel": "leftEmbedsRight"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_unknown_char_left_embeds_right",
+          "input": {
+            "k1": "unknownType",
+            "k2": "charType",
+            "rel": "leftEmbedsRight"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_unknown_void_left_embeds_right",
+          "input": {
+            "k1": "unknownType",
+            "k2": "voidType",
+            "rel": "leftEmbedsRight"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_unknown_unknown_left_embeds_right",
+          "input": {
+            "k1": "unknownType",
+            "k2": "unknownType",
+            "rel": "leftEmbedsRight"
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 25,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "PointeeKind",
+          "name": "k1"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "PointeeKind",
+          "name": "k2"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "TypeRelation",
+          "name": "rel"
+        }
+      ],
+      "lean_fn": "decideAlias",
+      "lean_output_type": "AliasDecision",
+      "name": "decide_alias_right_embeds_left",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "possibleAlias",
+          "id": "alias_struct_struct_right_embeds_left",
+          "input": {
+            "k1": "namedStruct",
+            "k2": "namedStruct",
+            "rel": "rightEmbedsLeft"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_struct_union_right_embeds_left",
+          "input": {
+            "k1": "namedStruct",
+            "k2": "unionType",
+            "rel": "rightEmbedsLeft"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_struct_char_right_embeds_left",
+          "input": {
+            "k1": "namedStruct",
+            "k2": "charType",
+            "rel": "rightEmbedsLeft"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_struct_void_right_embeds_left",
+          "input": {
+            "k1": "namedStruct",
+            "k2": "voidType",
+            "rel": "rightEmbedsLeft"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_struct_unknown_right_embeds_left",
+          "input": {
+            "k1": "namedStruct",
+            "k2": "unknownType",
+            "rel": "rightEmbedsLeft"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_union_struct_right_embeds_left",
+          "input": {
+            "k1": "unionType",
+            "k2": "namedStruct",
+            "rel": "rightEmbedsLeft"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_union_union_right_embeds_left",
+          "input": {
+            "k1": "unionType",
+            "k2": "unionType",
+            "rel": "rightEmbedsLeft"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_union_char_right_embeds_left",
+          "input": {
+            "k1": "unionType",
+            "k2": "charType",
+            "rel": "rightEmbedsLeft"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_union_void_right_embeds_left",
+          "input": {
+            "k1": "unionType",
+            "k2": "voidType",
+            "rel": "rightEmbedsLeft"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_union_unknown_right_embeds_left",
+          "input": {
+            "k1": "unionType",
+            "k2": "unknownType",
+            "rel": "rightEmbedsLeft"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_char_struct_right_embeds_left",
+          "input": {
+            "k1": "charType",
+            "k2": "namedStruct",
+            "rel": "rightEmbedsLeft"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_char_union_right_embeds_left",
+          "input": {
+            "k1": "charType",
+            "k2": "unionType",
+            "rel": "rightEmbedsLeft"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_char_char_right_embeds_left",
+          "input": {
+            "k1": "charType",
+            "k2": "charType",
+            "rel": "rightEmbedsLeft"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_char_void_right_embeds_left",
+          "input": {
+            "k1": "charType",
+            "k2": "voidType",
+            "rel": "rightEmbedsLeft"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_char_unknown_right_embeds_left",
+          "input": {
+            "k1": "charType",
+            "k2": "unknownType",
+            "rel": "rightEmbedsLeft"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_void_struct_right_embeds_left",
+          "input": {
+            "k1": "voidType",
+            "k2": "namedStruct",
+            "rel": "rightEmbedsLeft"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_void_union_right_embeds_left",
+          "input": {
+            "k1": "voidType",
+            "k2": "unionType",
+            "rel": "rightEmbedsLeft"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_void_char_right_embeds_left",
+          "input": {
+            "k1": "voidType",
+            "k2": "charType",
+            "rel": "rightEmbedsLeft"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_void_void_right_embeds_left",
+          "input": {
+            "k1": "voidType",
+            "k2": "voidType",
+            "rel": "rightEmbedsLeft"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_void_unknown_right_embeds_left",
+          "input": {
+            "k1": "voidType",
+            "k2": "unknownType",
+            "rel": "rightEmbedsLeft"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_unknown_struct_right_embeds_left",
+          "input": {
+            "k1": "unknownType",
+            "k2": "namedStruct",
+            "rel": "rightEmbedsLeft"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_unknown_union_right_embeds_left",
+          "input": {
+            "k1": "unknownType",
+            "k2": "unionType",
+            "rel": "rightEmbedsLeft"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_unknown_char_right_embeds_left",
+          "input": {
+            "k1": "unknownType",
+            "k2": "charType",
+            "rel": "rightEmbedsLeft"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_unknown_void_right_embeds_left",
+          "input": {
+            "k1": "unknownType",
+            "k2": "voidType",
+            "rel": "rightEmbedsLeft"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_unknown_unknown_right_embeds_left",
+          "input": {
+            "k1": "unknownType",
+            "k2": "unknownType",
+            "rel": "rightEmbedsLeft"
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 25,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "PointeeKind",
+          "name": "k1"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "PointeeKind",
+          "name": "k2"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "TypeRelation",
+          "name": "rel"
+        }
+      ],
+      "lean_fn": "decideAlias",
+      "lean_output_type": "AliasDecision",
+      "name": "decide_alias_unknown_relation",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "possibleAlias",
+          "id": "alias_struct_struct_unknown_relation",
+          "input": {
+            "k1": "namedStruct",
+            "k2": "namedStruct",
+            "rel": "unknownRelation"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_struct_union_unknown_relation",
+          "input": {
+            "k1": "namedStruct",
+            "k2": "unionType",
+            "rel": "unknownRelation"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_struct_char_unknown_relation",
+          "input": {
+            "k1": "namedStruct",
+            "k2": "charType",
+            "rel": "unknownRelation"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_struct_void_unknown_relation",
+          "input": {
+            "k1": "namedStruct",
+            "k2": "voidType",
+            "rel": "unknownRelation"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_struct_unknown_unknown_relation",
+          "input": {
+            "k1": "namedStruct",
+            "k2": "unknownType",
+            "rel": "unknownRelation"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_union_struct_unknown_relation",
+          "input": {
+            "k1": "unionType",
+            "k2": "namedStruct",
+            "rel": "unknownRelation"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_union_union_unknown_relation",
+          "input": {
+            "k1": "unionType",
+            "k2": "unionType",
+            "rel": "unknownRelation"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_union_char_unknown_relation",
+          "input": {
+            "k1": "unionType",
+            "k2": "charType",
+            "rel": "unknownRelation"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_union_void_unknown_relation",
+          "input": {
+            "k1": "unionType",
+            "k2": "voidType",
+            "rel": "unknownRelation"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_union_unknown_unknown_relation",
+          "input": {
+            "k1": "unionType",
+            "k2": "unknownType",
+            "rel": "unknownRelation"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_char_struct_unknown_relation",
+          "input": {
+            "k1": "charType",
+            "k2": "namedStruct",
+            "rel": "unknownRelation"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_char_union_unknown_relation",
+          "input": {
+            "k1": "charType",
+            "k2": "unionType",
+            "rel": "unknownRelation"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_char_char_unknown_relation",
+          "input": {
+            "k1": "charType",
+            "k2": "charType",
+            "rel": "unknownRelation"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_char_void_unknown_relation",
+          "input": {
+            "k1": "charType",
+            "k2": "voidType",
+            "rel": "unknownRelation"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_char_unknown_unknown_relation",
+          "input": {
+            "k1": "charType",
+            "k2": "unknownType",
+            "rel": "unknownRelation"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_void_struct_unknown_relation",
+          "input": {
+            "k1": "voidType",
+            "k2": "namedStruct",
+            "rel": "unknownRelation"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_void_union_unknown_relation",
+          "input": {
+            "k1": "voidType",
+            "k2": "unionType",
+            "rel": "unknownRelation"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_void_char_unknown_relation",
+          "input": {
+            "k1": "voidType",
+            "k2": "charType",
+            "rel": "unknownRelation"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_void_void_unknown_relation",
+          "input": {
+            "k1": "voidType",
+            "k2": "voidType",
+            "rel": "unknownRelation"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_void_unknown_unknown_relation",
+          "input": {
+            "k1": "voidType",
+            "k2": "unknownType",
+            "rel": "unknownRelation"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_unknown_struct_unknown_relation",
+          "input": {
+            "k1": "unknownType",
+            "k2": "namedStruct",
+            "rel": "unknownRelation"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_unknown_union_unknown_relation",
+          "input": {
+            "k1": "unknownType",
+            "k2": "unionType",
+            "rel": "unknownRelation"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_unknown_char_unknown_relation",
+          "input": {
+            "k1": "unknownType",
+            "k2": "charType",
+            "rel": "unknownRelation"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_unknown_void_unknown_relation",
+          "input": {
+            "k1": "unknownType",
+            "k2": "voidType",
+            "rel": "unknownRelation"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "alias_unknown_unknown_unknown_relation",
+          "input": {
+            "k1": "unknownType",
+            "k2": "unknownType",
+            "rel": "unknownRelation"
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 4,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "AliasDecision",
+          "name": "d1"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "AliasDecision",
+          "name": "d2"
+        }
+      ],
+      "lean_fn": "composeDecision",
+      "lean_output_type": "AliasDecision",
+      "name": "compose_decision",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "disjoint",
+          "id": "compose_disjoint_disjoint",
+          "input": {
+            "d1": "disjoint",
+            "d2": "disjoint"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "compose_disjoint_possible_alias",
+          "input": {
+            "d1": "disjoint",
+            "d2": "possibleAlias"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "compose_possible_alias_disjoint",
+          "input": {
+            "d1": "possibleAlias",
+            "d2": "disjoint"
+          }
+        },
+        {
+          "expected": "possibleAlias",
+          "id": "compose_possible_alias_possible_alias",
+          "input": {
+            "d1": "possibleAlias",
+            "d2": "possibleAlias"
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 2,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "AliasDecision",
+          "name": "decision"
+        }
+      ],
+      "lean_fn": "decisionVerdict",
+      "lean_output_type": "Verdict",
+      "name": "decision_verdict",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "safe",
+          "id": "verdict_disjoint_is_safe",
+          "input": {
+            "decision": "disjoint"
+          }
+        },
+        {
+          "expected": "unknown",
+          "id": "verdict_possible_alias_is_unknown",
+          "input": {
+            "decision": "possibleAlias"
+          }
+        }
+      ]
+    }
+  ]
+}

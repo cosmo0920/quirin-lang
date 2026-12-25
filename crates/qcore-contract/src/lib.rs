@@ -53,6 +53,7 @@ pub mod depends_on_contract;
 pub mod deref_parts;
 pub mod descriptor_contract_binding;
 pub mod descriptor_observation;
+pub mod distinct_type_disjointness;
 pub mod event_loop_concurrency;
 mod extension_compatibility;
 pub mod extern_bridge;

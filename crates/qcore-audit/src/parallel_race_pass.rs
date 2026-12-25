@@ -36,9 +36,28 @@ use qcore_schemas::contract::ResourceContracts;
 
 use crate::array_bounds_pass::format_providers;
 use crate::compile_db::CompileEntry;
+use crate::pipeline::PipelineVerdict;
 
 /// Usage string for `quirin-audit parallel-races`.
 pub const USAGE: &str = "quirin-audit parallel-races (--source-dir DIR ... | --compile-database FILE) [--parallel-provider NAME_OR_DIR ...] [--contracts FILE.qv ...] [--fail-on-severity low|medium|high|critical] [--verbose]";
+
+/// Derive the `LibeventConcurrency` four-value verdict from a [`ParallelAuditReport`].
+///
+/// Fail-closed (`Safe < Pending < Unknown < Unsafe`): preserves `report.verdict`
+/// independently of any CI severity threshold and joins against diagnostic counts
+/// so `Unsafe` or `Unknown` findings can never be lowered to `Safe`.
+#[must_use]
+pub fn libevent_concurrency_verdict(report: &ParallelAuditReport) -> PipelineVerdict {
+    let counts = report.severity_breakdown();
+    let from_counts = if counts.total_unsafe > 0 {
+        PipelineVerdict::Unsafe
+    } else if counts.unknown > 0 {
+        PipelineVerdict::Unknown
+    } else {
+        PipelineVerdict::Safe
+    };
+    PipelineVerdict::from(report.verdict).join(from_counts)
+}
 
 /// Resolve the active [`ParallelContractTable`] when enabled either by
 /// `--parallel-races` (`explicit_flag`) or by `#import std.contract.parallel;`

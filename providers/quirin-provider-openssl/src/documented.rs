@@ -475,6 +475,14 @@ pub const FREE_AUDIT: &[(&str, Frees)] = &[
         },
     ),
     (
+        "BN_clear_free",
+        // Card W4-OpenSSL-Batch.
+        Frees::Nothing {
+            why: "cleanses and frees the BIGNUM's digit array and structure only (bn_lib.c), \
+                  which hold no method, provider or engine",
+        },
+    ),
+    (
         "BN_free",
         // Card MISSING-CONTRACTS-53.
         Frees::Nothing {
@@ -1010,6 +1018,13 @@ pub const EX_DATA_AUDIT: &[(&str, ExData)] = &[
     (
         "BN_bin2bn",
         // Card K6: allocates a BIGNUM when `ret` is NULL.
+        ExData::NoClass {
+            why: "a BIGNUM is no ex_data class and holds no object of one",
+        },
+    ),
+    (
+        "BN_clear_free",
+        // Card W4-OpenSSL-Batch.
         ExData::NoClass {
             why: "a BIGNUM is no ex_data class and holds no object of one",
         },
@@ -4132,8 +4147,19 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         Constructor,
         &[Premise::NullArgument(2)],
     ),
+    // Card W4-OpenSSL-Batch.
+    entry("BN_bn2bin", "BN_bn2bin", "1.0.2", DOC_1_0_2, Plain),
     // Card T6-OpenSSL-Batch.
     entry("BN_clear", "BN_new", "1.0.2", DOC_1_0_2, Plain),
+    // Card W4-OpenSSL-Batch: not reference counted; "If a is NULL, nothing is
+    // done" (1.0.2, 1.1.1, 3.5).
+    entry(
+        "BN_clear_free",
+        "BN_new",
+        "1.0.2",
+        DOC_1_0_2,
+        Release(0, Nullable),
+    ),
     // Card MISSING-CONTRACTS-53: not reference counted; "If a is NULL,
     // nothing is done" (1.0.2, 1.1.1, 3.5).
     entry(
@@ -4180,12 +4206,28 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
     ),
     // Card MISSING-CONTRACTS-53.
     entry("ERR_get_error", "ERR_get_error", "1.0.2", DOC_1_0_2, Plain),
+    // Card W4-OpenSSL-Batch.
+    entry(
+        "ERR_lib_error_string",
+        "ERR_error_string",
+        "1.0.2",
+        DOC_1_0_2,
+        Plain,
+    ),
     entry("ERR_peek_error", "ERR_get_error", "1.0.2", DOC_1_0_2, Plain),
     entry(
         "ERR_peek_last_error",
         "ERR_get_error",
         "1.0.2",
         "resource_library_version(openssl, since \"0.9.7\")",
+        Plain,
+    ),
+    // Card W4-OpenSSL-Batch.
+    entry(
+        "ERR_reason_error_string",
+        "ERR_error_string",
+        "1.0.2",
+        DOC_1_0_2,
         Plain,
     ),
     // Card S6-OpenSSL-Batch.
@@ -4345,6 +4387,10 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
     // Card S6-OpenSSL-Batch.
     entry("EVP_sha384", "EVP_DigestInit", "1.0.2", DOC_1_0_2, Plain),
     entry("EVP_sha512", "EVP_DigestInit", "1.0.2", DOC_1_0_2, Plain),
+    // Card W4-OpenSSL-Batch.
+    entry("EVP_sha512_224", "EVP_sha224", "1.1.1", DOC_1_1_1, Plain),
+    // Card W4-OpenSSL-Batch.
+    entry("EVP_sha512_256", "EVP_sha224", "1.1.1", DOC_1_1_1, Plain),
     with(
         "OPENSSL_init_ssl",
         "OPENSSL_init_ssl",
@@ -4445,6 +4491,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         "SSL_CTX_set_options",
         "3.5",
         SINCE_3_0_0,
+        Plain,
+    ),
+    // Card W4-OpenSSL-Batch.
+    entry(
+        "SSL_CTX_ct_is_enabled",
+        "SSL_CTX_set_ct_validation_callback",
+        "1.1.1",
+        DOC_1_1_1,
         Plain,
     ),
     with(
@@ -4893,6 +4947,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         Plain,
         HANDSHAKE,
     ),
+    // Card W4-OpenSSL-Batch.
+    entry(
+        "SSL_ct_is_enabled",
+        "SSL_CTX_set_ct_validation_callback",
+        "1.1.1",
+        DOC_1_1_1,
+        Plain,
+    ),
     with(
         "SSL_do_handshake",
         "SSL_do_handshake",
@@ -4956,6 +5018,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         "SSL_CTX_set_security_level",
         "3.5",
         SINCE_1_1_0,
+        Plain,
+    ),
+    // Card W4-OpenSSL-Batch.
+    entry(
+        "SSL_is_server",
+        "SSL_set_connect_state",
+        "1.1.1",
+        DOC_1_1_1,
         Plain,
     ),
     with(
@@ -5127,6 +5197,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         DOC_1_0_2,
         Plain,
         SHUTDOWN,
+    ),
+    // Card W4-OpenSSL-Batch: a 6-letter literal per handshake state.
+    entry(
+        "SSL_state_string",
+        "SSL_state_string",
+        "1.0.2",
+        DOC_1_0_2,
+        Plain,
     ),
     // Card MISSING-CONTRACTS-53: a literal per handshake state.
     entry(

@@ -1,0 +1,27 @@
+// Contracts for plugins/out_forward/forward.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `initialize_uds_connection_tls_slot`
+//   (`plugins/out_forward/forward.c:48-51`): initializes the module-global
+//   TLS slot `uds_connection` via `FLB_TLS_INIT`.
+// - `flb_forward_target` (`plugins/out_forward/forward.c:1309-1332`): borrows
+//   `ctx` and `node`; returns a borrowed `struct flb_forward_config *` from
+//   `ctx->ha` or `ctx->configs` (or `NULL`), storing a borrowed HA node
+//   pointer (or `NULL`) into `*node`.
+
+extern fn initialize_uds_connection_tls_slot() -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+extern fn flb_forward_target(ctx: ptr<mut, u8>,
+                             node: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(node);
+    ensures normal resource_return_none();
+};

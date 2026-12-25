@@ -492,6 +492,28 @@ pub(super) struct AbstractState {
     /// conditional ownership transfers awaiting a nullness test on the pointer
     /// return value. Joined by union; empty in functions without handoff calls.
     pub(super) pending_ptr_handoffs: BTreeSet<PendingPtrHandoff>,
+    /// Card V1 (§C04.29, `QCore.EventLoopConcurrency`): per-owner abstract
+    /// event-loop registration state (`site -> OwnerEventReg`). Absent means
+    /// `OwnerEventReg::Unregistered`. Differing states across CFG edges join
+    /// to `OwnerEventReg::Unknown`.
+    pub(super) event_registrations: BTreeMap<usize, OwnerEventReg>,
+    /// Card V1 (§C04.29, `QCore.EventLoopConcurrency`): per-loop bounded seat
+    /// budget (`loop_key -> BoundedLoopSeats`, default 256 seats).
+    pub(super) event_loop_seats:
+        BTreeMap<String, qcore_contract::event_loop_concurrency::BoundedLoopSeats>,
+}
+
+/// Card V1 (§C04.29, `QCore.EventLoopConcurrency`): per-owner abstract
+/// event-loop registration state tracked on `AbstractState`.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) enum OwnerEventReg {
+    /// Owner's embedded event is not registered with any event loop.
+    Unregistered,
+    /// Owner's embedded event is registered with the identified event loop.
+    Registered(String),
+    /// Registration state is unknown (e.g., joined across differing branches
+    /// or after a refused transition).
+    Unknown,
 }
 
 /// Card U12 (§C04.14.3 / §C04.28, `QCore.PtrNullnessHandoff`): one pending
@@ -766,6 +788,45 @@ impl AbstractState {
         }
         self.pending_ptr_handoffs
             .extend(incoming.pending_ptr_handoffs.iter().cloned());
+        if !self.event_registrations.is_empty() || !incoming.event_registrations.is_empty() {
+            let sites: BTreeSet<usize> = self
+                .event_registrations
+                .keys()
+                .chain(incoming.event_registrations.keys())
+                .copied()
+                .collect();
+            for site in sites {
+                let lhs = self
+                    .event_registrations
+                    .get(&site)
+                    .cloned()
+                    .unwrap_or(OwnerEventReg::Unregistered);
+                let rhs = incoming
+                    .event_registrations
+                    .get(&site)
+                    .cloned()
+                    .unwrap_or(OwnerEventReg::Unregistered);
+                let joined = if lhs == rhs {
+                    lhs
+                } else {
+                    OwnerEventReg::Unknown
+                };
+                if joined == OwnerEventReg::Unregistered {
+                    self.event_registrations.remove(&site);
+                } else {
+                    self.event_registrations.insert(site, joined);
+                }
+            }
+        }
+        for (loop_key, inc_seats) in &incoming.event_loop_seats {
+            self.event_loop_seats
+                .entry(loop_key.clone())
+                .and_modify(|seats| {
+                    seats.capacity = seats.capacity.min(inc_seats.capacity);
+                    seats.occupied_seats = seats.occupied_seats.max(inc_seats.occupied_seats);
+                })
+                .or_insert(*inc_seats);
+        }
         for (&site, flags) in &mut self.site_nonzero_flags {
             if incoming
                 .resources
@@ -5551,6 +5612,14 @@ pub(super) fn transfer_base(
             );
         }
         LegacyInstruction::Release { source } => {
+            check_event_registration_on_release(
+                function,
+                node.line,
+                source,
+                &mut state,
+                acquisition_lines,
+                diagnostics,
+            );
             apply_resource_action(
                 function,
                 node.line,
@@ -7291,6 +7360,14 @@ pub(super) fn apply_contract_call(
                         refused_operands::withdraw(state, &linked_children);
                     }
                 }
+                check_event_registration_on_release(
+                    function,
+                    line,
+                    source,
+                    state,
+                    acquisition_lines,
+                    diagnostics,
+                );
                 apply_resource_action(
                     function,
                     line,
@@ -7394,6 +7471,14 @@ pub(super) fn apply_contract_call(
                         refused_operands::withdraw(state, &linked_children);
                     }
                 }
+                check_event_registration_on_release(
+                    function,
+                    line,
+                    source,
+                    state,
+                    acquisition_lines,
+                    diagnostics,
+                );
                 apply_resource_action(
                     function,
                     line,
@@ -7447,6 +7532,21 @@ pub(super) fn apply_contract_call(
                 );
             }
         }
+    }
+
+    // Card V1 (§C04.29, `QCore.EventLoopConcurrency`): apply event-loop
+    // registration / unregistration effects against pre-call argument bindings.
+    if !contract.event_registrations.is_empty() {
+        apply_event_registrations(
+            function,
+            line,
+            called,
+            arguments,
+            &contract.event_registrations,
+            state,
+            acquisition_lines,
+            diagnostics,
+        );
     }
 
     // Card U12 (§C04.14.3 / §C04.28, `QCore.PtrNullnessHandoff`): snapshot and
@@ -9542,6 +9642,304 @@ pub(super) fn refine_nonzero_flag_edge(
                 .insert(key.clone(), InteriorState::Inactive);
             state.interior_nonzero_flags.remove(&key);
             state.interior_const_one_flags.remove(&key);
+        }
+    }
+}
+
+/// Resolved identity and liveness of an event loop argument for Card V1
+/// (§C04.29, `QCore.EventLoopConcurrency`).
+enum ResolvedEventLoop {
+    Live(String),
+    Destroyed,
+    Unknown,
+}
+
+fn resolve_event_loop(arg: Option<&str>, state: &AbstractState) -> ResolvedEventLoop {
+    let Some(name) = arg else {
+        return ResolvedEventLoop::Unknown;
+    };
+    if name == "0" || state.guarded_null.contains(name) {
+        return ResolvedEventLoop::Unknown;
+    }
+    if let Some(ptr) = state.pointers.get(name) {
+        if !ptr.derivation.is_identity() || ptr.unknown || ptr.targets.is_empty() {
+            return ResolvedEventLoop::Unknown;
+        }
+        if ptr.targets.len() == 1 {
+            let site = *ptr.targets.first().expect("single target");
+            let status = state.resources.get(&site).copied().unwrap_or(0);
+            if status & LIVE == 0 && status & RELEASED != 0 {
+                return ResolvedEventLoop::Destroyed;
+            }
+            if status & LIVE != 0 && status & RELEASED == 0 && !ptr.may_be_null {
+                return ResolvedEventLoop::Live(format!("site:{site}"));
+            }
+            return ResolvedEventLoop::Unknown;
+        }
+        let all_released = ptr.targets.iter().all(|site| {
+            let status = state.resources.get(site).copied().unwrap_or(0);
+            status & LIVE == 0 && status & RELEASED != 0
+        });
+        if all_released {
+            ResolvedEventLoop::Destroyed
+        } else {
+            ResolvedEventLoop::Unknown
+        }
+    } else {
+        ResolvedEventLoop::Live(format!("name:{name}"))
+    }
+}
+
+fn loop_state_for_key(
+    loop_key: &str,
+    state: &AbstractState,
+) -> qcore_contract::event_loop_concurrency::LoopState {
+    use qcore_contract::event_loop_concurrency::LoopState;
+
+    if let Some(site_str) = loop_key.strip_prefix("site:")
+        && let Ok(loop_site) = site_str.parse::<usize>()
+    {
+        let status = state.resources.get(&loop_site).copied().unwrap_or(0);
+        if status & LIVE != 0 && status & RELEASED == 0 {
+            return LoopState::Live;
+        }
+        if status & LIVE == 0 && status & RELEASED != 0 {
+            return LoopState::Destroyed;
+        }
+        return LoopState::Unknown;
+    }
+    LoopState::Live
+}
+
+/// Card V1 (§C04.29, `QCore.EventLoopConcurrency`): apply
+/// `resource_event_registered(evl, owner)` and
+/// `resource_event_unregistered(evl, owner)` transitions via
+/// `decide_register_transition` and per-loop `BoundedLoopSeats`.
+#[allow(clippy::too_many_arguments)]
+fn apply_event_registrations(
+    function: &str,
+    line: usize,
+    called: &str,
+    arguments: &[Option<String>],
+    effects: &[qcore_schemas::contract::EventRegistrationEffect],
+    state: &mut AbstractState,
+    acquisition_lines: &BTreeMap<usize, usize>,
+    diagnostics: &mut BTreeSet<LegacyDiagnostic>,
+) {
+    use qcore_contract::event_loop_concurrency::{
+        EventOp, RegState, SeatStatus, TransitionDecision, ViolationKind,
+        decide_register_transition,
+    };
+    use qcore_schemas::contract::EventRegistrationOp;
+
+    for effect in effects {
+        let loop_arg = arguments.get(effect.loop_param).and_then(Option::as_deref);
+        let owner_arg = arguments.get(effect.owner_param).and_then(Option::as_deref);
+
+        let owner_site = match owner_arg.and_then(|name| state.pointers.get(name)) {
+            Some(ptr) if ptr.derivation.is_identity() && !ptr.unknown && ptr.targets.len() == 1 => {
+                Some(*ptr.targets.first().expect("single target"))
+            }
+            Some(ptr) => {
+                for &site in &ptr.targets {
+                    state
+                        .event_registrations
+                        .insert(site, OwnerEventReg::Unknown);
+                }
+                None
+            }
+            None => None,
+        };
+
+        let Some(site) = owner_site else {
+            diagnostics.insert(LegacyDiagnostic {
+                function: function.to_owned(),
+                line,
+                kind: LegacyDiagnosticKind::Unsupported {
+                    description: format!(
+                        "event-loop-registration-unknown: owner argument to `{called}` could not be resolved to a unique tracked site"
+                    ),
+                },
+            });
+            continue;
+        };
+
+        let resolved_loop = resolve_event_loop(loop_arg, state);
+        let current = state
+            .event_registrations
+            .get(&site)
+            .cloned()
+            .unwrap_or(OwnerEventReg::Unregistered);
+        let reg_state = match (&current, &resolved_loop) {
+            (OwnerEventReg::Unregistered, ResolvedEventLoop::Live(_)) => RegState::Unregistered,
+            (OwnerEventReg::Registered(reg_loop), ResolvedEventLoop::Live(target_loop)) => {
+                if reg_loop == target_loop {
+                    RegState::RegisteredSameLoop
+                } else {
+                    RegState::RegisteredOtherLoop
+                }
+            }
+            (OwnerEventReg::Registered(_), ResolvedEventLoop::Destroyed) => RegState::LoopDangling,
+            (OwnerEventReg::Unregistered, ResolvedEventLoop::Destroyed) => RegState::Unregistered,
+            (_, ResolvedEventLoop::Unknown) | (OwnerEventReg::Unknown, _) => RegState::Unknown,
+        };
+        let op = match effect.op {
+            EventRegistrationOp::Register => EventOp::Add,
+            EventRegistrationOp::Unregister => EventOp::Del,
+        };
+        let seat_status = match &resolved_loop {
+            ResolvedEventLoop::Live(loop_key) => state
+                .event_loop_seats
+                .get(loop_key)
+                .copied()
+                .unwrap_or_default()
+                .status(),
+            ResolvedEventLoop::Destroyed | ResolvedEventLoop::Unknown => SeatStatus::Unknown,
+        };
+
+        match decide_register_transition(reg_state, op, seat_status) {
+            TransitionDecision::Ok(RegState::RegisteredSameLoop) => {
+                if let ResolvedEventLoop::Live(loop_key) = resolved_loop {
+                    let seats = state.event_loop_seats.entry(loop_key.clone()).or_default();
+                    if seats.try_add() {
+                        state
+                            .event_registrations
+                            .insert(site, OwnerEventReg::Registered(loop_key));
+                    } else {
+                        state
+                            .event_registrations
+                            .insert(site, OwnerEventReg::Unknown);
+                        diagnostics.insert(LegacyDiagnostic {
+                            function: function.to_owned(),
+                            line,
+                            kind: LegacyDiagnosticKind::Unsupported {
+                                description: format!(
+                                    "event-loop-capacity-full: event loop seat budget exhausted at `{called}`"
+                                ),
+                            },
+                        });
+                    }
+                } else {
+                    state
+                        .event_registrations
+                        .insert(site, OwnerEventReg::Unknown);
+                    diagnostics.insert(LegacyDiagnostic {
+                        function: function.to_owned(),
+                        line,
+                        kind: LegacyDiagnosticKind::Unsupported {
+                            description: format!(
+                                "event-loop-registration-unknown: event loop identity unknown at `{called}`"
+                            ),
+                        },
+                    });
+                }
+            }
+            TransitionDecision::Ok(RegState::Unregistered) => {
+                if let OwnerEventReg::Registered(prev_loop) = current
+                    && let Some(seats) = state.event_loop_seats.get_mut(&prev_loop)
+                {
+                    seats.release_seat();
+                }
+                state.event_registrations.remove(&site);
+            }
+            TransitionDecision::CapacityFull(_) => {
+                state
+                    .event_registrations
+                    .insert(site, OwnerEventReg::Unknown);
+                diagnostics.insert(LegacyDiagnostic {
+                    function: function.to_owned(),
+                    line,
+                    kind: LegacyDiagnosticKind::Unsupported {
+                        description: format!(
+                            "event-loop-capacity-full: event loop seat budget exhausted at `{called}`"
+                        ),
+                    },
+                });
+            }
+            TransitionDecision::UnsafeViolation(_, ViolationKind::DanglingLoopHandle) => {
+                state
+                    .event_registrations
+                    .insert(site, OwnerEventReg::Unknown);
+                diagnostics.insert(LegacyDiagnostic {
+                    function: function.to_owned(),
+                    line,
+                    kind: LegacyDiagnosticKind::UseAfterRelease {
+                        acquisition_line: acquisition_line(acquisition_lines, site),
+                    },
+                });
+            }
+            TransitionDecision::RefuseUnknown(_)
+            | TransitionDecision::Ok(_)
+            | TransitionDecision::UnsafeViolation(_, _) => {
+                state
+                    .event_registrations
+                    .insert(site, OwnerEventReg::Unknown);
+                diagnostics.insert(LegacyDiagnostic {
+                    function: function.to_owned(),
+                    line,
+                    kind: LegacyDiagnosticKind::Unsupported {
+                        description: format!(
+                            "event-loop-registration-unknown: event-loop registration transition refused at `{called}`"
+                        ),
+                    },
+                });
+            }
+        }
+    }
+}
+
+/// Card V1 (§C04.29, `QCore.EventLoopConcurrency`): consult `decide_free`
+/// before releasing an owner handle.
+fn check_event_registration_on_release(
+    function: &str,
+    line: usize,
+    source: &str,
+    state: &mut AbstractState,
+    acquisition_lines: &BTreeMap<usize, usize>,
+    diagnostics: &mut BTreeSet<LegacyDiagnostic>,
+) {
+    use qcore_contract::event_loop_concurrency::{FreeDecision, LoopState, RegState, decide_free};
+
+    if state.event_registrations.is_empty() {
+        return;
+    }
+    let Some(pointer) = state.pointers.get(source).cloned() else {
+        return;
+    };
+    for &site in &pointer.targets {
+        let Some(owner_reg) = state.event_registrations.remove(&site) else {
+            continue;
+        };
+        let (reg_state, loop_state) = match &owner_reg {
+            OwnerEventReg::Unregistered => (RegState::Unregistered, LoopState::Live),
+            OwnerEventReg::Registered(loop_key) => (
+                RegState::RegisteredSameLoop,
+                loop_state_for_key(loop_key, state),
+            ),
+            OwnerEventReg::Unknown => (RegState::Unknown, LoopState::Unknown),
+        };
+        match decide_free(reg_state, loop_state) {
+            FreeDecision::Safe => {}
+            FreeDecision::UnsafeUseAfterRelease => {
+                diagnostics.insert(LegacyDiagnostic {
+                    function: function.to_owned(),
+                    line,
+                    kind: LegacyDiagnosticKind::UseAfterRelease {
+                        acquisition_line: acquisition_line(acquisition_lines, site),
+                    },
+                });
+            }
+            FreeDecision::RefuseUnknown => {
+                diagnostics.insert(LegacyDiagnostic {
+                    function: function.to_owned(),
+                    line,
+                    kind: LegacyDiagnosticKind::Unsupported {
+                        description: format!(
+                            "event-loop-registration-unknown: event-loop registration state of `{source}` is unknown at release"
+                        ),
+                    },
+                });
+            }
         }
     }
 }

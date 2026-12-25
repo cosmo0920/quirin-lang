@@ -1,0 +1,40 @@
+// Contracts for plugins/out_forward/forward_format.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `flb_forward_format_bin_to_hex`
+//   (`plugins/out_forward/forward_format.c:41-50`): borrows `buf`, `len`, and
+//   `out`; writes lowercase hex characters into caller-supplied `out`.
+// - `flb_forward_format_append_tag`
+//   (`plugins/out_forward/forward_format.c:52-93`): borrows all arguments;
+//   packs the tag (or record-accessor translated tag, freeing the temporary
+//   `flb_sds_t` before return) into `mp_pck`.
+
+extern fn flb_forward_format_bin_to_hex(buf: ptr<mut, u8>,
+                                        len: usize,
+                                        out: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(out);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_forward_format_append_tag(ctx: ptr<mut, u8>,
+                                        fc: ptr<mut, u8>,
+                                        mp_pck: ptr<mut, u8>,
+                                        map: ptr<mut, u8>,
+                                        tag: ptr<const, u8>,
+                                        tag_len: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(fc);
+    ensures normal resource_borrowed(mp_pck);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_return_none();
+};

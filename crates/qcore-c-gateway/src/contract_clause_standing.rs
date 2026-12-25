@@ -508,6 +508,21 @@ fn contract_clauses(contract: &ResourceFunctionContract, function_map: bool) -> 
             ),
         ));
     }
+    for effect in &contract.event_registrations {
+        let predicate = match effect.op {
+            qcore_schemas::contract::EventRegistrationOp::Register => "resource_event_registered",
+            qcore_schemas::contract::EventRegistrationOp::Unregister => {
+                "resource_event_unregistered"
+            }
+        };
+        clauses.push(Clause::new(
+            ClauseKind::Parameter,
+            format!(
+                "{predicate}(#{}, #{})",
+                effect.loop_param, effect.owner_param
+            ),
+        ));
+    }
     clauses
 }
 

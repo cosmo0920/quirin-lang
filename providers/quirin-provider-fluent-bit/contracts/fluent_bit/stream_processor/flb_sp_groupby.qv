@@ -1,0 +1,20 @@
+// Contracts for src/stream_processor/flb_sp_groupby.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (Card U18-SP-Rule11rb-Harvest):
+// - `flb_sp_groupby_compare` (`src/stream_processor/flb_sp_groupby.c:23-82`,
+//   `include/fluent-bit/stream_processor/flb_sp_groupby.h:26`, single external
+//   definition): compares `groupby_nums` of two `struct aggregate_node`s
+//   (converting I64 to F64 in place when mixed) and returns `-1`, `0`, `1`, or
+//   `strcmp` result. Allocates, frees, and retains nothing; borrows `lhs` and
+//   `rhs`.
+extern fn flb_sp_groupby_compare(lhs: ptr<const, u8>,
+                                 rhs: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(lhs);
+    ensures normal resource_borrowed(rhs);
+    ensures normal resource_return_none();
+};

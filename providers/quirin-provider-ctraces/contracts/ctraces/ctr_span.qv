@@ -123,3 +123,80 @@ contract {
     ensures normal resource_borrowed(kind);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `ctr_span_start_ts` (`lib/ctraces/src/ctr_span.c:272-279`,
+//   `lib/ctraces/include/ctraces/ctr_span.h:145`): sets
+//   `span->start_time_unix_nano = ts` and delegates to `ctr_span_end_ts`.
+//   Borrows `ctx`, `span`, and `ts`.
+// - `ctr_span_end_ts` (`lib/ctraces/src/ctr_span.c:289-292`,
+//   `lib/ctraces/include/ctraces/ctr_span.h:148`): sets
+//   `span->end_time_unix_nano = ts`. Borrows `ctx`, `span`, and `ts`.
+// - `ctr_span_set_status` (`lib/ctraces/src/ctr_span.c:294-325`,
+//   `lib/ctraces/include/ctraces/ctr_span.h:115`): copies `message` (if
+//   non-NULL) with `cfl_sds_create`, destroys any previous
+//   `span->status.message`, sets `code`, and returns `0` or `-1`. Borrows
+//   `span`, `code`, and `message`.
+// - `ctr_span_set_schema_url` (`lib/ctraces/src/ctr_span.c:354-371`,
+//   `lib/ctraces/include/ctraces/ctr_span.h:120`): copies `url` with
+//   `cfl_sds_create` and replaces/destroys any previous `span->schema_url`.
+//   Borrows `span` and `url`.
+
+extern fn ctr_span_start_ts(ctx: ptr<mut, u8>,
+                            span: ptr<mut, u8>,
+                            ts: u64) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(span);
+    ensures normal resource_borrowed(ts);
+    ensures normal resource_return_none();
+};
+
+extern fn ctr_span_end_ts(ctx: ptr<mut, u8>,
+                          span: ptr<mut, u8>,
+                          ts: u64) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(span);
+    ensures normal resource_borrowed(ts);
+    ensures normal resource_return_none();
+};
+
+extern fn ctr_span_set_status(span: ptr<mut, u8>,
+                              code: i32,
+                              message: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(span);
+    ensures normal resource_borrowed(code);
+    ensures normal resource_borrowed(message);
+    ensures normal resource_return_none();
+};
+
+extern fn ctr_span_set_schema_url(span: ptr<mut, u8>,
+                                  url: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(span);
+    ensures normal resource_borrowed(url);
+    ensures normal resource_return_none();
+};
+
+// `ctr_span_set_trace_state` (`lib/ctraces/src/ctr_span.c:327-346`,
+// `lib/ctraces/include/ctraces/ctr_span.h:118`, audited at Fluent Bit
+// da48bebbd878116853252914d9766491449e770f): returns `-1` if `span == NULL`,
+// `state == NULL`, `len < 0`, or `cfl_sds_create_len(state, len)` fails;
+// otherwise destroys any previous `span->trace_state`, stores the copy, and
+// returns `0`. Borrows `span`, `state`, and `len`.
+extern fn ctr_span_set_trace_state(span: ptr<mut, u8>,
+                                   state: ptr<mut, u8>,
+                                   len: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(span);
+    ensures normal resource_borrowed(state);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};

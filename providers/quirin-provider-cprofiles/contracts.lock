@@ -619,6 +619,35 @@
       ]
     },
     {
+      "function": "cprof_mapping_create",
+      "module": "cprofiles/cprof_mapping.qv",
+      "contract_sha256": "8ba229271f0d5b629ec92ba1406277d96834e4571db19a55e1b8fb9cad4eb436",
+      "pinned_at": "2026-12-25T11:49:09Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cprofiles/include/cprofiles/cprofiles.h",
+              "kind": "declaration",
+              "declaration_sha256": "9c2a6e26780e7d837fca225ad95f44ddfd18168124a4355ca16866694c521c5c"
+            },
+            {
+              "path": "lib/cprofiles/src/cprof_mapping.c",
+              "kind": "definition",
+              "declaration_sha256": "9c2a6e26780e7d837fca225ad95f44ddfd18168124a4355ca16866694c521c5c",
+              "body_sha256": "4dfdd2c9faf868ea3b43e9dbe739452d7dbca075cf2ec41e4e9a2672ed283f38"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "cprof_mapping_destroy",
       "module": "cprofiles/cprof_mapping.qv",
       "contract_sha256": "52d2f05206b3f71622c287e7db8e65dc8399477eb3da90049e261f2384a9c875",
@@ -1190,6 +1219,35 @@
       ]
     },
     {
+      "function": "cprof_sample_add_attribute",
+      "module": "cprofiles/cprof_sample.qv",
+      "contract_sha256": "f858b1d3103a3c8d403ce91334994678d65597b586bb525605760c446dbf1cc7",
+      "pinned_at": "2026-12-25T11:49:09Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cprofiles/include/cprofiles/cprofiles.h",
+              "kind": "declaration",
+              "declaration_sha256": "b142d42a94da6a20f4fcd4e51e014232a1152a39544f464f8b5cea2f03822346"
+            },
+            {
+              "path": "lib/cprofiles/src/cprof_sample.c",
+              "kind": "definition",
+              "declaration_sha256": "b142d42a94da6a20f4fcd4e51e014232a1152a39544f464f8b5cea2f03822346",
+              "body_sha256": "75f78e22a964f83b772e4ec08d4a0a90c11db8e937e749e92958425f7ba7401b"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "cprof_sample_add_location_index",
       "module": "cprofiles/cprof_sample.qv",
       "contract_sha256": "c8ec3c33888e935d4ca7618534f0d8c857838bc79dc2cca64cd7db2420ae8af0",
@@ -1219,6 +1277,35 @@
       ]
     },
     {
+      "function": "cprof_sample_add_timestamp",
+      "module": "cprofiles/cprof_sample.qv",
+      "contract_sha256": "d720f26d67a92a04180dcee38c541061a0908e38af32d37beb6a146ebce10a19",
+      "pinned_at": "2026-12-25T11:49:09Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cprofiles/include/cprofiles/cprofiles.h",
+              "kind": "declaration",
+              "declaration_sha256": "dd05e556debbc473d26c2f376b9a039a3ad69b79372ad84474df61b4c8916477"
+            },
+            {
+              "path": "lib/cprofiles/src/cprof_sample.c",
+              "kind": "definition",
+              "declaration_sha256": "dd05e556debbc473d26c2f376b9a039a3ad69b79372ad84474df61b4c8916477",
+              "body_sha256": "4bbb8f192e7949f1f81f7d8e44690fbf9d07eb3d76f780d7e242aa61b9eb44e8"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "cprof_sample_add_value",
       "module": "cprofiles/cprof_sample.qv",
       "contract_sha256": "30a6752f5045d253f2704a822cdda4c2918d24fc4d1bce38bffda1a0fe035fcb",
@@ -1242,6 +1329,35 @@
               "kind": "definition",
               "declaration_sha256": "98b9b70ef5f331fca0ae1b28c7b62c6f8006ce785172be992140c0eff4ca4772",
               "body_sha256": "4a2932ae6661b7cc2367693bd9645ab1b75832fbff22c9f625d985838e923135"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "cprof_sample_create",
+      "module": "cprofiles/cprof_sample.qv",
+      "contract_sha256": "8f9f0a61d1c22e8d16de1fd9116a48c5e3786a30b4ce0d700be6be7db688d0e7",
+      "pinned_at": "2026-12-25T11:49:09Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cprofiles/include/cprofiles/cprofiles.h",
+              "kind": "declaration",
+              "declaration_sha256": "80872404843574abdbf9284781e2849e490e89ba9bb5a79a6c9faf6fbc15be02"
+            },
+            {
+              "path": "lib/cprofiles/src/cprof_sample.c",
+              "kind": "definition",
+              "declaration_sha256": "80872404843574abdbf9284781e2849e490e89ba9bb5a79a6c9faf6fbc15be02",
+              "body_sha256": "fe3a4e87e0d6d29f3662a7196871b4b2ab458c87cda5cc5a7dbcdfcc3bf0732a"
             }
           ]
         }
@@ -1300,6 +1416,35 @@
               "kind": "definition",
               "declaration_sha256": "c7201ab4884fdecd1362597d248c7cf5207c3a73aa14114c0e028c9e5613f353",
               "body_sha256": "e9152db9f8d5797b0d1c91e5b09490caf956f8633e280b333235ec320345b326"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "cprof_version",
+      "module": "cprofiles/cprofiles.qv",
+      "contract_sha256": "ac9b41769588a0d121d2acf82599c9838d6c271e8921ded7d7ccf6705836704a",
+      "pinned_at": "2026-12-25T11:49:09Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cprofiles/include/cprofiles/cprofiles.h",
+              "kind": "declaration",
+              "declaration_sha256": "974ef01eb9b4d781187f4af0dd87c08be7f088be18bf865aefaba46c41b6ccfb"
+            },
+            {
+              "path": "lib/cprofiles/src/cprofiles.c",
+              "kind": "definition",
+              "declaration_sha256": "974ef01eb9b4d781187f4af0dd87c08be7f088be18bf865aefaba46c41b6ccfb",
+              "body_sha256": "075629644739682dc20318740f57b73047902188fdc937ff1478f1f8cfe34a6f"
             }
           ]
         }

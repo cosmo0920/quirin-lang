@@ -59,6 +59,19 @@ struct ArrayDecl {
     is_byte_elem: bool,
 }
 
+/// Convert a kernel [`RefinementVerdict`] into the gateway's four-value
+/// [`qcore_schemas::verdict::Verdict`].
+#[must_use]
+pub const fn refinement_verdict_to_verdict(
+    verdict: RefinementVerdict,
+) -> qcore_schemas::verdict::Verdict {
+    match verdict {
+        RefinementVerdict::Safe => qcore_schemas::verdict::Verdict::Safe,
+        RefinementVerdict::Unknown => qcore_schemas::verdict::Verdict::Unknown,
+        RefinementVerdict::Unsafe => qcore_schemas::verdict::Verdict::Unsafe,
+    }
+}
+
 /// One diagnostic emitted by [`analyze_c_units_array_bounds`].
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct ArrayBoundsDiagnostic {
@@ -72,6 +85,26 @@ pub struct ArrayBoundsDiagnostic {
     pub reason: String,
 }
 
+impl ArrayBoundsDiagnostic {
+    /// Convert this diagnostic's refinement verdict into a gateway [`Verdict`](qcore_schemas::verdict::Verdict).
+    #[must_use]
+    pub const fn to_verdict(&self) -> qcore_schemas::verdict::Verdict {
+        refinement_verdict_to_verdict(self.verdict)
+    }
+}
+
+/// Compact summary of `ArrayRefinement` / `IndexRefinement` verdict counts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ArrayRefinementSummary {
+    pub verdict: qcore_schemas::verdict::Verdict,
+    pub checked_functions: usize,
+    pub checked_arrays: usize,
+    pub checked_accesses: usize,
+    pub safe_accesses: usize,
+    pub unknown_accesses: usize,
+    pub unsafe_accesses: usize,
+}
+
 /// Complete array-bounds refinement audit result across one or more C units.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ArrayBoundsReport {
@@ -82,7 +115,48 @@ pub struct ArrayBoundsReport {
     pub safe_accesses: usize,
     pub unknown_accesses: usize,
     pub unsafe_accesses: usize,
+    pub function_verdicts: BTreeMap<String, RefinementVerdict>,
     pub diagnostics: Vec<ArrayBoundsDiagnostic>,
+}
+
+impl ArrayBoundsReport {
+    /// Convert the overall report verdict into a gateway [`Verdict`](qcore_schemas::verdict::Verdict).
+    #[must_use]
+    pub const fn to_verdict(&self) -> qcore_schemas::verdict::Verdict {
+        refinement_verdict_to_verdict(self.verdict)
+    }
+
+    /// Return compact summary counts and the gateway [`Verdict`](qcore_schemas::verdict::Verdict).
+    #[must_use]
+    pub const fn summary(&self) -> ArrayRefinementSummary {
+        ArrayRefinementSummary {
+            verdict: refinement_verdict_to_verdict(self.verdict),
+            checked_functions: self.checked_functions,
+            checked_arrays: self.checked_arrays,
+            checked_accesses: self.checked_accesses,
+            safe_accesses: self.safe_accesses,
+            unknown_accesses: self.unknown_accesses,
+            unsafe_accesses: self.unsafe_accesses,
+        }
+    }
+
+    /// Return the gateway [`Verdict`](qcore_schemas::verdict::Verdict) for a single analyzed function.
+    #[must_use]
+    pub fn function_verdict(&self, function: &str) -> Option<qcore_schemas::verdict::Verdict> {
+        self.function_verdicts
+            .get(function)
+            .copied()
+            .map(refinement_verdict_to_verdict)
+    }
+
+    /// Return per-function gateway [`Verdict`](qcore_schemas::verdict::Verdict)s for every analyzed function.
+    #[must_use]
+    pub fn per_function_verdicts(&self) -> BTreeMap<String, qcore_schemas::verdict::Verdict> {
+        self.function_verdicts
+            .iter()
+            .map(|(name, &verdict)| (name.clone(), refinement_verdict_to_verdict(verdict)))
+            .collect()
+    }
 }
 
 type StaticHelperMap = BTreeMap<String, (Vec<String>, Vec<Token>)>;
@@ -882,10 +956,16 @@ fn base_refinement_for_type(type_tokens: &[&str]) -> Option<IndexRefinement> {
         }
         return Some(IndexRefinement::non_negative());
     }
+    if type_tokens.contains(&"uint32_t") || type_tokens.contains(&"u32") {
+        return Some(IndexRefinement::range(0, i128::from(u32::MAX)));
+    }
+    if type_tokens.contains(&"uint64_t") || type_tokens.contains(&"u64") {
+        return Some(IndexRefinement::range(0, i128::from(u64::MAX)));
+    }
     if type_tokens.iter().any(|t| {
         matches!(
             *t,
-            "size_t" | "uint32_t" | "uint64_t" | "uintptr_t" | "u_int" | "u_long" | "u32" | "u64"
+            "size_t" | "__SIZE_TYPE__" | "uintptr_t" | "u_int" | "u_long"
         )
     }) {
         return Some(IndexRefinement::non_negative());
@@ -899,6 +979,7 @@ fn base_refinement_for_type(type_tokens: &[&str]) -> Option<IndexRefinement> {
                 | "char"
                 | "ssize_t"
                 | "ptrdiff_t"
+                | "__PTRDIFF_TYPE__"
                 | "int8_t"
                 | "int16_t"
                 | "int32_t"
@@ -1382,7 +1463,7 @@ fn eval_index_expr(
         }
     }
 
-    // 2. Bitwise `&`, modulo `%`, and positive-constant multiplication `*`.
+    // 2. Bitwise `&`, right shift `>>`, modulo `%`, and positive-constant multiplication `*`.
     let mut depth = 0usize;
     for (idx, tok) in slice.iter().enumerate() {
         if tok.text == "(" || tok.text == "[" {
@@ -1396,19 +1477,45 @@ fn eval_index_expr(
                         .get(idx.saturating_sub(1))
                         .is_none_or(|t| t.text != "&") =>
                 {
-                    if let Some(mask) = eval_const_expr(&slice[idx + 1..], defines)
+                    if let Some(mask) =
+                        eval_bound_const(&slice[idx + 1..], state, defines, contracts)
                         && mask >= 0
                     {
                         return IndexRefinement::range(0, mask);
                     }
-                    if let Some(mask) = eval_const_expr(&slice[..idx], defines)
+                    if let Some(mask) = eval_bound_const(&slice[..idx], state, defines, contracts)
                         && mask >= 0
                     {
                         return IndexRefinement::range(0, mask);
                     }
                 }
+                ">" if slice.get(idx + 1).is_some_and(|t| t.text == ">")
+                    && slice
+                        .get(idx.saturating_sub(1))
+                        .is_none_or(|t| t.text != ">" && t.text != "-")
+                    && idx + 2 < slice.len() =>
+                {
+                    if let Some(shift) = eval_const_expr(&slice[idx + 2..], defines)
+                        && (0..64).contains(&shift)
+                    {
+                        let lhs = eval_index_expr(&slice[..idx], state, defines, contracts);
+                        if let Some(lo) = lhs.lo
+                            && lo >= 0
+                        {
+                            let shift_u32 = shift as u32;
+                            let new_lo = lo >> shift_u32;
+                            let new_hi = lhs.hi.map(|hi| hi >> shift_u32);
+                            return IndexRefinement {
+                                lo: Some(new_lo),
+                                hi: new_hi,
+                                symbolic_lt: Vec::new(),
+                            };
+                        }
+                    }
+                }
                 "%" => {
-                    if let Some(modulus) = eval_const_expr(&slice[idx + 1..], defines)
+                    if let Some(modulus) =
+                        eval_bound_const(&slice[idx + 1..], state, defines, contracts)
                         && modulus > 0
                     {
                         let lhs = eval_index_expr(&slice[..idx], state, defines, contracts);
@@ -2299,6 +2406,11 @@ fn check_subscripts_in_expr(
             };
             report.checked_accesses += 1;
             report.verdict = report.verdict.join(verdict);
+            let fn_verdict = report
+                .function_verdicts
+                .entry(function.to_owned())
+                .or_insert(RefinementVerdict::Safe);
+            *fn_verdict = fn_verdict.join(verdict);
             match verdict {
                 RefinementVerdict::Safe => report.safe_accesses += 1,
                 RefinementVerdict::Unknown => {
@@ -2589,6 +2701,16 @@ fn analyze_simple_stmt(
                     val = val.narrow_ge(0);
                 }
                 state.vars.insert(prev.to_owned(), val);
+            } else if let Some(member_key) = extract_path_key(&stmt[..eq]) {
+                let rhs = &stmt[eq + 1..];
+                let mut val = eval_index_expr(rhs, state, defines, contracts);
+                if val.lo.is_none()
+                    && let Some(field_base) = field_base_refinement_for_path(&member_key, state)
+                    && field_base.lo == Some(0)
+                {
+                    val = val.narrow_ge(0);
+                }
+                state.vars.insert(member_key, val);
             }
             return;
         }
@@ -3382,6 +3504,7 @@ pub fn analyze_c_units_array_bounds_with_contracts(
         safe_accesses: 0,
         unknown_accesses: 0,
         unsafe_accesses: 0,
+        function_verdicts: BTreeMap::new(),
         diagnostics: Vec::new(),
     };
 
@@ -3460,6 +3583,7 @@ pub fn analyze_c_units_array_bounds_with_contracts(
                 safe_accesses: 0,
                 unknown_accesses: 0,
                 unsafe_accesses: 0,
+                function_verdicts: BTreeMap::new(),
                 diagnostics: Vec::new(),
             };
             for func in &unit_funcs {
@@ -3513,6 +3637,10 @@ pub fn analyze_c_units_array_bounds_with_contracts(
                 }
             }
             report.checked_functions += 1;
+            report
+                .function_verdicts
+                .entry(func.name.clone())
+                .or_insert(RefinementVerdict::Safe);
             walk_block(
                 func.body,
                 unit_path,
@@ -4472,5 +4600,82 @@ static unsigned char deref_end(void) {
         let bad_deref = analyze_c_units_array_bounds(&[("deref_bad.c".into(), deref_bad.into())]);
         assert_eq!(bad_deref.verdict, RefinementVerdict::Unsafe);
         assert_eq!(bad_deref.unsafe_accesses, 1);
+    }
+
+    #[test]
+    fn v2_summary_verdict_conversion_event_loop_and_shift_refinements() {
+        use qcore_schemas::verdict::Verdict;
+
+        let src = r#"
+struct ev_loop {
+    unsigned int n_events;
+};
+
+void ok_unsigned_mod(unsigned int i) {
+    char buf[32];
+    buf[i % 32] = 0;
+}
+
+void ok_bitmask(unsigned int i) {
+    char buf[16];
+    buf[i & 15] = 0;
+}
+
+void ok_unsigned_shift(uint32_t x) {
+    char buf[16];
+    buf[x >> 28] = 0;
+}
+
+void ok_event_loop_clamped(struct ev_loop *evl) {
+    int events[256];
+    if (evl->n_events > 256) {
+        evl->n_events = 256;
+    }
+    for (unsigned int i = 0; i < evl->n_events; i++) {
+        events[i] = 1;
+    }
+}
+
+void ok_bounded_cap_loop(__SIZE_TYPE__ count) {
+    int events[256];
+    for (__SIZE_TYPE__ i = 0; i < count && i < 256; i++) {
+        events[i] = 1;
+    }
+}
+
+void unk_signed_mod(int i) {
+    char buf[32];
+    buf[i % 32] = 0;
+}
+
+void unk_signed_shift(int x) {
+    char buf[16];
+    buf[x >> 28] = 0;
+}
+
+void unsafe_oob(void) {
+    char buf[32];
+    buf[32] = 0;
+}
+"#;
+        let report = analyze_c_units_array_bounds(&[("v2_unit.c".into(), src.into())]);
+        assert_eq!(report.to_verdict(), Verdict::Unsafe);
+        let summary = report.summary();
+        assert_eq!(summary.verdict, Verdict::Unsafe);
+        assert_eq!(summary.checked_functions, 8);
+        assert_eq!(summary.safe_accesses, 5);
+        assert_eq!(summary.unknown_accesses, 2);
+        assert_eq!(summary.unsafe_accesses, 1);
+
+        let per_fn = report.per_function_verdicts();
+        assert_eq!(per_fn.get("ok_unsigned_mod"), Some(&Verdict::Safe));
+        assert_eq!(per_fn.get("ok_bitmask"), Some(&Verdict::Safe));
+        assert_eq!(per_fn.get("ok_unsigned_shift"), Some(&Verdict::Safe));
+        assert_eq!(per_fn.get("ok_event_loop_clamped"), Some(&Verdict::Safe));
+        assert_eq!(per_fn.get("ok_bounded_cap_loop"), Some(&Verdict::Safe));
+        assert_eq!(per_fn.get("unk_signed_mod"), Some(&Verdict::Unknown));
+        assert_eq!(per_fn.get("unk_signed_shift"), Some(&Verdict::Unknown));
+        assert_eq!(per_fn.get("unsafe_oob"), Some(&Verdict::Unsafe));
+        assert_eq!(report.function_verdict("unsafe_oob"), Some(Verdict::Unsafe));
     }
 }

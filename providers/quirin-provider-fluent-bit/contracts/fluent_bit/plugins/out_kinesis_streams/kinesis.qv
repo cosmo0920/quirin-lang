@@ -1,0 +1,17 @@
+// Contracts for plugins/out_kinesis_streams/kinesis.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `flb_kinesis_ctx_destroy`
+//   (`plugins/out_kinesis_streams/kinesis.c:408-445`): guards `ctx != NULL`,
+//   destroys AWS providers, TLS contexts, HTTP client, non-custom
+//   `ctx->endpoint`, and `ctx->uuid`, and calls `flb_free(ctx)`. Releases
+//   nullable `ctx`.
+
+extern fn flb_kinesis_ctx_destroy(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ctx, nullable);
+    ensures normal resource_return_none();
+};

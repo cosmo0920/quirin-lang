@@ -330,3 +330,48 @@ contract {
     ensures normal resource_borrowed(ch);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `cio_chunk_get_content_end_pos` (`lib/chunkio/src/cio_chunk.c:392-412`,
+//   `lib/chunkio/include/chunkio/cio_chunk.h:82`): resets `ch->error_n` and
+//   computes the backend content end offset; allocates, frees, and invokes
+//   callbacks on nothing. Borrows `ch`.
+// - `cio_chunk_tx_commit` (`lib/chunkio/src/cio_chunk.c:558-571`,
+//   `lib/chunkio/include/chunkio/cio_chunk.h:91`): resets `ch->error_n`, calls
+//   `cio_chunk_sync(ch)` (which may invoke `cio_options.log_cb`), clears
+//   `ch->tx_active`, and returns `CIO_OK` or `CIO_ERROR`. Borrows `ch`.
+// - `cio_chunk_tx_rollback` (`lib/chunkio/src/cio_chunk.c:575-609`,
+//   `lib/chunkio/include/chunkio/cio_chunk.h:92`): resets `ch->error_n`,
+//   restores `crc_cur` and `buf_len`/`data_size` on `ch->backend`, clears
+//   `ch->tx_active`, and returns `CIO_OK`, `CIO_ERROR`, or `-1`. Borrows `ch`.
+// - `cio_version` (`lib/chunkio/src/cio_chunk.c:714-717`,
+//   `lib/chunkio/include/chunkio/cio_chunk.h:100`): returns static string
+//   literal `CIO_VERSION_STR`. Returns no custody.
+
+extern fn cio_chunk_get_content_end_pos(ch: ptr<mut, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_return_none();
+};
+
+extern fn cio_chunk_tx_commit(ch: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_callback_member_invoked(ch, cio_options.log_cb, _, _, _, _, _);
+    ensures normal resource_return_none();
+};
+
+extern fn cio_chunk_tx_rollback(ch: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_return_none();
+};
+
+extern fn cio_version() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};

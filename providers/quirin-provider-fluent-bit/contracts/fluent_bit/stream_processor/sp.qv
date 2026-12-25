@@ -64,7 +64,10 @@ contract {
 //   and unconditionally stores `*out_buf = mp_sbuf.data` (`:1265`, `NULL` if
 //   the list is empty or `realloc` fails) and `*out_size = mp_sbuf.size`
 //   (`:1266`) before returning; callers release `*out_buf` with `flb_free`
-//   (`flb_sp.c:2164,2216`). Borrows `tag`, `tag_len`, `out_size`, and `task`.
+//   (`flb_sp.c:2164,2216`). Never mutates `task->aggregate_keys` or
+//   `task->window.type` (only reads `task->cmd` at `:1162` and iterates
+//   `&task->window.aggregate_list` at `:1172`). Borrows `tag`, `tag_len`,
+//   `out_size`, and `task`.
 // - `sp_process_data` (`src/stream_processor/flb_sp.c:1621-1874`,
 //   `flb_sp.h:166-170`): returns `-1` (`:1721`, `flb_sp_snapshot_flush`
 //   failure) or `0` (`:1852` when `records == 0`; `:1860` when
@@ -75,6 +78,10 @@ contract {
 //   `src/stream_processor/flb_sp_snapshot.c:230,238`) or `mp_sbuf.data`
 //   (`:1870-1873`, `realloc` via `msgpack_sbuffer_write`, `NULL` if `realloc`
 //   fails). Callers release `*out_buf` with `flb_free` (`flb_sp.c:2164`).
+//   Never mutates `task->aggregate_keys` or `task->window.type` (only reads
+//   `task->cmd` at `:1660` and passes `task` to `flb_sp_snapshot_update`
+//   `flb_sp_snapshot.c:131-193` and `flb_sp_snapshot_flush` `:195-270`,
+//   neither of which writes `aggregate_keys` or `window.type`).
 //   Borrows `tag`, `tag_len`, `buf_data`, `buf_size`, `out_size`, `task`, `sp`.
 
 extern fn package_results(tag: ptr<const, u8>,
@@ -90,6 +97,8 @@ contract {
     ensures normal resource_borrowed(out_size);
     ensures normal resource_written(out_size);
     ensures normal resource_borrowed(task);
+    ensures normal resource_field_unchanged(task, aggregate_keys);
+    ensures normal resource_field_unchanged(task, window.type);
     ensures normal resource_return_none();
 };
 
@@ -112,6 +121,8 @@ contract {
     ensures normal resource_borrowed(out_size);
     ensures normal resource_on_return(gt, 0, resource_written(out_size));
     ensures normal resource_borrowed(task);
+    ensures normal resource_field_unchanged(task, aggregate_keys);
+    ensures normal resource_field_unchanged(task, window.type);
     ensures normal resource_borrowed(sp);
     ensures normal resource_return_none();
 };

@@ -1,0 +1,73 @@
+// Contracts for plugins/out_file/file_rotate.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `file_rotate_create` (`plugins/out_file/file_rotate.c:81-137`): borrows
+//   `ins` and scalar configuration parameters; allocates
+//   `struct file_rotate_ctx` via `flb_calloc`, freeing `rot` (and destroying
+//   `rot->index_lock` if initialized) on error paths, and returns owned `rot`
+//   or `NULL`.
+// - `file_rotate_destroy` (`plugins/out_file/file_rotate.c:139-163`): returns
+//   immediately when `rot == NULL`, otherwise destroys all entries in
+//   `rot->entries`, destroys `rot->index` and `rot->index_lock` when enabled,
+//   and calls `flb_free(rot)`. Releases nullable `rot`.
+// - `file_rotate_acquire` (`plugins/out_file/file_rotate.c:708-766`): borrows
+//   `rot`, `path`, and `entry`; looks up or creates a `file_rotate_entry`
+//   owned by `rot->entries`, acquires `tmp->lock`, and writes the borrowed
+//   entry pointer (or `NULL`) into `*entry`.
+// - `file_rotate_update` (`plugins/out_file/file_rotate.c:768-785`): borrows
+//   `entry` and `fp`; flushes `fp` and refreshes `entry->size` via `stat`.
+// - `file_rotate_release` (`plugins/out_file/file_rotate.c:787-795`): borrows
+//   `entry`; releases `entry->lock` without freeing `entry`.
+
+extern fn file_rotate_create(ins: ptr<mut, u8>,
+                             enabled: i32,
+                             max_size: usize,
+                             max_files: i32,
+                             gzip: i32,
+                             follow_symlinks: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(enabled);
+    ensures normal resource_borrowed(max_size);
+    ensures normal resource_borrowed(max_files);
+    ensures normal resource_borrowed(gzip);
+    ensures normal resource_borrowed(follow_symlinks);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn file_rotate_destroy(rot: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(rot, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn file_rotate_acquire(rot: ptr<mut, u8>,
+                              path: ptr<const, u8>,
+                              entry: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(rot);
+    ensures normal resource_borrowed(path);
+    ensures normal resource_borrowed(entry);
+    ensures normal resource_return_none();
+};
+
+extern fn file_rotate_update(entry: ptr<mut, u8>,
+                             fp: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(entry);
+    ensures normal resource_borrowed(fp);
+    ensures normal resource_return_none();
+};
+
+extern fn file_rotate_release(entry: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(entry);
+    ensures normal resource_return_none();
+};

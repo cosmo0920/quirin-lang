@@ -34,3 +34,13 @@ contract {
     ensures normal resource_released(cprof, nullable);
     ensures normal resource_return_none();
 };
+
+// `cprof_version` (`lib/cprofiles/src/cprofiles.c:62-65`,
+// `lib/cprofiles/include/cprofiles/cprofiles.h:276`, audited at Fluent Bit
+// da48bebbd878116853252914d9766491449e770f): returns static string literal
+// `CPROF_VERSION_STR`. Returns no custody.
+extern fn cprof_version() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};

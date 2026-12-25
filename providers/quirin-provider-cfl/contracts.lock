@@ -347,6 +347,35 @@
       ]
     },
     {
+      "function": "cfl_arena_external_cache_limit_set",
+      "module": "cfl/cfl_arena.qv",
+      "contract_sha256": "7bcfce51fc1b1f648c72a027a244312b13a26121caa5057556b890824dc583f9",
+      "pinned_at": "2026-12-25T11:49:06Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cfl/include/cfl/cfl_arena.h",
+              "kind": "declaration",
+              "declaration_sha256": "13aa54df801e54bd1811cbdbe6ece31f2943fba5f7adc6279bed0d76e80842cc"
+            },
+            {
+              "path": "lib/cfl/src/cfl_arena.c",
+              "kind": "definition",
+              "declaration_sha256": "13aa54df801e54bd1811cbdbe6ece31f2943fba5f7adc6279bed0d76e80842cc",
+              "body_sha256": "88a44a36d5b1fabd73703e36f2e8b9a677adc1020f19c39eee2c4c6ad9a436ce"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "cfl_arena_large_object_threshold",
       "module": "cfl/cfl_arena.qv",
       "contract_sha256": "d00f1aa9190f5d73eff886cdb1a23c458e246a7bae97ce965b360643b5576366",
@@ -3954,6 +3983,35 @@
       ]
     },
     {
+      "function": "cfl_utils_split_quoted",
+      "module": "cfl/cfl_utils.qv",
+      "contract_sha256": "f34783cb9e08472bccd89908048cc7038acab60b99f61f6077296565c0de496c",
+      "pinned_at": "2026-12-25T11:49:06Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cfl/include/cfl/cfl_utils.h",
+              "kind": "declaration",
+              "declaration_sha256": "fed66dd7d3416f4ff89b11873e4283fdcb76b775452a4e740afdfd5804170550"
+            },
+            {
+              "path": "lib/cfl/src/cfl_utils.c",
+              "kind": "definition",
+              "declaration_sha256": "fed66dd7d3416f4ff89b11873e4283fdcb76b775452a4e740afdfd5804170550",
+              "body_sha256": "f28f0a8f8fd64b2817cb37baccadcf087b09fb92d65353b35264409ac8db6918"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "cfl_variant_create",
       "module": "cfl/cfl_variant.qv",
       "contract_sha256": "d3e4fef02361d044caef2c32fba8fa0b8026f440bc4d47612324336d6c17286e",
@@ -3977,6 +4035,64 @@
               "kind": "definition",
               "declaration_sha256": "ff777ebaf90d020ce6e0665dcdeda2a15b284d2c0cf92d574ff4153b4f784500",
               "body_sha256": "1070953cb72aebc27a02a9a455d4c2689c2203c3f184275aa9dfd4f50d54ebfc"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "cfl_variant_create_from_array",
+      "module": "cfl/cfl_variant.qv",
+      "contract_sha256": "b760d609a23f622262c90f1a8fbf3e4c7721e81dea26f21a8cee212775346319",
+      "pinned_at": "2026-12-25T11:49:06Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cfl/include/cfl/cfl_variant.h",
+              "kind": "declaration",
+              "declaration_sha256": "36b354bcd9d488e0c025b11b35fa32ab0763c5585bea6563688982d04fb4e072"
+            },
+            {
+              "path": "lib/cfl/src/cfl_variant.c",
+              "kind": "definition",
+              "declaration_sha256": "36b354bcd9d488e0c025b11b35fa32ab0763c5585bea6563688982d04fb4e072",
+              "body_sha256": "b9edb3135297e9decd9a442ee3f905d974379ea5ccf6ebf35d3f33dafd572247"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "cfl_variant_create_from_array_in",
+      "module": "cfl/cfl_variant.qv",
+      "contract_sha256": "1a459350ae14f91e01cee7606ddb242af637e845d4ca1db44ae043c14002a220",
+      "pinned_at": "2026-12-25T11:49:06Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cfl/include/cfl/cfl_variant.h",
+              "kind": "declaration",
+              "declaration_sha256": "5a266c46ae7caaffdfccfa3610fc81c3512087dda670a95aed5479fb8004081a"
+            },
+            {
+              "path": "lib/cfl/src/cfl_variant.c",
+              "kind": "definition",
+              "declaration_sha256": "5a266c46ae7caaffdfccfa3610fc81c3512087dda670a95aed5479fb8004081a",
+              "body_sha256": "9da5bbc7892d4d235c446d074a281f80e76e26cb53e84b407abceb950043558e"
             }
           ]
         }
@@ -4277,6 +4393,64 @@
               "kind": "definition",
               "declaration_sha256": "e89741fe6bd95f70dbacbcd9d4579992cffe1ad01aa2df1b33d5c2d6e249ef65",
               "body_sha256": "f1bd55ee234b0288bc5d22c2981e81ddd669d18fc8fd9423974b9b173aacb80c"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "cfl_variant_create_from_kvlist",
+      "module": "cfl/cfl_variant.qv",
+      "contract_sha256": "d4d85e458a85700d82ce766ca31c12713385ef542a2c48703cf535df06ca299d",
+      "pinned_at": "2026-12-25T11:49:06Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cfl/include/cfl/cfl_variant.h",
+              "kind": "declaration",
+              "declaration_sha256": "43eea65cf2e99a28f1810b5bb44804a86de275ef9401597caa06f9142b8df608"
+            },
+            {
+              "path": "lib/cfl/src/cfl_variant.c",
+              "kind": "definition",
+              "declaration_sha256": "43eea65cf2e99a28f1810b5bb44804a86de275ef9401597caa06f9142b8df608",
+              "body_sha256": "ab39b1e4de2e2ba83850674a779b96a9191f3e7cc75934b3f4fd7c9237b8b4ce"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "cfl_variant_create_from_kvlist_in",
+      "module": "cfl/cfl_variant.qv",
+      "contract_sha256": "ce2f0e146adf88d15702058c1b359ea3a3002fc3a61b7bc305a88480670eb311",
+      "pinned_at": "2026-12-25T11:49:06Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cfl/include/cfl/cfl_variant.h",
+              "kind": "declaration",
+              "declaration_sha256": "695a788f594b0147750723814e70c8dbc738a7882cf885a2caa91aa8ce21fd58"
+            },
+            {
+              "path": "lib/cfl/src/cfl_variant.c",
+              "kind": "definition",
+              "declaration_sha256": "695a788f594b0147750723814e70c8dbc738a7882cf885a2caa91aa8ce21fd58",
+              "body_sha256": "ad05b00ef4b2dcdd694f984097fc4c8bebae528ea5093a87da112a004e4ec645"
             }
           ]
         }

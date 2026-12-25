@@ -367,6 +367,35 @@
       ]
     },
     {
+      "function": "cio_chunk_get_content_end_pos",
+      "module": "chunkio/cio_chunk.qv",
+      "contract_sha256": "7b2b613fd6fd3be98b53f26e75783961c926e4d69830279fd1e5147a9d7e3d6e",
+      "pinned_at": "2026-12-25T11:49:05Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/chunkio/include/chunkio/cio_chunk.h",
+              "kind": "declaration",
+              "declaration_sha256": "35ec1cc0282deb50664a251de05b4b9f99d904e650df42ccf8dff67c4211fab5"
+            },
+            {
+              "path": "lib/chunkio/src/cio_chunk.c",
+              "kind": "definition",
+              "declaration_sha256": "35ec1cc0282deb50664a251de05b4b9f99d904e650df42ccf8dff67c4211fab5",
+              "body_sha256": "199011930da86b9f7cc2b3457d3a8eb17eb8086854ed1ee323b25965702e6813"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "cio_chunk_get_content_size",
       "module": "chunkio/cio_chunk.qv",
       "contract_sha256": "72654b936718cfdc4da1bf83f5b6ef0e9be6b25da1f6d4817baa27d5e8d350d9",
@@ -755,6 +784,64 @@
               "kind": "definition",
               "declaration_sha256": "87633018c8905ebeda45f13b5f181c1fb0235be51222208c479aa43a6dfc15f2",
               "body_sha256": "e3d9c1542ca12de77de6cadb282715abcd6799b5f323569c3e72865112812c2b"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "cio_chunk_tx_commit",
+      "module": "chunkio/cio_chunk.qv",
+      "contract_sha256": "131191b758e52d743207cc242338a3deb616d98a7047fd312cc5e214820feba6",
+      "pinned_at": "2026-12-25T11:49:05Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/chunkio/include/chunkio/cio_chunk.h",
+              "kind": "declaration",
+              "declaration_sha256": "eea5dd1234edb3b4a68c4b72ce512d8152718826f9cfaeb3be9d328d725214cd"
+            },
+            {
+              "path": "lib/chunkio/src/cio_chunk.c",
+              "kind": "definition",
+              "declaration_sha256": "eea5dd1234edb3b4a68c4b72ce512d8152718826f9cfaeb3be9d328d725214cd",
+              "body_sha256": "6a6016f62a800905a3843c7025b5d715b1f38c1592d9c89db91e1d52999ec7aa"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "cio_chunk_tx_rollback",
+      "module": "chunkio/cio_chunk.qv",
+      "contract_sha256": "143d467a141c2a7eccfc0a37bd362babec706b5ebc084d3b269779e813c49819",
+      "pinned_at": "2026-12-25T11:49:05Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/chunkio/include/chunkio/cio_chunk.h",
+              "kind": "declaration",
+              "declaration_sha256": "8c30e5835ef3003c3c221655639c3fe2fdb2c5c59aa45949b4025531b478bf16"
+            },
+            {
+              "path": "lib/chunkio/src/cio_chunk.c",
+              "kind": "definition",
+              "declaration_sha256": "8c30e5835ef3003c3c221655639c3fe2fdb2c5c59aa45949b4025531b478bf16",
+              "body_sha256": "97ca4d4204ffb1a64626972c5bf22cba4e38263dc29dbddf0c02177709e1fa26"
             }
           ]
         }
@@ -2626,6 +2713,35 @@
       ]
     },
     {
+      "function": "cio_set_realloc_size_hint",
+      "module": "chunkio/chunkio.qv",
+      "contract_sha256": "bccd2cf515c3756b3e37e06e22eb5607b4a5a4c2eb2f45956a66bfc9d5a31a60",
+      "pinned_at": "2026-12-25T11:49:05Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/chunkio/include/chunkio/chunkio.h",
+              "kind": "declaration",
+              "declaration_sha256": "903feb9d4e339077a87d1afe337fcbf748c7480e74e81c4b25d2ca7c0555acbc"
+            },
+            {
+              "path": "lib/chunkio/src/chunkio.c",
+              "kind": "definition",
+              "declaration_sha256": "903feb9d4e339077a87d1afe337fcbf748c7480e74e81c4b25d2ca7c0555acbc",
+              "body_sha256": "de1ab9d5c5e8eb1fcc89719bc0a84f800685b625537238295279a3863483a65b"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "cio_stats_get",
       "module": "chunkio/cio_stats.qv",
       "contract_sha256": "6afcae4267e0d6be32b9b22d9687b588f527711bcef6008815639fa8ed93a29a",
@@ -2838,6 +2954,35 @@
               "kind": "definition",
               "declaration_sha256": "8287aaf8588a7e4e79f353bb81beedd58a457c6f0977f9f63a4c7b3d340d640d",
               "body_sha256": "f5ae1f3830477b5cf92fa5e4f42768d04f9c356daf3ea580f3fbd74fc0364809"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "cio_version",
+      "module": "chunkio/cio_chunk.qv",
+      "contract_sha256": "f12cbc9f695e61937202e3c8afa0f5f5edd133fc690af778ebb4abf1fbc683dc",
+      "pinned_at": "2026-12-25T11:49:05Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/chunkio/include/chunkio/cio_chunk.h",
+              "kind": "declaration",
+              "declaration_sha256": "0cd04dc8aa1c82e2f22e562fbe45884410c3350edbc845548340a01dd2d1716e"
+            },
+            {
+              "path": "lib/chunkio/src/cio_chunk.c",
+              "kind": "definition",
+              "declaration_sha256": "0cd04dc8aa1c82e2f22e562fbe45884410c3350edbc845548340a01dd2d1716e",
+              "body_sha256": "125fc1e53a27c0e7a2c59229d9c9cc6c436a7331d50af79004a888985752cde7"
             }
           ]
         }

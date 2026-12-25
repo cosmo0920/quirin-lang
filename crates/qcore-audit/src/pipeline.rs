@@ -185,6 +185,36 @@ pub struct ArrayBoundsStageConfig {
     pub use_default_providers: bool,
 }
 
+/// Named verdict element contributed by a pipeline stage.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum VerdictElementKind {
+    Contracts,
+    ArrayRefinement,
+    IndexRefinement,
+    LibeventConcurrency,
+}
+
+/// Explicit per-element four-value verdicts composed into [`PipelineReport::verdict`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VerdictElements {
+    pub contracts: PipelineVerdict,
+    pub array_refinement: PipelineVerdict,
+    pub index_refinement: PipelineVerdict,
+    pub libevent_concurrency: PipelineVerdict,
+}
+
+impl VerdictElements {
+    /// Fail-closed lattice composition across all four verdict elements
+    /// (`Safe < Pending < Unknown < Unsafe`, §L21.2).
+    #[must_use]
+    pub const fn composed(&self) -> PipelineVerdict {
+        self.contracts
+            .join(self.array_refinement)
+            .join(self.index_refinement)
+            .join(self.libevent_concurrency)
+    }
+}
+
 /// Outcome of a single executed pipeline stage.
 #[derive(Clone, Debug, Serialize)]
 pub struct StageOutcome {
@@ -194,6 +224,8 @@ pub struct StageOutcome {
     pub elapsed_ms: u128,
     pub summary: String,
     pub metrics: Value,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub verdict_elements: BTreeMap<VerdictElementKind, PipelineVerdict>,
 }
 
 /// Complete composed pipeline report.
@@ -203,6 +235,7 @@ pub struct PipelineReport {
     pub name: String,
     pub manifest: String,
     pub verdict: PipelineVerdict,
+    pub verdict_elements: VerdictElements,
     pub blocking: bool,
     pub elapsed_ms: u128,
     pub stages: Vec<StageOutcome>,
@@ -499,6 +532,7 @@ fn run_contracts_stage(
         metrics: json!({
             "exit_ok": passed,
         }),
+        verdict_elements: BTreeMap::from([(VerdictElementKind::Contracts, verdict)]),
     })
 }
 
@@ -573,7 +607,8 @@ fn run_parallel_races_stage(
     let elapsed_ms = started.elapsed().as_millis();
     let counts = report.severity_breakdown();
     let blocking_unsafe = crate::parallel_race_pass::blocking_unsafe_count(&report, threshold);
-    let verdict = PipelineVerdict::from(report.verdict);
+    let libevent_concurrency = crate::parallel_race_pass::libevent_concurrency_verdict(&report);
+    let verdict = libevent_concurrency;
 
     Ok(StageOutcome {
         stage: "parallel-races".to_owned(),
@@ -604,6 +639,10 @@ fn run_parallel_races_stage(
             "unknown": counts.unknown,
             "providers": provider_rows(&used),
         }),
+        verdict_elements: BTreeMap::from([(
+            VerdictElementKind::LibeventConcurrency,
+            libevent_concurrency,
+        )]),
     })
 }
 
@@ -672,7 +711,9 @@ fn run_array_bounds_stage(
         verbose,
     )?;
     let elapsed_ms = started.elapsed().as_millis();
-    let verdict = PipelineVerdict::from(report.verdict);
+    let array_refinement = crate::array_bounds_pass::array_refinement_verdict(&report);
+    let index_refinement = crate::array_bounds_pass::index_refinement_verdict(&report);
+    let verdict = array_refinement.join(index_refinement);
     let mut metrics = json!({
         "checked_functions": report.checked_functions,
         "checked_arrays": report.checked_arrays,
@@ -702,6 +743,10 @@ fn run_array_bounds_stage(
             report.unsafe_accesses,
         ),
         metrics,
+        verdict_elements: BTreeMap::from([
+            (VerdictElementKind::ArrayRefinement, array_refinement),
+            (VerdictElementKind::IndexRefinement, index_refinement),
+        ]),
     })
 }
 
@@ -720,17 +765,63 @@ pub fn run_pipeline(
 
     let want = |name: &str| stage_filter.is_empty() || stage_filter.contains(name);
 
+    let contracts_requested = want("contracts")
+        && manifest
+            .stages
+            .contracts
+            .as_ref()
+            .is_some_and(|cfg| cfg.enabled);
+    let parallel_races_requested = want("parallel-races")
+        && manifest
+            .stages
+            .parallel_races
+            .as_ref()
+            .is_some_and(|cfg| cfg.enabled);
+    let array_bounds_requested = want("array-bounds")
+        && manifest
+            .stages
+            .array_bounds
+            .as_ref()
+            .is_some_and(|cfg| cfg.enabled);
+
+    // Fail-closed initialization: every requested stage starts as `Unknown`
+    // until it executes and discharges its obligations; unrequested stages stay
+    // at the lattice identity (`Safe`) so they do not alter the join.
+    let mut verdict_elements = VerdictElements {
+        contracts: if contracts_requested {
+            PipelineVerdict::Unknown
+        } else {
+            PipelineVerdict::Safe
+        },
+        array_refinement: if array_bounds_requested {
+            PipelineVerdict::Unknown
+        } else {
+            PipelineVerdict::Safe
+        },
+        index_refinement: if array_bounds_requested {
+            PipelineVerdict::Unknown
+        } else {
+            PipelineVerdict::Safe
+        },
+        libevent_concurrency: if parallel_races_requested {
+            PipelineVerdict::Unknown
+        } else {
+            PipelineVerdict::Safe
+        },
+    };
+
     let mut outcomes = Vec::new();
-    let mut composed_verdict = PipelineVerdict::Safe;
     let mut any_blocking = false;
 
     // Stage 1: Normal contract audit (`contracts`).
-    if want("contracts")
-        && let Some(cfg) = &manifest.stages.contracts
-        && cfg.enabled
-    {
+    if contracts_requested && let Some(cfg) = &manifest.stages.contracts {
         let outcome = run_contracts_stage(base_dir, cfg, verbose)?;
-        composed_verdict = composed_verdict.join(outcome.verdict);
+        verdict_elements.contracts = outcome
+            .verdict_elements
+            .get(&VerdictElementKind::Contracts)
+            .copied()
+            .unwrap_or(PipelineVerdict::Unknown)
+            .join(outcome.verdict);
         any_blocking |= outcome.blocking;
         let stop = manifest.fail_fast && outcome.blocking;
         outcomes.push(outcome);
@@ -738,7 +829,7 @@ pub fn run_pipeline(
             return Ok(build_report(
                 manifest_path,
                 manifest,
-                composed_verdict,
+                verdict_elements,
                 any_blocking,
                 started.elapsed().as_millis(),
                 outcomes,
@@ -747,12 +838,14 @@ pub fn run_pipeline(
     }
 
     // Stage 2: Parallel-races & async-signal-safety audit (`parallel-races`).
-    if want("parallel-races")
-        && let Some(cfg) = &manifest.stages.parallel_races
-        && cfg.enabled
-    {
+    if parallel_races_requested && let Some(cfg) = &manifest.stages.parallel_races {
         let outcome = run_parallel_races_stage(base_dir, manifest, cfg, verbose)?;
-        composed_verdict = composed_verdict.join(outcome.verdict);
+        verdict_elements.libevent_concurrency = outcome
+            .verdict_elements
+            .get(&VerdictElementKind::LibeventConcurrency)
+            .copied()
+            .unwrap_or(PipelineVerdict::Unknown)
+            .join(outcome.verdict);
         any_blocking |= outcome.blocking;
         let stop = manifest.fail_fast && outcome.blocking;
         outcomes.push(outcome);
@@ -760,7 +853,7 @@ pub fn run_pipeline(
             return Ok(build_report(
                 manifest_path,
                 manifest,
-                composed_verdict,
+                verdict_elements,
                 any_blocking,
                 started.elapsed().as_millis(),
                 outcomes,
@@ -769,12 +862,18 @@ pub fn run_pipeline(
     }
 
     // Stage 3: Array-bounds refinement audit (`array-bounds`).
-    if want("array-bounds")
-        && let Some(cfg) = &manifest.stages.array_bounds
-        && cfg.enabled
-    {
+    if array_bounds_requested && let Some(cfg) = &manifest.stages.array_bounds {
         let outcome = run_array_bounds_stage(base_dir, manifest, cfg, verbose)?;
-        composed_verdict = composed_verdict.join(outcome.verdict);
+        verdict_elements.array_refinement = outcome
+            .verdict_elements
+            .get(&VerdictElementKind::ArrayRefinement)
+            .copied()
+            .unwrap_or(PipelineVerdict::Unknown);
+        verdict_elements.index_refinement = outcome
+            .verdict_elements
+            .get(&VerdictElementKind::IndexRefinement)
+            .copied()
+            .unwrap_or(PipelineVerdict::Unknown);
         any_blocking |= outcome.blocking;
         outcomes.push(outcome);
     }
@@ -790,7 +889,7 @@ pub fn run_pipeline(
     Ok(build_report(
         manifest_path,
         manifest,
-        composed_verdict,
+        verdict_elements,
         any_blocking,
         started.elapsed().as_millis(),
         outcomes,
@@ -800,7 +899,7 @@ pub fn run_pipeline(
 fn build_report(
     manifest_path: &Path,
     manifest: &PipelineManifest,
-    verdict: PipelineVerdict,
+    verdict_elements: VerdictElements,
     blocking: bool,
     elapsed_ms: u128,
     stages: Vec<StageOutcome>,
@@ -812,11 +911,13 @@ fn build_report(
             .unwrap_or("pipeline")
             .to_owned()
     });
+    let verdict = verdict_elements.composed();
     PipelineReport {
         schema: SCHEMA_V1.to_owned(),
         name,
         manifest: manifest_path.display().to_string(),
         verdict,
+        verdict_elements,
         blocking,
         elapsed_ms,
         stages,
@@ -836,6 +937,14 @@ pub fn format_pipeline_summary(report: &PipelineReport) -> String {
         report.blocking,
         report.stages.len(),
         report.elapsed_ms,
+    );
+    let _ = writeln!(
+        out,
+        "  elements: contracts={} array_refinement={} index_refinement={} libevent_concurrency={}",
+        report.verdict_elements.contracts.as_str(),
+        report.verdict_elements.array_refinement.as_str(),
+        report.verdict_elements.index_refinement.as_str(),
+        report.verdict_elements.libevent_concurrency.as_str(),
     );
     for stage in &report.stages {
         let _ = writeln!(
@@ -1146,6 +1255,293 @@ void oob(void) {
         let filtered = run_pipeline(&manifest_path, &manifest, &only_parallel, false).unwrap();
         assert_eq!(filtered.stages.len(), 1);
         assert_eq!(filtered.verdict, PipelineVerdict::Safe);
+        assert_eq!(filtered.verdict_elements.composed(), filtered.verdict);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn verdict_elements_compose_monotonically_across_all_four_value_combinations() {
+        let all = [
+            PipelineVerdict::Safe,
+            PipelineVerdict::Pending,
+            PipelineVerdict::Unknown,
+            PipelineVerdict::Unsafe,
+        ];
+        for &c in &all {
+            for &a in &all {
+                for &i in &all {
+                    for &l in &all {
+                        let elements = VerdictElements {
+                            contracts: c,
+                            array_refinement: a,
+                            index_refinement: i,
+                            libevent_concurrency: l,
+                        };
+                        let expected = c.max(a).max(i).max(l);
+                        let composed = elements.composed();
+                        assert_eq!(composed, expected);
+
+                        // Monotonicity: raising any single element never lowers `composed()`.
+                        for &higher in &all {
+                            if higher >= c {
+                                let raised = VerdictElements {
+                                    contracts: higher,
+                                    ..elements
+                                };
+                                assert!(raised.composed() >= composed);
+                            }
+                            if higher >= a {
+                                let raised = VerdictElements {
+                                    array_refinement: higher,
+                                    ..elements
+                                };
+                                assert!(raised.composed() >= composed);
+                            }
+                            if higher >= i {
+                                let raised = VerdictElements {
+                                    index_refinement: higher,
+                                    ..elements
+                                };
+                                assert!(raised.composed() >= composed);
+                            }
+                            if higher >= l {
+                                let raised = VerdictElements {
+                                    libevent_concurrency: higher,
+                                    ..elements
+                                };
+                                assert!(raised.composed() >= composed);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn any_single_non_safe_element_prevents_safe_composition() {
+        let non_safe = [
+            PipelineVerdict::Pending,
+            PipelineVerdict::Unknown,
+            PipelineVerdict::Unsafe,
+        ];
+        for &v in &non_safe {
+            let cases = [
+                VerdictElements {
+                    contracts: v,
+                    array_refinement: PipelineVerdict::Safe,
+                    index_refinement: PipelineVerdict::Safe,
+                    libevent_concurrency: PipelineVerdict::Safe,
+                },
+                VerdictElements {
+                    contracts: PipelineVerdict::Safe,
+                    array_refinement: v,
+                    index_refinement: PipelineVerdict::Safe,
+                    libevent_concurrency: PipelineVerdict::Safe,
+                },
+                VerdictElements {
+                    contracts: PipelineVerdict::Safe,
+                    array_refinement: PipelineVerdict::Safe,
+                    index_refinement: v,
+                    libevent_concurrency: PipelineVerdict::Safe,
+                },
+                VerdictElements {
+                    contracts: PipelineVerdict::Safe,
+                    array_refinement: PipelineVerdict::Safe,
+                    index_refinement: PipelineVerdict::Safe,
+                    libevent_concurrency: v,
+                },
+            ];
+            for elements in cases {
+                assert_ne!(elements.composed(), PipelineVerdict::Safe);
+                assert_eq!(elements.composed(), v);
+            }
+        }
+    }
+
+    #[test]
+    fn element_verdict_derivation_is_fail_closed_for_bounds_and_parallel_reports() {
+        use qcore_c_gateway::array_bounds::ArrayBoundsReport;
+        use qcore_c_gateway::parallel_race::{
+            ParallelAuditReport, ParallelDiagnostic, ParallelDiagnosticKind,
+        };
+
+        let safe_bounds = ArrayBoundsReport {
+            verdict: RefinementVerdict::Safe,
+            checked_functions: 1,
+            checked_arrays: 1,
+            checked_accesses: 2,
+            safe_accesses: 2,
+            unknown_accesses: 0,
+            unsafe_accesses: 0,
+            diagnostics: Vec::new(),
+            function_verdicts: BTreeMap::new(),
+        };
+        assert_eq!(
+            crate::array_bounds_pass::array_refinement_verdict(&safe_bounds),
+            PipelineVerdict::Safe
+        );
+        assert_eq!(
+            crate::array_bounds_pass::index_refinement_verdict(&safe_bounds),
+            PipelineVerdict::Safe
+        );
+
+        let unknown_bounds = ArrayBoundsReport {
+            verdict: RefinementVerdict::Unknown,
+            unknown_accesses: 1,
+            ..safe_bounds.clone()
+        };
+        assert_eq!(
+            crate::array_bounds_pass::array_refinement_verdict(&unknown_bounds),
+            PipelineVerdict::Unknown
+        );
+        assert_eq!(
+            crate::array_bounds_pass::index_refinement_verdict(&unknown_bounds),
+            PipelineVerdict::Unknown
+        );
+
+        let unsafe_bounds = ArrayBoundsReport {
+            verdict: RefinementVerdict::Unsafe,
+            unknown_accesses: 1,
+            unsafe_accesses: 1,
+            ..safe_bounds
+        };
+        assert_eq!(
+            crate::array_bounds_pass::array_refinement_verdict(&unsafe_bounds),
+            PipelineVerdict::Unsafe
+        );
+        assert_eq!(
+            crate::array_bounds_pass::index_refinement_verdict(&unsafe_bounds),
+            PipelineVerdict::Unsafe
+        );
+
+        let safe_parallel = ParallelAuditReport {
+            verdict: ParallelVerdict::Safe,
+            worker_entries: BTreeSet::new(),
+            checked_functions: 1,
+            diagnostics: Vec::new(),
+        };
+        assert_eq!(
+            crate::parallel_race_pass::libevent_concurrency_verdict(&safe_parallel),
+            PipelineVerdict::Safe
+        );
+
+        let unknown_parallel = ParallelAuditReport {
+            verdict: ParallelVerdict::Unknown,
+            worker_entries: BTreeSet::new(),
+            checked_functions: 1,
+            diagnostics: vec![ParallelDiagnostic {
+                function: "worker".into(),
+                unit_path: "worker.c".into(),
+                line: 10,
+                verdict: ParallelVerdict::Unknown,
+                severity: None,
+                kind: ParallelDiagnosticKind::Unmodeled {
+                    reason: "unmodeled callback".into(),
+                },
+            }],
+        };
+        assert_eq!(
+            crate::parallel_race_pass::libevent_concurrency_verdict(&unknown_parallel),
+            PipelineVerdict::Unknown
+        );
+
+        let unsafe_parallel = ParallelAuditReport {
+            verdict: ParallelVerdict::Unsafe,
+            worker_entries: BTreeSet::new(),
+            checked_functions: 1,
+            diagnostics: vec![ParallelDiagnostic {
+                function: "worker".into(),
+                unit_path: "worker.c".into(),
+                line: 12,
+                verdict: ParallelVerdict::Unsafe,
+                severity: Some(UnsafeSeverity::High),
+                kind: ParallelDiagnosticKind::FreeBeforeJoin {
+                    target: "ctx".into(),
+                },
+            }],
+        };
+        assert_eq!(
+            crate::parallel_race_pass::libevent_concurrency_verdict(&unsafe_parallel),
+            PipelineVerdict::Unsafe
+        );
+    }
+
+    #[test]
+    fn pipeline_report_serializes_verdict_elements_and_preserves_existing_fields() {
+        let dir = temp_dir("serialize_elements");
+        let src_dir = dir.join("src");
+        fs::create_dir_all(&src_dir).unwrap();
+        fs::write(
+            src_dir.join("unknown_idx.c"),
+            r#"
+int read_at(int idx) {
+    int arr[4] = {0, 1, 2, 3};
+    return arr[idx];
+}
+"#,
+        )
+        .unwrap();
+
+        let manifest_path = dir.join("pipeline.json");
+        fs::write(
+            &manifest_path,
+            r#"{
+  "schema": "quirin-audit-pipeline-v1",
+  "name": "unit-unknown-elements",
+  "source_dirs": ["src"],
+  "stages": {
+    "parallel_races": { "enabled": true, "use_default_providers": false },
+    "array_bounds": { "enabled": true, "use_default_providers": false }
+  }
+}"#,
+        )
+        .unwrap();
+
+        let manifest = load_manifest(&manifest_path).unwrap();
+        let report = run_pipeline(&manifest_path, &manifest, &BTreeSet::new(), false).unwrap();
+
+        assert_eq!(report.verdict, PipelineVerdict::Unknown);
+        assert_eq!(report.verdict_elements.composed(), report.verdict);
+        assert_eq!(report.verdict_elements.contracts, PipelineVerdict::Safe);
+        assert_eq!(
+            report.verdict_elements.libevent_concurrency,
+            PipelineVerdict::Safe
+        );
+        assert_eq!(
+            report.verdict_elements.array_refinement,
+            PipelineVerdict::Unknown
+        );
+        assert_eq!(
+            report.verdict_elements.index_refinement,
+            PipelineVerdict::Unknown
+        );
+        assert!(!report.blocking);
+
+        let json_val: Value = serde_json::to_value(&report).unwrap();
+        // Existing top-level fields preserved.
+        assert_eq!(json_val["schema"], SCHEMA_V1);
+        assert_eq!(json_val["name"], "unit-unknown-elements");
+        assert!(json_val["manifest"].is_string());
+        assert_eq!(json_val["verdict"], "Unknown");
+        assert_eq!(json_val["blocking"], false);
+        assert!(json_val["elapsed_ms"].is_u64());
+        // New structured verdict_elements serialized cleanly.
+        assert_eq!(json_val["verdict_elements"]["contracts"], "Safe");
+        assert_eq!(json_val["verdict_elements"]["array_refinement"], "Unknown");
+        assert_eq!(json_val["verdict_elements"]["index_refinement"], "Unknown");
+        assert_eq!(json_val["verdict_elements"]["libevent_concurrency"], "Safe");
+        // Stage-level verdict_elements serialized cleanly alongside existing fields.
+        let stages = json_val["stages"].as_array().unwrap();
+        assert_eq!(stages.len(), 2);
+        assert_eq!(stages[0]["stage"], "parallel-races");
+        assert_eq!(stages[0]["verdict"], "Safe");
+        assert_eq!(stages[0]["verdict_elements"]["LibeventConcurrency"], "Safe");
+        assert_eq!(stages[1]["stage"], "array-bounds");
+        assert_eq!(stages[1]["verdict"], "Unknown");
+        assert_eq!(stages[1]["verdict_elements"]["ArrayRefinement"], "Unknown");
+        assert_eq!(stages[1]["verdict_elements"]["IndexRefinement"], "Unknown");
 
         let _ = fs::remove_dir_all(&dir);
     }

@@ -3498,6 +3498,43 @@ At every call site carrying `PtrNullnessHandoffEffect { param_index, nullable }`
 
 **Implementation & Provenance.** `qcore_schemas::contract::PtrNullnessHandoffEffect`, `crates/qcore-contract/src/ptr_nullness_handoff.rs`, `crates/qcore-contract/src/contract_loader.rs`, `crates/qcore-contract/src/extern_bridge.rs`, `crates/qcore-c-gateway/src/legacy_transfer.rs`, `crates/qcore-c-gateway/src/callback_contracts.rs`, `crates/qcore-c-gateway/src/contract_clause_standing.rs`. Lean model: `QCore.PtrNullnessHandoff` (`proof/QCore/PtrNullnessHandoff.lean`, `proof/AuditPtrNullnessHandoff.lean`, `proof/QCore/Vectors/PtrNullnessHandoffVectors.lean`). Card: `U12`.
 
+<a id="c0429-event-loop-registration-custody"></a>
+#### C04.29. Event-loop registration custody (`resource_event_registered`, `resource_event_unregistered`)
+
+Event-loop registration APIs (such as Monkey's `mk_event_add` and `mk_event_del` in Fluent Bit) that register or deregister an owner object's embedded event structure with a bounded-capacity event loop (default `DEFAULT_EVENT_LOOP_CAPACITY = 256` seats) are declared with:
+
+```qcore
+ensures normal resource_event_registered(evl, owner);
+// and
+ensures normal resource_event_unregistered(evl, owner);
+```
+
+##### Placement rules (total-or-reject)
+
+* Both `evl` and `owner` MUST name distinct existing parameters of the declaration.
+* Both `evl` and `owner` MUST have depth-one pointer types (`ptr<mut, T>` or `ptr<const, T>` where `T` is not `ptr<...>`).
+* Both `evl` and `owner` MUST have parameter custody mode `resource_borrowed(...)`.
+* A declaration MUST NOT state more than one `resource_event_registered` / `resource_event_unregistered` clause for the same `(evl, owner)` parameter pair.
+
+##### Mandatory consumer semantics (strictly gated, fail-closed)
+
+The consumer tracks per-owner registration state (`Unregistered` / `Registered(loop)` / `Unknown`, where differing states across CFG edges join to `Unknown`) and per-loop bounded seat occupancy (`BoundedLoopSeats`, default 256 seats), delegating every transition and release check to `qcore_contract::event_loop_concurrency` (mirroring `QCore.EventLoopConcurrency`, pinned in `event_loop_concurrency.vectors.json`):
+
+1. **Registration (`resource_event_registered(evl, owner)`):** evaluate `decide_register_transition(reg, EventOp::Add, seats)`:
+   * `Unregistered` with an available seat (`occupied_seats < capacity`): reserve one seat and transition `owner` to `Registered(evl)`.
+   * Full seat budget (`CapacityFull`), already registered, destroyed/unknown loop, or unknown owner: fail closed as `Unknown` (`event-loop-capacity-full` or `event-loop-registration-unknown`).
+2. **Deregistration (`resource_event_unregistered(evl, owner)`):** evaluate `decide_register_transition(reg, EventOp::Del, seats)`:
+   * `Registered(evl)` matching the same loop: release one seat and transition `owner` to `Unregistered`.
+   * `Unregistered`: idempotent `Unregistered`.
+   * Wrong loop (`RegisteredOtherLoop`), unknown loop, or unknown registration state: fail closed as `Unknown` (`event-loop-registration-unknown`) and widen `owner` to `Unknown`.
+   * Destroyed loop (`LoopDangling`): refuse as `Unsafe` (`UseAfterRelease`).
+3. **Owner release (`resource_released` / `resource_released_if_heap` / `free`):** evaluate `decide_free(reg, loop_state)`:
+   * `Unregistered`: proceed normally (`Safe` when otherwise valid).
+   * `Registered(_)` on a live loop: emit `UseAfterRelease` (`Unsafe` — event-loop use-after-free).
+   * `Unknown` or destroyed/unknown loop: fail closed as `Unknown` (`event-loop-registration-unknown`).
+
+**Implementation & Provenance.** `qcore_schemas::contract::{EventRegistrationOp, EventRegistrationEffect}`, `crates/qcore-contract/src/event_loop_concurrency.rs`, `crates/qcore-contract/src/contract_loader.rs`, `crates/qcore-contract/src/extern_bridge.rs`, `crates/qcore-c-gateway/src/legacy_transfer.rs`, `crates/qcore-c-gateway/src/callback_contracts.rs`, `crates/qcore-c-gateway/src/contract_clause_standing.rs`, `crates/qcore-c-gateway/src/legacy_correlated_guard.rs`. Lean model: `QCore.EventLoopConcurrency` (`proof/QCore/EventLoopConcurrency.lean`, `proof/AuditEventLoopConcurrency.lean`, `proof/QCore/Vectors/EventLoopConcurrencyVectors.lean`). Cards: `U16`, `V1`.
+
 
 # Part III — Contract Governance, Trust Standing, and Bundle Lifecycle
 

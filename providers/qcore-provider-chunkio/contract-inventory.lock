@@ -168,8 +168,8 @@
       "sha256": "356391f2e1921eee92394192735315e055f5f0b186d29deaf627c5c5ad6daf99"
     },
     "chunkio/chunkio.qv": {
-      "clause_count": 17,
-      "declaration_count": 5,
+      "clause_count": 22,
+      "declaration_count": 6,
       "declarations": [
         {
           "clauses": 3,
@@ -227,17 +227,23 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "cio_set_realloc_size_hint",
+          "resource_mode": null,
+          "resource_table": "retaining"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "fae0c36ee1e885859ad7e8f606ba06e9a86a37dd60620cd3bc7fcedaad7229a6"
+      "sha256": "ec82e454bccdbff6887683d5399901502da0f2447839960184319536456d6b03"
     },
     "chunkio/cio_chunk.qv": {
-      "clause_count": 70,
-      "declaration_count": 15,
+      "clause_count": 82,
+      "declaration_count": 19,
       "declarations": [
         {
           "clauses": 4,
@@ -393,13 +399,50 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "cio_chunk_get_content_end_pos",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "cio_chunk_tx_commit",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        },
+        {
+          "clauses": 3,
+          "name": "cio_chunk_tx_rollback",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 2,
+          "name": "cio_version",
+          "resource_mode": {
+            "parameters": [],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "3d45a0b2f4faef720cfed054eeded1cd7c87473fd45b1f29fec4614d9f3cadce"
+      "sha256": "25bed642798bcbce4bc184b775188e7d75b3955929c011739c6e07a50293e89e"
     },
     "chunkio/cio_error.qv": {
       "clause_count": 12,

@@ -244,3 +244,43 @@ contract {
     ensures normal resource_borrowed(max_split);
     ensures normal resource_return_owned(nullable);
 };
+
+// Card W2-U12-Harvest-CFL-Core, audited against Fluent Bit
+// da48bebbd878116853252914d9766491449e770f:
+// - `flb_utils_hex2int` (`src/flb_utils.c:739-773`,
+//   `include/fluent-bit/flb_utils.h:53`): parses up to `len` hex characters
+//   from `hex` into an `int64_t` (or `-1` on invalid input/overflow);
+//   allocates, frees, and retains nothing.
+extern fn flb_utils_hex2int(hex: ptr<mut, u8>, len: i32) -> i64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(hex);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+// - `flb_utils_split_free_entry` (`src/flb_utils.c:509-514`,
+//   `include/fluent-bit/flb_utils.h:48`): unconditionally unlinks
+//   `&entry->_head`, calls `flb_free(entry->value)` and `flb_free(entry)`.
+//   Releases `entry` (`nonnull`, no leading NULL guard).
+extern fn flb_utils_split_free_entry(entry: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(entry, nonnull);
+    ensures normal resource_return_none();
+};
+
+// - `flb_utils_time_to_seconds_strict` (`src/flb_utils.c:800-833`,
+//   `include/fluent-bit/flb_utils.h:55`): validates that `time` is a positive
+//   decimal integer within `INT_MAX`, writes `*seconds = result` and returns
+//   `0` on success (or `-1` on failure without modifying `*seconds`). Allocates,
+//   frees, and retains nothing.
+extern fn flb_utils_time_to_seconds_strict(time: ptr<const, u8>,
+                                           seconds: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(time);
+    ensures normal resource_borrowed(seconds);
+    ensures normal resource_on_return(eq, 0, resource_written(seconds));
+    ensures normal resource_return_none();
+};

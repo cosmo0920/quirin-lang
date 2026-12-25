@@ -652,3 +652,44 @@ contract {
     ensures normal resource_retained_by(chunk, result, nullable);
     ensures normal resource_return_owned(nullable);
 };
+
+// Card W2-U12-Harvest-CFL-Core, audited against Fluent Bit
+// da48bebbd878116853252914d9766491449e770f:
+// - `flb_mp_accessor_create` (`src/flb_mp.c:1807-1851`,
+//   `include/fluent-bit/flb_mp.h:112`): allocates a `struct flb_mp_accessor *`
+//   via `flb_calloc`, builds independent `flb_record_accessor` entries from
+//   `slist_patterns`, allocates `mpa->matches`, and returns the caller-owned
+//   accessor (released by `flb_mp_accessor_destroy`) or `NULL`. Borrows
+//   `slist_patterns`.
+extern fn flb_mp_accessor_create(slist_patterns: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(slist_patterns);
+    ensures normal resource_return_owned(nullable);
+};
+
+// - `flb_mp_accessor_set_active` (`src/flb_mp.c:1765-1774`,
+//   `include/fluent-bit/flb_mp.h:117`): updates `mp_ra->is_active = status` for
+//   each entry in `mpa->ra_list`; allocates, frees, and retains nothing.
+extern fn flb_mp_accessor_set_active(mpa: ptr<mut, u8>, status: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mpa);
+    ensures normal resource_borrowed(status);
+    ensures normal resource_return_none();
+};
+
+// - `flb_mp_accessor_set_active_by_pattern` (`src/flb_mp.c:1777-1800`,
+//   `include/fluent-bit/flb_mp.h:118-119`): finds `pattern` in `mpa->ra_list`,
+//   sets `mp_ra->is_active = status`, and returns `0` or `-1`; allocates,
+//   frees, and retains nothing.
+extern fn flb_mp_accessor_set_active_by_pattern(mpa: ptr<mut, u8>,
+                                                pattern: ptr<const, u8>,
+                                                status: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mpa);
+    ensures normal resource_borrowed(pattern);
+    ensures normal resource_borrowed(status);
+    ensures normal resource_return_none();
+};

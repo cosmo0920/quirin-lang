@@ -48,3 +48,20 @@ contract {
     ensures normal resource_borrowed(ctx);
     ensures normal resource_return_none();
 };
+
+// `cio_set_realloc_size_hint` (`lib/chunkio/src/chunkio.c:341-359`,
+// `lib/chunkio/include/chunkio/chunkio.h:135`, audited at Fluent Bit
+// da48bebbd878116853252914d9766491449e770f): validates `realloc_size_hint`
+// against `[CIO_REALLOC_HINT_MIN, CIO_REALLOC_HINT_MAX]` (calling
+// `cio_log_error(ctx, ...)` on out-of-range values, invoking
+// `cio_options.log_cb`), assigns `ctx->realloc_size_hint`, and returns `0` or
+// `-1`. Borrows `ctx` and `realloc_size_hint`.
+extern fn cio_set_realloc_size_hint(ctx: ptr<mut, u8>,
+                                    realloc_size_hint: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(realloc_size_hint);
+    ensures normal resource_callback_member_invoked(ctx, cio_options.log_cb, ctx, _, _, _, _);
+    ensures normal resource_return_none();
+};

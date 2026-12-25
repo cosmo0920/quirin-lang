@@ -397,3 +397,72 @@ contract {
     ensures normal resource_borrowed(size);
     ensures normal resource_return_none();
 };
+
+// Card W2-U12-Harvest-CFL-Core (§C04.28 `resource_consumed_on_nonnull_result`),
+// audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `cfl_variant_create_from_array` (`lib/cfl/src/cfl_variant.c:354-371`,
+//   `lib/cfl/include/cfl/cfl_variant.h:86`): allocates a heap-owned variant via
+//   `cfl_variant_create()`; if non-NULL and `value != NULL`, claims `value` via
+//   `cfl_container_claim_array(value, instance)` (freeing `instance` and
+//   returning `NULL` on claim failure). `value` is consumed iff the returned
+//   variant is non-NULL; `value == NULL` is permitted (`nullable`).
+extern fn cfl_variant_create_from_array(value: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(value);
+    ensures normal resource_consumed_on_nonnull_result(value, nullable);
+    ensures normal resource_return_owned(nullable);
+};
+
+// - `cfl_variant_create_from_kvlist` (`lib/cfl/src/cfl_variant.c:373-390`,
+//   `lib/cfl/include/cfl/cfl_variant.h:88`): allocates a heap-owned variant via
+//   `cfl_variant_create()`; if non-NULL and `value != NULL`, claims `value` via
+//   `cfl_container_claim_kvlist(value, instance)` (freeing `instance` and
+//   returning `NULL` on claim failure). `value` is consumed iff the returned
+//   variant is non-NULL; `value == NULL` is permitted (`nullable`).
+extern fn cfl_variant_create_from_kvlist(value: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(value);
+    ensures normal resource_consumed_on_nonnull_result(value, nullable);
+    ensures normal resource_return_owned(nullable);
+};
+
+// - `cfl_variant_create_from_array_in` (`lib/cfl/src/cfl_variant.c:573-592`,
+//   `lib/cfl/include/cfl/cfl_variant.h:112-113`): returns `NULL` if
+//   `value != NULL && value->arena != arena`; otherwise allocates via
+//   `cfl_variant_create_in(arena)` and claims `value` via
+//   `cfl_container_claim_array(value, instance)` when `value != NULL`
+//   (releasing `instance` and returning `NULL` on claim failure). `value` is
+//   consumed iff the returned variant is non-NULL (`nullable`).
+extern fn cfl_variant_create_from_array_in(arena: ptr<mut, u8>, value: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(arena);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_consumed_on_nonnull_result(value, nullable);
+    ensures normal resource_return_arena_or_owned(arena, nullable);
+};
+
+// - `cfl_variant_create_from_kvlist_in` (`lib/cfl/src/cfl_variant.c:594-613`,
+//   `lib/cfl/include/cfl/cfl_variant.h:114-115`): returns `NULL` if
+//   `value != NULL && value->arena != arena`; otherwise allocates via
+//   `cfl_variant_create_in(arena)` and claims `value` via
+//   `cfl_container_claim_kvlist(value, instance)` when `value != NULL`
+//   (releasing `instance` and returning `NULL` on claim failure). `value` is
+//   consumed iff the returned variant is non-NULL (`nullable`).
+extern fn cfl_variant_create_from_kvlist_in(arena: ptr<mut, u8>, value: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(arena);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_consumed_on_nonnull_result(value, nullable);
+    ensures normal resource_return_arena_or_owned(arena, nullable);
+};
+
+// Omitted fail-closed:
+// - `cfl_variant_create_from_reference_in` (`lib/cfl/src/cfl_variant.c:560-571`,
+//   `lib/cfl/include/cfl/cfl_variant.h:110-111`): retains `value` in the
+//   returned variant (`as_reference`) while returning
+//   `resource_return_arena_or_owned(arena, nullable)`; the loader requires
+//   `resource_return_owned(nullable)` for `resource_retained_by(..., result, nullable)`.

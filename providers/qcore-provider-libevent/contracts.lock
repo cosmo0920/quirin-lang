@@ -7,6 +7,30 @@
   "fluent_bit_revision": "da48bebbd878116853252914d9766491449e770f",
   "pinned": [
     {
+      "function": "MK_EVENT_INIT",
+      "module": "monkey/mk_event.qv",
+      "contract_sha256": "7a5598ffa69a70e3e347bb49ddf5a7ba8d88c246532c9906f17fda77c88d01f4",
+      "pinned_at": "2026-12-25T11:49:07Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/monkey/include/monkey/mk_core/mk_event.h",
+              "kind": "definition",
+              "declaration_sha256": "98961e7e9cd466062a972c5c2bc27741efb9108142e9499f6dd731746bb8177f",
+              "body_sha256": "92f5389e371da0a474642f41c21d8ddad8ec9877e099043031feebd42e1e1f09"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "MK_EVENT_NEW",
       "module": "monkey/scalar_observation.qv",
       "contract_sha256": "02b7a311ef042c3ca2bb07a3fe5f3e79306868934dd7a5af2a339408a3f586e8",
@@ -45,6 +69,30 @@
               "kind": "definition",
               "declaration_sha256": "977af6c4f8376929fa8a04b29bc50360be7a07b1145910f9e51d4254ee3df0e5",
               "body_sha256": "f53aae227f0a2ca5b36386ed54daa13f6e0ab9e619539534b124e0e67cc37a41"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "MK_EVENT_ZERO",
+      "module": "monkey/mk_event.qv",
+      "contract_sha256": "bf96c8ddc561c719e978d4ea276ae8ef78fd4de75ab2a2dae3d22fd157e0644d",
+      "pinned_at": "2026-12-25T11:49:07Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/monkey/include/monkey/mk_core/mk_event.h",
+              "kind": "definition",
+              "declaration_sha256": "abfba11c78753f9875e86387b197dc694b9229b9d1d269a962b3598a4fb4371b",
+              "body_sha256": "f1fc4334a899205b0cbb65227197559148c67ec6055105f0fccd0d80b72719d7"
             }
           ]
         }
@@ -1218,6 +1266,35 @@
       ]
     },
     {
+      "function": "mk_event_backend",
+      "module": "monkey/mk_event.qv",
+      "contract_sha256": "e133b36c607a452cb25e79f0fef634d2bad4f9bf4ca01ec59f219f477855d947",
+      "pinned_at": "2026-12-25T11:49:07Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/monkey/include/monkey/mk_core/mk_event.h",
+              "kind": "declaration",
+              "declaration_sha256": "97703e7c221ccbca9d32c036b951035f0f271b79b184024531aeb527950b0965"
+            },
+            {
+              "path": "lib/monkey/mk_core/mk_event.c",
+              "kind": "definition",
+              "declaration_sha256": "97703e7c221ccbca9d32c036b951035f0f271b79b184024531aeb527950b0965",
+              "body_sha256": "28fccdad6beed605e2c9a20b5bf1ac7393be9df89206a02a09f34a763ed72739"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "mk_event_channel_create",
       "module": "monkey/event_loop.qv",
       "contract_sha256": "c35a1f29a20f705a826a780d35e24aee345953cb4968a4394226ed2ff4783351",
@@ -1371,6 +1448,64 @@
               "kind": "definition",
               "declaration_sha256": "6334f75c42fdff5b53409b6848d255da8a40d91bef26c6593ae299206fe18a79",
               "body_sha256": "830068f0de2d4454d96463f680b865fca3fe9430d5a2165d93e982827eaef1d4"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "mk_event_init",
+      "module": "monkey/mk_event.qv",
+      "contract_sha256": "a4ed59264675789022e3f09faadc0d9bb3683c1ab573a1e7f07b0aad51f75ed3",
+      "pinned_at": "2026-12-25T11:49:07Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/monkey/include/monkey/mk_core/mk_event.h",
+              "kind": "declaration",
+              "declaration_sha256": "b7cb59209d26decf32cd0061672c1ac39046c425cdaa1d5618e6a89049d2548e"
+            },
+            {
+              "path": "lib/monkey/mk_core/mk_event.c",
+              "kind": "definition",
+              "declaration_sha256": "b7cb59209d26decf32cd0061672c1ac39046c425cdaa1d5618e6a89049d2548e",
+              "body_sha256": "bffc5bb8b6af9c301e813f0e1ed132acbdd61868ad636d6eaac32829d469ba6b"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "mk_event_inject",
+      "module": "monkey/mk_event.qv",
+      "contract_sha256": "b4dd667d51b2c7b04f6428175653cbc4bbfd6507ede99a038c9d8da6769e833f",
+      "pinned_at": "2026-12-25T11:49:07Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/monkey/include/monkey/mk_core/mk_event.h",
+              "kind": "declaration",
+              "declaration_sha256": "a7f4e417da0a6bc189f11704ed0344b487ca0d4b329e2690b816df92ef06abdc"
+            },
+            {
+              "path": "lib/monkey/mk_core/mk_event.c",
+              "kind": "definition",
+              "declaration_sha256": "a7f4e417da0a6bc189f11704ed0344b487ca0d4b329e2690b816df92ef06abdc",
+              "body_sha256": "2c8ae93720cd3e698f236719b72098f3d6bb42ba870fbdbe3012ee2a4af41c56"
             }
           ]
         }
@@ -1689,6 +1824,35 @@
               "kind": "definition",
               "declaration_sha256": "9569eb8d752fdc658c2cd91899257ea6dd7a5a858bf4d082292051eab0101808",
               "body_sha256": "3a35c4885252b30262d0251e7cac944f9abf588811ac79e86e72cf93dbf280dc"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "mk_event_wait_2",
+      "module": "monkey/mk_event.qv",
+      "contract_sha256": "010ff68f3904dde6d5438357fd639d7ad3f6e497868beb095cfc1275f5261434",
+      "pinned_at": "2026-12-25T11:49:07Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/monkey/include/monkey/mk_core/mk_event.h",
+              "kind": "declaration",
+              "declaration_sha256": "b92c467110a336b36d8e32fc43cc7d7717068bae8ae5043fac2d34afbd34de62"
+            },
+            {
+              "path": "lib/monkey/mk_core/mk_event.c",
+              "kind": "definition",
+              "declaration_sha256": "b92c467110a336b36d8e32fc43cc7d7717068bae8ae5043fac2d34afbd34de62",
+              "body_sha256": "aa21589680f3fad191857da8b92da8efc44dda876a8672483d626563ca81c98e"
             }
           ]
         }

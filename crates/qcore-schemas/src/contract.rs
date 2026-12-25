@@ -422,6 +422,34 @@ pub struct ResourceFunctionContract {
     /// remain byte-identical.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ptr_nullness_handoffs: Vec<PtrNullnessHandoffEffect>,
+    /// Card V1 (§C04.29, `QCore.EventLoopConcurrency`):
+    /// `resource_event_registered(evl, owner)` and
+    /// `resource_event_unregistered(evl, owner)` clauses declaring that the
+    /// callee registers or unregisters `owner`'s embedded event with event loop
+    /// `evl`. Omitted when empty so existing serialized contracts remain
+    /// byte-identical.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub event_registrations: Vec<EventRegistrationEffect>,
+}
+
+/// Card V1 (§C04.29, `QCore.EventLoopConcurrency`): event-loop registration
+/// custody operation declared by `resource_event_registered(evl, owner)` or
+/// `resource_event_unregistered(evl, owner)`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub enum EventRegistrationOp {
+    Register,
+    Unregister,
+}
+
+/// Card V1 (§C04.29, `QCore.EventLoopConcurrency`):
+/// `resource_event_registered(evl, owner)` /
+/// `resource_event_unregistered(evl, owner)` — the callee registers or
+/// unregisters `owner_param`'s embedded event with event loop `loop_param`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct EventRegistrationEffect {
+    pub loop_param: usize,
+    pub owner_param: usize,
+    pub op: EventRegistrationOp,
 }
 
 /// Card U12 (§C04.14.3 / §C04.28, `QCore.PtrNullnessHandoff`):
@@ -645,6 +673,9 @@ impl std::fmt::Debug for ResourceFunctionContract {
         if !self.ptr_nullness_handoffs.is_empty() {
             debug.field("ptr_nullness_handoffs", &self.ptr_nullness_handoffs);
         }
+        if !self.event_registrations.is_empty() {
+            debug.field("event_registrations", &self.event_registrations);
+        }
         debug.finish()
     }
 }
@@ -672,6 +703,7 @@ impl ResourceFunctionContract {
             member_slot_outs: Vec::new(),
             field_unchanged: Vec::new(),
             ptr_nullness_handoffs: Vec::new(),
+            event_registrations: Vec::new(),
         }
     }
 
@@ -707,6 +739,9 @@ impl ResourceFunctionContract {
         // Card S3 (Rule 11rb, §C04.27): field-invariance clauses state a
         // frame non-mutation property, not custody.
         projection.field_unchanged.clear();
+        // Card V1 (§C04.29): no derived summary states event-loop registration
+        // custody.
+        projection.event_registrations.clear();
         projection
     }
 

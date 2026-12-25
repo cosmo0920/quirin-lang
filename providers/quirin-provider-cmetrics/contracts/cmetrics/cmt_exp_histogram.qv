@@ -47,3 +47,17 @@ contract {
     ensures normal resource_borrowed(label_vals);
     ensures normal resource_return_borrowed_from(exp_histogram, nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `cmt_exp_histogram_destroy`
+//   (`lib/cmetrics/src/cmt_exp_histogram.c:202-214`,
+//   `lib/cmetrics/include/cmetrics/cmt_exp_histogram.h:63`): no leading NULL
+//   guard (unlinks `&exp_histogram->_head` immediately), tears down `opts` and
+//   `map`, frees `exp_histogram`, and returns `0`. Releases `exp_histogram`
+//   (`nonnull`).
+extern fn cmt_exp_histogram_destroy(exp_histogram: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(exp_histogram, nonnull);
+    ensures normal resource_return_none();
+};

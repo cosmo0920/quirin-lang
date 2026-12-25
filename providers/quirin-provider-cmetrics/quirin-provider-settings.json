@@ -2,7 +2,10 @@
   "checkers": [
     {
       "functions": [
-        "cmt_label_add"
+        "cmt_expire",
+        "cmt_initialize",
+        "cmt_label_add",
+        "cmt_version"
       ],
       "module": "cmetrics/cmetrics.qv",
       "package": "checkers/cmetrics-check"
@@ -73,6 +76,7 @@
     },
     {
       "functions": [
+        "cmt_encode_cloudwatch_emf_destroy",
         "pack_metrics"
       ],
       "module": "cmetrics/cmt_encode_cloudwatch_emf.qv",
@@ -154,6 +158,7 @@
     },
     {
       "functions": [
+        "cmt_exp_histogram_destroy",
         "cmt_exp_histogram_set_default",
         "exp_histogram_get_metric"
       ],
@@ -897,6 +902,16 @@
       "variadic": false
     },
     {
+      "arity": 1,
+      "function": "cmt_encode_cloudwatch_emf_destroy",
+      "module": "cmetrics/cmt_encode_cloudwatch_emf.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
       "arity": 3,
       "function": "cmt_encode_msgpack_create",
       "module": "cmetrics/cmt_encode_msgpack.qv",
@@ -990,6 +1005,16 @@
       "variadic": false
     },
     {
+      "arity": 1,
+      "function": "cmt_exp_histogram_destroy",
+      "module": "cmetrics/cmt_exp_histogram.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
       "arity": 16,
       "function": "cmt_exp_histogram_set_default",
       "module": "cmetrics/cmt_exp_histogram.qv",
@@ -1026,6 +1051,17 @@
         "ptr<mut, u8>"
       ],
       "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "cmt_expire",
+      "module": "cmetrics/cmetrics.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u64"
+      ],
+      "result": "unit",
       "variadic": false
     },
     {
@@ -1194,6 +1230,14 @@
         "ptr<mut, ptr<mut, u8>>"
       ],
       "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 0,
+      "function": "cmt_initialize",
+      "module": "cmetrics/cmetrics.qv",
+      "parameters": [],
+      "result": "unit",
       "variadic": false
     },
     {
@@ -1884,6 +1928,14 @@
         "ptr<mut, ptr<mut, u8>>"
       ],
       "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 0,
+      "function": "cmt_version",
+      "module": "cmetrics/cmetrics.qv",
+      "parameters": [],
+      "result": "ptr<mut, u8>",
       "variadic": false
     },
     {

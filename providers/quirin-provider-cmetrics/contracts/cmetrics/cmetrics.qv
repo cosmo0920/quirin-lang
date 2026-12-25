@@ -12,3 +12,35 @@ contract {
     ensures normal resource_borrowed(val);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `cmt_initialize` (`lib/cmetrics/src/cmetrics.c:38-41`,
+//   `lib/cmetrics/include/cmetrics/cmetrics.h:77`): calls
+//   `cmt_atomic_initialize()`. No parameters, no custody transfer.
+// - `cmt_expire` (`lib/cmetrics/src/cmetrics.c:148-201`,
+//   `lib/cmetrics/include/cmetrics/cmetrics.h:83`): NULL-guarded; expires
+//   metrics in-place on `cmt`'s internal maps via `cmt_map_metrics_expire`.
+//   Borrows `cmt` and `expiration`.
+// - `cmt_version` (`lib/cmetrics/src/cmetrics.c:208-211`,
+//   `lib/cmetrics/include/cmetrics/cmetrics.h:82`): returns static string
+//   literal `CMT_VERSION_STR`. Returns no custody.
+
+extern fn cmt_initialize() -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_expire(cmt: ptr<mut, u8>, expiration: u64) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmt);
+    ensures normal resource_borrowed(expiration);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_version() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};

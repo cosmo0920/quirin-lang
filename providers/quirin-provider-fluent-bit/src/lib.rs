@@ -1116,6 +1116,18 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/plugins/out_es/es_conf.qv"),
     ),
     (
+        "fluent_bit/plugins/out_file/file_rotate.qv",
+        include_str!("../contracts/fluent_bit/plugins/out_file/file_rotate.qv"),
+    ),
+    (
+        "fluent_bit/plugins/out_forward/forward.qv",
+        include_str!("../contracts/fluent_bit/plugins/out_forward/forward.qv"),
+    ),
+    (
+        "fluent_bit/plugins/out_forward/forward_format.qv",
+        include_str!("../contracts/fluent_bit/plugins/out_forward/forward_format.qv"),
+    ),
+    (
         "fluent_bit/plugins/out_gcs/gcs.qv",
         include_str!("../contracts/fluent_bit/plugins/out_gcs/gcs.qv"),
     ),
@@ -1138,6 +1150,30 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     (
         "fluent_bit/plugins/out_kafka/kafka_topic.qv",
         include_str!("../contracts/fluent_bit/plugins/out_kafka/kafka_topic.qv"),
+    ),
+    (
+        "fluent_bit/plugins/out_kinesis_firehose/firehose.qv",
+        include_str!("../contracts/fluent_bit/plugins/out_kinesis_firehose/firehose.qv"),
+    ),
+    (
+        "fluent_bit/plugins/out_kinesis_firehose/firehose_api.qv",
+        include_str!("../contracts/fluent_bit/plugins/out_kinesis_firehose/firehose_api.qv"),
+    ),
+    (
+        "fluent_bit/plugins/out_kinesis_streams/kinesis.qv",
+        include_str!("../contracts/fluent_bit/plugins/out_kinesis_streams/kinesis.qv"),
+    ),
+    (
+        "fluent_bit/plugins/out_kinesis_streams/kinesis_api.qv",
+        include_str!("../contracts/fluent_bit/plugins/out_kinesis_streams/kinesis_api.qv"),
+    ),
+    (
+        "fluent_bit/plugins/out_loki/loki.qv",
+        include_str!("../contracts/fluent_bit/plugins/out_loki/loki.qv"),
+    ),
+    (
+        "fluent_bit/plugins/out_nats/nats.qv",
+        include_str!("../contracts/fluent_bit/plugins/out_nats/nats.qv"),
     ),
     (
         "fluent_bit/plugins/out_opensearch/os_conf.qv",
@@ -1416,12 +1452,20 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/stream_processor/flb_sp.qv"),
     ),
     (
+        "fluent_bit/stream_processor/flb_sp_aggregate_func.qv",
+        include_str!("../contracts/fluent_bit/stream_processor/flb_sp_aggregate_func.qv"),
+    ),
+    (
         "fluent_bit/stream_processor/flb_sp_func_record.qv",
         include_str!("../contracts/fluent_bit/stream_processor/flb_sp_func_record.qv"),
     ),
     (
         "fluent_bit/stream_processor/flb_sp_func_time.qv",
         include_str!("../contracts/fluent_bit/stream_processor/flb_sp_func_time.qv"),
+    ),
+    (
+        "fluent_bit/stream_processor/flb_sp_groupby.qv",
+        include_str!("../contracts/fluent_bit/stream_processor/flb_sp_groupby.qv"),
     ),
     (
         "fluent_bit/stream_processor/flb_sp_key.qv",

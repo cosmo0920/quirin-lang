@@ -1,0 +1,53 @@
+// Contracts for plugins/out_kinesis_streams/kinesis_api.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `process_and_send_to_kinesis`
+//   (`plugins/out_kinesis_streams/kinesis_api.c:734-840`): borrows all
+//   arguments; initializes and destroys a stack-local `flb_log_event_decoder`
+//   on all paths, sending events through `buf` and resetting `buf`.
+// - `put_records`
+//   (`plugins/out_kinesis_streams/kinesis_api.c:1078-1168`): borrows all
+//   arguments; creates a temporary `flb_http_client` (and optional error
+//   `flb_sds_t`), destroying both on every return path.
+// - `kinesis_flush_destroy`
+//   (`plugins/out_kinesis_streams/kinesis_api.c:1171-1183`): guards
+//   `if (buf)`, destroys `buf->agg_buf` when initialized, frees interior
+//   buffers (`tmp_buf`, `out_buf`, `events`, `event_buf`), and calls
+//   `flb_free(buf)`. Releases nullable `buf`.
+
+extern fn process_and_send_to_kinesis(ctx: ptr<mut, u8>,
+                                      buf: ptr<mut, u8>,
+                                      data: ptr<const, u8>,
+                                      bytes: usize,
+                                      config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};
+
+extern fn put_records(ctx: ptr<mut, u8>,
+                      buf: ptr<mut, u8>,
+                      payload_size: usize,
+                      num_records: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(payload_size);
+    ensures normal resource_borrowed(num_records);
+    ensures normal resource_return_none();
+};
+
+extern fn kinesis_flush_destroy(buf: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(buf, nullable);
+    ensures normal resource_return_none();
+};

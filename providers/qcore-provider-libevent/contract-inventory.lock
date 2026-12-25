@@ -745,6 +745,86 @@
       "premises": {},
       "sha256": "8a982bfef7a5e93bc6b6bc5b954e13afa98334d3663640d0c8619cfd2f991eb8"
     },
+    "monkey/mk_event.qv": {
+      "clause_count": 23,
+      "declaration_count": 6,
+      "declarations": [
+        {
+          "clauses": 2,
+          "name": "mk_event_init",
+          "resource_mode": {
+            "parameters": [],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "mk_event_inject",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "mk_event_wait_2",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 2,
+          "name": "mk_event_backend",
+          "resource_mode": {
+            "parameters": [],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "MK_EVENT_INIT",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "MK_EVENT_ZERO",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "74915d9d1dc3793eaa47ec5a59920574a6d728f2dc7689ac60023a08aa0eefb2"
+    },
     "monkey/mk_fifo.qv": {
       "clause_count": 4,
       "declaration_count": 1,
@@ -2250,6 +2330,7 @@
     "monkey/logging.qv",
     "monkey/memory.qv",
     "monkey/mk_config.qv",
+    "monkey/mk_event.qv",
     "monkey/mk_fifo.qv",
     "monkey/mk_file.qv",
     "monkey/mk_header.qv",

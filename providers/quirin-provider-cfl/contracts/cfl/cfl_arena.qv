@@ -113,3 +113,17 @@ contract {
     ensures normal resource_borrowed(arena);
     ensures normal resource_return_none();
 };
+
+// Card W2-U12-Harvest-CFL-Core, audited against Fluent Bit
+// da48bebbd878116853252914d9766491449e770f:
+// - `cfl_arena_external_cache_limit_set` (`lib/cfl/src/cfl_arena.c:546-581`,
+//   `lib/cfl/include/cfl/cfl_arena.h:59-60`): no-op if `arena == NULL`;
+//   otherwise updates `arena->external_cache_limit` and evicts only unused
+//   cached external blocks above `limit`. Borrows `arena` and `limit`.
+extern fn cfl_arena_external_cache_limit_set(arena: ptr<mut, u8>, limit: usize) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(arena);
+    ensures normal resource_borrowed(limit);
+    ensures normal resource_return_none();
+};

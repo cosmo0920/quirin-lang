@@ -163,8 +163,16 @@
    "declaration": "BIGNUM *BN_bin2bn(const unsigned char *s, int len, BIGNUM *ret)",
    "header": "/usr/include/openssl/bn.h"
   },
+  "BN_bn2bin": {
+   "declaration": "int BN_bn2bin(const BIGNUM *a, unsigned char *to)",
+   "header": "/usr/include/openssl/bn.h"
+  },
   "BN_clear": {
    "declaration": "void BN_clear(BIGNUM *a)",
+   "header": "/usr/include/openssl/bn.h"
+  },
+  "BN_clear_free": {
+   "declaration": "void BN_clear_free(BIGNUM *a)",
    "header": "/usr/include/openssl/bn.h"
   },
   "BN_free": {
@@ -227,12 +235,20 @@
    "declaration": "unsigned long ERR_get_error(void)",
    "header": "/usr/include/openssl/err.h"
   },
+  "ERR_lib_error_string": {
+   "declaration": "const char *ERR_lib_error_string(unsigned long e)",
+   "header": "/usr/include/openssl/err.h"
+  },
   "ERR_peek_error": {
    "declaration": "unsigned long ERR_peek_error(void)",
    "header": "/usr/include/openssl/err.h"
   },
   "ERR_peek_last_error": {
    "declaration": "unsigned long ERR_peek_last_error(void)",
+   "header": "/usr/include/openssl/err.h"
+  },
+  "ERR_reason_error_string": {
+   "declaration": "const char *ERR_reason_error_string(unsigned long e)",
    "header": "/usr/include/openssl/err.h"
   },
   "EVP_CIPHER_meth_set_cleanup": {
@@ -343,6 +359,14 @@
    "declaration": "const EVP_MD *EVP_sha512(void)",
    "header": "/usr/include/openssl/evp.h"
   },
+  "EVP_sha512_224": {
+   "declaration": "const EVP_MD *EVP_sha512_224(void)",
+   "header": "/usr/include/openssl/evp.h"
+  },
+  "EVP_sha512_256": {
+   "declaration": "const EVP_MD *EVP_sha512_256(void)",
+   "header": "/usr/include/openssl/evp.h"
+  },
   "OPENSSL_init_ssl": {
    "declaration": "int OPENSSL_init_ssl(uint64_t opts, const OPENSSL_INIT_SETTINGS *settings)",
    "header": "/usr/include/openssl/ssl.h"
@@ -401,6 +425,10 @@
   },
   "SSL_CTX_clear_options": {
    "declaration": "uint64_t SSL_CTX_clear_options(SSL_CTX *ctx, uint64_t op)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
+  "SSL_CTX_ct_is_enabled": {
+   "declaration": "int SSL_CTX_ct_is_enabled(const SSL_CTX *ctx)",
    "header": "/usr/include/openssl/ssl.h"
   },
   "SSL_CTX_free": {
@@ -615,6 +643,10 @@
    "declaration": "int SSL_connect(SSL *ssl)",
    "header": "/usr/include/openssl/ssl.h"
   },
+  "SSL_ct_is_enabled": {
+   "declaration": "int SSL_ct_is_enabled(const SSL *s)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
   "SSL_do_handshake": {
    "declaration": "int SSL_do_handshake(SSL *s)",
    "header": "/usr/include/openssl/ssl.h"
@@ -649,6 +681,10 @@
   },
   "SSL_get_security_level": {
    "declaration": "int SSL_get_security_level(const SSL *s)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
+  "SSL_is_server": {
+   "declaration": "int SSL_is_server(const SSL *s)",
    "header": "/usr/include/openssl/ssl.h"
   },
   "SSL_new": {
@@ -745,6 +781,10 @@
   },
   "SSL_shutdown": {
    "declaration": "int SSL_shutdown(SSL *s)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
+  "SSL_state_string": {
+   "declaration": "const char *SSL_state_string(const SSL *s)",
    "header": "/usr/include/openssl/ssl.h"
   },
   "SSL_state_string_long": {

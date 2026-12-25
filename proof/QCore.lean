@@ -242,6 +242,7 @@ import QCore.DetachSameItem
 import QCore.DiagnosticOwnership
 import QCore.DialectTargetIdentity
 import QCore.DisjointFootprint
+import QCore.DistinctTypeDisjointness
 import QCore.DuplicateTypedefReading
 import QCore.ElaborationCore
 import QCore.ElaboratorCallFootprints
@@ -807,6 +808,7 @@ import QCore.Vectors.CondvarJoinVectors
 import QCore.Vectors.ConstScalarCursorVectors
 import QCore.Vectors.CustodyFreeCopyVectors
 import QCore.Vectors.DerivedNullPremiseAndLiteralFallbackVectors
+import QCore.Vectors.DistinctTypeDisjointnessVectors
 import QCore.Vectors.DuplicateTypedefReadingVectors
 import QCore.Vectors.EventLoopConcurrencyVectors
 import QCore.Vectors.FieldInvarianceAcrossCallVectors
