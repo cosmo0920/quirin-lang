@@ -562,3 +562,93 @@ contract {
     ensures normal resource_retained_by(log_decoder, result, nullable);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (Card U3-Harvest-FB, `src/flb_mp.c`):
+// - `mp_variant_to_cfl` (`src/flb_mp.c:2082-2162`, `static`, unique): converts
+//   `object` to a `struct cfl_variant *` via `cfl_variant_create_*_in(arena, ...)`
+//   and `cfl_{array,kvlist}_create_in(arena, ...)`, destroying partial
+//   containers on failure. Heap-owned when `arena == NULL`, arena-borrowed when
+//   `arena != NULL` (§C04.24 `resource_return_arena_or_owned(arena, nullable)`).
+// - `mp_object_to_cfl_in` (`src/flb_mp.c:2165-2192`, `static`, unique): always
+//   allocates the root `struct cfl_object *` on the heap via `cfl_object_create()`
+//   (`:2173`), populates `result->variant = mp_variant_to_cfl(object, arena)`
+//   (`:2178`), destroys `result` on failure (`:2180`), and returns the fresh
+//   heap-owned `result` (which retains `arena` when non-`NULL`).
+// - `flb_mp_object_to_cfl` (`src/flb_mp.c:2195-2198`): 1-line wrapper calling
+//   `mp_object_to_cfl_in(o, NULL)`; borrows `o` and returns a nullable owned
+//   `struct cfl_object *`.
+// - `flb_mp_chunk_cobj_value_pool_enable` (`src/flb_mp.c:2245-2266`): lazily
+//   creates `chunk->value_pool` via `cfl_arena_create_with_options` (released
+//   by `flb_mp_chunk_cobj_destroy`); borrows `chunk`.
+// - `flb_mp_chunk_cobj_value_pool_get` (`src/flb_mp.c:2268-2290`): returns
+//   `chunk->value_pool` when budget permits or `NULL`; borrows `chunk` and
+//   `estimated_bytes`, returning a nullable pointer borrowed from `chunk`.
+// - `mp_value_pool_cost` (`src/flb_mp.c:2296-2338`, `static`, unique): pure
+//   recursive byte-cost estimate over `object`; borrows `object` and `depth`.
+// - `chunk_object_from_msgpack` (`src/flb_mp.c:2344-2360`, `static`, unique):
+//   selects `chunk->value_pool` via `flb_mp_chunk_cobj_value_pool_get` and
+//   calls `mp_object_to_cfl_in(object, arena)` (falling back to `NULL` arena);
+//   returns a fresh heap-owned `struct cfl_object *` (retaining `chunk` when
+//   backed by `chunk->value_pool`).
+
+extern fn mp_variant_to_cfl(object: ptr<mut, u8>,
+                            arena: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(object);
+    ensures normal resource_borrowed(arena);
+    ensures normal resource_return_arena_or_owned(arena, nullable);
+};
+
+extern fn mp_object_to_cfl_in(object: ptr<mut, u8>,
+                              arena: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(object);
+    ensures normal resource_borrowed(arena);
+    ensures normal resource_retained_by(arena, result, nullable);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_mp_object_to_cfl(o: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(o);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_mp_chunk_cobj_value_pool_enable(chunk: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(chunk);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_mp_chunk_cobj_value_pool_get(chunk: ptr<mut, u8>,
+                                           estimated_bytes: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(chunk);
+    ensures normal resource_borrowed(estimated_bytes);
+    ensures normal resource_return_borrowed_from(chunk, nullable);
+};
+
+extern fn mp_value_pool_cost(object: ptr<mut, u8>,
+                             depth: i32) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(object);
+    ensures normal resource_borrowed(depth);
+    ensures normal resource_return_none();
+};
+
+extern fn chunk_object_from_msgpack(chunk: ptr<mut, u8>,
+                                    object: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(chunk);
+    ensures normal resource_borrowed(object);
+    ensures normal resource_retained_by(chunk, result, nullable);
+    ensures normal resource_return_owned(nullable);
+};

@@ -31,6 +31,20 @@
     },
     {
       "functions": [
+        "cprof_decode_opentelemetry_create"
+      ],
+      "module": "cprofiles/cprof_decode_opentelemetry.qv",
+      "package": "checkers/cprofiles-check"
+    },
+    {
+      "functions": [
+        "cprof_decode_opentelemetry_destroy"
+      ],
+      "module": "cprofiles/cprof_decode_opentelemetry.qv",
+      "package": "checkers/cprofiles-check"
+    },
+    {
+      "functions": [
         "cprof_encode_msgpack_create"
       ],
       "module": "cprofiles/cprof_encode_msgpack.qv",
@@ -46,6 +60,20 @@
     {
       "functions": [
         "build_profiles_dictionary"
+      ],
+      "module": "cprofiles/cprof_encode_opentelemetry.qv",
+      "package": "checkers/cprofiles-check"
+    },
+    {
+      "functions": [
+        "cprof_encode_opentelemetry_create"
+      ],
+      "module": "cprofiles/cprof_encode_opentelemetry.qv",
+      "package": "checkers/cprofiles-check"
+    },
+    {
+      "functions": [
+        "cprof_encode_opentelemetry_destroy"
       ],
       "module": "cprofiles/cprof_encode_opentelemetry.qv",
       "package": "checkers/cprofiles-check"
@@ -237,6 +265,20 @@
         "cprof_resource_create"
       ],
       "module": "cprofiles/cprof_resource.qv",
+      "package": "checkers/cprofiles-check"
+    },
+    {
+      "functions": [
+        "cprof_resource_profiles_create"
+      ],
+      "module": "cprofiles/cprof_resource_profiles.qv",
+      "package": "checkers/cprofiles-check"
+    },
+    {
+      "functions": [
+        "cprof_resource_profiles_destroy"
+      ],
+      "module": "cprofiles/cprof_resource_profiles.qv",
       "package": "checkers/cprofiles-check"
     },
     {

@@ -14,3 +14,39 @@ contract {
     ensures normal resource_borrowed(name);
     ensures normal resource_return_interior(name, nonnull);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card Q1-FB-StreamProc):
+// - `flb_sp_snapshot_destroy` (`src/stream_processor/flb_sp_snapshot.c:272-287`,
+//   `include/fluent-bit/stream_processor/flb_sp_snapshot.h:48`, single external
+//   definition): guarded by `if (snapshot != NULL)` (`:278`); frees every page
+//   in `&snapshot->pages` and calls `flb_free(snapshot)` (`:285`).
+// - `flb_sp_snapshot_update` (`src/stream_processor/flb_sp_snapshot.c:131-193`,
+//   `include/fluent-bit/stream_processor/flb_sp_snapshot.h:42-43`, single
+//   external definition): copies `buf_data[0..buf_size]` into a snapshot page
+//   owned by `task->snapshot` (`:175`), prunes expired records against `tms`,
+//   and returns `0` or `-1`. Borrows all four arguments.
+//
+// Omitted fail-closed in Card Q1-FB-StreamProc:
+// - `flb_sp_snapshot_flush` (`src/stream_processor/flb_sp_snapshot.c:195-270`):
+//   conditionally allocates (`flb_malloc`) or reallocates (`flb_realloc`)
+//   `*out_buf_data` in place and leaves `*out_buf_data` / `*out_buf_size`
+//   untouched on `0` return when no non-empty snapshot matches.
+extern fn flb_sp_snapshot_destroy(snapshot: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(snapshot, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_sp_snapshot_update(task: ptr<mut, u8>,
+                                 buf_data: ptr<const, u8>,
+                                 buf_size: usize,
+                                 tms: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(task);
+    ensures normal resource_borrowed(buf_data);
+    ensures normal resource_borrowed(buf_size);
+    ensures normal resource_borrowed(tms);
+    ensures normal resource_return_none();
+};

@@ -174,3 +174,28 @@ contract {
     ensures normal resource_borrowed(out_id);
     ensures normal resource_return_borrowed_from(ht, nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card Q3-FB-Core-A):
+// - `flb_hash_table_get_by_id` (`src/flb_hash_table.c:550-589`,
+//   `include/fluent-bit/flb_hash_table.h:81`): looks up bucket `id` and `key`
+//   in `ht`; returns `-1` without writing `*out_buf` or `*out_size` on miss or
+//   invalid id (`:558-560`, `:563-565`, `:581-583`), and on hit writes
+//   table-owned `*out_buf = entry->val` (`:585`, derived from `ht`) and
+//   `*out_size = entry->val_size` (`:586`) before returning `0` (`:588`).
+extern fn flb_hash_table_get_by_id(ht: ptr<mut, u8>,
+                                   id: i32,
+                                   key: ptr<const, u8>,
+                                   out_buf: ptr<mut, ptr<const, u8>>,
+                                   out_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ht);
+    ensures normal resource_borrowed(id);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(out_buf);
+    ensures normal resource_on_return(ne, -1, resource_written(out_buf));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_on_return(ne, -1, resource_written(out_size));
+    ensures normal resource_out_derived(out_buf, ht, nullable);
+    ensures normal resource_return_none();
+};

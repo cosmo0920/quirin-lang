@@ -227,3 +227,20 @@ contract {
     ensures normal resource_borrowed(escape_unicode);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card Q4-FB-Core-B):
+// - `flb_utils_split_quoted` (`src/flb_utils.c:498-501`,
+//   `include/fluent-bit/flb_utils.h:47`): delegates directly to
+//   `split(line, separator, max_split, FLB_TRUE)` (the same static helper as
+//   `flb_utils_split`), returning an owned `struct mk_list *` (released by
+//   `flb_utils_split_free`) or `NULL`. Borrows all arguments.
+extern fn flb_utils_split_quoted(line: ptr<const, u8>,
+                                 separator: i32,
+                                 max_split: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(line);
+    ensures normal resource_borrowed(separator);
+    ensures normal resource_borrowed(max_split);
+    ensures normal resource_return_owned(nullable);
+};

@@ -33,3 +33,40 @@ contract {
     ensures normal resource_released(entry, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card Q4-FB-Core-B):
+// - `flb_sds_list_create` (`src/flb_sds_list.c:31-43`,
+//   `include/fluent-bit/flb_sds_list.h:36`): allocates `struct flb_sds_list`
+//   via `flb_calloc`, initializes `ret->strs`, and returns the owned handle or
+//   `NULL`.
+// - `flb_sds_list_destroy` (`src/flb_sds_list.c:60-77`,
+//   `include/fluent-bit/flb_sds_list.h:37`): NULL-guarded (`if (list == NULL)`),
+//   destroys all owned entries via `flb_sds_list_del`, calls `flb_free(list)`,
+//   and returns `0` (or `-1` for `NULL`). Releases nullable `list`.
+// - `flb_sds_list_add` (`src/flb_sds_list.c:79-104`,
+//   `include/fluent-bit/flb_sds_list.h:38`): copies `in_str[0..in_size]` via
+//   `flb_sds_create_len` into a newly allocated entry linked into `list->strs`
+//   (freed on allocation failure). Borrows all arguments; returns `0` or `-1`.
+extern fn flb_sds_list_create() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_sds_list_destroy(list: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(list, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_sds_list_add(list: ptr<mut, u8>,
+                           in_str: ptr<mut, u8>,
+                           in_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(list);
+    ensures normal resource_borrowed(in_str);
+    ensures normal resource_borrowed(in_size);
+    ensures normal resource_return_none();
+};

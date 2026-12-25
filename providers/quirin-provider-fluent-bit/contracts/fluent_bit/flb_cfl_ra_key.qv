@@ -54,3 +54,15 @@ contract {
     ensures normal resource_out_derived(out_val, vobj, nonnull);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card Q3-FB-Core-A):
+// - `flb_cfl_ra_key_value_destroy` (`src/flb_cfl_ra_key.c:306-309`,
+//   `include/fluent-bit/flb_cfl_ra_key.h:58`): delegates directly to
+//   `flb_free(v)` (`:308`), releasing a heap-allocated `struct flb_cfl_ra_value`
+//   (or no-op on `NULL`).
+extern fn flb_cfl_ra_key_value_destroy(v: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(v, nullable);
+    ensures normal resource_return_none();
+};

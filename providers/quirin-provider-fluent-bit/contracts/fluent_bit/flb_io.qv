@@ -66,3 +66,39 @@ contract {
     ensures normal resource_borrowed(coro);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card Q3-FB-Core-A):
+// - `flb_io_fd_write` (`src/flb_io.c:787-791`,
+//   `include/fluent-bit/flb_io.h:64`): delegates to `fd_io_write`
+//   (`src/flb_io.c:321-379`), which sends `data[0..len)` on `fd` and
+//   unconditionally writes `*out_len = total` on every return path (`:342`
+//   before every `-1` error return, `:376` before returning `total`). Borrows
+//   descriptor `fd`, `data`, `len`, and `out_len` (unconditionally written).
+// - `flb_io_fd_read` (`src/flb_io.c:840-844`,
+//   `include/fluent-bit/flb_io.h:66`): delegates to `fd_io_read`
+//   (`src/flb_io.c:680-701`), which calls `recv(fd, buf, len, 0)` and returns
+//   bytes read or `-1`. Borrows descriptor `fd`, `buf`, and `len`.
+extern fn flb_io_fd_write(fd: i32,
+                          data: ptr<const, u8>,
+                          len: usize,
+                          out_len: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(out_len);
+    ensures normal resource_written(out_len);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_io_fd_read(fd: i32,
+                         buf: ptr<mut, u8>,
+                         len: usize) -> isize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};

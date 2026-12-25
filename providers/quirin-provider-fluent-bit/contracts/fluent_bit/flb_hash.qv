@@ -54,3 +54,16 @@ contract {
     ensures normal resource_borrowed(digest_buffer_size);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card Q3-FB-Core-A):
+// - `flb_hash_cleanup` (`src/flb_hash.c:143-154`,
+//   `include/fluent-bit/flb_hash.h:68`): destroys internal
+//   `context->backend_context` via `EVP_MD_CTX_destroy` (`:149`) and clears it
+//   to `NULL` (`:151`) without freeing caller-owned `context`; borrows
+//   `context` and returns scalar status `i32`.
+extern fn flb_hash_cleanup(context: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_return_none();
+};

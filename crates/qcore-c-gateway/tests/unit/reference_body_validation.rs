@@ -139,7 +139,7 @@ fn reference_body_validation_vectors_hold() {
                     "callActual" => body.extend_from_slice(&["helper", "(", "p", ")", ";"]),
                     "forwardNonNullable" => {
                         let callee = match op {
-                            ReferenceOperation::Kept => "fwd_keep",
+                            ReferenceOperation::Kept | ReferenceOperation::Acquired => "fwd_keep",
                             ReferenceOperation::Dropped => "fwd_drop",
                         };
                         body.extend_from_slice(&[callee, "(", "p", ")", ";"]);

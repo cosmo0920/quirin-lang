@@ -774,6 +774,361 @@ int s1_site10_mpack_no_break_unknown(unsigned int entry_count, struct cb_entry *
     );
 }
 
+#[test]
+fn s2_site3_flb_notification_enqueue_union_and_const_out_param_with_controls() {
+    if !clang_available() {
+        return;
+    }
+    let contracts = ResourceContracts::default();
+    let source = r#"
+struct input_ins { int notification_channel; };
+struct output_ins { int notification_channel; };
+struct filter_ins { int notification_channel; };
+struct proc_ins { int notification_channel; };
+struct proc_unit { int unit_type; void *ctx; struct proc_unit *next; };
+struct processor { struct proc_unit *logs; struct proc_unit *metrics; struct proc_unit *traces; };
+struct cfg { struct processor *proc; };
+
+union generic_plugin_instance {
+    struct input_ins *input;
+    struct output_ins *output;
+    struct filter_ins *filter;
+    struct proc_ins *processor;
+    void *generic;
+};
+
+struct input_ins *find_input_instance(const char *name, struct cfg *config);
+struct output_ins *find_output_instance(const char *name, struct cfg *config);
+struct filter_ins *find_filter_instance(const char *name, struct cfg *config);
+int name_matches(void *ctx, const char *name);
+int pipe_write(int fd, void *buf, __SIZE_TYPE__ len);
+void external_call(void);
+
+static void *find_unit_ok(const char *name, int *plugin_type, struct proc_unit *head) {
+    for (; head != (void *)0; head = head->next) {
+        if (head->unit_type == 1) {
+            if (name_matches(head->ctx, name) == 0) {
+                *plugin_type = 2;
+                return head->ctx;
+            }
+        } else if (head->unit_type == 2) {
+            if (name_matches(head->ctx, name) == 0) {
+                *plugin_type = 4;
+                return head->ctx;
+            }
+        }
+    }
+    return (void *)0;
+}
+
+static void *find_proc_level_ok(const char *name, int *plugin_type, struct processor *p) {
+    void *result = find_unit_ok(name, plugin_type, p->logs);
+    if (result == (void *)0) {
+        result = find_unit_ok(name, plugin_type, p->metrics);
+    }
+    if (result == (void *)0) {
+        result = find_unit_ok(name, plugin_type, p->traces);
+    }
+    return result;
+}
+
+static void *find_processor_ok(const char *name, int *plugin_type, struct cfg *config) {
+    void *result = find_proc_level_ok(name, plugin_type, config->proc);
+    if (result != (void *)0) {
+        return result;
+    }
+    return (void *)0;
+}
+
+static void *find_unit_three_values(const char *name, int *plugin_type, struct proc_unit *head) {
+    for (; head != (void *)0; head = head->next) {
+        if (head->unit_type == 1) {
+            *plugin_type = 2;
+            return head->ctx;
+        } else if (head->unit_type == 2) {
+            *plugin_type = 4;
+            return head->ctx;
+        } else if (head->unit_type == 3) {
+            *plugin_type = 5;
+            return head->ctx;
+        }
+    }
+    return (void *)0;
+}
+
+static void *find_unit_call_after_write(const char *name, int *plugin_type, struct proc_unit *head) {
+    for (; head != (void *)0; head = head->next) {
+        if (head->unit_type == 1) {
+            *plugin_type = 2;
+            external_call();
+            return head->ctx;
+        }
+    }
+    return (void *)0;
+}
+
+/* Honest: mirrors src/flb_notification.c::flb_notification_enqueue. */
+int s2_notification_enqueue_ok(int plugin_type, const char *name, void *notif, struct cfg *config) {
+    int notification_channel;
+    union generic_plugin_instance plugin_instance;
+
+    plugin_instance.generic = (void *)0;
+
+    if (plugin_instance.generic == (void *)0 && (plugin_type == 1 || plugin_type == -1)) {
+        plugin_instance.input = find_input_instance(name, config);
+        notification_channel = plugin_instance.input->notification_channel;
+        plugin_type = 1;
+    }
+    if (plugin_instance.generic == (void *)0 && (plugin_type == 3 || plugin_type == -1)) {
+        plugin_instance.output = find_output_instance(name, config);
+        notification_channel = plugin_instance.output->notification_channel;
+        plugin_type = 3;
+    }
+    if (plugin_instance.generic == (void *)0 && (plugin_type == 2 || plugin_type == -1)) {
+        plugin_instance.filter = find_filter_instance(name, config);
+        notification_channel = plugin_instance.filter->notification_channel;
+        plugin_type = 2;
+    }
+    if (plugin_instance.generic == (void *)0 && (plugin_type == 2 || plugin_type == -1)) {
+        plugin_instance.generic = find_processor_ok(name, &plugin_type, config);
+        if (plugin_instance.generic != (void *)0) {
+            if (plugin_type == 2) {
+                notification_channel = plugin_instance.filter->notification_channel;
+            } else if (plugin_type == 4) {
+                notification_channel = plugin_instance.processor->notification_channel;
+            }
+        }
+    }
+
+    if (plugin_instance.generic == (void *)0) {
+        return -1;
+    }
+
+    return pipe_write(notification_channel, &notif, sizeof(void *));
+}
+
+/* Fail-closed control 3a: helper can write a third value (5), so the
+   `if (plugin_type == 2) ... else if (plugin_type == 4)` is not exhaustive. */
+int s2_notification_missing_third_value_unknown(int plugin_type, const char *name, void *notif, struct cfg *config) {
+    int notification_channel;
+    union generic_plugin_instance plugin_instance;
+
+    plugin_instance.generic = (void *)0;
+    if (plugin_instance.generic == (void *)0 && (plugin_type == 2 || plugin_type == -1)) {
+        plugin_instance.generic = find_unit_three_values(name, &plugin_type, config->proc->logs);
+        if (plugin_instance.generic != (void *)0) {
+            if (plugin_type == 2) {
+                notification_channel = plugin_instance.filter->notification_channel;
+            } else if (plugin_type == 4) {
+                notification_channel = plugin_instance.processor->notification_channel;
+            }
+        }
+    }
+    if (plugin_instance.generic == (void *)0) {
+        return -1;
+    }
+    return pipe_write(notification_channel, &notif, sizeof(void *));
+}
+
+/* Fail-closed control 3b: intervening call between `find_processor_ok` and
+   `if (plugin_type == 2)` may rewrite `plugin_type` through an alias. */
+int s2_notification_intervening_call_unknown(int plugin_type, const char *name, void *notif, struct cfg *config) {
+    int notification_channel;
+    union generic_plugin_instance plugin_instance;
+
+    plugin_instance.generic = (void *)0;
+    if (plugin_instance.generic == (void *)0 && (plugin_type == 2 || plugin_type == -1)) {
+        plugin_instance.generic = find_processor_ok(name, &plugin_type, config);
+        external_call();
+        if (plugin_instance.generic != (void *)0) {
+            if (plugin_type == 2) {
+                notification_channel = plugin_instance.filter->notification_channel;
+            } else if (plugin_type == 4) {
+                notification_channel = plugin_instance.processor->notification_channel;
+            }
+        }
+    }
+    if (plugin_instance.generic == (void *)0) {
+        return -1;
+    }
+    return pipe_write(notification_channel, &notif, sizeof(void *));
+}
+
+/* Fail-closed control 3c: callee executes a call after `*plugin_type = 2;`
+   before returning, which may overwrite `*plugin_type`. */
+int s2_notification_helper_call_after_write_unknown(int plugin_type, const char *name, void *notif, struct cfg *config) {
+    int notification_channel;
+    union generic_plugin_instance plugin_instance;
+
+    plugin_instance.generic = (void *)0;
+    if (plugin_instance.generic == (void *)0 && (plugin_type == 2 || plugin_type == -1)) {
+        plugin_instance.generic = find_unit_call_after_write(name, &plugin_type, config->proc->logs);
+        if (plugin_instance.generic != (void *)0) {
+            if (plugin_type == 2) {
+                notification_channel = plugin_instance.filter->notification_channel;
+            } else if (plugin_type == 4) {
+                notification_channel = plugin_instance.processor->notification_channel;
+            }
+        }
+    }
+    if (plugin_instance.generic == (void *)0) {
+        return -1;
+    }
+    return pipe_write(notification_channel, &notif, sizeof(void *));
+}
+
+/* Fail-closed control 3d: missing `plugin_instance.generic = NULL;` before the
+   guarded lookup blocks leaves the union initially uninitialized. */
+int s2_notification_missing_null_init_unknown(int plugin_type, const char *name, void *notif, struct cfg *config) {
+    int notification_channel;
+    union generic_plugin_instance plugin_instance;
+
+    if (plugin_instance.generic == (void *)0 && (plugin_type == 1 || plugin_type == -1)) {
+        plugin_instance.input = find_input_instance(name, config);
+        notification_channel = plugin_instance.input->notification_channel;
+    }
+    if (plugin_instance.generic == (void *)0) {
+        return -1;
+    }
+    return pipe_write(notification_channel, &notif, sizeof(void *));
+}
+
+/* Fail-closed control 3e: missing `if (plugin_instance.generic == NULL) return -1;`
+   allows the lookup-failed path to reach `pipe_write`. */
+int s2_notification_missing_final_null_check_unknown(int plugin_type, const char *name, void *notif, struct cfg *config) {
+    int notification_channel;
+    union generic_plugin_instance plugin_instance;
+
+    plugin_instance.generic = (void *)0;
+    if (plugin_instance.generic == (void *)0 && (plugin_type == 1 || plugin_type == -1)) {
+        plugin_instance.input = find_input_instance(name, config);
+        notification_channel = plugin_instance.input->notification_channel;
+    }
+    return pipe_write(notification_channel, &notif, sizeof(void *));
+}
+"#;
+
+    let obs = extract_observations("s2_site3", source, &contracts);
+    assert!(
+        !obs.contains_key("s2_notification_enqueue_ok"),
+        "expected s2_notification_enqueue_ok to discharge, got: {:?}",
+        obs.get("s2_notification_enqueue_ok")
+    );
+    for ctrl in [
+        "s2_notification_missing_third_value_unknown",
+        "s2_notification_intervening_call_unknown",
+        "s2_notification_helper_call_after_write_unknown",
+        "s2_notification_missing_null_init_unknown",
+        "s2_notification_missing_final_null_check_unknown",
+    ] {
+        assert!(obs.contains_key(ctrl), "{ctrl} must stay Unknown");
+    }
+}
+
+#[test]
+fn s2_preserved_fail_closed_rule_11rb_sites_stay_unknown() {
+    if !clang_available() {
+        return;
+    }
+    let contracts = ResourceContracts::default();
+    let source = r#"
+struct help_ins { unsigned int flags; void *config; };
+void *get_tls_map(void *cfg);
+void *get_http_map(void *cfg);
+void destroy_map(void *m);
+void pack_array(int n);
+
+/* Site 2 (src/flb_help.c::flb_help_output): `ins->flags & 4` is a `->`
+   guard across intervening calls -> MUST stay Unknown (Rule 11rb). */
+void s2_help_output_tls_flag_across_call_unknown(struct help_ins *ins) {
+    void *tls_config_map;
+    if (ins->flags & 4) {
+        tls_config_map = get_tls_map(ins->config);
+    }
+    pack_array(1);
+    if (ins->flags & 2) {
+        void *http_map = get_http_map(ins->config);
+        destroy_map(http_map);
+    }
+    if (ins->flags & 4) {
+        destroy_map(tls_config_map);
+    }
+}
+
+struct sp_window { int type; };
+struct sp_task { int aggregate_keys; struct sp_window window; void *stream; };
+int sp_process_data_aggr(struct sp_task *task);
+int flb_sp_window_populate(struct sp_task *task);
+void flb_sp_window_prune(struct sp_task *task);
+void sp_append(char *buf, __SIZE_TYPE__ sz, void *stream);
+void sp_free(char *buf);
+
+static void package_results_local(char **out_buf, __SIZE_TYPE__ *out_size) {
+    *out_buf = (char *)0;
+    *out_size = 0;
+}
+
+static int sp_process_data_local(char **out_buf, __SIZE_TYPE__ *out_size, int count) {
+    if (count <= 0) {
+        return 0;
+    }
+    *out_buf = (char *)0;
+    *out_size = (__SIZE_TYPE__)count;
+    return count;
+}
+
+/* Site 4 (src/stream_processor/flb_sp.c::flb_sp_do): `task->aggregate_keys`
+   is a `->` guard across `sp_process_data_aggr(task)` and external
+   `flb_sp_window_populate(task)` -> MUST stay Unknown (Rule 11rb). */
+void s2_flb_sp_do_task_guard_across_call_unknown(struct sp_task *task, int count) {
+    int ret;
+    char *out_buf;
+    __SIZE_TYPE__ out_size;
+
+    if (task->aggregate_keys == 1) {
+        ret = sp_process_data_aggr(task);
+        if (ret == -1) {
+            return;
+        }
+        if (flb_sp_window_populate(task) == -1) {
+            return;
+        }
+        if (task->window.type == 0) {
+            package_results_local(&out_buf, &out_size);
+            flb_sp_window_prune(task);
+        }
+    } else {
+        ret = sp_process_data_local(&out_buf, &out_size, count);
+        if (ret == -1) {
+            return;
+        }
+    }
+
+    if (ret == 0) {
+        return;
+    }
+
+    if (task->aggregate_keys != 1 || task->window.type == 0) {
+        if (task->stream) {
+            sp_append(out_buf, out_size, task->stream);
+        } else {
+            sp_free(out_buf);
+        }
+    }
+}
+"#;
+
+    let obs = extract_observations("s2_preserved_11rb", source, &contracts);
+    assert!(
+        obs.contains_key("s2_help_output_tls_flag_across_call_unknown"),
+        "Rule 11rb: ins->flags & TLS across calls must stay Unknown"
+    );
+    assert!(
+        obs.contains_key("s2_flb_sp_do_task_guard_across_call_unknown"),
+        "Rule 11rb: task->aggregate_keys across calls must stay Unknown"
+    );
+}
+
 /// Every analysed case's verdict and diagnostics, pinned by
 /// `locks/source_review_unknown_sweep.verdicts.lock`.
 #[test]
@@ -814,6 +1169,14 @@ fn verdict_lock_matches() {
             (
                 "s1_preserved_fail_closed_sites_stay_unknown",
                 s1_preserved_fail_closed_sites_stay_unknown as fn(),
+            ),
+            (
+                "s2_site3_flb_notification_enqueue_union_and_const_out_param_with_controls",
+                s2_site3_flb_notification_enqueue_union_and_const_out_param_with_controls as fn(),
+            ),
+            (
+                "s2_preserved_fail_closed_rule_11rb_sites_stay_unknown",
+                s2_preserved_fail_closed_rule_11rb_sites_stay_unknown as fn(),
             ),
         ],
     );

@@ -79,3 +79,19 @@ contract {
     ensures normal resource_borrowed(tm);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card Q4-FB-Core-B):
+// - `flb_time_msgpack_to_time` (`src/flb_time.c:277-311`,
+//   `include/fluent-bit/flb_time.h:169`): converts msgpack integer, float, or
+//   EventTime ext `obj` into `time->tm.tv_sec` and `time->tm.tv_nsec` on every
+//   `return 0` path, and returns `-1` on invalid or unknown type. Allocates,
+//   frees, and retains nothing; borrows `time` and `obj`.
+extern fn flb_time_msgpack_to_time(time: ptr<mut, u8>,
+                                   obj: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(time);
+    ensures normal resource_on_return(eq, 0, resource_written(time));
+    ensures normal resource_borrowed(obj);
+    ensures normal resource_return_none();
+};

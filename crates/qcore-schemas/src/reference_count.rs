@@ -26,6 +26,7 @@
 //!
 //! ```text
 //! ensures normal resource_reference_kept(p);      // +1 on the object p designates
+//! ensures normal resource_reference_acquired(p);  // +1 on a live handle (count >= 1, §C04.17.2)
 //! ensures normal resource_reference_dropped(p);   // -1; the last drop may free it
 //! ensures normal resource_reference_dropped(p, nullable); // NULL: nothing
 //! ```
@@ -53,6 +54,12 @@ use serde::{Deserialize, Serialize};
 pub enum ReferenceOperation {
     /// `resource_reference_kept(p)`: one more reference, owed by the caller.
     Kept,
+    /// Card U4 (§C04.17.2): `resource_reference_acquired(p)`: intrusive
+    /// refcount acquire on a proven live handle (`count >= 1 -> count + 1`).
+    /// Unlike [`Self::Kept`], never mints a family from an untracked pointer;
+    /// acquiring a released acquired handle is `Unsafe` and acquiring an
+    /// unproved/unknown handle is fail-closed `Unknown`.
+    Acquired,
     /// `resource_reference_dropped(p)`: one fewer; the last may free the object.
     Dropped,
 }
@@ -63,6 +70,7 @@ impl ReferenceOperation {
     pub const fn predicate(self) -> &'static str {
         match self {
             Self::Kept => "resource_reference_kept",
+            Self::Acquired => "resource_reference_acquired",
             Self::Dropped => "resource_reference_dropped",
         }
     }

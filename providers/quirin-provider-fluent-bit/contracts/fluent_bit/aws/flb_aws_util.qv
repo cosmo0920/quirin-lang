@@ -312,3 +312,17 @@ contract {
     ensures normal resource_borrowed(protocol);
     ensures normal resource_return_interior(endpoint, nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`src/aws/flb_aws_util.c:341-385`): scans `payload` for XML auth error
+// substrings and parses JSON `__type` via `flb_aws_error`, freeing the
+// temporary `flb_sds_t` on every path (`:379,:382`), returning `FLB_TRUE` or
+// `FLB_FALSE`. Borrows `payload` and `payload_size`.
+extern fn flb_aws_is_auth_error(payload: ptr<mut, u8>,
+                                payload_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(payload);
+    ensures normal resource_borrowed(payload_size);
+    ensures normal resource_return_none();
+};

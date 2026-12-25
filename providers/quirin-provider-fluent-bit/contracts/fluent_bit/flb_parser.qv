@@ -139,3 +139,21 @@ contract {
     ensures normal resource_borrowed(tz);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card Q4-FB-Core-B):
+// - `flb_parser_tzone_offset` (`src/flb_parser.c:1817-1874`,
+//   `include/fluent-bit/flb_parser.h:142`): parses timezone offset from
+//   `str[0..len]`, writes `*tmdiff` on every `return 0` path (`:1828`, `:1868-1871`),
+//   and returns `-1` on invalid input (leaving `*tmdiff` unwritten at `:1864-1866`).
+//   Allocates, frees, and retains nothing; borrows all arguments.
+extern fn flb_parser_tzone_offset(str: ptr<const, u8>,
+                                  len: i32,
+                                  tmdiff: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(str);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(tmdiff);
+    ensures normal resource_on_return(eq, 0, resource_written(tmdiff));
+    ensures normal resource_return_none();
+};

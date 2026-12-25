@@ -33,3 +33,186 @@ contract {
     ensures normal resource_borrowed(tm);
     ensures normal resource_return_borrowed_from(builder, nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (Card U3-Harvest-FB, `src/opentelemetry/flb_opentelemetry_logs_proto.c`):
+// - `protobuf_arena_alloc` (`:76-86`, `static`, unique): wraps
+//   `cfl_arena_malloc(allocator_data, size == 0 ? 1 : size)`; borrows
+//   `allocator_data` and `size`, returning a nullable interior pointer owned
+//   by `allocator_data`.
+// - `protobuf_arena_create` (`:94-118`, `static`, unique): allocates budget
+//   and arena via `cfl_arena_create_with_options`, freeing `budget` on
+//   failure; returns nullable owned `struct cfl_arena *` (released by
+//   `cfl_arena_destroy`).
+// - `otel_cfl_account` (`:882-890`), `otel_cfl_uint_size` (`:892-908`),
+//   `otel_cfl_int_size` (`:910-926`), `otel_cfl_string_header_size`
+//   (`:928-941`), `otel_cfl_binary_header_size` (`:943-953`),
+//   `otel_cfl_array_header_size` (`:955-965`), `otel_cfl_account_sized_value`
+//   (`:967-975`): pure arithmetic / budget accounting helpers; borrow all args.
+// - `otel_cfl_insert` (`:1025-1041`, `static`, unique): accounts key length
+//   and inserts `value` into `kvlist` via `cfl_kvlist_insert_s`, destroying
+//   `value` on accounting or insertion failure; consumes nullable `value`.
+// - `otel_cfl_insert_kvlist` (`:1044-1062`, `static`, unique): wraps `value`
+//   in a variant and inserts via `otel_cfl_insert`, destroying `value` on
+//   failure; consumes nullable `value`.
+// - `otel_cfl_object` (`:1215-1239`, `static`, unique): allocates a fresh
+//   heap-owned `struct cfl_object *` via `cfl_object_create()`, consumes
+//   nullable `kvlist` on all paths, and returns the owned `object` (retaining
+//   `builder` for `builder->arena`).
+// - `flb_opentelemetry_logs_protobuf_to_cfl` (`:1616-1738`): on `0` return,
+//   writes a fresh heap-owned `struct flb_opentelemetry_logs_protobuf_cfl *`
+//   (released by `flb_opentelemetry_logs_protobuf_cfl_destroy`) into
+//   `*out_result`; on nonzero return, destroys partial state and leaves
+//   `*out_result = NULL`.
+// - `flb_opentelemetry_logs_protobuf_cfl_get_encoded_size` (`:1755-1763`):
+//   returns `result != NULL ? result->encoded_size : 0`; borrows `result`.
+// - `flb_opentelemetry_logs_protobuf_cfl_destroy` (`:1765-1780`): NULL-guarded
+//   destructor releasing `chunk`, `input_logs`, `protobuf_arena`, and `result`.
+//
+// STILL OMITTED, fail-closed:
+// - `otel_cfl_kvlist_create` (`:1064-1072`), `otel_cfl_kvlist_create_compact`
+//   (`:1075-1083`), `otel_cfl_string` (`:977-986`), `otel_cfl_bytes`
+//   (`:988-999`), `otel_cfl_uint` (`:1001-1008`), `otel_cfl_int` (`:1011-1022`),
+//   `otel_cfl_kvarray` (`:1088-1110`), `otel_cfl_array` (`:1112-1147`), and
+//   `otel_cfl_any_value` (`:1149-1212`): select arena vs. heap dynamically via
+//   struct member `builder->arena` (`NULL` for small payloads, non-`NULL`
+//   otherwise), not a direct arena parameter as required by §C04.24.
+
+extern fn protobuf_arena_alloc(allocator_data: ptr<mut, u8>,
+                               size: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(allocator_data);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_interior(allocator_data, nullable);
+};
+
+extern fn protobuf_arena_create(limit: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(limit);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn otel_cfl_account(builder: ptr<mut, u8>,
+                           bytes: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(builder);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_return_none();
+};
+
+extern fn otel_cfl_uint_size(value: u64) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};
+
+extern fn otel_cfl_int_size(value: i64) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};
+
+extern fn otel_cfl_string_header_size(length: usize) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(length);
+    ensures normal resource_return_none();
+};
+
+extern fn otel_cfl_binary_header_size(length: usize) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(length);
+    ensures normal resource_return_none();
+};
+
+extern fn otel_cfl_array_header_size(entries: usize) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(entries);
+    ensures normal resource_return_none();
+};
+
+extern fn otel_cfl_account_sized_value(builder: ptr<mut, u8>,
+                                       header_size: usize,
+                                       value_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(builder);
+    ensures normal resource_borrowed(header_size);
+    ensures normal resource_borrowed(value_size);
+    ensures normal resource_return_none();
+};
+
+extern fn otel_cfl_insert(builder: ptr<mut, u8>,
+                          kvlist: ptr<mut, u8>,
+                          key: ptr<const, u8>,
+                          key_len: usize,
+                          value: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(builder);
+    ensures normal resource_borrowed(kvlist);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(key_len);
+    ensures normal resource_consumed(value, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn otel_cfl_insert_kvlist(builder: ptr<mut, u8>,
+                                 kvlist: ptr<mut, u8>,
+                                 key: ptr<const, u8>,
+                                 key_len: usize,
+                                 value: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(builder);
+    ensures normal resource_borrowed(kvlist);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(key_len);
+    ensures normal resource_consumed(value, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn otel_cfl_object(builder: ptr<mut, u8>,
+                          kvlist: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(builder);
+    ensures normal resource_consumed(kvlist, nullable);
+    ensures normal resource_retained_by(builder, result, nullable);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_opentelemetry_logs_protobuf_to_cfl(payload: ptr<const, u8>,
+                                                 payload_size: usize,
+                                                 options: ptr<const, u8>,
+                                                 out_result: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(payload);
+    ensures normal resource_borrowed(payload_size);
+    ensures normal resource_borrowed(options);
+    ensures normal resource_on_return(eq, 0, resource_out(out_result, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_result));
+    ensures normal resource_return_none();
+};
+
+extern fn flb_opentelemetry_logs_protobuf_cfl_get_encoded_size(result: ptr<mut, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(result);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_opentelemetry_logs_protobuf_cfl_destroy(result: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(result, nullable);
+    ensures normal resource_return_none();
+};

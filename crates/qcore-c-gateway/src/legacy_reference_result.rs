@@ -151,11 +151,12 @@ fn reference_callee(callee: &str, contracts: &ResourceContracts) -> bool {
     if let Some(declared) = contracts.retaining_contract(callee) {
         return !declared.references_withdrawn
             && (returned(&declared.contract)
-                || (declared
-                    .references
-                    .iter()
-                    .any(|clause| clause.operation == ReferenceOperation::Kept)
-                    && matches!(declared.contract.result, ResourceReturnMode::Derived { .. })));
+                || (declared.references.iter().any(|clause| {
+                    matches!(
+                        clause.operation,
+                        ReferenceOperation::Kept | ReferenceOperation::Acquired
+                    )
+                }) && matches!(declared.contract.result, ResourceReturnMode::Derived { .. })));
     }
     contracts.contract(callee).is_some_and(returned)
 }

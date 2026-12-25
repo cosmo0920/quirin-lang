@@ -8,3 +8,20 @@ contract {
     ensures normal resource_borrowed(buf);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`src/aws/flb_aws_aggregation.c:79-100`): optionally appends `'\n'` to
+// `buf->agg_buf`, writes `*out_size = buf->agg_buf_offset` (`:98`), and
+// returns `0`, or returns `-1` leaving `*out_size` untouched (`:83-90`).
+// Borrows `buf`, `add_final_newline`, and `out_size`.
+extern fn flb_aws_aggregation_finalize(buf: ptr<mut, u8>,
+                                       add_final_newline: i32,
+                                       out_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(add_final_newline);
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_on_return(eq, 0, resource_written(out_size));
+    ensures normal resource_return_none();
+};

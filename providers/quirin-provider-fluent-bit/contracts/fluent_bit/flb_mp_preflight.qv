@@ -43,3 +43,51 @@ contract {
     ensures normal resource_borrowed(object_limit);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (Card U3-Harvest-FB, `src/flb_mp_preflight.c`):
+// - `flb_mp_preflight_reset` (`:251-258`): zeroes and initializes `*scan`
+//   in place without allocating or freeing; borrows all arguments.
+// - `flb_mp_preflight_create` (`:260-269`): allocates `struct flb_mp_preflight`
+//   via `flb_malloc` and resets it; returns nullable owned pointer.
+// - `flb_mp_preflight_destroy` (`:271-274`): releases `scan` via `flb_free`.
+// - `flb_mp_preflight_sequence` (`:333-336`): 1-line wrapper calling
+//   `flb_mp_preflight_sequence_limited(data, len, limit, SIZE_MAX)`.
+
+extern fn flb_mp_preflight_reset(scan: ptr<mut, u8>,
+                                 limit: usize,
+                                 wire_limit: usize) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(scan);
+    ensures normal resource_borrowed(limit);
+    ensures normal resource_borrowed(wire_limit);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_mp_preflight_create(limit: usize,
+                                  wire_limit: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(limit);
+    ensures normal resource_borrowed(wire_limit);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_mp_preflight_destroy(scan: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(scan, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_mp_preflight_sequence(data: ptr<const, u8>,
+                                    len: usize,
+                                    limit: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(limit);
+    ensures normal resource_return_none();
+};

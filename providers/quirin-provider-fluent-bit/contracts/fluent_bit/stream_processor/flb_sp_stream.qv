@@ -1,0 +1,56 @@
+// Contracts for src/stream_processor/flb_sp_stream.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card Q1-FB-StreamProc):
+// - `flb_sp_stream_create` (`src/stream_processor/flb_sp_stream.c:35-157`,
+//   `include/fluent-bit/stream_processor/flb_sp_stream.h:33-34`, single
+//   external definition): duplicates `name` via `flb_sds_create` (`:56`),
+//   allocates `struct flb_sp_stream` (`:51`), frees on error paths, attaches
+//   `task->stream = stream` (`:155`, released by `flb_sp_task_destroy`), and
+//   returns `0` or `-1`. Borrows `name`, `task`, and `sp`.
+extern fn flb_sp_stream_create(name: ptr<const, u8>,
+                               task: ptr<mut, u8>,
+                               sp: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(task);
+    ensures normal resource_borrowed(sp);
+    ensures normal resource_return_none();
+};
+
+// - `flb_sp_stream_append_data` (`src/stream_processor/flb_sp_stream.c:159-163`,
+//   `include/fluent-bit/stream_processor/flb_sp_stream.h:37-38`, single
+//   external definition): delegates directly to `in_stream_processor_add_chunk`
+//   (`plugins/in_stream_processor/sp.c:43-60`), which allocates a
+//   `struct sp_chunk` (`:49`), returns `-1` without storing or freeing
+//   `buf_data` on OOM (`:50-53`), and otherwise stores `chunk->buf_data =
+//   buf_data` (`:55`) onto `ctx->chunks` (freed by `cb_chunks_append` via
+//   `flb_free(chunk->buf_data)` at `sp.c:77`) and returns `0` (`:59`).
+//   Borrows `buf_size` and `stream`.
+extern fn flb_sp_stream_append_data(buf_data: ptr<const, u8>,
+                                    buf_size: usize,
+                                    stream: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_on_return(eq, 0, resource_consumed(buf_data, nullable));
+    ensures normal resource_on_return(ne, 0, resource_owned(buf_data, nullable));
+    ensures normal resource_borrowed(buf_size);
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_return_none();
+};
+
+// - `flb_sp_stream_destroy` (`src/stream_processor/flb_sp_stream.c:165-172`,
+//   `include/fluent-bit/stream_processor/flb_sp_stream.h:35`, single external
+//   definition): unguarded dereference of `stream->name` (`:167`), destroys
+//   `stream->name`, `stream->tag`, `stream->in`, and calls `flb_free(stream)`
+//   (`:171`) on every path. Borrows `sp`.
+extern fn flb_sp_stream_destroy(stream: ptr<mut, u8>,
+                                sp: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(stream, nonnull);
+    ensures normal resource_borrowed(sp);
+    ensures normal resource_return_none();
+};

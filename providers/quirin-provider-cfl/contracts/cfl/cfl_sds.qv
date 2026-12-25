@@ -23,3 +23,20 @@ contract {
     ensures normal resource_borrowed(len);
     ensures normal resource_return_reallocated(s, nullable);
 };
+
+// Card U3-Harvest-CFL (§C04.24), audited against Fluent Bit
+// da48bebbd878116853252914d9766491449e770f:
+// - `cfl_sds_create_len_in` (`lib/cfl/src/cfl_sds.c:208-231`,
+//   `lib/cfl/include/cfl/cfl_sds.h:71-72`): returns `NULL` if `len < 0` or
+//   `sds_alloc(arena, len)` (`cfl_sds.c:63-131`) fails; otherwise allocates a
+//   heap-owned SDS via `malloc` when `arena == NULL` (released by
+//   `cfl_sds_destroy`), or carves from `arena` when `arena != NULL`, and copies
+//   `str[0..len)` if `str != NULL`.
+extern fn cfl_sds_create_len_in(arena: ptr<mut, u8>, str: ptr<const, u8>, len: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(arena);
+    ensures normal resource_borrowed(str);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_arena_or_owned(arena, nullable);
+};

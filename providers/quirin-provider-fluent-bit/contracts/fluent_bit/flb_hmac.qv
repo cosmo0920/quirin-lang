@@ -31,3 +31,16 @@ contract {
     ensures normal resource_borrowed(algorithm_id);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card Q3-FB-Core-A):
+// - `flb_hmac_cleanup` (`src/flb_hmac.c:297-328`,
+//   `include/fluent-bit/flb_hmac.h:48`): frees internal OpenSSL backend fields
+//   (`context->backend_context`, `context->mac_algorithm`) and clears them to
+//   `NULL` without freeing caller-owned `context`; borrows `context` and
+//   returns `FLB_CRYPTO_SUCCESS`.
+extern fn flb_hmac_cleanup(context: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_return_none();
+};

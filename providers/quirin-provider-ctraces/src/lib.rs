@@ -33,12 +33,20 @@ pub const MODULES: &[(&str, &str)] = &[
         include_str!("../contracts/ctraces/context_lifetime.qv"),
     ),
     (
+        "ctraces/ctr_decode_opentelemetry.qv",
+        include_str!("../contracts/ctraces/ctr_decode_opentelemetry.qv"),
+    ),
+    (
         "ctraces/ctr_encode_msgpack.qv",
         include_str!("../contracts/ctraces/ctr_encode_msgpack.qv"),
     ),
     (
         "ctraces/ctr_encode_opentelemetry.qv",
         include_str!("../contracts/ctraces/ctr_encode_opentelemetry.qv"),
+    ),
+    (
+        "ctraces/ctr_encode_text.qv",
+        include_str!("../contracts/ctraces/ctr_encode_text.qv"),
     ),
     (
         "ctraces/ctr_id.qv",

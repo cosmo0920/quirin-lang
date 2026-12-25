@@ -376,6 +376,14 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/flb_json_tree.qv"),
     ),
     (
+        "fluent_bit/flb_kafka.qv",
+        include_str!("../contracts/fluent_bit/flb_kafka.qv"),
+    ),
+    (
+        "fluent_bit/flb_kernel.qv",
+        include_str!("../contracts/fluent_bit/flb_kernel.qv"),
+    ),
+    (
         "fluent_bit/flb_kv.qv",
         include_str!("../contracts/fluent_bit/flb_kv.qv"),
     ),
@@ -1104,8 +1112,20 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/stream_processor/flb_sp_func_time.qv"),
     ),
     (
+        "fluent_bit/stream_processor/flb_sp_key.qv",
+        include_str!("../contracts/fluent_bit/stream_processor/flb_sp_key.qv"),
+    ),
+    (
         "fluent_bit/stream_processor/flb_sp_snapshot.qv",
         include_str!("../contracts/fluent_bit/stream_processor/flb_sp_snapshot.qv"),
+    ),
+    (
+        "fluent_bit/stream_processor/flb_sp_stream.qv",
+        include_str!("../contracts/fluent_bit/stream_processor/flb_sp_stream.qv"),
+    ),
+    (
+        "fluent_bit/stream_processor/flb_sp_window.qv",
+        include_str!("../contracts/fluent_bit/stream_processor/flb_sp_window.qv"),
     ),
     (
         "fluent_bit/stream_processor/parser/flb_sp_lex.qv",

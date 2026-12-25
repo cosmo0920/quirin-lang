@@ -2,7 +2,7 @@
   "cases": {
     "s1_preserved_fail_closed_sites_stay_unknown#01": {
       "contracts": "fluent_bit/flb_mp+wamr/memory",
-      "contracts_sha256": "98ea24c9a1e59ed905e12e57a6be741f926148da023a7a5d578498d16be6645b",
+      "contracts_sha256": "aaac3c20b04cb88e8a3372d616394fda46a8f23178667f5be75d0ec7392d28f9",
       "diagnostics": [
         "s1_site10_mpack_no_break_unknown: write to automatic array seen: bounds-unsupported-range: seen[Unknown] of Const(10) elements",
         "s1_site2_pointer_guard_across_call_unknown: argument 1 of use_i64: initialization of automatic current_size is unproved",
@@ -15,7 +15,7 @@
     },
     "s1_site1_flb_input_chunk_map_sentinel_and_controls#01": {
       "contracts": "fluent_bit/flb_mp+wamr/memory",
-      "contracts_sha256": "98ea24c9a1e59ed905e12e57a6be741f926148da023a7a5d578498d16be6645b",
+      "contracts_sha256": "aaac3c20b04cb88e8a3372d616394fda46a8f23178667f5be75d0ec7392d28f9",
       "diagnostics": [
         "s1_input_chunk_intervening_call_unknown: argument 1 of use_offset: initialization of automatic offset is unproved",
         "s1_input_chunk_no_guard_unknown: argument 1 of use_offset: initialization of automatic offset is unproved",
@@ -29,7 +29,7 @@
     },
     "s1_site3_byte_accum_read_loop_and_controls#01": {
       "contracts": "fluent_bit/flb_mp+wamr/memory",
-      "contracts_sha256": "98ea24c9a1e59ed905e12e57a6be741f926148da023a7a5d578498d16be6645b",
+      "contracts_sha256": "aaac3c20b04cb88e8a3372d616394fda46a8f23178667f5be75d0ec7392d28f9",
       "diagnostics": [
         "s1_byte_accum_early_use_unknown: argument 1 of destroy_item: initialization of automatic dispatch is unproved",
         "s1_byte_accum_no_bytes_guard_unknown: argument 1 of destroy_item: initialization of automatic dispatch is unproved",
@@ -45,7 +45,7 @@
     },
     "s1_site4_wasm_copy_value_narrowed_ne_zero_and_controls#01": {
       "contracts": "fluent_bit/flb_mp+wamr/memory",
-      "contracts_sha256": "98ea24c9a1e59ed905e12e57a6be741f926148da023a7a5d578498d16be6645b",
+      "contracts_sha256": "aaac3c20b04cb88e8a3372d616394fda46a8f23178667f5be75d0ec7392d28f9",
       "diagnostics": [
         "s1_narrowed_eq_zero_unknown: argument 1 of use_ptr: initialization of automatic native is unproved",
         "s1_wasm_copy_value_ok: clear",
@@ -58,7 +58,7 @@
     },
     "s1_site7_while_sentinel_invariant_and_genuine_bug_control#01": {
       "contracts": "fluent_bit/flb_mp+wamr/memory",
-      "contracts_sha256": "98ea24c9a1e59ed905e12e57a6be741f926148da023a7a5d578498d16be6645b",
+      "contracts_sha256": "aaac3c20b04cb88e8a3372d616394fda46a8f23178667f5be75d0ec7392d28f9",
       "diagnostics": [
         "s1_main_run_broken_invariant_unknown: argument 2 of show_plugin_help: initialization of automatic s is unproved",
         "s1_main_run_case_p_bug_unknown: argument 1 of set_prop: initialization of automatic s is unproved",
@@ -71,7 +71,7 @@
     },
     "s1_sites9_and_11_bounds_contracts_out_range_and_ret_range_with_controls#01": {
       "contracts": "fluent_bit/flb_mp+wamr/memory",
-      "contracts_sha256": "98ea24c9a1e59ed905e12e57a6be741f926148da023a7a5d578498d16be6645b",
+      "contracts_sha256": "aaac3c20b04cb88e8a3372d616394fda46a8f23178667f5be75d0ec7392d28f9",
       "diagnostics": [
         "s1_mk_user_ok: clear",
         "s1_mk_user_too_small_unknown: write to automatic array user: bounds-unsupported-range: user[Unknown] of Const(252) elements",
@@ -83,6 +83,43 @@
       "entry": "unit",
       "rule_citation": null,
       "source_sha256": "a65cccc5a5b0800ae9233c7a63b31effef182c377bcea53d611c721d1e65ef73",
+      "verdict": "Unknown"
+    },
+    "s2_preserved_fail_closed_rule_11rb_sites_stay_unknown#01": {
+      "contracts": "fluent_bit/flb_mp+wamr/memory",
+      "contracts_sha256": "aaac3c20b04cb88e8a3372d616394fda46a8f23178667f5be75d0ec7392d28f9",
+      "diagnostics": [
+        "package_results_local: clear",
+        "s2_flb_sp_do_task_guard_across_call_unknown: argument 1 of sp_append: initialization of automatic out_buf is unproved",
+        "s2_flb_sp_do_task_guard_across_call_unknown: argument 1 of sp_free: initialization of automatic out_buf is unproved",
+        "s2_flb_sp_do_task_guard_across_call_unknown: argument 2 of sp_append: initialization of automatic out_size is unproved",
+        "s2_help_output_tls_flag_across_call_unknown: argument 1 of destroy_map: initialization of automatic tls_config_map is unproved",
+        "sp_process_data_local: clear"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "7a12c490afe857864ec7667fab5be1c4282f5f29dacdcec3d4abde41d46b5823",
+      "verdict": "Unknown"
+    },
+    "s2_site3_flb_notification_enqueue_union_and_const_out_param_with_controls#01": {
+      "contracts": "fluent_bit/flb_mp+wamr/memory",
+      "contracts_sha256": "aaac3c20b04cb88e8a3372d616394fda46a8f23178667f5be75d0ec7392d28f9",
+      "diagnostics": [
+        "find_proc_level_ok: clear",
+        "find_processor_ok: clear",
+        "find_unit_call_after_write: clear",
+        "find_unit_ok: clear",
+        "find_unit_three_values: clear",
+        "s2_notification_enqueue_ok: clear",
+        "s2_notification_helper_call_after_write_unknown: argument 1 of pipe_write: initialization of automatic notification_channel is unproved",
+        "s2_notification_intervening_call_unknown: argument 1 of pipe_write: initialization of automatic notification_channel is unproved",
+        "s2_notification_missing_final_null_check_unknown: argument 1 of pipe_write: initialization of automatic notification_channel is unproved",
+        "s2_notification_missing_null_init_unknown: argument 1 of pipe_write: initialization of automatic notification_channel is unproved",
+        "s2_notification_missing_third_value_unknown: argument 1 of pipe_write: initialization of automatic notification_channel is unproved"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "c42c252dcaf50930731e3205fa165fb30c9d823c89bd29ddc22004291216a8b4",
       "verdict": "Unknown"
     }
   },

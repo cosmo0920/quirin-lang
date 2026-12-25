@@ -104,3 +104,36 @@ contract {
     ensures normal resource_owned(buf, nonnull);
     ensures normal resource_return_reallocated(buf, nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card Q3-FB-Core-A):
+// - `flb_cfl_ra_create` (`src/flb_cfl_record_accessor.c:270-357`,
+//   `include/fluent-bit/flb_cfl_record_accessor.h:38`): copies `str` via
+//   `flb_sds_create` (`:283`), optionally translates env vars using a temporary
+//   `flb_env` destroyed before return (`:296-312`), allocates `cra` via
+//   `flb_calloc` (`:316`), parses `p` into `cra->list` via `cfl_ra_parse_buffer`
+//   (`:334`, destroying `cra` on failure at `:338-340`), and returns the owned
+//   accessor (released by `flb_cfl_ra_destroy`) or `NULL`. Borrows `str` and
+//   `translate_env`.
+// - `flb_cfl_ra_create_from_list` (`src/flb_cfl_record_accessor.c:426-441`,
+//   `include/fluent-bit/flb_cfl_record_accessor.h:40`): formats `str_list` into
+//   a temporary `flb_sds_t` via `flb_cfl_ra_create_str_from_list` (`:431`),
+//   builds the accessor with `flb_cfl_ra_create` (`:437`), destroys the
+//   temporary string (`:438`), and returns the owned accessor or `NULL`.
+//   Borrows `str_list` and `translate_env`.
+extern fn flb_cfl_ra_create(str: ptr<mut, u8>,
+                            translate_env: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(str);
+    ensures normal resource_borrowed(translate_env);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_cfl_ra_create_from_list(str_list: ptr<mut, u8>,
+                                      translate_env: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(str_list);
+    ensures normal resource_borrowed(translate_env);
+    ensures normal resource_return_owned(nullable);
+};

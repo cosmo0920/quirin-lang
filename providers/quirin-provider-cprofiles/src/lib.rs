@@ -38,6 +38,10 @@ pub const MODULES: &[(&str, &str)] = &[
         include_str!("../contracts/cprofiles/cprof_decode_msgpack.qv"),
     ),
     (
+        "cprofiles/cprof_decode_opentelemetry.qv",
+        include_str!("../contracts/cprofiles/cprof_decode_opentelemetry.qv"),
+    ),
+    (
         "cprofiles/cprof_encode_msgpack.qv",
         include_str!("../contracts/cprofiles/cprof_encode_msgpack.qv"),
     ),
@@ -72,6 +76,10 @@ pub const MODULES: &[(&str, &str)] = &[
     (
         "cprofiles/cprof_resource.qv",
         include_str!("../contracts/cprofiles/cprof_resource.qv"),
+    ),
+    (
+        "cprofiles/cprof_resource_profiles.qv",
+        include_str!("../contracts/cprofiles/cprof_resource_profiles.qv"),
     ),
     (
         "cprofiles/cprof_sample.qv",

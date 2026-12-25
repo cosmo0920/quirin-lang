@@ -1,0 +1,49 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+// Contracts for lib/ctraces/src/ctr_decode_opentelemetry.c.
+
+module contract;
+
+// `ctr_decode_opentelemetry_create`
+// (`lib/ctraces/src/ctr_decode_opentelemetry.c:622-817`):
+// validates arguments, sets `*out_ctr = NULL`, unpacks and decodes an
+// OpenTelemetry `ExportTraceServiceRequest` from `in_buf[*offset..in_size)`,
+// and on `0` (`CTR_DECODE_OPENTELEMETRY_SUCCESS`) writes a fresh non-NULL
+// owned `struct ctrace *` into `*out_ctr` and advances `*offset`; on nonzero
+// destroys any allocated `ctr` and leaves `*out_ctr` NULL.
+extern fn ctr_decode_opentelemetry_create(out_ctr: ptr<mut, ptr<mut, u8>>,
+                                          in_buf: ptr<mut, u8>,
+                                          in_size: usize,
+                                          offset: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_on_return(eq, 0, resource_out(out_ctr, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_ctr));
+    ensures normal resource_borrowed(in_buf);
+    ensures normal resource_borrowed(in_size);
+    ensures normal resource_borrowed(offset);
+    ensures normal resource_return_none();
+};
+
+// `ctr_decode_opentelemetry_destroy`
+// (`lib/ctraces/src/ctr_decode_opentelemetry.c:819-822`):
+// delegates to `ctr_destroy(ctr)`, which is NULL-guarded
+// (`lib/ctraces/src/ctraces.c:66-68`) and releases `ctr`.
+extern fn ctr_decode_opentelemetry_destroy(ctr: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ctr, nullable);
+    ensures normal resource_return_none();
+};

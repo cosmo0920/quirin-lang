@@ -393,10 +393,11 @@ fn the_openssl_formulas_are_the_lean_definitions() {
             &[("def builtinSlotFormula : Raw :=", 4)],
         ),
         // Card U8 (OPENSSL-EVP-DISPATCH): EVP_PKEY_sign_init, EVP_DigestUpdate,
-        // and EVP_DigestFinal_ex.
+        // and EVP_DigestFinal_ex (3). Card Q6-OpenSSL-EVP-X509: EVP_PKEY_sign,
+        // EVP_DigestFinalXOF, and EVP_DigestSqueeze (+3 -> 6).
         (
             "openssl_evp_dispatch_callbacks",
-            &[("def evpDispatchFormula : Raw :=", 3)],
+            &[("def evpDispatchFormula : Raw :=", 6)],
         ),
     ];
     let mut by_name: BTreeMap<String, Vec<String>> = BTreeMap::new();
@@ -430,8 +431,10 @@ fn the_openssl_formulas_are_the_lean_definitions() {
     // EVP_MD_fetch's ex_data premise (125); card U7: BIO_new_mem_buf's ex_data
     // premise (126); card U8: EVP_PKEY_sign_init's ex_data premise + 3
     // evp_dispatch premises across EVP_PKEY_sign_init / EVP_DigestUpdate /
-    // EVP_DigestFinal_ex (130).
-    assert_eq!(total, 130);
+    // EVP_DigestFinal_ex (130); card Q6-OpenSSL-EVP-X509: +3 evp_dispatch
+    // premises across EVP_PKEY_sign / EVP_DigestFinalXOF / EVP_DigestSqueeze
+    // (133).
+    assert_eq!(total, 133);
 }
 
 /// Card SP3-SYMBOLIC-FLUENT-BIT-LIBC-PREMISES: the three modules of
