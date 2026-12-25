@@ -63,7 +63,9 @@ fn extract_observations(
         contracts,
     )
     .expect("extract prepared unit");
-    let manifest = store.read_manifest(&receipt.manifest_id).expect("read manifest");
+    let manifest = store
+        .read_manifest(&receipt.manifest_id)
+        .expect("read manifest");
     let _ = fs::remove_dir_all(&root);
     let mut out = BTreeMap::new();
     for leaf in manifest.functions {

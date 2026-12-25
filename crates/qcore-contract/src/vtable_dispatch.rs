@@ -139,7 +139,9 @@ fn parse_obj_param_index(raw: &str, params: Option<&[&str]>) -> Result<usize, Vt
 /// Parse a `resource_vtable_invoked` clause with numeric parameter index
 /// (e.g. `resource_vtable_invoked(0, vtable.method)` or
 /// `ensures normal resource_vtable_invoked(param(0), vtable.method);`).
-pub fn parse_vtable_dispatch_clause(input: &str) -> Result<VtableDispatchClause, VtableClauseError> {
+pub fn parse_vtable_dispatch_clause(
+    input: &str,
+) -> Result<VtableDispatchClause, VtableClauseError> {
     parse_vtable_dispatch_clause_impl(input, None)
 }
 
@@ -534,7 +536,9 @@ mod tests {
     #[test]
     fn parse_valid_clauses() {
         assert_eq!(
-            parse_vtable_dispatch_clause("resource_vtable_invoked(0, provider_vtable.get_credentials)"),
+            parse_vtable_dispatch_clause(
+                "resource_vtable_invoked(0, provider_vtable.get_credentials)"
+            ),
             Ok(VtableDispatchClause {
                 obj_param: 0,
                 vtable_field: "provider_vtable".to_string(),

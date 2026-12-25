@@ -1788,12 +1788,8 @@ impl Review<'_> {
                         }
                     }
                     if !candidates.is_empty() {
-                        let verified = self.verify_while_sentinel_invariants(
-                            condition,
-                            body,
-                            state,
-                            candidates,
-                        );
+                        let verified = self
+                            .verify_while_sentinel_invariants(condition, body, state, candidates);
                         install_sentinel_invariants(state, &verified);
                     }
                 }
@@ -2719,16 +2715,13 @@ impl Review<'_> {
             // After `i3`, either the loop resets `received = 0` immediately with no
             // later writes to `received`, or every path after `i3` exits the loop.
             let tail = &stmts[i0 + 4..];
-            let tail_resets = tail
-                .first()
-                .is_some_and(|s| is_var_zero_assign(s, recv_id))
-                && {
-                    let mut later_written = BTreeSet::new();
-                    for s in &tail[1..] {
-                        assigned_ids(s, &mut later_written);
-                    }
-                    !later_written.contains(recv_id)
-                };
+            let tail_resets = tail.first().is_some_and(|s| is_var_zero_assign(s, recv_id)) && {
+                let mut later_written = BTreeSet::new();
+                for s in &tail[1..] {
+                    assigned_ids(s, &mut later_written);
+                }
+                !later_written.contains(recv_id)
+            };
             let tail_exits = tail.iter().any(stmt_unconditionally_exits_loop);
             if !tail_resets && !tail_exits {
                 continue;
@@ -5329,12 +5322,7 @@ fn byte_ptr_plus_offset(node: &Value) -> Option<(&str, &str)> {
     None
 }
 
-fn sizeof_minus_var(
-    node: &Value,
-    target_id: &str,
-    target_ty: Option<&str>,
-    var_id: &str,
-) -> bool {
+fn sizeof_minus_var(node: &Value, target_id: &str, target_ty: Option<&str>, var_id: &str) -> bool {
     let node = operand(node);
     if kind(node) == "BinaryOperator"
         && node["opcode"] == "-"

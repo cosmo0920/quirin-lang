@@ -132,7 +132,12 @@ fn heap_create_then_destroy_is_safe() {
              dec_destroy(p);
          }",
     );
-    assert_eq!(s.status, AnalysisStatus::Safe, "diagnostics: {:?}", s.diagnostics);
+    assert_eq!(
+        s.status,
+        AnalysisStatus::Safe,
+        "diagnostics: {:?}",
+        s.diagnostics
+    );
 }
 
 #[test]
@@ -144,7 +149,12 @@ fn heap_create_null_checked_then_nonnull_destroy_is_safe() {
              dec_destroy_nonnull(p);
          }",
     );
-    assert_eq!(s.status, AnalysisStatus::Safe, "diagnostics: {:?}", s.diagnostics);
+    assert_eq!(
+        s.status,
+        AnalysisStatus::Safe,
+        "diagnostics: {:?}",
+        s.diagnostics
+    );
 }
 
 #[test]
@@ -156,7 +166,12 @@ fn stack_local_init_then_destroy_is_safe() {
              dec_destroy(&local);
          }",
     );
-    assert_eq!(s.status, AnalysisStatus::Safe, "diagnostics: {:?}", s.diagnostics);
+    assert_eq!(
+        s.status,
+        AnalysisStatus::Safe,
+        "diagnostics: {:?}",
+        s.diagnostics
+    );
 }
 
 #[test]
@@ -170,7 +185,12 @@ fn embedded_member_on_heap_owner_is_safe() {
              holder_destroy(h);
          }",
     );
-    assert_eq!(s.status, AnalysisStatus::Safe, "diagnostics: {:?}", s.diagnostics);
+    assert_eq!(
+        s.status,
+        AnalysisStatus::Safe,
+        "diagnostics: {:?}",
+        s.diagnostics
+    );
 }
 
 #[test]
@@ -181,7 +201,12 @@ fn embedded_member_on_stack_struct_is_safe() {
              dec_destroy(&h.embedded);
          }",
     );
-    assert_eq!(s.status, AnalysisStatus::Safe, "diagnostics: {:?}", s.diagnostics);
+    assert_eq!(
+        s.status,
+        AnalysisStatus::Safe,
+        "diagnostics: {:?}",
+        s.diagnostics
+    );
 }
 
 #[test]
@@ -191,7 +216,12 @@ fn unannotated_pointer_formal_refuses_fail_closed_as_unknown() {
              dec_destroy(p);
          }",
     );
-    assert_eq!(s.status, AnalysisStatus::Unknown, "diagnostics: {:?}", s.diagnostics);
+    assert_eq!(
+        s.status,
+        AnalysisStatus::Unknown,
+        "diagnostics: {:?}",
+        s.diagnostics
+    );
     assert!(
         s.diagnostics.iter().any(|d| matches!(
             &d.kind,
@@ -213,7 +243,12 @@ fn heap_double_destroy_is_unsafe() {
              dec_destroy(p);
          }",
     );
-    assert_eq!(s.status, AnalysisStatus::Unsafe, "diagnostics: {:?}", s.diagnostics);
+    assert_eq!(
+        s.status,
+        AnalysisStatus::Unsafe,
+        "diagnostics: {:?}",
+        s.diagnostics
+    );
 }
 
 #[test]
@@ -224,7 +259,12 @@ fn heap_leak_without_destroy_is_unsafe() {
              if (!p) { return; }
          }",
     );
-    assert_eq!(s.status, AnalysisStatus::Unsafe, "diagnostics: {:?}", s.diagnostics);
+    assert_eq!(
+        s.status,
+        AnalysisStatus::Unsafe,
+        "diagnostics: {:?}",
+        s.diagnostics
+    );
 }
 
 #[test]
@@ -258,7 +298,12 @@ fn merged_heap_and_stack_origin_refuses_fail_closed() {
              dec_destroy(p);
          }",
     );
-    assert_eq!(s.status, AnalysisStatus::Unknown, "diagnostics: {:?}", s.diagnostics);
+    assert_eq!(
+        s.status,
+        AnalysisStatus::Unknown,
+        "diagnostics: {:?}",
+        s.diagnostics
+    );
 }
 
 #[test]

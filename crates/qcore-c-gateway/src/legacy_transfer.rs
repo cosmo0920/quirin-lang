@@ -4324,8 +4324,8 @@ pub(super) fn refuse_collection_owner_uses(
                 contract.parameters.get(index),
                 Some(
                     ResourceParameterMode::Released { .. }
-                    | ResourceParameterMode::ReleasedIfHeap { .. }
-                    | ResourceParameterMode::Consumed { .. }
+                        | ResourceParameterMode::ReleasedIfHeap { .. }
+                        | ResourceParameterMode::Consumed { .. }
                 )
             ) && !matches!(
                 contract.result,
@@ -7515,12 +7515,8 @@ pub(super) fn apply_contract_call(
                             .filter(|s| !s.starts_with('&'))
                             .and_then(|base| state.pointers.get(base))
                             .cloned();
-                        let derived = derive_pointer(
-                            base.as_ref(),
-                            DerivedExtent::Borrowed,
-                            nullable,
-                            false,
-                        );
+                        let derived =
+                            derive_pointer(base.as_ref(), DerivedExtent::Borrowed, nullable, false);
                         state.pointers.insert(destination.to_owned(), derived);
                         state.arena_borrowed.insert(destination.to_owned(), line);
                     }
@@ -7695,16 +7691,14 @@ pub(super) fn derived_release_is_accusable(
     matches!(
         mode,
         ResourceParameterMode::Released { .. } | ResourceParameterMode::ReleasedIfHeap { .. }
-    )
-        && matches!(
-            pointer.derivation,
-            Derivation::Derived {
-                extent: DerivedExtent::Interior,
-                stepped: Stepped::No | Stepped::Forward,
-                ..
-            }
-        )
-        && !pointer.unknown
+    ) && matches!(
+        pointer.derivation,
+        Derivation::Derived {
+            extent: DerivedExtent::Interior,
+            stepped: Stepped::No | Stepped::Forward,
+            ..
+        }
+    ) && !pointer.unknown
         && pointer.targets.len() == 1
 }
 
@@ -7794,8 +7788,7 @@ pub(super) fn refuse_kind_mismatch(
     if matches!(
         mode,
         ResourceParameterMode::Released { .. } | ResourceParameterMode::ReleasedIfHeap { .. }
-    )
-        && pointer.derivation.is_identity()
+    ) && pointer.derivation.is_identity()
         && !pointer.unknown
         && pointer.targets.len() == 1
     {
@@ -8041,7 +8034,8 @@ pub(super) fn report_kind_violations(
             let kind = match mode {
                 ResourceParameterMode::Released { .. }
                 | ResourceParameterMode::ReleasedIfHeap { .. }
-                    if acquired != expected => {
+                    if acquired != expected =>
+                {
                     LegacyDiagnosticKind::KindMismatchedRelease {
                         acquisition_line: acquisition_line(acquisition_lines, site),
                         acquired,

@@ -2014,8 +2014,9 @@ impl Parser<'_> {
                 // cleanly between heap-owned, region-borrowed, and fail-closed
                 // `Unknown`.
                 if let ResourceReturnMode::ArenaOrOwned { arena_param, .. } = contract.result
-                    && let Some(raw_arg) =
-                        raw_arguments.as_ref().and_then(|args| args.get(arena_param))
+                    && let Some(raw_arg) = raw_arguments
+                        .as_ref()
+                        .and_then(|args| args.get(arena_param))
                 {
                     let stripped = strip_parentheses(raw_arg);
                     if return_call::is_null_pointer_constant(raw_arg) {

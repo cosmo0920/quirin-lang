@@ -371,6 +371,7 @@ fn k06_derived_results_have_no_offset_or_length() {
     let modes = |mode: ResourceReturnMode| match mode {
         ResourceReturnMode::None
         | ResourceReturnMode::Owned { .. }
+        | ResourceReturnMode::ArenaOrOwned { .. }
         | ResourceReturnMode::Reallocated { .. }
         | ResourceReturnMode::Derived { .. }
         | ResourceReturnMode::Removed { .. } => (),
@@ -381,6 +382,7 @@ fn k06_derived_results_have_no_offset_or_length() {
         | ResourceParameterMode::Owned { .. }
         | ResourceParameterMode::Consumed { .. }
         | ResourceParameterMode::Released { .. }
+        | ResourceParameterMode::ReleasedIfHeap { .. }
         | ResourceParameterMode::Out { .. }
         | ResourceParameterMode::Stored { .. }
         | ResourceParameterMode::Removed { .. } => (),
