@@ -1450,7 +1450,20 @@ fn production_contracts_preserve_the_previous_resource_modes() {
             .unwrap()
             .declarations
         {
-            let name = declaration.value.name;
+            let name = declaration.value.name.clone();
+            // Card PLATFORM-ONLY-DECLARATION-SCOPE: a platform-scoped
+            // declaration stands in the platform table alone; no target is
+            // specialised here (C06.2).
+            let scope = qcore_contract::contract_loader::platform_scope_of(&declaration.value);
+            if !scope.is_unrestricted() {
+                assert!(
+                    contracts.platform_functions()[&name]
+                        .iter()
+                        .any(|variant| variant.scope == scope),
+                    "{name}"
+                );
+                continue;
+            }
             // W47-CONDVAR-JOIN-STOP-PATHS: a declaration awaiting review is
             // withheld (C06.1): it has no mode to preserve.
             // Card W47-LOOP-OWNER-INSTANCE-FLOW: a declaration held for human
