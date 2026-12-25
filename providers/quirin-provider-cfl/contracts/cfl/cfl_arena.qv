@@ -8,3 +8,19 @@ contract {
     ensures normal resource_borrowed(options);
     ensures normal resource_return_none();
 };
+
+// `cfl_arena_strndup` (`lib/cfl/src/cfl_arena.c:513-529`,
+// `lib/cfl/include/cfl/cfl_arena.h:53`): returns `NULL` when `source == NULL`,
+// `length == SIZE_MAX`, `arena == NULL`, or `cfl_arena_malloc` fails; otherwise
+// allocates `length + 1` bytes from `arena`, copies `source[0..length)` with a
+// NUL terminator, and returns an arena-owned pointer released with `arena`.
+extern fn cfl_arena_strndup(arena: ptr<mut, u8>,
+                            source: ptr<const, u8>,
+                            length: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(arena);
+    ensures normal resource_borrowed(source);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_return_borrowed_from(arena, nullable);
+};

@@ -278,6 +278,23 @@ contract {
     ensures normal resource_return_owned_unless(arena, nullable);
 };
 
+// `cfl_variant_create_from_string_s` (`lib/cfl/src/cfl_variant.c:209-244`,
+// `lib/cfl/include/cfl/cfl_variant.h:80`): heap counterpart of
+// `cfl_variant_create_from_string_s_in`. Declared for the copying arm only
+// (`referenced == 0`): returns `NULL` when `value == NULL && value_size > 0`,
+// `value_size > INT_MAX`, or allocation fails (freeing the variant); otherwise
+// copies `value[0..value_size)` into a fresh heap SDS and returns an owned
+// nullable `struct cfl_variant *`.
+extern fn cfl_variant_create_from_string_s(value: ptr<mut, u8>, value_size: usize, referenced: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_literal_argument(referenced, 0);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(value_size);
+    ensures normal resource_borrowed(referenced);
+    ensures normal resource_return_owned(nullable);
+};
+
 // - `cfl_variant_create_from_uint64` (`lib/cfl/src/cfl_variant.c:316-327`):
 //   allocates an owned `struct cfl_variant *` (freed by `cfl_variant_destroy`)
 //   or `NULL`.

@@ -42,3 +42,95 @@ contract {
     ensures normal resource_borrowed(value);
     ensures normal resource_return_owned(nullable);
 };
+
+// `ctr_kvlist_to_otlp_kvpair_list`
+// (`lib/ctraces/src/ctr_encode_opentelemetry.c:316-350`): allocates a fresh
+// `Opentelemetry__Proto__Common__V1__KeyValue **` array and deep-copies every
+// pair in `kvlist` (cleaning up via `otlp_kvpair_list_destroy` and returning
+// `NULL` on failure). `kvlist` is borrowed.
+extern fn ctr_kvlist_to_otlp_kvpair_list(kvlist: ptr<mut, u8>) -> ptr<mut, ptr<mut, u8>>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(kvlist);
+    ensures normal resource_return_owned(nullable);
+};
+
+// `ctr_variant_string_to_otlp_any_value`
+// (`lib/ctraces/src/ctr_encode_opentelemetry.c:429-445`): allocates a fresh
+// `Opentelemetry__Proto__Common__V1__AnyValue` and `strdup`s
+// `value->data.as_string` (destroying `result` and returning `NULL` on
+// failure). `value` is borrowed.
+extern fn ctr_variant_string_to_otlp_any_value(value: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_owned(nullable);
+};
+
+// `set_event` (`lib/ctraces/src/ctr_encode_opentelemetry.c:690-712`): allocates
+// a fresh `Opentelemetry__Proto__Trace__V1__Span__Event` (aliasing
+// `ctr_event->name`, which `destroy_event` clears without freeing, and
+// deep-copying attributes; destroying `event` and returning `NULL` on failure).
+// `ctr_event` is borrowed.
+extern fn set_event(ctr_event: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctr_event);
+    ensures normal resource_return_owned(nullable);
+};
+
+// `set_resource_spans`
+// (`lib/ctraces/src/ctr_encode_opentelemetry.c:1141-1194`): returns `NULL` if
+// `ctr->resource_spans` is empty or any allocation fails (cleaning up partial
+// allocations via `destroy_resource_spans`); otherwise returns a fresh owned
+// `Opentelemetry__Proto__Trace__V1__ResourceSpans **` array. `ctr` is borrowed.
+extern fn set_resource_spans(ctr: ptr<mut, u8>) -> ptr<mut, ptr<mut, u8>>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctr);
+    ensures normal resource_return_owned(nullable);
+};
+
+// `create_export_service_request`
+// (`lib/ctraces/src/ctr_encode_opentelemetry.c:1210-1229`): allocates a fresh
+// `ExportTraceServiceRequest` and populates `resource_spans` from `ctr`
+// (freeing `req` and returning `NULL` on failure). `ctr` is borrowed.
+extern fn create_export_service_request(ctr: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctr);
+    ensures normal resource_return_owned(nullable);
+};
+
+// `destroy_events` (`lib/ctraces/src/ctr_encode_opentelemetry.c:1268-1285`):
+// leading `if (events == NULL) return;`, destroys each non-NULL entry in
+// `events[0..count)`, and frees `events`.
+extern fn destroy_events(events: ptr<mut, ptr<mut, u8>>, count: usize) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(events, nullable);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_return_none();
+};
+
+// `destroy_span` (`lib/ctraces/src/ctr_encode_opentelemetry.c:1322-1358`):
+// no leading NULL guard (dereferences `span->events` immediately); destroys
+// `events`, `attributes`, `links`, `status`, clears non-owning aliases, and
+// frees `span`.
+extern fn destroy_span(span: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(span, nonnull);
+    ensures normal resource_return_none();
+};
+
+// `destroy_scope` (`lib/ctraces/src/ctr_encode_opentelemetry.c:1375-1389`):
+// no leading NULL guard (dereferences `scope->name` immediately); clears
+// non-owning `name`/`version` aliases, destroys `attributes`, and frees
+// `scope`.
+extern fn destroy_scope(scope: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(scope, nonnull);
+    ensures normal resource_return_none();
+};

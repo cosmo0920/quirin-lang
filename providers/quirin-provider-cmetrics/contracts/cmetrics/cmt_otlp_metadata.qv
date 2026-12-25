@@ -36,3 +36,94 @@ contract {
     ensures normal resource_borrowed(map);
     ensures normal resource_return_borrowed_from(context, nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_otlp_metadata.c`):
+// - `cmt_otlp_metadata_pack` (`:438-492`): packs `context->internal_metadata`
+//   and per-map OTLP metadata into `writer` via `visit_maps` and `mpack_*`
+//   helpers without taking ownership of `writer` or `context`; returns `0` or
+//   `-1`. Borrows `writer` and `context`.
+// - `restore_native_metadata` (`:1455-1504`): stages OTLP metadata from
+//   `context->internal_metadata`, commits it into `context`'s maps/samples,
+//   frees all temporary staged allocations, and removes the sidecar key from
+//   `context->internal_metadata`. Borrows `context`.
+// - `compare_ids` (`:882-906`): read-only comparison of two point-identifier
+//   `struct cfl_array`s; borrows `left` and `right`, returns `i32`.
+// - `legacy_child` (`:527-548`): fetches existing `struct cfl_kvlist *` under
+//   `key` in `parent`, or creates and inserts a fresh `parent`-owned child
+//   kvlist (destroying it on insert failure); borrows `parent` and `key`,
+//   returns nullable pointer borrowed from `parent`.
+// - `legacy_type_root` (`:1101-1118`): looks up `"otlp"` -> `"metrics"` ->
+//   `legacy_type_key(map->type)` in `context->external_metadata`; borrows
+//   `context` and `map`, returns nullable pointer borrowed from `context`.
+// - `sift_down` (`:914-931`): in-place heapsort sift-down over `order` using
+//   `ids`; no allocations. Borrows `ids`, `order`, `root`, and `count`.
+// - `find_point_id` (`:952-975`): read-only binary search over
+//   `staged->order[0..staged->point_count]`; borrows `staged`, `sample`, and
+//   `fingerprint`, returns `usize`.
+extern fn cmt_otlp_metadata_pack(writer: ptr<mut, u8>,
+                                 context: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(writer);
+    ensures normal resource_borrowed(context);
+    ensures normal resource_return_none();
+};
+
+extern fn restore_native_metadata(context: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_return_none();
+};
+
+extern fn compare_ids(left: ptr<mut, u8>,
+                      right: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(left);
+    ensures normal resource_borrowed(right);
+    ensures normal resource_return_none();
+};
+
+extern fn legacy_child(parent: ptr<mut, u8>,
+                       key: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(parent);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_return_borrowed_from(parent, nullable);
+};
+
+extern fn legacy_type_root(context: ptr<mut, u8>,
+                           map: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_return_borrowed_from(context, nullable);
+};
+
+extern fn sift_down(ids: ptr<mut, u8>,
+                    order: ptr<mut, u8>,
+                    root: usize,
+                    count: usize) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ids);
+    ensures normal resource_borrowed(order);
+    ensures normal resource_borrowed(root);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_return_none();
+};
+
+extern fn find_point_id(staged: ptr<mut, u8>,
+                        sample: ptr<mut, u8>,
+                        fingerprint: u64) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(staged);
+    ensures normal resource_borrowed(sample);
+    ensures normal resource_borrowed(fingerprint);
+    ensures normal resource_return_none();
+};

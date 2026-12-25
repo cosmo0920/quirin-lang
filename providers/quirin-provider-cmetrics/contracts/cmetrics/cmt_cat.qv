@@ -1,0 +1,48 @@
+// Contracts for lib/cmetrics/src/cmt_cat.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_cat.c`):
+// - `cmt_cat_counter` (`:984-1047`): copies label keys from `counter->map` into
+//   a temporary array (freed before return), looks up or creates a counter in
+//   `cmt`, copies map metadata and samples from `filtered_map` (or
+//   `counter->map`) into `cmt`'s counter, and returns `0` or `-1`. Borrows
+//   `cmt`, `counter`, and `filtered_map`.
+// - `label_keys_match` (`:717-744`): read-only lockstep traversal of
+//   `left->label_keys` and `right->label_keys` comparing names via `strcmp`.
+//   Borrows `left` and `right`; returns `i32`.
+// - `sample_labels_match` (`:525-548`): read-only traversal of
+//   `metric->labels` comparing against `labels[0..count]` via `strcmp`. Borrows
+//   `metric`, `count`, and `labels`; returns `i32`.
+
+extern fn cmt_cat_counter(cmt: ptr<mut, u8>,
+                          counter: ptr<mut, u8>,
+                          filtered_map: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmt);
+    ensures normal resource_borrowed(counter);
+    ensures normal resource_borrowed(filtered_map);
+    ensures normal resource_return_none();
+};
+
+extern fn label_keys_match(left: ptr<mut, u8>,
+                           right: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(left);
+    ensures normal resource_borrowed(right);
+    ensures normal resource_return_none();
+};
+
+extern fn sample_labels_match(metric: ptr<mut, u8>,
+                              count: i32,
+                              labels: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(metric);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_borrowed(labels);
+    ensures normal resource_return_none();
+};

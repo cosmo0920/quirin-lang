@@ -143,6 +143,10 @@
    "declaration": "BIO *BIO_new_file(const char *filename, const char *mode)",
    "header": "/usr/include/openssl/bio.h"
   },
+  "BIO_new_mem_buf": {
+   "declaration": "BIO *BIO_new_mem_buf(const void *buf, int len)",
+   "header": "/usr/include/openssl/bio.h"
+  },
   "BIO_set_callback": {
    "declaration": "void BIO_set_callback(BIO *b, BIO_callback_fn callback)",
    "header": "/usr/include/openssl/bio.h"

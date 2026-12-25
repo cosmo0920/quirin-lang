@@ -1,0 +1,19 @@
+// Contracts for src/stream_processor/flb_sp_func_time.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave O1):
+// - `func_now` (`src/stream_processor/flb_sp_func_time.c:40-66`, single
+//   static definition across the tree): allocates a temporary `struct tm` via
+//   `flb_malloc`, formats current local time into a stack buffer via
+//   `localtime_r` / `strftime`, frees `local` via `flb_free` (`:59`), packs
+//   the key and formatted string into `mp_pck` by copy, and returns `1` (or
+//   `0` on OOM). Borrows `mp_pck` and `cmd_key`.
+extern fn func_now(mp_pck: ptr<mut, u8>,
+                   cmd_key: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mp_pck);
+    ensures normal resource_borrowed(cmd_key);
+    ensures normal resource_return_none();
+};

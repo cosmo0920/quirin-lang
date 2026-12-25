@@ -325,6 +325,7 @@ fn mode_code(mode: ResourceParameterMode) -> &'static str {
         ResourceParameterMode::Owned { .. } => "owned",
         ResourceParameterMode::Consumed { .. } => "consumed",
         ResourceParameterMode::Released { .. } => "released",
+        ResourceParameterMode::ReleasedIfHeap { .. } => "released_if_heap",
         ResourceParameterMode::Out { .. } => "out",
         ResourceParameterMode::Stored { .. } => "stored",
         ResourceParameterMode::Removed { .. } => "removed",

@@ -1,0 +1,51 @@
+// Contracts for src/http_server/api/v1/health.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave O1):
+// - `flb_hs_health_state_get` (`src/http_server/api/v1/health.c:42-93`,
+//   `src/http_server/api/v1/health.h:39`, single external definition): returns
+//   `-1` if `hs == NULL || state == NULL`; otherwise zeroes and populates
+//   `*state` under `hs->health_metrics_lock` (temporarily incrementing and
+//   decrementing `buf->users` inside the lock) and returns `0`. Borrows `hs`
+//   and `state`; writes `*state` on every `0` return.
+// - `read_metrics` (`src/http_server/api/v1/health.c:96-154`,
+//   `src/http_server/api/v1/health.h:40-41`, single external definition):
+//   unpacks msgpack from `(data, size)` into a stack-local `msgpack_unpacked`,
+//   sums output `errors` and `retries_failed`, unconditionally writes
+//   `*error_count` and `*retry_failure_count` (`:151-152`), and calls
+//   `msgpack_unpacked_destroy(&result)` (`:153`). Borrows all arguments.
+// - `flb_hs_health_destroy` (`src/http_server/api/v1/health.c:190-194`,
+//   `src/http_server/api/v1/health.h:44`, single external definition): empty
+//   no-op returning `unit`.
+
+extern fn flb_hs_health_state_get(hs: ptr<mut, u8>,
+                                  state: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(hs);
+    ensures normal resource_borrowed(state);
+    ensures normal resource_on_return(eq, 0, resource_written(state));
+    ensures normal resource_return_none();
+};
+
+extern fn read_metrics(data: ptr<mut, u8>,
+                       size: usize,
+                       error_count: ptr<mut, u8>,
+                       retry_failure_count: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_borrowed(error_count);
+    ensures normal resource_written(error_count);
+    ensures normal resource_borrowed(retry_failure_count);
+    ensures normal resource_written(retry_failure_count);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_hs_health_destroy() -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};

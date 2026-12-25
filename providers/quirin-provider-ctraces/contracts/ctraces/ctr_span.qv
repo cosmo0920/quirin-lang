@@ -1,0 +1,73 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+// Contracts for lib/ctraces/src/ctr_span.c.
+
+module contract;
+
+// `ctr_span_set_trace_id` (`lib/ctraces/src/ctr_span.c:93-112`,
+// `lib/ctraces/include/ctraces/ctr_span.h:123`): copies `buf[0..len)` into a
+// fresh `ctr_id_create` instance, replaces and destroys any previous
+// `span->trace_id`, and returns `0` or `-1`. All parameters are borrowed.
+extern fn ctr_span_set_trace_id(span: ptr<mut, u8>,
+                                buf: ptr<mut, u8>,
+                                len: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(span);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+// `ctr_span_set_span_id` (`lib/ctraces/src/ctr_span.c:123-141`,
+// `lib/ctraces/include/ctraces/ctr_span.h:125`): copies `buf[0..len)` into a
+// fresh `ctr_id_create` instance, replaces and destroys any previous
+// `span->span_id`, and returns `0` or `-1`. All parameters are borrowed.
+extern fn ctr_span_set_span_id(span: ptr<mut, u8>,
+                               buf: ptr<mut, u8>,
+                               len: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(span);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+// `ctr_span_set_parent_span_id` (`lib/ctraces/src/ctr_span.c:152-171`,
+// `lib/ctraces/include/ctraces/ctr_span.h:127`): copies `buf[0..len)` into a
+// fresh `ctr_id_create` instance, replaces and destroys any previous
+// `span->parent_span_id`, and returns `0` or `-1`. All parameters are borrowed.
+extern fn ctr_span_set_parent_span_id(span: ptr<mut, u8>,
+                                      buf: ptr<mut, u8>,
+                                      len: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(span);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+// `ctr_span_event_delete` (`lib/ctraces/src/ctr_span.c:559-571`,
+// `lib/ctraces/include/ctraces/ctr_span.h:159`): no leading NULL guard
+// (dereferences `event->name` immediately); destroys `name` and `attr`,
+// unlinks `_head`, and frees `event`.
+extern fn ctr_span_event_delete(event: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(event, nonnull);
+    ensures normal resource_return_none();
+};

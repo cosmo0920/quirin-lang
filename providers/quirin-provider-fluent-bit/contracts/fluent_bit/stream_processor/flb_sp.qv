@@ -14,3 +14,22 @@ contract {
     ensures normal resource_released(sp, nonnull);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave O1):
+// - `flb_sp_task_destroy` (`src/stream_processor/flb_sp.c:667-682`,
+//   `include/fluent-bit/stream_processor/flb_sp.h:185`, single external
+//   definition across the tree): unguarded dereference of `task->name`
+//   (`:669`), destroys all interior owned fields, unlinks `task->_head`,
+//   destroys `task->stream` and `task->cmd`, and calls `flb_free(task)`
+//   (`:681`) on every path.
+//
+// Omitted fail-closed in Wave O1:
+// - `exp_string_to_number`: multi-TU `static` symbol collision between
+//   `src/stream_processor/flb_sp.c:788` (`struct flb_exp_val *`) and
+//   `plugins/processor_sql/sql.c:137` (`struct sql_expression_val *`).
+extern fn flb_sp_task_destroy(task: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(task, nonnull);
+    ensures normal resource_return_none();
+};

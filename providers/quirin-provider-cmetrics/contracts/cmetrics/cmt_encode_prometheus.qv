@@ -1,0 +1,54 @@
+// Contracts for lib/cmetrics/src/cmt_encode_prometheus.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_encode_prometheus.c`):
+// - `prom_label_iter_init` (`:318-334`): initializes caller-owned `iter` in
+//   place with non-owning pointers and list cursors into `cmt`, `map`, and
+//   `metric` (retaining `cmt`, `map`, and `metric` in `iter`). Borrows `iter`,
+//   `cmt`, `map`, and `metric`.
+// - `prom_names_claim` (`:978-1005`): open-addressing lookup/insert on
+//   `encoder->names`; if absent, stores `name` in `encoder->names[index].name`
+//   (retaining `name` in `encoder`) and returns it; if present, returns the
+//   existing `entry->name` from `encoder`. Because `name` is retained by
+//   `encoder`, both paths return a nonnull pointer borrowed from `encoder`.
+//   Borrows `encoder` and `name`.
+// - `label_keys_collide` (`:379-427`): read-only nested walk over
+//   `cmt->static_labels->list` and `map->label_keys` checking for sanitized
+//   name collisions. Borrows `cmt` and `map`; returns `i32`.
+
+extern fn prom_label_iter_init(iter: ptr<mut, u8>,
+                               cmt: ptr<mut, u8>,
+                               map: ptr<mut, u8>,
+                               metric: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(iter);
+    ensures normal resource_borrowed(cmt);
+    ensures normal resource_retained_by(cmt, iter);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_retained_by(map, iter);
+    ensures normal resource_borrowed(metric);
+    ensures normal resource_retained_by(metric, iter);
+    ensures normal resource_return_none();
+};
+
+extern fn prom_names_claim(encoder: ptr<mut, u8>,
+                           name: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(encoder);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_retained_by(name, encoder);
+    ensures normal resource_return_borrowed_from(encoder, nonnull);
+};
+
+extern fn label_keys_collide(cmt: ptr<mut, u8>,
+                             map: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmt);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_return_none();
+};

@@ -1,0 +1,15 @@
+// Contracts for lib/cprofiles/src/cprof_mapping.c.
+
+module contract;
+
+// `cprof_mapping_add_attribute` (`lib/cprofiles/src/cprof_mapping.c:56-89`,
+// `lib/cprofiles/include/cprofiles/cprofiles.h:295`): allocates or grows
+// `mapping->attributes` and appends `attribute`, returning `0` or `-1`.
+extern fn cprof_mapping_add_attribute(mapping: ptr<mut, u8>,
+                                      attribute: u64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mapping);
+    ensures normal resource_borrowed(attribute);
+    ensures normal resource_return_none();
+};

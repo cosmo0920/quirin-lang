@@ -24,9 +24,7 @@ module contract;
 // page does not say it). Card REFERENCE-DROP-NULL-ACCEPTING: the drop is
 // NULL-accepting (C04.17), so the bound is 1.1.1, the oldest series checked
 // stating the NULL behaviour. Pinned prototype: `int
-// BIO_free(BIO *a)` (openssl/bio.h). BIO_new_mem_buf is not declared here:
-// the BIO it returns keeps reading the caller's buffer, a retention
-// (`resource_retained_by`) this card does not state.
+// BIO_free(BIO *a)` (openssl/bio.h).
 //
 // Card OPENSSL-BIO-METHODS-AND-CALLBACKS: BIO_free read silently, until this
 // card, that it runs callbacks. When the last reference drops it runs the
@@ -81,4 +79,29 @@ contract {
     ensures normal resource_callback_slot_invoked(a, bio_st.bio_callback, _, _, supplied_nullable, _, _, _);
     ensures normal resource_callback_slot_invoked(a, bio_method_st.meth_destroy, _);
     ensures normal resource_return_none();
+};
+
+// Card U7: BIO_new_mem_buf: https://docs.openssl.org/1.0.2/man3/BIO_s_mem/
+// (also 3.5, 1.1.1). No HISTORY entry names it. DESCRIPTION (3.5): it
+// "creates a memory BIO using len bytes of data at buf"; the BIO reads from
+// the caller's buffer without copying it, so the returned BIO retains `buf`
+// (`resource_retained_by(buf, result, nullable)`). RETURN VALUES (3.5, 1.1.1):
+// "BIO_new_mem_buf() returns a valid BIO structure on success or NULL on
+// error." BIOs are reference counted (BIO_new, 3.5), so the result is one
+// returned reference. Pinned prototype: `BIO *BIO_new_mem_buf(const void *buf,
+// int len)` (openssl/bio.h).
+// Card OPENSSL-EX-DATA-REGISTRY: it allocates a BIO: the BIO class's new
+// callbacks run.
+extern fn BIO_new_mem_buf(buf: ptr<const, u8>, len: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.0.2");
+    requires resource_premise(openssl_ex_data_callbacks,
+        quant all #o in #created | #copied | #freed: #ex_data(#class(#o)) |-> #inert);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_retained_by(buf, result, nullable);
+    ensures normal resource_return_owned(nullable);
+    ensures normal resource_return_kind(reference);
 };

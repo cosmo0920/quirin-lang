@@ -78,3 +78,19 @@ contract {
     ensures normal resource_borrowed(status);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave O1):
+// - `http2_request_body_limit_exceeded`
+//   (`src/http_server/flb_http_server_http2.c:83-118`, single static
+//   definition): reads `stream->parent`, `parent_session->parent`,
+//   `flb_http_server_get_buffer_max_size(server)`, and `stream->request.body`
+//   length, returning `FLB_TRUE` or `FLB_FALSE`. Pure read; borrows `stream`
+//   and `append_length`.
+extern fn http2_request_body_limit_exceeded(stream: ptr<mut, u8>,
+                                            append_length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_borrowed(append_length);
+    ensures normal resource_return_none();
+};

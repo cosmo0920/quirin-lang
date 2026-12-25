@@ -177,11 +177,6 @@ contract {
 //   `owns_group_*` conditions (`:3172-3179`). A refcounted, member-conditional
 //   release, and a record obtained from `flb_mp_chunk_record_create` is
 //   declared borrowed from `chunk_cobj` (`mp_chunk_record_pack.qv`).
-// - `flb_mp_chunk_cobj_create` (`src/flb_mp.c:2547-2573`): stores
-//   `log_encoder` and `log_decoder` unowned in the fresh object
-//   (`:2566-2567`); the result is nullable (`:2555-2563`), and a `result`
-//   holder (C04.14.2) requires `resource_return_owned(nonnull)`, while plain
-//   `resource_borrowed` would forget the retention.
 //
 // NOT CLAIMED, recorded rather than hidden:
 // - `flb_mp_accessor_destroy`: that the accessor came from
@@ -548,4 +543,22 @@ contract {
     ensures normal resource_borrowed(chunk_cobj);
     ensures normal resource_borrowed(flags);
     ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card U6):
+// - `flb_mp_chunk_cobj_create` (`src/flb_mp.c:2547-2573`): returns `NULL` if
+//   only one of `log_encoder`/`log_decoder` is `NULL` (`:2555-2557`) or if
+//   `flb_calloc` fails (`:2559-2563`); otherwise returns a fresh owned
+//   `struct flb_mp_chunk_cobj *` that retains unowned `log_encoder` (`:2566`)
+//   and `log_decoder` (`:2567`) (neither freed by `flb_mp_chunk_cobj_destroy`,
+//   `:2872-2913`) under C04.14.2 nullable-result retention.
+extern fn flb_mp_chunk_cobj_create(log_encoder: ptr<mut, u8>,
+                                   log_decoder: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(log_encoder);
+    ensures normal resource_borrowed(log_decoder);
+    ensures normal resource_retained_by(log_encoder, result, nullable);
+    ensures normal resource_retained_by(log_decoder, result, nullable);
+    ensures normal resource_return_owned(nullable);
 };

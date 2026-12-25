@@ -67,3 +67,21 @@ contract {
     ensures normal resource_borrowed(len);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave O1):
+// - `func_tag` (`src/stream_processor/flb_sp_func_record.c:40-48`, single
+//   static definition across the tree): calls `pack_key` and packs
+//   `tag[0..tag_len]` into `mp_pck` by copy, returning `1`. Borrows all four
+//   arguments; no allocation, release, or pointer retention.
+extern fn func_tag(tag: ptr<const, u8>,
+                   tag_len: i32,
+                   mp_pck: ptr<mut, u8>,
+                   cmd_key: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_borrowed(mp_pck);
+    ensures normal resource_borrowed(cmd_key);
+    ensures normal resource_return_none();
+};

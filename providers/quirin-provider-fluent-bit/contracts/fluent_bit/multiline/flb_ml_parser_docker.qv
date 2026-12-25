@@ -1,0 +1,35 @@
+// Contracts for src/multiline/flb_ml_parser_docker.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave O2,
+// `src/multiline/flb_ml_parser_docker.c`,
+// `include/fluent-bit/multiline/flb_ml_parser.h:86`):
+// - `docker_parser_create` (`:25-45`, `static`, unique across the tree): calls
+//   `flb_parser_create` with string literals, `types = NULL`, `types_len = 0`,
+//   `decoders = NULL`, and `config`. Allocates and links `struct flb_parser`
+//   into `config->parsers` (`src/flb_parser.c:854`), cleaning up on failure,
+//   and returns the `config`-owned parser or `NULL`. Borrows `config` and
+//   returns a nullable pointer borrowed from `config`.
+// - `flb_ml_parser_docker` (`:48-111`, header `:86`): creates the underlying
+//   docker `flb_parser` via `docker_parser_create(config)` (owned by
+//   `config->parsers`) and then registers the `"docker"` `flb_ml_parser` via
+//   `flb_ml_parser_create(config, ..., parser, NULL)` (linked into
+//   `config->multiline_parsers`, storing `parser` inside `mlp->parser`). On
+//   failure returns `NULL` while any registered `parser` remains owned by
+//   `config->parsers`. Borrows `config` and returns a nullable pointer
+//   borrowed from `config`.
+
+extern fn docker_parser_create(config: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_borrowed_from(config, nullable);
+};
+
+extern fn flb_ml_parser_docker(config: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_borrowed_from(config, nullable);
+};

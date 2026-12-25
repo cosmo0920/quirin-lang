@@ -50,12 +50,32 @@ pub const MODULES: &[(&str, &str)] = &[
         include_str!("../contracts/cprofiles/cprof_encode_text.qv"),
     ),
     (
+        "cprofiles/cprof_instrumentation_scope.qv",
+        include_str!("../contracts/cprofiles/cprof_instrumentation_scope.qv"),
+    ),
+    (
+        "cprofiles/cprof_line.qv",
+        include_str!("../contracts/cprofiles/cprof_line.qv"),
+    ),
+    (
+        "cprofiles/cprof_mapping.qv",
+        include_str!("../contracts/cprofiles/cprof_mapping.qv"),
+    ),
+    (
         "cprofiles/cprof_mpack_utils.qv",
         include_str!("../contracts/cprofiles/cprof_mpack_utils.qv"),
     ),
     (
         "cprofiles/cprof_profile.qv",
         include_str!("../contracts/cprofiles/cprof_profile.qv"),
+    ),
+    (
+        "cprofiles/cprof_resource.qv",
+        include_str!("../contracts/cprofiles/cprof_resource.qv"),
+    ),
+    (
+        "cprofiles/cprof_sample.qv",
+        include_str!("../contracts/cprofiles/cprof_sample.qv"),
     ),
     (
         "cprofiles/cprofiles.qv",

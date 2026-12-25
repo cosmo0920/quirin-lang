@@ -909,9 +909,13 @@ pub(super) fn released_names(instruction: &LegacyInstruction) -> Vec<&str> {
             .iter()
             .zip(arguments)
             .filter_map(|(mode, argument)| {
-                matches!(mode, ResourceParameterMode::Released { .. })
-                    .then_some(argument.as_deref()?)
-                    .filter(|place| plain(place))
+                matches!(
+                    mode,
+                    ResourceParameterMode::Released { .. }
+                        | ResourceParameterMode::ReleasedIfHeap { .. }
+                )
+                .then_some(argument.as_deref()?)
+                .filter(|place| plain(place))
             })
             .collect(),
         _ => Vec::new(),
@@ -1257,6 +1261,10 @@ impl EntryCustody {
                 | ResourceParameterMode::Released { nullable }
                 | ResourceParameterMode::Stored { nullable, .. }
                 | ResourceParameterMode::Removed { nullable, .. } => nullable,
+                // Card U2 (§C04.25): an origin-dispatched destructor cannot be
+                // seeded with a single entry custody without splitting on the
+                // runtime origin flag; fail closed.
+                ResourceParameterMode::ReleasedIfHeap { .. } => return None,
             };
             let name = parameters[index].as_ref()?;
             let site = base.checked_add(index)?;
@@ -1995,11 +2003,15 @@ pub(super) fn require_live_borrowed_actuals(
                 .iter()
                 .enumerate()
                 .map(|(index, mode)| {
-                    matches!(mode, ResourceParameterMode::Released { .. })
-                        .then(|| arguments.get(index).and_then(Option::as_deref))
-                        .flatten()
-                        .and_then(|place| state.pointers.get(place))
-                        .map(denote_pointer)
+                    matches!(
+                        mode,
+                        ResourceParameterMode::Released { .. }
+                            | ResourceParameterMode::ReleasedIfHeap { .. }
+                    )
+                    .then(|| arguments.get(index).and_then(Option::as_deref))
+                    .flatten()
+                    .and_then(|place| state.pointers.get(place))
+                    .map(denote_pointer)
                 })
                 .collect::<Vec<_>>();
             for (index, mode) in contract.parameters.iter().enumerate() {
@@ -4252,7 +4264,9 @@ pub(super) fn refuse_collection_owner_uses(
             let transfers = matches!(
                 contract.parameters.get(index),
                 Some(
-                    ResourceParameterMode::Released { .. } | ResourceParameterMode::Consumed { .. }
+                    ResourceParameterMode::Released { .. }
+                    | ResourceParameterMode::ReleasedIfHeap { .. }
+                    | ResourceParameterMode::Consumed { .. }
                 )
             ) && !matches!(
                 contract.result,
@@ -7112,6 +7126,106 @@ pub(super) fn apply_contract_call(
                     nullable,
                 );
             }
+            ResourceParameterMode::ReleasedIfHeap { nullable } => {
+                let Some(source) = source else {
+                    report_unsupported_contract(function, line, called, diagnostics);
+                    continue;
+                };
+                // Card U2 (§C04.25): origin-dispatched destructor.
+                // 1. Structural non-heap address (`&local`, `&parent->field`,
+                //    `&local.field`): treat as in-place teardown (`Borrowed`)
+                //    without requiring or forging heap custody. Refuse
+                //    fail-closed if `&name` takes the address of a variable
+                //    that itself holds a tracked pointer.
+                if let Some(target) = source.strip_prefix('&') {
+                    let is_member = target.contains("->") || target.contains('.');
+                    if !is_member && state.pointers.contains_key(target) {
+                        diagnostics.insert(LegacyDiagnostic {
+                            function: function.to_owned(),
+                            line,
+                            kind: LegacyDiagnosticKind::Unsupported {
+                                description: format!(
+                                    "origin of argument `{source}` to `resource_released_if_heap` is unproved"
+                                ),
+                            },
+                        });
+                        if let Some(pointer) = state.pointers.get(target).cloned() {
+                            mark_unresolved_effect(state, &pointer);
+                        }
+                    }
+                    continue;
+                }
+                // 2. Non-address-of argument: must be a tracked heap-owned
+                //    handle (or known NULL when `nullable`). Any unproved or
+                //    merged origin refuses fail-closed as `Unknown`.
+                let pointer = state
+                    .pointers
+                    .get(source)
+                    .cloned()
+                    .unwrap_or(AbstractPointer {
+                        targets: BTreeSet::new(),
+                        unknown: true,
+                        may_be_null: true,
+                        derivation: Derivation::Identity,
+                    });
+                if pointer.unknown || (pointer.targets.is_empty() && !nullable) {
+                    diagnostics.insert(LegacyDiagnostic {
+                        function: function.to_owned(),
+                        line,
+                        kind: LegacyDiagnosticKind::Unsupported {
+                            description: format!(
+                                "origin of argument `{source}` to `resource_released_if_heap` is unproved"
+                            ),
+                        },
+                    });
+                    mark_unresolved_effect(state, &pointer);
+                    continue;
+                }
+                // 3. Tracked heap handle (or known NULL when `nullable`):
+                //    discharge identically to `ResourceParameterMode::Released`.
+                let is_raw_flat_free = matches!(
+                    called,
+                    "free" | "flb_free" | "cfl_free" | "mk_mem_free" | "rd_free" | "cio_mem_free"
+                );
+                if !is_raw_flat_free && !member_stated.contains(source) {
+                    let mut linked_children = BTreeSet::new();
+                    for &owner in &pointer.targets {
+                        if let Some(fields) = state.field_links.get(&owner) {
+                            for &child in fields.values().flatten() {
+                                if state
+                                    .resources
+                                    .get(&child)
+                                    .is_some_and(|&status| status & LIVE != 0)
+                                {
+                                    linked_children.insert(child);
+                                }
+                            }
+                        }
+                    }
+                    if !linked_children.is_empty() {
+                        diagnostics.insert(LegacyDiagnostic {
+                            function: function.to_owned(),
+                            line,
+                            kind: LegacyDiagnosticKind::Unsupported {
+                                description: format!(
+                                    "release of `{source}` through `{called}` with linked fields; sub-field custody is unmodeled"
+                                ),
+                            },
+                        });
+                        refused_operands::withdraw(state, &linked_children);
+                    }
+                }
+                apply_resource_action(
+                    function,
+                    line,
+                    source,
+                    state,
+                    acquisition_lines,
+                    diagnostics,
+                    false,
+                    nullable,
+                );
+            }
             ResourceParameterMode::Stored {
                 owner_parameter,
                 nullable,
@@ -7415,7 +7529,10 @@ pub(super) fn derived_release_is_accusable(
     // Card W43-INDEX-TRAVERSAL: a stepped pointer that may sit at its
     // object's start (`Stepped::Any`) may be the value the allocator
     // returned, so its release is refused rather than accused.
-    matches!(mode, ResourceParameterMode::Released { .. })
+    matches!(
+        mode,
+        ResourceParameterMode::Released { .. } | ResourceParameterMode::ReleasedIfHeap { .. }
+    )
         && matches!(
             pointer.derivation,
             Derivation::Derived {
@@ -7491,7 +7608,10 @@ pub(super) fn refuse_kind_mismatch(
     diagnostics: &mut BTreeSet<LegacyDiagnostic>,
 ) {
     let pointer = state.pointers.get(source).cloned().unwrap_or_default();
-    if matches!(mode, ResourceParameterMode::Released { .. })
+    if matches!(
+        mode,
+        ResourceParameterMode::Released { .. } | ResourceParameterMode::ReleasedIfHeap { .. }
+    )
         && pointer.derivation.is_identity()
         && !pointer.unknown
         && pointer.targets.len() == 1
@@ -7736,7 +7856,9 @@ pub(super) fn report_kind_violations(
             };
             let acquired = kind_of(kinds, site);
             let kind = match mode {
-                ResourceParameterMode::Released { .. } if acquired != expected => {
+                ResourceParameterMode::Released { .. }
+                | ResourceParameterMode::ReleasedIfHeap { .. }
+                    if acquired != expected => {
                     LegacyDiagnosticKind::KindMismatchedRelease {
                         acquisition_line: acquisition_line(acquisition_lines, site),
                         acquired,

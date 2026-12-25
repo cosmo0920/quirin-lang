@@ -24,6 +24,7 @@ import QCore.AggregateStore
 import QCore.AggregateValue
 import QCore.AmpersandRunParity
 import QCore.AppRkCallbacks
+import QCore.ArenaConditionalReturn
 import QCore.ArmObligations
 import QCore.ArrayRefinement
 import QCore.AssignmentDestinationSuffix
@@ -320,6 +321,7 @@ import QCore.IndirectCalls
 import QCore.IndirectChainAccess
 import QCore.IndirectScalarAccess
 import QCore.InteriorBorrow
+import QCore.IntrusiveRefcountAcquire
 import QCore.JoinedProvenanceCallFrames
 import QCore.JoinedProvenanceCycles
 import QCore.JoinedProvenanceRoundBound
@@ -386,6 +388,7 @@ import QCore.MemberRelease
 import QCore.MemberReleaseCallee
 import QCore.MemberReleaseTypedMember
 import QCore.MemberReleaseUntypedBase
+import QCore.MemberSlotOutParam
 import QCore.MemberStoreRetention
 import QCore.MemberSummaryOrder
 import QCore.MemberValueHelper
@@ -468,6 +471,7 @@ import QCore.OpensslReleasedSlots
 import QCore.OpensslRemainingSetters
 import QCore.OpensslUnstatedSlots
 import QCore.OrderedLifetimeReplay
+import QCore.OriginDispatchedRelease
 import QCore.OsEndpointPostState
 import QCore.OtelEncodeFailureWitness
 import QCore.OtelProtoObligations

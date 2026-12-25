@@ -361,6 +361,7 @@ impl ParameterDuty {
         match mode {
             ResourceParameterMode::Borrowed | ResourceParameterMode::Owned { .. } => Self::Retained,
             ResourceParameterMode::Released { .. }
+            | ResourceParameterMode::ReleasedIfHeap { .. }
             | ResourceParameterMode::Consumed { .. }
             | ResourceParameterMode::Stored { .. } => Self::Transferred,
             ResourceParameterMode::Out { .. } => Self::Delivered,
@@ -437,6 +438,9 @@ const fn without_nullability(mode: ResourceParameterMode) -> ResourceParameterMo
         }
         ResourceParameterMode::Released { .. } => {
             ResourceParameterMode::Released { nullable: false }
+        }
+        ResourceParameterMode::ReleasedIfHeap { .. } => {
+            ResourceParameterMode::ReleasedIfHeap { nullable: false }
         }
         ResourceParameterMode::Out { .. } => ResourceParameterMode::Out { nullable: false },
         ResourceParameterMode::Stored {

@@ -92,3 +92,77 @@ contract {
     ensures normal resource_borrowed(scope_object);
     ensures normal resource_return_borrowed_from(doc, nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave O2,
+// `src/opentelemetry/flb_opentelemetry_otlp_json.c`, single `static`
+// definitions across the tree):
+// - `binary_to_base64_sds` (`:418-452`): sets `*output = NULL` at entry,
+//   measures and base64-encodes borrowed `input[0..length]` into a freshly
+//   allocated `flb_sds_t` (`flb_sds_create_size`), freeing it on encoding
+//   failure before returning `-1`. On `0` return, writes a non-NULL
+//   caller-owned `flb_sds_t` into `*output`; on `-1` return, transfers no
+//   ownership.
+// - `cfl_kvlist_to_otlp_kv_array` (`:771-803`): allocates an array node and
+//   child entries in `doc`'s mutable value list (`flb_json_mut_arr(doc)` /
+//   `flb_json_mut_obj(doc)` / `flb_json_mut_obj_add_strncpy` /
+//   `cfl_variant_to_otlp_any_value`, owned by `doc` and freed by
+//   `flb_json_mut_doc_destroy(doc)`), copying keys and values from borrowed
+//   `kvlist` without retaining pointers into `kvlist`; returns the `doc`-owned
+//   array node or `NULL`.
+// - `flb_opentelemetry_metrics_to_otlp_json_render` (`:3040-3334`): renders
+//   borrowed `context` into a local `flb_json_mut_doc` and temporary
+//   `scope_counts` / `scope_metric_arrays` allocations, frees all temporary
+//   state on every return path, writes `*result` on all return paths whenever
+//   `result != NULL` (`set_error` `:177-181`, `set_result` `:170-175`), and
+//   returns a freshly allocated caller-owned `flb_sds_t` (`otlp_doc_to_sds`
+//   `:183-204`) or `NULL`.
+// - `flb_opentelemetry_traces_to_otlp_json_render` (`:3841-3955`): renders
+//   borrowed `context` into a local `flb_json_mut_doc`, destroys `doc` on
+//   every return path, writes `*result` on all return paths whenever
+//   `result != NULL`, and returns a freshly allocated caller-owned `flb_sds_t`
+//   (`otlp_doc_to_sds`) or `NULL`.
+
+extern fn binary_to_base64_sds(input: ptr<const, u8>,
+                               length: usize,
+                               output: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(input);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_on_return(eq, 0, resource_out(output, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(output));
+    ensures normal resource_return_none();
+};
+
+extern fn cfl_kvlist_to_otlp_kv_array(doc: ptr<mut, u8>,
+                                      kvlist: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(doc);
+    ensures normal resource_borrowed(kvlist);
+    ensures normal resource_return_borrowed_from(doc, nullable);
+};
+
+extern fn flb_opentelemetry_metrics_to_otlp_json_render(context: ptr<mut, u8>,
+                                                        pretty: i32,
+                                                        result: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(pretty);
+    ensures normal resource_borrowed(result);
+    ensures normal resource_written(result);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_opentelemetry_traces_to_otlp_json_render(context: ptr<mut, u8>,
+                                                       pretty: i32,
+                                                       result: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(pretty);
+    ensures normal resource_borrowed(result);
+    ensures normal resource_written(result);
+    ensures normal resource_return_owned(nullable);
+};

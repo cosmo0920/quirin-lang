@@ -1,0 +1,16 @@
+// Contracts for src/stream_processor/flb_sp_snapshot.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave O1):
+// - `flb_sp_snapshot_name_from_flush`
+//   (`src/stream_processor/flb_sp_snapshot.c:126-129`, single external
+//   definition): returns `name + sizeof("__flush_") - 1`, a non-NULL interior
+//   pointer inside `name` (`flb_sds_t` / `char *`), owning nothing. Borrows
+//   `name`.
+extern fn flb_sp_snapshot_name_from_flush(name: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_interior(name, nonnull);
+};

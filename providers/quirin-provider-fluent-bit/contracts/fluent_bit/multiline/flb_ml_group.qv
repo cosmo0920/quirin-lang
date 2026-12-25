@@ -12,3 +12,19 @@ contract {
     ensures normal resource_borrowed(len);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave O2,
+// `src/multiline/flb_ml_group.c:27-44`,
+// `include/fluent-bit/multiline/flb_ml_group.h:27`):
+// - `flb_ml_group_create`: allocates `struct flb_ml_group` via `flb_calloc`
+//   (returning `NULL` on OOM), sets `group->ml = ml` (parent back-pointer),
+//   initializes `group->parsers`, and links `&group->_head` into `&ml->groups`
+//   (freed by `flb_ml_destroy` -> `flb_ml_group_destroy`). Borrows `ml` and
+//   returns a nullable child pointer borrowed from `ml`.
+
+extern fn flb_ml_group_create(ml: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ml);
+    ensures normal resource_return_borrowed_from(ml, nullable);
+};

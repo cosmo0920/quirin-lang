@@ -168,6 +168,7 @@ impl Position {
             Some(ResourceParameterMode::Owned { .. }) => Self::Custody("owned"),
             Some(ResourceParameterMode::Consumed { .. }) => Self::Custody("consumed"),
             Some(ResourceParameterMode::Released { .. }) => Self::Custody("released"),
+            Some(ResourceParameterMode::ReleasedIfHeap { .. }) => Self::Custody("released_if_heap"),
             Some(ResourceParameterMode::Out { .. }) => Self::Custody("out"),
             Some(ResourceParameterMode::Stored { .. }) => Self::Custody("stored"),
             Some(ResourceParameterMode::Removed { .. }) => Self::Custody("removed"),

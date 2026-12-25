@@ -32,6 +32,7 @@ pub mod audited_project;
 pub mod formula_syntax {
     pub use qcore_frontend::{lexer, quant_proposition};
 }
+pub mod arena_conditional;
 pub mod array_bounds_contract;
 pub mod bounds_contract;
 pub mod bounds_hypotheses;
@@ -58,6 +59,7 @@ pub mod frame_effects;
 // (rules 14e and 38c).
 pub mod library_version;
 pub mod literal_facts;
+pub mod refcount_acquire;
 // Card QUIRIN-AUDIT-CONNECT: declared cross-crate contract dependencies (C15.2).
 pub mod contract_dependency;
 pub mod list_finiteness;

@@ -478,6 +478,7 @@ Every named parameter `p` in a plain `resource_contract_v1` declaration carries 
 | `resource_owned(p, n)` | Caller must supply live tracked custody at `p` (unless modeled NULL under `nullable`), and the caller retains that live custody after the call returns. |
 | `resource_consumed(p, n)` | Caller supplies live custody at `p`, and the call transfers responsibility away from the caller. *(Transfer of custody is not proof of immediate deallocation or OS endpoint closure.)* |
 | `resource_released(p, n)` | Trusted destructor contract: discharges the live resource obligation carried by `p`. A false `resource_released` declaration can unsoundly mask a resource leak. |
+| `resource_released_if_heap(p, n)` | Origin-dispatched destructor ([C04.25](#c0425-origin-dispatched-destructor)): discharges heap custody when `p` is a tracked heap handle, treats structurally non-heap addresses (`&local`, `&parent->field`) as in-place teardown (`Borrowed`), and refuses fail-closed (`Unknown`) on unproved or merged origins. |
 | `resource_out(p, n)` | Establishes a fresh tracked resource identity written through the output slot `p`. Requires `ptr<mut, ptr<mut, u8>>` (save for in-place kind initializers in `C04.6.1` and descriptor cells in `C04.6.2`). |
 | `resource_stored(p, owner, n)` | Moves custody of `p` beneath the designated aggregate `owner` parameter (`owner` must be a distinct parameter with mode `resource_owned`). |
 | `resource_removed(p, owner, n)` | Detaches `p` from containment beneath `owner` (`owner` must be a distinct `resource_owned` parameter) so `p` becomes directly held by the caller. |
@@ -3324,6 +3325,33 @@ Dynamic interceptor systems (such as librdkafka's `rd_kafka_interceptor_*` lists
 * **Strict non-promotion boundary (`QCore.OuterListCandidates`):** `outer-candidates.json` never enters the static callback registry, never turns a C list into a `fnptr`, never decides static list invocations (which stay `Unknown`), and never promotes a runtime verdict above `Pending`.
 
 **Implementation & Provenance.** `qcore_audit::outer_candidates`; grammar [G05g](QCORE_IMPLEMENTED_GRAMMARS_r0_3.md#g05g-outer-contract-v1) (SP8). Lean model: `QCore.OuterListCandidates` (distinct list identities, source-pin gate, lifecycle obligation, non-promotion; Rust/model correspondence and source review remain rule-28 premises). Cards: `OUTER-CONTRACT` and `SP8-OUTER-CONTRACT-SYMBOLIC-STATEMENTS`.
+
+<a id="c0425-origin-dispatched-destructor"></a>
+#### C04.25. Origin-dispatched destructor (`resource_released_if_heap`)
+
+Dual-origin C destructors (such as Fluent Bit's `T_destroy(obj)` paired with both `T_init(&local)` and `T_create()`, dispatching `free(obj)` on a runtime `dynamically_allocated` or `releasable` flag) are declared with:
+
+```qcore
+ensures normal resource_released_if_heap(p, nullable);
+// or
+ensures normal resource_released_if_heap(p, nonnull);
+```
+
+##### Placement rules (total-or-reject)
+
+* `p` MUST be a pointer-typed parameter (`ptr<...>`) of the default heap kind; attaching any non-heap `resource_kind` clause to `p` is rejected.
+* `p` MUST NOT carry a duplicate or conflicting parameter custody mode, and `resource_released_if_heap` is rejected inside relational `resource_on_return` dispositions and in-place kind declarations.
+* Nullability is spelled `nullable` or `nonnull` (never `sentinel`/`valid`).
+
+##### Mandatory consumer semantics (strictly origin-tracked, fail-closed)
+
+At every call site whose parameter position declares `ResourceParameterMode::ReleasedIfHeap { nullable }`, the consumer MUST dispatch strictly on the proven allocation origin of the actual argument:
+
+1. **Tracked heap-owned handle** (a single live/released heap site in the abstract state, or a modeled `NULL` pointer when `nullable = true`): discharge heap custody identically to `resource_released(p, nullable)` (detecting leaks if omitted, double-destroy as `Unsafe`, and linked-field sub-custody fail-closed).
+2. **Structurally non-heap address** (`&local_var` where `local_var` is not a formal parameter and holds no tracked heap pointer, or `&parent->embedded_field` / `&local.embedded_field` on a complete struct's addressable non-pointer member): treat as in-place teardown (`Borrowed`) without requiring or forging heap custody, while still checking liveness of any tracked `parent` base.
+3. **Unknown or merged origin** (an unannotated pointer parameter, an `&ptr` address of a tracked pointer variable, a merged heap/stack pointer, or `NULL` when `nullable = false`): refuse fail-closed as `Unknown` (`origin of argument ... to resource_released_if_heap is unproved`) and preserve any residual obligations as unresolved.
+
+**Implementation & Provenance.** `qcore_schemas::contract::ResourceParameterMode::ReleasedIfHeap`, `crates/qcore-contract/src/contract_loader.rs`, `crates/qcore-c-gateway/src/legacy_classify.rs`, `crates/qcore-c-gateway/src/legacy_transfer.rs`, `crates/qcore-c-gateway/src/aggregate_store.rs`. Lean model: `QCore.OriginDispatchedRelease` (`proof/AuditOriginDispatchedRelease.lean`). Card: `U2`.
 
 
 # Part III — Contract Governance, Trust Standing, and Bundle Lifecycle

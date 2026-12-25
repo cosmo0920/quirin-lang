@@ -71,3 +71,14 @@ contract {
     ensures normal resource_borrowed(length);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave O1):
+// - `flb_json_mut_doc_create` (`src/flb_json.c:1481-1491`,
+//   `include/fluent-bit/flb_json.h:41`, single external definition): allocates
+//   a fresh zeroed `struct flb_json_mut_doc` via `flb_calloc` and returns it
+//   or `NULL` on OOM (later released by `flb_json_mut_doc_destroy`).
+extern fn flb_json_mut_doc_create() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_owned(nullable);
+};

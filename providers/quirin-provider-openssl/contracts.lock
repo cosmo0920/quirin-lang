@@ -98,6 +98,12 @@
       "pinned_at": "2026-11-20T11:22:17Z"
     },
     {
+      "function": "BIO_new_mem_buf",
+      "module": "openssl/bio.qv",
+      "contract_sha256": "ba53d9042dcc97cf789777888e2be81e83e410d8be842848d5dacf8d896101b1",
+      "pinned_at": "2026-12-25T05:34:57Z"
+    },
+    {
       "function": "BIO_set_callback",
       "module": "openssl/bio_slots.qv",
       "contract_sha256": "c3ddea872bc2a1bed928f88071492a092feeeeb332db4b296469cdd10cf44999",

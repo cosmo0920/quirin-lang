@@ -128,12 +128,6 @@ contract {
 //   worker runtime likewise) without freeing `server`; borrows `server`.
 //
 // Fail-closed omissions:
-// - `flb_http_stream_create` (`src/flb_http_common.c:1570-1594`, audited
-//   against da48bebbd878116853252914d9766491449e770f): returns a nullable
-//   owned `struct flb_http_stream *` while retaining unowned `parent`
-//   (`:1561`) and `user_data` (`:1562`) on `result`; C04.14 forbids reducing
-//   retained pointers to plain `resource_borrowed`, and C04.14.2 requires
-//   `resource_return_owned(nonnull)` for `result` as holder.
 // - `flb_http_stream_destroy` (`src/flb_http_common.c:1596-1610`): frees
 //   `stream` only when `stream->releasable` is set (true for
 //   `flb_http_stream_create`, false for embedded streams such as
@@ -304,4 +298,25 @@ contract {
     ensures normal resource_retained_by(parent, stream);
     ensures normal resource_retained_by(user_data, stream);
     ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card U6):
+// - `flb_http_stream_create` (`src/flb_http_common.c:1570-1594`): allocates a
+//   nullable owned `struct flb_http_stream *` (freeing it via
+//   `flb_http_stream_destroy` on init failure before returning `NULL`) and
+//   retains unowned `parent` (`:1561`) and `user_data` (`:1562`) on `result`
+//   when non-NULL (C04.14.2 nullable-result retention).
+extern fn flb_http_stream_create(parent: ptr<mut, u8>,
+                                 stream_id: i32,
+                                 role: i32,
+                                 user_data: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(parent);
+    ensures normal resource_borrowed(stream_id);
+    ensures normal resource_borrowed(role);
+    ensures normal resource_borrowed(user_data);
+    ensures normal resource_retained_by(parent, result, nullable);
+    ensures normal resource_retained_by(user_data, result, nullable);
+    ensures normal resource_return_owned(nullable);
 };

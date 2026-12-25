@@ -118,3 +118,38 @@ contract {
     ensures normal resource_borrowed(parent);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_map.c`):
+// - `map_metric_get_unlocked` (`:390-474`): unlocked inner body of
+//   `cmt_map_metric_get`; looks up or allocates a `map`-owned
+//   `struct cmt_metric` (or `&map->metric`) and returns a borrowed pointer into
+//   `map` or `NULL`. Borrows `opts`, `map`, `labels_count`, `labels_val`, and
+//   `write_op`.
+// - `metric_index_resize` (`:58-86`): allocates a new bucket array of
+//   `bucket_count` list heads, rehashes indexed metrics of `map`, frees the
+//   previous `map->metric_buckets`, stores the new array on `map`, and returns
+//   `0` or `-1`. Borrows `map` and `bucket_count`.
+extern fn map_metric_get_unlocked(opts: ptr<mut, u8>,
+                                  map: ptr<mut, u8>,
+                                  labels_count: i32,
+                                  labels_val: ptr<mut, ptr<mut, u8>>,
+                                  write_op: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(opts);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(labels_count);
+    ensures normal resource_borrowed(labels_val);
+    ensures normal resource_borrowed(write_op);
+    ensures normal resource_return_borrowed_from(map, nullable);
+};
+
+extern fn metric_index_resize(map: ptr<mut, u8>,
+                              bucket_count: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(bucket_count);
+    ensures normal resource_return_none();
+};

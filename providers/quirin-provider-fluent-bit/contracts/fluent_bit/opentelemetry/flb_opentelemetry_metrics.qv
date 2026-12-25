@@ -54,3 +54,23 @@ contract {
     ensures normal resource_on_return(ne, 0, resource_borrowed(out));
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave O2,
+// `src/opentelemetry/flb_opentelemetry_metrics.c:549-572`, `static`, unique
+// across the tree):
+// - `destroy_label_arrays`: guards `keys != NULL` and `values != NULL`
+//   independently; for each non-NULL array, destroys every non-NULL
+//   `flb_sds_t` entry in `0..count` via `flb_sds_destroy` and frees the array
+//   itself via `flb_free`. Borrows `count`; releases nullable `keys` and
+//   nullable `values`; returns `unit`.
+
+extern fn destroy_label_arrays(count: i32,
+                               keys: ptr<mut, ptr<mut, u8>>,
+                               values: ptr<mut, ptr<mut, u8>>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(count);
+    ensures normal resource_released(keys, nullable);
+    ensures normal resource_released(values, nullable);
+    ensures normal resource_return_none();
+};

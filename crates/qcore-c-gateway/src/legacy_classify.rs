@@ -1916,6 +1916,28 @@ impl Parser<'_> {
                                 {
                                     return Some(format!("&{name}"));
                                 }
+                                // Card U2 (§C04.25): structural non-heap addresses at a
+                                // `resource_released_if_heap` position (`&local`, `&parent->field`,
+                                // `&local.field`) carry their `&` prefix into transfer so the
+                                // origin dispatch distinguishes them from heap handles and
+                                // unproved pointers.
+                                if matches!(mode, ResourceParameterMode::ReleasedIfHeap { .. }) {
+                                    let stripped = strip_parentheses(argument);
+                                    if let ["&", name] = stripped
+                                        && is_identifier(name)
+                                        && !self.protected_formals.contains(*name)
+                                    {
+                                        return Some(format!("&{name}"));
+                                    }
+                                    if admitted_addresses.contains(argument) {
+                                        if let ["&", base, "-", ">", field] = *argument {
+                                            return Some(format!("&{base}->{field}"));
+                                        }
+                                        if let ["&", base, ".", field] = *argument {
+                                            return Some(format!("&{base}.{field}"));
+                                        }
+                                    }
+                                }
                                 contract_argument_place(argument, *mode)
                             })
                     })

@@ -9,6 +9,13 @@
       "package": "checkers/openssl-check"
     },
     {
+      "module": "openssl/bio.qv",
+      "functions": [
+        "BIO_new_mem_buf"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
       "module": "openssl/bio_slots.qv",
       "functions": [
         "BIO_set_callback_ex"

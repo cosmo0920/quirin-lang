@@ -23,3 +23,18 @@ contract {
     ensures normal resource_borrowed(router);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave O1):
+// - `flb_routes_empty_mask_create` (`src/flb_routes_mask.c:187-203`,
+//   `include/fluent-bit/flb_routes_mask.h:64`, single external definition):
+//   returns `-1` if `router == NULL`; otherwise destroys any existing
+//   `router->route_empty_mask` via `flb_routes_empty_mask_destroy(router)` and
+//   allocates a fresh zeroed mask into `router->route_empty_mask` via
+//   `flb_calloc`, returning `0` on success or `-1` on allocation failure.
+//   Borrows `router`.
+extern fn flb_routes_empty_mask_create(router: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(router);
+    ensures normal resource_return_none();
+};

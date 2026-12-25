@@ -514,6 +514,7 @@ pub(super) fn contract_argument_place(
         ResourceParameterMode::Owned { .. }
         | ResourceParameterMode::Consumed { .. }
         | ResourceParameterMode::Released { .. }
+        | ResourceParameterMode::ReleasedIfHeap { .. }
         | ResourceParameterMode::Stored { .. }
         | ResourceParameterMode::Removed { .. } => canonical_place(argument),
     }

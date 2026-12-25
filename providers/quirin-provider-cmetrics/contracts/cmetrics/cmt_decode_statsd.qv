@@ -12,3 +12,47 @@ contract {
     ensures normal resource_borrowed(m);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_decode_statsd.c`):
+// - `decode_metrics_lines` (`:574-611`): splits `in_buf` via `cfl_utils_split`,
+//   processes each line into `cmt`, frees the split list via
+//   `cfl_utils_split_free`, and returns status `i32`. Borrows `cmt`, `in_buf`,
+//   `in_size`, and `flags`.
+// - `decode_labels` (`:98-275`): allocates temporary `value_index_list` and
+//   splits `labels`, copies keys into `map` and values into `metric`, frees all
+//   temporary SDS strings, `value_index_list`, and split list on every exit
+//   path, and returns status `i32`. Borrows `cmt`, `map`, `metric`, `labels`,
+//   and `incremental`.
+//
+// Deliberately omitted (fail-closed):
+// - `statsd_process_line` (`:517-572`): multi-TU symbol collision with
+//   `plugins/in_statsd/statsd.c:156` (`int statsd_process_line(struct flb_statsd *, char *)`,
+//   different arity and parameter types).
+extern fn decode_metrics_lines(cmt: ptr<mut, u8>,
+                               in_buf: ptr<mut, u8>,
+                               in_size: usize,
+                               flags: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmt);
+    ensures normal resource_borrowed(in_buf);
+    ensures normal resource_borrowed(in_size);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_return_none();
+};
+
+extern fn decode_labels(cmt: ptr<mut, u8>,
+                        map: ptr<mut, u8>,
+                        metric: ptr<mut, u8>,
+                        labels: ptr<mut, u8>,
+                        incremental: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmt);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(metric);
+    ensures normal resource_borrowed(labels);
+    ensures normal resource_borrowed(incremental);
+    ensures normal resource_return_none();
+};

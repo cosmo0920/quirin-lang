@@ -27,3 +27,15 @@ contract {
     ensures normal resource_borrowed(suffix);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_encode_splunk_hec.c:36-93`):
+// - `double_to_string`: allocates a fresh `cfl_sds_t` via `cfl_sds_create_size(64)`,
+//   formats `val` into it (possibly reallocating via `cfl_sds_cat_safe`), and
+//   returns the owned `cfl_sds_t` or `NULL` on allocation failure. Borrows `val`.
+extern fn double_to_string(val: f64) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_owned(nullable);
+};

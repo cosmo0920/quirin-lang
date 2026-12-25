@@ -48,3 +48,17 @@ contract {
     ensures normal resource_borrowed(val);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_summary.c:112-127`):
+// - `cmt_summary_destroy`: no leading NULL guard (unlinks `&summary->_head`
+//   immediately via `cfl_list_del`), exits `summary->opts`, destroys
+//   `summary->map`, frees `summary->quantiles`, frees `summary`, and returns
+//   `0`. Unpublishes `summary` on `_head` and releases `summary` (`nonnull`).
+extern fn cmt_summary_destroy(summary: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_unpublished(summary, _head);
+    ensures normal resource_released(summary, nonnull);
+    ensures normal resource_return_none();
+};

@@ -244,6 +244,10 @@ pub enum Premise {
     /// (C04.14): the holder keeps a second pointer for its callbacks
     /// (`SSL_CTX_add_custom_ext`'s `parse_arg` beside `add_arg`).
     RetainedBy { item: usize, holder: usize },
+    /// Card **U7**: `ensures normal resource_retained_by(item, result, nullable)`
+    /// beside a nullable constructor shape (C04.14.2 amended): the returned
+    /// object, when non-null, keeps the pointer at `item` (`BIO_new_mem_buf`).
+    RetainsResult(usize),
     /// `ensures normal resource_callback_invoked(F, A…)` (C04.19): the
     /// callback at `callback` is called during the call only, with these
     /// arguments (`Some(i)`: parameter `i`; `None`: a value the callee
@@ -975,6 +979,13 @@ pub const EX_DATA_AUDIT: &[(&str, ExData)] = &[
     ),
     (
         "BIO_new_file",
+        ExData::Runs {
+            classes: &["BIO"],
+            how: "allocates a BIO",
+        },
+    ),
+    (
+        "BIO_new_mem_buf",
         ExData::Runs {
             classes: &["BIO"],
             how: "allocates a BIO",
@@ -3826,6 +3837,10 @@ const SESSION_TICKET_CB: &[Premise] = &[Premise::SlotRegistered {
 /// object of an ex_data class ([`EX_DATA_AUDIT`]).
 const EX_DATA_ONLY: &[Premise] = &[Premise::ExDataCallbacks];
 
+/// Card **U7**: `BIO_new_mem_buf(buf, len)` allocates a BIO (ex_data class)
+/// and retains `buf` in its nullable result.
+const BIO_MEM_BUF: &[Premise] = &[Premise::ExDataCallbacks, Premise::RetainsResult(0)];
+
 /// Card **FQ-34** (`OPENSSL-DESCRIPTOR-RETENTION`): `SSL_set_fd(s, fd)`. The
 /// SSL at 0 keeps the caller's descriptor at 1 (the shape's retention, with
 /// its `descriptor` kind); installing the new BIO frees the SSL's previous
@@ -4031,6 +4046,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         DOC_1_0_2,
         CountedConstructor,
         EX_DATA_ONLY,
+    ),
+    with(
+        "BIO_new_mem_buf",
+        "BIO_s_mem",
+        "1.0.2",
+        DOC_1_0_2,
+        CountedConstructor,
+        BIO_MEM_BUF,
     ),
     // Card OPENSSL-BIO-METHODS-AND-CALLBACKS: the 1.0.2 page documents
     // BIO_set_callback as a macro, so both callback setters cite 1.1.1.

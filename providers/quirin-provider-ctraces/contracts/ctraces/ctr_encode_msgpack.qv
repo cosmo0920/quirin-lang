@@ -27,3 +27,45 @@ contract {
     ensures normal resource_borrowed(id);
     ensures normal resource_return_none();
 };
+
+// `pack_kvlist` (`lib/ctraces/src/ctr_encode_msgpack.c:69-91`): encodes
+// `kvlist->list` entries into `writer`. Both parameters are borrowed.
+extern fn pack_kvlist(writer: ptr<mut, u8>, kvlist: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(writer);
+    ensures normal resource_borrowed(kvlist);
+    ensures normal resource_return_none();
+};
+
+// `pack_variant` (`lib/ctraces/src/ctr_encode_msgpack.c:104-141`): encodes
+// `variant` recursively into `writer`. Both parameters are borrowed.
+extern fn pack_variant(writer: ptr<mut, u8>, variant: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(writer);
+    ensures normal resource_borrowed(variant);
+    ensures normal resource_return_none();
+};
+
+// `pack_instrumentation_scope`
+// (`lib/ctraces/src/ctr_encode_msgpack.c:151-194`): encodes `ins_scope` (or
+// nil if `NULL`) into `writer`. Both parameters are borrowed.
+extern fn pack_instrumentation_scope(writer: ptr<mut, u8>,
+                                     ins_scope: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(writer);
+    ensures normal resource_borrowed(ins_scope);
+    ensures normal resource_return_none();
+};
+
+// `pack_span` (`lib/ctraces/src/ctr_encode_msgpack.c:326-438`): encodes all
+// fields of `span` into `writer`. Both parameters are borrowed.
+extern fn pack_span(writer: ptr<mut, u8>, span: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(writer);
+    ensures normal resource_borrowed(span);
+    ensures normal resource_return_none();
+};

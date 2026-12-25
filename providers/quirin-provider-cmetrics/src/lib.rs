@@ -11,6 +11,10 @@ pub const MODULES: &[(&str, &str)] = &[
         include_str!("../contracts/cmetrics/cmetrics.qv"),
     ),
     (
+        "cmetrics/cmt_cat.qv",
+        include_str!("../contracts/cmetrics/cmt_cat.qv"),
+    ),
+    (
         "cmetrics/cmt_counter.qv",
         include_str!("../contracts/cmetrics/cmt_counter.qv"),
     ),
@@ -43,6 +47,14 @@ pub const MODULES: &[(&str, &str)] = &[
         include_str!("../contracts/cmetrics/cmt_encode_opentelemetry.qv"),
     ),
     (
+        "cmetrics/cmt_encode_opentelemetry_batch.qv",
+        include_str!("../contracts/cmetrics/cmt_encode_opentelemetry_batch.qv"),
+    ),
+    (
+        "cmetrics/cmt_encode_prometheus.qv",
+        include_str!("../contracts/cmetrics/cmt_encode_prometheus.qv"),
+    ),
+    (
         "cmetrics/cmt_encode_prometheus_remote_write.qv",
         include_str!("../contracts/cmetrics/cmt_encode_prometheus_remote_write.qv"),
     ),
@@ -61,6 +73,10 @@ pub const MODULES: &[(&str, &str)] = &[
     (
         "cmetrics/cmt_exp_histogram.qv",
         include_str!("../contracts/cmetrics/cmt_exp_histogram.qv"),
+    ),
+    (
+        "cmetrics/cmt_filter.qv",
+        include_str!("../contracts/cmetrics/cmt_filter.qv"),
     ),
     (
         "cmetrics/cmt_gauge.qv",

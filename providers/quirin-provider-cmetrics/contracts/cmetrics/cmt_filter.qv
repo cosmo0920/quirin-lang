@@ -1,0 +1,63 @@
+// Contracts for lib/cmetrics/src/cmt_filter.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_filter.c`):
+// - `filter_context_fqname` (`:555-649`, helper `compare_fqname` `:512-553`):
+//   iterates all six metric lists of `src`, calling `compare_fqname` (which
+//   synchronously invokes `compare(compare_ctx, src->fqname, fqname_size)`
+//   during the call only without storing or forwarding `compare`) and copying
+//   matching metrics into `dst` via `cmt_cat_*`. Borrows `dst`, `src`,
+//   `fqname`, `compare_ctx`, `compare`, and `flags`; returns `i32`.
+// - `filter_context_label_key_value` (`:266-510`): iterates all six metric
+//   lists of `src`, creating a temporary `cmt_map` per metric family, dropping
+//   matching label values, concatenating into `dst`, and destroying the
+//   temporary map and label-key array on every exit path. Borrows `dst`, `src`,
+//   `label_key`, and `label_value`; returns `i32`.
+// - `metrics_check_label_value_existence` (`:199-236`): read-only traversal of
+//   `metric->labels` comparing the entry at `label_index` with `label_value`
+//   via `strcmp`. Borrows `metric`, `label_index`, and `label_value`; returns
+//   `i32`.
+
+extern fn filter_context_fqname(dst: ptr<mut, u8>,
+                                src: ptr<mut, u8>,
+                                fqname: ptr<const, u8>,
+                                compare_ctx: ptr<mut, u8>,
+                                compare: fnptr,
+                                flags: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(dst);
+    ensures normal resource_borrowed(src);
+    ensures normal resource_borrowed(fqname);
+    ensures normal resource_borrowed(compare_ctx);
+    ensures normal resource_borrowed(compare);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_callback_invoked(compare, compare_ctx, _, _);
+    ensures normal resource_return_none();
+};
+
+extern fn filter_context_label_key_value(dst: ptr<mut, u8>,
+                                         src: ptr<mut, u8>,
+                                         label_key: ptr<const, u8>,
+                                         label_value: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(dst);
+    ensures normal resource_borrowed(src);
+    ensures normal resource_borrowed(label_key);
+    ensures normal resource_borrowed(label_value);
+    ensures normal resource_return_none();
+};
+
+extern fn metrics_check_label_value_existence(metric: ptr<mut, u8>,
+                                              label_index: usize,
+                                              label_value: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(metric);
+    ensures normal resource_borrowed(label_index);
+    ensures normal resource_borrowed(label_value);
+    ensures normal resource_return_none();
+};

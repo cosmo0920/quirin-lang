@@ -137,10 +137,11 @@ contract {
 // - `create_http_client` (`src/flb_http_client.c:930-1100`): returns a
 //   nullable owned `struct flb_http_client *` while retaining unowned pointers
 //   `u_conn` (`:1034`), `uri` (`:1056`, `:1071`), `host` (`:1057`), and `body`
-//   (`:1079`) on `result` (and storing `&c->request_net_setup` back into
-//   `u_conn->net` at `:1047`); `C04.14` forbids reducing retained pointers to
-//   plain `resource_borrowed`, and `C04.14.2` requires `resource_return_owned(nonnull)`
-//   for `result` as holder.
+//   (`:1079`) on `result`, AND storing `&c->request_net_setup` back into
+//   `u_conn->net` (`:1047`); even with C04.14.2 nullable-result retention,
+//   `resource_retained_by` requires a borrowed parameter as the retained
+//   target and cannot express `u_conn` retaining an interior pointer into
+//   `result`.
 // - `flb_http_client_session_destroy` (`src/flb_http_client.c:2750-2804`,
 //   `include/fluent-bit/flb_http_client.h:359`): conditionally frees `session`
 //   only when runtime flag `session->releasable` is set (`:2800-2802`);
@@ -200,12 +201,6 @@ contract {
 //   nonzero (`-1`) leaves `*output_buffer == NULL` (no ownership transferred).
 //
 // Fail-closed omissions:
-// - `flb_http_client_session_begin` (`:2667-2748`): returns a nullable owned
-//   `struct flb_http_client_session *` while retaining unowned `client` in
-//   `result->parent` (`:2561` via `flb_http_client_session_create`); `C04.14`
-//   forbids reducing retained pointers to plain `resource_borrowed`, and
-//   `C04.14.2` requires `resource_return_owned(nonnull)` for `result` as
-//   holder.
 // - `flb_http_client_session_init` (`:2550-2619`): retains `client` in
 //   `session->parent` (`:2561`) and unconditionally stores
 //   `session->connection = connection` (`:2563`), whose ownership transfers
@@ -290,4 +285,19 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(c);
     ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card U6):
+// - `flb_http_client_session_begin` (`src/flb_http_client.c:2667-2748`):
+//   acquires an internal upstream connection (releasing it on creation error),
+//   allocates a nullable owned `struct flb_http_client_session *` via
+//   `flb_http_client_session_create`, and retains unowned `client` in
+//   `result->parent` (`:2561`) when non-NULL (C04.14.2 nullable-result
+//   retention).
+extern fn flb_http_client_session_begin(client: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(client);
+    ensures normal resource_retained_by(client, result, nullable);
+    ensures normal resource_return_owned(nullable);
 };
