@@ -107,8 +107,39 @@ decision vectors. The gateway direction was already audited
 
 ## Production units
 
-To be recorded from the audit comparison of the six Fluent Bit units that call
-either function.
+`quirin-audit current` over the six files at Fluent Bit `1a9b0d532` that call
+either function ([run/selection.json](run/selection.json); 7 units, since
+`flb_network.c` has two configurations; 262 function rows). One release binary,
+three provider trees:
+
+| Providers | Safe | Unknown | Unsafe | Kind mismatches |
+|---|---|---|---|---|
+| base `8d1b6b17a` (`addrinfo`) | 101 | 159 | 2 | 0 |
+| base without the two kind clauses (heap) | 101 | 159 | 2 | 0 |
+| `b92dbc4de` (adds `flb_net_free_translated_addrinfo`) | 101 | 159 | 2 | 0 |
+
+No row changes status in any tree, and no diagnostic differs between the kind
+and the heap tree. 20 rows consult the pair. `flb_net_tcp_connect` stays
+Unknown, also with the wave AF release declared. The two Unsafe rows are
+provisional leak candidates of ordinary heap objects (`get_http_auth_header`,
+`kube_meta.c:195`; `mk_net_conn_create`, `mk_net.c:247`), the same in all three
+trees; neither is an address list, and neither is an upstream finding.
+
+Other callers in the prepared sources (tests, tools, WAMR, nghttp2, mbedtls)
+are outside the selection and were not measured.
+
+## Gate
+
+Scoped gate at `69a73cf38`: fmt 0, clippy 0, Lean 0 (734 audits), both probes
+0, Python 1 (939 tests, 4 failed), Rust suite 101 (12,338 passed, 6 failed, 27
+ignored). Every failure is on the batch's list of failures already present at
+the base: `verdict_lock_matches` in `cg22_callback_open_actuals`,
+`onigmo_user_crate_fixtures`, `openssl_nonnull_argument_premise`,
+`retention_descriptor` and `source_review_unknown_sweep`;
+`bounds_contract::the_reserved_spellings_are_unused_by_tracked_contracts`;
+three tests of `test_gateway_verdicts` and
+`test_the_census_covers_the_suite`. Windows-target Clippy on `qcore-contract`
+and `qcore-c-gateway`: 0. LLP64 fixture scan: 0.
 
 ## Findings
 

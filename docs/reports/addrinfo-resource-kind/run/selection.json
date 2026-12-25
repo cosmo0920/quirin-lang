@@ -1,0 +1,2 @@
+{"schema_version": 1, "name": "addrinfo-resource-kind", "description": "Card ADDRINFO-RESOURCE-KIND: the units of the prepared Fluent Bit build that call getaddrinfo or freeaddrinfo.", "groups": [
+ {"library": "fluent_bit", "label": "addrinfo-callers", "files": ["src/flb_network.c", "plugins/filter_kubernetes/kube_meta.c", "plugins/filter_geoip2/libmaxminddb-1.12.2/src/maxminddb.c", "lib/librdkafka-2.15.0/src/rdaddr.c", "lib/monkey/mk_server/mk_socket.c", "lib/monkey/mk_server/mk_net.c"]}]}
