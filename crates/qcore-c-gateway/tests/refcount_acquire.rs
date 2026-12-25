@@ -26,6 +26,9 @@
 //! - control cases ensuring `resource_reference_kept(p)` and rule 13c body
 //!   validation behave as specified.
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -216,8 +219,15 @@ fn unit_rows(source: &str, entry: &str) -> BTreeMap<String, Row> {
 
 fn one(source: &str, name: &str) -> Row {
     let mut rows = unit_rows(source, name);
-    rows.remove(name)
-        .unwrap_or_else(|| panic!("no row `{name}` in {rows:?}"))
+    let row = rows
+        .remove(name)
+        .unwrap_or_else(|| panic!("no row `{name}` in {rows:?}"));
+    verdict_lock::record_running_case(
+        &format!("{PRELUDE}\n{source}\n"),
+        &format!("{:?}", row.status),
+        row.kinds.clone(),
+    );
+    row
 }
 
 // ---------------------------------------------------------------------------
@@ -521,4 +531,50 @@ void caller(int k) { void *p = ra_lookup(k); if (!p) return; ra_acquire(p); ra_d
         row.unknown() && row.mentions("reference-withdrawn"),
         "{row:?}"
     );
+}
+
+/// Every analysed case's verdict and diagnostics, pinned by
+/// `locks/refcount_acquire.verdicts.lock`.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let contracts_sha =
+        verdict_lock::canonical_contracts_sha256(&[("refcount_acquire.qcore", CONTRACTS_QV)]);
+    let session = verdict_lock::replay_suite(
+        "refcount_acquire",
+        "unit",
+        "refcount_acquire",
+        &contracts_sha,
+        &[
+            (
+                "valid_acquire_and_matching_drops_is_safe",
+                valid_acquire_and_matching_drops_is_safe as fn(),
+            ),
+            (
+                "missing_drop_after_acquire_is_unsafe_leak",
+                missing_drop_after_acquire_is_unsafe_leak as fn(),
+            ),
+            (
+                "acquire_on_released_handle_is_unsafe",
+                acquire_on_released_handle_is_unsafe as fn(),
+            ),
+            (
+                "acquire_on_unknown_or_unproved_target_is_fail_closed_unknown",
+                acquire_on_unknown_or_unproved_target_is_fail_closed_unknown as fn(),
+            ),
+            (
+                "double_drop_after_acquire_is_unsafe",
+                double_drop_after_acquire_is_unsafe as fn(),
+            ),
+            (
+                "control_kept_still_mints_from_formal_and_body_validation_applies_to_acquire",
+                control_kept_still_mints_from_formal_and_body_validation_applies_to_acquire
+                    as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/refcount_acquire.verdicts.lock"));
 }
