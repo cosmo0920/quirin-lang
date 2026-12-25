@@ -326,3 +326,20 @@ contract {
     ensures normal resource_borrowed(payload_size);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AA5):
+// - `flb_aws_print_error_code` (`src/aws/flb_aws_util.c:717-742`,
+//   `include/fluent-bit/flb_aws_util.h:175`): extracts `"Code"` and `"Message"`
+//   from JSON `response` via `flb_json_get_val`, logs via `flb_warn`/`flb_error`,
+//   and destroys every allocated `flb_sds_t` before returning (`:738,:741`).
+//   Borrows all arguments.
+extern fn flb_aws_print_error_code(response: ptr<mut, u8>,
+                                   response_len: usize,
+                                   api: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(response);
+    ensures normal resource_borrowed(response_len);
+    ensures normal resource_borrowed(api);
+    ensures normal resource_return_none();
+};

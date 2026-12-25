@@ -3,9 +3,33 @@
 module contract;
 
 // Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `udp_conn_event` (`plugins/in_udp/udp_conn.c:493-609`): reads a datagram
+//   from `data` (`struct flb_connection *`), parses JSON or raw payload into
+//   the plugin encoder, and returns bytes read or `-1` without releasing
+//   `data` or `conn`; borrows `data`.
+// - `udp_conn_add` (`plugins/in_udp/udp_conn.c:611-661`): allocates a fresh
+//   `struct udp_conn *` and `conn->buf_data`, initializes `pack_state` in JSON
+//   mode, frees all partial allocations on every failure path, borrows
+//   `connection` and `ctx`, and returns the owned `conn` or `NULL`.
 // - `udp_conn_del` (`plugins/in_udp/udp_conn.c:663-677`): dereferences `conn`,
 //   resets `pack_state` when in JSON mode, frees `buf_data`, and calls
 //   `flb_free(conn)`. Releases non-NULL `conn` and returns `0`.
+
+extern fn udp_conn_event(data: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(data);
+    ensures normal resource_return_none();
+};
+
+extern fn udp_conn_add(connection: ptr<mut, u8>,
+                       ctx: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(connection);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_owned(nullable);
+};
 
 extern fn udp_conn_del(conn: ptr<mut, u8>) -> i32
 contract {

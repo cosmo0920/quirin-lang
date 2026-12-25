@@ -1576,7 +1576,7 @@ impl<'a, 'e> Run<'a, 'e> {
                 .filter(|_| !self.env.checked_results.contains(&callee_name))
                 .cloned()
         });
-        let p = match contract.map(|c| c.result) {
+        let p = match contract.as_ref().map(|c| c.result) {
             Some(
                 ResourceReturnMode::Owned { nullable: true }
                 | ResourceReturnMode::Reallocated { nullable: true, .. }
@@ -1610,6 +1610,51 @@ impl<'a, 'e> Run<'a, 'e> {
                     true,
                 ),
             },
+            Some(ResourceReturnMode::None)
+                if contract
+                    .as_ref()
+                    .and_then(|c| c.multi_parent_borrow.as_ref())
+                    .is_some_and(|e| e.nullable) =>
+            {
+                match lookup {
+                    Some(LookupReading::Named(p)) => p,
+                    Some(LookupReading::Refused(reason)) => {
+                        P::Opaque(Origin::Refused(callee_name, line, reason), true)
+                    }
+                    None => P::Opaque(
+                        Origin::Refused(
+                            callee_name,
+                            line,
+                            "the search did not read the lookup".into(),
+                        ),
+                        true,
+                    ),
+                }
+            }
+            Some(ResourceReturnMode::None)
+                if contract
+                    .as_ref()
+                    .and_then(|c| c.multi_parent_borrow.as_ref())
+                    .is_some_and(|e| !e.nullable) =>
+            {
+                self.consulted.insert(format!("declared:{callee_name}"));
+                let effect = contract
+                    .as_ref()
+                    .and_then(|c| c.multi_parent_borrow.as_ref())
+                    .expect("checked is_some");
+                if !effect.parent_params.is_empty()
+                    && effect
+                        .parent_params
+                        .iter()
+                        .all(|&p| matches!(values.get(p), Some(V::Ptr(P::NonNull, _))))
+                {
+                    P::NonNull
+                } else {
+                    return Err(End::Unresolved(format!(
+                        "`{callee_name}` at line {line} has a nonnull multi-parent borrow result whose parent nullness is unresolved"
+                    )));
+                }
+            }
             Some(ResourceReturnMode::Derived {
                 nullable: false,
                 parameter,
@@ -1681,6 +1726,9 @@ impl<'a, 'e> Run<'a, 'e> {
                 .filter(|_| !self.env.checked_results.contains(callee))
                 .is_some_and(|c| {
                     matches!(c.result, ResourceReturnMode::Derived { nullable: true, .. })
+                        || c.multi_parent_borrow
+                            .as_ref()
+                            .is_some_and(|effect| effect.nullable)
                 })
         })
     }

@@ -456,6 +456,26 @@ pub struct ResourceFunctionContract {
     /// `None` so existing serialized contracts remain byte-identical.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub struct_field_arena_return: Option<StructFieldArenaReturnEffect>,
+    /// Card U13 / AA1 (§C04.15.2 / §C04.33, `QCore.MultiParentBorrow`):
+    /// `resource_return_borrowed_from_any(p1, p2, ..., nullable|nonnull)`
+    /// clause declaring that the callee returns a non-owning pointer borrowed
+    /// from one of the listed candidate parent parameters; live iff ALL
+    /// candidate parents are live, invalidated as soon as ANY candidate parent
+    /// is released or mutated, and direct release is `Unsafe`
+    /// (`InvalidRelease`). Omitted when `None` so existing serialized contracts
+    /// remain byte-identical.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub multi_parent_borrow: Option<MultiParentBorrowEffect>,
+}
+
+/// Card U13 / AA1 (§C04.15.2 / §C04.33, `QCore.MultiParentBorrow`):
+/// `resource_return_borrowed_from_any(p1, p2, ..., nullable|nonnull)` effect on
+/// a `ResourceFunctionContract`, binding the returned non-owning view's
+/// lifetime to the conjunction of all listed candidate parent parameters.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct MultiParentBorrowEffect {
+    pub parent_params: Vec<usize>,
+    pub nullable: bool,
 }
 
 /// Card U11 / Z1 (§C04.24.2 / §C04.32, `QCore.StructFieldArenaReturn`):
@@ -748,6 +768,9 @@ impl std::fmt::Debug for ResourceFunctionContract {
         if let Some(effect) = &self.struct_field_arena_return {
             debug.field("struct_field_arena_return", effect);
         }
+        if let Some(effect) = &self.multi_parent_borrow {
+            debug.field("multi_parent_borrow", effect);
+        }
         debug.finish()
     }
 }
@@ -779,6 +802,7 @@ impl ResourceFunctionContract {
             callback_return_outs: Vec::new(),
             conditional_releases: Vec::new(),
             struct_field_arena_return: None,
+            multi_parent_borrow: None,
         }
     }
 
@@ -826,6 +850,9 @@ impl ResourceFunctionContract {
         // Card U11 / Z1 (§C04.24.2 / §C04.32): no derived summary states
         // struct-field arena-conditional return custody.
         projection.struct_field_arena_return = None;
+        // Card U13 / AA1 (§C04.15.2 / §C04.33): no derived summary states
+        // multi-parent borrowed return custody.
+        projection.multi_parent_borrow = None;
         projection
     }
 
@@ -1085,6 +1112,14 @@ impl ResourceFunctionContract {
             }
         };
 
+        let multi_parent_borrow = match (&self.multi_parent_borrow, &other.multi_parent_borrow) {
+            (None, x) | (x, None) => x.clone(),
+            (Some(left), Some(right)) if left == right => Some(left.clone()),
+            (Some(_), Some(_)) => {
+                return Err(ContractUnionConflict::MultiParentBorrowConflict);
+            }
+        };
+
         Ok(Self {
             parameters: self.parameters.clone(),
             result: self.result,
@@ -1106,6 +1141,7 @@ impl ResourceFunctionContract {
             callback_return_outs,
             conditional_releases,
             struct_field_arena_return,
+            multi_parent_borrow,
         })
     }
 }
@@ -1155,6 +1191,7 @@ pub enum ContractUnionConflict {
         parameter: usize,
     },
     StructFieldArenaReturnConflict,
+    MultiParentBorrowConflict,
 }
 
 impl std::fmt::Display for ContractUnionConflict {
@@ -1221,6 +1258,9 @@ impl std::fmt::Display for ContractUnionConflict {
                     f,
                     "conflicting struct-field arena-conditional return effect"
                 )
+            }
+            Self::MultiParentBorrowConflict => {
+                write!(f, "conflicting multi-parent borrow return effect")
             }
         }
     }
@@ -3856,6 +3896,59 @@ mod contract_union_tests {
         assert!(!plain_json.contains("struct_field_arena_return"));
         let a_json = serde_json::to_string(&a).expect("effectful contract serializes");
         assert!(a_json.contains("struct_field_arena_return"));
+        let roundtrip: ResourceFunctionContract =
+            serde_json::from_str(&a_json).expect("effectful contract deserializes");
+        assert_eq!(roundtrip, a);
+    }
+
+    #[test]
+    fn multi_parent_borrow_union_serde_and_projection_fail_closed() {
+        let mut a = borrowed_two_param();
+        let eff = MultiParentBorrowEffect {
+            parent_params: vec![0, 1],
+            nullable: true,
+        };
+        a.multi_parent_borrow = Some(eff.clone());
+        let b = borrowed_two_param();
+
+        let merged = a
+            .try_union(&b)
+            .expect("compatible multi_parent_borrow must union");
+        assert_eq!(merged.multi_parent_borrow, Some(eff.clone()));
+        assert_eq!(
+            b.try_union(&a)
+                .expect("symmetric union")
+                .multi_parent_borrow,
+            Some(eff.clone())
+        );
+        assert_eq!(a.try_union(&a).expect("idempotent union"), a);
+        assert_eq!(merged.custody_projection().multi_parent_borrow, None);
+
+        let mut conflicting_null = borrowed_two_param();
+        conflicting_null.multi_parent_borrow = Some(MultiParentBorrowEffect {
+            nullable: false,
+            ..eff.clone()
+        });
+        assert_eq!(
+            a.try_union(&conflicting_null),
+            Err(ContractUnionConflict::MultiParentBorrowConflict)
+        );
+
+        let mut conflicting_parents = borrowed_two_param();
+        conflicting_parents.multi_parent_borrow = Some(MultiParentBorrowEffect {
+            parent_params: vec![0],
+            ..eff.clone()
+        });
+        assert_eq!(
+            a.try_union(&conflicting_parents),
+            Err(ContractUnionConflict::MultiParentBorrowConflict)
+        );
+
+        // Backward-compatible serde: `None` omits the field; `Some` round-trips.
+        let plain_json = serde_json::to_string(&b).expect("plain contract serializes");
+        assert!(!plain_json.contains("multi_parent_borrow"));
+        let a_json = serde_json::to_string(&a).expect("effectful contract serializes");
+        assert!(a_json.contains("multi_parent_borrow"));
         let roundtrip: ResourceFunctionContract =
             serde_json::from_str(&a_json).expect("effectful contract deserializes");
         assert_eq!(roundtrip, a);

@@ -77,7 +77,9 @@
         "dict_build_function",
         "dict_build_link",
         "dict_build_location",
-        "dict_build_mapping"
+        "dict_build_mapping",
+        "otlp_kvpair_list_destroy",
+        "otlp_kvpair_list_initialize"
       ],
       "module": "cprofiles/cprof_encode_opentelemetry.qv",
       "package": "checkers/cprofiles-check"
@@ -94,7 +96,9 @@
         "dict_build_function",
         "dict_build_link",
         "dict_build_location",
-        "dict_build_mapping"
+        "dict_build_mapping",
+        "otlp_kvpair_list_destroy",
+        "otlp_kvpair_list_initialize"
       ],
       "module": "cprofiles/cprof_encode_opentelemetry.qv",
       "package": "checkers/cprofiles-check"
@@ -111,7 +115,9 @@
         "dict_build_function",
         "dict_build_link",
         "dict_build_location",
-        "dict_build_mapping"
+        "dict_build_mapping",
+        "otlp_kvpair_list_destroy",
+        "otlp_kvpair_list_initialize"
       ],
       "module": "cprofiles/cprof_encode_opentelemetry.qv",
       "package": "checkers/cprofiles-check"
@@ -128,7 +134,9 @@
         "dict_build_function",
         "dict_build_link",
         "dict_build_location",
-        "dict_build_mapping"
+        "dict_build_mapping",
+        "otlp_kvpair_list_destroy",
+        "otlp_kvpair_list_initialize"
       ],
       "module": "cprofiles/cprof_encode_opentelemetry.qv",
       "package": "checkers/cprofiles-check"
@@ -145,7 +153,9 @@
         "dict_build_function",
         "dict_build_link",
         "dict_build_location",
-        "dict_build_mapping"
+        "dict_build_mapping",
+        "otlp_kvpair_list_destroy",
+        "otlp_kvpair_list_initialize"
       ],
       "module": "cprofiles/cprof_encode_opentelemetry.qv",
       "package": "checkers/cprofiles-check"
@@ -162,7 +172,9 @@
         "dict_build_function",
         "dict_build_link",
         "dict_build_location",
-        "dict_build_mapping"
+        "dict_build_mapping",
+        "otlp_kvpair_list_destroy",
+        "otlp_kvpair_list_initialize"
       ],
       "module": "cprofiles/cprof_encode_opentelemetry.qv",
       "package": "checkers/cprofiles-check"
@@ -179,7 +191,9 @@
         "dict_build_function",
         "dict_build_link",
         "dict_build_location",
-        "dict_build_mapping"
+        "dict_build_mapping",
+        "otlp_kvpair_list_destroy",
+        "otlp_kvpair_list_initialize"
       ],
       "module": "cprofiles/cprof_encode_opentelemetry.qv",
       "package": "checkers/cprofiles-check"

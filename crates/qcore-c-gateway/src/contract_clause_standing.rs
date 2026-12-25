@@ -340,6 +340,21 @@ fn result_clause(contract: &ResourceFunctionContract, function_map: bool) -> Cla
             ),
         );
     }
+    if let Some(effect) = &contract.multi_parent_borrow {
+        let parents = effect
+            .parent_params
+            .iter()
+            .map(|idx| format!("#{idx}"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        return Clause::new(
+            ClauseKind::Result,
+            format!(
+                "resource_return_borrowed_from_any({parents}, {})",
+                nullability(effect.nullable, ResourceKind::Heap)
+            ),
+        );
+    }
     let kind = contract.result_kind;
     let (clause_kind, label) = match contract.result {
         ResourceReturnMode::None => (ClauseKind::Result, "resource_return_none()".to_owned()),

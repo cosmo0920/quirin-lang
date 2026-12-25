@@ -25,3 +25,25 @@ contract {
     ensures normal resource_released(ctx, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `event_fields_create` (`plugins/out_splunk/splunk_conf.c:26-70`):
+//   allocates `struct flb_splunk_field` entries and links them into
+//   `ctx->fields` (freeing partial allocations on error); borrows `ctx`.
+// - `event_fields_destroy` (`plugins/out_splunk/splunk_conf.c:72-85`):
+//   destroys and frees all entries in `ctx->fields` without freeing `ctx`;
+//   borrows `ctx`.
+
+extern fn event_fields_create(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn event_fields_destroy(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};

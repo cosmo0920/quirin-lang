@@ -61,3 +61,66 @@ contract {
     ensures normal resource_borrowed(rp);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AA5):
+// - `flb_ra_parser_subentry_add_string` (`src/record_accessor/flb_ra_parser.c:99-119`,
+//   `include/fluent-bit/record_accessor/flb_ra_parser.h:64`): allocates
+//   `struct flb_ra_subentry`, copies `key` via `flb_sds_create(key)` (freeing
+//   `entry` and returning `-1` on OOM), links `entry->_head` into `rp->slist`,
+//   and returns `0`. Borrows `rp` and `key`.
+// - `flb_ra_parser_subentry_add_array_id` (`src/record_accessor/flb_ra_parser.c:121-136`,
+//   `include/fluent-bit/record_accessor/flb_ra_parser.h:65`): allocates
+//   `struct flb_ra_subentry`, stores `id`, links `entry->_head` into
+//   `rp->slist`, and returns `0` (or `-1` on OOM). Borrows `rp` and `id`.
+// - `flb_ra_parser_regex_id_create` (`src/record_accessor/flb_ra_parser.c:251-264`,
+//   `include/fluent-bit/record_accessor/flb_ra_parser.h:70`): allocates a fresh
+//   `struct flb_ra_parser` via `flb_ra_parser_create()`, sets `type` and `id`,
+//   and returns an owned parser handle (released by `flb_ra_parser_destroy`) or
+//   `NULL` on OOM. Borrows `id`.
+// - `flb_ra_parser_tag_create` (`src/record_accessor/flb_ra_parser.c:266-278`,
+//   `include/fluent-bit/record_accessor/flb_ra_parser.h:72`): allocates a fresh
+//   `struct flb_ra_parser` via `flb_ra_parser_create()`, sets `type`, and
+//   returns an owned parser handle (released by `flb_ra_parser_destroy`) or
+//   `NULL` on OOM.
+// - `flb_ra_parser_tag_part_create` (`src/record_accessor/flb_ra_parser.c:280-294`,
+//   `include/fluent-bit/record_accessor/flb_ra_parser.h:73`): allocates a fresh
+//   `struct flb_ra_parser` via `flb_ra_parser_create()`, sets `type` and `id`,
+//   and returns an owned parser handle (released by `flb_ra_parser_destroy`) or
+//   `NULL` on OOM. Borrows `id`.
+extern fn flb_ra_parser_subentry_add_string(rp: ptr<mut, u8>,
+                                            key: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(rp);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_ra_parser_subentry_add_array_id(rp: ptr<mut, u8>,
+                                              id: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(rp);
+    ensures normal resource_borrowed(id);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_ra_parser_regex_id_create(id: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(id);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_ra_parser_tag_create() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_ra_parser_tag_part_create(id: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(id);
+    ensures normal resource_return_owned(nullable);
+};

@@ -5838,6 +5838,35 @@
       ]
     },
     {
+      "function": "rd_kafka_messages_count",
+      "module": "librdkafka/conf_poll_topic.qv",
+      "contract_sha256": "4825448746ef4b9665160c8e135d8e8b3dfc22cd6b856935ade58f66ec81b342",
+      "pinned_at": "2026-12-25T15:24:09Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/librdkafka-2.15.0/src/rdkafka.c",
+              "kind": "definition",
+              "declaration_sha256": "8012a97f9f38cfb98f22da9221b136f03f2e0873aac03d1ebb42d3031dd4a646",
+              "body_sha256": "9bd69fc1e6dbdad85993e11d88eeca75ee3c2fca9c2c5c58cc2b31b37f7b11aa"
+            },
+            {
+              "path": "lib/librdkafka-2.15.0/src/rdkafka.h",
+              "kind": "declaration",
+              "declaration_sha256": "ebeab80b701d09ff90cc696d6e7c3d61cb4944ad7f4a534a5e83d3ee76fa3309"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "rd_kafka_metadata_copy_internal",
       "module": "librdkafka/kafka_mem.qv",
       "contract_sha256": "4b42bd3772481b8467d33fb219b60a040cc3d2da26b213a92da51d58029ac081",
@@ -8103,6 +8132,35 @@
       ]
     },
     {
+      "function": "rd_kafka_set_log_level",
+      "module": "librdkafka/conf_poll_topic.qv",
+      "contract_sha256": "8970f7d02e3542d72bf957da74329271a5f0f4d3f0453d223ab8ff0e33ad61e3",
+      "pinned_at": "2026-12-25T15:24:09Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/librdkafka-2.15.0/src/rdkafka.c",
+              "kind": "definition",
+              "declaration_sha256": "d22141a84dbdc9c327a1ba76f0045ab222796ee1bdcaf78b3381966317985a30",
+              "body_sha256": "f825fca85fc2b24463bf0579475a27b70ef300da2eb48b1a7256a7029af9bc01"
+            },
+            {
+              "path": "lib/librdkafka-2.15.0/src/rdkafka.h",
+              "kind": "declaration",
+              "declaration_sha256": "abf20b865f6fa1511333b8d9a2e4e8501e62e5bdcef11bf68099a3b4f9c9692e"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "rd_kafka_share_ack_commit_cb_register_op",
       "module": "librdkafka/client.qv",
       "contract_sha256": "b907c4166e386b7bc46f62756b386ffa3b9a846a80e15d93e6a7087a954ba91c",
@@ -9984,6 +10042,35 @@
       ]
     },
     {
+      "function": "rd_kafka_type",
+      "module": "librdkafka/conf_poll_topic.qv",
+      "contract_sha256": "5ef2535ab42b1c634642f59a044eb808101e8c019b817d0b6e0e41568569fce8",
+      "pinned_at": "2026-12-25T15:24:09Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/librdkafka-2.15.0/src/rdkafka.c",
+              "kind": "definition",
+              "declaration_sha256": "5352675eb712de305f194100b91293ecbea1f44be63a4a0c664d94e72116a9a3",
+              "body_sha256": "9322dec6f27b28347fca9a875861e03c42e650b419a7449b622ec7e455daa07e"
+            },
+            {
+              "path": "lib/librdkafka-2.15.0/src/rdkafka.h",
+              "kind": "declaration",
+              "declaration_sha256": "134a15f6773c98bfaa72c2df97ef1d778f2ed87f8fd63ac79d5b3089d2eaa166"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "rd_kafka_version",
       "module": "librdkafka/conf_poll_topic.qv",
       "contract_sha256": "747e2f3557668e3474068e7aab7e04e912b5503ff8daee901a45b60f38f9f45e",
@@ -10036,6 +10123,35 @@
               "path": "lib/librdkafka-2.15.0/src/rdkafka.h",
               "kind": "declaration",
               "declaration_sha256": "c74cdf0c94eff6d13ff4b04df97b0116b2793570874bb9a6e5b8399c65624975"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "rd_kafka_wait_destroyed",
+      "module": "librdkafka/conf_poll_topic.qv",
+      "contract_sha256": "e70515a9300d4862e18eb7a927fcce8dfc18a5aac869c4dd1c5471f5b4896e1f",
+      "pinned_at": "2026-12-25T15:24:09Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/librdkafka-2.15.0/src/rdkafka.c",
+              "kind": "definition",
+              "declaration_sha256": "41b956b7475f5dee24694e37ae026dbcc1dd2374565102b109e2c06731f30bf3",
+              "body_sha256": "d4d622464f70865fdbe8eabd8767b3925dd77ae4eff648d0808a63f2276c1fa5"
+            },
+            {
+              "path": "lib/librdkafka-2.15.0/src/rdkafka.h",
+              "kind": "declaration",
+              "declaration_sha256": "8a71c6ab810dbc853408b33a894b608f0f80965ff465f57f98cdde33e4b56305"
             }
           ]
         }

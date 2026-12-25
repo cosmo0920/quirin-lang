@@ -31,3 +31,30 @@ contract {
     ensures normal resource_borrowed(entry_count);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `msgpack_string_to_otlp_any_value` (`plugins/out_opentelemetry/opentelemetry_utils.c:328-345`),
+//   `msgpack_nil_to_otlp_any_value` (`:347-358`),
+//   `msgpack_bin_to_otlp_any_value` (`:360-386`): borrow `o`, clean up on
+//   allocation failure, and return a fresh owned `AnyValue *` or `NULL`.
+
+extern fn msgpack_string_to_otlp_any_value(o: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(o);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn msgpack_nil_to_otlp_any_value(o: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(o);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn msgpack_bin_to_otlp_any_value(o: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(o);
+    ensures normal resource_return_owned(nullable);
+};

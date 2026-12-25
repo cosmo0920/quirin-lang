@@ -2,11 +2,108 @@
 
 module contract;
 
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `flb_tail_scan_register_ignored_file_size` (`plugins/in_tail/tail_scan.c:33-40`),
+//   `flb_tail_scan_unregister_ignored_file_size` (`:42-45`),
+//   `flb_tail_scan_fetch_ignored_file_size` (`:47-61`),
+//   `flb_tail_scan_register_aged_out_inode` (`:63-71`),
+//   `flb_tail_scan_unregister_aged_out_inode` (`:73-78`),
+//   `flb_tail_scan_fetch_aged_out_inode` (`:80-102`):
+//   add, delete, or query entries in `ctx->ignored_file_sizes` or
+//   `ctx->aged_out_file_inodes` (hash table copies keys/values); borrow all
+//   arguments and return no owned resource.
+// - `flb_tail_scan_callback` (`plugins/in_tail/tail_scan.c:129-142`):
+//   invokes `flb_tail_scan(ctx->path_list, ctx)`; borrows all arguments and
+//   returns its status code.
+
+extern fn flb_tail_scan_register_ignored_file_size(ctx: ptr<mut, u8>,
+                                                   path: ptr<const, u8>,
+                                                   path_length: usize,
+                                                   size: usize) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(path);
+    ensures normal resource_borrowed(path_length);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_tail_scan_unregister_ignored_file_size(ctx: ptr<mut, u8>,
+                                                     path: ptr<const, u8>,
+                                                     path_length: usize) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(path);
+    ensures normal resource_borrowed(path_length);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_tail_scan_fetch_ignored_file_size(ctx: ptr<mut, u8>,
+                                                path: ptr<const, u8>,
+                                                path_length: usize) -> isize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(path);
+    ensures normal resource_borrowed(path_length);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_tail_scan_register_aged_out_inode(ctx: ptr<mut, u8>,
+                                                path: ptr<const, u8>,
+                                                path_length: usize,
+                                                inode: u64) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(path);
+    ensures normal resource_borrowed(path_length);
+    ensures normal resource_borrowed(inode);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_tail_scan_unregister_aged_out_inode(ctx: ptr<mut, u8>,
+                                                  path: ptr<const, u8>,
+                                                  path_length: usize) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(path);
+    ensures normal resource_borrowed(path_length);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_tail_scan_fetch_aged_out_inode(ctx: ptr<mut, u8>,
+                                             path: ptr<const, u8>,
+                                             path_length: usize,
+                                             inode: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(path);
+    ensures normal resource_borrowed(path_length);
+    ensures normal resource_borrowed(inode);
+    ensures normal resource_return_none();
+};
+
 extern fn flb_tail_scan(path_list: ptr<mut, u8>,
                         ctx: ptr<mut, u8>) -> i32
 contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(path_list);
     ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_tail_scan_callback(ins: ptr<mut, u8>,
+                                 config: ptr<mut, u8>,
+                                 context: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(context);
     ensures normal resource_return_none();
 };

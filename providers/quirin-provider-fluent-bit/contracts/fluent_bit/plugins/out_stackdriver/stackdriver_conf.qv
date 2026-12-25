@@ -27,3 +27,17 @@ contract {
     ensures normal resource_released(ctx, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `parse_configuration_labels`
+//   (`plugins/out_stackdriver/stackdriver_conf.c:273-277`): delegates to
+//   `parse_key_value_list(ctx, ctx->labels, &ctx->config_labels, FLB_FALSE)`
+//   populating `ctx->config_labels` and cleaning up temporary SDS strings;
+//   borrows `ctx`.
+
+extern fn parse_configuration_labels(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};

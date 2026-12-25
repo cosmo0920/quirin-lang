@@ -693,3 +693,143 @@ contract {
     ensures normal resource_borrowed(status);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AA4):
+// - `flb_mp_raw_skip` (`src/flb_mp.c:472-476`): delegates directly to
+//   `mp_raw_skip(cursor, end, max_depth, FLB_FALSE)`; advances `*cursor` on `0`
+//   return and leaves it untouched on `-1`. Borrows all arguments.
+// - `flb_mp_raw_skip_minimal` (`src/flb_mp.c:478-482`): delegates directly to
+//   `mp_raw_skip(cursor, end, max_depth, FLB_TRUE)`; advances `*cursor` on `0`
+//   return and leaves it untouched on `-1`. Borrows all arguments.
+// - `flb_mp_raw_object_size` (`src/flb_mp.c:484-494`): read-only scan of
+//   `buf[0..size]` using a local cursor and `mp_raw_skip`; returns byte length
+//   or `0`. Borrows all arguments.
+// - `flb_mp_log_group_starts` (`src/flb_mp.c:812-818`): read-only scan of
+//   `data[0..bytes]` via `log_group_scan(data, bytes, &starts)`; returns count.
+// - `flb_mp_normalize_log_buffer_groups_msgpack` (`src/flb_mp.c:1097-1101`):
+//   delegates directly to `flb_mp_normalize_log_buffer_groups_msgpack_ex(..., 0)`;
+//   on `0` return, transfers nullable owned `*out_buf` and writes `*out_size`;
+//   on non-zero return, transfers no ownership.
+// - `flb_mp_normalize_log_buffer_groups` (`src/flb_mp.c:1277-1358`): zeroes
+//   `*out_buf`/`*out_size` at entry, destroys temporary decoder, encoder, and
+//   `chunk_cobj` on every path; on `0` return, transfers nullable owned
+//   `*out_buf` (NULL when empty, owned buffer from `flb_mp_chunk_cobj_encode`
+//   otherwise) and writes `*out_size`; on `-1`, transfers no ownership.
+// - `flb_mp_set_map_header_size` (`src/flb_mp.c:1568-1585`) and
+//   `flb_mp_set_array_header_size` (`src/flb_mp.c:1587-1604`): in-place byte
+//   updates of a msgpack header in `buf`; allocate, free, and retain nothing.
+// - `flb_mp_chunk_cobj_encode` (`src/flb_mp.c:2675-2687`): calls
+//   `flb_mp_chunk_cobj_encode_append(chunk_cobj)`; on `0` return, claims
+//   ownership of `chunk_cobj->log_encoder->output_buffer` into `*out_buf`
+//   (nullable) and writes `*out_size`; on `-1` return, leaves both unwritten.
+// - `flb_mp_chunk_cobj_normalize_groups` (`src/flb_mp.c:2746-2749`): delegates
+//   directly to `flb_mp_chunk_cobj_normalize_groups_ex(chunk_cobj, 0)`.
+
+extern fn flb_mp_raw_skip(cursor: ptr<mut, ptr<const, u8>>,
+                          end: ptr<const, u8>,
+                          max_depth: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cursor);
+    ensures normal resource_on_return(eq, 0, resource_written(cursor));
+    ensures normal resource_borrowed(end);
+    ensures normal resource_borrowed(max_depth);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_mp_raw_skip_minimal(cursor: ptr<mut, ptr<const, u8>>,
+                                  end: ptr<const, u8>,
+                                  max_depth: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cursor);
+    ensures normal resource_on_return(eq, 0, resource_written(cursor));
+    ensures normal resource_borrowed(end);
+    ensures normal resource_borrowed(max_depth);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_mp_raw_object_size(buf: ptr<const, u8>,
+                                 size: usize,
+                                 max_depth: i32) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_borrowed(max_depth);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_mp_log_group_starts(data: ptr<const, u8>, bytes: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_mp_normalize_log_buffer_groups_msgpack(in_buf: ptr<const, u8>,
+                                                     in_size: usize,
+                                                     out_buf: ptr<mut, ptr<mut, u8>>,
+                                                     out_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(in_buf);
+    ensures normal resource_borrowed(in_size);
+    ensures normal resource_on_return(eq, 0, resource_out(out_buf, nullable));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_buf));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_on_return(eq, 0, resource_written(out_size));
+    ensures normal resource_return_none();
+};
+
+extern fn flb_mp_normalize_log_buffer_groups(in_buf: ptr<const, u8>,
+                                             in_size: usize,
+                                             out_buf: ptr<mut, ptr<mut, u8>>,
+                                             out_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(in_buf);
+    ensures normal resource_borrowed(in_size);
+    ensures normal resource_on_return(eq, 0, resource_out(out_buf, nullable));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_buf));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_on_return(eq, 0, resource_written(out_size));
+    ensures normal resource_return_none();
+};
+
+extern fn flb_mp_set_map_header_size(buf: ptr<mut, u8>, size: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_mp_set_array_header_size(buf: ptr<mut, u8>, size: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_mp_chunk_cobj_encode(chunk_cobj: ptr<mut, u8>,
+                                   out_buf: ptr<mut, ptr<mut, u8>>,
+                                   out_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(chunk_cobj);
+    ensures normal resource_on_return(eq, 0, resource_out(out_buf, nullable));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_buf));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_on_return(eq, 0, resource_written(out_size));
+    ensures normal resource_return_none();
+};
+
+extern fn flb_mp_chunk_cobj_normalize_groups(chunk_cobj: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(chunk_cobj);
+    ensures normal resource_return_none();
+};

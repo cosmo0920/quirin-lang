@@ -331,3 +331,18 @@ contract {
     ensures normal resource_borrowed(mode);
     ensures normal resource_return_none();
 };
+
+// Card AA2 (U11 `StructFieldArenaReturn`, §C04.32), audited against Fluent Bit
+// da48bebbd878116853252914d9766491449e770f:
+// - `cfl_kvlist_create_like` (`lib/cfl/src/cfl_kvlist.c:118-125`,
+//   `lib/cfl/include/cfl/cfl_kvlist.h:56`): returns `NULL` if `parent == NULL`;
+//   otherwise delegates to `cfl_kvlist_create_in(parent->arena)`, returning a
+//   fresh heap-owned nullable `struct cfl_kvlist *` when `parent->arena == NULL`
+//   or an arena-borrowed nullable `struct cfl_kvlist *` bound to `parent->arena`
+//   when `parent->arena != NULL`.
+extern fn cfl_kvlist_create_like(parent: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(parent);
+    ensures normal resource_return_arena_or_owned(parent.arena, nullable);
+};

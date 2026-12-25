@@ -13,7 +13,13 @@
     },
     {
       "functions": [
+        "cmt_cat_copy_map",
         "cmt_cat_counter",
+        "cmt_cat_exp_histogram",
+        "cmt_cat_gauge",
+        "cmt_cat_histogram",
+        "cmt_cat_summary",
+        "cmt_cat_untyped",
         "label_keys_match",
         "sample_labels_match"
       ],

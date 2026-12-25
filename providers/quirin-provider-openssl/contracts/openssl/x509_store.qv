@@ -513,3 +513,97 @@ contract {
     ensures normal resource_borrowed(b);
     ensures normal resource_return_none();
 };
+
+// Card AA10-OpenSSL-Wave-8. X509_CRL_cmp:
+// https://docs.openssl.org/1.1.1/man3/X509_cmp/ (also 3.5; no page at 1.0.2;
+// in `doc-snapshots.json`). Twin of X509_cmp: no HISTORY entry names its
+// introduction, so the bound is the oldest series checked that documents it
+// (`1.1.1`). DESCRIPTION (3.5): compares the issuer names of two `X509_CRL`
+// objects `a` and `b`. Borrows `a` and `b`; transfers or returns no custody
+// and creates, copies or frees no object of an ex_data class.
+// Pinned prototype: `int X509_CRL_cmp(const X509_CRL *a, const X509_CRL *b)`
+// (openssl/x509.h).
+extern fn X509_CRL_cmp(a: ptr<const, u8>, b: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(a);
+    ensures normal resource_borrowed(b);
+    ensures normal resource_return_none();
+};
+
+// Card AA10-OpenSSL-Wave-8. X509_CRL_get_issuer:
+// https://docs.openssl.org/1.1.1/man3/X509_get_subject_name/ (also 3.5; no
+// page at 1.0.2; in `doc-snapshots.json`). HISTORY (1.1.1, 3.5):
+// "X509_CRL_get_issuer() is a function in OpenSSL 1.1.0. It was previously
+// added in OpenSSL 1.0.0 as a macro." DESCRIPTION (3.5): returns the issuer
+// name of `crl` as an internal pointer that must not be freed by the caller.
+// A borrowed result of `crl` (twin of X509_get_issuer_name).
+// Pinned prototype: `X509_NAME *X509_CRL_get_issuer(const X509_CRL *crl)`
+// (openssl/x509.h).
+extern fn X509_CRL_get_issuer(crl: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_borrowed(crl);
+    ensures normal resource_return_borrowed_from(crl, nullable);
+};
+
+// Card AA10-OpenSSL-Wave-8. X509_CRL_match:
+// https://docs.openssl.org/1.1.1/man3/X509_cmp/ (also 3.5; no page at 1.0.2;
+// in `doc-snapshots.json`). Twin of X509_CRL_cmp: no HISTORY entry names its
+// introduction, so the bound is the oldest series checked that documents it
+// (`1.1.1`). DESCRIPTION (3.5): compares two `X509_CRL` objects `a` and `b`
+// for equality. Borrows `a` and `b`; transfers or returns no custody and
+// creates, copies or frees no object of an ex_data class.
+// Pinned prototype: `int X509_CRL_match(const X509_CRL *a, const X509_CRL *b)`
+// (openssl/x509.h).
+extern fn X509_CRL_match(a: ptr<const, u8>, b: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(a);
+    ensures normal resource_borrowed(b);
+    ensures normal resource_return_none();
+};
+
+// Card AA10-OpenSSL-Wave-8. X509_REQ_get_subject_name:
+// https://docs.openssl.org/1.1.1/man3/X509_get_subject_name/ (also 3.5; no
+// page at 1.0.2; in `doc-snapshots.json`). HISTORY (1.1.1, 3.5):
+// "X509_REQ_get_subject_name() is a function in OpenSSL 1.1.0 and a macro in
+// earlier versions." DESCRIPTION (3.5): returns the subject name of `req` as
+// an internal pointer that must not be freed by the caller. A borrowed result
+// of `req` (twin of X509_get_subject_name).
+// Pinned prototype: `X509_NAME *X509_REQ_get_subject_name(const X509_REQ *req)`
+// (openssl/x509.h).
+extern fn X509_REQ_get_subject_name(req: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_borrowed(req);
+    ensures normal resource_return_borrowed_from(req, nullable);
+};
+
+// Card AA10-OpenSSL-Wave-8. X509_subject_name_cmp:
+// https://docs.openssl.org/1.1.1/man3/X509_cmp/ (also 3.5; no page at 1.0.2;
+// in `doc-snapshots.json`). Twin of X509_issuer_name_cmp: no HISTORY entry
+// names its introduction, so the bound is the oldest series checked that
+// documents it (`1.1.1`). DESCRIPTION (3.5): compares the subject names of
+// two `X509` certificates `a` and `b`. Borrows `a` and `b`; transfers or
+// returns no custody and creates, copies or frees no object of an ex_data
+// class.
+// Pinned prototype: `int X509_subject_name_cmp(const X509 *a, const X509 *b)`
+// (openssl/x509.h).
+extern fn X509_subject_name_cmp(a: ptr<const, u8>, b: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(a);
+    ensures normal resource_borrowed(b);
+    ensures normal resource_return_none();
+};

@@ -351,3 +351,126 @@ contract {
     ensures normal resource_borrowed(rcvbuf);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AA3):
+// - `flb_net_socket_share_port` (`src/flb_network.c:239-257`): enables
+//   `SO_REUSEPORT` on `fd` via `setsockopt`; borrows `fd`, returns `0` or `-1`.
+// - `flb_net_socket_set_sndtimeout` (`src/flb_network.c:335-354`): sets
+//   `SO_SNDTIMEO` on `fd` via `setsockopt`; borrows `fd` and
+//   `timeout_in_seconds`, returns `0` or `-1`.
+// - `flb_net_socket_tcp_fastopen` (`src/flb_network.c:362-366`): sets
+//   `TCP_FASTOPEN` on `fd` via `setsockopt`; borrows `fd`, returns `0` or `-1`.
+// - `flb_net_socket_tcp_keepalive` (`src/flb_network.c:372-414`): reads
+//   scalar keepalive fields from `net` and configures `SO_KEEPALIVE` /
+//   `TCP_KEEPIDLE` / `TCP_KEEPINTVL` / `TCP_KEEPCNT` on `fd` via `setsockopt`;
+//   borrows `fd` and `net`, returns `0` or `-1`.
+// - `flb_net_socket_create_udp` (`src/flb_network.c:434-450`): Linux
+//   definition (`flb_sockfd_t` is `int`, `FLB_INVALID_SOCKET` is `-1`,
+//   `flb_socket_close` is `close`). Creates a `SOCK_DGRAM` socket via
+//   `socket(family, SOCK_DGRAM, 0)`, optionally calls
+//   `flb_net_socket_nonblocking(fd)`, and returns the owned descriptor or `-1`.
+// - `flb_net_socket_ip_peer_str` (`src/flb_network.c:2413-2444`): fetches peer
+//   address via `net_socket_get_peer_address`, formats IP string via
+//   `net_address_ip_str` (writing `*output_data_size` on `0`), and writes
+//   `*output_address_family` (when non-NULL) on `0`; borrows all arguments,
+//   returns `0` or `-1`.
+// - `flb_net_socket_peer_ip_raw` (`src/flb_network.c:2446-2473`): fetches peer
+//   address via `net_socket_get_peer_address`, copies raw IP via
+//   `net_address_ip_raw` (writing `*output_data_size` on `0`), and writes
+//   `*output_address_family` (when non-NULL) on `0`; borrows all arguments,
+//   returns `0` or `-1`.
+// - `flb_net_socket_peer_port` (`src/flb_network.c:2475-2490`): fetches peer
+//   address via `net_socket_get_peer_address` and writes `*output_buffer` on
+//   `0`; borrows `fd` and `output_buffer`, returns `0` or `-1`.
+// - `flb_net_htonll` (`src/flb_network.c:2520-2530`): pure 64-bit host-to-
+//   network byte-order conversion; borrows `value`, returns `u64`.
+extern fn flb_net_socket_share_port(fd: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_net_socket_set_sndtimeout(fd: i32,
+                                        timeout_in_seconds: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_borrowed(timeout_in_seconds);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_net_socket_tcp_fastopen(fd: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_net_socket_tcp_keepalive(fd: i32, net: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_borrowed(net);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_net_socket_create_udp(family: i32, nonblock: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(family);
+    ensures normal resource_borrowed(nonblock);
+    ensures normal resource_return_owned(sentinel);
+    ensures normal resource_return_kind(descriptor);
+};
+
+extern fn flb_net_socket_ip_peer_str(fd: i32,
+                                     output_buffer: ptr<mut, u8>,
+                                     output_buffer_size: i32,
+                                     output_data_size: ptr<mut, u8>,
+                                     output_address_family: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_borrowed(output_buffer);
+    ensures normal resource_borrowed(output_buffer_size);
+    ensures normal resource_borrowed(output_data_size);
+    ensures normal resource_borrowed(output_address_family);
+    ensures normal resource_on_return(eq, 0, resource_written(output_data_size));
+    ensures normal resource_on_return(eq, 0, resource_written(output_address_family));
+    ensures normal resource_return_none();
+};
+
+extern fn flb_net_socket_peer_ip_raw(fd: i32,
+                                     output_buffer: ptr<mut, u8>,
+                                     output_buffer_size: i32,
+                                     output_data_size: ptr<mut, u8>,
+                                     output_address_family: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_borrowed(output_buffer);
+    ensures normal resource_borrowed(output_buffer_size);
+    ensures normal resource_borrowed(output_data_size);
+    ensures normal resource_borrowed(output_address_family);
+    ensures normal resource_on_return(eq, 0, resource_written(output_data_size));
+    ensures normal resource_on_return(eq, 0, resource_written(output_address_family));
+    ensures normal resource_return_none();
+};
+
+extern fn flb_net_socket_peer_port(fd: i32,
+                                   output_buffer: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_borrowed(output_buffer);
+    ensures normal resource_on_return(eq, 0, resource_written(output_buffer));
+    ensures normal resource_return_none();
+};
+
+extern fn flb_net_htonll(value: u64) -> u64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};

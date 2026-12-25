@@ -11,3 +11,13 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_return_none();
 };
+
+// Card AA2, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `cfl_version` (`lib/cfl/src/cfl.c:27-30`, `lib/cfl/include/cfl/cfl.h:46`):
+//   returns static string literal `CFL_VERSION_STR`. Allocates, frees, and
+//   retains nothing; returns no custody.
+extern fn cfl_version() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};

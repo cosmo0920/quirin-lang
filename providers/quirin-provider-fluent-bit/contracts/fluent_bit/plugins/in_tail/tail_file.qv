@@ -92,3 +92,70 @@ contract {
     ensures normal resource_borrowed(file);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `flb_tail_file_pack_line` (`plugins/in_tail/tail_file.c:571-627`):
+//   encodes a single log line into `file->sl_log_event_encoder`; borrows all
+//   arguments and returns `0` or `-1`.
+// - `flb_tail_file_remove_all` (`plugins/in_tail/tail_file.c:1875-1895`):
+//   removes all files from `ctx->files_static` and `ctx->files_event` via
+//   `flb_tail_file_remove`; borrows `ctx` and returns the removed count.
+// - `flb_tail_file_is_rotated` (`plugins/in_tail/tail_file.c:2206-2277`):
+//   checks whether `file` was rotated, freeing the temporary `flb_tail_file_name`
+//   buffer on every exit path; borrows `ctx` and `file`, returns `FLB_TRUE`,
+//   `FLB_FALSE`, or `-1`.
+// - `flb_tail_file_to_event` (`plugins/in_tail/tail_file.c:2280-2332`):
+//   promotes `file` from `files_static` to `files_event` and registers it in
+//   `ctx->event_hash`; borrows `file` and returns `0` or `-1`.
+// - `flb_tail_file_purge` (`plugins/in_tail/tail_file.c:2602-2658`):
+//   purges expired rotated files and deleted static/event files on `context`;
+//   borrows all arguments and returns the purged count.
+
+extern fn flb_tail_file_pack_line(time: ptr<mut, u8>,
+                                  data: ptr<mut, u8>,
+                                  data_size: usize,
+                                  file: ptr<mut, u8>,
+                                  processed_bytes: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(time);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(data_size);
+    ensures normal resource_borrowed(file);
+    ensures normal resource_borrowed(processed_bytes);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_tail_file_remove_all(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_tail_file_is_rotated(ctx: ptr<mut, u8>,
+                                   file: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(file);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_tail_file_to_event(file: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(file);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_tail_file_purge(ins: ptr<mut, u8>,
+                              config: ptr<mut, u8>,
+                              context: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(context);
+    ensures normal resource_return_none();
+};

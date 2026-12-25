@@ -217,3 +217,68 @@ contract {
     ensures normal resource_released(record, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AA3):
+// - `flb_log_cache_exists` (`src/flb_log.c:631-660`,
+//   `include/fluent-bit/flb_log.h:193`): scans `cache->entries` comparing
+//   `entry->buf` against `msg_buf` and returns a matching
+//   `struct flb_log_cache_entry *` owned by `cache`, or `NULL`. Borrows
+//   `cache`, `msg_buf`, and `msg_size`.
+// - `flb_log_cache_check_suppress` (`src/flb_log.c:748-753`,
+//   `include/fluent-bit/flb_log.h:196`): delegates directly to
+//   `flb_log_cache_check_suppress_interval(cache, msg_buf, msg_size, cache->timeout)`.
+//   Borrows all arguments, returns scalar `FLB_TRUE`/`FLB_FALSE`.
+// - `flb_log_worker_destroy` (`src/flb_log.c:755-759`,
+//   `include/fluent-bit/flb_log.h:309`): no-op `(void) worker; return 0;`.
+//   Borrows `worker`, returns `0`.
+// - `flb_log_set_level` (`src/flb_log.c:776-780`,
+//   `include/fluent-bit/flb_log.h:177`): sets `config->log->level = level`
+//   and returns `0`. Borrows `config` and `level`.
+// - `flb_log_pipeline_dequeue` (`src/flb_log.c:906-913`,
+//   `include/fluent-bit/flb_log.h:189`): null-safe on `config` and
+//   `config->log`; delegates to `log_queue_pop(&config->log->pipeline_queue)`,
+//   returning a caller-owned `struct flb_log_record *` or `NULL`. Borrows
+//   `config`.
+extern fn flb_log_cache_exists(cache: ptr<mut, u8>,
+                               msg_buf: ptr<mut, u8>,
+                               msg_size: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cache);
+    ensures normal resource_borrowed(msg_buf);
+    ensures normal resource_borrowed(msg_size);
+    ensures normal resource_return_borrowed_from(cache, nullable);
+};
+
+extern fn flb_log_cache_check_suppress(cache: ptr<mut, u8>,
+                                       msg_buf: ptr<mut, u8>,
+                                       msg_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cache);
+    ensures normal resource_borrowed(msg_buf);
+    ensures normal resource_borrowed(msg_size);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_log_worker_destroy(worker: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(worker);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_log_set_level(config: ptr<mut, u8>, level: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(level);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_log_pipeline_dequeue(config: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_owned(nullable);
+};

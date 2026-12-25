@@ -46,3 +46,100 @@ contract {
     ensures normal resource_borrowed(labels);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_cat.c`):
+// - `cmt_cat_copy_map` (`:746-870`): validates label compatibility, clones
+//   `src->otlp_metadata` into `dst` (freeing any prior `dst->otlp_metadata`),
+//   and copies static and dynamic metric samples from `src` into `dst`
+//   (freeing temporary `labels` before each loop exit). Borrows `opts`, `dst`,
+//   and `src`; returns `0` or `-1`.
+// - `cmt_cat_gauge` (`:1049-1106`): copies label keys into a temporary array
+//   (freed unconditionally), looks up or creates a gauge in `cmt`, copies map
+//   metadata and samples from `filtered_map` (or `gauge->map`), and returns
+//   `0` or `-1`. Borrows `cmt`, `gauge`, and `filtered_map`.
+// - `cmt_cat_untyped` (`:1108-1165`): copies label keys into a temporary array
+//   (freed unconditionally), looks up or creates an untyped metric in `cmt`,
+//   copies map metadata and samples from `filtered_map` (or `untyped->map`),
+//   and returns `0` or `-1`. Borrows `cmt`, `untyped`, and `filtered_map`.
+// - `cmt_cat_histogram` (`:1167-1239`): guards `histogram->buckets == NULL`,
+//   copies label keys into a temporary array (freed unconditionally), looks up
+//   or creates a histogram in `cmt`, copies map metadata and samples from
+//   `filtered_map` (or `histogram->map`), and returns `0` or `-1`. Borrows
+//   `cmt`, `histogram`, and `filtered_map`.
+// - `cmt_cat_summary` (`:1241-1330`): copies label keys into a temporary array
+//   (freed on every exit path), looks up or creates a summary in `cmt`
+//   (freeing temporary `quantiles`), copies map metadata and samples from
+//   `filtered_map` (or `summary->map`), and returns `0` or `-1`. Borrows
+//   `cmt`, `summary`, and `filtered_map`.
+// - `cmt_cat_exp_histogram` (`:1332-1389`): copies label keys into a temporary
+//   array (freed unconditionally), looks up or creates an exponential
+//   histogram in `cmt`, copies map metadata and samples from `filtered_map`
+//   (or `exp_histogram->map`), and returns `0` or `-1`. Borrows `cmt`,
+//   `exp_histogram`, and `filtered_map`.
+
+extern fn cmt_cat_copy_map(opts: ptr<mut, u8>,
+                           dst: ptr<mut, u8>,
+                           src: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(opts);
+    ensures normal resource_borrowed(dst);
+    ensures normal resource_borrowed(src);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_cat_gauge(cmt: ptr<mut, u8>,
+                        gauge: ptr<mut, u8>,
+                        filtered_map: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmt);
+    ensures normal resource_borrowed(gauge);
+    ensures normal resource_borrowed(filtered_map);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_cat_untyped(cmt: ptr<mut, u8>,
+                          untyped: ptr<mut, u8>,
+                          filtered_map: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmt);
+    ensures normal resource_borrowed(untyped);
+    ensures normal resource_borrowed(filtered_map);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_cat_histogram(cmt: ptr<mut, u8>,
+                            histogram: ptr<mut, u8>,
+                            filtered_map: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmt);
+    ensures normal resource_borrowed(histogram);
+    ensures normal resource_borrowed(filtered_map);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_cat_summary(cmt: ptr<mut, u8>,
+                          summary: ptr<mut, u8>,
+                          filtered_map: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmt);
+    ensures normal resource_borrowed(summary);
+    ensures normal resource_borrowed(filtered_map);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_cat_exp_histogram(cmt: ptr<mut, u8>,
+                                exp_histogram: ptr<mut, u8>,
+                                filtered_map: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmt);
+    ensures normal resource_borrowed(exp_histogram);
+    ensures normal resource_borrowed(filtered_map);
+    ensures normal resource_return_none();
+};

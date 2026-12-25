@@ -215,3 +215,17 @@ contract {
     ensures normal resource_borrowed(reader);
     ensures normal resource_return_none();
 };
+
+// Card AA8, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/mpack-amalgamation-1.1.1/src/mpack/mpack.h:5065-5071`):
+// - `mpack_done_type(reader, type)`: `MPACK_UNUSED` no-op when
+//   `MPACK_READ_TRACKING` is disabled (matching `mpack_done_ext`, `_array`,
+//   `_map`, `_str`, `_bin`); with tracking enabled, pops the reader's internal
+//   tracking stack. Borrows `reader` and `tag_type` (`mpack_type_t` -> `u32`).
+extern fn mpack_done_type(reader: ptr<mut, u8>, tag_type: u32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(tag_type);
+    ensures normal resource_return_none();
+};

@@ -183,6 +183,14 @@
    "declaration": "int BN_bn2binpad(const BIGNUM *a, unsigned char *to, int tolen)",
    "header": "/usr/include/openssl/bn.h"
   },
+  "BN_bn2dec": {
+   "declaration": "char *BN_bn2dec(const BIGNUM *a)",
+   "header": "/usr/include/openssl/bn.h"
+  },
+  "BN_bn2hex": {
+   "declaration": "char *BN_bn2hex(const BIGNUM *a)",
+   "header": "/usr/include/openssl/bn.h"
+  },
   "BN_bn2lebinpad": {
    "declaration": "int BN_bn2lebinpad(const BIGNUM *a, unsigned char *to, int tolen)",
    "header": "/usr/include/openssl/bn.h"
@@ -207,8 +215,24 @@
    "declaration": "void BN_free(BIGNUM *a)",
    "header": "/usr/include/openssl/bn.h"
   },
+  "BN_lebin2bn": {
+   "declaration": "BIGNUM *BN_lebin2bn(const unsigned char *s, int len, BIGNUM *ret)",
+   "header": "/usr/include/openssl/bn.h"
+  },
+  "BN_mpi2bn": {
+   "declaration": "BIGNUM *BN_mpi2bn(const unsigned char *s, int len, BIGNUM *ret)",
+   "header": "/usr/include/openssl/bn.h"
+  },
+  "BN_native2bn": {
+   "declaration": "BIGNUM *BN_native2bn(const unsigned char *s, int len, BIGNUM *ret)",
+   "header": "/usr/include/openssl/bn.h"
+  },
   "BN_new": {
    "declaration": "BIGNUM *BN_new(void)",
+   "header": "/usr/include/openssl/bn.h"
+  },
+  "BN_secure_new": {
+   "declaration": "BIGNUM *BN_secure_new(void)",
    "header": "/usr/include/openssl/bn.h"
   },
   "DH_meth_set_finish": {
@@ -257,6 +281,10 @@
   },
   "ERR_error_string_n": {
    "declaration": "void ERR_error_string_n(unsigned long e, char *buf, size_t len)",
+   "header": "/usr/include/openssl/err.h"
+  },
+  "ERR_func_error_string": {
+   "declaration": "const char *ERR_func_error_string(unsigned long e)",
    "header": "/usr/include/openssl/err.h"
   },
   "ERR_get_error": {
@@ -915,6 +943,18 @@
    "declaration": "const SSL_METHOD *TLS_server_method(void)",
    "header": "/usr/include/openssl/ssl.h"
   },
+  "X509_CRL_cmp": {
+   "declaration": "int X509_CRL_cmp(const X509_CRL *a, const X509_CRL *b)",
+   "header": "/usr/include/openssl/x509.h"
+  },
+  "X509_CRL_get_issuer": {
+   "declaration": "X509_NAME *X509_CRL_get_issuer(const X509_CRL *crl)",
+   "header": "/usr/include/openssl/x509.h"
+  },
+  "X509_CRL_match": {
+   "declaration": "int X509_CRL_match(const X509_CRL *a, const X509_CRL *b)",
+   "header": "/usr/include/openssl/x509.h"
+  },
   "X509_LOOKUP_meth_set_ctrl": {
    "declaration": "int X509_LOOKUP_meth_set_ctrl(X509_LOOKUP_METHOD *method, X509_LOOKUP_ctrl_fn ctrl_fn)",
    "header": "/usr/include/openssl/x509_vfy.h"
@@ -957,6 +997,10 @@
   },
   "X509_NAME_oneline": {
    "declaration": "char *X509_NAME_oneline(const X509_NAME *a, char *buf, int size)",
+   "header": "/usr/include/openssl/x509.h"
+  },
+  "X509_REQ_get_subject_name": {
+   "declaration": "X509_NAME *X509_REQ_get_subject_name(const X509_REQ *req)",
    "header": "/usr/include/openssl/x509.h"
   },
   "X509_STORE_CTX_get0_cert": {
@@ -1101,6 +1145,10 @@
   },
   "X509_new": {
    "declaration": "X509 *X509_new(void)",
+   "header": "/usr/include/openssl/x509.h"
+  },
+  "X509_subject_name_cmp": {
+   "declaration": "int X509_subject_name_cmp(const X509 *a, const X509 *b)",
    "header": "/usr/include/openssl/x509.h"
   },
   "X509_verify_cert_error_string": {

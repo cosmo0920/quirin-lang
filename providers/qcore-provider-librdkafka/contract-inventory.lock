@@ -2661,8 +2661,8 @@
       "sha256": "ac4fadc5ffdf844d29450e291185165701b049115b41dc2b23089aec09833627"
     },
     "librdkafka/conf_poll_topic.qv": {
-      "clause_count": 62,
-      "declaration_count": 13,
+      "clause_count": 75,
+      "declaration_count": 17,
       "declarations": [
         {
           "clauses": 3,
@@ -2810,6 +2810,51 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "rd_kafka_wait_destroyed",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "rd_kafka_set_log_level",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "rd_kafka_messages_count",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "rd_kafka_type",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
@@ -2829,7 +2874,7 @@
           }
         ]
       },
-      "sha256": "467756ac503a5b8aa5e3a249605b415248326965419bb0afb32117730a37c99b"
+      "sha256": "0722f6a8189631ad19e2810bdf0d242c648dacd1ab234a76de54985a18f68529"
     },
     "librdkafka/header_inlines.qv": {
       "clause_count": 253,

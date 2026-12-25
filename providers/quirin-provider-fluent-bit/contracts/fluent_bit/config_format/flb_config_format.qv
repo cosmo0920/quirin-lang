@@ -118,3 +118,118 @@ contract {
     ensures normal resource_borrowed(list);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AA5):
+// - `flb_cf_include_pattern_normalize` (`src/config_format/flb_config_format.c:99-220`,
+//   `include/fluent-bit/config_format/flb_cf.h:150`): validates `pattern` and,
+//   when `out != NULL`, writes a separator-collapsed NUL-terminated copy into
+//   `out[0..size]`; allocates/frees/retains nothing; returns `0` or `-1`.
+//   Borrows all arguments.
+// - `flb_cf_section_property_get` (`src/config_format/flb_config_format.c:673-678`,
+//   `include/fluent-bit/config_format/flb_cf.h:218`): ignores `cf` and returns
+//   `cfl_kvlist_fetch(s->properties, key)` borrowed from `s` (nullable).
+// - `flb_cf_env_property_add` (`src/config_format/flb_config_format.c:745-755`,
+//   `include/fluent-bit/config_format/flb_cf.h:173`): forwards directly to
+//   `flb_cf_env_var_add`, returning the newly linked entry borrowed from `cf`
+//   (nullable). Borrows all arguments.
+// - `flb_cf_group_get` (`src/config_format/flb_config_format.c:867-880`,
+//   `include/fluent-bit/config_format/flb_cf.h:192`): searches `s->groups` by
+//   `strcasecmp(g->name, name)`, returning the matching entry borrowed from `s`
+//   or `NULL`. Borrows all arguments.
+// - `flb_cf_group_print` (`src/config_format/flb_config_format.c:882-885`,
+//   `include/fluent-bit/config_format/flb_cf.h:193`): read-only print via
+//   `cfl_kvlist_print(stdout, g->properties)`. Borrows `g`.
+// - `flb_cf_section_get_by_name` (`src/config_format/flb_config_format.c:983-996`,
+//   `include/fluent-bit/config_format/flb_cf.h:199`): searches `cf->sections` by
+//   `strcasecmp(s->name, name)`, returning the matching section borrowed from
+//   `cf` or `NULL`. Borrows `cf` and `name`.
+// - `flb_cf_section_destroy_all` (`src/config_format/flb_config_format.c:1038-1041`,
+//   `include/fluent-bit/config_format/flb_cf.h:201`): calls
+//   `section_destroy_list(cf, &cf->sections)`, destroying all sections owned by
+//   `cf` while leaving `cf` itself intact. Borrows `cf`.
+// - `flb_cf_dump` (`src/config_format/flb_config_format.c:1176-1181`,
+//   `include/fluent-bit/config_format/flb_cf.h:156`): read-only debug dump of
+//   `cf->metas`, `cf->env`, and `cf->sections`. Borrows `cf`.
+extern fn flb_cf_include_pattern_normalize(pattern: ptr<const, u8>,
+                                           out: ptr<mut, u8>,
+                                           size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pattern);
+    ensures normal resource_borrowed(out);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_cf_section_property_get(cf: ptr<mut, u8>,
+                                      s: ptr<mut, u8>,
+                                      key: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cf);
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_return_borrowed_from(s, nullable);
+};
+
+extern fn flb_cf_env_property_add(cf: ptr<mut, u8>,
+                                  name: ptr<mut, u8>,
+                                  name_len: usize,
+                                  value: ptr<mut, u8>,
+                                  value_len: usize,
+                                  uri: ptr<mut, u8>,
+                                  uri_len: usize,
+                                  refresh_interval: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cf);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(name_len);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(value_len);
+    ensures normal resource_borrowed(uri);
+    ensures normal resource_borrowed(uri_len);
+    ensures normal resource_borrowed(refresh_interval);
+    ensures normal resource_return_borrowed_from(cf, nullable);
+};
+
+extern fn flb_cf_group_get(cf: ptr<mut, u8>,
+                           s: ptr<mut, u8>,
+                           name: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cf);
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_borrowed_from(s, nullable);
+};
+
+extern fn flb_cf_group_print(g: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(g);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_cf_section_get_by_name(cf: ptr<mut, u8>,
+                                     name: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cf);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_borrowed_from(cf, nullable);
+};
+
+extern fn flb_cf_section_destroy_all(cf: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cf);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_cf_dump(cf: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cf);
+    ensures normal resource_return_none();
+};

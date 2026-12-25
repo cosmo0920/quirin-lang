@@ -2,11 +2,52 @@
 
 module contract;
 
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `flb_tail_dmode_create` (`plugins/in_tail/tail_dockermode.c:29-67`):
+//   configures `ctx->docker_mode_parser` (non-owning lookup via `flb_parser_get`)
+//   and `ctx->docker_mode_flush` from `ins` properties; borrows all arguments
+//   and returns `0` or `-1`.
+// - `flb_tail_dmode_pending_flush_all` (`plugins/in_tail/tail_dockermode.c:413-434`):
+//   flushes pending docker-mode buffers across `ctx->files_static` and
+//   `ctx->files_event`; borrows `ctx` and returns `0`.
+// - `flb_tail_dmode_pending_flush` (`plugins/in_tail/tail_dockermode.c:436-459`):
+//   timer callback flushing expired docker-mode buffers across `files_static`
+//   and `files_event`; borrows all arguments and returns `0`.
+
+extern fn flb_tail_dmode_create(ctx: ptr<mut, u8>,
+                                ins: ptr<mut, u8>,
+                                config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};
+
 extern fn flb_tail_dmode_flush(file: ptr<mut, u8>,
                                ctx: ptr<mut, u8>) -> unit
 contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(file);
     ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_tail_dmode_pending_flush_all(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_tail_dmode_pending_flush(ins: ptr<mut, u8>,
+                                       config: ptr<mut, u8>,
+                                       context: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(context);
     ensures normal resource_return_none();
 };

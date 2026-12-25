@@ -1097,6 +1097,30 @@
       ]
     },
     {
+      "function": "mk_channel_is_empty",
+      "module": "monkey/mk_stream.qv",
+      "contract_sha256": "028d2e0ef1812ea5421848cadc966783aa0f6f87da45f7e1a5e5b21c3606e1f5",
+      "pinned_at": "2026-12-25T15:24:09Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/monkey/include/monkey/mk_stream.h",
+              "kind": "definition",
+              "declaration_sha256": "93b486017571e665a3ca6dfb8501aa440424fca4fb997bc95fdf537e98432481",
+              "body_sha256": "3d6702c36fe95994458c7d5fa85cc00ba71c357c718ad09cb8c3ec23863c01ce"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "mk_channel_new",
       "module": "monkey/mk_stream.qv",
       "contract_sha256": "389958387676f42b8baafc052dff5b2eb6f9a9e0b67d00d2fbc6d7afca69a6f2",
@@ -2347,6 +2371,30 @@
       ]
     },
     {
+      "function": "mk_http_parser_init",
+      "module": "monkey/mk_http_parser.qv",
+      "contract_sha256": "288d34a7e6f4ad6cdc1fc3f33520c56169ab25b97ab94f8e58c66dcdf95a3320",
+      "pinned_at": "2026-12-25T15:24:09Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/monkey/include/monkey/mk_http_parser.h",
+              "kind": "definition",
+              "declaration_sha256": "51454030227c527b3f04eec506c0cf9dede6406e3992dea57c27e47bb0ea177c",
+              "body_sha256": "151490474867dab847c9c05600ecbf3fbcbf61d5555a9fcb504c1937be529534"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "mk_http_parser_is_content_chunked",
       "module": "monkey/mk_http_parser.qv",
       "contract_sha256": "c34367684e6479acf73b09071e3a849e94f75d754533c8bc3c5af33725d5e764",
@@ -2370,6 +2418,54 @@
               "kind": "definition",
               "declaration_sha256": "dd04a4de330b8a5453e5bd592458a2722b9b5070e48ec8f58a24ed6a6b1105e4",
               "body_sha256": "7d46758725b75a9ba5912f60a241944e31cf25a677562a6ec9066da920c94a50"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "mk_http_parser_more",
+      "module": "monkey/mk_http_parser.qv",
+      "contract_sha256": "f70405c7d01fa829963b88cf43903d91068b8095e31cde9d08965d92a082e937",
+      "pinned_at": "2026-12-25T15:24:09Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/monkey/include/monkey/mk_http_parser.h",
+              "kind": "definition",
+              "declaration_sha256": "32c6c75599cd075afd84135e3763bb277c00ddb81b8022393eb80891c13c6c28",
+              "body_sha256": "3747cfd603e916b17656497a89dfb84a4daeab93f4e3a2aea7c9ca8840b8239d"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "mk_http_parser_request_size",
+      "module": "monkey/mk_http_parser.qv",
+      "contract_sha256": "daec66b9733beef6779f17d12155e90aa42b808e48fd1895b8a8b3897dfae9f8",
+      "pinned_at": "2026-12-25T15:24:09Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/monkey/include/monkey/mk_http_parser.h",
+              "kind": "definition",
+              "declaration_sha256": "c64999f1b936aee901641ffc113ab1fc27717109d9e3458a3ba6e9ec01ce8e55",
+              "body_sha256": "bec641346cf8e6d81aad2c11965b68ce2f0e31fd60bdf97d5580ed84549b9443"
             }
           ]
         }

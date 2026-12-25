@@ -256,3 +256,48 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_return_none();
 };
+
+// Card AA8, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/librdkafka-2.15.0/src/rdkafka.c`, prototypes in
+// `lib/librdkafka-2.15.0/src/rdkafka.h`):
+// - `rd_kafka_wait_destroyed(timeout_ms)` (`rdkafka.c:265-278`,
+//   `rdkafka.h:6627`): polls `rd_kafka_thread_cnt()` and
+//   `rd_kafka_global_cnt_get()` until zero or `timeout_ms` elapses, returning
+//   `0` or `-1`. Borrows `timeout_ms`; no pointer, no custody.
+// - `rd_kafka_set_log_level(rk, level)` (`rdkafka.c:420-422`,
+//   `rdkafka.h:6532`): assigns `rk->rk_conf.log_level = level`. Borrows `rk`
+//   and `level`; allocates/frees nothing.
+// - `rd_kafka_messages_count(messages)` (`rdkafka.c:3914-3918`,
+//   `rdkafka.h:1559`): returns `0` if `!messages`, else `messages->cnt`
+//   (`size_t`). Borrows `messages`; no custody.
+// - `rd_kafka_type(rk)` (`rdkafka.c:6295-6297`, `rdkafka.h:3323`): returns
+//   `rk->rk_type` (`rd_kafka_type_t`, non-negative enum -> `u32`). Borrows
+//   `rk`; no custody.
+extern fn rd_kafka_wait_destroyed(timeout_ms: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(timeout_ms);
+    ensures normal resource_return_none();
+};
+
+extern fn rd_kafka_set_log_level(rk: ptr<mut, u8>, level: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(rk);
+    ensures normal resource_borrowed(level);
+    ensures normal resource_return_none();
+};
+
+extern fn rd_kafka_messages_count(messages: ptr<const, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(messages);
+    ensures normal resource_return_none();
+};
+
+extern fn rd_kafka_type(rk: ptr<const, u8>) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(rk);
+    ensures normal resource_return_none();
+};

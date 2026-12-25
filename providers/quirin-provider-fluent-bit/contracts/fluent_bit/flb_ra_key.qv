@@ -53,3 +53,75 @@ contract {
     ensures normal resource_borrowed(len);
     ensures normal resource_return_borrowed_from(v, nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AA4):
+// - `flb_ra_key_strcmp` (`src/flb_ra_key.c:342-372`): read-only lookup of
+//   `ckey` (and optional `subkeys`) in by-value `msgpack_object map` (projected
+//   as `record`) and `strncmp` against `str[0..len]`. Borrows all arguments.
+// - `flb_ra_key_regex_match` (`src/flb_ra_key.c:374-434`): read-only lookup in
+//   `map` and delegates to `flb_regex_do` (when `result != NULL`) or
+//   `flb_regex_match` (when `result == NULL`). Borrows all arguments.
+// - `flb_ra_key_value_update` (`src/flb_ra_key.c:576-640`): packs an updated
+//   msgpack map into caller-owned `mp_pck` without allocating, freeing, or
+//   retaining caller arguments. Borrows all arguments.
+// - `flb_ra_key_value_append` (`src/flb_ra_key.c:791-840`): packs an appended
+//   msgpack map into caller-owned `mp_pck` without allocating, freeing, or
+//   retaining caller arguments. Borrows all arguments.
+
+extern fn flb_ra_key_strcmp(ckey: ptr<mut, u8>,
+                            map: record,
+                            subkeys: ptr<mut, u8>,
+                            str: ptr<mut, u8>,
+                            len: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ckey);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(subkeys);
+    ensures normal resource_borrowed(str);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_ra_key_regex_match(ckey: ptr<mut, u8>,
+                                 map: record,
+                                 subkeys: ptr<mut, u8>,
+                                 regex: ptr<mut, u8>,
+                                 result: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ckey);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(subkeys);
+    ensures normal resource_borrowed(regex);
+    ensures normal resource_borrowed(result);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_ra_key_value_update(rp: ptr<mut, u8>,
+                                  map: record,
+                                  in_key: ptr<mut, u8>,
+                                  in_val: ptr<mut, u8>,
+                                  mp_pck: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(rp);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(in_key);
+    ensures normal resource_borrowed(in_val);
+    ensures normal resource_borrowed(mp_pck);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_ra_key_value_append(rp: ptr<mut, u8>,
+                                  map: record,
+                                  in_val: ptr<mut, u8>,
+                                  mp_pck: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(rp);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(in_val);
+    ensures normal resource_borrowed(mp_pck);
+    ensures normal resource_return_none();
+};

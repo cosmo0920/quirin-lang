@@ -1023,6 +1023,20 @@ pub const EX_DATA_AUDIT: &[(&str, ExData)] = &[
         },
     ),
     (
+        "BN_bn2dec",
+        // Card AA10-OpenSSL-Wave-8: allocates a decimal string buffer.
+        ExData::NoClass {
+            why: "allocates a decimal string buffer via OPENSSL_malloc; no ex_data class",
+        },
+    ),
+    (
+        "BN_bn2hex",
+        // Card AA10-OpenSSL-Wave-8: allocates a hexadecimal string buffer.
+        ExData::NoClass {
+            why: "allocates a hexadecimal string buffer via OPENSSL_malloc; no ex_data class",
+        },
+    ),
+    (
         "BN_clear_free",
         // Card W4-OpenSSL-Batch.
         ExData::NoClass {
@@ -1037,8 +1051,36 @@ pub const EX_DATA_AUDIT: &[(&str, ExData)] = &[
         },
     ),
     (
+        "BN_lebin2bn",
+        // Card AA10-OpenSSL-Wave-8: allocates a BIGNUM when `ret` is NULL.
+        ExData::NoClass {
+            why: "a BIGNUM is no ex_data class and holds no object of one",
+        },
+    ),
+    (
+        "BN_mpi2bn",
+        // Card AA10-OpenSSL-Wave-8: allocates a BIGNUM when `ret` is NULL.
+        ExData::NoClass {
+            why: "a BIGNUM is no ex_data class and holds no object of one",
+        },
+    ),
+    (
+        "BN_native2bn",
+        // Card AA10-OpenSSL-Wave-8: allocates a BIGNUM when `ret` is NULL.
+        ExData::NoClass {
+            why: "a BIGNUM is no ex_data class and holds no object of one",
+        },
+    ),
+    (
         "BN_new",
         // Card T6-OpenSSL-Batch: allocates a BIGNUM.
+        ExData::NoClass {
+            why: "a BIGNUM is no ex_data class and holds no object of one",
+        },
+    ),
+    (
+        "BN_secure_new",
+        // Card AA10-OpenSSL-Wave-8: allocates a secure-heap BIGNUM.
         ExData::NoClass {
             why: "a BIGNUM is no ex_data class and holds no object of one",
         },
@@ -4157,6 +4199,10 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
     entry("BN_bn2bin", "BN_bn2bin", "1.0.2", DOC_1_0_2, Plain),
     // Card X10-OpenSSL-Wave-5.
     entry("BN_bn2binpad", "BN_bn2bin", "1.1.1", DOC_1_1_1, Plain),
+    // Card AA10-OpenSSL-Wave-8.
+    entry("BN_bn2dec", "BN_bn2bin", "1.0.2", DOC_1_0_2, Constructor),
+    // Card AA10-OpenSSL-Wave-8.
+    entry("BN_bn2hex", "BN_bn2bin", "1.0.2", DOC_1_0_2, Constructor),
     // Card X10-OpenSSL-Wave-5.
     entry("BN_bn2lebinpad", "BN_bn2bin", "1.1.1", DOC_1_1_1, Plain),
     // Card Z10-OpenSSL-Wave-7.
@@ -4183,8 +4229,37 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         DOC_1_0_2,
         Release(0, Nullable),
     ),
+    // Card AA10-OpenSSL-Wave-8.
+    with(
+        "BN_lebin2bn",
+        "BN_bn2bin",
+        "1.1.1",
+        DOC_1_1_1,
+        Constructor,
+        &[Premise::NullArgument(2)],
+    ),
+    // Card AA10-OpenSSL-Wave-8.
+    with(
+        "BN_mpi2bn",
+        "BN_bn2bin",
+        "1.0.2",
+        DOC_1_0_2,
+        Constructor,
+        &[Premise::NullArgument(2)],
+    ),
+    // Card AA10-OpenSSL-Wave-8.
+    with(
+        "BN_native2bn",
+        "BN_bn2bin",
+        "1.1.1",
+        DOC_1_1_1,
+        Constructor,
+        &[Premise::NullArgument(2)],
+    ),
     // Card T6-OpenSSL-Batch.
     entry("BN_new", "BN_new", "1.0.2", DOC_1_0_2, Constructor),
+    // Card AA10-OpenSSL-Wave-8.
+    entry("BN_secure_new", "BN_new", "1.1.1", DOC_1_1_1, Constructor),
     with(
         "ENGINE_by_id",
         "ENGINE_add",
@@ -4216,6 +4291,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         "ERR_error_string",
         "1.0.2",
         "resource_library_version(openssl, since \"0.9.6\")",
+        Plain,
+    ),
+    // Card AA10-OpenSSL-Wave-8.
+    entry(
+        "ERR_func_error_string",
+        "ERR_error_string",
+        "1.0.2",
+        DOC_1_0_2,
         Plain,
     ),
     // Card MISSING-CONTRACTS-53.
@@ -5413,6 +5496,18 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         SINCE_1_1_0,
         Plain,
     ),
+    // Card AA10-OpenSSL-Wave-8.
+    entry("X509_CRL_cmp", "X509_cmp", "1.1.1", DOC_1_1_1, Plain),
+    // Card AA10-OpenSSL-Wave-8.
+    entry(
+        "X509_CRL_get_issuer",
+        "X509_get_subject_name",
+        "1.1.1",
+        SINCE_1_1_0,
+        BorrowedResult(0, Nullable),
+    ),
+    // Card AA10-OpenSSL-Wave-8.
+    entry("X509_CRL_match", "X509_cmp", "1.1.1", DOC_1_1_1, Plain),
     // Card OPENSSL-FREE-INDIRECT-CALLBACKS: the lookup method table setters.
     lookup(
         "X509_LOOKUP_meth_set_ctrl",
@@ -5465,6 +5560,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
             sentence: "If buf is NULL then a buffer is dynamically allocated and returned, \
                        and size is ignored.",
         },
+    ),
+    // Card AA10-OpenSSL-Wave-8.
+    entry(
+        "X509_REQ_get_subject_name",
+        "X509_get_subject_name",
+        "1.1.1",
+        SINCE_1_1_0,
+        BorrowedResult(0, Nullable),
     ),
     // Card R6-OpenSSL-U4-Harvest.
     entry(
@@ -5663,6 +5766,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         DOC_1_0_2,
         CountedConstructor,
         EX_DATA_ONLY,
+    ),
+    // Card AA10-OpenSSL-Wave-8.
+    entry(
+        "X509_subject_name_cmp",
+        "X509_cmp",
+        "1.1.1",
+        DOC_1_1_1,
+        Plain,
     ),
     // Card Q6-OpenSSL-EVP-X509.
     entry(

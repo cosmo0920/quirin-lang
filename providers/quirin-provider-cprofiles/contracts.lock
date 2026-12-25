@@ -2097,6 +2097,98 @@
       ]
     },
     {
+      "function": "otlp_kvpair_list_destroy",
+      "module": "cprofiles/cprof_encode_opentelemetry.qv",
+      "contract_sha256": "0db5638652d37d27cb0480255cd8bb293c639392d18c0014d91be30658f9ba52",
+      "pinned_at": "2026-12-25T15:25:06Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/src/cmt_encode_opentelemetry.c",
+              "kind": "declaration",
+              "declaration_sha256": "bf20ac84975c3ce4518a16e4217ee727b4b4458325c7df33a2738ba57c6e61cc"
+            },
+            {
+              "path": "lib/cmetrics/src/cmt_encode_opentelemetry.c",
+              "kind": "declaration",
+              "declaration_sha256": "bf20ac84975c3ce4518a16e4217ee727b4b4458325c7df33a2738ba57c6e61cc"
+            },
+            {
+              "path": "lib/cmetrics/src/cmt_encode_opentelemetry.c",
+              "kind": "definition",
+              "declaration_sha256": "bf20ac84975c3ce4518a16e4217ee727b4b4458325c7df33a2738ba57c6e61cc",
+              "body_sha256": "08a49261e2de49dfccc45997c66223e86d18736b1998a1b2972ea6fa95329d8e"
+            },
+            {
+              "path": "lib/cprofiles/src/cprof_encode_opentelemetry.c",
+              "kind": "declaration",
+              "declaration_sha256": "bf20ac84975c3ce4518a16e4217ee727b4b4458325c7df33a2738ba57c6e61cc"
+            },
+            {
+              "path": "lib/cprofiles/src/cprof_encode_opentelemetry.c",
+              "kind": "definition",
+              "declaration_sha256": "bf20ac84975c3ce4518a16e4217ee727b4b4458325c7df33a2738ba57c6e61cc",
+              "body_sha256": "08a49261e2de49dfccc45997c66223e86d18736b1998a1b2972ea6fa95329d8e"
+            },
+            {
+              "path": "lib/ctraces/src/ctr_encode_opentelemetry.c",
+              "kind": "declaration",
+              "declaration_sha256": "bf20ac84975c3ce4518a16e4217ee727b4b4458325c7df33a2738ba57c6e61cc"
+            },
+            {
+              "path": "lib/ctraces/src/ctr_encode_opentelemetry.c",
+              "kind": "definition",
+              "declaration_sha256": "bf20ac84975c3ce4518a16e4217ee727b4b4458325c7df33a2738ba57c6e61cc",
+              "body_sha256": "18586f56273551c4358d2d9e5f857e547fa7753665b375e773ea9d16076348cb"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "otlp_kvpair_list_initialize",
+      "module": "cprofiles/cprof_encode_opentelemetry.qv",
+      "contract_sha256": "51ff8d1f45143d5dcc52ed42e417caa2b3854ed42a12fe1e6a5d85933a079397",
+      "pinned_at": "2026-12-25T15:25:06Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/src/cmt_encode_opentelemetry.c",
+              "kind": "definition",
+              "declaration_sha256": "4eff2812db5e5e0842a387fcf1dcc8bb6c3fdc60640b3555c2192305f0cf6c4e",
+              "body_sha256": "44d139f9b34b7fe79fac8ac006f2640007830222d37c42aecd95f679643a38ec"
+            },
+            {
+              "path": "lib/cprofiles/src/cprof_encode_opentelemetry.c",
+              "kind": "definition",
+              "declaration_sha256": "4eff2812db5e5e0842a387fcf1dcc8bb6c3fdc60640b3555c2192305f0cf6c4e",
+              "body_sha256": "44d139f9b34b7fe79fac8ac006f2640007830222d37c42aecd95f679643a38ec"
+            },
+            {
+              "path": "lib/ctraces/src/ctr_encode_opentelemetry.c",
+              "kind": "definition",
+              "declaration_sha256": "4eff2812db5e5e0842a387fcf1dcc8bb6c3fdc60640b3555c2192305f0cf6c4e",
+              "body_sha256": "0ef20c7bbb03dbea834f40871890b6f815b2958fea138a582f8180b644e93aa2"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "pack_cfl_variant_kvlist",
       "module": "cprofiles/cmt_variant_utils.qv",
       "contract_sha256": "fc9ccd02335ac56e9ce52192c7fd5dc1bdd6f4d4b386dc6733ef46640f11f7eb",

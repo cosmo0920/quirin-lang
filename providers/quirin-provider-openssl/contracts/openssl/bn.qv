@@ -225,3 +225,128 @@ contract {
     ensures normal resource_borrowed(tolen);
     ensures normal resource_return_none();
 };
+
+// Card AA10-OpenSSL-Wave-8. BN_bn2dec:
+// https://docs.openssl.org/1.0.2/man3/BN_bn2bin/ (also 1.1.1, 3.5; in
+// `doc-snapshots.json`). HISTORY (1.0.2): "BN_bn2hex(), BN_bn2dec(),
+// BN_hex2bn(), BN_dec2bn(), BN_bn2mpi() and BN_mpi2bn() were added in SSLeay
+// 0.9.0", so the bound is the oldest OpenSSL series checked (`1.0.2`).
+// DESCRIPTION (3.5): returns a newly allocated NUL-terminated decimal string
+// representation of `a` (which the caller must free with OPENSSL_free), or
+// NULL on error. Borrows `a`, returns fresh caller-owned storage, is not
+// reference counted, is no ex_data class, and invokes no callbacks.
+// Pinned prototype: `char *BN_bn2dec(const BIGNUM *a)` (openssl/bn.h).
+extern fn BN_bn2dec(a: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.0.2");
+    ensures normal resource_borrowed(a);
+    ensures normal resource_return_owned(nullable);
+};
+
+// Card AA10-OpenSSL-Wave-8. BN_bn2hex:
+// https://docs.openssl.org/1.0.2/man3/BN_bn2bin/ (also 1.1.1, 3.5; in
+// `doc-snapshots.json`). HISTORY (1.0.2): added in SSLeay 0.9.0, so the bound
+// is the oldest OpenSSL series checked (`1.0.2`). DESCRIPTION (3.5): returns
+// a newly allocated NUL-terminated hexadecimal string representation of `a`
+// (which the caller must free with OPENSSL_free), or NULL on error. Borrows
+// `a`, returns fresh caller-owned storage, is not reference counted, is no
+// ex_data class, and invokes no callbacks.
+// Pinned prototype: `char *BN_bn2hex(const BIGNUM *a)` (openssl/bn.h).
+extern fn BN_bn2hex(a: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.0.2");
+    ensures normal resource_borrowed(a);
+    ensures normal resource_return_owned(nullable);
+};
+
+// Card AA10-OpenSSL-Wave-8. BN_lebin2bn:
+// https://docs.openssl.org/1.1.1/man3/BN_bn2bin/ (also 3.5; in
+// `doc-snapshots.json`). Twin of BN_bin2bn: no HISTORY entry names its
+// introduction, so the bound is the oldest series checked that documents it
+// (`1.1.1`). DESCRIPTION (3.5): converts the positive little-endian integer
+// of length `len` at `s` into a BIGNUM; if `ret` is NULL a new BIGNUM is
+// allocated (with BN_FLG_MALLOCED, freed by BN_free), otherwise it is written
+// into `*ret`. Bounded to NULL `ret` (`resource_literal_argument(ret, 0)`,
+// C04.5). BIGNUM is not reference counted and is no ex_data class; no
+// callbacks are invoked.
+// Pinned prototype: `BIGNUM *BN_lebin2bn(const unsigned char *s, int len, BIGNUM *ret)`
+// (openssl/bn.h).
+extern fn BN_lebin2bn(s: ptr<const, u8>, len: i32, ret: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    requires resource_literal_argument(ret, 0);
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(ret);
+    ensures normal resource_return_owned(nullable);
+};
+
+// Card AA10-OpenSSL-Wave-8. BN_mpi2bn:
+// https://docs.openssl.org/1.0.2/man3/BN_bn2bin/ (also 1.1.1, 3.5; in
+// `doc-snapshots.json`). Twin of BN_bin2bn: HISTORY (1.0.2) notes it was
+// added in SSLeay 0.9.0, so the bound is the oldest OpenSSL series checked
+// (`1.0.2`). DESCRIPTION (3.5): converts the `len`-byte MPI representation at
+// `s` into a BIGNUM; if `ret` is NULL a new BIGNUM is allocated (with
+// BN_FLG_MALLOCED, freed by BN_free), otherwise it is written into `*ret`.
+// Bounded to NULL `ret` (`resource_literal_argument(ret, 0)`, C04.5). BIGNUM
+// is not reference counted and is no ex_data class; no callbacks are invoked.
+// Pinned prototype: `BIGNUM *BN_mpi2bn(const unsigned char *s, int len, BIGNUM *ret)`
+// (openssl/bn.h).
+extern fn BN_mpi2bn(s: ptr<const, u8>, len: i32, ret: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.0.2");
+    requires resource_literal_argument(ret, 0);
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(ret);
+    ensures normal resource_return_owned(nullable);
+};
+
+// Card AA10-OpenSSL-Wave-8. BN_native2bn:
+// https://docs.openssl.org/1.1.1/man3/BN_bn2bin/ (also 3.5; in
+// `doc-snapshots.json`). Twin of BN_bin2bn and BN_lebin2bn: no HISTORY entry
+// names its introduction, so the bound is the oldest series checked that
+// documents it (`1.1.1`). DESCRIPTION (3.5): converts the positive
+// native-endian integer of length `len` at `s` into a BIGNUM; if `ret` is
+// NULL a new BIGNUM is allocated (with BN_FLG_MALLOCED, freed by BN_free),
+// otherwise it is written into `*ret`. Bounded to NULL `ret`
+// (`resource_literal_argument(ret, 0)`, C04.5). BIGNUM is not reference
+// counted and is no ex_data class; no callbacks are invoked.
+// Pinned prototype: `BIGNUM *BN_native2bn(const unsigned char *s, int len, BIGNUM *ret)`
+// (openssl/bn.h).
+extern fn BN_native2bn(s: ptr<const, u8>, len: i32, ret: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    requires resource_literal_argument(ret, 0);
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(ret);
+    ensures normal resource_return_owned(nullable);
+};
+
+// Card AA10-OpenSSL-Wave-8. BN_secure_new:
+// https://docs.openssl.org/1.1.1/man3/BN_new/ (also 3.5; in
+// `doc-snapshots.json`). Twin of BN_new: no HISTORY entry names its
+// introduction, so the bound is the oldest series checked that documents it
+// (`1.1.1`). DESCRIPTION (3.5): allocates and initializes a fresh BIGNUM
+// structure using the secure heap (with BN_FLG_MALLOCED, freed by BN_free or
+// BN_clear_free); returns NULL on allocation failure. A BIGNUM is not
+// reference counted and is no ex_data class; no callbacks are invoked.
+// Pinned prototype: `BIGNUM *BN_secure_new(void)` (openssl/bn.h).
+extern fn BN_secure_new() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_return_owned(nullable);
+};

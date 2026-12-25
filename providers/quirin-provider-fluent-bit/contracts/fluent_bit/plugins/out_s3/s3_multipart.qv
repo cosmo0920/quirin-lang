@@ -58,3 +58,15 @@ contract {
     ensures normal resource_borrowed(pre_signed_url);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `multipart_read_uploads_from_fs` (`plugins/out_s3/s3_multipart.c:229-261`):
+//   reconstructs `struct multipart_upload` entries from `ctx->stream_upload`
+//   and links surviving entries into `ctx->uploads`; borrows `ctx`.
+
+extern fn multipart_read_uploads_from_fs(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};

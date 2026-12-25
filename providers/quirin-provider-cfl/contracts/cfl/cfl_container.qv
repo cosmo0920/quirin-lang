@@ -73,3 +73,60 @@ contract {
     ensures normal resource_borrowed(target);
     ensures normal resource_return_none();
 };
+
+// Card AA2, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `cfl_container_variant_contains_array` (`lib/cfl/src/cfl_container.c:309-313`,
+//   `lib/cfl/include/cfl/cfl_container.h:41-42`): delegates to the read-only
+//   depth-bounded traversal `variant_contains_array(variant, target, 0)`.
+// - `cfl_container_variant_contains_kvlist` (`lib/cfl/src/cfl_container.c:315-319`,
+//   `lib/cfl/include/cfl/cfl_container.h:43-44`): delegates to
+//   `variant_contains_kvlist(variant, target, 0)`.
+// - `cfl_container_variant_contains_variant` (`lib/cfl/src/cfl_container.c:321-325`,
+//   `lib/cfl/include/cfl/cfl_container.h:45-46`): delegates to
+//   `variant_contains_variant(variant, target, 0)`.
+// - `cfl_container_adopt_variant` (`lib/cfl/src/cfl_container.c:456-473`,
+//   `lib/cfl/include/cfl/cfl_container.h:52`): returns -1 if `variant == NULL`
+//   or `variant->owned`, otherwise claims any internal child array/kvlist for
+//   `variant` itself and sets `variant->owned = CFL_TRUE`. Allocates, frees,
+//   and retains no external pointers; borrows `variant`.
+// - `cfl_container_release_variant` (`lib/cfl/src/cfl_container.c:577-601`,
+//   `lib/cfl/include/cfl/cfl_container.h:57`): no-op if `variant == NULL`;
+//   otherwise clears `variant->owned` and internal child `owner`/`parent_*`
+//   links. Allocates, frees, and retains nothing; borrows `variant`.
+extern fn cfl_container_variant_contains_array(variant: ptr<mut, u8>, target: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(variant);
+    ensures normal resource_borrowed(target);
+    ensures normal resource_return_none();
+};
+
+extern fn cfl_container_variant_contains_kvlist(variant: ptr<mut, u8>, target: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(variant);
+    ensures normal resource_borrowed(target);
+    ensures normal resource_return_none();
+};
+
+extern fn cfl_container_variant_contains_variant(variant: ptr<mut, u8>, target: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(variant);
+    ensures normal resource_borrowed(target);
+    ensures normal resource_return_none();
+};
+
+extern fn cfl_container_adopt_variant(variant: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(variant);
+    ensures normal resource_return_none();
+};
+
+extern fn cfl_container_release_variant(variant: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(variant);
+    ensures normal resource_return_none();
+};

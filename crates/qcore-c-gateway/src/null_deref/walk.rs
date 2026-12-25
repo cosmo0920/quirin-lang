@@ -2519,32 +2519,50 @@ impl<'a> Walker<'a> {
                 .filter(|_| !self.env.checked_results.contains(&callee_name))
                 .cloned()
         });
-        let null = match contract.map(|c| c.result) {
-            Some(ResourceReturnMode::Owned { nullable: true })
-            | Some(ResourceReturnMode::Reallocated { nullable: true, .. })
-            | Some(ResourceReturnMode::ArenaOrOwned { nullable: true, .. }) => {
-                Nullness::maybe(Source::Allocation(callee_name.clone()))
-            }
-            Some(ResourceReturnMode::Owned { nullable: false })
-            | Some(ResourceReturnMode::Reallocated {
-                nullable: false, ..
-            })
-            | Some(ResourceReturnMode::ArenaOrOwned {
-                nullable: false, ..
-            }) => Nullness::proved(Proof::NonNullResult(format!("declared:{callee_name}"))),
-            Some(ResourceReturnMode::Derived { nullable: true, .. }) => {
+        let null = if let Some(effect) = contract
+            .as_ref()
+            .and_then(|c| c.multi_parent_borrow.as_ref())
+        {
+            if effect.nullable {
                 Nullness::maybe(Source::Lookup(callee_name.clone()))
+            } else if !effect.parent_params.is_empty()
+                && effect
+                    .parent_params
+                    .iter()
+                    .all(|&p| values.get(p).is_some_and(|v| v.null.is_non_null()))
+            {
+                Nullness::proved(Proof::NonNullResult(format!("declared:{callee_name}")))
+            } else {
+                Nullness::maybe(Source::NullableResult(callee_name.clone()))
             }
-            Some(ResourceReturnMode::Derived {
-                nullable: false,
-                parameter,
-                ..
-            }) => match values.get(parameter) {
-                Some(base) => core::offset(&base.null),
-                None => Nullness::maybe(Source::NullableResult(callee_name.clone())),
-            },
-            Some(ResourceReturnMode::None | ResourceReturnMode::Removed { .. }) | None => {
-                Nullness::maybe(Source::UncontractedResult(callee_name.clone()))
+        } else {
+            match contract.map(|c| c.result) {
+                Some(ResourceReturnMode::Owned { nullable: true })
+                | Some(ResourceReturnMode::Reallocated { nullable: true, .. })
+                | Some(ResourceReturnMode::ArenaOrOwned { nullable: true, .. }) => {
+                    Nullness::maybe(Source::Allocation(callee_name.clone()))
+                }
+                Some(ResourceReturnMode::Owned { nullable: false })
+                | Some(ResourceReturnMode::Reallocated {
+                    nullable: false, ..
+                })
+                | Some(ResourceReturnMode::ArenaOrOwned {
+                    nullable: false, ..
+                }) => Nullness::proved(Proof::NonNullResult(format!("declared:{callee_name}"))),
+                Some(ResourceReturnMode::Derived { nullable: true, .. }) => {
+                    Nullness::maybe(Source::Lookup(callee_name.clone()))
+                }
+                Some(ResourceReturnMode::Derived {
+                    nullable: false,
+                    parameter,
+                    ..
+                }) => match values.get(parameter) {
+                    Some(base) => core::offset(&base.null),
+                    None => Nullness::maybe(Source::NullableResult(callee_name.clone())),
+                },
+                Some(ResourceReturnMode::None | ResourceReturnMode::Removed { .. }) | None => {
+                    Nullness::maybe(Source::UncontractedResult(callee_name.clone()))
+                }
             }
         };
         // Card OTEL-PROTO-NULL-CONDITIONAL-READING (rule 93): a well-formed

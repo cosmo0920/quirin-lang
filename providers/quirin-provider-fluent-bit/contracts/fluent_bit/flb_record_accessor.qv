@@ -204,3 +204,88 @@ contract {
     ensures normal resource_borrowed(in_val);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AA4):
+// - `flb_ra_subkey_count` (`src/flb_record_accessor.c:250-269`): returns `-1`
+//   when `ra == NULL`, otherwise walks `ra->list` calling
+//   `flb_ra_parser_subkey_count`; borrows `ra`.
+// - `flb_ra_dump` (`src/flb_record_accessor.c:444-454`): walks `ra->list` and
+//   prints via `flb_ra_parser_dump`; borrows `ra`.
+// - `flb_ra_is_static` (`src/flb_record_accessor.c:708-733`): read-only walk
+//   over `ra->list` returning `FLB_TRUE` or `FLB_FALSE`; borrows `ra`.
+// - `flb_ra_strcmp` (`src/flb_record_accessor.c:739-747`): delegates to
+//   `flb_ra_key_strcmp`; borrows all arguments.
+// - `flb_ra_regex_match` (`src/flb_record_accessor.c:753-764`): delegates to
+//   `flb_ra_key_regex_match`; borrows all arguments.
+// - `flb_ra_get_value_object` (`src/flb_record_accessor.c:803-814`): delegates
+//   to `flb_ra_key_to_value_ext(..., FLB_TRUE)`, returning a fresh heap-owned
+//   `struct flb_ra_value *` (released by `flb_ra_key_value_destroy`) or `NULL`.
+// - `flb_ra_get_value_object_ref` (`src/flb_record_accessor.c:816-827`):
+//   delegates to `flb_ra_key_to_value_ext(..., FLB_FALSE)`, returning a fresh
+//   heap-owned `struct flb_ra_value *` (released by `flb_ra_key_value_destroy`)
+//   or `NULL`.
+
+extern fn flb_ra_subkey_count(ra: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ra);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_ra_dump(ra: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ra);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_ra_is_static(ra: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ra);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_ra_strcmp(ra: ptr<mut, u8>,
+                        map: record,
+                        str: ptr<mut, u8>,
+                        len: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ra);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(str);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_ra_regex_match(ra: ptr<mut, u8>,
+                             map: record,
+                             regex: ptr<mut, u8>,
+                             result: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ra);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(regex);
+    ensures normal resource_borrowed(result);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_ra_get_value_object(ra: ptr<mut, u8>,
+                                  map: record) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ra);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_ra_get_value_object_ref(ra: ptr<mut, u8>,
+                                      map: record) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ra);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_return_owned(nullable);
+};

@@ -197,6 +197,11 @@ pub fn declared_contract(
             "`{name}`: `resource_return_arena_or_owned` on struct field (§C04.24.2 / §C04.32) has no extern-call model"
         ));
     }
+    if contract.multi_parent_borrow.is_some() {
+        return Err(format!(
+            "`{name}`: `resource_return_borrowed_from_any` (§C04.15.2 / §C04.33) has no extern-call model"
+        ));
+    }
     // Card S3 (§C04.27): `resource_field_unchanged` is a pure non-mutation
     // frame guarantee on a `Borrowed` pointer parameter and carries no custody
     // effect, so it is compatible with the checked extern-call model.

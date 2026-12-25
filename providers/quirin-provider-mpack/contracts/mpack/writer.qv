@@ -822,3 +822,35 @@ contract {
     ensures normal resource_borrowed(count);
     ensures normal resource_return_none();
 };
+
+// Card AA8, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/mpack-amalgamation-1.1.1/src/mpack/mpack.h`, `mpack.c`):
+// - `mpack_writer_error(writer)` (`mpack.h:3545-3547`): `MPACK_INLINE`
+//   accessor returning `writer->error` (`mpack_error_t` -> `u32`), mirroring
+//   `mpack_reader_error`. Borrows `writer`.
+// - `mpack_error_to_string(error)` (`mpack.c:249-271`, `mpack.h:2019`): pure
+//   switch returning a static string literal for `mpack_error_t` (`u32`).
+//   Borrows `error`; caller acquires no ownership (`resource_return_none()`).
+// - `mpack_type_to_string(type)` (`mpack.c:273-298`, `mpack.h:2055`): pure
+//   switch returning a static string literal for `mpack_type_t` (`u32`).
+//   Borrows `tag_type`; caller acquires no ownership (`resource_return_none()`).
+extern fn mpack_writer_error(writer: ptr<mut, u8>) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(writer);
+    ensures normal resource_return_none();
+};
+
+extern fn mpack_error_to_string(error: u32) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(error);
+    ensures normal resource_return_none();
+};
+
+extern fn mpack_type_to_string(tag_type: u32) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tag_type);
+    ensures normal resource_return_none();
+};

@@ -70,3 +70,15 @@ contract {
     ensures normal resource_borrowed(in_size);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AA4):
+// - `flb_sds_list_del_last_entry` (`src/flb_sds_list.c:172-185`): NULL-checks
+//   `list` and checks `flb_sds_list_size(list) == 0`, otherwise removes and
+//   destroys the last interior entry via `flb_sds_list_del(entry)` without
+//   freeing `list` itself. Borrows `list`; returns `0` or `-1`.
+extern fn flb_sds_list_del_last_entry(list: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(list);
+    ensures normal resource_return_none();
+};

@@ -885,7 +885,10 @@ fn analyze_on_stack(
                                 nullable: false,
                                 ..
                             }
-                    )
+                    ) || contract
+                        .multi_parent_borrow
+                        .as_ref()
+                        .is_some_and(|effect| !effect.nullable)
                 })
             })
             .collect::<BTreeSet<_>>();

@@ -39,3 +39,39 @@ contract {
     ensures normal resource_borrowed(dir);
     ensures normal resource_return_none();
 };
+
+// Card AA8, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/chunkio/src/cio_sha1.c`, prototypes in
+// `lib/chunkio/include/chunkio/cio_sha1.h`):
+// - `cio_sha1_init` (`cio_sha1.c:26-29`, `cio_sha1.h:29`): calls
+//   `SHA1_Init(&ctx->sha)` on caller-owned `struct cio_sha1`. Borrows `ctx`,
+//   allocates/frees nothing, invokes no `cio_log_*` callback.
+// - `cio_sha1_final` (`cio_sha1.c:36-39`, `cio_sha1.h:31`): calls
+//   `SHA1_Final(hash, &ctx->sha)` writing 20 digest bytes into `hash`. Borrows
+//   `hash` and `ctx`, allocates/frees nothing, invokes no callback.
+// - `cio_sha1_to_hex` (`cio_sha1.c:59-68`, `cio_sha1.h:34`): formats 20 bytes
+//   from `in` into 40 hex chars plus NUL terminator in `out` via `sprintf`.
+//   Borrows `in_buf` and `out_buf`, allocates/frees nothing, invokes no
+//   callback.
+extern fn cio_sha1_init(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn cio_sha1_final(hash: ptr<mut, u8>, ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(hash);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn cio_sha1_to_hex(in_buf: ptr<mut, u8>, out_buf: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(in_buf);
+    ensures normal resource_borrowed(out_buf);
+    ensures normal resource_return_none();
+};

@@ -7,6 +7,14 @@ module contract;
 //   and `config`; allocates `struct flb_elasticsearch` via `flb_calloc`,
 //   destroying `ctx` on error paths and returning owned `ctx` or `NULL`.
 //   (`flb_es_conf_destroy` is already declared in `plugins/out_es.qv`.)
+// - `flb_es_node_ctx_destroy` (`plugins/out_es/es_conf.c:33-66`): returns
+//   immediately when `node_ctx == NULL`, otherwise destroys interior resources
+//   and calls `flb_free(node_ctx)`. Releases nullable `node_ctx`.
+// - `flb_es_node_ctx_set_bool_property` (`plugins/out_es/es_conf.c:68-96`):
+//   reads boolean property on `node` and writes scalar flags to `*is_set` /
+//   `*value`; borrows all arguments.
+// - `extract_cloud_host` (`plugins/out_es/es_conf.c:380-445`): borrows `ctx`
+//   and `cloud_id`; returns fresh `flb_sds_t` via `flb_sds_create` or `NULL`.
 
 extern fn flb_es_conf_create(ins: ptr<mut, u8>,
                              config: ptr<mut, u8>) -> ptr<mut, u8>
@@ -14,5 +22,36 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(ins);
     ensures normal resource_borrowed(config);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_es_node_ctx_destroy(node_ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(node_ctx, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_es_node_ctx_set_bool_property(ctx: ptr<mut, u8>,
+                                            node: ptr<mut, u8>,
+                                            property: ptr<const, u8>,
+                                            is_set: ptr<mut, u8>,
+                                            value: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(node);
+    ensures normal resource_borrowed(property);
+    ensures normal resource_borrowed(is_set);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};
+
+extern fn extract_cloud_host(ctx: ptr<mut, u8>,
+                             cloud_id: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(cloud_id);
     ensures normal resource_return_owned(nullable);
 };

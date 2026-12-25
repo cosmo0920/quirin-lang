@@ -2802,6 +2802,7 @@ fn load_function_in(
     let mut struct_field_arena_return: Option<
         qcore_schemas::contract::StructFieldArenaReturnEffect,
     > = None;
+    let mut multi_parent_borrow: Option<qcore_schemas::contract::MultiParentBorrowEffect> = None;
     let mut callback_member_raw: Vec<String> = Vec::new();
     let mut return_out_raw: Vec<String> = Vec::new();
     let mut names = BTreeMap::new();
@@ -3384,6 +3385,39 @@ fn load_function_in(
                     field_name: parsed.field_name,
                     nullable: parsed.nullable,
                 });
+            continue;
+        }
+        // Card U13 / AA1 (§C04.15.2 / §C04.33, `QCore.MultiParentBorrow`):
+        // `resource_return_borrowed_from_any(p1, p2, ..., nullable|nonnull)`.
+        if let Some(after_pred) = expression
+            .trim_start()
+            .strip_prefix(crate::multi_parent_borrow::PREDICATE_NAME)
+            && after_pred.trim_start().starts_with('(')
+        {
+            let param_names: Vec<&str> = decl
+                .parameters
+                .iter()
+                .map(|p| p.name.value.as_str())
+                .collect();
+            let param_types: Vec<&str> = decl
+                .parameters
+                .iter()
+                .map(|p| p.type_source.as_str())
+                .collect();
+            let parsed = crate::multi_parent_borrow::parse_multi_parent_borrow_clause(
+                expression,
+                &param_names,
+                &param_types,
+            )
+            .map_err(|err| err.to_string())?;
+            if result.replace(ResourceReturnMode::None).is_some() {
+                return Err("duplicate result mode".into());
+            }
+            result_word = Some(ValidityWord::Pointer);
+            multi_parent_borrow = Some(qcore_schemas::contract::MultiParentBorrowEffect {
+                parent_params: parsed.parent_params,
+                nullable: parsed.nullable,
+            });
             continue;
         }
         // Card U15 / Y1 (§C04.25.2 / §C04.31, `QCore.ConditionalRelease`):
@@ -4659,6 +4693,25 @@ fn load_function_in(
                 );
             }
         }
+        if let Some(effect) = &multi_parent_borrow {
+            for &parent_idx in &effect.parent_params {
+                if !matches!(
+                    parameters.get(parent_idx),
+                    Some(ResourceParameterMode::Borrowed)
+                ) {
+                    return Err(
+                        "`resource_return_borrowed_from_any` (§C04.33) requires borrowed parent parameters"
+                            .into(),
+                    );
+                }
+            }
+            if !return_type.starts_with("ptr<") {
+                return Err(
+                    "`resource_return_borrowed_from_any` (§C04.33) requires a pointer return type"
+                        .into(),
+                );
+            }
+        }
         let failure_uses =
             in_place::check_failure_uses(&kinds, &parameters, &parameter_types, &failure_uses)?;
         let mut contract = ResourceFunctionContract::new(parameters, result);
@@ -4680,6 +4733,7 @@ fn load_function_in(
         contract.callback_return_outs = callback_return_outs.clone();
         contract.conditional_releases = conditional_releases.clone();
         contract.struct_field_arena_return = struct_field_arena_return.clone();
+        contract.multi_parent_borrow = multi_parent_borrow.clone();
         finished.push(qcore_schemas::relational_post::ExitClass { relation, contract });
     }
     let relational = if is_relational {
@@ -7919,6 +7973,144 @@ contract {
             assert!(
                 load_resource_contract_sources(&sources).is_err(),
                 "invalid StructFieldArenaReturn case {idx} must be rejected"
+            );
+        }
+    }
+
+    #[test]
+    fn loads_and_validates_multi_parent_borrow_clauses() {
+        let valid_source = "\
+module contract;
+
+extern fn resolve_path(path: ptr<const, u8>, cfg: ptr<mut, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(path);
+    ensures normal resource_borrowed(cfg);
+    ensures normal resource_return_borrowed_from_any(path, cfg, nullable);
+};
+
+extern fn pick_strict(flags: i32, a: ptr<const, u8>, b: ptr<mut, u8>, c: ptr<const, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_borrowed(a);
+    ensures normal resource_borrowed(b);
+    ensures normal resource_borrowed(c);
+    ensures normal resource_return_borrowed_from_any(a, b, c, nonnull);
+};
+";
+        let sources =
+            BTreeMap::from([("multi_parent_borrow.qv".to_owned(), valid_source.to_owned())]);
+        let contracts = load_resource_contract_sources(&sources)
+            .expect("valid MultiParentBorrow (§C04.15.2 / §C04.33) clauses must load");
+
+        let resolve = contracts
+            .functions()
+            .get("resolve_path")
+            .expect("resolve_path contract");
+        assert_eq!(resolve.result, ResourceReturnMode::None);
+        assert_eq!(
+            resolve.multi_parent_borrow,
+            Some(qcore_schemas::contract::MultiParentBorrowEffect {
+                parent_params: vec![0, 1],
+                nullable: true,
+            })
+        );
+
+        let strict = contracts
+            .functions()
+            .get("pick_strict")
+            .expect("pick_strict contract");
+        assert_eq!(strict.result, ResourceReturnMode::None);
+        assert_eq!(
+            strict.multi_parent_borrow,
+            Some(qcore_schemas::contract::MultiParentBorrowEffect {
+                parent_params: vec![1, 2, 3],
+                nullable: false,
+            })
+        );
+
+        let invalid_cases = [
+            // Non-pointer return type.
+            "\
+module contract;
+
+extern fn bad_ret(a: ptr<const, u8>, b: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(a);
+    ensures normal resource_borrowed(b);
+    ensures normal resource_return_borrowed_from_any(a, b, nullable);
+};
+",
+            // Non-borrowed parent parameter.
+            "\
+module contract;
+
+extern fn bad_mode(a: ptr<mut, u8>, b: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_consumed(a, nonnull);
+    ensures normal resource_borrowed(b);
+    ensures normal resource_return_borrowed_from_any(a, b, nullable);
+};
+",
+            // Duplicate parent parameter.
+            "\
+module contract;
+
+extern fn dup_parent(a: ptr<mut, u8>, b: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(a);
+    ensures normal resource_borrowed(b);
+    ensures normal resource_return_borrowed_from_any(a, a, nullable);
+};
+",
+            // Empty parent list.
+            "\
+module contract;
+
+extern fn empty_parents(a: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(a);
+    ensures normal resource_return_borrowed_from_any(nullable);
+};
+",
+            // Duplicate return mode.
+            "\
+module contract;
+
+extern fn dup_return(a: ptr<mut, u8>, b: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(a);
+    ensures normal resource_borrowed(b);
+    ensures normal resource_return_borrowed_from_any(a, b, nullable);
+    ensures normal resource_return_none();
+};
+",
+            // Invalid nullability keyword.
+            "\
+module contract;
+
+extern fn bad_null(a: ptr<mut, u8>, b: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(a);
+    ensures normal resource_borrowed(b);
+    ensures normal resource_return_borrowed_from_any(a, b, maybe);
+};
+",
+        ];
+
+        for (idx, source) in invalid_cases.iter().enumerate() {
+            let sources = BTreeMap::from([("bad.qv".to_owned(), (*source).to_owned())]);
+            assert!(
+                load_resource_contract_sources(&sources).is_err(),
+                "invalid MultiParentBorrow case {idx} must be rejected"
             );
         }
     }

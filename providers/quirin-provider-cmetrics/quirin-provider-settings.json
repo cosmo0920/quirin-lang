@@ -12,7 +12,13 @@
     },
     {
       "functions": [
+        "cmt_cat_copy_map",
         "cmt_cat_counter",
+        "cmt_cat_exp_histogram",
+        "cmt_cat_gauge",
+        "cmt_cat_histogram",
+        "cmt_cat_summary",
+        "cmt_cat_untyped",
         "label_keys_match",
         "sample_labels_match"
       ],
@@ -686,7 +692,79 @@
     },
     {
       "arity": 3,
+      "function": "cmt_cat_copy_map",
+      "module": "cmetrics/cmt_cat.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
       "function": "cmt_cat_counter",
+      "module": "cmetrics/cmt_cat.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "cmt_cat_exp_histogram",
+      "module": "cmetrics/cmt_cat.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "cmt_cat_gauge",
+      "module": "cmetrics/cmt_cat.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "cmt_cat_histogram",
+      "module": "cmetrics/cmt_cat.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "cmt_cat_summary",
+      "module": "cmetrics/cmt_cat.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "cmt_cat_untyped",
       "module": "cmetrics/cmt_cat.qv",
       "parameters": [
         "ptr<mut, u8>",

@@ -212,6 +212,7 @@ fn plain(contract: &ResourceFunctionContract) -> bool {
         && contract.callback_return_outs.is_empty()
         && contract.conditional_releases.is_empty()
         && contract.struct_field_arena_return.is_none()
+        && contract.multi_parent_borrow.is_none()
         && contract.result == ResourceReturnMode::None
 }
 

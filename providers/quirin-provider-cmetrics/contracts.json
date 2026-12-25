@@ -3,7 +3,7 @@
   "plugin_id": "qcore.cmetrics",
   "contracts": {
     "contracts/cmetrics/cmetrics.qv": "584b386fc892790bd0e5f07f8607703509b8e597ce469bea517d1953b45b7476",
-    "contracts/cmetrics/cmt_cat.qv": "f664ee7d890419cc16b42c73f7a845955897aca5584e04b0ae88017f28894b68",
+    "contracts/cmetrics/cmt_cat.qv": "e6eb99dc4452db391f5796744783f09d6c2d551ba4f456d0946b6ae4599e5c79",
     "contracts/cmetrics/cmt_counter.qv": "3c9f709d24b8aa1ccaeb3e99ad8aafd787c841c95277e2834e6b142c043783ea",
     "contracts/cmetrics/cmt_decode_msgpack.qv": "3050747cf6a312bad2b92ed73f3dad87297bd07dd0f8ea4004b469589f758d4a",
     "contracts/cmetrics/cmt_decode_opentelemetry.qv": "81ce2ef6dde03ea9a029b1fed87558da05d62f6d42e6addd0fd63aa2bd11a126",

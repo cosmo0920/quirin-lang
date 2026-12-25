@@ -89,3 +89,25 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `s3_uploader_init` (`plugins/out_s3/s3_uploader.c:381-461`): initializes
+//   throttle gate, metrics, and SQLite journal on `ctx`, freeing its local
+//   `state.uri`; borrows `ctx`.
+// - `s3_uploader_reconcile_files` (`plugins/out_s3/s3_uploader.c:315-379`):
+//   reconciles `ctx->uploader_db` retry entries against `ctx->fs->streams`,
+//   finalizing every prepared SQLite statement; borrows `ctx`.
+
+extern fn s3_uploader_init(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn s3_uploader_reconcile_files(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};

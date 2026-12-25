@@ -40,3 +40,15 @@ contract {
     ensures normal resource_borrowed(stream);
     ensures normal resource_return_none();
 };
+
+// Card AA8, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/monkey/include/monkey/mk_stream.h:129-132`):
+// - `mk_channel_is_empty`: static inline helper returning
+//   `mk_list_is_empty(&channel->streams)` (`int`). Allocates/frees nothing;
+//   borrows `channel`.
+extern fn mk_channel_is_empty(channel: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(channel);
+    ensures normal resource_return_none();
+};

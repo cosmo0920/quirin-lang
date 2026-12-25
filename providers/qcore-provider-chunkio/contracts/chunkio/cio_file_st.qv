@@ -32,3 +32,27 @@ contract {
     ensures normal resource_borrowed(len);
     ensures normal resource_return_none();
 };
+
+// Card AA8, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/chunkio/include/chunkio/cio_file_st.h`):
+// - `cio_file_st_get_meta` (`cio_file_st.h:94-97`): static inline helper
+//   returning `map + CIO_FILE_HEADER_MIN`. Borrows `map`, allocates/frees
+//   nothing, invokes no callback, and returns a non-null pointer borrowed
+//   from `map`.
+// - `cio_file_st_get_content` (`cio_file_st.h:100-106`): static inline helper
+//   reading `cio_file_st_get_meta_len(map)` and returning
+//   `map + CIO_FILE_HEADER_MIN + len`. Borrows `map`, allocates/frees nothing,
+//   invokes no callback, and returns a non-null pointer borrowed from `map`.
+extern fn cio_file_st_get_meta(map: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_return_borrowed_from(map, nonnull);
+};
+
+extern fn cio_file_st_get_content(map: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_return_borrowed_from(map, nonnull);
+};

@@ -147,3 +147,23 @@ contract {
     ensures normal resource_borrowed(deferred);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `flb_s3_test_env_reset` (`plugins/out_s3/s3.c:135-150`): frees all
+//   entries in the module-global `s3_test_env` list under `s3_test_env_mutex`.
+// - `s3_context_destroy` (`plugins/out_s3/s3.c:1137-1215`): returns
+//   immediately when `!ctx`, otherwise tears down interior uploader/AWS/TLS/
+//   uploads/queue state and calls `flb_free(ctx)`. Releases nullable `ctx`.
+
+extern fn flb_s3_test_env_reset() -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+extern fn s3_context_destroy(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ctx, nullable);
+    ensures normal resource_return_none();
+};

@@ -1745,9 +1745,11 @@ impl Parser<'_> {
                 // the aggregate cascade to the *base*, which the derived
                 // pointer does not own.
                 if let Some(store) = &admitted_store
-                    && !matches!(contract.result, ResourceReturnMode::None)
+                    && (!matches!(contract.result, ResourceReturnMode::None)
+                        || contract.multi_parent_borrow.is_some())
                     && (!store.pointer_field
-                        || matches!(contract.result, ResourceReturnMode::Derived { .. }))
+                        || matches!(contract.result, ResourceReturnMode::Derived { .. })
+                        || contract.multi_parent_borrow.is_some())
                 {
                     #[cfg(feature = "indirect-census")]
                     self.census_indirect(
@@ -2137,6 +2139,41 @@ impl Parser<'_> {
                             };
                         }
                         Some(DerivedBase::Unmodeled) | None => {}
+                    }
+                }
+                // Card U13 / AA1 (§C04.15.2 / §C04.33): resolve every listed
+                // candidate parent of `resource_return_borrowed_from_any` with
+                // the same `derived_base` reading used for single-parent
+                // `Derived { extent: Borrowed }`. Any unmodeled parent
+                // expression on a bound result is refused fail-closed.
+                if let Some(effect) = &contract.multi_parent_borrow {
+                    for &parameter in &effect.parent_params {
+                        match raw_arguments
+                            .as_ref()
+                            .and_then(|arguments| arguments.get(parameter))
+                            .map(|argument| match derived_base(argument) {
+                                DerivedBase::Unmodeled => {
+                                    derived_base_reading::widened_derived_base(
+                                        argument,
+                                        qcore_schemas::contract::DerivedExtent::Borrowed,
+                                    )
+                                }
+                                base => base,
+                            }) {
+                            Some(DerivedBase::Place { place, .. }) => {
+                                arguments[parameter] = Some(place);
+                            }
+                            Some(DerivedBase::Untracked) => arguments[parameter] = None,
+                            Some(DerivedBase::Unmodeled) | None if destination.is_some() => {
+                                return LegacyInstruction::Unknown {
+                                    description: format!(
+                                        "multi-parent borrowed result of `{function}` from an unmodeled parent expression"
+                                    ),
+                                    writes: self.refused_writes(&texts),
+                                };
+                            }
+                            Some(DerivedBase::Unmodeled) | None => {}
+                        }
                     }
                 }
                 // Card W43-RESULT-ALIAS-RETURNED: `memcpy(p + n, …)` returns

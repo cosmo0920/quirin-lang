@@ -942,8 +942,8 @@
       "sha256": "7a0bd6ed61d9a24285482daa60feba41092463368e93753756488eb06c014906"
     },
     "monkey/mk_http_parser.qv": {
-      "clause_count": 6,
-      "declaration_count": 2,
+      "clause_count": 18,
+      "declaration_count": 5,
       "declarations": [
         {
           "clauses": 3,
@@ -966,13 +966,49 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "mk_http_parser_init",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "mk_http_parser_more",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "mk_http_parser_request_size",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "11f5045534179ca888153af9a13ee9021db0fb27d90382f3ffe67b7e7d2fc4ea"
+      "sha256": "ca48cb6e8fd3cbd455e80ea312f1c62bebb50e622b1a4f6dbc798179fb4cdd3d"
     },
     "monkey/mk_http_thread.qv": {
       "clause_count": 2,
@@ -1439,8 +1475,8 @@
       "sha256": "21124b7a867edfed84c485e8ba595313e5d61342957c454331c89406a80f3876"
     },
     "monkey/mk_stream.qv": {
-      "clause_count": 10,
-      "declaration_count": 3,
+      "clause_count": 13,
+      "declaration_count": 4,
       "declarations": [
         {
           "clauses": 3,
@@ -1483,13 +1519,24 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "mk_channel_is_empty",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "c4f6bfb95456bd9d3e4730429af340aab4aa05dd874b52d09b07468201891ed3"
+      "sha256": "747c6870bbf0992adb859b7bb4275d036ada09ab058b60517ec543f406200528"
     },
     "monkey/mk_string.qv": {
       "clause_count": 39,

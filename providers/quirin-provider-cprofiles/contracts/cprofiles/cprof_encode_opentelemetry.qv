@@ -160,3 +160,28 @@ contract {
     ensures normal resource_borrowed(l);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cprofiles/src/cprof_encode_opentelemetry.c`):
+// - `otlp_kvpair_list_initialize` (`:119-127`): allocates an array of
+//   `entry_count` `Opentelemetry__Proto__Common__V1__KeyValue *` pointers via
+//   `calloc`. Borrows `entry_count`; returns owned nullable pointer.
+// - `otlp_kvpair_list_destroy` (`:289-300`): NULL-tolerant destructor that
+//   destroys each `pair_list[0..entry_count)` via `otlp_kvpair_destroy` and
+//   frees `pair_list`. Borrows `entry_count`.
+
+extern fn otlp_kvpair_list_initialize(entry_count: usize) -> ptr<mut, ptr<mut, u8>>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(entry_count);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn otlp_kvpair_list_destroy(pair_list: ptr<mut, ptr<mut, u8>>,
+                                   entry_count: usize) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(pair_list, nullable);
+    ensures normal resource_borrowed(entry_count);
+    ensures normal resource_return_none();
+};

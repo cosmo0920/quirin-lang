@@ -8,6 +8,9 @@ module contract;
 //   failure path, borrows all arguments, and returns it or `NULL`.
 // - `flb_systemd_db_close` (`plugins/in_systemd/systemd_db.c:123-127`):
 //   delegates directly to `flb_sqldb_close(db)`; releases non-NULL `db`.
+// - `flb_systemd_db_init_cursor` (`plugins/in_systemd/systemd_db.c:129-158`):
+//   queries `ctx->db` and inserts the initial cursor row when none exists;
+//   borrows both arguments and returns `0` or `-1`.
 // - `flb_systemd_db_set_cursor` (`plugins/in_systemd/systemd_db.c:160-177`):
 //   binds `cursor` to `ctx->stmt_cursor`, steps, clears bindings, and resets;
 //   borrows both arguments.
@@ -32,6 +35,15 @@ extern fn flb_systemd_db_close(db: ptr<mut, u8>) -> i32
 contract {
     requires resource_contract_v1;
     ensures normal resource_released(db, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_systemd_db_init_cursor(ctx: ptr<mut, u8>,
+                                     cursor: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(cursor);
     ensures normal resource_return_none();
 };
 

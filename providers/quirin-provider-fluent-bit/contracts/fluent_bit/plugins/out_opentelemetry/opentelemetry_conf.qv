@@ -41,3 +41,37 @@ contract {
     ensures normal resource_released(ctx, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `log_body_key_create` (`plugins/out_opentelemetry/opentelemetry_conf.c:37-66`):
+//   allocates `struct opentelemetry_body_key`, links it into
+//   `ctx->log_body_key_list` (freeing on error), and borrows `ctx` and
+//   `ra_pattern`.
+// - `log_body_key_list_create` (`plugins/out_opentelemetry/opentelemetry_conf.c:69-99`):
+//   populates `ctx->log_body_key_list`; borrows `ctx`.
+// - `log_body_key_list_destroy` (`plugins/out_opentelemetry/opentelemetry_conf.c:101-114`):
+//   destroys and frees all entries in `ctx->log_body_key_list` without freeing
+//   `ctx`; borrows `ctx`.
+
+extern fn log_body_key_create(ctx: ptr<mut, u8>,
+                              ra_pattern: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(ra_pattern);
+    ensures normal resource_return_none();
+};
+
+extern fn log_body_key_list_create(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn log_body_key_list_destroy(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};

@@ -32,3 +32,25 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AA3):
+// - `flb_lib_free` (`src/flb_lib.c:776-783`, `include/fluent-bit/flb_lib.h:93`):
+//   returns `-1` when `data == NULL`; otherwise calls `flb_free(data)` and
+//   returns `0`. Releases nullable `data`.
+// - `flb_context_get` (`src/flb_lib.c:1076-1082`,
+//   `include/fluent-bit/flb_lib.h:111`): reads
+//   `FLB_TLS_GET(flb_lib_active_context)` and returns the thread-local
+//   `flb_ctx_t *`, which is not owned by the caller and not tied to a
+//   parameter (twin of `flb_cf_context_get`).
+extern fn flb_lib_free(data: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(data, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_context_get() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};

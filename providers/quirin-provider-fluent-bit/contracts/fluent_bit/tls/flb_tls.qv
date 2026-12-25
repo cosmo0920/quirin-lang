@@ -109,3 +109,69 @@ contract {
     ensures normal resource_borrowed(session);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AA3):
+// - `flb_tls_set_verify_client` (`src/tls/flb_tls.c:621-639`,
+//   `tls_context_set_verify_client` at `src/tls/openssl.c:458-484`): null-safe
+//   on `tls`; sets `tls->verify_client` and updates OpenSSL `SSL_CTX` verify
+//   mode, returning `0` or `-1`. Borrows `tls` and `verify_client`.
+// - `flb_tls_set_crl_file` (`src/tls/flb_tls.c:641-663`,
+//   `tls_context_set_crl_file` at `src/tls/openssl.c:486-552`): null-safe on
+//   `tls`; loads CRL entries from `crl_file` into the `SSL_CTX` store (freeing
+//   temporary `X509_CRL` and `BIO`) and duplicates `crl_file` via
+//   `tls_store_string` (`flb_strdup`). Borrows `tls` and `crl_file`.
+// - `flb_tls_client_session_create` (`src/tls/flb_tls.c:1294-1299`) and
+//   `flb_tls_server_session_create` (`src/tls/flb_tls.c:1301-1306`): direct
+//   delegates to `flb_tls_session_create` (contracted in
+//   `downstream_tls_session.qv`). Borrow all three arguments, return scalar
+//   status.
+// - `flb_tls_session_pending` (`src/tls/flb_tls.c:1577-1592`,
+//   `tls_net_pending` at `src/tls/openssl.c:2017-2036`): null-safe on
+//   `session`; locks `ctx->mutex`, calls `SSL_pending`, unlocks, and returns
+//   buffered byte count (`>= 0`). Borrows `session`.
+extern fn flb_tls_set_verify_client(tls: ptr<mut, u8>,
+                                    verify_client: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tls);
+    ensures normal resource_borrowed(verify_client);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_tls_set_crl_file(tls: ptr<mut, u8>,
+                               crl_file: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tls);
+    ensures normal resource_borrowed(crl_file);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_tls_client_session_create(tls: ptr<mut, u8>,
+                                        u_conn: ptr<mut, u8>,
+                                        co: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tls);
+    ensures normal resource_borrowed(u_conn);
+    ensures normal resource_borrowed(co);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_tls_server_session_create(tls: ptr<mut, u8>,
+                                        connection: ptr<mut, u8>,
+                                        co: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tls);
+    ensures normal resource_borrowed(connection);
+    ensures normal resource_borrowed(co);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_tls_session_pending(session: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(session);
+    ensures normal resource_return_none();
+};

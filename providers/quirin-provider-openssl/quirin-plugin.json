@@ -323,13 +323,19 @@
         "BN_bin2bn",
         "BN_bn2bin",
         "BN_bn2binpad",
+        "BN_bn2dec",
+        "BN_bn2hex",
         "BN_bn2lebinpad",
         "BN_bn2mpi",
         "BN_bn2nativepad",
         "BN_clear",
         "BN_clear_free",
         "BN_free",
-        "BN_new"
+        "BN_lebin2bn",
+        "BN_mpi2bn",
+        "BN_native2bn",
+        "BN_new",
+        "BN_secure_new"
       ],
       "package": "checkers/openssl-check"
     },
@@ -339,13 +345,19 @@
         "BN_bin2bn",
         "BN_bn2bin",
         "BN_bn2binpad",
+        "BN_bn2dec",
+        "BN_bn2hex",
         "BN_bn2lebinpad",
         "BN_bn2mpi",
         "BN_bn2nativepad",
         "BN_clear",
         "BN_clear_free",
         "BN_free",
-        "BN_new"
+        "BN_lebin2bn",
+        "BN_mpi2bn",
+        "BN_native2bn",
+        "BN_new",
+        "BN_secure_new"
       ],
       "package": "checkers/openssl-check"
     },
@@ -355,13 +367,19 @@
         "BN_bin2bn",
         "BN_bn2bin",
         "BN_bn2binpad",
+        "BN_bn2dec",
+        "BN_bn2hex",
         "BN_bn2lebinpad",
         "BN_bn2mpi",
         "BN_bn2nativepad",
         "BN_clear",
         "BN_clear_free",
         "BN_free",
-        "BN_new"
+        "BN_lebin2bn",
+        "BN_mpi2bn",
+        "BN_native2bn",
+        "BN_new",
+        "BN_secure_new"
       ],
       "package": "checkers/openssl-check"
     },
@@ -371,13 +389,19 @@
         "BN_bin2bn",
         "BN_bn2bin",
         "BN_bn2binpad",
+        "BN_bn2dec",
+        "BN_bn2hex",
         "BN_bn2lebinpad",
         "BN_bn2mpi",
         "BN_bn2nativepad",
         "BN_clear",
         "BN_clear_free",
         "BN_free",
-        "BN_new"
+        "BN_lebin2bn",
+        "BN_mpi2bn",
+        "BN_native2bn",
+        "BN_new",
+        "BN_secure_new"
       ],
       "package": "checkers/openssl-check"
     },
@@ -387,13 +411,19 @@
         "BN_bin2bn",
         "BN_bn2bin",
         "BN_bn2binpad",
+        "BN_bn2dec",
+        "BN_bn2hex",
         "BN_bn2lebinpad",
         "BN_bn2mpi",
         "BN_bn2nativepad",
         "BN_clear",
         "BN_clear_free",
         "BN_free",
-        "BN_new"
+        "BN_lebin2bn",
+        "BN_mpi2bn",
+        "BN_native2bn",
+        "BN_new",
+        "BN_secure_new"
       ],
       "package": "checkers/openssl-check"
     },
@@ -403,13 +433,19 @@
         "BN_bin2bn",
         "BN_bn2bin",
         "BN_bn2binpad",
+        "BN_bn2dec",
+        "BN_bn2hex",
         "BN_bn2lebinpad",
         "BN_bn2mpi",
         "BN_bn2nativepad",
         "BN_clear",
         "BN_clear_free",
         "BN_free",
-        "BN_new"
+        "BN_lebin2bn",
+        "BN_mpi2bn",
+        "BN_native2bn",
+        "BN_new",
+        "BN_secure_new"
       ],
       "package": "checkers/openssl-check"
     },
@@ -441,6 +477,7 @@
       "functions": [
         "ERR_clear_error",
         "ERR_error_string_n",
+        "ERR_func_error_string",
         "ERR_get_error",
         "ERR_lib_error_string",
         "ERR_peek_error",
@@ -454,6 +491,7 @@
       "functions": [
         "ERR_clear_error",
         "ERR_error_string_n",
+        "ERR_func_error_string",
         "ERR_get_error",
         "ERR_lib_error_string",
         "ERR_peek_error",
@@ -467,6 +505,7 @@
       "functions": [
         "ERR_clear_error",
         "ERR_error_string_n",
+        "ERR_func_error_string",
         "ERR_get_error",
         "ERR_lib_error_string",
         "ERR_peek_error",
@@ -480,6 +519,7 @@
       "functions": [
         "ERR_clear_error",
         "ERR_error_string_n",
+        "ERR_func_error_string",
         "ERR_get_error",
         "ERR_lib_error_string",
         "ERR_peek_error",
@@ -493,6 +533,7 @@
       "functions": [
         "ERR_clear_error",
         "ERR_error_string_n",
+        "ERR_func_error_string",
         "ERR_get_error",
         "ERR_lib_error_string",
         "ERR_peek_error",
@@ -506,6 +547,7 @@
       "functions": [
         "ERR_clear_error",
         "ERR_error_string_n",
+        "ERR_func_error_string",
         "ERR_get_error",
         "ERR_lib_error_string",
         "ERR_peek_error",
@@ -519,6 +561,7 @@
       "functions": [
         "ERR_clear_error",
         "ERR_error_string_n",
+        "ERR_func_error_string",
         "ERR_get_error",
         "ERR_lib_error_string",
         "ERR_peek_error",
@@ -4590,7 +4633,11 @@
     {
       "module": "openssl/x509_store.qv",
       "functions": [
+        "X509_CRL_cmp",
+        "X509_CRL_get_issuer",
+        "X509_CRL_match",
         "X509_NAME_cmp",
+        "X509_REQ_get_subject_name",
         "X509_STORE_CTX_get0_cert",
         "X509_STORE_CTX_get_current_cert",
         "X509_STORE_CTX_get_error",
@@ -4614,6 +4661,7 @@
         "X509_issuer_and_serial_cmp",
         "X509_issuer_name_cmp",
         "X509_new",
+        "X509_subject_name_cmp",
         "X509_verify_cert_error_string"
       ],
       "package": "checkers/openssl-check"
@@ -4621,7 +4669,11 @@
     {
       "module": "openssl/x509_store.qv",
       "functions": [
+        "X509_CRL_cmp",
+        "X509_CRL_get_issuer",
+        "X509_CRL_match",
         "X509_NAME_cmp",
+        "X509_REQ_get_subject_name",
         "X509_STORE_CTX_get0_cert",
         "X509_STORE_CTX_get_current_cert",
         "X509_STORE_CTX_get_error",
@@ -4645,6 +4697,7 @@
         "X509_issuer_and_serial_cmp",
         "X509_issuer_name_cmp",
         "X509_new",
+        "X509_subject_name_cmp",
         "X509_verify_cert_error_string"
       ],
       "package": "checkers/openssl-check"
@@ -4652,7 +4705,11 @@
     {
       "module": "openssl/x509_store.qv",
       "functions": [
+        "X509_CRL_cmp",
+        "X509_CRL_get_issuer",
+        "X509_CRL_match",
         "X509_NAME_cmp",
+        "X509_REQ_get_subject_name",
         "X509_STORE_CTX_get0_cert",
         "X509_STORE_CTX_get_current_cert",
         "X509_STORE_CTX_get_error",
@@ -4676,6 +4733,7 @@
         "X509_issuer_and_serial_cmp",
         "X509_issuer_name_cmp",
         "X509_new",
+        "X509_subject_name_cmp",
         "X509_verify_cert_error_string"
       ],
       "package": "checkers/openssl-check"
@@ -4683,7 +4741,11 @@
     {
       "module": "openssl/x509_store.qv",
       "functions": [
+        "X509_CRL_cmp",
+        "X509_CRL_get_issuer",
+        "X509_CRL_match",
         "X509_NAME_cmp",
+        "X509_REQ_get_subject_name",
         "X509_STORE_CTX_get0_cert",
         "X509_STORE_CTX_get_current_cert",
         "X509_STORE_CTX_get_error",
@@ -4707,6 +4769,7 @@
         "X509_issuer_and_serial_cmp",
         "X509_issuer_name_cmp",
         "X509_new",
+        "X509_subject_name_cmp",
         "X509_verify_cert_error_string"
       ],
       "package": "checkers/openssl-check"
@@ -4714,7 +4777,11 @@
     {
       "module": "openssl/x509_store.qv",
       "functions": [
+        "X509_CRL_cmp",
+        "X509_CRL_get_issuer",
+        "X509_CRL_match",
         "X509_NAME_cmp",
+        "X509_REQ_get_subject_name",
         "X509_STORE_CTX_get0_cert",
         "X509_STORE_CTX_get_current_cert",
         "X509_STORE_CTX_get_error",
@@ -4738,6 +4805,7 @@
         "X509_issuer_and_serial_cmp",
         "X509_issuer_name_cmp",
         "X509_new",
+        "X509_subject_name_cmp",
         "X509_verify_cert_error_string"
       ],
       "package": "checkers/openssl-check"
@@ -4745,7 +4813,11 @@
     {
       "module": "openssl/x509_store.qv",
       "functions": [
+        "X509_CRL_cmp",
+        "X509_CRL_get_issuer",
+        "X509_CRL_match",
         "X509_NAME_cmp",
+        "X509_REQ_get_subject_name",
         "X509_STORE_CTX_get0_cert",
         "X509_STORE_CTX_get_current_cert",
         "X509_STORE_CTX_get_error",
@@ -4769,6 +4841,7 @@
         "X509_issuer_and_serial_cmp",
         "X509_issuer_name_cmp",
         "X509_new",
+        "X509_subject_name_cmp",
         "X509_verify_cert_error_string"
       ],
       "package": "checkers/openssl-check"
@@ -4776,7 +4849,11 @@
     {
       "module": "openssl/x509_store.qv",
       "functions": [
+        "X509_CRL_cmp",
+        "X509_CRL_get_issuer",
+        "X509_CRL_match",
         "X509_NAME_cmp",
+        "X509_REQ_get_subject_name",
         "X509_STORE_CTX_get0_cert",
         "X509_STORE_CTX_get_current_cert",
         "X509_STORE_CTX_get_error",
@@ -4800,6 +4877,7 @@
         "X509_issuer_and_serial_cmp",
         "X509_issuer_name_cmp",
         "X509_new",
+        "X509_subject_name_cmp",
         "X509_verify_cert_error_string"
       ],
       "package": "checkers/openssl-check"
@@ -4807,7 +4885,11 @@
     {
       "module": "openssl/x509_store.qv",
       "functions": [
+        "X509_CRL_cmp",
+        "X509_CRL_get_issuer",
+        "X509_CRL_match",
         "X509_NAME_cmp",
+        "X509_REQ_get_subject_name",
         "X509_STORE_CTX_get0_cert",
         "X509_STORE_CTX_get_current_cert",
         "X509_STORE_CTX_get_error",
@@ -4831,6 +4913,7 @@
         "X509_issuer_and_serial_cmp",
         "X509_issuer_name_cmp",
         "X509_new",
+        "X509_subject_name_cmp",
         "X509_verify_cert_error_string"
       ],
       "package": "checkers/openssl-check"
@@ -4838,7 +4921,11 @@
     {
       "module": "openssl/x509_store.qv",
       "functions": [
+        "X509_CRL_cmp",
+        "X509_CRL_get_issuer",
+        "X509_CRL_match",
         "X509_NAME_cmp",
+        "X509_REQ_get_subject_name",
         "X509_STORE_CTX_get0_cert",
         "X509_STORE_CTX_get_current_cert",
         "X509_STORE_CTX_get_error",
@@ -4862,6 +4949,7 @@
         "X509_issuer_and_serial_cmp",
         "X509_issuer_name_cmp",
         "X509_new",
+        "X509_subject_name_cmp",
         "X509_verify_cert_error_string"
       ],
       "package": "checkers/openssl-check"
@@ -4869,7 +4957,11 @@
     {
       "module": "openssl/x509_store.qv",
       "functions": [
+        "X509_CRL_cmp",
+        "X509_CRL_get_issuer",
+        "X509_CRL_match",
         "X509_NAME_cmp",
+        "X509_REQ_get_subject_name",
         "X509_STORE_CTX_get0_cert",
         "X509_STORE_CTX_get_current_cert",
         "X509_STORE_CTX_get_error",
@@ -4893,6 +4985,7 @@
         "X509_issuer_and_serial_cmp",
         "X509_issuer_name_cmp",
         "X509_new",
+        "X509_subject_name_cmp",
         "X509_verify_cert_error_string"
       ],
       "package": "checkers/openssl-check"
@@ -4900,7 +4993,11 @@
     {
       "module": "openssl/x509_store.qv",
       "functions": [
+        "X509_CRL_cmp",
+        "X509_CRL_get_issuer",
+        "X509_CRL_match",
         "X509_NAME_cmp",
+        "X509_REQ_get_subject_name",
         "X509_STORE_CTX_get0_cert",
         "X509_STORE_CTX_get_current_cert",
         "X509_STORE_CTX_get_error",
@@ -4924,6 +5021,7 @@
         "X509_issuer_and_serial_cmp",
         "X509_issuer_name_cmp",
         "X509_new",
+        "X509_subject_name_cmp",
         "X509_verify_cert_error_string"
       ],
       "package": "checkers/openssl-check"
@@ -4931,7 +5029,11 @@
     {
       "module": "openssl/x509_store.qv",
       "functions": [
+        "X509_CRL_cmp",
+        "X509_CRL_get_issuer",
+        "X509_CRL_match",
         "X509_NAME_cmp",
+        "X509_REQ_get_subject_name",
         "X509_STORE_CTX_get0_cert",
         "X509_STORE_CTX_get_current_cert",
         "X509_STORE_CTX_get_error",
@@ -4955,6 +5057,7 @@
         "X509_issuer_and_serial_cmp",
         "X509_issuer_name_cmp",
         "X509_new",
+        "X509_subject_name_cmp",
         "X509_verify_cert_error_string"
       ],
       "package": "checkers/openssl-check"
@@ -4962,7 +5065,11 @@
     {
       "module": "openssl/x509_store.qv",
       "functions": [
+        "X509_CRL_cmp",
+        "X509_CRL_get_issuer",
+        "X509_CRL_match",
         "X509_NAME_cmp",
+        "X509_REQ_get_subject_name",
         "X509_STORE_CTX_get0_cert",
         "X509_STORE_CTX_get_current_cert",
         "X509_STORE_CTX_get_error",
@@ -4986,6 +5093,7 @@
         "X509_issuer_and_serial_cmp",
         "X509_issuer_name_cmp",
         "X509_new",
+        "X509_subject_name_cmp",
         "X509_verify_cert_error_string"
       ],
       "package": "checkers/openssl-check"
@@ -4993,7 +5101,11 @@
     {
       "module": "openssl/x509_store.qv",
       "functions": [
+        "X509_CRL_cmp",
+        "X509_CRL_get_issuer",
+        "X509_CRL_match",
         "X509_NAME_cmp",
+        "X509_REQ_get_subject_name",
         "X509_STORE_CTX_get0_cert",
         "X509_STORE_CTX_get_current_cert",
         "X509_STORE_CTX_get_error",
@@ -5017,6 +5129,7 @@
         "X509_issuer_and_serial_cmp",
         "X509_issuer_name_cmp",
         "X509_new",
+        "X509_subject_name_cmp",
         "X509_verify_cert_error_string"
       ],
       "package": "checkers/openssl-check"
@@ -5024,7 +5137,11 @@
     {
       "module": "openssl/x509_store.qv",
       "functions": [
+        "X509_CRL_cmp",
+        "X509_CRL_get_issuer",
+        "X509_CRL_match",
         "X509_NAME_cmp",
+        "X509_REQ_get_subject_name",
         "X509_STORE_CTX_get0_cert",
         "X509_STORE_CTX_get_current_cert",
         "X509_STORE_CTX_get_error",
@@ -5048,6 +5165,7 @@
         "X509_issuer_and_serial_cmp",
         "X509_issuer_name_cmp",
         "X509_new",
+        "X509_subject_name_cmp",
         "X509_verify_cert_error_string"
       ],
       "package": "checkers/openssl-check"
@@ -5055,7 +5173,11 @@
     {
       "module": "openssl/x509_store.qv",
       "functions": [
+        "X509_CRL_cmp",
+        "X509_CRL_get_issuer",
+        "X509_CRL_match",
         "X509_NAME_cmp",
+        "X509_REQ_get_subject_name",
         "X509_STORE_CTX_get0_cert",
         "X509_STORE_CTX_get_current_cert",
         "X509_STORE_CTX_get_error",
@@ -5079,6 +5201,7 @@
         "X509_issuer_and_serial_cmp",
         "X509_issuer_name_cmp",
         "X509_new",
+        "X509_subject_name_cmp",
         "X509_verify_cert_error_string"
       ],
       "package": "checkers/openssl-check"

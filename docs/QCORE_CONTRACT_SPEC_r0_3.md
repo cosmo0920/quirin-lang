@@ -520,6 +520,7 @@ Every `resource_contract_v1` declaration `MUST` contain **exactly one** result c
 | `resource_return_owned_unless(p, n)` | Owned-unless result (`C04.3.7`): a fresh object the caller owns when the argument at `p` is NULL, otherwise a fresh block the object `p` designates (an arena) keeps; `n` governs `NULL` on both arms. |
 | `resource_return_arena_or_owned(arena, n)` | Arena-conditional return custody ([C04.24](#c0424-arena-conditional-return)): returns a fresh heap-owned allocation when `arena` is proven `NULL`, an arena-borrowed handle (invalidated on `arena` release; direct `free` is `Unsafe`) when `arena` is proven non-null, and refuses fail-closed (`Unknown`) when `arena`'s nullness is undecided. |
 | `resource_return_arena_or_owned(base.field, n)` | Struct-field arena-conditional return custody ([C04.32](#c0432-struct-field-arena-return)): returns a fresh heap-owned allocation when `base` is proven non-null and `base->field` is proven `NULL`, an arena-borrowed handle (direct `free` is `Unsafe`) when `base` and `base->field` are proven non-null, and refuses fail-closed (`Unknown`) when `base` or `base->field` nullness is undecided or mutated across an intervening call. |
+| `resource_return_borrowed_from_any(p1, p2, ..., n)` | Multi-parent borrowed return custody ([C04.33](#c0433-multi-parent-borrow)): returns a non-owning pointer borrowed from one of the listed candidate parent parameters `p1, p2, ...`; live iff ALL candidate parents are live, invalidated (`UseAfterRelease`) as soon as ANY candidate parent is released or mutated, direct release is `Unsafe` (`InvalidRelease`), and unknown parent liveness fails closed (`Unknown`). |
 
 For `resource_return_reallocated(p, n)`, an analyzer `MUST` preserve both outcome branches until a branch condition resolves whether the returned pointer is `NULL`. Treating an untested `realloc` return as having unconditionally freed `p`, or reducing reallocation to `net_allocations == 0` without replacing `p`'s identity, is unsound and forbidden. The predicate does not say whether the callee reads its other parameters before or after it frees `p`'s object, so an analyzer `MUST` refuse (`Unknown`, never `Unsafe`) a call one of whose other actuals mentions a name bound to the identity the actual at `p` holds (gateway rule 109, `QCore.ReallocCoActual`, card `FLB-SDS-REALLOC-CONTRACTS`; Fluent Bit's `flb_sds_cat` reads its source after growing).
 
@@ -3630,6 +3631,35 @@ At every call site carrying `StructFieldArenaReturnEffect { base_param, field_na
 3. **`base` `NULL`/unknown, or `base->field` unknown or mutated across an intervening call without `resource_field_unchanged(base, field)` (`RefuseUnknown`):** fails closed as `Unknown` (`struct-field-arena-nullness-undecided`).
 
 **Implementation & Provenance.** `qcore_schemas::contract::StructFieldArenaReturnEffect`, `crates/qcore-contract/src/struct_field_arena.rs`, `crates/qcore-contract/src/contract_loader.rs`, `crates/qcore-contract/src/extern_bridge.rs`, `crates/qcore-c-gateway/src/legacy_classify.rs`, `crates/qcore-c-gateway/src/legacy_transfer.rs`, `crates/qcore-c-gateway/src/callback_contracts.rs`, `crates/qcore-c-gateway/src/contract_clause_standing.rs`, `crates/qcore-c-gateway/src/legacy_correlated_guard.rs`. Lean model: `QCore.StructFieldArenaReturn` (`proof/QCore/StructFieldArenaReturn.lean`, `proof/AuditStructFieldArenaReturn.lean`, `proof/QCore/Vectors/StructFieldArenaReturnVectors.lean`). Cards: `U11`, `Z1`.
+
+<a id="c0433-multi-parent-borrow"></a>
+#### C04.33. Multi-parent borrowed return custody (`resource_return_borrowed_from_any(p1, p2, ..., ...)`)
+
+Functions that return a non-owning pointer borrowed from one of multiple candidate input parents (such as Fluent Bit's `flb_utils_resolve_config_path`, which may return either the caller-provided `path` or a pointer owned by `cfg`) are declared with (cross-referenced as `§C04.15.2` in Card `U13`):
+
+```qcore
+ensures normal resource_borrowed(path);
+ensures normal resource_borrowed(cfg);
+ensures normal resource_return_borrowed_from_any(path, cfg, nullable);
+// or `nonnull`
+```
+
+##### Placement rules (total-or-reject)
+
+* The declaration's return type MUST be a pointer type (`ptr<...>`).
+* At least one candidate parent parameter MUST be listed before the trailing nullability keyword (`nullable` or `nonnull`).
+* Every listed parent parameter MUST be a valid ASCII C/QCore identifier naming a distinct existing parameter (no duplicates) with a depth-one pointer type (`ptr<mut, T>` or `ptr<const, T>` where `T` is not `ptr<...>`) and parameter custody mode `resource_borrowed(p)`.
+* The clause is the declaration's sole return-custody clause (combining it with `resource_return_none()`, `resource_return_owned(...)`, or another `resource_return_*` clause is rejected).
+
+##### Mandatory consumer semantics (strictly gated, fail-closed)
+
+At every call site carrying `MultiParentBorrowEffect { parent_params, nullable }`, the consumer classifies each candidate parent's liveness (`ParentState`: `Live`, `Released`, `Unknown`) and evaluates `qcore_contract::multi_parent_borrow::resolve_multi_parent_borrow` (mirroring `QCore.MultiParentBorrow.resolveMultiParentBorrow`, decision vectors pinned in `multi_parent_borrow.vectors.json`):
+
+1. **All candidate parents proved `Live` (`BorrowedLive { nullable }`):** returns a non-owning borrowed view bound to the conjunction of all listed candidate parents. Dropping without destroying is `Safe`; using while all parents remain live is `Safe`; destroying directly is `Unsafe` (`InvalidRelease`). When `nullable` is `true`, nullness checking behaves identically to `Derived { extent: Borrowed, nullable: true }`.
+2. **Any candidate parent `Released` (`Dangling`):** the view is immediately invalidated regardless of the other parents' states. Using the view after any candidate parent is released is `Unsafe` (`UseAfterRelease`); destroying it directly is `Unsafe` (`InvalidRelease`); dropping it without use after parents are released is `Safe`.
+3. **Empty parent list, or no parent `Released` and any parent `Unknown` (`RefuseUnknown`):** fails closed as `Unknown` (`multi-parent-borrow-parent-unknown`). Direct destruction of the view remains `Unsafe` (`InvalidRelease`).
+
+**Implementation & Provenance.** `qcore_schemas::contract::MultiParentBorrowEffect`, `crates/qcore-contract/src/multi_parent_borrow.rs`, `crates/qcore-contract/src/contract_loader.rs`, `crates/qcore-contract/src/extern_bridge.rs`, `crates/qcore-c-gateway/src/legacy_classify.rs`, `crates/qcore-c-gateway/src/legacy_transfer.rs`, `crates/qcore-c-gateway/src/callback_contracts.rs`, `crates/qcore-c-gateway/src/contract_clause_standing.rs`, `crates/qcore-c-gateway/src/legacy_correlated_guard.rs`, `crates/qcore-c-gateway/src/null_deref.rs`. Lean model: `QCore.MultiParentBorrow` (`proof/QCore/MultiParentBorrow.lean`, `proof/AuditMultiParentBorrow.lean`, `proof/QCore/Vectors/MultiParentBorrowVectors.lean`). Cards: `U13`, `AA1`.
 
 
 # Part III — Contract Governance, Trust Standing, and Bundle Lifecycle

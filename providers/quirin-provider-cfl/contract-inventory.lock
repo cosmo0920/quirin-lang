@@ -41,12 +41,21 @@
       "sha256": "0e8d41e4a7fc36920c066460a2c253e39556fd433e6b3322c9883a06b1c0123a"
     },
     "cfl/cfl.qv": {
-      "clause_count": 2,
-      "declaration_count": 1,
+      "clause_count": 4,
+      "declaration_count": 2,
       "declarations": [
         {
           "clauses": 2,
           "name": "cfl_init",
+          "resource_mode": {
+            "parameters": [],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 2,
+          "name": "cfl_version",
           "resource_mode": {
             "parameters": [],
             "result": "none"
@@ -58,11 +67,11 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "6ff89292348c3fd92834176635f8395614e38b01e84d17d63b23a4d976dd37e5"
+      "sha256": "6b55faa8ebff9ff4b25611ca52f52ad07a530976c6063854c6f3c98c5d192bf3"
     },
     "cfl/cfl_arena.qv": {
-      "clause_count": 47,
-      "declaration_count": 13,
+      "clause_count": 60,
+      "declaration_count": 16,
       "declarations": [
         {
           "clauses": 3,
@@ -250,17 +259,75 @@
             }
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "cfl_arena_calloc_object",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "borrowed",
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "cfl_arena_alloc_variant",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "borrowed",
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "cfl_arena_alloc_kvpair",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "borrowed",
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "6c26a1d137b91032a6022b8c1669bc8715f301e12e1a2d51d0a7d5cecaf7fa31"
+      "sha256": "43d323fc8aaad0bd7e0f78d76078046ae4e9b638bc74bde715d277c00ed2da0a"
     },
     "cfl/cfl_array.qv": {
-      "clause_count": 46,
-      "declaration_count": 11,
+      "clause_count": 50,
+      "declaration_count": 12,
       "declarations": [
         {
           "clauses": 4,
@@ -399,13 +466,30 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "cfl_array_create_like",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none",
+            "struct_field_arena_return": {
+              "base_param": 0,
+              "field_name": "arena",
+              "nullable": true
+            }
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "299a8b0ae4212577c010ba9c2ca7e7590e87f6d1296541e78a47b92086910488"
+      "sha256": "d45d8c7a920e331c315e34152918944a1bc92fed2436a70799c803a8c9ff7eba"
     },
     "cfl/cfl_checksum.qv": {
       "clause_count": 4,
@@ -431,8 +515,8 @@
       "sha256": "cf7b683de6a1d973a81aa9e68d2fc6f445e72670a1edc3fff0536f7fe9488161"
     },
     "cfl/cfl_container.qv": {
-      "clause_count": 24,
-      "declaration_count": 6,
+      "clause_count": 42,
+      "declaration_count": 11,
       "declarations": [
         {
           "clauses": 4,
@@ -505,13 +589,71 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "cfl_container_variant_contains_array",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "cfl_container_variant_contains_kvlist",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "cfl_container_variant_contains_variant",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "cfl_container_adopt_variant",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "cfl_container_release_variant",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "39c51a5f565c2e1fdd1bed38414e513bf856a9ee11e23c8b6b1a611a6b207ac8"
+      "sha256": "51c1fedf15f8f30020fe56ea271604e290d1433a8f1680dff6447a0a5b5bf335"
     },
     "cfl/cfl_kv.qv": {
       "clause_count": 25,
@@ -623,8 +765,8 @@
       "sha256": "dea3cb25c93e300a4a2394f3f6784df26fcdf432fe88bc5e3d9c0e0a9e25e429"
     },
     "cfl/cfl_kvlist.qv": {
-      "clause_count": 148,
-      "declaration_count": 26,
+      "clause_count": 151,
+      "declaration_count": 27,
       "declarations": [
         {
           "clauses": 4,
@@ -972,13 +1114,29 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "cfl_kvlist_create_like",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none",
+            "struct_field_arena_return": {
+              "base_param": 0,
+              "field_name": "arena",
+              "nullable": true
+            }
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "5a345d9c0fd5d7b696f19b486941e50b66e43d0d07b0dadd576bc0f33aa59606"
+      "sha256": "3e1436cf1b4dce7dc3d0ffd89b590d2fa1c6fbb9fe9aafa79eb671c3f3bd2652"
     },
     "cfl/cfl_list.qv": {
       "clause_count": 4,

@@ -511,6 +511,23 @@ pub(super) struct AbstractState {
     /// `result_var`. Joined by union; empty in functions without
     /// `conditional_releases` calls.
     pub(super) pending_conditional_releases: BTreeSet<PendingConditionalRelease>,
+    /// Card U13 / AA1 (§C04.15.2 / §C04.33, `QCore.MultiParentBorrow`):
+    /// variable names holding a non-owning borrowed view returned by
+    /// `resource_return_borrowed_from_any(p1, p2, ..., nullable|nonnull)`.
+    /// Joined by union; releasing one directly emits `InvalidRelease`
+    /// (`Unsafe`), and using one after ANY candidate parent is released emits
+    /// `UseAfterRelease` (`Unsafe`).
+    pub(super) multi_parent_borrows: BTreeMap<String, MultiParentBorrowBinding>,
+}
+
+/// Card U13 / AA1 (§C04.15.2 / §C04.33, `QCore.MultiParentBorrow`): tracked
+/// binding for a multi-parent borrowed view.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct MultiParentBorrowBinding {
+    pub(super) parent_sites: BTreeSet<usize>,
+    pub(super) has_unknown_parent: bool,
+    pub(super) acq_line: usize,
+    pub(super) nullable: bool,
 }
 
 /// Card U15 / Y1 (§C04.25.2 / §C04.31, `QCore.ConditionalRelease`): one pending
@@ -788,6 +805,18 @@ impl AbstractState {
             .retain(|name| incoming.guarded_null.contains(name));
         for (name, &acq_line) in &incoming.arena_borrowed {
             self.arena_borrowed.entry(name.clone()).or_insert(acq_line);
+        }
+        for (name, incoming_binding) in &incoming.multi_parent_borrows {
+            self.multi_parent_borrows
+                .entry(name.clone())
+                .and_modify(|existing| {
+                    existing
+                        .parent_sites
+                        .extend(incoming_binding.parent_sites.iter().copied());
+                    existing.has_unknown_parent |= incoming_binding.has_unknown_parent;
+                    existing.nullable |= incoming_binding.nullable;
+                })
+                .or_insert_with(|| incoming_binding.clone());
         }
         if !self.member_slot_states.is_empty() || !incoming.member_slot_states.is_empty() {
             use crate::member_slot_out::MemberSlotState;
@@ -1408,6 +1437,11 @@ impl EntryCustody {
         // custody without splitting on the runtime nullness of `base->field`;
         // fail closed.
         if contract.struct_field_arena_return.is_some() {
+            return None;
+        }
+        // Card U13 / AA1 (§C04.15.2 / §C04.33): a multi-parent borrowed return
+        // cannot be seeded with a single-parent entry custody; fail closed.
+        if contract.multi_parent_borrow.is_some() {
             return None;
         }
         let base = first_free_site(cfg);
@@ -2032,6 +2066,48 @@ pub(super) fn report_derived_pointer_violations(
             _ => continue,
         }
         for (mode, place) in uses {
+            if let Some(binding) = state.multi_parent_borrows.get(place) {
+                // Card U13 / AA1 (§C04.15.2 / §C04.33): a multi-parent
+                // borrowed view is invalidated as soon as ANY candidate parent
+                // is released (`UseAfterRelease`, `Unsafe`) or becomes
+                // non-live/unknown (`UnknownAlias`, `Unknown`). Direct release
+                // is reported by `derived_custody_refusal` as `InvalidRelease`.
+                if !matches!(
+                    mode,
+                    ResourceParameterMode::Released { .. }
+                        | ResourceParameterMode::ReleasedIfHeap { .. }
+                ) {
+                    if let Some(&released_site) = binding.parent_sites.iter().find(|site| {
+                        state.resources.get(site).copied().unwrap_or(0) & RELEASED != 0
+                    }) {
+                        diagnostics.insert(LegacyDiagnostic {
+                            function: cfg.function.clone(),
+                            line: node.line,
+                            kind: LegacyDiagnosticKind::UseAfterRelease {
+                                acquisition_line: acquisition_line(
+                                    acquisition_lines,
+                                    released_site,
+                                ),
+                            },
+                        });
+                    } else if binding.has_unknown_parent
+                        || binding.parent_sites.is_empty()
+                        || binding.parent_sites.iter().any(|site| {
+                            state.unresolved_effect_sites.contains(site)
+                                || state.resources.get(site).copied().unwrap_or(0) & LIVE == 0
+                        })
+                    {
+                        diagnostics.insert(LegacyDiagnostic {
+                            function: cfg.function.clone(),
+                            line: node.line,
+                            kind: LegacyDiagnosticKind::UnknownAlias {
+                                variable: place.to_owned(),
+                            },
+                        });
+                    }
+                }
+                continue;
+            }
             let Some(pointer) = state.pointers.get(place) else {
                 continue;
             };
@@ -2110,6 +2186,36 @@ pub(super) fn report_indirect_scalar_violations(
             continue;
         };
         for base in bases {
+            if let Some(binding) = state.multi_parent_borrows.get(base) {
+                if let Some(&released_site) = binding
+                    .parent_sites
+                    .iter()
+                    .find(|site| state.resources.get(site).copied().unwrap_or(0) & RELEASED != 0)
+                {
+                    diagnostics.insert(LegacyDiagnostic {
+                        function: cfg.function.clone(),
+                        line: node.line,
+                        kind: LegacyDiagnosticKind::UseAfterRelease {
+                            acquisition_line: acquisition_line(acquisition_lines, released_site),
+                        },
+                    });
+                } else if binding.has_unknown_parent
+                    || binding.parent_sites.is_empty()
+                    || binding.parent_sites.iter().any(|site| {
+                        state.unresolved_effect_sites.contains(site)
+                            || state.resources.get(site).copied().unwrap_or(0) & LIVE == 0
+                    })
+                {
+                    diagnostics.insert(LegacyDiagnostic {
+                        function: cfg.function.clone(),
+                        line: node.line,
+                        kind: LegacyDiagnosticKind::UnknownAlias {
+                            variable: base.clone(),
+                        },
+                    });
+                }
+                continue;
+            }
             let Some(pointer) = state.pointers.get(base) else {
                 continue;
             };
@@ -3695,6 +3801,7 @@ pub(super) fn transfer(
     let before_resources = state.resources.clone();
     let before_released_bindings = state.released_bindings.clone();
     let before_arena_borrowed = state.arena_borrowed.clone();
+    let before_multi_parent_borrows = state.multi_parent_borrows.clone();
     let before_pending_ptr_handoffs = state.pending_ptr_handoffs.clone();
     let before_pending_callback_return_outs = state.pending_callback_return_outs.clone();
     let before_pending_conditional_releases = state.pending_conditional_releases.clone();
@@ -3714,6 +3821,13 @@ pub(super) fn transfer(
             ..
         } if matches!(contract.result, ResourceReturnMode::ArenaOrOwned { .. })
             || contract.struct_field_arena_return.is_some()
+    );
+    let is_multi_parent_borrow_call = matches!(
+        &node.instruction,
+        LegacyInstruction::ContractCall {
+            contract,
+            ..
+        } if contract.multi_parent_borrow.is_some()
     );
     let is_ptr_handoff_call = matches!(
         &node.instruction,
@@ -3763,6 +3877,24 @@ pub(super) fn transfer(
                 }
             } else {
                 output.arena_borrowed.remove(name);
+            }
+        }
+        if !is_multi_parent_borrow_call {
+            if let LegacyInstruction::Alias {
+                destination,
+                source,
+            } = &node.instruction
+                && name == destination
+            {
+                if let Some(binding) = before_multi_parent_borrows.get(source) {
+                    output
+                        .multi_parent_borrows
+                        .insert(destination.clone(), binding.clone());
+                } else {
+                    output.multi_parent_borrows.remove(destination);
+                }
+            } else {
+                output.multi_parent_borrows.remove(name);
             }
         }
         if !before_pending_ptr_handoffs.is_empty() && !is_ptr_handoff_call {
@@ -7915,6 +8047,160 @@ pub(super) fn apply_contract_call(
                         }
                     }
                 }
+            } else if let Some(effect) = &contract.multi_parent_borrow {
+                // Card U13 / AA1 (§C04.15.2 / §C04.33): resolve the multi-parent
+                // borrowed view via the Lean-verified `resolve_multi_parent_borrow`
+                // decision table (`QCore.MultiParentBorrow`).
+                use qcore_contract::multi_parent_borrow::{
+                    MultiParentBorrowDecision, ParentState, resolve_multi_parent_borrow,
+                };
+                if let Some(destination) = destination.filter(|place| is_indirect_place(place)) {
+                    let mut combined = AbstractPointer {
+                        unknown: effect.parent_params.is_empty(),
+                        ..AbstractPointer::default()
+                    };
+                    for &param_idx in &effect.parent_params {
+                        if let Some(ptr) = arguments
+                            .get(param_idx)
+                            .and_then(Option::as_deref)
+                            .and_then(|base| state.pointers.get(base))
+                        {
+                            combined.targets.extend(ptr.targets.iter().copied());
+                            combined.unknown |= ptr.unknown;
+                        } else {
+                            combined.unknown = true;
+                        }
+                    }
+                    diagnostics.insert(LegacyDiagnostic {
+                        function: function.to_owned(),
+                        line,
+                        kind: LegacyDiagnosticKind::UnknownAlias {
+                            variable: destination.to_owned(),
+                        },
+                    });
+                    mark_unresolved_effect(state, &combined);
+                } else {
+                    let mut parent_states = Vec::with_capacity(effect.parent_params.len());
+                    let mut parent_sites = BTreeSet::new();
+                    let mut has_unknown_parent = false;
+                    for &param_idx in &effect.parent_params {
+                        let arg = arguments.get(param_idx).and_then(Option::as_deref);
+                        let pstate = match arg.and_then(|source| state.pointers.get(source)) {
+                            Some(pointer) if !pointer.unknown && !pointer.targets.is_empty() => {
+                                parent_sites.extend(pointer.targets.iter().copied());
+                                if pointer.targets.iter().any(|site| {
+                                    state.resources.get(site).copied().unwrap_or(0) & RELEASED != 0
+                                }) {
+                                    ParentState::Released
+                                } else if pointer.targets.iter().any(|site| {
+                                    state.unresolved_effect_sites.contains(site)
+                                        || state.resources.get(site).copied().unwrap_or(0) & LIVE
+                                            == 0
+                                }) {
+                                    has_unknown_parent = true;
+                                    ParentState::Unknown
+                                } else {
+                                    ParentState::Live
+                                }
+                            }
+                            _ => {
+                                has_unknown_parent = true;
+                                ParentState::Unknown
+                            }
+                        };
+                        parent_states.push(pstate);
+                    }
+                    match resolve_multi_parent_borrow(&parent_states, effect.nullable) {
+                        MultiParentBorrowDecision::BorrowedLive { nullable } => {
+                            if let Some(destination) = destination {
+                                let derived = AbstractPointer {
+                                    targets: parent_sites.clone(),
+                                    unknown: false,
+                                    may_be_null: nullable,
+                                    derivation: Derivation::Derived {
+                                        extent: DerivedExtent::Borrowed,
+                                        const_dropped: false,
+                                        nullable,
+                                        stepped: Stepped::No,
+                                    },
+                                };
+                                state.pointers.insert(destination.to_owned(), derived);
+                                state.arena_borrowed.remove(destination);
+                                state.multi_parent_borrows.insert(
+                                    destination.to_owned(),
+                                    MultiParentBorrowBinding {
+                                        parent_sites,
+                                        has_unknown_parent: false,
+                                        acq_line: line,
+                                        nullable,
+                                    },
+                                );
+                            }
+                        }
+                        MultiParentBorrowDecision::Dangling => {
+                            if let Some(destination) = destination {
+                                let derived = AbstractPointer {
+                                    targets: parent_sites.clone(),
+                                    unknown: false,
+                                    may_be_null: effect.nullable,
+                                    derivation: Derivation::Derived {
+                                        extent: DerivedExtent::Borrowed,
+                                        const_dropped: false,
+                                        nullable: effect.nullable,
+                                        stepped: Stepped::No,
+                                    },
+                                };
+                                state.pointers.insert(destination.to_owned(), derived);
+                                state.arena_borrowed.remove(destination);
+                                state.multi_parent_borrows.insert(
+                                    destination.to_owned(),
+                                    MultiParentBorrowBinding {
+                                        parent_sites,
+                                        has_unknown_parent,
+                                        acq_line: line,
+                                        nullable: effect.nullable,
+                                    },
+                                );
+                            }
+                        }
+                        MultiParentBorrowDecision::RefuseUnknown => {
+                            diagnostics.insert(LegacyDiagnostic {
+                                function: function.to_owned(),
+                                line,
+                                kind: LegacyDiagnosticKind::Unsupported {
+                                    description: format!(
+                                        "multi-parent-borrow-parent-unknown: liveness of candidate parent(s) at `{called}` is unknown"
+                                    ),
+                                },
+                            });
+                            state.unmodeled = true;
+                            if let Some(destination) = destination {
+                                let derived = AbstractPointer {
+                                    targets: parent_sites.clone(),
+                                    unknown: true,
+                                    may_be_null: effect.nullable,
+                                    derivation: Derivation::Derived {
+                                        extent: DerivedExtent::Borrowed,
+                                        const_dropped: false,
+                                        nullable: effect.nullable,
+                                        stepped: Stepped::No,
+                                    },
+                                };
+                                state.pointers.insert(destination.to_owned(), derived);
+                                state.arena_borrowed.remove(destination);
+                                state.multi_parent_borrows.insert(
+                                    destination.to_owned(),
+                                    MultiParentBorrowBinding {
+                                        parent_sites,
+                                        has_unknown_parent: true,
+                                        acq_line: line,
+                                        nullable: effect.nullable,
+                                    },
+                                );
+                            }
+                        }
+                    }
+                }
             } else {
                 // The result carries no custody, so the destination holds no
                 // resource afterwards. Dropping the binding — rather than leaving
@@ -8436,6 +8722,26 @@ pub(super) fn derived_custody_refusal(
             line,
             kind: LegacyDiagnosticKind::InvalidRelease {
                 acquisition_line: acq_line,
+            },
+        });
+        state.unmodeled = true;
+        return;
+    }
+    // Card U13 / AA1 (§C04.15.2 / §C04.33): directly destroying a multi-parent
+    // borrowed view returned by `resource_return_borrowed_from_any` is always
+    // an invalid release (`Unsafe`), matching
+    // `QCore.MultiParentBorrow.destroy_always_unsafe`.
+    if matches!(
+        mode,
+        ResourceParameterMode::Released { .. } | ResourceParameterMode::ReleasedIfHeap { .. }
+    ) && let Some(binding) = state.multi_parent_borrows.get(source)
+        && !(pointer.targets.is_empty() && !pointer.unknown && pointer.may_be_null)
+    {
+        diagnostics.insert(LegacyDiagnostic {
+            function: function.to_owned(),
+            line,
+            kind: LegacyDiagnosticKind::InvalidRelease {
+                acquisition_line: binding.acq_line,
             },
         });
         state.unmodeled = true;
