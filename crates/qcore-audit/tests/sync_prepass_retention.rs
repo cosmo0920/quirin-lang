@@ -53,6 +53,7 @@ void test_case(void)
     struct engine e;
     struct box b;
 
+    pthread_cond_init(&b.cond, NULL);
     e.data = &b;
     mk_utils_worker_spawn(WORKER, &b, &tid);
     unlink("fixture.log");
