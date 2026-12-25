@@ -128,11 +128,6 @@ contract {
 //   worker runtime likewise) without freeing `server`; borrows `server`.
 //
 // Fail-closed omissions:
-// - `flb_http_stream_destroy` (`src/flb_http_common.c:1596-1610`): frees
-//   `stream` only when `stream->releasable` is set (true for
-//   `flb_http_stream_create`, false for embedded streams such as
-//   `&session->stream`); custody chosen by a runtime flag, so omitted rather
-//   than claiming `resource_released` or `resource_borrowed`.
 // - `flb_input_http_server_options_init` (`src/http_server/flb_http_server.c:1328-1397`):
 //   through `flb_http_server_options_init_from_input` (lines 1275-1307) stores
 //   `user_data`, `request_callback` and pointers into `input_instance`
@@ -319,4 +314,18 @@ contract {
     ensures normal resource_retained_by(parent, result, nullable);
     ensures normal resource_retained_by(user_data, result, nullable);
     ensures normal resource_return_owned(nullable);
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card U2-Harvest):
+// - `flb_http_stream_destroy` (`src/flb_http_common.c:1596-1610`):
+//   NULL-guarded (`if (stream != NULL)`), unlinks `&stream->_head` if linked,
+//   tears down embedded `&stream->request` and `&stream->response` (without
+//   freeing `parent` or `user_data`), and frees `stream` iff
+//   `stream->releasable` is set (`FLB_TRUE` in `flb_http_stream_create`,
+//   unset in `flb_http_stream_init`). Origin-dispatched destructor (C04.25).
+extern fn flb_http_stream_destroy(stream: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released_if_heap(stream, nullable);
+    ensures normal resource_return_none();
 };

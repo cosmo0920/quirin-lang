@@ -1,0 +1,21 @@
+// Contracts for src/flb_http_client_http2.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave P2):
+// - `flb_http2_request_commit` (`src/flb_http_client_http2.c:602-836`,
+//   `include/fluent-bit/flb_http_client_http2.h:45`): formats authority via
+//   `http2_request_set_authority` (`:135-173`) if unset, allocates a temporary
+//   `nghttp2_nv` header array freed on all post-allocation exits (`:728`,
+//   `:784`, `:816`, `:825`), submits the HTTP/2 request via
+//   `nghttp2_submit_request` with internal static
+//   `http2_data_source_read_callback` (`:443-498`), and flushes frames via
+//   `nghttp2_session_send` (all registered nghttp2 callbacks are TU-static
+//   functions manipulating internal `session`/`stream` buffers only). Borrows
+//   `request` and returns `0` or a negative error code.
+extern fn flb_http2_request_commit(request: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(request);
+    ensures normal resource_return_none();
+};

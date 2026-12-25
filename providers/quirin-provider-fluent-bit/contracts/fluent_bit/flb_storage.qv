@@ -24,3 +24,17 @@ contract {
     ensures normal resource_borrowed(ctx);
     ensures normal resource_return_borrowed_from(ctx, nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave P3):
+// - `metrics_context_create` (`src/flb_storage.c:29-64`, `static`, unique
+//   across the tree): allocates a fresh `struct cmt *` via `cmt_create()`
+//   (returning `NULL` on OOM without touching `sm`), creates five storage
+//   gauges owned by `cmt` via `cmt_gauge_create` storing non-owning gauge
+//   pointers in `sm->cmt_*`, and returns the caller-owned `struct cmt *`.
+//   Borrows `sm`; invokes no callbacks.
+extern fn metrics_context_create(sm: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(sm);
+    ensures normal resource_return_owned(nullable);
+};

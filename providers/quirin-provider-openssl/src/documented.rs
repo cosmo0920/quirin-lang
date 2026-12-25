@@ -269,6 +269,13 @@ pub enum Premise {
     /// the `i32` at this position: the holder keeps the caller's descriptor
     /// (`SSL_set_fd`), which stays the caller's (`resource_borrowed`).
     DescriptorKind(usize),
+    /// Card **U8** (`OPENSSL-EVP-DISPATCH-PREMISE`, C04.18.9): `requires
+    /// resource_premise(openssl_evp_dispatch_callbacks, FORMULA)`
+    /// ([`EVP_DISPATCH_STATEMENT`]): an EVP operation (`EVP_PKEY_sign_init`,
+    /// `EVP_DigestUpdate`, `EVP_DigestFinal_ex`) dispatches through its
+    /// context's provider/method/engine callbacks (`#slots(#args)`), which
+    /// change no custody the caller holds (`#inert`).
+    EvpDispatch,
 }
 
 /// The name of the unstated-slots premise.
@@ -388,6 +395,15 @@ pub const LOADED_ENGINE_STATEMENT: &str = "quant all #f in #slots(#of(ENGINE, #a
 /// Card **OPENSSL-CLIENT-CERT-ENGINE-SETTER**: the engine's init function, a
 /// slot run on an ENGINE a call is handed, never by a free.
 pub const ENGINE_INIT: &str = "engine_st.engine_init";
+
+/// Card **U8** (`OPENSSL-EVP-DISPATCH-PREMISE`): the name of the EVP dispatch
+/// callbacks premise.
+pub const EVP_DISPATCH: &str = "openssl_evp_dispatch_callbacks";
+
+/// Its statement (C04.18.9). Every EVP provider, method, or engine dispatch
+/// callback invoked through the call's context argument (`#slots(#args)`)
+/// takes, releases, or retains nothing the caller holds (`#inert`).
+pub const EVP_DISPATCH_STATEMENT: &str = "quant all #f in #slots(#args): #f |-> #inert";
 
 /// Card **OPENSSL-FREE-REMAINING-INDIRECT-CALLBACKS**: every teardown slot
 /// (a [`SLOTS`] or [`SOURCE_SLOTS`] key run when an object is freed in
@@ -1049,6 +1065,16 @@ pub const EX_DATA_AUDIT: &[(&str, ExData)] = &[
             classes: &["EVP_PKEY", "RSA", "DSA", "DH", "EC_KEY", "ENGINE"],
             how: "the last reference frees the EVP_PKEY, a legacy key's RSA, DSA, DH or \
                   EC_KEY, and may drop an ENGINE's last reference",
+        },
+    ),
+    (
+        "EVP_PKEY_sign_init",
+        // Card U8: evp_pkey_signature_init may fetch an EVP_SIGNATURE provider
+        // implementation, triggering provider/config initialization that may
+        // create and free engines.
+        ExData::Runs {
+            classes: &["ENGINE"],
+            how: "provider/config initialization during signature fetch may create and free engines",
         },
     ),
     (
@@ -3841,6 +3867,15 @@ const EX_DATA_ONLY: &[Premise] = &[Premise::ExDataCallbacks];
 /// and retains `buf` in its nullable result.
 const BIO_MEM_BUF: &[Premise] = &[Premise::ExDataCallbacks, Premise::RetainsResult(0)];
 
+/// Card **U8**: EVP digest operations (`EVP_DigestUpdate`, `EVP_DigestFinal_ex`)
+/// dispatch through the context's provider/method callbacks.
+const EVP_DISPATCH_ONLY: &[Premise] = &[Premise::EvpDispatch];
+
+/// Card **U8**: `EVP_PKEY_sign_init(ctx)` dispatches through the context's
+/// provider/method/engine callbacks and may trigger provider/engine ex_data
+/// callbacks during signature fetch.
+const EVP_DISPATCH_EX_DATA: &[Premise] = &[Premise::EvpDispatch, Premise::ExDataCallbacks];
+
 /// Card **FQ-34** (`OPENSSL-DESCRIPTOR-RETENTION`): `SSL_set_fd(s, fd)`. The
 /// SSL at 0 keeps the caller's descriptor at 1 (the shape's retention, with
 /// its `descriptor` kind); installing the new BIO frees the SSL's previous
@@ -4131,6 +4166,24 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         "resource_library_version(openssl, since \"0.9.7\")",
         Plain,
     ),
+    // Card U8.
+    with(
+        "EVP_DigestFinal_ex",
+        "EVP_DigestInit",
+        "1.0.2",
+        DOC_1_0_2,
+        Plain,
+        EVP_DISPATCH_ONLY,
+    ),
+    // Card U8.
+    with(
+        "EVP_DigestUpdate",
+        "EVP_DigestInit",
+        "1.0.2",
+        DOC_1_0_2,
+        Plain,
+        EVP_DISPATCH_ONLY,
+    ),
     entry(
         "EVP_EncodeBlock",
         "EVP_EncodeInit",
@@ -4171,6 +4224,15 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
             sentence: "If key is NULL, nothing is done.",
         },
         PKEY_FREED,
+    ),
+    // Card U8.
+    with(
+        "EVP_PKEY_sign_init",
+        "EVP_PKEY_sign",
+        "1.0.2",
+        DOC_1_0_2,
+        Plain,
+        EVP_DISPATCH_EX_DATA,
     ),
     // Card MISSING-CONTRACTS-53: the configuration it loads may create and
     // free engines, as OPENSSL_init_ssl's does.

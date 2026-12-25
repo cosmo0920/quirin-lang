@@ -2392,6 +2392,9 @@ fn result_matches(
                     }
                 }
         }
+        // Card U3 (§C04.24): an arena-conditional return cannot be validated
+        // against a single unsplit body summary; fail closed.
+        ResourceReturnMode::ArenaOrOwned { .. } => false,
     }
 }
 

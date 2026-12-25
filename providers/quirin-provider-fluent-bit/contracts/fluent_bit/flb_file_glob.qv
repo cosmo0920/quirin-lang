@@ -1,0 +1,40 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Contracts for `src/flb_file_glob.c` — resource-projection vocabulary
+// version 1 (`resource_view`).
+//
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave P1):
+// - `glob_posix` (`src/flb_file_glob.c:329-379`, file-static, unique across
+//   the tree): optionally expands leading tilde (freeing its temporary buffer),
+//   runs POSIX `glob` and `globfree(&matches)`, and synchronously invokes
+//   `callback(matches.gl_pathv[i], data)` (`:364`) without storing, rebinding,
+//   or taking the address of `callback` or `data`. Borrows all arguments;
+//   returns a `FLB_FILE_GLOB_*` status code.
+
+extern fn glob_posix(pattern: ptr<const, u8>,
+                     flags: u32,
+                     callback: fnptr,
+                     data: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pattern);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_borrowed(callback);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_callback_invoked(callback, _, data);
+    ensures normal resource_return_none();
+};

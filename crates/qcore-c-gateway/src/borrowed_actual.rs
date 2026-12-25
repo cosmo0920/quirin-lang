@@ -339,6 +339,7 @@ fn result_code(result: qcore_schemas::contract::ResourceReturnMode) -> &'static 
         qcore_schemas::contract::ResourceReturnMode::Reallocated { .. } => "reallocated",
         qcore_schemas::contract::ResourceReturnMode::Derived { .. } => "derived",
         qcore_schemas::contract::ResourceReturnMode::Removed { .. } => "removed",
+        qcore_schemas::contract::ResourceReturnMode::ArenaOrOwned { .. } => "arena_or_owned",
     }
 }
 

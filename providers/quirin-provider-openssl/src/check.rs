@@ -119,7 +119,8 @@ pub use crate::documented::{
     UNSTATED_SLOTS, UNSTATED_SLOTS_STATEMENT, nullable_argument,
 };
 pub use crate::documented::{
-    BUILTIN_ENGINE, BUILTIN_ENGINE_STATEMENT, ENGINE_INIT, LOADED_ENGINE_STATEMENT,
+    BUILTIN_ENGINE, BUILTIN_ENGINE_STATEMENT, ENGINE_INIT, EVP_DISPATCH, EVP_DISPATCH_STATEMENT,
+    LOADED_ENGINE_STATEMENT,
 };
 
 /// The crate name a request's translation unit carries.
@@ -1540,6 +1541,9 @@ pub fn expected_clauses(
                 "ensures normal resource_kind({}, descriptor)",
                 name(*position)?
             ),
+            Premise::EvpDispatch => format!(
+                "requires resource_premise({EVP_DISPATCH}, {EVP_DISPATCH_STATEMENT})"
+            ),
             Premise::CallbackInvoked {
                 callback,
                 arguments,
@@ -1775,6 +1779,8 @@ mod tests {
             // Card OPENSSL-CLIENT-CERT-ENGINE-SETTER.
             (BUILTIN_ENGINE, BUILTIN_ENGINE_STATEMENT),
             (LOADED_TEARDOWN, LOADED_ENGINE_STATEMENT),
+            // Card U8.
+            (EVP_DISPATCH, EVP_DISPATCH_STATEMENT),
         ] {
             let formula = premise_text(name, statement);
             let prose = format!(
@@ -1820,8 +1826,10 @@ mod tests {
         // Card FQ-34: SSL_set_fd names the BIO free, ex_data and built-in BIO
         // method premises (124 together). Card K6: EVP_MD_fetch names the
         // ex_data premise (125). Card U7: BIO_new_mem_buf names the ex_data
-        // premise (126).
-        assert_eq!(refused, 126);
+        // premise (126). Card U8: EVP_PKEY_sign_init names EvpDispatch +
+        // ExDataCallbacks (+2), EVP_DigestUpdate and EVP_DigestFinal_ex name
+        // EvpDispatch (+2) (130).
+        assert_eq!(refused, 130);
     }
 
     #[test]
@@ -3309,8 +3317,9 @@ mod tests {
         // The audit's count: the 29 declarations this card premised and
         // SSL_CTX_use_certificate_chain_file; card MISSING-CONTRACTS-53 adds
         // EVP_default_properties_is_fips_enabled; card FQ-34 adds SSL_set_fd;
-        // card K6 adds EVP_MD_fetch; card U7 adds BIO_new_mem_buf.
-        assert_eq!(runs, 34);
+        // card K6 adds EVP_MD_fetch; card U7 adds BIO_new_mem_buf; card U8 adds
+        // EVP_PKEY_sign_init.
+        assert_eq!(runs, 35);
         for documented in DOCUMENTED {
             let audited = EX_DATA_AUDIT.iter().any(|(f, _)| *f == documented.function);
             if creates_or_frees(documented.shape) {
@@ -4699,6 +4708,39 @@ mod tests {
             assert_ne!(wrong, text);
             let outcome = check_function(path, &wrong, "BIO_new_mem_buf");
             assert!(outcome.is_err(), "drift {index}: {outcome:?}");
+        }
+    }
+
+    /// Card U8: `EVP_PKEY_sign_init`, `EVP_DigestUpdate`, and
+    /// `EVP_DigestFinal_ex` carry `Premise::EvpDispatch`
+    /// (`openssl_evp_dispatch_callbacks`), and `EVP_PKEY_sign_init` also
+    /// carries `Premise::ExDataCallbacks`. Dropping or altering the premise is
+    /// refused.
+    #[test]
+    fn evp_dispatch_premise_is_checked() {
+        let evp_clause = premise_text(EVP_DISPATCH, EVP_DISPATCH_STATEMENT);
+        for function in [
+            "EVP_PKEY_sign_init",
+            "EVP_DigestUpdate",
+            "EVP_DigestFinal_ex",
+        ] {
+            let (path, text) = module_of(function);
+            check_function(path, text, function).expect("the declaration is documented");
+            let start = text.find(&format!("extern fn {function}(")).unwrap();
+            let end = start + text[start..].find("};").unwrap();
+            assert!(text[start..end].contains(&evp_clause), "{function}");
+            let dropped = format!(
+                "{}{}{}",
+                &text[..start],
+                text[start..end].replacen(&evp_clause, "", 1),
+                &text[end..]
+            );
+            assert_ne!(dropped, *text, "{function}");
+            let outcome = check_function(path, &dropped, function);
+            assert!(
+                outcome.is_err(),
+                "{function} without {EVP_DISPATCH}: {outcome:?}"
+            );
         }
     }
 }

@@ -2008,6 +2008,34 @@ impl Parser<'_> {
                 {
                     arguments[parameter] = Some("0".to_owned());
                 }
+                // Card U3 (§C04.24): preserve null pointer constants and
+                // structural non-heap addresses (`&local`, `&parent->field`,
+                // `&local.field`) at `arena_param` so transfer can dispatch
+                // cleanly between heap-owned, region-borrowed, and fail-closed
+                // `Unknown`.
+                if let ResourceReturnMode::ArenaOrOwned { arena_param, .. } = contract.result
+                    && let Some(raw_arg) =
+                        raw_arguments.as_ref().and_then(|args| args.get(arena_param))
+                {
+                    let stripped = strip_parentheses(raw_arg);
+                    if return_call::is_null_pointer_constant(raw_arg) {
+                        arguments[arena_param] = Some("0".to_owned());
+                    } else if let ["&", name] = stripped
+                        && is_identifier(name)
+                    {
+                        arguments[arena_param] = Some(format!("&{name}"));
+                    } else if let ["&", base, "-", ">", field] = stripped
+                        && is_identifier(base)
+                        && is_identifier(field)
+                    {
+                        arguments[arena_param] = Some(format!("&{base}->{field}"));
+                    } else if let ["&", base, ".", field] = stripped
+                        && is_identifier(base)
+                        && is_identifier(field)
+                    {
+                        arguments[arena_param] = Some(format!("&{base}.{field}"));
+                    }
+                }
                 // Card W43-LIBC-RESULT-ALIAS: a derived result names its base,
                 // and the base must be something this projection can look up.
                 // `derived_base` reads a place, a place plus or minus one

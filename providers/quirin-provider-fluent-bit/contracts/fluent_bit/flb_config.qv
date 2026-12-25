@@ -55,3 +55,18 @@ contract {
     ensures normal resource_out_derived(out, telemetry, nonnull);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave P3):
+// - `flb_config_init` (`src/flb_config.c:302-611`, prototype
+//   `include/fluent-bit/flb_config.h:408`): allocates `struct flb_config` via
+//   `flb_calloc(1, sizeof(struct flb_config))` (`:309`), initializes worker TLS,
+//   `cf_main`, `router`, `telemetry_metrics_logs_tag_records_ht`, `env`,
+//   multiline core, static plugin descriptors, and `dso_plugins`. Releases
+//   partial allocations and returns `NULL` on every failure path; returns the
+//   caller-owned `struct flb_config *` on success (released by
+//   `flb_config_exit`).
+extern fn flb_config_init() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_owned(nullable);
+};

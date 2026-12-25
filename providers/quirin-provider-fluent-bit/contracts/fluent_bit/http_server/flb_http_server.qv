@@ -140,10 +140,17 @@ contract {
 //   `flb_downstream_conn_event_resume` invoking connection/request callbacks
 //   with unproven effects and conditionally adopts/closes `fd` only when
 //   `fd != FLB_INVALID_SOCKET`.
-// - `flb_http_server_session_destroy` (`:1809-1865`, header `:248`): frees
-//   `session` conditionally on the runtime flag `session->releasable`
-//   (`:1861-1863`), which cannot be expressed as `resource_released` or
-//   `resource_borrowed` in `resource_contract_v1`.
+// - `flb_http_server_session_destroy` (`:1809-1865`, header `:248`): even with
+//   `resource_released_if_heap` (C04.25) covering the `session->releasable`
+//   branch (`:1861-1863`), at `:1827-1829` it calls
+//   `flb_downstream_conn_release(connection)` (`src/flb_downstream.c:777-812`),
+//   which on a thread-safe downstream with an active non-current
+//   `event_coroutine` (`:785-795`, `:807-809`) calls
+//   `flb_downstream_conn_event_resume(connection)` (`src/flb_downstream.c:1112-1151`),
+//   resuming the async coroutine and invoking unmodeled
+//   `connection->event_parent_callback(callback_data)` (`:1145`) and
+//   `connection->event_callback(connection)` (`:54`, `:133`); omitted
+//   fail-closed.
 // - `flb_http_server_runtime_start` (`:1170-1212`, static): delegates to
 //   `flb_downstream_worker_runtime_start` (`:1202`), spawning worker threads
 //   that invoke `session->cb_worker_init(session, session->user_data)` and

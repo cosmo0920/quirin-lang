@@ -111,3 +111,22 @@ contract {
     ensures normal resource_borrowed(router);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave P3):
+// - `router_match` (`src/flb_router.c:38-142`, `static inline`, unique across
+//   the tree): read-only wildcard/regex matcher called by `flb_router_match`
+//   (`:147`) and recursively by itself (`:113,118`). Reads `tag[0..tag_len]`,
+//   `match`, and (under `FLB_HAVE_REGEX`) `match_r->regex` via `onig_match`;
+//   allocates, stores, and frees nothing. Borrows all four arguments.
+extern fn router_match(tag: ptr<const, u8>,
+                       tag_len: i32,
+                       match: ptr<const, u8>,
+                       match_r: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_borrowed(match);
+    ensures normal resource_borrowed(match_r);
+    ensures normal resource_return_none();
+};

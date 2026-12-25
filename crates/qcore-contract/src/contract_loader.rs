@@ -3297,6 +3297,33 @@ fn load_function_in(
                 owned_unless = Some(index(parameter)?);
                 Some((ResourceReturnMode::Owned { nullable }, Some(word)))
             }
+            // Card U3 (§C04.24): arena-conditional return custody
+            // (`resource_return_arena_or_owned(arena, nullable|nonnull)`).
+            [crate::arena_conditional::PREDICATE_NAME, ..] => {
+                let param_names: Vec<&str> = decl
+                    .parameters
+                    .iter()
+                    .map(|p| p.name.value.as_str())
+                    .collect();
+                let param_types: Vec<&str> = decl
+                    .parameters
+                    .iter()
+                    .map(|p| p.type_source.as_str())
+                    .collect();
+                let parsed = crate::arena_conditional::parse_arena_conditional_clause(
+                    expression,
+                    &param_names,
+                    &param_types,
+                )
+                .map_err(|err| err.to_string())?;
+                Some((
+                    ResourceReturnMode::ArenaOrOwned {
+                        arena_param: parsed.arena_param,
+                        nullable: parsed.nullable,
+                    },
+                    Some(ValidityWord::Pointer),
+                ))
+            }
             ["resource_return_removed", parameter, null] => {
                 let (nullable, word) = validity(null)?;
                 Some((
@@ -3719,6 +3746,18 @@ fn load_function_in(
             }
             *const_dropped = parameter_types[parameter] == "ptr<const, u8>"
                 && return_type.starts_with("ptr<mut,");
+        }
+        if let ResourceReturnMode::ArenaOrOwned { arena_param, .. } = result {
+            if parameters[arena_param] != ResourceParameterMode::Borrowed {
+                return Err(
+                    "`resource_return_arena_or_owned` requires a borrowed arena parameter".into(),
+                );
+            }
+            if !return_type.starts_with("ptr<") {
+                return Err(
+                    "`resource_return_arena_or_owned` requires a pointer return type".into(),
+                );
+            }
         }
         if let ResourceReturnMode::Removed {
             parameter,
@@ -6039,5 +6078,168 @@ contract {
         )
         .expect_err("non-heap kind on `resource_released_if_heap` must be rejected");
         assert!(err.contains("heap only"), "unexpected error: {err}");
+    }
+}
+
+#[cfg(test)]
+mod arena_conditional_loader_tests {
+    use super::*;
+
+    fn load_single(source: &str) -> Result<ResourceContracts, String> {
+        load_resource_contract_sources(&BTreeMap::from([(
+            "arena_conditional.qv".to_owned(),
+            format!("module contract;\n{source}"),
+        )]))
+    }
+
+    #[test]
+    fn loads_nullable_and_nonnull_arena_or_owned() {
+        let contracts = load_single(
+            "\
+extern fn item_create_in(arena: ptr<mut, u8>, count: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(arena);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_return_arena_or_owned(arena, nullable);
+};
+
+extern fn item_create_in_nonnull(count: usize, arena: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(count);
+    ensures normal resource_borrowed(arena);
+    ensures normal resource_return_arena_or_owned(arena, nonnull);
+};
+",
+        )
+        .expect("nullable and nonnull `resource_return_arena_or_owned` must load");
+        assert_eq!(
+            contracts.contract("item_create_in").unwrap().result,
+            ResourceReturnMode::ArenaOrOwned {
+                arena_param: 0,
+                nullable: true,
+            }
+        );
+        assert_eq!(
+            contracts.contract("item_create_in_nonnull").unwrap().result,
+            ResourceReturnMode::ArenaOrOwned {
+                arena_param: 1,
+                nullable: false,
+            }
+        );
+    }
+
+    #[test]
+    fn rejects_non_pointer_return_type_for_arena_or_owned() {
+        let err = load_single(
+            "\
+extern fn bad_ret(arena: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(arena);
+    ensures normal resource_return_arena_or_owned(arena, nullable);
+};
+",
+        )
+        .expect_err("non-pointer return type must be rejected");
+        assert!(err.contains("pointer"), "unexpected error: {err}");
+    }
+
+    #[test]
+    fn rejects_non_pointer_and_double_pointer_arena_param() {
+        let scalar_err = load_single(
+            "\
+extern fn bad_scalar_arena(arena: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(arena);
+    ensures normal resource_return_arena_or_owned(arena, nullable);
+};
+",
+        )
+        .expect_err("scalar arena parameter must be rejected");
+        assert!(
+            scalar_err.contains("depth-one pointer"),
+            "unexpected error: {scalar_err}"
+        );
+
+        let double_ptr_err = load_single(
+            "\
+extern fn bad_double_ptr(arena: ptr<mut, ptr<mut, u8>>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(arena);
+    ensures normal resource_return_arena_or_owned(arena, nullable);
+};
+",
+        )
+        .expect_err("double-pointer arena parameter must be rejected");
+        assert!(
+            double_ptr_err.contains("depth-one pointer"),
+            "unexpected error: {double_ptr_err}"
+        );
+    }
+
+    #[test]
+    fn rejects_non_borrowed_arena_param() {
+        let err = load_single(
+            "\
+extern fn bad_arena_mode(arena: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(arena, nullable);
+    ensures normal resource_return_arena_or_owned(arena, nullable);
+};
+",
+        )
+        .expect_err("non-borrowed arena parameter must be rejected");
+        assert!(err.contains("borrowed"), "unexpected error: {err}");
+    }
+
+    #[test]
+    fn rejects_duplicate_and_conflicting_return_modes() {
+        for extra in [
+            "ensures normal resource_return_arena_or_owned(arena, nullable);",
+            "ensures normal resource_return_owned(nullable);",
+            "ensures normal resource_return_none();",
+        ] {
+            let err = load_single(&format!(
+                "\
+extern fn bad_dup(arena: ptr<mut, u8>) -> ptr<mut, u8>
+contract {{
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(arena);
+    ensures normal resource_return_arena_or_owned(arena, nullable);
+    {extra}
+}};
+"
+            ))
+            .expect_err("conflicting return mode must be rejected");
+            assert!(
+                err.contains("duplicate result mode"),
+                "unexpected error: {err}"
+            );
+        }
+    }
+
+    #[test]
+    fn rejects_non_heap_return_kind() {
+        let err = load_single(
+            "\
+extern fn bad_kind(arena: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(arena);
+    ensures normal resource_return_arena_or_owned(arena, nullable);
+    ensures normal resource_return_kind(stream);
+};
+",
+        )
+        .expect_err("non-heap return kind must be rejected");
+        assert!(
+            err.contains("result kind requires an owned result"),
+            "unexpected error: {err}"
+        );
     }
 }

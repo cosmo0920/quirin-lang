@@ -1848,7 +1848,8 @@ impl Parser<'_> {
                         }
                         ResourceReturnMode::Reallocated { .. }
                         | ResourceReturnMode::Removed { .. }
-                        | ResourceReturnMode::Derived { .. } => false,
+                        | ResourceReturnMode::Derived { .. }
+                        | ResourceReturnMode::ArenaOrOwned { .. } => false,
                     }
                 }
             }

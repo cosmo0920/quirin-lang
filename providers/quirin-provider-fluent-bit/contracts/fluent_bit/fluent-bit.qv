@@ -14,3 +14,54 @@ contract {
     ensures normal resource_borrowed(value);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave P3):
+// - `generate_config_requested` (`src/fluent-bit.c:2003-2064`, `static`, unique
+//   across the tree): read-only scan of `argv[1..argc]` against static
+//   `long_opts`/`short_opts` using `strcmp`, `strncmp`, `strchr`, `strlen`;
+//   returns `FLB_TRUE` or `FLB_FALSE`. Borrows `argc` and `argv`; allocates,
+//   stores, and frees nothing.
+// - `yaml_write_string_list` (`src/fluent-bit.c:1235-1254`, `static`, unique
+//   across the tree): writes `name` and each `flb_slist_entry` string from
+//   `entries` to `stream` via `fprintf`, `fputs`, `yaml_write_quoted_string`,
+//   and `fputc`, returning `0`. Borrows all three arguments without opening,
+//   closing, allocating, retaining, or freeing anything.
+// - `yaml_write_properties` (`src/fluent-bit.c:1129-1207`, `static`, unique
+//   across the tree): walks `properties->list` and writes YAML key/value
+//   properties to `stream` via `yaml_write_indent`, `fputs`,
+//   `yaml_write_quoted_string`, and `fputc`, returning `0` or `-1`. Borrows
+//   all four arguments without opening, closing, allocating, retaining, or
+//   freeing anything.
+
+extern fn generate_config_requested(argc: i32,
+                                    argv: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(argc);
+    ensures normal resource_borrowed(argv);
+    ensures normal resource_return_none();
+};
+
+extern fn yaml_write_string_list(stream: ptr<mut, u8>,
+                                 name: ptr<const, u8>,
+                                 entries: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(entries);
+    ensures normal resource_return_none();
+};
+
+extern fn yaml_write_properties(stream: ptr<mut, u8>,
+                                properties: ptr<mut, u8>,
+                                indentation: i32,
+                                sequence_entry: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_borrowed(properties);
+    ensures normal resource_borrowed(indentation);
+    ensures normal resource_borrowed(sequence_entry);
+    ensures normal resource_return_none();
+};

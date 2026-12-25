@@ -1,0 +1,15 @@
+// Contracts for src/proxy/go/go.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave P4):
+// - `proxy_go_custom_unregister` (`src/proxy/go/go.c:376-382`,
+//   `src/proxy/go/go.h:91`): unconditionally dereferences `data` as
+//   `struct flbgo_custom_plugin *plugin`, calls `flb_free(plugin->name)` and
+//   `flb_free(plugin)`. No callbacks invoked. Releases nonnull `data`.
+extern fn proxy_go_custom_unregister(data: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(data, nonnull);
+    ensures normal resource_return_none();
+};

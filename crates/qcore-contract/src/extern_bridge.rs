@@ -191,10 +191,16 @@ pub fn declared_contract(
         )
     })?;
     let result_mode = return_mode(contract.result).ok_or_else(|| {
-        format!(
-            "`{name}`: a derived result (card W43-LIBC-RESULT-ALIAS) has no extern-call model; \
-             the checked extern-call route admits only fresh, reallocated or no custody"
-        )
+        if matches!(contract.result, ResourceReturnMode::ArenaOrOwned { .. }) {
+            format!(
+                "`{name}`: `resource_return_arena_or_owned` (§C04.24) has no extern-call model"
+            )
+        } else {
+            format!(
+                "`{name}`: a derived result (card W43-LIBC-RESULT-ALIAS) has no extern-call model; \
+                 the checked extern-call route admits only fresh, reallocated or no custody"
+            )
+        }
     })?;
     Ok(DeclaredContract {
         parameters,
@@ -248,7 +254,9 @@ const fn return_mode(mode: ResourceReturnMode) -> Option<ContractReturnMode> {
             parameter,
             nullable,
         }),
-        ResourceReturnMode::Derived { .. } | ResourceReturnMode::Removed { .. } => None,
+        ResourceReturnMode::Derived { .. }
+        | ResourceReturnMode::Removed { .. }
+        | ResourceReturnMode::ArenaOrOwned { .. } => None,
     }
 }
 

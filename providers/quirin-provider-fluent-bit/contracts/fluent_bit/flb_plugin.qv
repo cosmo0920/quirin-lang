@@ -1,0 +1,45 @@
+// Contracts for src/flb_plugin.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave P3):
+// - `get_handle` (`src/flb_plugin.c:81-92`, `static`, unique across the tree):
+//   calls `dlopen(path, RTLD_LAZY)` and returns the opened DSO handle (or
+//   `NULL` on failure, logging `dlerror()`). Borrows `path`; returned handle
+//   is caller-owned, nullable, of kind `dynamic_library` (closed by `dlclose`
+//   at `src/flb_plugin.c:226,237,335` and `destroy_plugin:177`, matching
+//   `libc/dlfcn.qv`).
+// - `destroy_plugin` (`src/flb_plugin.c:174-180`, `static`, unique across the
+//   tree): unconditionally dereferences `plugin` (`plugin->path`), destroys
+//   `plugin->path` (`flb_sds_destroy`), closes `plugin->dso_handle`
+//   (`dlclose`), unlinks `&plugin->_head` (`mk_list_del`), and frees `plugin`
+//   (`flb_free`).
+//
+// Fail-closed omissions:
+// - `flb_plugin_load_router` (`src/flb_plugin.c:339-367`): under
+//   `FLB_HAVE_PROXY_GO` (enabled in the pinned build), calls
+//   `flb_plugin_proxy_create(path, 0, config)` (`:356`), which calls
+//   `flb_plugin_proxy_register` (`src/flb_plugin_proxy.c:644`) and invokes the
+//   loaded Go plugin's `dlsym`'d `cb_register(def)` callback (`:515`); both
+//   `flb_plugin_load` and `flb_plugin_proxy_create` are also `outer_contract_v1`
+//   DSO loaders (`outer.qv`).
+// - `load_classic_plugins_sections` (`src/flb_plugin.c:378-412`, `static`):
+//   calls `flb_plugin_load_router(entry->val->data.as_string, config)` (`:404`),
+//   inheriting the same unmodeled external callback and `outer_contract_v1`
+//   boundary.
+
+extern fn get_handle(path: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(path);
+    ensures normal resource_return_owned(nullable);
+    ensures normal resource_return_kind(dynamic_library);
+};
+
+extern fn destroy_plugin(plugin: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_unpublished(plugin, _head);
+    ensures normal resource_released(plugin, nonnull);
+    ensures normal resource_return_none();
+};

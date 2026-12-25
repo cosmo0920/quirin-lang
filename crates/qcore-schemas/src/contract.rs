@@ -112,6 +112,23 @@ pub enum ResourceReturnMode {
         nullable: bool,
         const_dropped: bool,
     },
+    /// Card U3 (§C04.24): `resource_return_arena_or_owned(arena, nullable|nonnull)`.
+    ///
+    /// Models constructors such as CFL's `*_in(struct cfl_arena *arena, ...)`
+    /// that return a fresh heap-owned allocation when `arena == NULL` and an
+    /// arena-carved region-borrowed handle when `arena != NULL`:
+    /// - actual at `arena_param` proven `NULL` -> behaves identically to
+    ///   `ResourceReturnMode::Owned { nullable }` (mints a heap obligation);
+    /// - actual at `arena_param` proven non-null -> behaves identically to
+    ///   `ResourceReturnMode::Derived { parameter: arena_param, extent: DerivedExtent::Borrowed, nullable, const_dropped: false }`
+    ///   (no caller `free` obligation; invalidated when `arena` is released;
+    ///   freeing it directly is `Unsafe`);
+    /// - actual at `arena_param` has undecided nullness -> refuses fail-closed
+    ///   as `Unknown` (`arena-nullness-undecided`).
+    ArenaOrOwned {
+        arena_param: usize,
+        nullable: bool,
+    },
 }
 
 /// Which part of the base object a [`ResourceReturnMode::Derived`] result may

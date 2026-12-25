@@ -146,3 +146,51 @@ contract {
     ensures normal resource_written(dropped_bytes);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave P1):
+// - `update_logs_tag_records_untracked` (`src/flb_input_chunk.c:107-119`,
+//   file-static, unique across the tree): returns early when
+//   `!in->cmt_logs_tag_records_untracked || records == 0`, otherwise calls
+//   `cmt_counter_add` with borrowed `flb_input_name(in)` and `reason`. Borrows
+//   all arguments; no retention or custody transfer.
+// - `flb_input_chunk_ring_buffer_enqueue_log_routing`
+//   (`src/flb_input_chunk.c:3769-3777`,
+//   `include/fluent-bit/flb_input_chunk.h:137`): delegates directly to
+//   `append_to_ring_buffer(in, event_type, FLB_INPUT_CHUNK_RAW_LOG_ROUTING,
+//   records, tag, tag_len, buf, buf_size)`. Copies `tag` and `buf`, and
+//   enqueues a raw chunk holding `cr->ins = in` into `in->rb` for the engine
+//   collector (`resource_retained_by(in, global)`, matching
+//   `append_to_ring_buffer` in `input_chunk_helpers.qv`).
+
+extern fn update_logs_tag_records_untracked(in: ptr<mut, u8>,
+                                            ts: u64,
+                                            records: usize,
+                                            reason: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(in);
+    ensures normal resource_borrowed(ts);
+    ensures normal resource_borrowed(records);
+    ensures normal resource_borrowed(reason);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_chunk_ring_buffer_enqueue_log_routing(in: ptr<mut, u8>,
+                                                          event_type: i32,
+                                                          records: usize,
+                                                          tag: ptr<const, u8>,
+                                                          tag_len: usize,
+                                                          buf: ptr<const, u8>,
+                                                          buf_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(in);
+    ensures normal resource_borrowed(event_type);
+    ensures normal resource_borrowed(records);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(buf_size);
+    ensures normal resource_retained_by(in, global);
+    ensures normal resource_return_none();
+};

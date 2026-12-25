@@ -388,7 +388,8 @@ impl ResultDuty {
             ResourceReturnMode::None | ResourceReturnMode::Derived { .. } => Self::Absent,
             ResourceReturnMode::Owned { .. }
             | ResourceReturnMode::Reallocated { .. }
-            | ResourceReturnMode::Removed { .. } => Self::Produced,
+            | ResourceReturnMode::Removed { .. }
+            | ResourceReturnMode::ArenaOrOwned { .. } => Self::Produced,
         }
     }
 }
@@ -482,6 +483,10 @@ const fn result_without_nullability(mode: ResourceReturnMode) -> ResourceReturnM
             extent,
             nullable: false,
             const_dropped,
+        },
+        ResourceReturnMode::ArenaOrOwned { arena_param, .. } => ResourceReturnMode::ArenaOrOwned {
+            arena_param,
+            nullable: false,
         },
     }
 }

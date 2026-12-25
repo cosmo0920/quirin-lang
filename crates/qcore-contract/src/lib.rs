@@ -59,6 +59,7 @@ pub mod frame_effects;
 pub mod library_version;
 pub mod literal_facts;
 pub mod refcount_acquire;
+pub mod vtable_dispatch;
 // Card QUIRIN-AUDIT-CONNECT: declared cross-crate contract dependencies (C15.2).
 pub mod contract_dependency;
 pub mod list_finiteness;

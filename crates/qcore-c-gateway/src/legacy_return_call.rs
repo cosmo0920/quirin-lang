@@ -233,7 +233,8 @@ pub(crate) fn escapes_only_fresh_custody(result: ResourceReturnMode) -> bool {
         // custody, so it is refused by name exactly as a reallocation is.
         ResourceReturnMode::Reallocated { .. }
         | ResourceReturnMode::Derived { .. }
-        | ResourceReturnMode::Removed { .. } => false,
+        | ResourceReturnMode::Removed { .. }
+        | ResourceReturnMode::ArenaOrOwned { .. } => false,
     }
 }
 

@@ -129,7 +129,11 @@ pub fn named_elsewhere(contract: &ResourceFunctionContract, index: usize) -> boo
     let result = match contract.result {
         ResourceReturnMode::Removed { parameter, .. }
         | ResourceReturnMode::Reallocated { parameter, .. }
-        | ResourceReturnMode::Derived { parameter, .. } => parameter == index,
+        | ResourceReturnMode::Derived { parameter, .. }
+        | ResourceReturnMode::ArenaOrOwned {
+            arena_param: parameter,
+            ..
+        } => parameter == index,
         ResourceReturnMode::None | ResourceReturnMode::Owned { .. } => false,
     };
     let owner = contract.parameters.iter().any(|mode| {

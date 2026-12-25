@@ -2521,11 +2521,15 @@ impl<'a> Walker<'a> {
         });
         let null = match contract.map(|c| c.result) {
             Some(ResourceReturnMode::Owned { nullable: true })
-            | Some(ResourceReturnMode::Reallocated { nullable: true, .. }) => {
+            | Some(ResourceReturnMode::Reallocated { nullable: true, .. })
+            | Some(ResourceReturnMode::ArenaOrOwned { nullable: true, .. }) => {
                 Nullness::maybe(Source::Allocation(callee_name.clone()))
             }
             Some(ResourceReturnMode::Owned { nullable: false })
             | Some(ResourceReturnMode::Reallocated {
+                nullable: false, ..
+            })
+            | Some(ResourceReturnMode::ArenaOrOwned {
                 nullable: false, ..
             }) => Nullness::proved(Proof::NonNullResult(format!("declared:{callee_name}"))),
             Some(ResourceReturnMode::Derived { nullable: true, .. }) => {

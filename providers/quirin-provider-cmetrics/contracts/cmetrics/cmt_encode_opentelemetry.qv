@@ -29,3 +29,20 @@ contract {
     ensures normal resource_released(exemplar, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave P4):
+// - `get_legacy_metric_otlp_metadata_context`
+//   (`lib/cmetrics/src/cmt_encode_opentelemetry.c:148-175`, static, unique
+//   definition across the tree): traverses `cmt->external_metadata` through
+//   `fetch_metadata_kvlist_key` ("otlp" -> "metrics" -> `map_type_to_key` ->
+//   `map->opts->fqname`) and returns the matching `struct cfl_kvlist *` owned
+//   by `cmt` or `NULL`. Borrows `cmt` and `map`; returns a nullable pointer
+//   borrowed from `cmt`.
+extern fn get_legacy_metric_otlp_metadata_context(cmt: ptr<mut, u8>,
+                                                  map: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmt);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_return_borrowed_from(cmt, nullable);
+};

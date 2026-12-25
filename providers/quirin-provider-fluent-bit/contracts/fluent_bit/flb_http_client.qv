@@ -141,11 +141,8 @@ contract {
 //   `u_conn->net` (`:1047`); even with C04.14.2 nullable-result retention,
 //   `resource_retained_by` requires a borrowed parameter as the retained
 //   target and cannot express `u_conn` retaining an interior pointer into
-//   `result`.
-// - `flb_http_client_session_destroy` (`src/flb_http_client.c:2750-2804`,
-//   `include/fluent-bit/flb_http_client.h:359`): conditionally frees `session`
-//   only when runtime flag `session->releasable` is set (`:2800-2802`);
-//   runtime-flag-selected release vs borrow cannot be represented.
+//   `result` (while `flb_http_client_session_destroy` is now declared below
+//   via `resource_released_if_heap`, C04.25).
 
 extern fn flb_http_client_session_arm_timeout(session: ptr<mut, u8>) -> i32
 contract {
@@ -300,4 +297,23 @@ contract {
     ensures normal resource_borrowed(client);
     ensures normal resource_retained_by(client, result, nullable);
     ensures normal resource_return_owned(nullable);
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card U2-Harvest):
+// - `flb_http_client_session_destroy` (`src/flb_http_client.c:2750-2804`,
+//   `include/fluent-bit/flb_http_client.h:359`): NULL-guarded
+//   (`if (session != NULL)`), destroys internal `&session->streams` entries,
+//   restores `connection->net` / socket timeout and releases internal
+//   `session->connection` via `flb_upstream_conn_release`, unlinks
+//   `&session->_head`, destroys internal `incoming_data`/`outgoing_data` SDS
+//   buffers, tears down embedded `http1`/`http2` sub-sessions (static
+//   file-local nghttp2 callbacks only), and frees `session` iff
+//   `session->releasable` is set (`FLB_TRUE` in
+//   `flb_http_client_session_create`, unset in `flb_http_client_session_init`).
+//   Origin-dispatched destructor (C04.25).
+extern fn flb_http_client_session_destroy(session: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released_if_heap(session, nullable);
+    ensures normal resource_return_none();
 };

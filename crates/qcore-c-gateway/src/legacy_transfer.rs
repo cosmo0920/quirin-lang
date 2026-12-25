@@ -470,6 +470,17 @@ pub(super) struct AbstractState {
     /// pairs where some reaching path bound `var` to `site` (or `unknown`)
     /// while `site` carried `RELEASED`. Joined by union.
     pub(super) released_bindings: BTreeSet<(String, usize)>,
+    /// Card U3 (§C04.24): untracked pointer names guarded non-null (`p != NULL`)
+    /// on every path reaching here. Joined by intersection; cleared on rebind.
+    pub(super) guarded_nonnull: BTreeSet<String>,
+    /// Card U3 (§C04.24): untracked pointer names guarded null (`p == NULL`) on
+    /// every path reaching here. Joined by intersection; cleared on rebind.
+    pub(super) guarded_null: BTreeSet<String>,
+    /// Card U3 (§C04.24): variable names holding an arena-borrowed handle
+    /// returned by `resource_return_arena_or_owned` on a proven non-null arena,
+    /// mapped to the acquisition line. Joined by union; releasing one emits
+    /// `InvalidRelease` (`Unsafe`).
+    pub(super) arena_borrowed: BTreeMap<String, usize>,
 }
 
 /// The scalar facts one abstract state proves: a name bound to the null
@@ -677,6 +688,13 @@ impl AbstractState {
             .retain(|flag| incoming.nonzero_scalars.contains(flag));
         self.const_one_scalars
             .retain(|flag| incoming.const_one_scalars.contains(flag));
+        self.guarded_nonnull
+            .retain(|name| incoming.guarded_nonnull.contains(name));
+        self.guarded_null
+            .retain(|name| incoming.guarded_null.contains(name));
+        for (name, &acq_line) in &incoming.arena_borrowed {
+            self.arena_borrowed.entry(name.clone()).or_insert(acq_line);
+        }
         for (&site, flags) in &mut self.site_nonzero_flags {
             if incoming
                 .resources
@@ -1226,6 +1244,10 @@ impl EntryCustody {
                 // which answered `None` here): a derived result escapes
                 // nothing, so no escape consults this flag.
                 ResourceReturnMode::Derived { .. } => false,
+                // Card U3 (§C04.24): an arena-conditional return cannot be
+                // seeded with a single entry custody without splitting on the
+                // runtime nullness of `arena_param`; fail closed.
+                ResourceReturnMode::ArenaOrOwned { .. } => return None,
             },
             derived_bases: BTreeMap::new(),
             site_kinds: BTreeMap::new(),
@@ -1852,10 +1874,19 @@ pub(super) fn report_derived_pointer_violations(
                         ..
                     }
                 ) {
-                // Card SLOT-MOVE-AND-INTERIOR-BORROW (rule 12y): a borrow its
-                // parent's release ended is refused, never accused.
-                LegacyDiagnosticKind::UnknownAlias {
-                    variable: place.to_owned(),
+                if state.arena_borrowed.contains_key(place) {
+                    // Card U3 (§C04.24): using an arena-borrowed handle after
+                    // its arena is destroyed is `Unsafe` (`UseAfterRelease`),
+                    // matching `QCore.ArenaConditionalReturn.nonnull_arm_use_after_arena_destroy_is_refused`.
+                    LegacyDiagnosticKind::UseAfterRelease {
+                        acquisition_line: acquisition_line(acquisition_lines, site),
+                    }
+                } else {
+                    // Card SLOT-MOVE-AND-INTERIOR-BORROW (rule 12y): a borrow its
+                    // parent's release ended is refused, never accused.
+                    LegacyDiagnosticKind::UnknownAlias {
+                        variable: place.to_owned(),
+                    }
                 }
             } else if status & RELEASED != 0 {
                 LegacyDiagnosticKind::UseAfterRelease {
@@ -3479,6 +3510,7 @@ pub(super) fn transfer(
     let before_pointers = state.pointers.clone();
     let before_resources = state.resources.clone();
     let before_released_bindings = state.released_bindings.clone();
+    let before_arena_borrowed = state.arena_borrowed.clone();
     let mut output = transfer_dispatch(
         function,
         node,
@@ -3488,6 +3520,33 @@ pub(super) fn transfer(
         alias,
         diagnostics,
     );
+    let is_arena_or_owned_call = matches!(
+        &node.instruction,
+        LegacyInstruction::ContractCall {
+            contract,
+            ..
+        } if matches!(contract.result, ResourceReturnMode::ArenaOrOwned { .. })
+    );
+    for name in rebound_names(&node.instruction) {
+        output.guarded_nonnull.remove(name);
+        output.guarded_null.remove(name);
+        if !is_arena_or_owned_call {
+            if let LegacyInstruction::Alias {
+                destination,
+                source,
+            } = &node.instruction
+                && name == destination
+            {
+                if let Some(&acq_line) = before_arena_borrowed.get(source) {
+                    output.arena_borrowed.insert(destination.clone(), acq_line);
+                } else {
+                    output.arena_borrowed.remove(destination);
+                }
+            } else {
+                output.arena_borrowed.remove(name);
+            }
+        }
+    }
     null_join_route::transfer(&node.instruction, &null_on_path, &mut output);
     released_binding_route::transfer(
         &node.instruction,
@@ -7381,6 +7440,110 @@ pub(super) fn apply_contract_call(
                 state.pointers.insert(destination.to_owned(), derived);
             }
         }
+        ResourceReturnMode::ArenaOrOwned {
+            arena_param,
+            nullable,
+        } => {
+            // Card U3 (§C04.24): dispatch on the static nullness of the arena
+            // actual via the Lean-verified `resolve_arena_actual` decision
+            // table (`QCore.ArenaConditionalReturn`).
+            use qcore_contract::arena_conditional::{
+                ArenaActual, ArenaReturnDecision, resolve_arena_actual,
+            };
+            let arg = arguments.get(arena_param).and_then(Option::as_deref);
+            let actual = match arg {
+                None => ArenaActual::Unknown,
+                Some("0") => ArenaActual::Null,
+                Some(source) if source.starts_with('&') => ArenaActual::NonNull(0),
+                Some(source) => {
+                    if let Some(pointer) = state.pointers.get(source) {
+                        if pointer.targets.is_empty() && !pointer.unknown && pointer.may_be_null {
+                            ArenaActual::Null
+                        } else if !pointer.unknown
+                            && !pointer.targets.is_empty()
+                            && !pointer.may_be_null
+                            && !pointer
+                                .targets
+                                .iter()
+                                .any(|site| state.nullable_sites.contains(site))
+                        {
+                            let arena_id = pointer.targets.first().copied().unwrap_or(0) as u64;
+                            ArenaActual::NonNull(arena_id)
+                        } else {
+                            ArenaActual::Unknown
+                        }
+                    } else if state.guarded_null.contains(source) {
+                        ArenaActual::Null
+                    } else if state.guarded_nonnull.contains(source) {
+                        ArenaActual::NonNull(0)
+                    } else {
+                        ArenaActual::Unknown
+                    }
+                }
+            };
+            match resolve_arena_actual(actual, nullable) {
+                ArenaReturnDecision::HeapOwned { nullable } => {
+                    let (Some(destination), Some(site)) = (destination, sites.next()) else {
+                        report_unsupported_contract(function, line, called, diagnostics);
+                        return;
+                    };
+                    create_resource(state, destination, site, nullable);
+                    state.arena_borrowed.remove(destination);
+                }
+                ArenaReturnDecision::BorrowedFromArena { nullable, .. } => {
+                    let _ = sites.next();
+                    if let Some(destination) = destination.filter(|place| is_indirect_place(place))
+                    {
+                        let base = arg
+                            .filter(|s| !s.starts_with('&'))
+                            .and_then(|base| state.pointers.get(base))
+                            .cloned()
+                            .unwrap_or(AbstractPointer {
+                                unknown: true,
+                                ..AbstractPointer::default()
+                            });
+                        diagnostics.insert(LegacyDiagnostic {
+                            function: function.to_owned(),
+                            line,
+                            kind: LegacyDiagnosticKind::UnknownAlias {
+                                variable: destination.to_owned(),
+                            },
+                        });
+                        mark_unresolved_effect(state, &base);
+                    } else if let Some(destination) = destination {
+                        let base = arg
+                            .filter(|s| !s.starts_with('&'))
+                            .and_then(|base| state.pointers.get(base))
+                            .cloned();
+                        let derived = derive_pointer(
+                            base.as_ref(),
+                            DerivedExtent::Borrowed,
+                            nullable,
+                            false,
+                        );
+                        state.pointers.insert(destination.to_owned(), derived);
+                        state.arena_borrowed.insert(destination.to_owned(), line);
+                    }
+                }
+                ArenaReturnDecision::RefuseUnknown => {
+                    let _ = sites.next();
+                    diagnostics.insert(LegacyDiagnostic {
+                        function: function.to_owned(),
+                        line,
+                        kind: LegacyDiagnosticKind::Unsupported {
+                            description: format!(
+                                "arena-nullness-undecided: nullness of arena argument to `{called}` is unknown"
+                            ),
+                        },
+                    });
+                    state.unmodeled = true;
+                    if let Some(destination) = destination {
+                        state.pointers.remove(destination);
+                        state.arena_borrowed.remove(destination);
+                    }
+                }
+            }
+        }
     }
 
     for (index, mode) in contract.parameters.iter().copied().enumerate() {
@@ -7561,6 +7724,26 @@ pub(super) fn derived_custody_refusal(
     state: &mut AbstractState,
     diagnostics: &mut BTreeSet<LegacyDiagnostic>,
 ) {
+    // Card U3 (§C04.24): releasing an arena-borrowed handle returned by
+    // `resource_return_arena_or_owned` on a non-null arena is an invalid
+    // release (`Unsafe`), matching
+    // `QCore.ArenaConditionalReturn.nonnull_arm_free_is_refused`.
+    if matches!(
+        mode,
+        ResourceParameterMode::Released { .. } | ResourceParameterMode::ReleasedIfHeap { .. }
+    ) && let Some(&acq_line) = state.arena_borrowed.get(source)
+        && !(pointer.targets.is_empty() && !pointer.unknown && pointer.may_be_null)
+    {
+        diagnostics.insert(LegacyDiagnostic {
+            function: function.to_owned(),
+            line,
+            kind: LegacyDiagnosticKind::InvalidRelease {
+                acquisition_line: acq_line,
+            },
+        });
+        state.unmodeled = true;
+        return;
+    }
     if derived_release_is_accusable(mode, pointer) {
         // Reported from the settled states. The path carries a violation
         // candidate, so its exits support no custody claim.
@@ -8176,9 +8359,20 @@ pub(super) fn refine_pointer_null(
 ) -> PointerRefinement {
     let Some(pointer) = state.pointers.get(source).cloned() else {
         // The reduced importer has no scalar type environment. An untracked
-        // identifier may be an ordinary integer condition, so leave it alone.
+        // identifier may be an ordinary integer condition, so leave `pointers`
+        // alone, while recording the guard fact for §C04.24 arena-conditional
+        // nullness dispatch.
+        if assume_null {
+            state.guarded_nonnull.remove(source);
+            state.guarded_null.insert(source.to_owned());
+        } else {
+            state.guarded_null.remove(source);
+            state.guarded_nonnull.insert(source.to_owned());
+        }
         return PointerRefinement::Refined;
     };
+    state.guarded_nonnull.remove(source);
+    state.guarded_null.remove(source);
     // Card W43-LIBC-RESULT-ALIAS. A derived pointer's nullness says nothing
     // about its base: `strchr` returns NULL for a live base, and a null base is
     // outside every declared derived result. Narrow the derived binding alone

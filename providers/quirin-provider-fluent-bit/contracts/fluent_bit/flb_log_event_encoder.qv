@@ -117,11 +117,11 @@ contract {
 // - `get_error_description`: the static lifetime itself is not stated; the
 //   result is merely custody-free.
 // - Omitted, fail-closed: `flb_log_event_decoder_create`
-//   (`src/flb_log_event_decoder.c:122-149`) returns a fresh owned decoder
-//   whose only release, `flb_log_event_decoder_destroy` (`:151-178`), frees
-//   it only under `context->dynamically_allocated` and is undeclared for that
-//   reason (row 2); it also stores `input_buffer` in `context->buffer`
-//   (`:75`). `flb_log_event_encoder_dynamic_field_scope_leave`
+//   (`src/flb_log_event_decoder.c:122-149`) returns a fresh owned decoder and
+//   stores `input_buffer` in `context->buffer` (`:75`); its destructor
+//   `flb_log_event_decoder_destroy` (`:151-178`) is now declared in
+//   `flb_log_event_decoder.qv` via `resource_released_if_heap` (C04.25).
+//   `flb_log_event_encoder_dynamic_field_scope_leave`
 //   (`src/flb_log_event_encoder_dynamic_field.c:79-112`) unlinks and frees a
 //   `scope` node owned by `field->scopes`, and only when `scope` is non-NULL:
 //   container custody the caller never holds.
@@ -213,5 +213,19 @@ extern fn flb_log_event_encoder_emit_record(context: ptr<mut, u8>) -> i32
 contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(context);
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card U2-Harvest):
+// - `flb_log_event_encoder_destroy` (`src/flb_log_event_encoder.c:135-152`):
+//   NULL-guarded (`if (context != NULL)`), destroys internal dynamic fields
+//   (`metadata`, `body`, `root`) and `context->buffer`, and frees `context`
+//   iff `context->dynamically_allocated` is set (`FLB_TRUE` in
+//   `flb_log_event_encoder_create`, `FLB_FALSE` in
+//   `flb_log_event_encoder_init`). Origin-dispatched destructor (C04.25).
+extern fn flb_log_event_encoder_destroy(context: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released_if_heap(context, nullable);
     ensures normal resource_return_none();
 };

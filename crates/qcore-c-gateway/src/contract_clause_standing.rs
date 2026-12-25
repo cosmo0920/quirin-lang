@@ -386,6 +386,16 @@ fn result_clause(contract: &ResourceFunctionContract, function_map: bool) -> Cla
                 ),
             }
         }
+        ResourceReturnMode::ArenaOrOwned {
+            arena_param,
+            nullable,
+        } => (
+            ClauseKind::Result,
+            format!(
+                "resource_return_arena_or_owned(#{arena_param}, {})",
+                nullability(nullable, ResourceKind::Heap)
+            ),
+        ),
     };
     Clause::new(clause_kind, kinded(label, kind))
 }
