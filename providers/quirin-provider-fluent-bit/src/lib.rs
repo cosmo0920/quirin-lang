@@ -889,7 +889,9 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     ),
     (
         "fluent_bit/plugins/processor_content_modifier/cm_opentelemetry.qv",
-        include_str!("../contracts/fluent_bit/plugins/processor_content_modifier/cm_opentelemetry.qv"),
+        include_str!(
+            "../contracts/fluent_bit/plugins/processor_content_modifier/cm_opentelemetry.qv"
+        ),
     ),
     (
         "fluent_bit/plugins/processor_content_modifier/cm_traces.qv",
@@ -933,7 +935,9 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     ),
     (
         "fluent_bit/plugins/processor_sampling/sampling_cond_attribute.qv",
-        include_str!("../contracts/fluent_bit/plugins/processor_sampling/sampling_cond_attribute.qv"),
+        include_str!(
+            "../contracts/fluent_bit/plugins/processor_sampling/sampling_cond_attribute.qv"
+        ),
     ),
     (
         "fluent_bit/plugins/processor_sampling/sampling_cond_latency.qv",
@@ -941,15 +945,21 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     ),
     (
         "fluent_bit/plugins/processor_sampling/sampling_cond_span_count.qv",
-        include_str!("../contracts/fluent_bit/plugins/processor_sampling/sampling_cond_span_count.qv"),
+        include_str!(
+            "../contracts/fluent_bit/plugins/processor_sampling/sampling_cond_span_count.qv"
+        ),
     ),
     (
         "fluent_bit/plugins/processor_sampling/sampling_cond_status_codes.qv",
-        include_str!("../contracts/fluent_bit/plugins/processor_sampling/sampling_cond_status_codes.qv"),
+        include_str!(
+            "../contracts/fluent_bit/plugins/processor_sampling/sampling_cond_status_codes.qv"
+        ),
     ),
     (
         "fluent_bit/plugins/processor_sampling/sampling_cond_trace_state.qv",
-        include_str!("../contracts/fluent_bit/plugins/processor_sampling/sampling_cond_trace_state.qv"),
+        include_str!(
+            "../contracts/fluent_bit/plugins/processor_sampling/sampling_cond_trace_state.qv"
+        ),
     ),
     (
         "fluent_bit/plugins/processor_sampling/sampling_conditions.qv",
@@ -961,7 +971,9 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     ),
     (
         "fluent_bit/plugins/processor_sampling/sampling_span_registry.qv",
-        include_str!("../contracts/fluent_bit/plugins/processor_sampling/sampling_span_registry.qv"),
+        include_str!(
+            "../contracts/fluent_bit/plugins/processor_sampling/sampling_span_registry.qv"
+        ),
     ),
     (
         "fluent_bit/plugins/processor_sql/parser/sql_parser.qv",
