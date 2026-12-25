@@ -46,7 +46,7 @@ impl SuppliedByProject {
 
 /// The project an audit reads. The default value knows nothing about it, so
 /// only the tool's own `providers/` is outside it.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct AuditedProject {
     /// Directories of the audited sources, as spelled and resolved.
     sources: Vec<PathBuf>,
@@ -56,6 +56,12 @@ pub struct AuditedProject {
     bounded: bool,
     /// The tool's own `providers/`, resolved.
     own: Option<PathBuf>,
+}
+
+impl Default for AuditedProject {
+    fn default() -> Self {
+        Self::of_sources([], [])
+    }
 }
 
 impl AuditedProject {
@@ -281,6 +287,7 @@ mod tests {
             Some(SuppliedByProject::ExtentUnknown)
         );
         let own = own_providers().unwrap();
+        assert_eq!(AuditedProject::default().supplies(&own), None);
         let project = AuditedProject::of_sources([], []);
         assert_eq!(project.supplies(&own), None);
         assert_eq!(

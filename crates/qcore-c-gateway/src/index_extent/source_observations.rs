@@ -10,6 +10,8 @@ use super::{
 };
 use crate::legacy_c::{PreparedTranslationUnit, ResourceContracts};
 use crate::loop_walk_order::{LoopKind, PassEnd, rejoins_pass};
+use qcore_contract::array_bounds_contract::{bounds_provider_search, load_bounds_providers};
+use qcore_contract::audited_project::AuditedProject;
 use qcore_core::array_refinement::{ArrayExtent, IndexRefinement, RefinementVerdict};
 use qcore_schemas::contract::ResourceParameterMode;
 use qcore_schemas::relational_post::{RelationOp, ReturnRelation};
@@ -66,12 +68,11 @@ pub(crate) fn collect(
                     qcore_contract::array_bounds_contract::load_array_bounds_contracts(
                         contracts.source_assumptions(),
                     )?;
+                // The audited project is not known here, so only the tool's own
+                // `providers/` may supply contracts by default.
+                let search = bounds_provider_search(AuditedProject::default());
                 if !contracts.source_assumptions().is_empty()
-                    && let Ok((mut provider_bounds, _)) =
-                        qcore_contract::array_bounds_contract::load_bounds_providers(
-                            &[],
-                            &qcore_contract::array_bounds_contract::bounds_provider_search(),
-                        )
+                    && let Ok((mut provider_bounds, _)) = load_bounds_providers(&[], &search)
                     && provider_bounds.extend(array_bounds.clone()).is_ok()
                 {
                     array_bounds = provider_bounds;
