@@ -6769,7 +6769,7 @@
   ]
  },
  "corpus": {
-  "contract_modules": 422,
+  "contract_modules": 432,
   "contract_modules_pinned_by": "compiler/tests/qcore_contract_corpus.rs",
   "contract_clause_pin": {
    "const": "EXPECTED_CONTRACTS",
@@ -7085,7 +7085,7 @@
   "workspace_tests": 12046,
   "provider_tests": 243,
   "python_evidence_validator_tests": 939,
-  "lean_audits": 718,
+  "lean_audits": 722,
   "lean_audit_files": [
    "AuditAbiEnumConstPointer.lean",
    "AuditAddressArrowPlace.lean",
@@ -7096,6 +7096,7 @@
    "AuditAll.lean",
    "AuditAmpersandRunParity.lean",
    "AuditAppRkCallbacks.lean",
+   "AuditArenaConditionalReturn.lean",
    "AuditArmObligations.lean",
    "AuditArrayRefinement.lean",
    "AuditAssignmentDestinationSuffix.lean",
@@ -7368,6 +7369,7 @@
    "AuditIndirectChainAccess.lean",
    "AuditIndirectScalarAccess.lean",
    "AuditInteriorBorrow.lean",
+   "AuditIntrusiveRefcountAcquire.lean",
    "AuditJoinedProvenanceCallFrames.lean",
    "AuditJoinedProvenanceCycles.lean",
    "AuditJoinedProvenanceRoundBound.lean",
@@ -7430,6 +7432,7 @@
    "AuditMemberReleaseCallee.lean",
    "AuditMemberReleaseTypedMember.lean",
    "AuditMemberReleaseUntypedBase.lean",
+   "AuditMemberSlotOutParam.lean",
    "AuditMemberStoreRetention.lean",
    "AuditMemberSummaryOrder.lean",
    "AuditMemberValueHelper.lean",
@@ -7505,6 +7508,7 @@
    "AuditOpensslRemainingSetters.lean",
    "AuditOpensslUnstatedSlots.lean",
    "AuditOrderedLifetimeReplay.lean",
+   "AuditOriginDispatchedRelease.lean",
    "AuditOsEndpointPostState.lean",
    "AuditOtelEncodeFailureWitness.lean",
    "AuditOtelProtoObligations.lean",
