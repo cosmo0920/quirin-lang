@@ -128,6 +128,12 @@ contract {
 //   worker runtime likewise) without freeing `server`; borrows `server`.
 //
 // Fail-closed omissions:
+// - `flb_http_stream_create` (`src/flb_http_common.c:1570-1594`, audited
+//   against da48bebbd878116853252914d9766491449e770f): returns a nullable
+//   owned `struct flb_http_stream *` while retaining unowned `parent`
+//   (`:1561`) and `user_data` (`:1562`) on `result`; C04.14 forbids reducing
+//   retained pointers to plain `resource_borrowed`, and C04.14.2 requires
+//   `resource_return_owned(nonnull)` for `result` as holder.
 // - `flb_http_stream_destroy` (`src/flb_http_common.c:1596-1610`): frees
 //   `stream` only when `stream->releasable` is set (true for
 //   `flb_http_stream_create`, false for embedded streams such as

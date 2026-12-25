@@ -34,3 +34,24 @@ contract {
     ensures normal resource_borrowed(new_size);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave L5):
+// - `telemetry_logs_tag_records` (`src/flb_config.c:1184-1236`, `static`,
+//   unique across the tree): unconditionally initializes `*out = NULL` (`:1194`),
+//   validates allowed keys via `reject_unknown_keys` (`:1144-1170`, read-only
+//   walk), and walks `telemetry -> metrics -> logs -> tag_records` via
+//   `cfl_kvlist_fetch`. Returns `-1` on unknown key or non-map intermediate
+//   node, `0` when the path stops short of `tag_records`, or `1` after storing
+//   the `telemetry`-owned `struct cfl_variant *` into `*out` (`:1234-1235`).
+//   Borrows `telemetry` and `out`, unconditionally writes `*out`, and delivers
+//   a `telemetry`-derived pointer through `out` (`nonnull` slot).
+extern fn telemetry_logs_tag_records(telemetry: ptr<mut, u8>,
+                                     out: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(telemetry);
+    ensures normal resource_borrowed(out);
+    ensures normal resource_written(out);
+    ensures normal resource_out_derived(out, telemetry, nonnull);
+    ensures normal resource_return_none();
+};

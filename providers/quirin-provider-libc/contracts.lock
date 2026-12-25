@@ -762,6 +762,12 @@
       "pinned_at": "2026-10-25T18:10:00Z"
     },
     {
+      "function": "fork",
+      "module": "libc/unistd.qv",
+      "contract_sha256": "2d13a5477455486dc976440d7c5acf9ebe02db7745bc5ca42d19914497b6598f",
+      "pinned_at": "2026-12-25T02:52:38Z"
+    },
+    {
       "function": "fprintf",
       "module": "libc/stdio.qv",
       "contract_sha256": "9d44f6233231b057a3f99433bffc41bdcca554df782463d14032a6a2e9e3f69e",

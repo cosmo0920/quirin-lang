@@ -67,3 +67,23 @@ contract {
     ensures normal resource_borrowed(timestamp);
     ensures normal resource_return_none();
 };
+
+// `flb_log_event_encoder_append_values_unsafe`
+// (`src/flb_log_event_encoder_primitives.c:553-725`,
+// `include/fluent-bit/flb_log_event_encoder_primitives.h:23-26`, audited
+// against Fluent Bit da48bebbd878116853252914d9766491449e770f): non-variadic
+// function taking `va_list arguments` (§C04.1); iterates over tagged entries
+// from `arguments` and dispatches each to `flb_log_event_encoder_append_*`,
+// packing by copy into `context`'s target field sbuffer without freeing or
+// retaining `context` or any extracted pointer, and without calling `va_end`;
+// borrows all arguments and returns an `int` status.
+extern fn flb_log_event_encoder_append_values_unsafe(context: ptr<mut, u8>,
+                                                     target_field: i32,
+                                                     arguments: va_list) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(target_field);
+    ensures normal resource_borrowed(arguments);
+    ensures normal resource_return_none();
+};

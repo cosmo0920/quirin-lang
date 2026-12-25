@@ -720,6 +720,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/opentelemetry/flb_opentelemetry_logs_json.qv"),
     ),
     (
+        "fluent_bit/opentelemetry/flb_opentelemetry_metrics.qv",
+        include_str!("../contracts/fluent_bit/opentelemetry/flb_opentelemetry_metrics.qv"),
+    ),
+    (
         "fluent_bit/opentelemetry/flb_opentelemetry_otlp_json.qv",
         include_str!("../contracts/fluent_bit/opentelemetry/flb_opentelemetry_otlp_json.qv"),
     ),
@@ -1309,18 +1313,21 @@ mod tests {
         }
         assert!(core_count > 0);
         assert!(plugin_count >= 3);
-        assert!(is_plugin_contract("fluent_bit/plugins/out_s3.qv"));
+        assert!(is_plugin_contract("fluent_bit/plugins/out_s3/s3.qv"));
         assert!(is_core_contract("fluent_bit/fstore_storage.qv"));
         assert_eq!(
             core_custody_path(&["fstore_storage.qv"]),
             Path::new("fluent_bit").join("fstore_storage.qv")
         );
         assert_eq!(
-            plugin_custody_path(&["out_s3.qv"]),
-            Path::new("fluent_bit").join("plugins").join("out_s3.qv")
+            plugin_custody_path(&["out_s3", "s3.qv"]),
+            Path::new("fluent_bit")
+                .join("plugins")
+                .join("out_s3")
+                .join("s3.qv")
         );
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("contracts");
-        assert!(contract_disk_path(&root, &["fluent_bit", "plugins", "out_s3.qv"]).is_file());
+        assert!(contract_disk_path(&root, &["fluent_bit", "plugins", "out_s3", "s3.qv"]).is_file());
         assert!(contract_disk_path(&root, &["fluent_bit", "fstore_storage.qv"]).is_file());
     }
 }

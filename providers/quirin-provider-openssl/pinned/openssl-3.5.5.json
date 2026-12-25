@@ -151,6 +151,10 @@
    "declaration": "void BIO_set_callback_ex(BIO *b, BIO_callback_fn_ex callback)",
    "header": "/usr/include/openssl/bio.h"
   },
+  "BN_bin2bn": {
+   "declaration": "BIGNUM *BN_bin2bn(const unsigned char *s, int len, BIGNUM *ret)",
+   "header": "/usr/include/openssl/bn.h"
+  },
   "BN_free": {
    "declaration": "void BN_free(BIGNUM *a)",
    "header": "/usr/include/openssl/bn.h"
@@ -229,6 +233,10 @@
   },
   "EVP_MD_CTX_new": {
    "declaration": "EVP_MD_CTX *EVP_MD_CTX_new(void)",
+   "header": "/usr/include/openssl/evp.h"
+  },
+  "EVP_MD_fetch": {
+   "declaration": "EVP_MD *EVP_MD_fetch(OSSL_LIB_CTX *ctx, const char *algorithm, const char *properties)",
    "header": "/usr/include/openssl/evp.h"
   },
   "EVP_MD_meth_set_cleanup": {

@@ -2627,8 +2627,8 @@
       "sha256": "af8f431aa6d225f112bdd32a1a2bd630d7670a60513dcbc9127182cb02afb461"
     },
     "libc/unistd.qv": {
-      "clause_count": 155,
-      "declaration_count": 32,
+      "clause_count": 158,
+      "declaration_count": 33,
       "declarations": [
         {
           "clauses": 4,
@@ -3010,13 +3010,22 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "fork",
+          "resource_mode": {
+            "parameters": [],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "d306864fc24456c3c74ae65be0297c124247832631005e87729fa477765aedf1"
+      "sha256": "42b50e666f170fe0d1e31ba6ca0e5672af311a9173357b4940274fd7c31b1a11"
     },
     "libc/win32/win32_handles.qv": {
       "clause_count": 227,

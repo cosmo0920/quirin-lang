@@ -553,3 +553,30 @@ contract {
     ensures normal resource_borrowed(len);
     ensures normal resource_return_none();
 };
+
+// ## Wave L1: `<unistd.h>` `fork`
+//
+// TRUSTED ASSUMPTION (trust boundary 28), flexible under rule 10j (contract
+// spec C06.2) like every libc declaration. Read from the audited host's
+// `/usr/include/unistd.h:778`:
+//
+//   extern __pid_t fork (void) __THROWNL;                     // int (`i32`)
+//
+// POSIX `fork()`: creates a child process duplicating the calling process and
+// returns a scalar `pid_t` (`i32` on x86_64-pc-linux-gnu, matching `setsid`
+// and `getpid` above): `0` in the child, the child's PID (`> 0`) in the
+// parent, or `-1` on failure. Unlike `vfork` (which is in
+// `UNDECLARABLE_C_NAMES` as a `returns_twice` call), `fork` is an ordinary
+// call in C headers; it takes no arguments and allocates, frees, retains, or
+// transfers no single-process C heap or descriptor custody in the caller's
+// frame (`resource_return_none()`).
+//
+// NOT CLAIMED: cross-process descriptor duplication, copy-on-write memory
+// semantics, async-signal-safety in multithreaded callers, or `errno`.
+
+extern fn fork() -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_return_none();
+};

@@ -222,6 +222,7 @@
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/multiline/flb_ml_parser.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/multiline/flb_ml_rule.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/opentelemetry/flb_opentelemetry_logs_json.qv",
+    "providers/quirin-provider-fluent-bit/contracts/fluent_bit/opentelemetry/flb_opentelemetry_metrics.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/opentelemetry/flb_opentelemetry_otlp_json.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/opentelemetry/flb_opentelemetry_otlp_proto.qv",
     "providers/quirin-provider-fluent-bit/contracts/fluent_bit/opentelemetry/flb_opentelemetry_protobuf.qv",

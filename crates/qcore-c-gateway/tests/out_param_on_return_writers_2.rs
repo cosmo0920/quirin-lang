@@ -44,8 +44,10 @@ use qcore_c_gateway::legacy_c::{C11TranslationUnit, prepare_translation_unit};
 use qcore_contract::contract_loader::load_resource_contract_sources;
 use qcore_schemas::relational_post::RelationOp;
 
-const CHUNKIO: &str =
-    include_str!("../../../providers/qcore-provider-chunkio/contracts/chunkio/resource_content.qv");
+const CHUNKIO_META: &str =
+    include_str!("../../../providers/qcore-provider-chunkio/contracts/chunkio/cio_meta.qv");
+const CHUNKIO_CHUNK: &str =
+    include_str!("../../../providers/qcore-provider-chunkio/contracts/chunkio/cio_chunk.qv");
 const CMETRICS: &str = include_str!(
     "../../../providers/quirin-provider-cmetrics/contracts/cmetrics/resource_metrics.qv"
 );
@@ -55,9 +57,9 @@ const LIBRDKAFKA: &str = include_str!(
 
 /// The declared writers: (module text, name, written parameters, relation).
 const WRITERS: &[(&str, &str, &[usize], RelationOp, i64)] = &[
-    (CHUNKIO, "cio_meta_read", &[1, 2], RelationOp::Ne, -1),
+    (CHUNKIO_META, "cio_meta_read", &[1, 2], RelationOp::Ne, -1),
     (
-        CHUNKIO,
+        CHUNKIO_CHUNK,
         "cio_chunk_get_projected_size",
         &[2],
         RelationOp::Eq,

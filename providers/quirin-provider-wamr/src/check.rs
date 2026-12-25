@@ -582,10 +582,34 @@ pub fn check_function(
             ),
         ));
     }
-    if decl.clauses.len() != ensures.len() + requires.len() {
+    let mut quants: Vec<String> = decl
+        .clauses
+        .iter()
+        .filter(|c| c.starts_with("quant "))
+        .cloned()
+        .collect();
+    quants.sort();
+    let mut wanted_quants: Vec<String> = match function {
+        "bh_read_file_to_buffer" => vec![collapse(
+            "quant #depends_on when ret != null ensures initialized(#ret_size)",
+        )],
+        _ => Vec::new(),
+    };
+    wanted_quants.sort();
+    if quants != wanted_quants {
         return Err(refuse(
             function,
-            "quant all #c in #clauses(#contract): #c in #requires(#contract) | #ensures(#contract)",
+            &format!(
+                "#quants(#contract) == {{{}}} && #quants(#audited) == {{{}}} && #quants(#contract) == #quants(#audited)",
+                quants.join("; "),
+                wanted_quants.join("; ")
+            ),
+        ));
+    }
+    if decl.clauses.len() != ensures.len() + requires.len() + quants.len() {
+        return Err(refuse(
+            function,
+            "quant all #c in #clauses(#contract): #c in #requires(#contract) | #ensures(#contract) | #quants(#contract)",
         ));
     }
     Ok(format!(

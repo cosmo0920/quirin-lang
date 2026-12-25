@@ -1,0 +1,22 @@
+// Contracts for src/opentelemetry/flb_opentelemetry_metrics.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave L5):
+// - `parse_u64_value` (`src/opentelemetry/flb_opentelemetry_metrics.c:63-101`,
+//   `static`, unique across the tree): returns `-1` when `obj == NULL` or
+//   `value == NULL`, when `obj->type` is a negative signed integer, an invalid
+//   or oversized string, or any non-integer/non-string msgpack type; otherwise
+//   writes the parsed `uint64_t` into `*value` (using
+//   `flb_otel_utils_convert_string_number_to_u64` on a stack buffer for string
+//   inputs) and returns `0`. Borrows `obj` and `value`; writes `*value` on `0`
+//   return; invokes no callbacks.
+extern fn parse_u64_value(obj: ptr<mut, u8>,
+                          value: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(obj);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_on_return(eq, 0, resource_written(value));
+    ensures normal resource_return_none();
+};

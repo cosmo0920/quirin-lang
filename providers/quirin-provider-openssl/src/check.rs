@@ -1814,8 +1814,9 @@ mod tests {
         // I/O calls (119). Card OPENSSL-CLIENT-CERT-ENGINE-SETTER:
         // SSL_CTX_set_client_cert_engine names the two engine premises (121).
         // Card FQ-34: SSL_set_fd names the BIO free, ex_data and built-in BIO
-        // method premises (124 together).
-        assert_eq!(refused, 124);
+        // method premises (124 together). Card K6: EVP_MD_fetch names the
+        // ex_data premise (125).
+        assert_eq!(refused, 125);
     }
 
     #[test]
@@ -3302,8 +3303,9 @@ mod tests {
         }
         // The audit's count: the 29 declarations this card premised and
         // SSL_CTX_use_certificate_chain_file; card MISSING-CONTRACTS-53 adds
-        // EVP_default_properties_is_fips_enabled; card FQ-34 adds SSL_set_fd.
-        assert_eq!(runs, 32);
+        // EVP_default_properties_is_fips_enabled; card FQ-34 adds SSL_set_fd;
+        // card K6 adds EVP_MD_fetch.
+        assert_eq!(runs, 33);
         for documented in DOCUMENTED {
             let audited = EX_DATA_AUDIT.iter().any(|(f, _)| *f == documented.function);
             if creates_or_frees(documented.shape) {

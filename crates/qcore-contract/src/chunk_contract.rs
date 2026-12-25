@@ -192,7 +192,6 @@ fn evaluate_frame_contract(
             i128::from(
                 summary
                     .writes
-                    .as_slice()
                     .iter()
                     .all(|(field, _)| fields.contains(field)),
             ),
@@ -202,7 +201,6 @@ fn evaluate_frame_contract(
             i128::from(
                 summary
                     .writes
-                    .as_slice()
                     .iter()
                     .all(|(field, _)| !protected_fields.contains(field)),
             ),

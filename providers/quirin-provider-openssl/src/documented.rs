@@ -981,6 +981,13 @@ pub const EX_DATA_AUDIT: &[(&str, ExData)] = &[
         },
     ),
     (
+        "BN_bin2bn",
+        // Card K6: allocates a BIGNUM when `ret` is NULL.
+        ExData::NoClass {
+            why: "a BIGNUM is no ex_data class and holds no object of one",
+        },
+    ),
+    (
         "BN_free",
         // Card MISSING-CONTRACTS-53.
         ExData::NoClass {
@@ -1015,6 +1022,14 @@ pub const EX_DATA_AUDIT: &[(&str, ExData)] = &[
         "EVP_MD_CTX_new",
         ExData::NoClass {
             why: "an EVP_MD_CTX is no ex_data class and a fresh one holds nothing",
+        },
+    ),
+    (
+        "EVP_MD_fetch",
+        // Card K6: fetching an EVP_MD implementation may load config/engines.
+        ExData::Runs {
+            classes: &["ENGINE"],
+            how: "provider/config initialization during fetch may create and free engines",
         },
     ),
     (
@@ -4033,6 +4048,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         DOC_1_1_1,
         registers(1, "bio_st.bio_callback_ex"),
     ),
+    with(
+        "BN_bin2bn",
+        "BN_bn2bin",
+        "1.0.2",
+        DOC_1_0_2,
+        Constructor,
+        &[Premise::NullArgument(2)],
+    ),
     // Card MISSING-CONTRACTS-53: not reference counted; "If a is NULL,
     // nothing is done" (1.0.2, 1.1.1, 3.5).
     entry(
@@ -4106,6 +4129,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         "3.5",
         SINCE_1_1_0,
         Constructor,
+    ),
+    with(
+        "EVP_MD_fetch",
+        "EVP_DigestInit",
+        "3.5",
+        SINCE_3_0_0,
+        CountedConstructor,
+        EX_DATA_ONLY,
     ),
     with(
         "EVP_PKEY_free",
