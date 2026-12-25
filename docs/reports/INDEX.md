@@ -17,6 +17,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [access-path-residual-census](access-path-residual-census/README.md) | ACCESS-PATH-RESIDUAL-CENSUS: the access-path residual families, re-measured (INCOMPLETE) |
 
+| [addrinfo-resource-kind](addrinfo-resource-kind/README.md) | ADDRINFO-RESOURCE-KIND: address lists have their own resource kind |
+
 | [admin-unit-slowdown](admin-unit-slowdown/README.md) | ADMIN-UNIT-SLOWDOWN: why `rdkafka_admin.c` costs more than it did on 4 December |
 
 | [ag1-indirect-member-access](archive/gateway-and-clang/ag1-indirect-member-access/README.md) | AG1-INDIRECT-MEMBER-ACCESS: the access refusal, by sub-shape; rule 61 |
