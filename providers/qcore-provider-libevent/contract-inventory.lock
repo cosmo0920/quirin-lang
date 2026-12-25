@@ -914,6 +914,32 @@
       "premises": {},
       "sha256": "e9f90fe4fbda28695b927c392c522484329c26379ef3062ff7f5941d457a2714"
     },
+    "monkey/mk_stream.qv": {
+      "clause_count": 3,
+      "declaration_count": 1,
+      "declarations": [
+        {
+          "clauses": 3,
+          "name": "mk_channel_release",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": true
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "f9d037009ef7a4c3fb8cbc52834b15f3ca14513a2b762cb1e7ba94e5d1fc57bd"
+    },
     "monkey/mk_string.qv": {
       "clause_count": 8,
       "declaration_count": 2,
@@ -1049,6 +1075,28 @@
       "premise_bindings": [],
       "premises": {},
       "sha256": "461ffc45eca5cfe826fc6ba00c66a10c7e240a04f58453603a218814c7755659"
+    },
+    "monkey/rbtree.qv": {
+      "clause_count": 3,
+      "declaration_count": 1,
+      "declarations": [
+        {
+          "clauses": 3,
+          "name": "rb_tree_destroy",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "3ba562840f83c3d6240bbbe65734e4451941f37fa8675baed16c40212f040dc5"
     },
     "monkey/result_range.qv": {
       "clause_count": 4,
@@ -1979,8 +2027,10 @@
     "monkey/mk_list.qv",
     "monkey/mk_memory.qv",
     "monkey/mk_rconf.qv",
+    "monkey/mk_stream.qv",
     "monkey/mk_string.qv",
     "monkey/mk_utils.qv",
+    "monkey/rbtree.qv",
     "monkey/scalar_observation.qv",
     "monkey/server_core.qv",
     "monkey/string.qv",

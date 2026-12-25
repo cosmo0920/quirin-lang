@@ -113,3 +113,24 @@ contract {
     ensures normal resource_borrowed(ins);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave N4):
+// - `flb_output_task_queue_flush_one` (`src/flb_output.c:619-666`, file-static,
+//   unique across the tree): pops the head entry from `queue->pending`, checks
+//   output throttle, moves it to `queue->in_progress`, and calls
+//   `flb_output_task_flush`; on `-1` or `FLB_OUTPUT_DEFERRED` retires the queue
+//   node and advances the queue. Borrows `queue` (never frees or retains it)
+//   and returns status `i32`.
+//
+// Omitted fail-closed in Wave N4:
+// - `flb_output_net_property_check` (`src/flb_output.c:1914-1944`): ambiguous
+//   custody on `ret == -1` — calls `flb_output_instance_destroy(ins)` when
+//   `flb_upstream_get_config_map(config)` returns `NULL` (`:1921-1923`), but
+//   leaves `ins` alive (borrowed) when `flb_config_map_properties_check`
+//   returns `-1` (`:1934-1940`).
+extern fn flb_output_task_queue_flush_one(queue: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(queue);
+    ensures normal resource_return_none();
+};

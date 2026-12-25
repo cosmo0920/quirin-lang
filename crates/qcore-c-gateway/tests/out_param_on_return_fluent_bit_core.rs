@@ -35,14 +35,22 @@ use qcore_schemas::relational_post::RelationOp;
 const FLB_PIPE: &str =
     include_str!("../../../providers/quirin-provider-fluent-bit/contracts/fluent_bit/flb_pipe.qv");
 const AWS_COMPRESS: &str = include_str!(
-    "../../../providers/quirin-provider-fluent-bit/contracts/fluent_bit/aws/aws_generator_locks_compress.qv"
+    "../../../providers/quirin-provider-fluent-bit/contracts/fluent_bit/aws/flb_aws_compress.qv"
 );
-const COMPRESS_PARSER: &str = include_str!(
-    "../../../providers/quirin-provider-fluent-bit/contracts/fluent_bit/compress_parser_strptime.qv"
+const AWS_UTIL: &str = include_str!(
+    "../../../providers/quirin-provider-fluent-bit/contracts/fluent_bit/aws/flb_aws_util.qv"
 );
-const PACK_JSON_UTILS: &str = include_str!(
-    "../../../providers/quirin-provider-fluent-bit/contracts/fluent_bit/pack_json_utils.qv"
+const FLB_GZIP: &str =
+    include_str!("../../../providers/quirin-provider-fluent-bit/contracts/fluent_bit/flb_gzip.qv");
+const FLB_ZSTD: &str =
+    include_str!("../../../providers/quirin-provider-fluent-bit/contracts/fluent_bit/flb_zstd.qv");
+const FLB_PARSER_DECODER: &str = include_str!(
+    "../../../providers/quirin-provider-fluent-bit/contracts/fluent_bit/flb_parser_decoder.qv"
 );
+const FLB_PACK: &str =
+    include_str!("../../../providers/quirin-provider-fluent-bit/contracts/fluent_bit/flb_pack.qv");
+const FLB_UTILS: &str =
+    include_str!("../../../providers/quirin-provider-fluent-bit/contracts/fluent_bit/flb_utils.qv");
 const FSTORE_STORAGE: &str = include_str!(
     "../../../providers/quirin-provider-fluent-bit/contracts/fluent_bit/fstore_storage.qv"
 );
@@ -59,51 +67,33 @@ const WRITERS: &[(&str, &str, &[usize], RelationOp, i64)] = &[
         RelationOp::Eq,
         0,
     ),
-    (AWS_COMPRESS, "flb_read_file", &[2], RelationOp::Eq, 0),
+    (AWS_UTIL, "flb_read_file", &[2], RelationOp::Eq, 0),
+    (FLB_GZIP, "flb_gzip_compress", &[3], RelationOp::Ne, -1),
+    (FLB_ZSTD, "flb_zstd_compress", &[3], RelationOp::Ne, -1),
     (
-        COMPRESS_PARSER,
-        "flb_gzip_compress",
-        &[3],
-        RelationOp::Ne,
-        -1,
-    ),
-    (
-        COMPRESS_PARSER,
-        "flb_zstd_compress",
-        &[3],
-        RelationOp::Ne,
-        -1,
-    ),
-    (
-        COMPRESS_PARSER,
+        FLB_PARSER_DECODER,
         "flb_parser_decoder_do",
         &[4],
         RelationOp::Ne,
         -1,
     ),
     (
-        PACK_JSON_UTILS,
+        FLB_PACK,
         "flb_msgpack_expand_map",
         &[5],
         RelationOp::Eq,
         0,
     ),
+    (FLB_PACK, "flb_pack_json", &[3, 4], RelationOp::Ne, -1),
     (
-        PACK_JSON_UTILS,
-        "flb_pack_json",
-        &[3, 4],
-        RelationOp::Ne,
-        -1,
-    ),
-    (
-        PACK_JSON_UTILS,
+        FLB_PACK,
         "flb_pack_json_recs",
         &[3, 4, 5],
         RelationOp::Ne,
         -1,
     ),
     (
-        PACK_JSON_UTILS,
+        FLB_UTILS,
         "flb_utils_read_file_offset",
         &[4],
         RelationOp::Ne,
@@ -541,7 +531,9 @@ fn while_one_break_and_positive_for_guard_prove_initialization() {
         "local positive guard + for loop should be Safe: {f_msgs:?}"
     );
 
-    // Through-pointer `e->n_events` must stay Unknown per rule 11rb (guard witness alias).
+    // Unmutated `mk_event_foreach` shape (`if (e->n_events > 0)` immediately
+    // followed by `for (i = 0; i < e->n_events; i++)`) discharges to Safe
+    // (Wave F1), while an intervening call/mutation keeps it Unknown.
     let ptr_foreach_src = full(
         "struct evl { int n_events; void *first; }; \
          void subject(struct evl *e) { \
@@ -549,8 +541,25 @@ fn while_one_break_and_positive_for_guard_prove_initialization() {
          if (e->n_events > 0) { ev = e->first; } \
          for (i = 0; i < e->n_events; i++) { sink_ptr(ev); } }",
     );
-    let (p_row, _) = review_with(&shipped, &ptr_foreach_src);
-    assert_eq!(p_row, "Unknown", "through-pointer guard must stay Unknown");
+    let (p_row, p_msgs) = review_with(&shipped, &ptr_foreach_src);
+    assert_eq!(
+        p_row, "Safe",
+        "unmutated mk_event_foreach pattern should be Safe: {p_msgs:?}"
+    );
+
+    let ptr_foreach_mutated_src = full(
+        "struct evl { int n_events; void *first; }; \
+         void subject(struct evl *e) { \
+         void *ev; int i; \
+         if (e->n_events > 0) { ev = e->first; } \
+         sink_ptr(e); \
+         for (i = 0; i < e->n_events; i++) { sink_ptr(ev); } }",
+    );
+    let (pm_row, _) = review_with(&shipped, &ptr_foreach_mutated_src);
+    assert_eq!(
+        pm_row, "Unknown",
+        "through-pointer guard with intervening call must stay Unknown"
+    );
 }
 
 #[test]

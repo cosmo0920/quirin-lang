@@ -8,3 +8,75 @@ contract {
     ensures normal resource_released(result, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave N2,
+// `src/opentelemetry/flb_opentelemetry_logs_json.c`, single `static`
+// definitions across the tree):
+// - `json_cfl_insert` (`:243-258`): returns `-1` when `value == NULL`;
+//   otherwise accounts the key length on `builder` and inserts `value` into
+//   `kvlist` via `cfl_kvlist_insert_s` (which copies `key[0..key_length]` into
+//   a fresh `cfl_sds_t` via `cfl_sds_create_len_in` and takes ownership of
+//   `value` on success), destroying `value` via `cfl_variant_destroy(value)` on
+//   accounting or insertion failure. Borrows `builder`, `kvlist`, `key`, and
+//   `key_length`; consumes nullable `value` on all paths; returns status `0` or
+//   `-1`.
+// - `json_wrapped` (`:400-492`): inspects a single-entry JSON wrapper object
+//   `object` without allocating, freeing, or retaining pointers. When `object`
+//   is a valid OTLP AnyValue wrapper, writes the matched type into `*out_type`
+//   (when non-`NULL`) and an interior `struct flb_json_node *` reached from
+//   `object` into `*out_value` (when non-`NULL`) and returns `0`; otherwise
+//   returns `-1`, `-2`, or `-3`. Mirrors
+//   `flb_otel_utils_json_payload_get_wrapped_value` in
+//   `flb_opentelemetry_utils.qv`.
+// - `json_parse_digits` (`:844-868`): returns `-1` when `value` is not a JSON
+//   string or contains a non-digit within its first 31 characters; otherwise
+//   parses up to 31 ASCII digits in a stack buffer via `strtoull`, writes the
+//   result into `*result`, and returns the digit count (`0..31`, never `-1`).
+//   Borrows `value` and `result`; writes `*result` on non-`-1` return; invokes
+//   no callbacks.
+//
+// OMITTED, fail-closed:
+// - `json_cfl_kvlist_create` (`:235-241`), `json_cfl_uint` (`:189-196`), and
+//   `json_unwrapped_value` (`:638-714`): allocate via `cfl_*_create_*_in(
+//   builder->arena, ...)`, whose custody is dynamically selected by the struct
+//   member `builder->arena` (heap-owned when `NULL`, arena-interior otherwise)
+//   and cannot be expressed in `resource_contract_v1`.
+
+extern fn json_cfl_insert(builder: ptr<mut, u8>,
+                          kvlist: ptr<mut, u8>,
+                          key: ptr<const, u8>,
+                          key_length: usize,
+                          value: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(builder);
+    ensures normal resource_borrowed(kvlist);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(key_length);
+    ensures normal resource_consumed(value, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn json_wrapped(object: ptr<mut, u8>,
+                       out_value: ptr<mut, ptr<mut, u8>>,
+                       out_type: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(object);
+    ensures normal resource_borrowed(out_value);
+    ensures normal resource_on_return(eq, 0, resource_written(out_value));
+    ensures normal resource_borrowed(out_type);
+    ensures normal resource_on_return(eq, 0, resource_written(out_type));
+    ensures normal resource_out_derived(out_value, object, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn json_parse_digits(value: ptr<mut, u8>,
+                            result: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(result);
+    ensures normal resource_on_return(ne, -1, resource_written(result));
+    ensures normal resource_return_none();
+};

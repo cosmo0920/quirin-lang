@@ -3421,6 +3421,30 @@
       ]
     },
     {
+      "function": "create_counter_instance",
+      "module": "cmetrics/cmt_decode_msgpack.qv",
+      "contract_sha256": "46bef4366a65aabba787ab0556b10ce3f580ebc839537a903f99c0a526ec0754",
+      "pinned_at": "2026-12-25T04:53:19Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/src/cmt_decode_msgpack.c",
+              "kind": "definition",
+              "declaration_sha256": "7e72052bba8f0bbc41d817550c77ddbc50642deff531f0474d092dcdff3e21ae",
+              "body_sha256": "e2d243a959f516b980263eefacf6608ac3ea9eeba1d9939dd366c73650f1a5b3"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "create_map_label",
       "module": "cmetrics/cmt_decode_prometheus_remote_write.qv",
       "contract_sha256": "482eebc4fb3c49e8352c79557dacfefab18c910b712360c8465683c5914bdf98",
@@ -3445,6 +3469,30 @@
               "kind": "definition",
               "declaration_sha256": "f6af04b3a779c9587ea270d7debcb9704705960f96a256c87042c0ebb413adb4",
               "body_sha256": "2fbe2582fc30eee817f2c8d9f521f02129e0e7d77ed4efc8cfb30d0a188faa92"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "create_metric_instance",
+      "module": "cmetrics/cmt_decode_msgpack.qv",
+      "contract_sha256": "24eb17eb5678ac8a3e08f2cb8395aa78f1c256d51a4d91e0821c529f03ec6268",
+      "pinned_at": "2026-12-25T04:53:19Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/src/cmt_decode_msgpack.c",
+              "kind": "definition",
+              "declaration_sha256": "62437e98499eeae8906678911b77a8a62032f5add8ff880e0ff97e02c8b191df",
+              "body_sha256": "4288249ff49558cd6427c86221d5713aeefab6b760ede9a2861e52c019cb503d"
             }
           ]
         }

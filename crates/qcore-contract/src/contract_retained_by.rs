@@ -394,7 +394,7 @@ pub(super) fn paths_and_removals(
 /// Validate the retention clauses of one declaration whose custody contract
 /// `contract` is already loaded.
 pub(super) fn declaration(
-    retentions: &[(String, String, Option<WrittenGuard>)],
+    retentions: &[(String, String, bool, Option<WrittenGuard>)],
     resets: &[String],
     contract: &ResourceFunctionContract,
     parameter_types: &[String],
@@ -414,7 +414,7 @@ pub(super) fn declaration(
              `{GLOBAL}`"
         ));
     }
-    if names.contains_key(RESULT) && retentions.iter().any(|(_, holder, _)| holder == RESULT) {
+    if names.contains_key(RESULT) && retentions.iter().any(|(_, holder, _, _)| holder == RESULT) {
         return Err(format!(
             "a retention clause reads `{RESULT}` as the returned object: rename the parameter \
              `{RESULT}`"
@@ -439,7 +439,7 @@ pub(super) fn declaration(
         Ok(at)
     };
     let mut declared = Vec::with_capacity(retentions.len());
-    for (retained, holder, guard) in retentions {
+    for (retained, holder, nullable, guard) in retentions {
         // Card FQ-34 (OPENSSL-DESCRIPTOR-RETENTION, §C04.14): a retained `i32`
         // the caller keeps, whose `descriptor` kind the loader moved into the
         // retention. It takes no guard (C04.14.1's in-unit body check reads a
@@ -467,22 +467,41 @@ pub(super) fn declaration(
                     .map_or("?", |(name, _)| *name)
             ));
         }
+        if *nullable && holder != RESULT {
+            return Err(format!(
+                "`nullable` on `{RETAINED_BY}` is only valid with the `{RESULT}` holder, not \
+                 `{holder}`"
+            ));
+        }
         let holder = if holder == GLOBAL {
             RetentionHolder::Global
         } else if holder == RESULT {
-            // Card REFCOUNT-REFERENCE-RETURNING-DECLARATIONS (§C04.14.2): the
-            // returned object holds `retained`; only a fresh non-null object
-            // the caller owns can be a holder whose end the caller sees.
-            if !matches!(
-                contract.result,
-                ResourceReturnMode::Owned { nullable: false }
-            ) {
-                return Err(format!(
-                    "a `{RESULT}` holder needs `resource_return_owned(nonnull)`: the caller \
-                     owns the object that keeps the pointer"
-                ));
+            // Card REFCOUNT-REFERENCE-RETURNING-DECLARATIONS (§C04.14.2) &
+            // Card U1 (Nullable-Result Retention): plain
+            // `resource_retained_by(p, result)` requires
+            // `resource_return_owned(nonnull)`; explicit
+            // `resource_retained_by(p, result, nullable)` requires
+            // `resource_return_owned(nullable)` (retaining only on `result != NULL`).
+            let expected = ResourceReturnMode::Owned {
+                nullable: *nullable,
+            };
+            if contract.result != expected {
+                return Err(if *nullable {
+                    format!(
+                        "a nullable `{RESULT}` holder (`{RETAINED_BY}(..., {RESULT}, nullable)`) \
+                         needs `resource_return_owned(nullable)`"
+                    )
+                } else {
+                    format!(
+                        "a `{RESULT}` holder needs `resource_return_owned(nonnull)` (use \
+                         `{RETAINED_BY}(..., {RESULT}, nullable)` beside \
+                         `resource_return_owned(nullable)`)"
+                    )
+                });
             }
-            RetentionHolder::Result
+            RetentionHolder::Result {
+                nullable: *nullable,
+            }
         } else {
             let at = position(holder, "holder")?;
             if at == retained {

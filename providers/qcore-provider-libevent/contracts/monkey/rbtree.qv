@@ -1,0 +1,25 @@
+// Contracts for lib/monkey/deps/rbtree/rbtree.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/monkey/deps/rbtree/rbtree.c:101-110` and identical vendored copy
+// `lib/rbtree/rbtree.c:101-110`, declared at `rbtree.h:241`):
+// - `rb_tree_destroy`: NULL-guards `tree` via `RB_ASSERT_ARG(tree != NULL)`,
+//   zeroes `*tree` in place via `memset(tree, 0, sizeof(struct rb_tree))`,
+//   frees neither `tree` nor any intrusive nodes, and returns `RB_OK` (`0`) or
+//   `RB_BAD_ARG` (`2`). Borrows `tree`; returns status `i32`.
+//
+// Deliberately omitted (fail-closed):
+// - `rb_tree_new` (`rbtree.c:92-99`): delegates to
+//   `rb_tree_new_ex(tree, __rb_tree_cmp_mapper, (void *)compare)`, storing the
+//   static trampoline in `tree->compare` and casting the `compare` function
+//   pointer to `void *` in `tree->state` for later invocation. Storing a
+//   callback via a `(void *)` trampoline helper is unmodeled in
+//   `resource_contract_v1`.
+extern fn rb_tree_destroy(tree: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tree);
+    ensures normal resource_return_none();
+};

@@ -1,0 +1,16 @@
+// Contracts for lib/monkey/mk_server/mk_stream.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/monkey/mk_server/mk_stream.c:42-46`, declared at
+// `lib/monkey/include/monkey/mk_stream.h:393`):
+// - `mk_channel_release`: calls `mk_mem_free(channel)` directly without
+//   dereferencing `channel` (`nullable` release via `mk_mem_free` / `free`)
+//   and returns `0`.
+extern fn mk_channel_release(channel: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(channel, nullable);
+    ensures normal resource_return_none();
+};

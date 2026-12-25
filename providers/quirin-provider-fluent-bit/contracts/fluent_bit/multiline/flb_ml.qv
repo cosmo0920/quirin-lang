@@ -89,3 +89,59 @@ contract {
     ensures normal resource_borrowed(str);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave N3):
+// - `breakline_prepare` (`src/multiline/flb_ml.c:181-198`, `static inline`,
+//   single TU across the tree): when `parser_i->key_content` is NULL and
+//   `stream_group->buf` is non-empty without a trailing `'\n'`, appends `"\n"`
+//   to `stream_group->buf` via `flb_sds_cat_safe` (interior of `stream_group`).
+//   Borrows both arguments; no custody transfer or callbacks.
+// - `flb_deduplication_list_init` (`src/multiline/flb_ml.c:1183-1186`):
+//   initializes caller-owned `deduplication_list` head via `cfl_list_init`.
+//   Borrows `deduplication_list`; no allocation, release, or callbacks.
+// - `flb_ml_msgpack_object_destroy` (`src/multiline/flb_ml.c:1273-1325`,
+//   file-static, single TU across the tree): leading NULL guard (`:1277`),
+//   recursively frees owned interior buffers of `*obj` and zeroes `*obj`
+//   without freeing `obj` itself (callers pass interior/stack `msgpack_object`
+//   pointers). Borrows `obj`; no callbacks.
+//
+// Omitted fail-closed in Wave N3:
+// - `ml_append_try_parser_type_text` (`src/multiline/flb_ml.c:539-571`): on
+//   return `0`, `*out_buf` is either a fresh heap allocation from
+//   `flb_parser_do` (when `parser->ml_parser->parser != NULL`, setting
+//   `*out_release = FLB_TRUE`) or a borrowed alias of `buf` (when NULL, leaving
+//   `*out_release` unchanged); out-param custody conditioned on another
+//   out-param flag is not expressible in `resource_contract_v1`.
+// - `flb_ml_flush_parser_instance` (`src/multiline/flb_ml.c:100-121`): calls
+//   `flb_ml_flush_stream_group` (`:118`), which invokes unmodeled callback
+//   `mst->cb_flush` (`:1809-1813`).
+// - `package_content` (`src/multiline/flb_ml.c:207-393`): calls
+//   `flb_ml_flush_stream_group` directly (`:324,331,372,379`) and via
+//   `flb_ml_rule_process`, invoking unmodeled callback `mst->cb_flush`.
+// - `flb_ml_append_object` (`src/multiline/flb_ml.c:799-901`): invokes
+//   unmodeled callback `mst->cb_flush` via `flb_ml_flush_stream_group`
+//   directly (`:897`) and transitively via `ml_append_try_parser` (`:833,857`)
+//   and `flb_ml_flush_parser_instance` (`:878`).
+
+extern fn breakline_prepare(parser_i: ptr<mut, u8>,
+                            stream_group: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(parser_i);
+    ensures normal resource_borrowed(stream_group);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_deduplication_list_init(deduplication_list: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(deduplication_list);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_ml_msgpack_object_destroy(obj: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(obj);
+    ensures normal resource_return_none();
+};

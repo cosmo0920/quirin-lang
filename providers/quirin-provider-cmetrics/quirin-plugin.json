@@ -18,6 +18,8 @@
     {
       "module": "cmetrics/cmt_decode_msgpack.qv",
       "functions": [
+        "create_counter_instance",
+        "create_metric_instance",
         "unpack_label"
       ],
       "package": "checkers/cmetrics-check"

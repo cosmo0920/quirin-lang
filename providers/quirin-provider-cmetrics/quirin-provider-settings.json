@@ -16,6 +16,8 @@
     },
     {
       "functions": [
+        "create_counter_instance",
+        "create_metric_instance",
         "unpack_label"
       ],
       "module": "cmetrics/cmt_decode_msgpack.qv",
@@ -1621,6 +1623,16 @@
       "variadic": false
     },
     {
+      "arity": 1,
+      "function": "create_counter_instance",
+      "module": "cmetrics/cmt_decode_msgpack.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
       "arity": 2,
       "function": "create_map_label",
       "module": "cmetrics/cmt_decode_prometheus_remote_write.qv",
@@ -1629,6 +1641,16 @@
         "usize"
       ],
       "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "create_metric_instance",
+      "module": "cmetrics/cmt_decode_msgpack.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
       "variadic": false
     },
     {

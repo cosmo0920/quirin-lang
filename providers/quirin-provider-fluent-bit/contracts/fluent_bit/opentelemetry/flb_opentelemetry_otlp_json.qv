@@ -57,3 +57,38 @@ contract {
     ensures normal resource_written(result);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave N2,
+// `src/opentelemetry/flb_opentelemetry_otlp_json.c`, single `static`
+// definitions across the tree):
+// - `logs_group_resource_to_json` (`:1064-1105`): allocates a `doc`-owned
+//   mutable JSON object (`flb_json_mut_obj(doc)`), copies `attributes` via
+//   `add_msgpack_attributes_array` / `msgpack_map_to_otlp_kv_array` and
+//   `dropped_attributes_count` via `flb_json_mut_obj_add_uint` from borrowed
+//   `resource_object` without retaining pointers into `resource_object`, and
+//   returns the `doc`-owned object node or `NULL`.
+// - `logs_group_scope_to_json` (`:1107-1155`): allocates a `doc`-owned mutable
+//   JSON object (`flb_json_mut_obj(doc)`), copies `name` and `version` via
+//   `flb_json_mut_obj_add_strncpy`, `attributes` via
+//   `add_msgpack_attributes_array`, and `dropped_attributes_count` via
+//   `flb_json_mut_obj_add_uint` from borrowed `scope_object` without retaining
+//   pointers into `scope_object`, and returns the `doc`-owned object node or
+//   `NULL`.
+
+extern fn logs_group_resource_to_json(doc: ptr<mut, u8>,
+                                      resource_object: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(doc);
+    ensures normal resource_borrowed(resource_object);
+    ensures normal resource_return_borrowed_from(doc, nullable);
+};
+
+extern fn logs_group_scope_to_json(doc: ptr<mut, u8>,
+                                   scope_object: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(doc);
+    ensures normal resource_borrowed(scope_object);
+    ensures normal resource_return_borrowed_from(doc, nullable);
+};

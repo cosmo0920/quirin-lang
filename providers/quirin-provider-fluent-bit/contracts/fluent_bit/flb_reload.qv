@@ -1,0 +1,30 @@
+// Contracts for src/flb_reload.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave N4):
+// - `flb_custom_propery_check_all` (`src/flb_reload.c:188-219`, file-static,
+//   unique across the tree; note upstream spelling `propery`): iterates
+//   `config->customs`, validates each instance via
+//   `flb_custom_plugin_property_check`, destroys and clears temporary
+//   `ins->config_map` / `ins->net_config_map`, and returns `0` or `-1`.
+//   Borrows `config`; invokes no plugin callbacks.
+extern fn flb_custom_propery_check_all(config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};
+
+// - `recreate_cf_section` (`src/flb_reload.c:295-345`, file-static, unique
+//   across the tree): deep-copies section `s`, its properties, and its groups
+//   into `cf` via `flb_cf_section_create`, `flb_cf_section_property_add`, and
+//   `flb_cf_group_create` (all of which copy strings into `cf` without
+//   retaining pointers into `s`), returning `0` or `-1`. Borrows `s` and `cf`.
+extern fn recreate_cf_section(s: ptr<mut, u8>, cf: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(cf);
+    ensures normal resource_return_none();
+};

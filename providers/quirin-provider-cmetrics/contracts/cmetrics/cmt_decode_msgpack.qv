@@ -21,3 +21,30 @@ contract {
     ensures normal resource_borrowed(target_label_list);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_decode_msgpack.c:39-58`, `:164-182`):
+// - `create_counter_instance`: NULL-guards `map`, allocates `struct cmt_counter`
+//   via `calloc`, links `counter->map = map` and `map->parent = (void *) counter`,
+//   and returns `CMT_DECODE_MSGPACK_SUCCESS` (or an error code on NULL/OOM).
+//   Borrows `map`; returns status `i32`.
+// - `create_metric_instance`: dispatches on `map->type` to the matching
+//   `create_{counter,gauge,summary,histogram,exp_histogram,untyped}_instance`
+//   helper (each identical in custody: NULL-guards `map`, allocates the metric
+//   struct via `calloc`, attaches it to `map->parent` with back-pointer
+//   `<metric>->map = map`, and returns status `i32`), or returns
+//   `CMT_DECODE_MSGPACK_INVALID_ARGUMENT_ERROR`. Borrows `map`; returns status
+//   `i32`.
+extern fn create_counter_instance(map: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_return_none();
+};
+
+extern fn create_metric_instance(map: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_return_none();
+};

@@ -13,3 +13,25 @@ contract {
     ensures normal resource_borrowed(config);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave N4):
+// - `flb_worker_destroy` (`src/flb_worker.c:139-153`): returns at once when
+//   `worker` is `NULL`; otherwise destroys `worker->log_cache` if non-NULL,
+//   calls `flb_log_worker_destroy(worker)` (no-op), unlinks `worker->_head`,
+//   and frees `worker`. Releases `worker` (nullable) and returns `void`.
+//
+// Omitted fail-closed in Wave N4:
+// - `flb_worker_context_create` (`src/flb_worker.c:49-66`,
+//   `include/fluent-bit/flb_worker.h:54`): returns a nullable caller-owned
+//   `struct flb_worker *` (`NULL` on `flb_calloc` failure, `:54-58`) while
+//   retaining unowned pointers `arg` (`worker->data`) and `config`
+//   (`worker->config`) plus callback `func` (`worker->func`) inside the
+//   returned object (`:60-63`). C04.14.2 requires
+//   `resource_return_owned(nonnull)` for `result` as holder, and downgrading
+//   retained pointers to `resource_borrowed` would be unsound.
+extern fn flb_worker_destroy(worker: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(worker, nullable);
+    ensures normal resource_return_none();
+};

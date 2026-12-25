@@ -2,6 +2,20 @@
 
 module contract;
 
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave N4):
+// - `flb_condition_create` (`src/flb_conditionals.c:223-237`,
+//   `include/fluent-bit/flb_conditionals.h:89`): allocates a zeroed
+//   `struct flb_condition` via `flb_calloc`, initializes `cond->op = op` and
+//   `cond->rules`, and returns the owned pointer or `NULL` (released by
+//   `flb_condition_destroy`). `enum flb_condition_operator` (`:49-52`) has
+//   only non-negative enumerators (`0`, `1`) -> `u32` under C04.1 rule 12u.
+extern fn flb_condition_create(op: u32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(op);
+    ensures normal resource_return_owned(nullable);
+};
+
 extern fn flb_condition_destroy(cond: ptr<mut, u8>) -> unit
 contract {
     requires resource_contract_v1;

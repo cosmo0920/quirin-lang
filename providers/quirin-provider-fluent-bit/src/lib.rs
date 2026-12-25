@@ -412,6 +412,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/flb_mp.qv"),
     ),
     (
+        "fluent_bit/flb_mp_preflight.qv",
+        include_str!("../contracts/fluent_bit/flb_mp_preflight.qv"),
+    ),
+    (
         "fluent_bit/flb_network.qv",
         include_str!("../contracts/fluent_bit/flb_network.qv"),
     ),
@@ -490,6 +494,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     (
         "fluent_bit/flb_regex.qv",
         include_str!("../contracts/fluent_bit/flb_regex.qv"),
+    ),
+    (
+        "fluent_bit/flb_reload.qv",
+        include_str!("../contracts/fluent_bit/flb_reload.qv"),
     ),
     (
         "fluent_bit/flb_ring_buffer.qv",
@@ -616,6 +624,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/hash_table_publication.qv"),
     ),
     (
+        "fluent_bit/http_server/api/v2/reload.qv",
+        include_str!("../contracts/fluent_bit/http_server/api/v2/reload.qv"),
+    ),
+    (
         "fluent_bit/http_server/flb_hs.qv",
         include_str!("../contracts/fluent_bit/http_server/flb_hs.qv"),
     ),
@@ -730,6 +742,10 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     (
         "fluent_bit/opentelemetry/flb_opentelemetry_logs_json.qv",
         include_str!("../contracts/fluent_bit/opentelemetry/flb_opentelemetry_logs_json.qv"),
+    ),
+    (
+        "fluent_bit/opentelemetry/flb_opentelemetry_logs_proto.qv",
+        include_str!("../contracts/fluent_bit/opentelemetry/flb_opentelemetry_logs_proto.qv"),
     ),
     (
         "fluent_bit/opentelemetry/flb_opentelemetry_metrics.qv",

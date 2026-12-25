@@ -91,9 +91,11 @@ pub enum HolderSpelling {
     Name(String),
     /// The declaration's `global` holder.
     Global,
-    /// Card **REFCOUNT-REFERENCE-RETURNING-DECLARATIONS** (rule 13e): the
-    /// object the call returns, decided against the call's destination.
-    Result,
+    /// Card **REFCOUNT-REFERENCE-RETURNING-DECLARATIONS** (rule 13e) &
+    /// Card **U1** (§C04.14.2): the object the call returns, decided against
+    /// the call's destination (`nullable: true` for
+    /// `resource_retained_by(p, result, nullable)`).
+    Result { nullable: bool },
     /// Card **FB-EVENT-LOOP-RETENTION-AND-REGISTRATION** (rule 12t, USER
     /// DECISION 2026-10-16, "Tracked holder path"): the object at a member
     /// path below an unrebound formal this body names only through member
@@ -871,13 +873,15 @@ impl Parser<'_> {
             };
             let held = match retention.holder {
                 RetentionHolder::Global => Some((HolderSpelling::Global, "global".to_owned())),
-                RetentionHolder::Result => Some((HolderSpelling::Result, "result".to_owned())),
+                RetentionHolder::Result { nullable } => {
+                    Some((HolderSpelling::Result { nullable }, "result".to_owned()))
+                }
                 RetentionHolder::Parameter { index } => holder(self, index),
             };
             let holder_text = match retention.holder {
                 RetentionHolder::Parameter { index } => actual(index).map(|a| a.join(" ")),
                 RetentionHolder::Global => Some("global".to_owned()),
-                RetentionHolder::Result => Some("the returned object".to_owned()),
+                RetentionHolder::Result { .. } => Some("the returned object".to_owned()),
             }
             .unwrap_or_else(|| "?".to_owned());
             // Card R130-INSTANCE-TRAIT (§C04.23.4, rule 12t): a retention a
@@ -1570,6 +1574,25 @@ pub(super) fn tracked(state: &AbstractState, name: &str) -> Option<usize> {
     .then_some(site)
 }
 
+/// Card U1 (§C04.14.2 nullable-result retention): the one live identity a
+/// call's plain destination denotes, permitting `may_be_null` for a
+/// `resource_return_owned(nullable)` result. The retention record attaches to
+/// that site and is dropped by `remove_null_site` on the `result == NULL`
+/// branch; any path that does not prove `result == NULL` keeps the record
+/// active (fail-closed).
+fn tracked_result(state: &AbstractState, name: &str) -> Option<usize> {
+    let pointer = state.pointers.get(name)?;
+    if pointer.unknown || !pointer.derivation.is_identity() {
+        return None;
+    }
+    let [site] = pointer.targets.iter().copied().collect::<Vec<_>>()[..] else {
+        return None;
+    };
+    (state.resources.get(&site).copied().unwrap_or(0) & LIVE != 0
+        && !state.unresolved_effect_sites.contains(&site))
+    .then_some(site)
+}
+
 pub(super) fn holder_class(
     state: &AbstractState,
     holder: &HolderSpelling,
@@ -1579,12 +1602,19 @@ pub(super) fn holder_class(
         HolderSpelling::Frame(name) => Holder::Frame(name.clone()),
         HolderSpelling::Global => Holder::Global,
         HolderSpelling::Name(name) => tracked(state, name).map_or(Holder::Foreign, Holder::Tracked),
-        // Card REFCOUNT-REFERENCE-RETURNING-DECLARATIONS (rule 13e): the
-        // returned object is the one live identity the call bound its plain
-        // destination to; any other destination is undecided.
-        HolderSpelling::Result => destination
+        // Card REFCOUNT-REFERENCE-RETURNING-DECLARATIONS (rule 13e) &
+        // Card U1 (§C04.14.2 nullable-result retention): the returned object
+        // is the one live identity (non-null or nullable) the call bound its
+        // plain destination to; any other destination is undecided.
+        HolderSpelling::Result { nullable } => destination
             .filter(|place| crate::may_alias::place_root(place) == Some(*place))
-            .and_then(|place| tracked(state, place))
+            .and_then(|place| {
+                if *nullable {
+                    tracked_result(state, place)
+                } else {
+                    tracked(state, place)
+                }
+            })
             .map_or(Holder::Foreign, Holder::Tracked),
         // Card FB-EVENT-LOOP-RETENTION-AND-REGISTRATION: an unbound formal
         // (one this body holds no custody of) roots a path holder.

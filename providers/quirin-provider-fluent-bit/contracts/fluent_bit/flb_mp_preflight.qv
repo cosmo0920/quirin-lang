@@ -1,0 +1,45 @@
+// Contracts for src/flb_mp_preflight.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave N4):
+// - `flb_mp_preflight_scan` (`src/flb_mp_preflight.c:276-302`,
+//   `include/fluent-bit/flb_mp_preflight.h:34`): unconditionally initializes
+//   `*consumed = 0` and `*cost = 0` before any return (`:281-282`), scans
+//   `data[0..len]` with `preflight_execute` (pure arithmetic accounting, no
+//   allocations, frees, retentions, or external callbacks), updates `*consumed`
+//   and `*cost` on `ret == 1`, and returns `-1`, `0`, or `1`. Borrows all
+//   arguments and unconditionally writes `*consumed` and `*cost`.
+extern fn flb_mp_preflight_scan(scan: ptr<mut, u8>,
+                                data: ptr<const, u8>,
+                                len: usize,
+                                consumed: ptr<mut, u8>,
+                                cost: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(scan);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(consumed);
+    ensures normal resource_written(consumed);
+    ensures normal resource_borrowed(cost);
+    ensures normal resource_written(cost);
+    ensures normal resource_return_none();
+};
+
+// - `flb_mp_preflight_sequence_limited` (`src/flb_mp_preflight.c:304-331`,
+//   `include/fluent-bit/flb_mp_preflight.h:41`): loops over `data[0..len]`
+//   using a stack-local `struct flb_mp_preflight` via `flb_mp_preflight_reset`
+//   and `flb_mp_preflight_scan`, returning `0` or `-1`. Borrows all arguments.
+extern fn flb_mp_preflight_sequence_limited(data: ptr<const, u8>,
+                                            len: usize,
+                                            limit: usize,
+                                            object_limit: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(limit);
+    ensures normal resource_borrowed(object_limit);
+    ensures normal resource_return_none();
+};

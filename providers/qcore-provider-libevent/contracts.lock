@@ -1049,6 +1049,35 @@
       ]
     },
     {
+      "function": "mk_channel_release",
+      "module": "monkey/mk_stream.qv",
+      "contract_sha256": "bc223b963de898e676b961dcc956e5acaedabc6ef1fa8fbcb184715affc17eaf",
+      "pinned_at": "2026-12-25T04:52:24Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/monkey/include/monkey/mk_stream.h",
+              "kind": "declaration",
+              "declaration_sha256": "c79431e3f831443d49d8c618260843b05bdb85d5e03aeadddd59149b85910e93"
+            },
+            {
+              "path": "lib/monkey/mk_server/mk_stream.c",
+              "kind": "definition",
+              "declaration_sha256": "c79431e3f831443d49d8c618260843b05bdb85d5e03aeadddd59149b85910e93",
+              "body_sha256": "4646571b27fdf6f0fcdbd99c9056f65e9ffde62a6d055354d9fbd9e29d7ee1c9"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "mk_config_listen_parse",
       "module": "monkey/mk_config.qv",
       "contract_sha256": "485ad717dcbf209e4c481396817c4e48a4116924d70ed6cf52f74ae30a6b5d1f",
@@ -3622,6 +3651,46 @@
               "kind": "definition",
               "declaration_sha256": "e16cf6d99b086f5bc5facc2cf282a185adc8d54ca554f20a58857f09cecc1bd3",
               "body_sha256": "1075349261b7762c2dac1acd76aec7d6106e49cdf26d8637e488131859bd0805"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "rb_tree_destroy",
+      "module": "monkey/rbtree.qv",
+      "contract_sha256": "5ca82defa4fb44cd973b0155bc879d6ee83938ba43a71e384453500dc293d8c2",
+      "pinned_at": "2026-12-25T04:52:24Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/monkey/deps/rbtree/rbtree.c",
+              "kind": "definition",
+              "declaration_sha256": "688123526a0b176f9b16092bbc5c9547296b399426837a53fc3a08ae67b45cee",
+              "body_sha256": "b255d24e04272f1357a7ed83bdf6320b8d499d7182addc27bce253fb84c97a54"
+            },
+            {
+              "path": "lib/monkey/deps/rbtree/rbtree.h",
+              "kind": "declaration",
+              "declaration_sha256": "688123526a0b176f9b16092bbc5c9547296b399426837a53fc3a08ae67b45cee"
+            },
+            {
+              "path": "lib/rbtree/rbtree.c",
+              "kind": "definition",
+              "declaration_sha256": "688123526a0b176f9b16092bbc5c9547296b399426837a53fc3a08ae67b45cee",
+              "body_sha256": "b255d24e04272f1357a7ed83bdf6320b8d499d7182addc27bce253fb84c97a54"
+            },
+            {
+              "path": "lib/rbtree/rbtree.h",
+              "kind": "declaration",
+              "declaration_sha256": "688123526a0b176f9b16092bbc5c9547296b399426837a53fc3a08ae67b45cee"
             }
           ]
         }
