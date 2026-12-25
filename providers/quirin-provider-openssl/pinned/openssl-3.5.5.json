@@ -227,6 +227,14 @@
    "declaration": "int EVP_CIPHER_meth_set_cleanup(EVP_CIPHER *cipher, int (*cleanup)(EVP_CIPHER_CTX *))",
    "header": "/usr/include/openssl/evp.h"
   },
+  "EVP_DigestFinal_ex": {
+   "declaration": "int EVP_DigestFinal_ex(EVP_MD_CTX *ctx, unsigned char *md, unsigned int *s)",
+   "header": "/usr/include/openssl/evp.h"
+  },
+  "EVP_DigestUpdate": {
+   "declaration": "int EVP_DigestUpdate(EVP_MD_CTX *ctx, const void *d, size_t cnt)",
+   "header": "/usr/include/openssl/evp.h"
+  },
   "EVP_EncodeBlock": {
    "declaration": "int EVP_EncodeBlock(unsigned char *t, const unsigned char *f, int n)",
    "header": "/usr/include/openssl/evp.h"
@@ -257,6 +265,10 @@
   },
   "EVP_PKEY_meth_set_cleanup": {
    "declaration": "void EVP_PKEY_meth_set_cleanup(EVP_PKEY_METHOD *pmeth, void (*cleanup)(EVP_PKEY_CTX *ctx))",
+   "header": "/usr/include/openssl/evp.h"
+  },
+  "EVP_PKEY_sign_init": {
+   "declaration": "int EVP_PKEY_sign_init(EVP_PKEY_CTX *ctx)",
    "header": "/usr/include/openssl/evp.h"
   },
   "EVP_default_properties_is_fips_enabled": {

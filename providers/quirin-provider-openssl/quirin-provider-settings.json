@@ -191,6 +191,27 @@
     },
     {
       "functions": [
+        "EVP_PKEY_sign_init"
+      ],
+      "module": "openssl/evp.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "EVP_DigestFinal_ex"
+      ],
+      "module": "openssl/evp_digest.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "EVP_DigestUpdate"
+      ],
+      "module": "openssl/evp_digest.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
         "EVP_EncodeBlock"
       ],
       "module": "openssl/evp_digest.qv",
@@ -1670,6 +1691,30 @@
     },
     {
       "arity": 3,
+      "function": "EVP_DigestFinal_ex",
+      "module": "openssl/evp_digest.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "EVP_DigestUpdate",
+      "module": "openssl/evp_digest.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "usize"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
       "function": "EVP_EncodeBlock",
       "module": "openssl/evp_digest.qv",
       "parameters": [
@@ -1751,6 +1796,16 @@
         "fnptr"
       ],
       "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "EVP_PKEY_sign_init",
+      "module": "openssl/evp.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
       "variadic": false
     },
     {

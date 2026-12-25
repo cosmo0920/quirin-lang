@@ -90,10 +90,9 @@ impl fmt::Display for ArenaConditionalError {
             Self::MalformedClause(text) => {
                 write!(f, "malformed arena-conditional clause: `{text}`")
             }
-            Self::UnexpectedPredicate(pred) => write!(
-                f,
-                "expected predicate `{PREDICATE_NAME}`, found `{pred}`"
-            ),
+            Self::UnexpectedPredicate(pred) => {
+                write!(f, "expected predicate `{PREDICATE_NAME}`, found `{pred}`")
+            }
             Self::WrongArity { expected, got } => write!(
                 f,
                 "`{PREDICATE_NAME}` expects {expected} arguments, got {got}"
@@ -284,7 +283,11 @@ pub const DECISION_VECTORS: &[(ArenaActual, bool, ArenaReturnDecision)] = &[
             nullable: false,
         },
     ),
-    (ArenaActual::Unknown, true, ArenaReturnDecision::RefuseUnknown),
+    (
+        ArenaActual::Unknown,
+        true,
+        ArenaReturnDecision::RefuseUnknown,
+    ),
     (
         ArenaActual::Unknown,
         false,

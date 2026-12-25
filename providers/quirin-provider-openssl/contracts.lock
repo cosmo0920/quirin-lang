@@ -224,6 +224,18 @@
       "pinned_at": "2026-11-20T18:45:11Z"
     },
     {
+      "function": "EVP_DigestFinal_ex",
+      "module": "openssl/evp_digest.qv",
+      "contract_sha256": "71ea6b0c0307f99baa353675f0cb0e30ed581a6b28e779f89ed03bdc949ee665",
+      "pinned_at": "2026-12-25T06:34:14Z"
+    },
+    {
+      "function": "EVP_DigestUpdate",
+      "module": "openssl/evp_digest.qv",
+      "contract_sha256": "807f94e8f0db9f692fbedfe16fc7903f496fad30263948efd6e241643a0373a9",
+      "pinned_at": "2026-12-25T06:34:14Z"
+    },
+    {
       "function": "EVP_EncodeBlock",
       "module": "openssl/evp_digest.qv",
       "contract_sha256": "1c979bfe1aff19c2331812590981d84a617c561a87e163c49b3b2bf2def4a766",
@@ -270,6 +282,12 @@
       "module": "openssl/teardown_slots.qv",
       "contract_sha256": "ac22ee6332572bf8401736b5a2689ff542c11432857511e2db75c70d3afb22be",
       "pinned_at": "2026-11-20T18:45:11Z"
+    },
+    {
+      "function": "EVP_PKEY_sign_init",
+      "module": "openssl/evp.qv",
+      "contract_sha256": "0ba0643346cf28390ffdd9ed9d8b1a599e140833012fe41f83560b578601a160",
+      "pinned_at": "2026-12-25T06:34:14Z"
     },
     {
       "function": "EVP_default_properties_is_fips_enabled",

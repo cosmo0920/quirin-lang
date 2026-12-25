@@ -102,3 +102,30 @@ contract {
     ensures normal resource_owned(buf, nonnull);
     ensures normal resource_return_reallocated(buf, nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave P4):
+// - `flb_ra_translate_check` (`src/flb_record_accessor.c:644-699`,
+//   `include/fluent-bit/flb_record_accessor.h:44`): allocates a fresh `flb_sds_t`
+//   via `flb_sds_create_size(ra->size_hint)`, appends translated pieces from
+//   `ra->list`, `tag[0..tag_len]`, by-value `msgpack_object map` (projected as
+//   `record`), and `result` by copy (destroying temporary `flb_ra_value` and
+//   hex `flb_sds_t` inside `ra_translate_keymap`), destroys `buf` and returns
+//   `NULL` on any failure (including `check == FLB_TRUE && found == FLB_FALSE`),
+//   or returns the fresh heap-owned `flb_sds_t` (released by `flb_sds_destroy`).
+//   Borrows all arguments; retains no pointers.
+extern fn flb_ra_translate_check(ra: ptr<mut, u8>,
+                                 tag: ptr<mut, u8>,
+                                 tag_len: i32,
+                                 map: record,
+                                 result: ptr<mut, u8>,
+                                 check: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ra);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(result);
+    ensures normal resource_borrowed(check);
+    ensures normal resource_return_owned(nullable);
+};

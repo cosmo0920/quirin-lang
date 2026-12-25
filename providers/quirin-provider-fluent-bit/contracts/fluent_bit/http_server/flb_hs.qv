@@ -12,6 +12,9 @@ module contract;
 //   Borrows all arguments.
 //
 // Omitted fail-closed:
+// - `flb_hs_buf_destroy` (`src/http_server/flb_hs.c:156-167`, static): takes a
+//   nullable destructor callback `void (*raw_free)(void *)` forwarded to
+//   `flb_hs_buf_cleanup_locked` (same C04.19.1 / rule 13y obstruction).
 // - `flb_hs_buf_release` (`src/http_server/flb_hs.c:221-241`): takes a
 //   function-pointer callback `void (*raw_free)(void *)` invoked on deferred
 //   cleanup (`flb_hs_buf_cleanup_locked`).
@@ -61,5 +64,18 @@ contract {
     ensures normal resource_borrowed(callback);
     ensures normal resource_retained_by(path, hs);
     ensures normal resource_callback_member_registered(hs, flb_hs_route.callback, callback);
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave P2):
+// - `flb_hs_buf_init` (`src/http_server/flb_hs.c:113-122`, single static
+//   definition): returns `-1` when `buffer == NULL`; otherwise initializes
+//   embedded `buffer->_head` via `mk_list_init` and `buffer->lock` via
+//   `pthread_mutex_init(&buffer->lock, NULL)` and returns its status. Borrows
+//   `buffer`.
+extern fn flb_hs_buf_init(buffer: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buffer);
     ensures normal resource_return_none();
 };

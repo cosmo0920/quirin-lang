@@ -24,6 +24,11 @@
 //! 3. Unknown or merged origins (unannotated pointer formals, `&tracked_ptr`,
 //!    merged heap/stack pointers) refuse fail-closed as `Unknown`.
 
+#[path = "support/clang_gap.rs"]
+mod clang_gap;
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -101,8 +106,126 @@ fn contracts() -> ResourceContracts {
     .expect("origin-dispatched release contracts load")
 }
 
-fn analyze(body: &str) -> LegacyFunctionSummary {
-    let source = format!("{HEADER}\n{body}\n");
+/// Every case: the test that reads it, and its C body.
+const CASES: &[(&str, &str)] = &[
+    (
+        "heap_create_then_destroy_is_safe",
+        "void test(void) {
+             struct dec *p = dec_create();
+             dec_destroy(p);
+         }",
+    ),
+    (
+        "heap_create_null_checked_then_nonnull_destroy_is_safe",
+        "void test(void) {
+             struct dec *p = dec_create();
+             if (!p) { return; }
+             dec_destroy_nonnull(p);
+         }",
+    ),
+    (
+        "stack_local_init_then_destroy_is_safe",
+        "void test(void) {
+             struct dec local;
+             dec_init(&local);
+             dec_destroy(&local);
+         }",
+    ),
+    (
+        "embedded_member_on_heap_owner_is_safe",
+        "void test(void) {
+             struct holder *h = holder_create();
+             if (!h) { return; }
+             dec_init(&h->embedded);
+             dec_destroy(&h->embedded);
+             holder_destroy(h);
+         }",
+    ),
+    (
+        "embedded_member_on_stack_struct_is_safe",
+        "void test(void) {
+             struct holder h;
+             dec_destroy(&h.embedded);
+         }",
+    ),
+    (
+        "unannotated_pointer_formal_refuses_fail_closed_as_unknown",
+        "void test(struct dec *p) {
+             dec_destroy(p);
+         }",
+    ),
+    (
+        "heap_double_destroy_is_unsafe",
+        "void test(void) {
+             struct dec *p = dec_create();
+             if (!p) { return; }
+             dec_destroy(p);
+             dec_destroy(p);
+         }",
+    ),
+    (
+        "heap_leak_without_destroy_is_unsafe",
+        "void test(void) {
+             struct dec *p = dec_create();
+             if (!p) { return; }
+         }",
+    ),
+    (
+        "address_of_tracked_heap_pointer_refuses_fail_closed",
+        "void test(void) {
+             struct dec *p = dec_create();
+             if (!p) { return; }
+             dec_destroy((struct dec *)&p);
+         }",
+    ),
+    (
+        "merged_heap_and_stack_origin_refuses_fail_closed",
+        "void test(int cond) {
+             struct dec local;
+             struct dec *p = 0;
+             if (cond) {
+                 p = dec_create();
+             } else {
+                 p = &local;
+             }
+             dec_destroy(p);
+         }",
+    ),
+    (
+        "null_pointer_respects_nullable_vs_nonnull",
+        "void test(void) {
+             struct dec *p = 0;
+             dec_destroy(p);
+         }",
+    ),
+    (
+        "null_pointer_respects_nullable_vs_nonnull_nonnull",
+        "void test(void) {
+             struct dec *p = 0;
+             dec_destroy_nonnull(p);
+         }",
+    ),
+    (
+        "embedded_member_after_parent_destroy_is_not_safe",
+        "void test(void) {
+             struct holder *h = holder_create();
+             if (!h) { return; }
+             holder_destroy(h);
+             dec_destroy(&h->embedded);
+         }",
+    ),
+];
+
+fn case_source(name: &str) -> String {
+    let (_, body) = CASES
+        .iter()
+        .find(|(id, _)| *id == name)
+        .unwrap_or_else(|| panic!("no case {name}"));
+    format!("{HEADER}\n{body}\n")
+}
+
+fn analyze(name: &str) -> LegacyFunctionSummary {
+    let source = case_source(name);
     let result = analyze_unrestricted_c11(
         &C11TranslationUnit {
             source: &source,
@@ -126,72 +249,68 @@ fn analyze(body: &str) -> LegacyFunctionSummary {
 
 #[test]
 fn heap_create_then_destroy_is_safe() {
-    let s = analyze(
-        "void test(void) {
-             struct dec *p = dec_create();
-             dec_destroy(p);
-         }",
+    let s = analyze("heap_create_then_destroy_is_safe");
+    assert_eq!(
+        s.status,
+        AnalysisStatus::Safe,
+        "diagnostics: {:?}",
+        s.diagnostics
     );
-    assert_eq!(s.status, AnalysisStatus::Safe, "diagnostics: {:?}", s.diagnostics);
 }
 
 #[test]
 fn heap_create_null_checked_then_nonnull_destroy_is_safe() {
-    let s = analyze(
-        "void test(void) {
-             struct dec *p = dec_create();
-             if (!p) { return; }
-             dec_destroy_nonnull(p);
-         }",
+    let s = analyze("heap_create_null_checked_then_nonnull_destroy_is_safe");
+    assert_eq!(
+        s.status,
+        AnalysisStatus::Safe,
+        "diagnostics: {:?}",
+        s.diagnostics
     );
-    assert_eq!(s.status, AnalysisStatus::Safe, "diagnostics: {:?}", s.diagnostics);
 }
 
 #[test]
 fn stack_local_init_then_destroy_is_safe() {
-    let s = analyze(
-        "void test(void) {
-             struct dec local;
-             dec_init(&local);
-             dec_destroy(&local);
-         }",
+    let s = analyze("stack_local_init_then_destroy_is_safe");
+    assert_eq!(
+        s.status,
+        AnalysisStatus::Safe,
+        "diagnostics: {:?}",
+        s.diagnostics
     );
-    assert_eq!(s.status, AnalysisStatus::Safe, "diagnostics: {:?}", s.diagnostics);
 }
 
 #[test]
 fn embedded_member_on_heap_owner_is_safe() {
-    let s = analyze(
-        "void test(void) {
-             struct holder *h = holder_create();
-             if (!h) { return; }
-             dec_init(&h->embedded);
-             dec_destroy(&h->embedded);
-             holder_destroy(h);
-         }",
+    let s = analyze("embedded_member_on_heap_owner_is_safe");
+    assert_eq!(
+        s.status,
+        AnalysisStatus::Safe,
+        "diagnostics: {:?}",
+        s.diagnostics
     );
-    assert_eq!(s.status, AnalysisStatus::Safe, "diagnostics: {:?}", s.diagnostics);
 }
 
 #[test]
 fn embedded_member_on_stack_struct_is_safe() {
-    let s = analyze(
-        "void test(void) {
-             struct holder h;
-             dec_destroy(&h.embedded);
-         }",
+    let s = analyze("embedded_member_on_stack_struct_is_safe");
+    assert_eq!(
+        s.status,
+        AnalysisStatus::Safe,
+        "diagnostics: {:?}",
+        s.diagnostics
     );
-    assert_eq!(s.status, AnalysisStatus::Safe, "diagnostics: {:?}", s.diagnostics);
 }
 
 #[test]
 fn unannotated_pointer_formal_refuses_fail_closed_as_unknown() {
-    let s = analyze(
-        "void test(struct dec *p) {
-             dec_destroy(p);
-         }",
+    let s = analyze("unannotated_pointer_formal_refuses_fail_closed_as_unknown");
+    assert_eq!(
+        s.status,
+        AnalysisStatus::Unknown,
+        "diagnostics: {:?}",
+        s.diagnostics
     );
-    assert_eq!(s.status, AnalysisStatus::Unknown, "diagnostics: {:?}", s.diagnostics);
     assert!(
         s.diagnostics.iter().any(|d| matches!(
             &d.kind,
@@ -205,37 +324,29 @@ fn unannotated_pointer_formal_refuses_fail_closed_as_unknown() {
 
 #[test]
 fn heap_double_destroy_is_unsafe() {
-    let s = analyze(
-        "void test(void) {
-             struct dec *p = dec_create();
-             if (!p) { return; }
-             dec_destroy(p);
-             dec_destroy(p);
-         }",
+    let s = analyze("heap_double_destroy_is_unsafe");
+    assert_eq!(
+        s.status,
+        AnalysisStatus::Unsafe,
+        "diagnostics: {:?}",
+        s.diagnostics
     );
-    assert_eq!(s.status, AnalysisStatus::Unsafe, "diagnostics: {:?}", s.diagnostics);
 }
 
 #[test]
 fn heap_leak_without_destroy_is_unsafe() {
-    let s = analyze(
-        "void test(void) {
-             struct dec *p = dec_create();
-             if (!p) { return; }
-         }",
+    let s = analyze("heap_leak_without_destroy_is_unsafe");
+    assert_eq!(
+        s.status,
+        AnalysisStatus::Unsafe,
+        "diagnostics: {:?}",
+        s.diagnostics
     );
-    assert_eq!(s.status, AnalysisStatus::Unsafe, "diagnostics: {:?}", s.diagnostics);
 }
 
 #[test]
 fn address_of_tracked_heap_pointer_refuses_fail_closed() {
-    let s = analyze(
-        "void test(void) {
-             struct dec *p = dec_create();
-             if (!p) { return; }
-             dec_destroy((struct dec *)&p);
-         }",
-    );
+    let s = analyze("address_of_tracked_heap_pointer_refuses_fail_closed");
     assert_ne!(
         s.status,
         AnalysisStatus::Safe,
@@ -246,29 +357,18 @@ fn address_of_tracked_heap_pointer_refuses_fail_closed() {
 
 #[test]
 fn merged_heap_and_stack_origin_refuses_fail_closed() {
-    let s = analyze(
-        "void test(int cond) {
-             struct dec local;
-             struct dec *p = 0;
-             if (cond) {
-                 p = dec_create();
-             } else {
-                 p = &local;
-             }
-             dec_destroy(p);
-         }",
+    let s = analyze("merged_heap_and_stack_origin_refuses_fail_closed");
+    assert_eq!(
+        s.status,
+        AnalysisStatus::Unknown,
+        "diagnostics: {:?}",
+        s.diagnostics
     );
-    assert_eq!(s.status, AnalysisStatus::Unknown, "diagnostics: {:?}", s.diagnostics);
 }
 
 #[test]
 fn null_pointer_respects_nullable_vs_nonnull() {
-    let s_nullable = analyze(
-        "void test(void) {
-             struct dec *p = 0;
-             dec_destroy(p);
-         }",
-    );
+    let s_nullable = analyze("null_pointer_respects_nullable_vs_nonnull");
     assert_eq!(
         s_nullable.status,
         AnalysisStatus::Safe,
@@ -276,12 +376,7 @@ fn null_pointer_respects_nullable_vs_nonnull() {
         s_nullable.diagnostics
     );
 
-    let s_nonnull = analyze(
-        "void test(void) {
-             struct dec *p = 0;
-             dec_destroy_nonnull(p);
-         }",
-    );
+    let s_nonnull = analyze("null_pointer_respects_nullable_vs_nonnull_nonnull");
     assert_eq!(
         s_nonnull.status,
         AnalysisStatus::Unknown,
@@ -292,18 +387,42 @@ fn null_pointer_respects_nullable_vs_nonnull() {
 
 #[test]
 fn embedded_member_after_parent_destroy_is_not_safe() {
-    let s = analyze(
-        "void test(void) {
-             struct holder *h = holder_create();
-             if (!h) { return; }
-             holder_destroy(h);
-             dec_destroy(&h->embedded);
-         }",
-    );
+    let s = analyze("embedded_member_after_parent_destroy_is_not_safe");
     assert_ne!(
         s.status,
         AnalysisStatus::Safe,
         "teardown of embedded member after parent destroy must not be Safe: {:?}",
         s.diagnostics
     );
+}
+
+/// Every case's verdict and diagnostics, pinned by
+/// `locks/origin_dispatched_release.verdicts.lock`.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_gap::clang_available()) {
+        return;
+    }
+    let contracts_sha =
+        verdict_lock::canonical_contracts_sha256(&[("origin_dispatched_release.qv", CONTRACTS_QV)]);
+    let mut session = verdict_lock::VerdictLockSession::new("origin_dispatched_release");
+    for (name, _) in CASES {
+        let summary = analyze(name);
+        session.record(
+            *name,
+            "test",
+            "origin_dispatched_release",
+            &contracts_sha,
+            &case_source(name),
+            format!("{:?}", summary.status),
+            summary
+                .diagnostics
+                .iter()
+                .map(|d| format!("{:?}", d.kind))
+                .collect::<Vec<_>>(),
+        );
+    }
+    session.verify_or_emit(include_str!(
+        "locks/origin_dispatched_release.verdicts.lock"
+    ));
 }

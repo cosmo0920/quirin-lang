@@ -1,0 +1,22 @@
+// Contracts for src/http_server/flb_http_server_http1.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave P2):
+// - `dummy_mk_http_session_init`
+//   (`src/http_server/flb_http_server_http1.c:25-47`, single static
+//   definition): initializes caller-owned `session`, stores unowned
+//   `session->server = server` (`:33`) and `session->channel->io =
+//   session->server->network` (`:40`), allocates internal `session->channel`
+//   via `mk_channel_new(MK_CHANNEL_SOCKET, -1)` (`:39`), initializes
+//   `session->request_list` (`:43`) and `session->parser` (`:46`). Does not
+//   free `session` or `server`; retains `server` on `session`.
+extern fn dummy_mk_http_session_init(session: ptr<mut, u8>,
+                                     server: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(session);
+    ensures normal resource_borrowed(server);
+    ensures normal resource_retained_by(server, session);
+    ensures normal resource_return_none();
+};

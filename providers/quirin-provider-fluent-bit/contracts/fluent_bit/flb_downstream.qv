@@ -20,6 +20,37 @@ module contract;
 // Audited against Fluent Bit 26af7778b95dcdd148e4abe7afdddc94a7a2dcd7:
 // - `flb_downstream_conn_timeouts` (`src/flb_downstream.c:1292-1305`): walks
 //   `list` and drops timed-out downstream connections; borrows `list`.
+//
+// Omitted fail-closed (audited against Fluent Bit
+// da48bebbd878116853252914d9766491449e770f):
+// - `flb_downstream_conn_event_loop` (`src/flb_downstream.c:46-74`, static):
+//   infinite coroutine yield loop invoking stored `connection->event_callback`
+//   (`:53`) and `prepare_destroy_conn_safe` -> `drop_notification_callback`
+//   (`:64`, `:449-451`) with unproven callback effects.
+// - `flb_downstream_setup` (`src/flb_downstream.c:322-401`,
+//   `include/fluent-bit/flb_downstream.h:72`): links `stream` into
+//   `config->downstreams` (`:396`) only on the `return 0` success path when
+//   `config != NULL` (and stores `stream->net_setup = net_setup` only after
+//   `stream->host != NULL`, `:349`); return-code-conditional retention in a
+//   caller-supplied formal cannot be guarded under C04.14.1.
+// - `flb_downstream_conn_event_adopt` (`src/flb_downstream.c:996-1011`,
+//   `include/fluent-bit/flb_downstream.h:115`): delegates to
+//   `downstream_conn_event_start` (`:856-982`), which stores
+//   `accept_callback`/`accept_callback_data`/`event_callback`, resumes the
+//   coroutine via `flb_downstream_conn_event_resume` (`:973`) invoking
+//   callbacks with unproven effects, and conditionally adopts/closes `fd` only
+//   when `fd != FLB_INVALID_SOCKET`.
+// - `flb_downstream_conn_release_all` (`src/flb_downstream.c:814-849`,
+//   `include/fluent-bit/flb_downstream.h:98`): calls `prepare_destroy_conn`
+//   (`:838`, invoking plugin-registered `drop_notification_callback`,
+//   `:449-451`) and on thread-safe streams `resume_pending_event_coroutines`
+//   (`:845` -> `flb_downstream_conn_event_resume`), with unproven callback
+//   effects.
+// - `flb_downstream_conn_timeouts_stream` (`src/flb_downstream.c:1187-1311`,
+//   `include/fluent-bit/flb_downstream.h:140`): calls `prepare_destroy_conn`
+//   (`:1283`, invoking plugin-registered `drop_notification_callback`) and on
+//   thread-safe streams `resume_pending_event_coroutines` (`:1307` ->
+//   `flb_downstream_conn_event_resume`), with unproven callback effects.
 
 extern fn flb_downstream_conn_timeouts(list: ptr<mut, u8>) -> i32
 contract {

@@ -1583,6 +1583,7 @@ pub(super) fn census(
                 ResourceReturnMode::Reallocated { .. } => "reallocated",
                 ResourceReturnMode::Derived { .. } => "derived",
                 ResourceReturnMode::Removed { .. } => "removed",
+                ResourceReturnMode::ArenaOrOwned { .. } => "arena_or_owned",
             }),
         });
     }

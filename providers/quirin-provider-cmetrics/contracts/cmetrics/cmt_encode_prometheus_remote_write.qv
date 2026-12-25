@@ -59,3 +59,27 @@ contract {
     ensures normal resource_borrowed(seed);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave P4):
+// - `pack_basic_metric_sample`
+//   (`lib/cmetrics/src/cmt_encode_prometheus_remote_write.c:735-758`, unique
+//   definition across the tree): calls `set_up_time_series_for_label_set`
+//   (which copies label keys/values via `cfl_sds_create` and links new series
+//   into `context->time_series_entries`), optionally `pack_metric_metadata`
+//   (copying `fqname`/`description`/`unit` via `cfl_sds_create` and linking
+//   into `context->metadata_entries`), and `append_metric_to_timeseries`
+//   (appending a fresh `Prometheus__Sample` owned by `context`), freeing
+//   partial allocations on error. Borrows `context`, `map`, `metric`, and
+//   `add_metadata`; retains no pointers into `map` or `metric`.
+extern fn pack_basic_metric_sample(context: ptr<mut, u8>,
+                                   map: ptr<mut, u8>,
+                                   metric: ptr<mut, u8>,
+                                   add_metadata: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(metric);
+    ensures normal resource_borrowed(add_metadata);
+    ensures normal resource_return_none();
+};

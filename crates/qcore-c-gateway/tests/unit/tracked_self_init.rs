@@ -251,6 +251,37 @@ fn alias_member_facts_are_forgotten_without_losing_any_custody_or_plain_alias() 
     assert_eq!(remainder, s);
 }
 
+/// A scalar test before the call leaves only branch facts (C04.24): both
+/// routes forget them, and an arena borrow, a custody relation, still refuses.
+#[test]
+fn branch_facts_are_forgotten_and_an_arena_borrow_still_refuses() {
+    let plain = owned();
+    let mut guarded = plain.clone();
+    guarded.guarded_nonnull.insert("flag".into());
+    guarded.guarded_null.insert("arena".into());
+    let expected = apply(&plain, "p");
+    assert!(expected.is_some());
+    assert_eq!(apply(&guarded, "p"), expected);
+
+    let caller = |guards: bool| {
+        let mut state = if guards {
+            guarded.clone()
+        } else {
+            plain.clone()
+        };
+        state.resources.clear();
+        state
+    };
+    assert!(self_link_init::admits(&caller(false), "p", true));
+    assert!(self_link_init::admits(&caller(true), "p", true));
+
+    let mut borrowed = plain;
+    borrowed.arena_borrowed.insert("handle".into(), 3);
+    assert!(apply(&borrowed, "p").is_none());
+    borrowed.resources.clear();
+    assert!(!self_link_init::admits(&borrowed, "p", true));
+}
+
 #[test]
 fn old_children_unknown_member_facts_and_every_nonempty_custody_frame_refuse() {
     let mut s = owned();

@@ -1,0 +1,23 @@
+// Contracts for src/flb_http_client_http1.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave P2):
+// - `flb_http1_client_session_ingest` (`src/flb_http_client_http1.c:369-406`,
+//   `include/fluent-bit/flb_http_client_http1.h:38-40`): appends `length`
+//   bytes copied from `buffer` into `session->parent->incoming_data` via
+//   `cfl_sds_cat`, then parses HTTP/1.x response headers and body in-place on
+//   internal `session->parent` buffers via
+//   `flb_http1_client_session_process_headers` (`:95-215`) and
+//   `flb_http1_client_session_process_data` (`:217-367`). Does not retain or
+//   free `session` or `buffer` and invokes no callbacks; returns `0` or `-1`.
+extern fn flb_http1_client_session_ingest(session: ptr<mut, u8>,
+                                          buffer: ptr<mut, u8>,
+                                          length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(session);
+    ensures normal resource_borrowed(buffer);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_return_none();
+};

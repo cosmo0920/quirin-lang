@@ -111,3 +111,33 @@ contract {
     ensures normal resource_borrowed(connection);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave P2):
+// - `flb_connection_create` (`src/flb_connection.c:47-80`,
+//   `include/fluent-bit/flb_connection.h:205-209`): Linux definition
+//   (`flb_sockfd_t` is `int`). Allocates `struct flb_connection` via
+//   `flb_calloc`, initializes it via `flb_connection_setup` (which always
+//   returns `0` and stores `socket`, `stream`, `event_loop`, `coroutine`
+//   without closing/freeing them), sets `connection->dynamically_allocated =
+//   FLB_TRUE`, and returns the owned pointer or `NULL` on allocation failure.
+//   Retains descriptor `socket` and unowned pointers `stream`, `event_loop`,
+//   and `coroutine` on the nullable result (C04.14.2).
+extern fn flb_connection_create(socket: i32,
+                                type: i32,
+                                stream: ptr<mut, u8>,
+                                event_loop: ptr<mut, u8>,
+                                coroutine: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(socket);
+    ensures normal resource_kind(socket, descriptor);
+    ensures normal resource_retained_by(socket, result, nullable);
+    ensures normal resource_borrowed(type);
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_retained_by(stream, result, nullable);
+    ensures normal resource_borrowed(event_loop);
+    ensures normal resource_retained_by(event_loop, result, nullable);
+    ensures normal resource_borrowed(coroutine);
+    ensures normal resource_retained_by(coroutine, result, nullable);
+    ensures normal resource_return_owned(nullable);
+};

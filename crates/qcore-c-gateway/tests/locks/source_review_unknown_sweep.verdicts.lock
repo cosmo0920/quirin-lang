@@ -1,0 +1,91 @@
+{
+  "cases": {
+    "s1_preserved_fail_closed_sites_stay_unknown#01": {
+      "contracts": "fluent_bit/flb_mp+wamr/memory",
+      "contracts_sha256": "98ea24c9a1e59ed905e12e57a6be741f926148da023a7a5d578498d16be6645b",
+      "diagnostics": [
+        "s1_site10_mpack_no_break_unknown: write to automatic array seen: bounds-unsupported-range: seen[Unknown] of Const(10) elements",
+        "s1_site2_pointer_guard_across_call_unknown: argument 1 of use_i64: initialization of automatic current_size is unproved",
+        "s1_site2_pointer_guard_across_call_unknown: argument 2 of use_i64: initialization of automatic max_size is unproved"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "17a1d62187bb5840acd27244c494d5249e092d433cc078df56f7b09b06a60790",
+      "verdict": "Unknown"
+    },
+    "s1_site1_flb_input_chunk_map_sentinel_and_controls#01": {
+      "contracts": "fluent_bit/flb_mp+wamr/memory",
+      "contracts_sha256": "98ea24c9a1e59ed905e12e57a6be741f926148da023a7a5d578498d16be6645b",
+      "diagnostics": [
+        "s1_input_chunk_intervening_call_unknown: argument 1 of use_offset: initialization of automatic offset is unproved",
+        "s1_input_chunk_no_guard_unknown: argument 1 of use_offset: initialization of automatic offset is unproved",
+        "s1_input_chunk_ok: clear",
+        "s1_input_chunk_pre_escaped_unknown: argument 1 of use_offset: initialization of automatic offset is unproved"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "12d2f1f633ed4488b8723f12ba7a65b6ef94d80994f79b96d9081d0e0f811ed7",
+      "verdict": "Unknown"
+    },
+    "s1_site3_byte_accum_read_loop_and_controls#01": {
+      "contracts": "fluent_bit/flb_mp+wamr/memory",
+      "contracts_sha256": "98ea24c9a1e59ed905e12e57a6be741f926148da023a7a5d578498d16be6645b",
+      "diagnostics": [
+        "s1_byte_accum_early_use_unknown: argument 1 of destroy_item: initialization of automatic dispatch is unproved",
+        "s1_byte_accum_no_bytes_guard_unknown: argument 1 of destroy_item: initialization of automatic dispatch is unproved",
+        "s1_byte_accum_no_reset_unknown: argument 1 of destroy_item: initialization of automatic dispatch is unproved",
+        "s1_byte_accum_no_size_guard_unknown: argument 1 of destroy_item: initialization of automatic dispatch is unproved",
+        "s1_byte_accum_nonzero_start_unknown: argument 1 of destroy_item: initialization of automatic dispatch is unproved",
+        "s1_byte_accum_ok: clear"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "d5b035f54feb0699cfd4d30ee7c0baa04891db752201ee4107d6f0f1abc9eaf0",
+      "verdict": "Unknown"
+    },
+    "s1_site4_wasm_copy_value_narrowed_ne_zero_and_controls#01": {
+      "contracts": "fluent_bit/flb_mp+wamr/memory",
+      "contracts_sha256": "98ea24c9a1e59ed905e12e57a6be741f926148da023a7a5d578498d16be6645b",
+      "diagnostics": [
+        "s1_narrowed_eq_zero_unknown: argument 1 of use_ptr: initialization of automatic native is unproved",
+        "s1_wasm_copy_value_ok: clear",
+        "s1_wasm_copy_value_unguarded_unknown: argument 1 of use_ptr: initialization of automatic native is unproved"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "3c27ea11bc7ddb67b17f939a4484154d235cc845a46402746d892d951029c601",
+      "verdict": "Unknown"
+    },
+    "s1_site7_while_sentinel_invariant_and_genuine_bug_control#01": {
+      "contracts": "fluent_bit/flb_mp+wamr/memory",
+      "contracts_sha256": "98ea24c9a1e59ed905e12e57a6be741f926148da023a7a5d578498d16be6645b",
+      "diagnostics": [
+        "s1_main_run_broken_invariant_unknown: argument 2 of show_plugin_help: initialization of automatic s is unproved",
+        "s1_main_run_case_p_bug_unknown: argument 1 of set_prop: initialization of automatic s is unproved",
+        "s1_main_run_help_ok: clear"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "ba3f28fea465aa03a2237b8b4235ebf02e5ab494bc7bf6fa9463b492de7ee665",
+      "verdict": "Unknown"
+    },
+    "s1_sites9_and_11_bounds_contracts_out_range_and_ret_range_with_controls#01": {
+      "contracts": "fluent_bit/flb_mp+wamr/memory",
+      "contracts_sha256": "98ea24c9a1e59ed905e12e57a6be741f926148da023a7a5d578498d16be6645b",
+      "diagnostics": [
+        "s1_mk_user_ok: clear",
+        "s1_mk_user_too_small_unknown: write to automatic array user: bounds-unsupported-range: user[Unknown] of Const(252) elements",
+        "s1_mk_user_uncontracted_unknown: write to automatic array user: bounds-unsupported-range: user[Unknown] of Const(255) elements",
+        "s1_x509_digest_ok: clear",
+        "s1_x509_digest_too_small_unknown: write to automatic array hex: bounds-unsupported-range: hex[Unknown] of Const(128) elements",
+        "s1_x509_digest_uncontracted_unknown: write to automatic array hex: bounds-unsupported-range: hex[Unknown] of Const(129) elements"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "a65cccc5a5b0800ae9233c7a63b31effef182c377bcea53d611c721d1e65ef73",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "source_review_unknown_sweep"
+}

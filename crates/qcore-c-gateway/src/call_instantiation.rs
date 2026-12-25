@@ -102,6 +102,7 @@ pub(crate) enum ResultClass {
     Owned,
     Reallocated,
     Removed,
+    ArenaOrOwned,
 }
 
 impl ResultClass {
@@ -112,6 +113,7 @@ impl ResultClass {
             ResourceReturnMode::Owned { .. } => Self::Owned,
             ResourceReturnMode::Reallocated { .. } => Self::Reallocated,
             ResourceReturnMode::Removed { .. } => Self::Removed,
+            ResourceReturnMode::ArenaOrOwned { .. } => Self::ArenaOrOwned,
         }
     }
 
@@ -122,6 +124,7 @@ impl ResultClass {
             Self::Owned => "owned",
             Self::Reallocated => "reallocated",
             Self::Removed => "removed",
+            Self::ArenaOrOwned => "arena_or_owned",
         }
     }
 
@@ -253,7 +256,10 @@ pub(crate) fn accept(
             if identity && result == ResultClass::None {
                 // Card B04: the identity with no result.
                 Ok(())
-            } else if !matches!(result, ResultClass::Reallocated | ResultClass::Removed) {
+            } else if !matches!(
+                result,
+                ResultClass::Reallocated | ResultClass::Removed | ResultClass::ArenaOrOwned
+            ) {
                 // Card CG05-NESTED-CALL-EFFECTS (rule 10y): a non-identity
                 // call whose value is bound to a fresh reserved place (or is
                 // data), applied inside-out under the footprint order check.

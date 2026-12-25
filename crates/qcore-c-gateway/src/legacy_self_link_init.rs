@@ -466,6 +466,8 @@ pub(super) fn admits(state: &AbstractState, base: &str, enabled: bool) -> bool {
     }
     let mut frame = state.clone();
     frame.pointers.clear();
+    // The admitted transfer forgets these branch facts (rule 36a).
+    frame.forget_guard_facts();
     if frame != AbstractState::default() {
         return false;
     }

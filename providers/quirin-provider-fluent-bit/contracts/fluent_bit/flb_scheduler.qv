@@ -121,3 +121,15 @@ contract {
     ensures normal resource_borrowed(sched);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave P3):
+// - `flb_sched_ctx_get` (`src/flb_scheduler.c:42-48`, prototype
+//   `include/fluent-bit/flb_scheduler.h`): reads `FLB_TLS_GET(flb_sched_ctx)`
+//   and returns the thread-local `struct flb_sched *`, which is not owned by
+//   the caller and not tied to a parameter (precedent: `flb_coro_get` in
+//   `flb_coro.qv`, `flb_output_thread_instance_get` in `retry_lifecycle.qv`).
+extern fn flb_sched_ctx_get() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};

@@ -1,0 +1,22 @@
+// Contracts for lib/cmetrics/src/cmt_encode_cloudwatch_emf.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave P4):
+// - `pack_metrics` (`lib/cmetrics/src/cmt_encode_cloudwatch_emf.c:354-369`,
+//   static, unique definition across the tree): encodes `map->metric` (when
+//   `map->metric_static_set == 1`) and every entry of `map->metrics` into
+//   `writer` via `pack_metric` (`:247-352`) and its internal `mpack_*` helpers.
+//   Temporary explicit-histogram arrays allocated in `pack_histogram_metric`
+//   (`:144-150`) are freed before return (`:217-218`). Borrows `writer`, `cmt`,
+//   and `map`; retains no pointers.
+extern fn pack_metrics(writer: ptr<mut, u8>,
+                       cmt: ptr<mut, u8>,
+                       map: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(writer);
+    ensures normal resource_borrowed(cmt);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_return_none();
+};

@@ -62,6 +62,20 @@ pub(crate) fn collect(
                 let depends_on = qcore_contract::depends_on_contract::load_depends_on_contracts(
                     contracts.source_assumptions(),
                 )?;
+                let mut array_bounds =
+                    qcore_contract::array_bounds_contract::load_array_bounds_contracts(
+                        contracts.source_assumptions(),
+                    )?;
+                if !contracts.source_assumptions().is_empty()
+                    && let Ok((mut provider_bounds, _)) =
+                        qcore_contract::array_bounds_contract::load_bounds_providers(
+                            &[],
+                            &qcore_contract::array_bounds_contract::bounds_provider_search(),
+                        )
+                    && provider_bounds.extend(array_bounds.clone()).is_ok()
+                {
+                    array_bounds = provider_bounds;
+                }
                 let discharged_depends = verify_tu_depends_on(&index.functions, &depends_on);
                 let mut target = None;
                 let mut by_function = BTreeMap::new();
@@ -73,6 +87,7 @@ pub(crate) fn collect(
                         contracts,
                         intra_tu_writes: &intra_tu_writes,
                         depends_on: &depends_on,
+                        array_bounds: &array_bounds,
                         local_types: BTreeMap::new(),
                         unsigned_locals: BTreeSet::new(),
                         unsigned_bit_widths: BTreeMap::new(),
@@ -576,6 +591,11 @@ fn drop_loop_written_statuses(
         state.invalidate_all_pointer_guards();
     }
     state.known_bool.retain(|id, _| !assigned.contains(id));
+    for id in &assigned {
+        if !witnesses.contains(id) {
+            state.address_taken_so_far.insert(id.clone());
+        }
+    }
     state.nul_terminated_max.clear();
     for id in &assigned {
         let member_prefix = format!("member:{id}.");
@@ -707,6 +727,10 @@ struct State {
     /// Pending pointer-return `in_bounds(ret, #BASE)` bindings (`ret_var -> base_var`),
     /// promoted into `in_bounds_ptrs` when `ret_var != NULL` holds on an edge.
     pending_in_bounds: BTreeMap<String, String>,
+    /// Automatic locals whose address (`&v`) has been taken on at least one path
+    /// reaching the current program point. Before `&v` is taken, no pointer to `v`
+    /// can exist, so `known_bool` on `v` is immune to aliasing calls.
+    address_taken_so_far: BTreeSet<String>,
     returned: bool,
 }
 
@@ -820,6 +844,8 @@ impl State {
                 }
             }
             self.statuses = next_statuses;
+            self.address_taken_so_far
+                .extend(other.address_taken_so_far.iter().cloned());
             // Propagate boolean-flag guarded initialization across branches:
             // if one branch has `flag == !truth` (unreachable when `flag == truth`)
             // and the other initializes `v` (either unconditionally or guarded by
@@ -831,7 +857,6 @@ impl State {
             for conj in self.guarded_init.keys().chain(other.guarded_init.keys()) {
                 if let [(key, _)] = conj.as_slice()
                     && key.fields.is_empty()
-                    && !key.through_pointer
                 {
                     flag_candidates.insert(key.base_id.clone());
                 }
@@ -844,22 +869,37 @@ impl State {
                 .collect();
             let mut extra_guarded: BTreeMap<GuardConj, BTreeSet<String>> = BTreeMap::new();
             for flag in flag_candidates {
+                let through_pointer = self.address_taken_so_far.contains(&flag);
                 let key = GuardKey {
+                    base_id: flag.clone(),
+                    fields: Vec::new(),
+                    through_pointer,
+                };
+                let direct_key = GuardKey {
                     base_id: flag.clone(),
                     fields: Vec::new(),
                     through_pointer: false,
                 };
+                let ptr_key = GuardKey {
+                    base_id: flag.clone(),
+                    fields: Vec::new(),
+                    through_pointer: true,
+                };
                 for truth in [true, false] {
                     let conj = vec![(key.clone(), truth)];
+                    let direct_conj = vec![(direct_key.clone(), truth)];
+                    let ptr_conj = vec![(ptr_key.clone(), truth)];
                     let s_unreachable = self.known_bool.get(&flag).copied() == Some(!truth);
                     let o_unreachable = other.known_bool.get(&flag).copied() == Some(!truth);
                     let branch_inited = |st: &State| -> BTreeSet<String> {
-                        let guarded = st.guarded_init.get(&conj);
+                        let g_direct = st.guarded_init.get(&direct_conj);
+                        let g_ptr = st.guarded_init.get(&ptr_conj);
                         all_missing
                             .iter()
                             .filter(|v| {
                                 !st.missing.contains_key(v.as_str())
-                                    || guarded.is_some_and(|g| g.contains(v.as_str()))
+                                    || g_direct.is_some_and(|g| g.contains(v.as_str()))
+                                    || g_ptr.is_some_and(|g| g.contains(v.as_str()))
                             })
                             .cloned()
                             .collect()
@@ -936,6 +976,8 @@ impl State {
     fn invalidate_all_pointer_guards(&mut self) {
         self.guarded_init
             .retain(|conj, _| conj.iter().all(|(key, _)| !key.through_pointer));
+        let taken = &self.address_taken_so_far;
+        self.known_bool.retain(|id, _| !taken.contains(id));
     }
 }
 
@@ -1148,6 +1190,8 @@ struct Review<'a> {
     intra_tu_writes: &'a BTreeMap<String, IntraTuWriteSummary>,
     /// Loaded cross-function `quant #depends_on` contracts.
     depends_on: &'a qcore_contract::depends_on_contract::DependsOnContractTable,
+    /// Loaded `quant #bounds` contracts (`out_range`, `ret_range`).
+    array_bounds: &'a qcore_contract::array_bounds_contract::ArrayBoundsContractTable,
     /// Declared `qualType` for automatic locals, used to prove exact-size
     /// `memcpy`/`memset` full-object initialization.
     local_types: BTreeMap<String, String>,
@@ -1394,7 +1438,13 @@ impl Review<'_> {
                 for child in children {
                     self.walk(child, state);
                     self.save_status(id, status_operand(child), state);
-                    if self.witnesses.contains(id) {
+                    let can_track_bool = self.witnesses.contains(id)
+                        || (self
+                            .guard_decls
+                            .get(id)
+                            .is_some_and(|d| d.automatic && !d.volatile)
+                            && !state.address_taken_so_far.contains(id));
+                    if can_track_bool {
                         if let Some(val) = signed_int_literal(child) {
                             state.known_bool.insert(id.to_owned(), val != 0);
                         } else if is_null_expr(child) {
@@ -1443,7 +1493,13 @@ impl Review<'_> {
                         .refinements
                         .retain(|k, _| !k.starts_with(&member_prefix));
                     self.save_status(id, status_operand(right), state);
-                    if self.witnesses.contains(id) {
+                    let can_track_bool = self.witnesses.contains(id)
+                        || (self
+                            .guard_decls
+                            .get(id)
+                            .is_some_and(|d| d.automatic && !d.volatile)
+                            && !state.address_taken_so_far.contains(id));
+                    if can_track_bool {
                         if let Some(val) = signed_int_literal(right) {
                             state.known_bool.insert(id.to_owned(), val != 0);
                         } else if is_null_expr(right) {
@@ -1688,6 +1744,13 @@ impl Review<'_> {
                         .retain(|k, _| !k.starts_with(&member_prefix));
                 }
             }
+            ("UnaryOperator", [inner]) if node["opcode"] == "&" => {
+                self.walk(inner, state);
+                if let Some(id) = direct_object_base_id(inner) {
+                    state.address_taken_so_far.insert(id.to_owned());
+                    state.known_bool.remove(id);
+                }
+            }
             ("GCCAsmStmt" | "MSAsmStmt" | "AsmStmt", _) => {
                 state.invalidate_all_pointer_guards();
             }
@@ -1695,7 +1758,41 @@ impl Review<'_> {
                 let always_true = is_const_nonzero_condition(condition);
                 let pre_refs = state.refinements.clone();
                 let radix_iters = self.radix_division_loop_bound(condition, body);
+                let byte_accum = if always_true {
+                    self.detect_byte_accum_init(body, &pre_refs, &state.missing)
+                } else {
+                    None
+                };
                 drop_loop_written_statuses(children, &self.unsigned_locals, &self.witnesses, state);
+                // Inductively verify pre-loop sentinel status invariants
+                // `(s != K) ==> initialized(v)` for witnesses `s` with exact
+                // pre-loop value `K` that are written inside the `while` loop
+                // (e.g. `int last_plugin = -1; while (...) { switch (opt) { ... } }`).
+                if !state.missing.is_empty() && !contains_goto_or_label(body) {
+                    let mut candidates: BTreeSet<(String, i64, String)> = BTreeSet::new();
+                    for (s_id, r) in &pre_refs {
+                        if self.witnesses.contains(s_id)
+                            && let (Some(lo), Some(hi)) = (r.lo, r.hi)
+                            && lo == hi
+                            && let Ok(k) = i64::try_from(lo)
+                            && state
+                                .refinements
+                                .get(s_id)
+                                .is_none_or(|cur| cur.lo != Some(lo) || cur.hi != Some(hi))
+                        {
+                            for v_id in state.missing.keys() {
+                                if v_id != s_id {
+                                    candidates.insert((s_id.clone(), k, v_id.clone()));
+                                }
+                            }
+                        }
+                    }
+                    if !candidates.is_empty() {
+                        let verified = self
+                            .verify_while_sentinel_invariants(condition, body, state, candidates);
+                        install_sentinel_invariants(state, &verified);
+                    }
+                }
                 // Radix-division loop bound: when an unsigned `W`-bit local `q`
                 // is unconditionally divided by `R >= 2` (or shifted right by
                 // `S >= 1`) every iteration of `while (q != 0)`, the loop runs
@@ -1726,7 +1823,18 @@ impl Review<'_> {
                 let incoming = state.clone();
                 let saved = self.enter_loop();
                 self.on_edge(condition, true, state);
-                self.walk(body, state);
+                if let Some((discharge_idx, target_id)) = byte_accum
+                    && kind(body) == "CompoundStmt"
+                {
+                    for (idx, stmt) in crate::typed_c_ast::children(body).iter().enumerate() {
+                        self.walk(stmt, state);
+                        if idx == discharge_idx && !state.returned {
+                            state.missing.remove(&target_id);
+                        }
+                    }
+                } else {
+                    self.walk(body, state);
+                }
                 let break_exit = self.leave_loop(LoopKind::While, saved, state);
                 if always_true {
                     if let Some(exit) = break_exit {
@@ -2106,9 +2214,26 @@ impl Review<'_> {
                         state.nul_terminated_max.remove(id);
                         state.forget_status(id);
                         state.invalidate_guard_base(id);
+                        if self.unsigned_locals.contains(id) {
+                            state
+                                .refinements
+                                .insert(id.to_owned(), IndexRefinement::non_negative());
+                        } else {
+                            state.refinements.remove(id);
+                        }
                         let Some(name) = &callee else {
                             continue;
                         };
+                        if let Some((out_idx, lo, hi)) = self.array_bounds.out_range_of(name)
+                            && out_idx == i
+                            && exact_address_actual(arg) == Some(id)
+                        {
+                            let mut r = IndexRefinement::range(lo, hi);
+                            if self.unsigned_locals.contains(id) && r.lo.is_none_or(|l| l < 0) {
+                                r = r.narrow_ge(0);
+                            }
+                            state.refinements.insert(id.to_owned(), r);
+                        }
                         if i == 0
                             && matches!(name.as_str(), "memcpy" | "memset")
                             && args.len() == 3
@@ -2407,6 +2532,205 @@ impl Review<'_> {
         verified
     }
 
+    /// Greatest-fixed-point verification of inductive loop invariants
+    /// `I(s, K, v) := (s != K) ==> initialized(v)` for a `WhileStmt` whose entry
+    /// satisfies `s == K` (base case holds vacuously).
+    fn verify_while_sentinel_invariants(
+        &mut self,
+        condition: &Value,
+        body: &Value,
+        base_state: &State,
+        mut current: BTreeSet<(String, i64, String)>,
+    ) -> BTreeSet<(String, i64, String)> {
+        let saved_observations = self.observations.clone();
+        let saved_writes = self.writes.clone();
+        let saved_proved = self.proved_safe_writes.clone();
+        let saved_gotos = self.goto_targets.clone();
+        let saved_break = self.break_exit.clone();
+        let saved_continue = self.continue_exit.clone();
+
+        let mut verified = BTreeSet::new();
+        for _ in 0..4 {
+            let mut trial = base_state.clone();
+            install_sentinel_invariants(&mut trial, &current);
+            self.walk(condition, &mut trial);
+            let saved = self.enter_loop();
+            self.on_edge(condition, true, &mut trial);
+            self.walk(body, &mut trial);
+            let _break_exit = self.leave_loop(LoopKind::While, saved, &mut trial);
+
+            let next: BTreeSet<(String, i64, String)> = current
+                .iter()
+                .filter(|(s_id, k, v_id)| {
+                    if trial.returned || !trial.missing.contains_key(v_id) {
+                        return true;
+                    }
+                    let k128 = i128::from(*k);
+                    if trial
+                        .refinements
+                        .get(s_id)
+                        .is_some_and(|r| r.lo == Some(k128) && r.hi == Some(k128))
+                    {
+                        return true;
+                    }
+                    let ne_k = ReturnRelation::new(RelationOp::Ne, *k);
+                    trial.statuses.get(s_id).is_some_and(|st| {
+                        st.written
+                            .iter()
+                            .any(|(wv, wrel)| wv == v_id && ne_k.implies(*wrel))
+                    })
+                })
+                .cloned()
+                .collect();
+
+            if next.is_empty() {
+                break;
+            }
+            if next == current {
+                verified = current;
+                break;
+            }
+            current = next;
+        }
+
+        self.observations = saved_observations;
+        self.writes = saved_writes;
+        self.proved_safe_writes = saved_proved;
+        self.goto_targets = saved_gotos;
+        self.break_exit = saved_break;
+        self.continue_exit = saved_continue;
+        verified
+    }
+
+    /// Recognize a `while (1)` full-object byte-accumulation read loop:
+    /// ```c
+    /// received = 0;
+    /// while (1) {
+    ///     bytes = read(fd, (char *)&target + received, sizeof(target) - received);
+    ///     if (bytes <= 0) { ... continue/break/return; }
+    ///     received += bytes;
+    ///     if (received != sizeof(target)) { continue; }
+    ///     received = 0; // or exits
+    ///     ... use(target) ...
+    /// }
+    /// ```
+    /// Returns `(discharge_after_stmt_idx, target_id)` when every byte
+    /// `[0, sizeof(target))` is provably written before statements after
+    /// `discharge_after_stmt_idx` execute.
+    fn detect_byte_accum_init(
+        &self,
+        body: &Value,
+        pre_refs: &BTreeMap<String, IndexRefinement>,
+        missing: &BTreeMap<String, String>,
+    ) -> Option<(usize, String)> {
+        if kind(body) != "CompoundStmt" || contains_goto_or_label(body) {
+            return None;
+        }
+        let stmts = crate::typed_c_ast::children(body);
+        if stmts.len() < 4 {
+            return None;
+        }
+        for i0 in 0..=stmts.len() - 4 {
+            let s0 = strip(&stmts[i0]);
+            if kind(s0) != "BinaryOperator" || s0["opcode"] != "=" {
+                continue;
+            }
+            let [lhs0, rhs0] = crate::typed_c_ast::children(s0) else {
+                continue;
+            };
+            let Some((bytes_id, _, _)) = decl_ref(strip(lhs0)) else {
+                continue;
+            };
+            if !self.witnesses.contains(bytes_id) {
+                continue;
+            }
+            let call = operand(rhs0);
+            if kind(call) != "CallExpr" {
+                continue;
+            }
+            let Some(callee) = callee_name(call) else {
+                continue;
+            };
+            if !matches!(callee.as_str(), "read" | "flb_pipe_r" | "recv") {
+                continue;
+            }
+            let args = &crate::typed_c_ast::children(call)[1..];
+            if args.len() < 3 {
+                continue;
+            }
+            let Some((target_id, recv_id)) = byte_ptr_plus_offset(&args[1]) else {
+                continue;
+            };
+            if !missing.contains_key(target_id) || !self.witnesses.contains(recv_id) {
+                continue;
+            }
+            // `received` must start at exact 0 before the loop.
+            if !pre_refs
+                .get(recv_id)
+                .is_some_and(|r| r.lo == Some(0) && r.hi == Some(0))
+            {
+                continue;
+            }
+            let target_ty = self.local_types.get(target_id).map(String::as_str);
+            if !sizeof_minus_var(&args[2], target_id, target_ty, recv_id) {
+                continue;
+            }
+            // No writes to `received` before `i0`.
+            let mut pre_written = BTreeSet::new();
+            for s in &stmts[..i0] {
+                assigned_ids(s, &mut pre_written);
+            }
+            if pre_written.contains(recv_id) {
+                continue;
+            }
+            // `i1`: `if (bytes <= 0)` / `if (bytes < 1)` whose then-branch never falls through.
+            let s1 = strip(&stmts[i0 + 1]);
+            if kind(s1) != "IfStmt" {
+                continue;
+            }
+            let s1_kids = crate::typed_c_ast::children(s1);
+            if s1_kids.len() != 2
+                || !is_var_le_zero_or_lt_one(&s1_kids[0], bytes_id)
+                || !stmt_never_falls_through(&s1_kids[1])
+            {
+                continue;
+            }
+            // `i2`: `received += bytes` (or `received = received + bytes`).
+            if !is_var_add_assign(&stmts[i0 + 2], recv_id, bytes_id) {
+                continue;
+            }
+            // `i3`: `if (received != sizeof(target))` / `if (received < sizeof(target))`
+            // whose then-branch never falls through.
+            let s3 = strip(&stmts[i0 + 3]);
+            if kind(s3) != "IfStmt" {
+                continue;
+            }
+            let s3_kids = crate::typed_c_ast::children(s3);
+            if s3_kids.len() != 2
+                || !is_var_ne_or_lt_sizeof(&s3_kids[0], recv_id, target_id, target_ty)
+                || !stmt_never_falls_through(&s3_kids[1])
+            {
+                continue;
+            }
+            // After `i3`, either the loop resets `received = 0` immediately with no
+            // later writes to `received`, or every path after `i3` exits the loop.
+            let tail = &stmts[i0 + 4..];
+            let tail_resets = tail.first().is_some_and(|s| is_var_zero_assign(s, recv_id)) && {
+                let mut later_written = BTreeSet::new();
+                for s in &tail[1..] {
+                    assigned_ids(s, &mut later_written);
+                }
+                !later_written.contains(recv_id)
+            };
+            let tail_exits = tail.iter().any(stmt_unconditionally_exits_loop);
+            if !tail_resets && !tail_exits {
+                continue;
+            }
+            return Some((i0 + 3, target_id.to_owned()));
+        }
+        None
+    }
+
     /// Sound upper bound on iterations of `while (q != 0)` / `while (q > 0)`
     /// when `q` is a protected integer local of known bit width `W <= 64`
     /// unconditionally divided by constant `R >= 2` (both signed and unsigned,
@@ -2517,6 +2841,7 @@ impl Review<'_> {
     fn call_outputs(&self, node: &Value) -> Option<CallStatus> {
         let mut node = strip(node);
         let mut narrowed_int = false;
+        let mut unsigned_narrowed = false;
         loop {
             if kind(node) == "GenericSelectionExpr" {
                 node = strip(crate::generic_association::selected(node)?);
@@ -2526,9 +2851,15 @@ impl Review<'_> {
                 let inner = strip(kids(node).next()?);
                 // `_Bool` (`{0, 1}`) widening to any integer type is strictly
                 // value-preserving, so all return relations (`!= 0`, `== 0`, ...)
-                // remain exact. Other integer conversions may narrow or change sign.
+                // remain exact. Unsigned-to-unsigned narrowing (C11 §6.3.1.3(2))
+                // is strictly well-defined (`x mod 2^N`), preserving `!= 0`.
+                // Signed/mixed integer conversions may narrow or be impl-defined.
                 if !matches!(normalize_c_type(&qual(inner)), "_Bool" | "bool") {
-                    narrowed_int = true;
+                    if is_unsigned_int_type(&qual(node)) && is_unsigned_int_type(&qual(inner)) {
+                        unsigned_narrowed = true;
+                    } else {
+                        narrowed_int = true;
+                    }
                 }
                 node = inner;
                 continue;
@@ -2676,11 +3007,21 @@ impl Review<'_> {
             }
             written.extend(extra_written);
         }
-        // Under an implicit integer conversion (e.g. `int ret = ssize_fn(...)`),
-        // `(int)x != -1` still implies `x != -1` in two's complement, while
-        // other relations could be affected by narrowing truncation.
-        if narrowed_int {
-            written.retain(|(_, rel)| *rel == ReturnRelation::new(RelationOp::Ne, -1));
+        // Under an implicit signed/mixed integer conversion (e.g. `int ret = ssize_fn(...)`),
+        // `(int)x != -1` still implies `x != -1` in two's complement, while other relations
+        // could be affected by narrowing truncation.
+        // Under an unsigned-to-unsigned narrowing conversion (e.g. `uint32_t off = u64_fn(...)`),
+        // C11 §6.3.1.3(2) defines `x mod 2^N`, so `(uint32_t)x != 0` strictly implies `x != 0`
+        // (while `== 0` does not, since `1ULL << 32` truncates to 0).
+        if narrowed_int || unsigned_narrowed {
+            written.retain(|(_, rel)| {
+                (narrowed_int
+                    && !unsigned_narrowed
+                    && *rel == ReturnRelation::new(RelationOp::Ne, -1))
+                    || (unsigned_narrowed
+                        && !narrowed_int
+                        && *rel == ReturnRelation::new(RelationOp::Ne, 0))
+            });
             if written.is_empty() {
                 return None;
             }
@@ -2970,16 +3311,20 @@ impl Review<'_> {
         }
         if kind(node) == "CallExpr"
             && let Some(name) = callee_name(node)
-            && let Some(dep_contract) = self.depends_on.get(&name)
         {
-            use qcore_contract::depends_on_contract::DependsOnEffect;
-            for clause in &dep_contract.clauses {
-                if clause.producer.is_empty()
-                    && clause.condition.is_none()
-                    && let DependsOnEffect::ReturnRange { lo, hi } = clause.effect
-                {
-                    return Some(IndexRefinement::range(i128::from(lo), i128::from(hi)));
+            if let Some(dep_contract) = self.depends_on.get(&name) {
+                use qcore_contract::depends_on_contract::DependsOnEffect;
+                for clause in &dep_contract.clauses {
+                    if clause.producer.is_empty()
+                        && clause.condition.is_none()
+                        && let DependsOnEffect::ReturnRange { lo, hi } = clause.effect
+                    {
+                        return Some(IndexRefinement::range(i128::from(lo), i128::from(hi)));
+                    }
                 }
+            }
+            if let Some((lo, hi)) = self.array_bounds.ret_range_of(&name) {
+                return Some(IndexRefinement::range(lo, hi));
             }
         }
         if kind(node) == "CallExpr"
@@ -3127,6 +3472,17 @@ impl Review<'_> {
         }
         if let Some((key, key_truth)) = self.keyed_guard(value) {
             let effective = if truth { key_truth } else { !key_truth };
+            Self::apply_guard_atom(key, effective, state);
+        } else if let Some((mut key, key_truth)) = extract_guard(value)
+            && key.fields.is_empty()
+            && !key.through_pointer
+            && self
+                .guard_decls
+                .get(&key.base_id)
+                .is_some_and(|d| d.automatic && !d.volatile && d.address_taken)
+        {
+            let effective = if truth { key_truth } else { !key_truth };
+            key.through_pointer = true;
             Self::apply_guard_atom(key, effective, state);
         }
         let (status, edge) = match crate::typed_c_ast::children(value) {
@@ -4902,6 +5258,181 @@ fn verify_tu_depends_on(
         }
     }
     discharged
+}
+
+fn stmt_never_falls_through(node: &Value) -> bool {
+    let node = strip(node);
+    match kind(node) {
+        "ReturnStmt" | "BreakStmt" | "ContinueStmt" | "GotoStmt" => true,
+        "CompoundStmt" => crate::typed_c_ast::children(node)
+            .iter()
+            .any(stmt_never_falls_through),
+        "IfStmt" => match crate::typed_c_ast::children(node) {
+            [_, yes, no] => stmt_never_falls_through(yes) && stmt_never_falls_through(no),
+            _ => false,
+        },
+        _ => false,
+    }
+}
+
+fn byte_ptr_address(node: &Value) -> Option<&str> {
+    let mut node = strip(node);
+    let mut saw_byte_ptr = false;
+    while matches!(kind(node), "ImplicitCastExpr" | "CStyleCastExpr") {
+        let ty = qual(node);
+        if matches!(
+            ty.as_str(),
+            "char *" | "unsigned char *" | "signed char *" | "uint8_t *" | "int8_t *"
+        ) {
+            saw_byte_ptr = true;
+        }
+        let inner = strip(kids(node).next()?);
+        node = inner;
+    }
+    if !saw_byte_ptr {
+        return None;
+    }
+    if kind(node) == "UnaryOperator"
+        && node["opcode"] == "&"
+        && let Some((id, decl_kind, _)) = kids(node).next().and_then(decl_ref)
+        && decl_kind == "VarDecl"
+    {
+        return Some(id);
+    }
+    None
+}
+
+fn byte_ptr_plus_offset(node: &Value) -> Option<(&str, &str)> {
+    let node = operand(node);
+    if kind(node) == "BinaryOperator"
+        && node["opcode"] == "+"
+        && let [left, right] = crate::typed_c_ast::children(node)
+    {
+        if let Some(target_id) = byte_ptr_address(left)
+            && let Some((recv_id, _, _)) = decl_ref(operand(right))
+        {
+            return Some((target_id, recv_id));
+        }
+        if let Some(target_id) = byte_ptr_address(right)
+            && let Some((recv_id, _, _)) = decl_ref(operand(left))
+        {
+            return Some((target_id, recv_id));
+        }
+    }
+    None
+}
+
+fn sizeof_minus_var(node: &Value, target_id: &str, target_ty: Option<&str>, var_id: &str) -> bool {
+    let node = operand(node);
+    if kind(node) == "BinaryOperator"
+        && node["opcode"] == "-"
+        && let [left, right] = crate::typed_c_ast::children(node)
+    {
+        return full_object_size_arg(left, target_id, target_ty)
+            && decl_ref(operand(right)).is_some_and(|(id, _, _)| id == var_id);
+    }
+    false
+}
+
+fn is_var_le_zero_or_lt_one(cond: &Value, var_id: &str) -> bool {
+    let cond = status_operand(cond);
+    if kind(cond) != "BinaryOperator" {
+        return false;
+    }
+    let [left, right] = crate::typed_c_ast::children(cond) else {
+        return false;
+    };
+    match cond["opcode"].as_str() {
+        Some("<=") => {
+            decl_ref(status_operand(left)).is_some_and(|(id, _, _)| id == var_id)
+                && signed_int_literal(right) == Some(0)
+        }
+        Some("<") => {
+            decl_ref(status_operand(left)).is_some_and(|(id, _, _)| id == var_id)
+                && signed_int_literal(right) == Some(1)
+        }
+        Some(">=") => {
+            signed_int_literal(left) == Some(0)
+                && decl_ref(status_operand(right)).is_some_and(|(id, _, _)| id == var_id)
+        }
+        Some(">") => {
+            signed_int_literal(left) == Some(1)
+                && decl_ref(status_operand(right)).is_some_and(|(id, _, _)| id == var_id)
+        }
+        _ => false,
+    }
+}
+
+fn is_var_add_assign(stmt: &Value, dst_id: &str, add_id: &str) -> bool {
+    let stmt = strip(stmt);
+    if kind(stmt) == "CompoundAssignOperator"
+        && stmt["opcode"] == "+="
+        && let [left, right] = crate::typed_c_ast::children(stmt)
+    {
+        return decl_ref(strip(left)).is_some_and(|(id, _, _)| id == dst_id)
+            && decl_ref(operand(right)).is_some_and(|(id, _, _)| id == add_id);
+    }
+    if kind(stmt) == "BinaryOperator"
+        && stmt["opcode"] == "="
+        && let [left, right] = crate::typed_c_ast::children(stmt)
+        && decl_ref(strip(left)).is_some_and(|(id, _, _)| id == dst_id)
+    {
+        let rhs = operand(right);
+        if kind(rhs) == "BinaryOperator"
+            && rhs["opcode"] == "+"
+            && let [a, b] = crate::typed_c_ast::children(rhs)
+        {
+            let a_id = decl_ref(operand(a)).map(|(id, _, _)| id);
+            let b_id = decl_ref(operand(b)).map(|(id, _, _)| id);
+            return (a_id == Some(dst_id) && b_id == Some(add_id))
+                || (a_id == Some(add_id) && b_id == Some(dst_id));
+        }
+    }
+    false
+}
+
+fn is_var_ne_or_lt_sizeof(
+    cond: &Value,
+    var_id: &str,
+    target_id: &str,
+    target_ty: Option<&str>,
+) -> bool {
+    let cond = status_operand(cond);
+    if kind(cond) != "BinaryOperator" {
+        return false;
+    }
+    let [left, right] = crate::typed_c_ast::children(cond) else {
+        return false;
+    };
+    match cond["opcode"].as_str() {
+        Some("!=") => {
+            (decl_ref(operand(left)).is_some_and(|(id, _, _)| id == var_id)
+                && full_object_size_arg(right, target_id, target_ty))
+                || (full_object_size_arg(left, target_id, target_ty)
+                    && decl_ref(operand(right)).is_some_and(|(id, _, _)| id == var_id))
+        }
+        Some("<") => {
+            decl_ref(operand(left)).is_some_and(|(id, _, _)| id == var_id)
+                && full_object_size_arg(right, target_id, target_ty)
+        }
+        Some(">") => {
+            full_object_size_arg(left, target_id, target_ty)
+                && decl_ref(operand(right)).is_some_and(|(id, _, _)| id == var_id)
+        }
+        _ => false,
+    }
+}
+
+fn is_var_zero_assign(stmt: &Value, var_id: &str) -> bool {
+    let stmt = strip(stmt);
+    if kind(stmt) == "BinaryOperator"
+        && stmt["opcode"] == "="
+        && let [left, right] = crate::typed_c_ast::children(stmt)
+    {
+        return decl_ref(strip(left)).is_some_and(|(id, _, _)| id == var_id)
+            && eval_const_int_expr(right) == Some(0);
+    }
+    false
 }
 
 #[cfg(test)]

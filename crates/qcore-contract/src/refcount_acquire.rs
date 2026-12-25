@@ -491,24 +491,28 @@ mod tests {
         let names = ["p"];
         let types = ["ptr<mut, u8>"];
 
-        assert!(parse_refcount_acquire_clause(
-            "resource_reference_acquired(p, nullable)",
-            &names,
-            &types
-        )
-        .is_err());
+        assert!(
+            parse_refcount_acquire_clause(
+                "resource_reference_acquired(p, nullable)",
+                &names,
+                &types
+            )
+            .is_err()
+        );
         assert!(
             parse_refcount_acquire_clause("resource_reference_dropped(p)", &names, &types).is_err()
         );
         assert!(
             parse_refcount_acquire_clause("resource_reference_acquired()", &names, &types).is_err()
         );
-        assert!(parse_refcount_acquire_clause(
-            "ensures exceptional resource_reference_acquired(p);",
-            &names,
-            &types
-        )
-        .is_err());
+        assert!(
+            parse_refcount_acquire_clause(
+                "ensures exceptional resource_reference_acquired(p);",
+                &names,
+                &types
+            )
+            .is_err()
+        );
     }
 
     #[test]
@@ -516,12 +520,10 @@ mod tests {
         let names = ["n", "pp", "qpp"];
         let types = ["i32", "void **", "ptr<mut, ptr<mut, u8>>"];
 
-        assert!(parse_refcount_acquire_clause(
-            "resource_reference_acquired(missing)",
-            &names,
-            &types
-        )
-        .is_err());
+        assert!(
+            parse_refcount_acquire_clause("resource_reference_acquired(missing)", &names, &types)
+                .is_err()
+        );
         assert!(
             parse_refcount_acquire_clause("resource_reference_acquired(n)", &names, &types)
                 .is_err()
@@ -534,12 +536,14 @@ mod tests {
             parse_refcount_acquire_clause("resource_reference_acquired(qpp)", &names, &types)
                 .is_err()
         );
-        assert!(parse_refcount_acquire_clause(
-            "resource_reference_acquired(n)",
-            &["n"],
-            &["i32", "ptr<mut, u8>"]
-        )
-        .is_err());
+        assert!(
+            parse_refcount_acquire_clause(
+                "resource_reference_acquired(n)",
+                &["n"],
+                &["i32", "ptr<mut, u8>"]
+            )
+            .is_err()
+        );
     }
 
     #[test]

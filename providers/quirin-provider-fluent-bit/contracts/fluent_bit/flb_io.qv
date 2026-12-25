@@ -47,3 +47,22 @@ contract {
     ensures normal resource_borrowed(out_len);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave P1):
+// - `flb_io_net_connect` (`src/flb_io.c:108-260`,
+//   `include/fluent-bit/flb_io.h:56`): closes any existing `connection->fd`,
+//   opens a UDP or TCP socket stored in `connection->fd`/`connection->event.fd`
+//   (closing and resetting on failure), optionally establishes proxy TLS and
+//   HTTP CONNECT (`flb_http_client_proxy_connect` destroys its temporary
+//   client), configures TCP keepalive, and runs `flb_tls_session_create`.
+//   `net_connect_async` (`src/flb_network.c:542-670`) temporarily stores `coro`
+//   in `u_conn->coroutine` across `flb_coro_yield` and clears it to `NULL`
+//   before returning. Borrows `connection` and `coro`; returns `0` or `-1`.
+extern fn flb_io_net_connect(connection: ptr<mut, u8>,
+                             coro: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(connection);
+    ensures normal resource_borrowed(coro);
+    ensures normal resource_return_none();
+};

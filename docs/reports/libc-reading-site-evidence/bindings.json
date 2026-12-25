@@ -13,7 +13,7 @@
     },
     "scalar-reader": {
       "path": "crates/qcore-c-gateway/src/legacy_condition_desugar.rs",
-      "sha256": "549559d89ad045a8c061f0d82a8e4cf2a9870943ee1a09cb1e21abf3365a2f75",
+      "sha256": "6f730a74323de2215c74d22396cb2099d2b35d79e7bc301a0fdda5a250589b21",
       "symbol": "fn scalar_accessor_condition"
     },
     "nested-reader": {

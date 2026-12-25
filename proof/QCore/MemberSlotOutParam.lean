@@ -48,9 +48,10 @@ and `rd_kafka_gzip_compress(..., &ciov->iov_base)`).
    - Overwriting an already-`owned` slot leaks one allocation
      (`owned_overwrite_causes_leak`), explaining why `.owned` is `Unsafe` and
      why `.unknown` must fail closed (`unknown_may_hide_owned_leak`).
-3. **Exhaustive decision vectors** (`decisionVectors`, `decision_vectors_hold`):
-   all 12 `(ObjState × FieldSlotState)` pairs checked by `decide` and mirrored
-   in `crates/qcore-c-gateway/src/member_slot_out.rs`.
+3. **Exhaustive decision vectors**: all 12 `(ObjState × FieldSlotState)` pairs,
+   single-source in `member_slot_out_param.vectors.json`, generated as
+   `QCore.Vectors.MemberSlotOutParamVectors` and read by
+   `crates/qcore-c-gateway/src/member_slot_out.rs`.
 
 ## What this is not
 
@@ -279,37 +280,5 @@ theorem unknown_may_hide_owned_leak :
       verdictOf (evaluate .live .unknown) = .unknown := by
   refine ⟨⟨.live, .owned, 1, 0, 0⟩, ?_, rfl, rfl, rfl, rfl⟩
   exact ⟨(fun h => by cases h), (fun h => by cases h), (fun _ => rfl), rfl, rfl⟩
-
-/-! ## 3. Exhaustive decision vectors -/
-
-/-- One row of the shared Rust/Lean decision table. -/
-structure DecisionVector where
-  obj : ObjState
-  field : FieldSlotState
-  expected : MemberOutOutcome
-  verdict : Verdict
-  deriving DecidableEq, Repr
-
-/-- Exhaustive 12-entry decision table mirrored in
-    `crates/qcore-c-gateway/src/member_slot_out.rs`. -/
-def decisionVectors : List DecisionVector :=
-  [ ⟨.live,     .uninit,  .transferToObj,      .safe⟩
-  , ⟨.live,     .null,    .transferToObj,      .safe⟩
-  , ⟨.live,     .owned,   .overwriteLeak,      .unsafeVerdict⟩
-  , ⟨.live,     .unknown, .fieldStateUnknown,  .unknown⟩
-  , ⟨.released, .uninit,  .useAfterRelease,    .unsafeVerdict⟩
-  , ⟨.released, .null,    .useAfterRelease,    .unsafeVerdict⟩
-  , ⟨.released, .owned,   .useAfterRelease,    .unsafeVerdict⟩
-  , ⟨.released, .unknown, .useAfterRelease,    .unsafeVerdict⟩
-  , ⟨.unknown,  .uninit,  .objLivenessUnknown, .unknown⟩
-  , ⟨.unknown,  .null,    .objLivenessUnknown, .unknown⟩
-  , ⟨.unknown,  .owned,   .objLivenessUnknown, .unknown⟩
-  , ⟨.unknown,  .unknown, .objLivenessUnknown, .unknown⟩
-  ]
-
-theorem decision_vectors_hold :
-    decisionVectors.all
-      (fun v => evaluate v.obj v.field == v.expected && verdictOf v.expected == v.verdict) = true := by
-  decide
 
 end QCore.MemberSlotOutParam

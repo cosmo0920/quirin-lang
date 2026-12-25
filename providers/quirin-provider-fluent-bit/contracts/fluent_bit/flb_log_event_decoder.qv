@@ -86,3 +86,17 @@ contract {
     ensures normal resource_borrowed(context);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card U2-Harvest):
+// - `flb_log_event_decoder_destroy` (`src/flb_log_event_decoder.c:151-178`):
+//   NULL-guarded (`if (context != NULL)`), destroys internal `msgpack_unpacked`
+//   members (`unpacked_group_record`, `unpacked_empty_map`, `unpacked_event`),
+//   zeroes `*context`, and frees `context` iff `context->dynamically_allocated`
+//   is set (`FLB_TRUE` in `flb_log_event_decoder_create`, `FLB_FALSE` in
+//   `flb_log_event_decoder_init`). Origin-dispatched destructor (C04.25).
+extern fn flb_log_event_decoder_destroy(context: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released_if_heap(context, nullable);
+    ensures normal resource_return_none();
+};

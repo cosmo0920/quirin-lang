@@ -14,3 +14,20 @@ contract {
     ensures normal resource_on_return(eq, 0, resource_written(out_size));
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave P4):
+// - `pack_header` (`lib/cmetrics/src/cmt_encode_msgpack.c:54-197`, static,
+//   unique definition across the tree): encodes `map` metadata (`opts`, `unit`,
+//   `label_keys`, and type-specific bucket/quantile/aggregation metadata) into
+//   `writer` via `mpack_*` helpers (`cmt` is unused). Allocates, frees, and
+//   retains nothing; borrows `writer`, `cmt`, and `map`.
+extern fn pack_header(writer: ptr<mut, u8>,
+                      cmt: ptr<mut, u8>,
+                      map: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(writer);
+    ensures normal resource_borrowed(cmt);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_return_none();
+};

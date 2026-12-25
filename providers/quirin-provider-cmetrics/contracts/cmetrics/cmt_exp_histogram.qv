@@ -29,3 +29,21 @@ contract {
     ensures normal resource_borrowed(label_vals);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave P4):
+// - `exp_histogram_get_metric` (`lib/cmetrics/src/cmt_exp_histogram.c:29-45`,
+//   static, unique definition across the tree): calls `cmt_map_metric_get` on
+//   `exp_histogram->map` (creating or retrieving a metric entry owned by
+//   `exp_histogram->map`), logs an error on `NULL`, and returns the borrowed
+//   `struct cmt_metric *` into `exp_histogram` or `NULL`. Borrows
+//   `exp_histogram`, `labels_count`, and `label_vals`.
+extern fn exp_histogram_get_metric(exp_histogram: ptr<mut, u8>,
+                                   labels_count: i32,
+                                   label_vals: ptr<mut, ptr<mut, u8>>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(exp_histogram);
+    ensures normal resource_borrowed(labels_count);
+    ensures normal resource_borrowed(label_vals);
+    ensures normal resource_return_borrowed_from(exp_histogram, nullable);
+};

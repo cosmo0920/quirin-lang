@@ -1579,11 +1579,15 @@ impl<'a, 'e> Run<'a, 'e> {
         let p = match contract.map(|c| c.result) {
             Some(
                 ResourceReturnMode::Owned { nullable: true }
-                | ResourceReturnMode::Reallocated { nullable: true, .. },
+                | ResourceReturnMode::Reallocated { nullable: true, .. }
+                | ResourceReturnMode::ArenaOrOwned { nullable: true, .. },
             ) => P::Opaque(Origin::Allocation(callee_name, line), false),
             Some(
                 ResourceReturnMode::Owned { nullable: false }
                 | ResourceReturnMode::Reallocated {
+                    nullable: false, ..
+                }
+                | ResourceReturnMode::ArenaOrOwned {
                     nullable: false, ..
                 },
             ) => {

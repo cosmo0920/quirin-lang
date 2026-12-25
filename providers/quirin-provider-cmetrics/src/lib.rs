@@ -39,6 +39,10 @@ pub const MODULES: &[(&str, &str)] = &[
         include_str!("../contracts/cmetrics/cmt_decode_statsd.qv"),
     ),
     (
+        "cmetrics/cmt_encode_cloudwatch_emf.qv",
+        include_str!("../contracts/cmetrics/cmt_encode_cloudwatch_emf.qv"),
+    ),
+    (
         "cmetrics/cmt_encode_msgpack.qv",
         include_str!("../contracts/cmetrics/cmt_encode_msgpack.qv"),
     ),

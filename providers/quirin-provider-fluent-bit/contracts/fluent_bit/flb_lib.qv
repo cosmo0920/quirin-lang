@@ -20,3 +20,15 @@ contract {
     ensures normal resource_borrowed(val);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave P3):
+// - `flb_cf_context_get` (`src/flb_lib.c:1089-1095`, prototype
+//   `include/fluent-bit/flb_lib.h:114`): reads `FLB_TLS_GET(flb_lib_active_cf_context)`
+//   and returns the thread-local `struct flb_cf *`, which is not owned by the
+//   caller and not tied to a parameter (precedent: `flb_coro_get` in
+//   `flb_coro.qv`, `flb_output_thread_instance_get` in `retry_lifecycle.qv`).
+extern fn flb_cf_context_get() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};

@@ -1,0 +1,243 @@
+{
+  "lean_audit": "AuditIntrusiveListHeadInit.lean",
+  "lean_module": "QCore.IntrusiveListHeadInit",
+  "module": "intrusive_list_head_init",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "ctor_arities": {
+            "arbitraryPtr": 0,
+            "embeddedMember": 2,
+            "localHead": 0
+          },
+          "lean_kind": "ctor",
+          "lean_type": "ListHeadTarget",
+          "name": "target"
+        }
+      ],
+      "lean_fn": "decideListHeadInit",
+      "lean_output_type": "InitDecision",
+      "name": "decision",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "admitSelfInit",
+          "id": "local_head",
+          "input": {
+            "target": "localHead"
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "arbitrary_ptr",
+          "input": {
+            "target": "arbitraryPtr"
+          }
+        },
+        {
+          "expected": "admitSelfInit",
+          "id": "embedded_live_obj_uninit_head",
+          "input": {
+            "target": {
+              "args": [
+                "live",
+                "uninit"
+              ],
+              "ctor": "embeddedMember"
+            }
+          }
+        },
+        {
+          "expected": "admitSelfInit",
+          "id": "embedded_live_obj_empty_head",
+          "input": {
+            "target": {
+              "args": [
+                "live",
+                "empty"
+              ],
+              "ctor": "embeddedMember"
+            }
+          }
+        },
+        {
+          "expected": "refuseUnsafeOrphanLeak",
+          "id": "embedded_live_obj_non_empty_head",
+          "input": {
+            "target": {
+              "args": [
+                "live",
+                "nonEmpty"
+              ],
+              "ctor": "embeddedMember"
+            }
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "embedded_live_obj_unknown_head",
+          "input": {
+            "target": {
+              "args": [
+                "live",
+                "unknown"
+              ],
+              "ctor": "embeddedMember"
+            }
+          }
+        },
+        {
+          "expected": "refuseUnsafeUseAfterRelease",
+          "id": "embedded_released_obj_uninit_head",
+          "input": {
+            "target": {
+              "args": [
+                "released",
+                "uninit"
+              ],
+              "ctor": "embeddedMember"
+            }
+          }
+        },
+        {
+          "expected": "refuseUnsafeUseAfterRelease",
+          "id": "embedded_released_obj_empty_head",
+          "input": {
+            "target": {
+              "args": [
+                "released",
+                "empty"
+              ],
+              "ctor": "embeddedMember"
+            }
+          }
+        },
+        {
+          "expected": "refuseUnsafeUseAfterRelease",
+          "id": "embedded_released_obj_non_empty_head",
+          "input": {
+            "target": {
+              "args": [
+                "released",
+                "nonEmpty"
+              ],
+              "ctor": "embeddedMember"
+            }
+          }
+        },
+        {
+          "expected": "refuseUnsafeUseAfterRelease",
+          "id": "embedded_released_obj_unknown_head",
+          "input": {
+            "target": {
+              "args": [
+                "released",
+                "unknown"
+              ],
+              "ctor": "embeddedMember"
+            }
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "embedded_unknown_obj_uninit_head",
+          "input": {
+            "target": {
+              "args": [
+                "unknown",
+                "uninit"
+              ],
+              "ctor": "embeddedMember"
+            }
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "embedded_unknown_obj_empty_head",
+          "input": {
+            "target": {
+              "args": [
+                "unknown",
+                "empty"
+              ],
+              "ctor": "embeddedMember"
+            }
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "embedded_unknown_obj_non_empty_head",
+          "input": {
+            "target": {
+              "args": [
+                "unknown",
+                "nonEmpty"
+              ],
+              "ctor": "embeddedMember"
+            }
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "embedded_unknown_obj_unknown_head",
+          "input": {
+            "target": {
+              "args": [
+                "unknown",
+                "unknown"
+              ],
+              "ctor": "embeddedMember"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "InitDecision",
+          "name": "decision"
+        }
+      ],
+      "lean_fn": "decisionVerdict",
+      "lean_output_type": "Verdict",
+      "name": "verdict",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "safe",
+          "id": "admit_self_init",
+          "input": {
+            "decision": "admitSelfInit"
+          }
+        },
+        {
+          "expected": "unknown",
+          "id": "refuse_unknown",
+          "input": {
+            "decision": "refuseUnknown"
+          }
+        },
+        {
+          "expected": "unsafe_",
+          "id": "refuse_unsafe_orphan_leak",
+          "input": {
+            "decision": "refuseUnsafeOrphanLeak"
+          }
+        },
+        {
+          "expected": "unsafe_",
+          "id": "refuse_unsafe_use_after_release",
+          "input": {
+            "decision": "refuseUnsafeUseAfterRelease"
+          }
+        }
+      ]
+    }
+  ]
+}

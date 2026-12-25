@@ -191,6 +191,27 @@
       "package": "checkers/openssl-check"
     },
     {
+      "module": "openssl/evp.qv",
+      "functions": [
+        "EVP_PKEY_sign_init"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/evp_digest.qv",
+      "functions": [
+        "EVP_DigestFinal_ex"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/evp_digest.qv",
+      "functions": [
+        "EVP_DigestUpdate"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
       "module": "openssl/evp_digest.qv",
       "functions": [
         "EVP_EncodeBlock"

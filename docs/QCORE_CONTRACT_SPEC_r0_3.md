@@ -518,6 +518,7 @@ Every `resource_contract_v1` declaration `MUST` contain **exactly one** result c
 | `resource_return_removed(p, n)` | Checked same-item detach result (`C04.3.5`): detaches `p` from its checked parent and returns that **exact same** identity (or transfers nothing on `NULL`), creating no fresh site. |
 | `resource_return_slot_pointee(s)` | Slot pointee result (`C04.3.6`): returns `*s` after the call, or `NULL`, owning nothing; `s` is a slot the same declaration moves (`C04.15`). |
 | `resource_return_owned_unless(p, n)` | Owned-unless result (`C04.3.7`): a fresh object the caller owns when the argument at `p` is NULL, otherwise a fresh block the object `p` designates (an arena) keeps; `n` governs `NULL` on both arms. |
+| `resource_return_arena_or_owned(arena, n)` | Arena-conditional return custody ([C04.24](#c0424-arena-conditional-return)): returns a fresh heap-owned allocation when `arena` is proven `NULL`, an arena-borrowed handle (invalidated on `arena` release; direct `free` is `Unsafe`) when `arena` is proven non-null, and refuses fail-closed (`Unknown`) when `arena`'s nullness is undecided. |
 
 For `resource_return_reallocated(p, n)`, an analyzer `MUST` preserve both outcome branches until a branch condition resolves whether the returned pointer is `NULL`. Treating an untested `realloc` return as having unconditionally freed `p`, or reducing reallocation to `net_allocations == 0` without replacing `p`'s identity, is unsound and forbidden. The predicate does not say whether the callee reads its other parameters before or after it frees `p`'s object, so an analyzer `MUST` refuse (`Unknown`, never `Unsafe`) a call one of whose other actuals mentions a name bound to the identity the actual at `p` holds (gateway rule 109, `QCore.ReallocCoActual`, card `FLB-SDS-REALLOC-CONTRACTS`; Fluent Bit's `flb_sds_cat` reads its source after growing).
 
@@ -3325,6 +3326,34 @@ Dynamic interceptor systems (such as librdkafka's `rd_kafka_interceptor_*` lists
 * **Strict non-promotion boundary (`QCore.OuterListCandidates`):** `outer-candidates.json` never enters the static callback registry, never turns a C list into a `fnptr`, never decides static list invocations (which stay `Unknown`), and never promotes a runtime verdict above `Pending`.
 
 **Implementation & Provenance.** `qcore_audit::outer_candidates`; grammar [G05g](QCORE_IMPLEMENTED_GRAMMARS_r0_3.md#g05g-outer-contract-v1) (SP8). Lean model: `QCore.OuterListCandidates` (distinct list identities, source-pin gate, lifecycle obligation, non-promotion; Rust/model correspondence and source review remain rule-28 premises). Cards: `OUTER-CONTRACT` and `SP8-OUTER-CONTRACT-SYMBOLIC-STATEMENTS`.
+
+<a id="c0424-arena-conditional-return"></a>
+#### C04.24. Arena-conditional return custody (`resource_return_arena_or_owned`)
+
+Constructors taking a nullable arena pointer (such as CFL's `*_in(struct cfl_arena *arena, ...)` family) that allocate on the heap when `arena == NULL` and carve from `arena` when `arena != NULL` are declared with:
+
+```qcore
+ensures normal resource_return_arena_or_owned(arena, nullable);
+// or
+ensures normal resource_return_arena_or_owned(arena, nonnull);
+```
+
+##### Placement rules (total-or-reject)
+
+* The declaration MUST have a pointer return type (`ptr<...>`) of the default heap kind; attaching any non-heap `resource_return_kind` is rejected.
+* `arena` MUST name an existing parameter of the declaration with a depth-one pointer type (`ptr<mut, T>` or `ptr<const, T>` where `T` is not `ptr<...>`) and parameter custody mode `resource_borrowed(arena)`.
+* The declaration MUST NOT carry a duplicate or conflicting result custody mode.
+* Nullability is spelled `nullable` or `nonnull` (never `sentinel`/`valid`).
+
+##### Mandatory consumer semantics (strictly nullness-dispatched, fail-closed)
+
+At every call site whose result declares `ResourceReturnMode::ArenaOrOwned { arena_param, nullable }`, the consumer MUST dispatch on the static nullness of the actual at `arena_param` via `resolve_arena_actual`:
+
+1. **Proven `NULL`** (a null pointer constant `0`/`NULL`, a variable proven definitely `NULL`, or an untracked variable guarded `arena == NULL`): treat identically to `resource_return_owned(nullable)` — mint a fresh heap-owned obligation that the caller must release before exit (leaks and double-frees are `Unsafe`).
+2. **Proven non-null** (a structural address-of `&local` / `&parent->field` / `&local.field`, a tracked non-null handle, or an untracked variable guarded `arena != NULL`): treat identically to `resource_return_borrowed_from(arena, nullable)` — mint no caller `free` obligation, invalidate the handle if `arena` is released (`UseAfterRelease` -> `Unsafe`), and refuse any direct `free`/`destroy` of the handle as `InvalidRelease` (`Unsafe`).
+3. **Undecided nullness** (an unguarded pointer parameter, a nullable tracked handle without a null check, or an unmodeled expression): refuse fail-closed as `Unknown` (`arena-nullness-undecided`) and never downgrade to `Safe`.
+
+**Implementation & Provenance.** `qcore_schemas::contract::ResourceReturnMode::ArenaOrOwned`, `crates/qcore-contract/src/arena_conditional.rs`, `crates/qcore-contract/src/contract_loader.rs`, `crates/qcore-c-gateway/src/legacy_classify.rs`, `crates/qcore-c-gateway/src/legacy_transfer.rs`. Lean model: `QCore.ArenaConditionalReturn` (`proof/QCore/ArenaConditionalReturn.lean`, `proof/AuditArenaConditionalReturn.lean`). Card: `U3`.
 
 <a id="c0425-origin-dispatched-destructor"></a>
 #### C04.25. Origin-dispatched destructor (`resource_released_if_heap`)

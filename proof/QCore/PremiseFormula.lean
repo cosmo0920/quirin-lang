@@ -1219,6 +1219,13 @@ def builtinSlotFormula : Raw := (.quant "f" (.app1 "slots" (.bin .union (.bin .u
 set_option maxRecDepth 8192 in
 theorem builtin_slot_formula_wf : wf builtinSlotFormula = true := by decide
 
+/-- Card U8 (`OPENSSL-EVP-DISPATCH`): EVP digest and public-key signing
+dispatch callbacks run on the context argument's provider/method slots. -/
+def evpDispatchFormula : Raw := (.quant "f" (.app1 "slots" (.app0 "args")) (.bin .mapsTo (.app0 "f") (.app0 "inert")))
+
+set_option maxRecDepth 8192 in
+theorem evp_dispatch_formula_wf : wf evpDispatchFormula = true := by decide
+
 set_option maxRecDepth 8192 in
 theorem teardown_formulas_wf :
     wf builtinTeardownFormula = true ∧ wf loadedTeardownFormula = true ∧

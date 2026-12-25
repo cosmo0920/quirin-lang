@@ -71,7 +71,15 @@
     },
     {
       "functions": [
-        "cmt_encode_msgpack_create"
+        "pack_metrics"
+      ],
+      "module": "cmetrics/cmt_encode_cloudwatch_emf.qv",
+      "package": "checkers/cmetrics-check"
+    },
+    {
+      "functions": [
+        "cmt_encode_msgpack_create",
+        "pack_header"
       ],
       "module": "cmetrics/cmt_encode_msgpack.qv",
       "package": "checkers/cmetrics-check"
@@ -81,7 +89,8 @@
         "cfl_variant_string_to_otlp_any_value",
         "cmt_encode_opentelemetry_create",
         "cmt_encode_opentelemetry_destroy",
-        "destroy_exemplar"
+        "destroy_exemplar",
+        "get_legacy_metric_otlp_metadata_context"
       ],
       "module": "cmetrics/cmt_encode_opentelemetry.qv",
       "package": "checkers/cmetrics-check"
@@ -109,7 +118,8 @@
     },
     {
       "functions": [
-        "calculate_label_set_hash"
+        "calculate_label_set_hash",
+        "pack_basic_metric_sample"
       ],
       "module": "cmetrics/cmt_encode_prometheus_remote_write.qv",
       "package": "checkers/cmetrics-check"
@@ -140,7 +150,8 @@
     },
     {
       "functions": [
-        "cmt_exp_histogram_set_default"
+        "cmt_exp_histogram_set_default",
+        "exp_histogram_get_metric"
       ],
       "module": "cmetrics/cmt_exp_histogram.qv",
       "package": "checkers/cmetrics-check"

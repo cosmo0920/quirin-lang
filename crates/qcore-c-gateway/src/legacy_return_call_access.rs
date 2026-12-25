@@ -115,6 +115,7 @@ pub(super) enum ResultClass {
     Reallocated,
     Derived,
     Removed,
+    ArenaOrOwned,
 }
 
 impl ResultClass {
@@ -125,6 +126,7 @@ impl ResultClass {
             ResourceReturnMode::Reallocated { .. } => Self::Reallocated,
             ResourceReturnMode::Derived { .. } => Self::Derived,
             ResourceReturnMode::Removed { .. } => Self::Removed,
+            ResourceReturnMode::ArenaOrOwned { .. } => Self::ArenaOrOwned,
         }
     }
 }

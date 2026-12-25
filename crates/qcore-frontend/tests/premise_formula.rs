@@ -321,9 +321,10 @@ fn the_openssl_formulas_are_the_lean_definitions() {
     let lean_names: &[(&str, &[(&str, usize)])] = &[
         (
             // Card MISSING-CONTRACTS-53: EVP_default_properties_is_fips_enabled
-            // (31). Card FQ-34: SSL_set_fd (32).
+            // (31). Card FQ-34: SSL_set_fd (32). Card K6: EVP_MD_fetch (33).
+            // Card U7: BIO_new_mem_buf (34). Card U8: EVP_PKEY_sign_init (35).
             "openssl_ex_data_callbacks",
-            &[("def exDataFormula : Raw :=", 33)],
+            &[("def exDataFormula : Raw :=", 35)],
         ),
         (
             "openssl_unstated_callback_slots",
@@ -391,6 +392,12 @@ fn the_openssl_formulas_are_the_lean_definitions() {
             "openssl_builtin_slot_callbacks",
             &[("def builtinSlotFormula : Raw :=", 4)],
         ),
+        // Card U8 (OPENSSL-EVP-DISPATCH): EVP_PKEY_sign_init, EVP_DigestUpdate,
+        // and EVP_DigestFinal_ex.
+        (
+            "openssl_evp_dispatch_callbacks",
+            &[("def evpDispatchFormula : Raw :=", 3)],
+        ),
     ];
     let mut by_name: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for (_, name, formula) in openssl_premises() {
@@ -420,8 +427,11 @@ fn the_openssl_formulas_are_the_lean_definitions() {
     // library-value premise on four calls (119); card
     // OPENSSL-CLIENT-CERT-ENGINE-SETTER: the two engine premises (121); card
     // FQ-34: SSL_set_fd's three premises (124 together); card K6:
-    // EVP_MD_fetch's ex_data premise (125).
-    assert_eq!(total, 125);
+    // EVP_MD_fetch's ex_data premise (125); card U7: BIO_new_mem_buf's ex_data
+    // premise (126); card U8: EVP_PKEY_sign_init's ex_data premise + 3
+    // evp_dispatch premises across EVP_PKEY_sign_init / EVP_DigestUpdate /
+    // EVP_DigestFinal_ex (130).
+    assert_eq!(total, 130);
 }
 
 /// Card SP3-SYMBOLIC-FLUENT-BIT-LIBC-PREMISES: the three modules of

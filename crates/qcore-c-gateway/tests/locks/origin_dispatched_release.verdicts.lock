@@ -1,0 +1,138 @@
+{
+  "cases": {
+    "address_of_tracked_heap_pointer_refuses_fail_closed": {
+      "contracts": "origin_dispatched_release",
+      "contracts_sha256": "01f87d7d90f19aa93b6c2c258da92ee2be6191d80c9788571e0a9699b32c622a",
+      "diagnostics": [
+        "Unsupported { description: \"arguments do not match resource contract for `dec_destroy`\" }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "2d660691b67ef3b455a3a7f1298a5a81a672ae82be4cab0d86eefc6a98e049a7",
+      "verdict": "Unknown"
+    },
+    "embedded_member_after_parent_destroy_is_not_safe": {
+      "contracts": "origin_dispatched_release",
+      "contracts_sha256": "01f87d7d90f19aa93b6c2c258da92ee2be6191d80c9788571e0a9699b32c622a",
+      "diagnostics": [
+        "UnknownAlias { variable: \"h\" }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "1883f0e0ace1f012c65f8948c6af50cae2809f66624d24855114ae9ce08d0c7c",
+      "verdict": "Unknown"
+    },
+    "embedded_member_on_heap_owner_is_safe": {
+      "contracts": "origin_dispatched_release",
+      "contracts_sha256": "01f87d7d90f19aa93b6c2c258da92ee2be6191d80c9788571e0a9699b32c622a",
+      "diagnostics": [],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "d35665dd1afd3218a6982c520bbfe061d5ef229d0a6a591881e6084ebee955e1",
+      "verdict": "Safe"
+    },
+    "embedded_member_on_stack_struct_is_safe": {
+      "contracts": "origin_dispatched_release",
+      "contracts_sha256": "01f87d7d90f19aa93b6c2c258da92ee2be6191d80c9788571e0a9699b32c622a",
+      "diagnostics": [],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "2e7b1b16c8966173fdb732e2e7327ee25e3ce8158d554e7e02bb1790261eabc4",
+      "verdict": "Safe"
+    },
+    "heap_create_null_checked_then_nonnull_destroy_is_safe": {
+      "contracts": "origin_dispatched_release",
+      "contracts_sha256": "01f87d7d90f19aa93b6c2c258da92ee2be6191d80c9788571e0a9699b32c622a",
+      "diagnostics": [],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "ff431fb6a7df03c363b7aee582297e3b6f2e9f40905082738063138329ff2975",
+      "verdict": "Safe"
+    },
+    "heap_create_then_destroy_is_safe": {
+      "contracts": "origin_dispatched_release",
+      "contracts_sha256": "01f87d7d90f19aa93b6c2c258da92ee2be6191d80c9788571e0a9699b32c622a",
+      "diagnostics": [],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "bb9c76379cec464289184f99e6fc954f9407e60f340161388721fd4525eebec6",
+      "verdict": "Safe"
+    },
+    "heap_double_destroy_is_unsafe": {
+      "contracts": "origin_dispatched_release",
+      "contracts_sha256": "01f87d7d90f19aa93b6c2c258da92ee2be6191d80c9788571e0a9699b32c622a",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 16 }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "44ee9db5b9672e1b99702cb53b4ba271165946e3f12964e1b3d22b086c0ed7fe",
+      "verdict": "Unsafe"
+    },
+    "heap_leak_without_destroy_is_unsafe": {
+      "contracts": "origin_dispatched_release",
+      "contracts_sha256": "01f87d7d90f19aa93b6c2c258da92ee2be6191d80c9788571e0a9699b32c622a",
+      "diagnostics": [
+        "Leak { acquisition_line: 16 }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "b1bf60bcc07001de57d11e51e669f7b23e86631589b84c696d82bf82dd3c4ac1",
+      "verdict": "Unsafe"
+    },
+    "merged_heap_and_stack_origin_refuses_fail_closed": {
+      "contracts": "origin_dispatched_release",
+      "contracts_sha256": "01f87d7d90f19aa93b6c2c258da92ee2be6191d80c9788571e0a9699b32c622a",
+      "diagnostics": [
+        "Unsupported { description: \"origin of argument `p` to `resource_released_if_heap` is unproved\" }",
+        "Unsupported { description: \"unsupported assignment expression\" }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "cfc23e796eb5bce524a1917e22d0f60d209d7ccde3ba4b3cf94d417f3a7b9b37",
+      "verdict": "Unknown"
+    },
+    "null_pointer_respects_nullable_vs_nonnull": {
+      "contracts": "origin_dispatched_release",
+      "contracts_sha256": "01f87d7d90f19aa93b6c2c258da92ee2be6191d80c9788571e0a9699b32c622a",
+      "diagnostics": [],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "2b8a3abe67649303e9e9ae5c5e34859bcc354d06574b2b4b5fd1841be1ce186a",
+      "verdict": "Safe"
+    },
+    "null_pointer_respects_nullable_vs_nonnull_nonnull": {
+      "contracts": "origin_dispatched_release",
+      "contracts_sha256": "01f87d7d90f19aa93b6c2c258da92ee2be6191d80c9788571e0a9699b32c622a",
+      "diagnostics": [
+        "Unsupported { description: \"origin of argument `p` to `resource_released_if_heap` is unproved\" }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "82973c3434f42846d397365be93758396cf4317f0da1d293cb9071efe080faed",
+      "verdict": "Unknown"
+    },
+    "stack_local_init_then_destroy_is_safe": {
+      "contracts": "origin_dispatched_release",
+      "contracts_sha256": "01f87d7d90f19aa93b6c2c258da92ee2be6191d80c9788571e0a9699b32c622a",
+      "diagnostics": [],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "3cbe4675e9c686144a6ac66bff8a1bef0871ee866544e5ba4b4aafc468c4c0a6",
+      "verdict": "Safe"
+    },
+    "unannotated_pointer_formal_refuses_fail_closed_as_unknown": {
+      "contracts": "origin_dispatched_release",
+      "contracts_sha256": "01f87d7d90f19aa93b6c2c258da92ee2be6191d80c9788571e0a9699b32c622a",
+      "diagnostics": [
+        "Unsupported { description: \"origin of argument `p` to `resource_released_if_heap` is unproved\" }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "dc7e8c4c81637c74f738350e9c18fcefe84b1d769d4bc30e627f47c49077c0aa",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "origin_dispatched_release"
+}

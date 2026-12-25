@@ -123,6 +123,7 @@ import QCore.CleanupOutcome
 import QCore.CleanupReplayAgreement
 import QCore.CleanupTaskComposition
 import QCore.CleanupVocabulary
+import QCore.ClosedVtableDispatch
 import QCore.Closures
 import QCore.CmetricsApiContracts
 import QCore.CmetricsDefaultSetterConditions
@@ -321,6 +322,7 @@ import QCore.IndirectCalls
 import QCore.IndirectChainAccess
 import QCore.IndirectScalarAccess
 import QCore.InteriorBorrow
+import QCore.IntrusiveListHeadInit
 import QCore.IntrusiveRefcountAcquire
 import QCore.JoinedProvenanceCallFrames
 import QCore.JoinedProvenanceCycles
@@ -800,8 +802,10 @@ import QCore.Vectors.DuplicateTypedefReadingVectors
 import QCore.Vectors.FunctionLinkerParityVectors
 import QCore.Vectors.FunctionTypedefAbiVectors
 import QCore.Vectors.IndexTraversalVectors
+import QCore.Vectors.IntrusiveListHeadInitVectors
 import QCore.Vectors.LedgerSignednessVectors
 import QCore.Vectors.MemberPrepassSourceLocationVectors
+import QCore.Vectors.MemberSlotOutParamVectors
 import QCore.Vectors.MutexSyncKindsVectors
 import QCore.Vectors.NestedTaskWorkersVectors
 import QCore.Vectors.NonNullArgumentPremiseVectors
