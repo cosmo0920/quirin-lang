@@ -2584,6 +2584,7 @@ fn load_function_in(
     // Card OUT-PARAM-UNCONDITIONAL-WRITERS (§C04.2): `resource_written(p)`.
     let mut written_slots: BTreeSet<usize> = BTreeSet::new();
     let mut interior_limited: Vec<qcore_schemas::contract::InteriorLimitedEffect> = Vec::new();
+    let mut member_slot_outs: Vec<qcore_schemas::contract::MemberSlotOutEffect> = Vec::new();
     let mut names = BTreeMap::new();
     for (index, parameter) in decl.parameters.iter().enumerate() {
         if names.insert(parameter.name.value.as_str(), index).is_some() {
@@ -3198,6 +3199,44 @@ fn load_function_in(
                 ));
             }
             interior_limited.push(effect);
+            continue;
+        }
+        // Card U5 (§C04.26, `QCore.MemberSlotOutParam`):
+        // `resource_member_out(p, field, nullable|nonnull)` declares that the
+        // callee writes a fresh owned allocation into `p->field`, transferring
+        // custody to `p`.
+        if words.first().copied() == Some(crate::member_slot_out::PREDICATE_NAME) {
+            let param_names: Vec<&str> = decl
+                .parameters
+                .iter()
+                .map(|p| p.name.value.as_str())
+                .collect();
+            let param_types: Vec<&str> = decl
+                .parameters
+                .iter()
+                .map(|p| p.type_source.as_str())
+                .collect();
+            let parsed = crate::member_slot_out::parse_member_slot_out_clause(
+                expression,
+                &param_names,
+                &param_types,
+            )
+            .map_err(|err| err.to_string())?;
+            if member_slot_outs.iter().any(|existing| {
+                existing.parameter == parsed.parameter && existing.field == parsed.field
+            }) {
+                return Err(format!(
+                    "duplicate `{}` for parameter `{}` field `{}`",
+                    crate::member_slot_out::PREDICATE_NAME,
+                    param_names[parsed.parameter],
+                    parsed.field
+                ));
+            }
+            member_slot_outs.push(qcore_schemas::contract::MemberSlotOutEffect {
+                parameter: parsed.parameter,
+                field: parsed.field,
+                nullable: parsed.nullable,
+            });
             continue;
         }
         if words.as_slice() == ["resource_variadic_data_tail"] {
@@ -3928,6 +3967,17 @@ fn load_function_in(
                 return Err("`resource_interior_limited_*` requires a pointer parameter".into());
             }
         }
+        for effect in &member_slot_outs {
+            let idx = effect.parameter;
+            if !matches!(parameters.get(idx), Some(ResourceParameterMode::Borrowed)) {
+                return Err(
+                    "`resource_member_out` requires a `resource_borrowed` parameter".into(),
+                );
+            }
+            if !kinds.parameter_kind(idx).is_heap() {
+                return Err("`resource_member_out` is heap only".into());
+            }
+        }
         let failure_uses =
             in_place::check_failure_uses(&kinds, &parameters, &parameter_types, &failure_uses)?;
         let mut contract = ResourceFunctionContract::new(parameters, result);
@@ -3942,6 +3992,7 @@ fn load_function_in(
         contract.written = written_slots.clone();
         contract.interior_limited = interior_limited.clone();
         contract.simd_align_bytes = simd_align_bytes;
+        contract.member_slot_outs = member_slot_outs.clone();
         finished.push(qcore_schemas::relational_post::ExitClass { relation, contract });
     }
     let relational = if is_relational {
@@ -6241,5 +6292,94 @@ contract {
             err.contains("result kind requires an owned result"),
             "unexpected error: {err}"
         );
+    }
+
+    #[test]
+    fn loads_valid_resource_member_out_clauses() {
+        let contracts = load_single(
+            "\
+extern fn fill_fields(obj: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(obj);
+    ensures normal resource_member_out(obj, description, nonnull);
+    ensures normal resource_member_out(obj, label, nullable);
+    ensures normal resource_return_none();
+};
+",
+        )
+        .expect("valid `resource_member_out` clauses must load");
+        let contract = contracts
+            .contract("fill_fields")
+            .expect("fill_fields contract present");
+        assert_eq!(
+            contract.member_slot_outs,
+            vec![
+                qcore_schemas::contract::MemberSlotOutEffect {
+                    parameter: 0,
+                    field: "description".to_owned(),
+                    nullable: false,
+                },
+                qcore_schemas::contract::MemberSlotOutEffect {
+                    parameter: 0,
+                    field: "label".to_owned(),
+                    nullable: true,
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn rejects_invalid_resource_member_out_clauses() {
+        let cases = [
+            // Non-borrowed parameter mode
+            "\
+extern fn bad_mode(obj: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_owned(obj, nonnull);
+    ensures normal resource_member_out(obj, description, nonnull);
+    ensures normal resource_return_none();
+};
+",
+            // Const pointer parameter
+            "\
+extern fn bad_const(obj: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(obj);
+    ensures normal resource_member_out(obj, description, nonnull);
+    ensures normal resource_return_none();
+};
+",
+            // Duplicate (parameter, field)
+            "\
+extern fn bad_dup(obj: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(obj);
+    ensures normal resource_member_out(obj, description, nonnull);
+    ensures normal resource_member_out(obj, description, nullable);
+    ensures normal resource_return_none();
+};
+",
+            // Non-heap kind
+            "\
+extern fn bad_kind(obj: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(obj);
+    ensures normal resource_kind(obj, stream);
+    ensures normal resource_member_out(obj, description, nonnull);
+    ensures normal resource_return_none();
+};
+",
+        ];
+        for (idx, src) in cases.iter().enumerate() {
+            assert!(
+                load_single(src).is_err(),
+                "invalid resource_member_out case {idx} must be rejected"
+            );
+        }
     }
 }

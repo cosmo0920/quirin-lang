@@ -323,8 +323,9 @@ fn the_openssl_formulas_are_the_lean_definitions() {
             // Card MISSING-CONTRACTS-53: EVP_default_properties_is_fips_enabled
             // (31). Card FQ-34: SSL_set_fd (32). Card K6: EVP_MD_fetch (33).
             // Card U7: BIO_new_mem_buf (34). Card U8: EVP_PKEY_sign_init (35).
+            // Card R6-OpenSSL-U4-Harvest: SSL_set_connect_state (36).
             "openssl_ex_data_callbacks",
-            &[("def exDataFormula : Raw :=", 35)],
+            &[("def exDataFormula : Raw :=", 36)],
         ),
         (
             "openssl_unstated_callback_slots",
@@ -395,9 +396,11 @@ fn the_openssl_formulas_are_the_lean_definitions() {
         // Card U8 (OPENSSL-EVP-DISPATCH): EVP_PKEY_sign_init, EVP_DigestUpdate,
         // and EVP_DigestFinal_ex (3). Card Q6-OpenSSL-EVP-X509: EVP_PKEY_sign,
         // EVP_DigestFinalXOF, and EVP_DigestSqueeze (+3 -> 6).
+        // Card R6-OpenSSL-U4-Harvest: EVP_PKEY_sign_message_update and
+        // EVP_PKEY_sign_message_final (+2 -> 8).
         (
             "openssl_evp_dispatch_callbacks",
-            &[("def evpDispatchFormula : Raw :=", 6)],
+            &[("def evpDispatchFormula : Raw :=", 8)],
         ),
     ];
     let mut by_name: BTreeMap<String, Vec<String>> = BTreeMap::new();
@@ -433,8 +436,10 @@ fn the_openssl_formulas_are_the_lean_definitions() {
     // evp_dispatch premises across EVP_PKEY_sign_init / EVP_DigestUpdate /
     // EVP_DigestFinal_ex (130); card Q6-OpenSSL-EVP-X509: +3 evp_dispatch
     // premises across EVP_PKEY_sign / EVP_DigestFinalXOF / EVP_DigestSqueeze
-    // (133).
-    assert_eq!(total, 133);
+    // (133); card R6-OpenSSL-U4-Harvest: +1 ex_data (SSL_set_connect_state) +
+    // +2 evp_dispatch (EVP_PKEY_sign_message_update /
+    // EVP_PKEY_sign_message_final) (136).
+    assert_eq!(total, 136);
 }
 
 /// Card SP3-SYMBOLIC-FLUENT-BIT-LIBC-PREMISES: the three modules of

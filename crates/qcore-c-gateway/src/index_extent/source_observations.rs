@@ -3949,21 +3949,24 @@ fn infer_intra_tu_write_summaries(
         let prev = summaries.clone();
         for (name, decl) in functions {
             let name = name.as_str();
-            if contracts.functions().contains_key(name)
+            // Resource contracts remain authoritative for write/init and
+            // return-status facts (`unconditional_writes`,
+            // `return_correlated_writes`, `const_return`, `possible_returns`).
+            // `.qv` contracts cannot express finite constant-value domains for
+            // pointer out-params (e.g. `*plugin_type ∈ {2, 4}` when `ret != NULL`),
+            // so `return_correlated_const_writes` is still derived directly from
+            // the TU's AST body even when a helper has a resource contract.
+            let has_contract = contracts.functions().contains_key(name)
                 || contracts.relational_contract(name).is_some()
-                || contracts.retaining_contract(name).is_some()
-            {
-                continue;
-            }
+                || contracts.retaining_contract(name).is_some();
             let Some(body) = kids(decl).find(|n| kind(n) == "CompoundStmt") else {
                 continue;
             };
             let params: Vec<&Value> = kids(decl).filter(|n| kind(n) == "ParmVarDecl").collect();
             let arity = params.len();
             let variadic = decl["variadic"].as_bool().unwrap_or(false);
-            if contracts.standing_written_on_return(name, arity).is_some() {
-                continue;
-            }
+            let has_contract =
+                has_contract || contracts.standing_written_on_return(name, arity).is_some();
             let mut assigned = BTreeSet::new();
             reassigned_direct_ids(body, &mut assigned);
             let mut ptr_params = BTreeMap::new();
@@ -3979,6 +3982,9 @@ fn infer_intra_tu_write_summaries(
                 continue;
             }
             if contains_goto_or_label(body) {
+                if has_contract {
+                    continue;
+                }
                 let mut unconditional = BTreeSet::new();
                 collect_unconditional_prefix_writes(body, &ptr_params, &mut unconditional);
                 if has_only_trailing_or_no_return(body) {
@@ -4015,7 +4021,7 @@ fn infer_intra_tu_write_summaries(
             if returns.is_empty() {
                 continue;
             }
-            let possible_returns = if returns.iter().all(|r| r.ret_val.is_some()) {
+            let possible_returns = if !has_contract && returns.iter().all(|r| r.ret_val.is_some()) {
                 let set: BTreeSet<i64> = returns.iter().filter_map(|r| r.ret_val).collect();
                 if set.is_empty() { None } else { Some(set) }
             } else {
@@ -4035,54 +4041,56 @@ fn infer_intra_tu_write_summaries(
                 possible_returns,
             };
             for &idx in ptr_params.values() {
-                if returns.iter().all(|r| r.written.contains(&idx)) {
-                    summary.unconditional_writes.insert(idx);
-                } else {
-                    for relation in [
-                        ReturnRelation::new(RelationOp::Eq, 0),
-                        ReturnRelation::new(RelationOp::Eq, 1),
-                        ReturnRelation::new(RelationOp::Ne, 0),
-                        ReturnRelation::new(RelationOp::Ne, -1),
-                        ReturnRelation::new(RelationOp::Ge, 0),
-                    ] {
-                        let mut matched_known = false;
-                        let mut matched_unknown_write = false;
-                        let mut matched_guarded = false;
-                        let mut saw_excluded_constant = false;
-                        let mut all_satisfying_write = true;
-                        for r in &returns {
-                            match r.ret_val {
-                                Some(v) => {
-                                    if relation.holds(v.into()) {
-                                        matched_known = true;
-                                        if !r.written.contains(&idx) {
+                if !has_contract {
+                    if returns.iter().all(|r| r.written.contains(&idx)) {
+                        summary.unconditional_writes.insert(idx);
+                    } else {
+                        for relation in [
+                            ReturnRelation::new(RelationOp::Eq, 0),
+                            ReturnRelation::new(RelationOp::Eq, 1),
+                            ReturnRelation::new(RelationOp::Ne, 0),
+                            ReturnRelation::new(RelationOp::Ne, -1),
+                            ReturnRelation::new(RelationOp::Ge, 0),
+                        ] {
+                            let mut matched_known = false;
+                            let mut matched_unknown_write = false;
+                            let mut matched_guarded = false;
+                            let mut saw_excluded_constant = false;
+                            let mut all_satisfying_write = true;
+                            for r in &returns {
+                                match r.ret_val {
+                                    Some(v) => {
+                                        if relation.holds(v.into()) {
+                                            matched_known = true;
+                                            if !r.written.contains(&idx) {
+                                                all_satisfying_write = false;
+                                                break;
+                                            }
+                                        } else {
+                                            saw_excluded_constant = true;
+                                        }
+                                    }
+                                    None => {
+                                        if r.written.contains(&idx) {
+                                            matched_unknown_write = true;
+                                        } else if r.guarded.iter().any(|(guard_rel, params)| {
+                                            params.contains(&idx) && relation.implies(*guard_rel)
+                                        }) {
+                                            matched_guarded = true;
+                                        } else {
                                             all_satisfying_write = false;
                                             break;
                                         }
-                                    } else {
-                                        saw_excluded_constant = true;
-                                    }
-                                }
-                                None => {
-                                    if r.written.contains(&idx) {
-                                        matched_unknown_write = true;
-                                    } else if r.guarded.iter().any(|(guard_rel, params)| {
-                                        params.contains(&idx) && relation.implies(*guard_rel)
-                                    }) {
-                                        matched_guarded = true;
-                                    } else {
-                                        all_satisfying_write = false;
-                                        break;
                                     }
                                 }
                             }
-                        }
-                        if all_satisfying_write
-                            && (matched_known
-                                || matched_guarded
-                                || (matched_unknown_write && saw_excluded_constant))
-                        {
-                            summary.return_correlated_writes.push((idx, relation));
+                            if all_satisfying_write
+                                && (matched_known
+                                    || matched_guarded
+                                    || (matched_unknown_write && saw_excluded_constant))
+                            {
+                                summary.return_correlated_writes.push((idx, relation));
+                            }
                         }
                     }
                 }

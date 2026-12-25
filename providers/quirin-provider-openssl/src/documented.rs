@@ -1310,6 +1310,15 @@ pub const EX_DATA_AUDIT: &[(&str, ExData)] = &[
                   creating memory BIOs",
         },
     ),
+    // Card R6-OpenSSL-U4-Harvest.
+    (
+        "SSL_set_connect_state",
+        ExData::Runs {
+            classes: &["BIO"],
+            how: "resets the record layer (RECORD_LAYER_reset, 3.5 sources), freeing and \
+                  creating memory BIOs",
+        },
+    ),
     (
         "SSL_set_fd",
         // Card FQ-34.
@@ -4269,6 +4278,24 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         Plain,
         EVP_DISPATCH_EX_DATA,
     ),
+    // Card R6-OpenSSL-U4-Harvest.
+    with(
+        "EVP_PKEY_sign_message_final",
+        "EVP_PKEY_sign",
+        "3.5",
+        "resource_library_version(openssl, since \"3.4.0\")",
+        Plain,
+        EVP_DISPATCH_ONLY,
+    ),
+    // Card R6-OpenSSL-U4-Harvest.
+    with(
+        "EVP_PKEY_sign_message_update",
+        "EVP_PKEY_sign",
+        "3.5",
+        "resource_library_version(openssl, since \"3.4.0\")",
+        Plain,
+        EVP_DISPATCH_ONLY,
+    ),
     // Card MISSING-CONTRACTS-53: the configuration it loads may create and
     // free engines, as OPENSSL_init_ssl's does.
     with(
@@ -4375,6 +4402,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         DOC_1_0_2,
         Plain,
     ),
+    // Card R6-OpenSSL-U4-Harvest.
+    entry(
+        "SSL_CTX_clear_options",
+        "SSL_CTX_set_options",
+        "3.5",
+        SINCE_3_0_0,
+        Plain,
+    ),
     with(
         "SSL_CTX_free",
         "SSL_CTX_free",
@@ -4436,6 +4471,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         "3.5",
         SINCE_1_1_1,
         registers_with_arg(1, "ssl_ctx_st.allow_early_data_cb", 2),
+    ),
+    // Card R6-OpenSSL-U4-Harvest.
+    entry(
+        "SSL_CTX_set_alpn_protos",
+        "SSL_CTX_set_alpn_select_cb",
+        "1.0.2",
+        DOC_1_0_2,
+        Plain,
     ),
     entry(
         "SSL_CTX_set_alpn_select_cb",
@@ -4846,6 +4889,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         SINCE_1_1_1,
         registers_with_arg(1, "ssl_ctx_st.allow_early_data_cb", 2),
     ),
+    // Card R6-OpenSSL-U4-Harvest.
+    entry(
+        "SSL_set_alpn_protos",
+        "SSL_CTX_set_alpn_select_cb",
+        "1.0.2",
+        DOC_1_0_2,
+        Plain,
+    ),
     entry(
         "SSL_set_async_callback",
         "SSL_set_async_callback",
@@ -4864,6 +4915,15 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
             slot: "ssl_ctx_st.cert_cb",
             retains: Some(2),
         },
+    ),
+    // Card R6-OpenSSL-U4-Harvest.
+    with(
+        "SSL_set_connect_state",
+        "SSL_set_connect_state",
+        "1.0.2",
+        DOC_1_0_2,
+        Plain,
+        EX_DATA_ONLY,
     ),
     // Card FQ-34 (OPENSSL-DESCRIPTOR-RETENTION): no HISTORY entry on any
     // series' page, so the bound is the oldest series checked.
@@ -5043,6 +5103,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
                        and size is ignored.",
         },
     ),
+    // Card R6-OpenSSL-U4-Harvest.
+    entry(
+        "X509_STORE_CTX_get0_cert",
+        "X509_STORE_CTX_get_error",
+        "1.1.1",
+        DOC_1_1_1,
+        BorrowedResult(0, Nullable),
+    ),
     entry(
         "X509_STORE_CTX_get_current_cert",
         "X509_STORE_CTX_get_error",
@@ -5075,6 +5143,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
     // caller retains ownership of the object").
     entry(
         "X509_STORE_add_cert",
+        "X509_STORE_add_cert",
+        "1.1.1",
+        DOC_1_1_1,
+        Plain,
+    ),
+    // Card R6-OpenSSL-U4-Harvest.
+    entry(
+        "X509_STORE_add_crl",
         "X509_STORE_add_cert",
         "1.1.1",
         DOC_1_1_1,

@@ -133,3 +133,16 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card R4-FB-HTTP-Core):
+// - `flb_sched_timer_cleanup` (`src/flb_scheduler.c:916-934`): iterates
+//   `&sched->timers_drop`, destroys each dropped timer via
+//   `flb_sched_timer_destroy` (disables, unlinks, and frees `timer`; no
+//   callbacks), calls `flb_sched_timer_coro_cleanup(sched)` (borrows `sched`),
+//   and returns the total destroyed count. Borrows `sched`.
+extern fn flb_sched_timer_cleanup(sched: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(sched);
+    ensures normal resource_return_none();
+};

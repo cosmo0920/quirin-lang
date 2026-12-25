@@ -329,3 +329,29 @@ contract {
     ensures normal resource_released_if_heap(stream, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card R4-FB-HTTP-Core):
+// - `flb_http_request_unset_header` (`src/flb_http_common.c:338-351`): deletes
+//   `name` from `request->headers` via `flb_hash_table_del`, returning `0` or
+//   `-1`. Borrows `request` and `name`.
+// - `flb_http_response_unset_header` (`src/flb_http_common.c:1246-1269`):
+//   lowercases `name` into a temporary buffer, deletes it from
+//   `response->headers` via `flb_hash_table_del`, frees the temporary buffer,
+//   and returns `0` or `-1`. Borrows `response` and `name`.
+extern fn flb_http_request_unset_header(request: ptr<mut, u8>,
+                                        name: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(request);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_response_unset_header(response: ptr<mut, u8>,
+                                         name: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(response);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_none();
+};

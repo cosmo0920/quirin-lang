@@ -399,6 +399,25 @@ pub struct ResourceFunctionContract {
     /// Omitted when `None` so existing serialized contracts remain byte-identical.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub simd_align_bytes: Option<u32>,
+    /// Card U5 (`MEMBER-EFFECT-STORES`, §C04.26, `QCore.MemberSlotOutParam`):
+    /// `resource_member_out(p, field, nullable|nonnull)` clauses declaring
+    /// that the callee stores a fresh owned allocation into `p->field`,
+    /// transferring custody to `p` (discharged by `p`'s destructor, with no
+    /// orphan local obligation). Omitted when empty so existing serialized
+    /// contracts remain byte-identical.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub member_slot_outs: Vec<MemberSlotOutEffect>,
+}
+
+/// Card U5 (`MEMBER-EFFECT-STORES`, §C04.26, `QCore.MemberSlotOutParam`):
+/// `resource_member_out(p, field, nullable|nonnull)` — the callee writes a
+/// fresh owned resource into the struct member slot `p->field`, transferring
+/// custody to `p`.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct MemberSlotOutEffect {
+    pub parameter: usize,
+    pub field: String,
+    pub nullable: bool,
 }
 
 /// Frame-interior custody effect on a caller-owned container parameter's
@@ -582,6 +601,9 @@ impl std::fmt::Debug for ResourceFunctionContract {
         if !self.interior_limited.is_empty() {
             debug.field("interior_limited", &self.interior_limited);
         }
+        if !self.member_slot_outs.is_empty() {
+            debug.field("member_slot_outs", &self.member_slot_outs);
+        }
         debug.finish()
     }
 }
@@ -606,6 +628,7 @@ impl ResourceFunctionContract {
             written: BTreeSet::new(),
             interior_limited: Vec::new(),
             simd_align_bytes: None,
+            member_slot_outs: Vec::new(),
         }
     }
 

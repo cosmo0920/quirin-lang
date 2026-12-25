@@ -1,0 +1,31 @@
+// Contracts for plugins/in_syslog/syslog_conf.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `syslog_conf_create` (`plugins/in_syslog/syslog_conf.c:34-198`): borrows
+//   `ins` and `config`, allocates a fresh `struct flb_syslog *`, frees `ctx`
+//   on error paths, and returns the owned config or `NULL`.
+// - `syslog_conf_destroy` (`plugins/in_syslog/syslog_conf.c:200-211`):
+//   dereferences `ctx`, destroys `log_encoder`, delegates to
+//   `syslog_server_destroy(ctx)` (destroying `downstream` and freeing `port`
+//   in network modes), and calls `flb_free(ctx)`. Releases non-NULL `ctx`.
+
+extern fn syslog_conf_create(ins: ptr<mut, u8>,
+                             config: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn syslog_conf_destroy(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ctx, nonnull);
+    ensures normal resource_return_none();
+    quant live #ctx: flb_syslog.log_encoder |-> #released;
+    quant live #ctx: flb_syslog.downstream |-> #released;
+    quant live #ctx: flb_syslog.port |-> {#released, #kept};
+};

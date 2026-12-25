@@ -268,6 +268,7 @@ import QCore.ExternCall
 import QCore.ExternalIntegration
 import QCore.FfiStructImport
 import QCore.FieldDestructor
+import QCore.FieldInvarianceAcrossCall
 import QCore.FieldLinkJoin
 import QCore.FileClose
 import QCore.FilesystemChunkClose
@@ -705,6 +706,7 @@ import QCore.StdString
 import QCore.StorageDuration
 import QCore.StringConcat
 import QCore.StringSliceIo
+import QCore.StructFieldArenaReturn
 import QCore.SubObjectStore
 import QCore.SubcommandCertificateRoute
 import QCore.SubcommandPlugins
@@ -799,6 +801,7 @@ import QCore.Vectors.ConstScalarCursorVectors
 import QCore.Vectors.CustodyFreeCopyVectors
 import QCore.Vectors.DerivedNullPremiseAndLiteralFallbackVectors
 import QCore.Vectors.DuplicateTypedefReadingVectors
+import QCore.Vectors.FieldInvarianceAcrossCallVectors
 import QCore.Vectors.FunctionLinkerParityVectors
 import QCore.Vectors.FunctionTypedefAbiVectors
 import QCore.Vectors.IndexTraversalVectors
@@ -846,6 +849,7 @@ import QCore.Vectors.SourceReviewObservationsVectors
 import QCore.Vectors.SourceReviewStatusWitnessVectors
 import QCore.Vectors.StatementExpressionsVectors
 import QCore.Vectors.StdBufferVectors
+import QCore.Vectors.StructFieldArenaReturnVectors
 import QCore.Vectors.SubcommandCertificateRouteVectors
 import QCore.Vectors.SwitchConditionalVectors
 import QCore.Vectors.TaskMutexShareVectors

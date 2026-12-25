@@ -1,0 +1,15 @@
+// Contracts for plugins/in_syslog/syslog_conn.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `syslog_conn_exit` (`plugins/in_syslog/syslog_conn.c:269-281`): walks
+//   `ctx->connections` and deletes each connection via `syslog_conn_del`;
+//   borrows `ctx` and returns `0`.
+
+extern fn syslog_conn_exit(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};

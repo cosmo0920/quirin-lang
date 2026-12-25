@@ -852,12 +852,48 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/pipe_event_channel.qv"),
     ),
     (
+        "fluent_bit/plugins/custom_calyptia/calyptia.qv",
+        include_str!("../contracts/fluent_bit/plugins/custom_calyptia/calyptia.qv"),
+    ),
+    (
+        "fluent_bit/plugins/filter_kubernetes/kube_conf.qv",
+        include_str!("../contracts/fluent_bit/plugins/filter_kubernetes/kube_conf.qv"),
+    ),
+    (
+        "fluent_bit/plugins/filter_kubernetes/kube_meta.qv",
+        include_str!("../contracts/fluent_bit/plugins/filter_kubernetes/kube_meta.qv"),
+    ),
+    (
+        "fluent_bit/plugins/filter_lua/lua_config.qv",
+        include_str!("../contracts/fluent_bit/plugins/filter_lua/lua_config.qv"),
+    ),
+    (
+        "fluent_bit/plugins/filter_multiline/ml_concat.qv",
+        include_str!("../contracts/fluent_bit/plugins/filter_multiline/ml_concat.qv"),
+    ),
+    (
+        "fluent_bit/plugins/filter_throttle_size/size_window.qv",
+        include_str!("../contracts/fluent_bit/plugins/filter_throttle_size/size_window.qv"),
+    ),
+    (
         "fluent_bit/plugins/in_elasticsearch.qv",
         include_str!("../contracts/fluent_bit/plugins/in_elasticsearch.qv"),
     ),
     (
         "fluent_bit/plugins/in_emitter/emitter.qv",
         include_str!("../contracts/fluent_bit/plugins/in_emitter/emitter.qv"),
+    ),
+    (
+        "fluent_bit/plugins/in_forward/fw_config.qv",
+        include_str!("../contracts/fluent_bit/plugins/in_forward/fw_config.qv"),
+    ),
+    (
+        "fluent_bit/plugins/in_forward/fw_conn.qv",
+        include_str!("../contracts/fluent_bit/plugins/in_forward/fw_conn.qv"),
+    ),
+    (
+        "fluent_bit/plugins/in_http/http_config.qv",
+        include_str!("../contracts/fluent_bit/plugins/in_http/http_config.qv"),
     ),
     (
         "fluent_bit/plugins/in_opentelemetry/opentelemetry_config.qv",
@@ -874,6 +910,26 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     (
         "fluent_bit/plugins/in_storage_backlog/sb.qv",
         include_str!("../contracts/fluent_bit/plugins/in_storage_backlog/sb.qv"),
+    ),
+    (
+        "fluent_bit/plugins/in_syslog/syslog_conf.qv",
+        include_str!("../contracts/fluent_bit/plugins/in_syslog/syslog_conf.qv"),
+    ),
+    (
+        "fluent_bit/plugins/in_syslog/syslog_conn.qv",
+        include_str!("../contracts/fluent_bit/plugins/in_syslog/syslog_conn.qv"),
+    ),
+    (
+        "fluent_bit/plugins/in_syslog/syslog_server.qv",
+        include_str!("../contracts/fluent_bit/plugins/in_syslog/syslog_server.qv"),
+    ),
+    (
+        "fluent_bit/plugins/in_systemd/systemd_config.qv",
+        include_str!("../contracts/fluent_bit/plugins/in_systemd/systemd_config.qv"),
+    ),
+    (
+        "fluent_bit/plugins/in_systemd/systemd_db.qv",
+        include_str!("../contracts/fluent_bit/plugins/in_systemd/systemd_db.qv"),
     ),
     (
         "fluent_bit/plugins/in_tail/tail_config.qv",
@@ -904,16 +960,40 @@ pub const CONTRACTS: &[(&str, &str)] = &[
         include_str!("../contracts/fluent_bit/plugins/out_cloudwatch_logs/cloudwatch_api.qv"),
     ),
     (
+        "fluent_bit/plugins/out_cloudwatch_logs/cloudwatch_logs.qv",
+        include_str!("../contracts/fluent_bit/plugins/out_cloudwatch_logs/cloudwatch_logs.qv"),
+    ),
+    (
         "fluent_bit/plugins/out_es.qv",
         include_str!("../contracts/fluent_bit/plugins/out_es.qv"),
+    ),
+    (
+        "fluent_bit/plugins/out_es/es_bulk.qv",
+        include_str!("../contracts/fluent_bit/plugins/out_es/es_bulk.qv"),
+    ),
+    (
+        "fluent_bit/plugins/out_es/es_conf.qv",
+        include_str!("../contracts/fluent_bit/plugins/out_es/es_conf.qv"),
     ),
     (
         "fluent_bit/plugins/out_gcs/gcs.qv",
         include_str!("../contracts/fluent_bit/plugins/out_gcs/gcs.qv"),
     ),
     (
+        "fluent_bit/plugins/out_http/http_conf.qv",
+        include_str!("../contracts/fluent_bit/plugins/out_http/http_conf.qv"),
+    ),
+    (
         "fluent_bit/plugins/out_kafka/kafka.qv",
         include_str!("../contracts/fluent_bit/plugins/out_kafka/kafka.qv"),
+    ),
+    (
+        "fluent_bit/plugins/out_kafka/kafka_config.qv",
+        include_str!("../contracts/fluent_bit/plugins/out_kafka/kafka_config.qv"),
+    ),
+    (
+        "fluent_bit/plugins/out_kafka/kafka_topic.qv",
+        include_str!("../contracts/fluent_bit/plugins/out_kafka/kafka_topic.qv"),
     ),
     (
         "fluent_bit/plugins/out_opentelemetry/opentelemetry_conf.qv",
@@ -942,6 +1022,14 @@ pub const CONTRACTS: &[(&str, &str)] = &[
     (
         "fluent_bit/plugins/out_s3/s3_uploader.qv",
         include_str!("../contracts/fluent_bit/plugins/out_s3/s3_uploader.qv"),
+    ),
+    (
+        "fluent_bit/plugins/out_splunk/splunk_conf.qv",
+        include_str!("../contracts/fluent_bit/plugins/out_splunk/splunk_conf.qv"),
+    ),
+    (
+        "fluent_bit/plugins/processor_content_modifier/cm_config.qv",
+        include_str!("../contracts/fluent_bit/plugins/processor_content_modifier/cm_config.qv"),
     ),
     (
         "fluent_bit/plugins/processor_content_modifier/cm_metrics.qv",

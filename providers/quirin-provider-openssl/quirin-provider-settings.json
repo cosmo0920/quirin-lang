@@ -205,6 +205,20 @@
     },
     {
       "functions": [
+        "EVP_PKEY_sign_message_update"
+      ],
+      "module": "openssl/evp.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "EVP_PKEY_sign_message_final"
+      ],
+      "module": "openssl/evp.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
         "EVP_DigestFinal_ex"
       ],
       "module": "openssl/evp_digest.qv",
@@ -387,6 +401,13 @@
     },
     {
       "functions": [
+        "SSL_set_alpn_protos"
+      ],
+      "module": "openssl/ssl.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
         "SSL_CTX_check_private_key"
       ],
       "module": "openssl/ssl_ctx.qv",
@@ -521,6 +542,20 @@
     {
       "functions": [
         "SSL_CTX_use_certificate_chain_file"
+      ],
+      "module": "openssl/ssl_ctx.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_CTX_clear_options"
+      ],
+      "module": "openssl/ssl_ctx.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "SSL_CTX_set_alpn_protos"
       ],
       "module": "openssl/ssl_ctx.qv",
       "package": "checkers/openssl-check"
@@ -912,6 +947,13 @@
     },
     {
       "functions": [
+        "SSL_set_connect_state"
+      ],
+      "module": "openssl/ssl_io.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
         "OPENSSL_sk_free"
       ],
       "module": "openssl/stack.qv",
@@ -1193,6 +1235,20 @@
     {
       "functions": [
         "X509_verify_cert_error_string"
+      ],
+      "module": "openssl/x509_store.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "X509_STORE_CTX_get0_cert"
+      ],
+      "module": "openssl/x509_store.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "X509_STORE_add_crl"
       ],
       "module": "openssl/x509_store.qv",
       "package": "checkers/openssl-check"
@@ -1899,6 +1955,30 @@
       "variadic": false
     },
     {
+      "arity": 3,
+      "function": "EVP_PKEY_sign_message_final",
+      "module": "openssl/evp.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "EVP_PKEY_sign_message_update",
+      "module": "openssl/evp.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "usize"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
       "arity": 1,
       "function": "EVP_default_properties_is_fips_enabled",
       "module": "openssl/init.qv",
@@ -2090,6 +2170,17 @@
       "variadic": false
     },
     {
+      "arity": 2,
+      "function": "SSL_CTX_clear_options",
+      "module": "openssl/ssl_ctx.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u64"
+      ],
+      "result": "u64",
+      "variadic": false
+    },
+    {
       "arity": 1,
       "function": "SSL_CTX_free",
       "module": "openssl/ssl.qv",
@@ -2174,6 +2265,18 @@
         "ptr<mut, u8>"
       ],
       "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "SSL_CTX_set_alpn_protos",
+      "module": "openssl/ssl_ctx.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "u32"
+      ],
+      "result": "i32",
       "variadic": false
     },
     {
@@ -2732,6 +2835,18 @@
       "variadic": false
     },
     {
+      "arity": 3,
+      "function": "SSL_set_alpn_protos",
+      "module": "openssl/ssl.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "u32"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
       "arity": 2,
       "function": "SSL_set_async_callback",
       "module": "openssl/ssl_handshake_setters.qv",
@@ -2749,6 +2864,16 @@
       "parameters": [
         "ptr<mut, u8>",
         "fnptr",
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "SSL_set_connect_state",
+      "module": "openssl/ssl_io.qv",
+      "parameters": [
         "ptr<mut, u8>"
       ],
       "result": "unit",
@@ -3075,6 +3200,16 @@
     },
     {
       "arity": 1,
+      "function": "X509_STORE_CTX_get0_cert",
+      "module": "openssl/x509_store.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
       "function": "X509_STORE_CTX_get_current_cert",
       "module": "openssl/x509_store.qv",
       "parameters": [
@@ -3117,6 +3252,17 @@
     {
       "arity": 2,
       "function": "X509_STORE_add_cert",
+      "module": "openssl/x509_store.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "X509_STORE_add_crl",
       "module": "openssl/x509_store.qv",
       "parameters": [
         "ptr<mut, u8>",

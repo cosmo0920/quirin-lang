@@ -1,0 +1,35 @@
+// Contracts for plugins/in_forward/fw_config.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `fw_config_init` (`plugins/in_forward/fw_config.c:58-207`): borrows
+//   `i_ins`, allocates a fresh `struct flb_in_fw_config *`, cleans up via
+//   `fw_config_destroy` on every failure path, and returns the owned config
+//   or `NULL`.
+// - `fw_config_destroy` (`plugins/in_forward/fw_config.c:209-253`):
+//   dereferences `config`, destroys `log_encoder`, `log_decoder`, `downstream`,
+//   `tag_prefix`, `self_hostname`, conditionally frees `tcp_port` (non-unix
+//   mode) and `shared_key` (when `owns_shared_key`), and calls
+//   `flb_free(config)`. Releases non-NULL `config`.
+
+extern fn fw_config_init(i_ins: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(i_ins);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn fw_config_destroy(config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(config, nonnull);
+    ensures normal resource_return_none();
+    quant live #config: flb_in_fw_config.log_encoder |-> #released;
+    quant live #config: flb_in_fw_config.log_decoder |-> #released;
+    quant live #config: flb_in_fw_config.downstream |-> #released;
+    quant live #config: flb_in_fw_config.tcp_port |-> {#released, #kept};
+    quant live #config: flb_in_fw_config.shared_key |-> {#released, #kept};
+    quant live #config: flb_in_fw_config.tag_prefix |-> #released;
+    quant live #config: flb_in_fw_config.self_hostname |-> #released;
+};

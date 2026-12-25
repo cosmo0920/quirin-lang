@@ -172,6 +172,24 @@ contract {
     ensures normal resource_return_borrowed_from(ctx, nullable);
 };
 
+// Card R6-OpenSSL-U4-Harvest (Fluent Bit src/tls/openssl.c:732).
+// X509_STORE_CTX_get0_cert: https://docs.openssl.org/1.1.1/man3/X509_STORE_CTX_get_error/
+// (also 3.5; in `doc-snapshots.json`). No HISTORY entry on 1.1.1 or 3.5, so
+// the bound is 1.1.1 (the oldest series checked documenting it). DESCRIPTION
+// (3.5): returns the internal pointer to the certificate being verified by
+// `ctx` (or NULL if none is set); caller must not free it. A borrowed result
+// of `ctx` (twin of X509_STORE_CTX_get_current_cert).
+// Pinned prototype: `X509 *X509_STORE_CTX_get0_cert(const X509_STORE_CTX
+// *ctx)` (openssl/x509_vfy.h).
+extern fn X509_STORE_CTX_get0_cert(ctx: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_borrowed_from(ctx, nullable);
+};
+
 // X509_STORE_CTX_get_error: same page. DESCRIPTION (3.5): it "returns the
 // error code of ctx". Pinned prototype: `int X509_STORE_CTX_get_error(const
 // X509_STORE_CTX *ctx)`.
@@ -225,8 +243,27 @@ contract {
 // never the last one, since the caller's reference outlives the call. No
 // callback of the store runs. Pinned prototype: `int
 // X509_STORE_add_cert(X509_STORE *xs, X509 *x)` (openssl/x509_vfy.h).
-// NOT CLAIMED: X509_STORE_add_crl and X509_STORE_add_lookup.
+// NOT CLAIMED: X509_STORE_add_lookup.
 extern fn X509_STORE_add_cert(xs: ptr<mut, u8>, x: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(xs);
+    ensures normal resource_borrowed(x);
+    ensures normal resource_return_none();
+};
+
+// Card R6-OpenSSL-U4-Harvest (Fluent Bit src/tls/openssl.c:517).
+// X509_STORE_add_crl: https://docs.openssl.org/1.1.1/man3/X509_STORE_add_cert/
+// (also 3.5; no page at 1.0.2; in `doc-snapshots.json`). Exact twin of
+// X509_STORE_add_cert (same x509_store_add body, crypto/x509/x509_lu.c at
+// 3.5.5): increments `x`'s reference count so the caller retains ownership of
+// `x`, wraps it in an X509_OBJECT (no ex_data class), and invokes no store
+// callback.
+// Pinned prototype: `int X509_STORE_add_crl(X509_STORE *xs, X509_CRL *x)`
+// (openssl/x509_vfy.h).
+extern fn X509_STORE_add_crl(xs: ptr<mut, u8>, x: ptr<mut, u8>) -> i32
 contract {
     requires resource_contract_v1;
     requires resource_revision(flexible);

@@ -201,3 +201,24 @@ contract {
     ensures normal resource_borrowed(server);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card R4-FB-HTTP-Core):
+// - `flb_http_server_set_buffer_max_size` (`src/http_server/flb_http_server.c:1732-1736`):
+//   writes scalar `server->buffer_max_size = size`; borrows `server` and `size`.
+// - `flb_http_server_get_buffer_max_size` (`src/http_server/flb_http_server.c:1738-1741`):
+//   returns scalar `server->buffer_max_size`; borrows `server`.
+extern fn flb_http_server_set_buffer_max_size(server: ptr<mut, u8>,
+                                              size: usize) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(server);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_server_get_buffer_max_size(server: ptr<mut, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(server);
+    ensures normal resource_return_none();
+};

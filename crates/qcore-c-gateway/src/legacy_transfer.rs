@@ -481,6 +481,13 @@ pub(super) struct AbstractState {
     /// mapped to the acquisition line. Joined by union; releasing one emits
     /// `InvalidRelease` (`Unsafe`).
     pub(super) arena_borrowed: BTreeMap<String, usize>,
+    /// Card U5 (§C04.26, `QCore.MemberSlotOutParam`): custody state of struct
+    /// member slots `(obj_key, field)` populated by `resource_member_out`.
+    pub(super) member_slot_states:
+        BTreeMap<(String, String), crate::member_slot_out::MemberSlotState>,
+    /// Card U5 (§C04.26): acquisition line of the first `resource_member_out`
+    /// write into `(obj_key, field)`, used when reporting `OverwriteLeak`.
+    pub(super) member_slot_acq_lines: BTreeMap<(String, String), usize>,
 }
 
 /// The scalar facts one abstract state proves: a name bound to the null
@@ -705,6 +712,41 @@ impl AbstractState {
             .retain(|name| incoming.guarded_null.contains(name));
         for (name, &acq_line) in &incoming.arena_borrowed {
             self.arena_borrowed.entry(name.clone()).or_insert(acq_line);
+        }
+        if !self.member_slot_states.is_empty() || !incoming.member_slot_states.is_empty() {
+            use crate::member_slot_out::MemberSlotState;
+            let keys: BTreeSet<(String, String)> = self
+                .member_slot_states
+                .keys()
+                .chain(incoming.member_slot_states.keys())
+                .cloned()
+                .collect();
+            for key in keys {
+                let lhs = self
+                    .member_slot_states
+                    .get(&key)
+                    .copied()
+                    .unwrap_or(MemberSlotState::Uninit);
+                let rhs = incoming
+                    .member_slot_states
+                    .get(&key)
+                    .copied()
+                    .unwrap_or(MemberSlotState::Uninit);
+                let joined = match (lhs, rhs) {
+                    (MemberSlotState::Uninit, MemberSlotState::Uninit) => MemberSlotState::Uninit,
+                    (MemberSlotState::Null, MemberSlotState::Null) => MemberSlotState::Null,
+                    (MemberSlotState::Uninit, MemberSlotState::Null)
+                    | (MemberSlotState::Null, MemberSlotState::Uninit) => MemberSlotState::Uninit,
+                    (MemberSlotState::Owned, MemberSlotState::Owned) => MemberSlotState::Owned,
+                    _ => MemberSlotState::Unknown,
+                };
+                self.member_slot_states.insert(key, joined);
+            }
+            for (key, &line) in &incoming.member_slot_acq_lines {
+                self.member_slot_acq_lines
+                    .entry(key.clone())
+                    .or_insert(line);
+            }
         }
         for (&site, flags) in &mut self.site_nonzero_flags {
             if incoming
@@ -5890,6 +5932,17 @@ pub(super) fn transfer_base(
                     }
                 }
             }
+            if !contract.member_slot_outs.is_empty() {
+                apply_member_slot_outs(
+                    function,
+                    node.line,
+                    arguments,
+                    &contract.member_slot_outs,
+                    &mut state,
+                    acquisition_lines,
+                    diagnostics,
+                );
+            }
         }
         LegacyInstruction::OpaqueValue {
             destination,
@@ -7197,6 +7250,7 @@ pub(super) fn apply_contract_call(
                     false,
                     nullable,
                 );
+                clear_member_slots_for_pointer(state, source);
             }
             ResourceParameterMode::ReleasedIfHeap { nullable } => {
                 let Some(source) = source else {
@@ -7224,6 +7278,8 @@ pub(super) fn apply_contract_call(
                         if let Some(pointer) = state.pointers.get(target).cloned() {
                             mark_unresolved_effect(state, &pointer);
                         }
+                    } else if !is_member {
+                        clear_member_slots_for_key(state, source);
                     }
                     continue;
                 }
@@ -7297,6 +7353,7 @@ pub(super) fn apply_contract_call(
                     false,
                     nullable,
                 );
+                clear_member_slots_for_pointer(state, source);
             }
             ResourceParameterMode::Stored {
                 owner_parameter,
@@ -8609,6 +8666,182 @@ fn apply_interior_release(
         }
     };
     state.interior_limited.insert(key, next);
+}
+
+/// Card U5 (§C04.26, `QCore.MemberSlotOutParam`): clear tracked member-slot
+/// custody for `obj_key` when `obj` is destroyed (`destroyObj`).
+fn clear_member_slots_for_key(state: &mut AbstractState, obj_key: &str) {
+    state.member_slot_states.retain(|(k, _), _| k != obj_key);
+    state.member_slot_acq_lines.retain(|(k, _), _| k != obj_key);
+}
+
+/// Card U5 (§C04.26, `QCore.MemberSlotOutParam`): clear tracked member-slot
+/// custody for all heap sites targeted by `pointer_name` on release.
+fn clear_member_slots_for_pointer(state: &mut AbstractState, pointer_name: &str) {
+    let Some(targets) = state
+        .pointers
+        .get(pointer_name)
+        .map(|ptr| ptr.targets.clone())
+    else {
+        return;
+    };
+    for site in targets {
+        let key = format!("site:{site}");
+        clear_member_slots_for_key(state, &key);
+    }
+}
+
+/// Card U5 (§C04.26, `QCore.MemberSlotOutParam`): evaluate and apply all
+/// `resource_member_out(p, field, nullable|nonnull)` clauses of a call via
+/// [`crate::member_slot_out::evaluate_member_slot_out`].
+fn apply_member_slot_outs(
+    function: &str,
+    line: usize,
+    arguments: &[Option<String>],
+    effects: &[qcore_schemas::contract::MemberSlotOutEffect],
+    state: &mut AbstractState,
+    acquisition_lines: &BTreeMap<usize, usize>,
+    diagnostics: &mut BTreeSet<LegacyDiagnostic>,
+) {
+    use crate::member_slot_out::{
+        MemberOutOutcome, MemberSlotState, ObjState, evaluate_member_slot_out,
+    };
+
+    for effect in effects {
+        let actual = arguments.get(effect.parameter).and_then(Option::as_deref);
+        let (obj_state, obj_key, released_acq_line) = match actual {
+            Some(arg) if arg.starts_with('&') => {
+                let target = &arg[1..];
+                if state.pointers.contains_key(target) {
+                    (ObjState::Unknown, None, None)
+                } else {
+                    (ObjState::Live, Some(arg.to_owned()), None)
+                }
+            }
+            Some(name) => match state.pointers.get(name) {
+                None => (ObjState::Unknown, None, None),
+                Some(ptr) if ptr.unknown || ptr.targets.is_empty() => {
+                    (ObjState::Unknown, None, None)
+                }
+                Some(ptr) if ptr.targets.len() == 1 => {
+                    let site = *ptr.targets.iter().next().expect("single target");
+                    let status = state.resources.get(&site).copied().unwrap_or(0);
+                    if status & LIVE == 0 && status & RELEASED != 0 {
+                        (
+                            ObjState::Released,
+                            Some(format!("site:{site}")),
+                            acquisition_lines.get(&site).copied(),
+                        )
+                    } else if status & LIVE != 0 && status & RELEASED == 0 && !ptr.may_be_null {
+                        (ObjState::Live, Some(format!("site:{site}")), None)
+                    } else {
+                        (ObjState::Unknown, None, None)
+                    }
+                }
+                Some(ptr) => {
+                    let all_released = ptr.targets.iter().all(|site| {
+                        let status = state.resources.get(site).copied().unwrap_or(0);
+                        status & LIVE == 0 && status & RELEASED != 0
+                    });
+                    if all_released {
+                        let acq = ptr
+                            .targets
+                            .iter()
+                            .find_map(|site| acquisition_lines.get(site).copied());
+                        (ObjState::Released, None, acq)
+                    } else {
+                        (ObjState::Unknown, None, None)
+                    }
+                }
+            },
+            None => (ObjState::Unknown, None, None),
+        };
+
+        let field_state = match (obj_state, &obj_key) {
+            (ObjState::Live, Some(key)) => state
+                .member_slot_states
+                .get(&(key.clone(), effect.field.clone()))
+                .copied()
+                .unwrap_or(MemberSlotState::Uninit),
+            _ => MemberSlotState::Unknown,
+        };
+
+        let outcome = evaluate_member_slot_out(obj_state, field_state);
+        match outcome {
+            MemberOutOutcome::TransferToObj => {
+                if let Some(key) = obj_key {
+                    let slot_key = (key, effect.field.clone());
+                    let next_state = if effect.nullable {
+                        // Nullable write may have stored either a fresh owned
+                        // allocation or NULL; a second unguarded write must
+                        // refuse fail-closed as `FieldStateUnknown`.
+                        MemberSlotState::Unknown
+                    } else {
+                        MemberSlotState::Owned
+                    };
+                    state
+                        .member_slot_states
+                        .insert(slot_key.clone(), next_state);
+                    state.member_slot_acq_lines.insert(slot_key, line);
+                }
+            }
+            MemberOutOutcome::OverwriteLeak => {
+                let acquisition_line = obj_key
+                    .as_ref()
+                    .and_then(|key| {
+                        state
+                            .member_slot_acq_lines
+                            .get(&(key.clone(), effect.field.clone()))
+                            .copied()
+                    })
+                    .unwrap_or(line);
+                diagnostics.insert(LegacyDiagnostic {
+                    function: function.to_owned(),
+                    line,
+                    kind: LegacyDiagnosticKind::Leak { acquisition_line },
+                });
+            }
+            MemberOutOutcome::UseAfterRelease => {
+                diagnostics.insert(LegacyDiagnostic {
+                    function: function.to_owned(),
+                    line,
+                    kind: LegacyDiagnosticKind::UseAfterRelease {
+                        acquisition_line: released_acq_line.unwrap_or(line),
+                    },
+                });
+            }
+            MemberOutOutcome::FieldStateUnknown => {
+                diagnostics.insert(LegacyDiagnostic {
+                    function: function.to_owned(),
+                    line,
+                    kind: LegacyDiagnosticKind::Unsupported {
+                        description: format!(
+                            "{}: prior state of member slot `{}` is unknown",
+                            outcome
+                                .refusal_code()
+                                .unwrap_or("member-slot-state-unknown"),
+                            effect.field
+                        ),
+                    },
+                });
+            }
+            MemberOutOutcome::ObjLivenessUnknown => {
+                diagnostics.insert(LegacyDiagnostic {
+                    function: function.to_owned(),
+                    line,
+                    kind: LegacyDiagnosticKind::Unsupported {
+                        description: format!(
+                            "{}: owning object liveness for member slot `{}` is unknown",
+                            outcome
+                                .refusal_code()
+                                .unwrap_or("member-slot-obj-liveness-unknown"),
+                            effect.field
+                        ),
+                    },
+                });
+            }
+        }
+    }
 }
 
 fn report_interior_exit(

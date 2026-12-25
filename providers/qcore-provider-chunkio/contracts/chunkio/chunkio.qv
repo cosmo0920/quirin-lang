@@ -8,3 +8,43 @@ contract {
     ensures normal resource_borrowed(options);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/chunkio/src/chunkio.c`):
+// - `cio_set_log_level` (`chunkio.c:321-329`): validates `level` against
+//   `[CIO_LOG_ERROR, CIO_LOG_TRACE]`, assigns `ctx->options.log_level`, and
+//   returns `0` or `-1`. Borrows `ctx` and `level`.
+// - `cio_set_max_chunks_up` (`chunkio.c:331-339`): rejects `n < 1`, assigns
+//   `ctx->max_chunks_up = n`, and returns `0` or `-1`. Borrows `ctx` and `n`.
+// - `cio_enable_file_trimming` (`chunkio.c:361-364`) and
+//   `cio_disable_file_trimming` (`chunkio.c:366-369`): set/clear
+//   `CIO_TRIM_FILES` in `ctx->options.flags`. Borrow `ctx`.
+extern fn cio_set_log_level(ctx: ptr<mut, u8>, level: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(level);
+    ensures normal resource_return_none();
+};
+
+extern fn cio_set_max_chunks_up(ctx: ptr<mut, u8>, n: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(n);
+    ensures normal resource_return_none();
+};
+
+extern fn cio_enable_file_trimming(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn cio_disable_file_trimming(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};

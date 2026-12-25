@@ -1830,7 +1830,10 @@ mod tests {
         // ExDataCallbacks (+2), EVP_DigestUpdate and EVP_DigestFinal_ex name
         // EvpDispatch (+2) (130). Card Q6-OpenSSL-EVP-X509: EVP_PKEY_sign,
         // EVP_DigestFinalXOF, and EVP_DigestSqueeze name EvpDispatch (+3) (133).
-        assert_eq!(refused, 133);
+        // Card R6-OpenSSL-U4-Harvest: SSL_set_connect_state names
+        // ExDataCallbacks (+1), EVP_PKEY_sign_message_update and
+        // EVP_PKEY_sign_message_final name EvpDispatch (+2) (136).
+        assert_eq!(refused, 136);
     }
 
     #[test]
@@ -3319,8 +3322,9 @@ mod tests {
         // SSL_CTX_use_certificate_chain_file; card MISSING-CONTRACTS-53 adds
         // EVP_default_properties_is_fips_enabled; card FQ-34 adds SSL_set_fd;
         // card K6 adds EVP_MD_fetch; card U7 adds BIO_new_mem_buf; card U8 adds
-        // EVP_PKEY_sign_init.
-        assert_eq!(runs, 35);
+        // EVP_PKEY_sign_init; card R6-OpenSSL-U4-Harvest adds
+        // SSL_set_connect_state.
+        assert_eq!(runs, 36);
         for documented in DOCUMENTED {
             let audited = EX_DATA_AUDIT.iter().any(|(f, _)| *f == documented.function);
             if creates_or_frees(documented.shape) {
@@ -4723,6 +4727,8 @@ mod tests {
         for function in [
             "EVP_PKEY_sign_init",
             "EVP_PKEY_sign",
+            "EVP_PKEY_sign_message_update",
+            "EVP_PKEY_sign_message_final",
             "EVP_DigestUpdate",
             "EVP_DigestFinal_ex",
             "EVP_DigestFinalXOF",

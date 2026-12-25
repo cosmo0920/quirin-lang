@@ -1876,6 +1876,7 @@ impl Parser<'_> {
                                 && !self.is_borrowed_record_actual(function, index, argument)
                                 && !self.is_borrowed_pointer_offset(function, index, argument)
                                 && !self.interior_limited_address(&contract, index, argument)
+                                && !self.member_slot_out_address(&contract, index, argument)
                                 && (((!matches!(mode, ResourceParameterMode::Out { .. })
                                     && argument.contains(&"&"))
                                     || (matches!(mode, ResourceParameterMode::Borrowed)
@@ -1911,7 +1912,8 @@ impl Parser<'_> {
                             .as_ref()
                             .and_then(|arguments| arguments.get(index))
                             .and_then(|argument| {
-                                if self.interior_limited_address(&contract, index, argument)
+                                if (self.interior_limited_address(&contract, index, argument)
+                                    || self.member_slot_out_address(&contract, index, argument))
                                     && let ["&", name] = *argument
                                 {
                                     return Some(format!("&{name}"));
@@ -2459,6 +2461,26 @@ impl Parser<'_> {
                 super::in_place_custody::one_automatic_object(&idx.function, name)
                     && super::in_place_custody::every_reference_is(&idx.function, name)
             })
+    }
+
+    /// Card U5 (§C04.26, `QCore.MemberSlotOutParam`): whether `argument` is
+    /// `&NAME` of a non-formal automatic local object at a parameter position
+    /// carrying a `resource_member_out` clause.
+    fn member_slot_out_address(
+        &self,
+        contract: &ResourceFunctionContract,
+        index: usize,
+        argument: &[&str],
+    ) -> bool {
+        let ["&", name] = argument else {
+            return false;
+        };
+        is_identifier(name)
+            && !self.protected_formals.contains(*name)
+            && contract
+                .member_slot_outs
+                .iter()
+                .any(|effect| effect.parameter == index)
     }
 
     /// Whether `argument` at `Borrowed` parameter `index` of `function` is

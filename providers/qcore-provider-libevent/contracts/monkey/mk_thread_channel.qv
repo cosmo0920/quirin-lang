@@ -1,0 +1,14 @@
+// Contracts for lib/monkey/mk_core/mk_thread_channel.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/monkey/mk_core/mk_thread_channel.c:85-92`): asserts `chan` non-NULL
+// (`nonnull`), unlinks `&chan->_head` when `chan->receiver != -1`, and calls
+// `mk_mem_free(chan)`.
+extern fn mk_thread_channel_free(chan: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(chan, nonnull);
+    ensures normal resource_return_none();
+};

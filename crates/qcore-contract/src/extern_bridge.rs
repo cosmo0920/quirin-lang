@@ -167,6 +167,11 @@ pub fn declared_contract(
              has no extern-call model"
         ));
     }
+    if !contract.member_slot_outs.is_empty() {
+        return Err(format!(
+            "`{name}`: `resource_member_out` (§C04.26) has no extern-call model"
+        ));
+    }
     let mut parameters = Vec::with_capacity(contract.parameters.len());
     for (index, (spelling, mode)) in signature
         .parameter_types

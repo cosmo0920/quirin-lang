@@ -477,6 +477,17 @@ fn contract_clauses(contract: &ResourceFunctionContract, function_map: bool) -> 
         };
         clauses.push(Clause::new(ClauseKind::CountedUser, spelled));
     }
+    for effect in &contract.member_slot_outs {
+        clauses.push(Clause::new(
+            ClauseKind::Parameter,
+            format!(
+                "resource_member_out(#{}, {}, {})",
+                effect.parameter,
+                effect.field,
+                nullability(effect.nullable, ResourceKind::Heap)
+            ),
+        ));
+    }
     clauses
 }
 

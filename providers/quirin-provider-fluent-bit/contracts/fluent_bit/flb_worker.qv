@@ -35,3 +35,15 @@ contract {
     ensures normal resource_released(worker, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card R4-FB-HTTP-Core):
+// - `flb_worker_exit` (`src/flb_worker.c:155-169`): iterates `&config->workers`,
+//   destroys each worker via `flb_worker_destroy(worker)` (unlinks and frees
+//   each worker without freeing `config`), and returns the destroyed count.
+//   Borrows `config`.
+extern fn flb_worker_exit(config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

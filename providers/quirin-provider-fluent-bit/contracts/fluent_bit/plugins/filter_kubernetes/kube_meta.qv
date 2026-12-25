@@ -1,0 +1,30 @@
+// Contracts for plugins/filter_kubernetes/kube_meta.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `flb_kube_dummy_meta_get` (`plugins/filter_kubernetes/kube_meta.c:2524-2555`):
+//   packs a dummy msgpack map into a `msgpack_sbuffer`, writes the heap buffer
+//   into `*out_buf` (nullable) and its byte length into `*out_size`, and
+//   returns `0`. Borrows `out_size`.
+// - `flb_kube_meta_release` (`plugins/filter_kubernetes/kube_meta.c:2879-2926`):
+//   frees the owned string fields inside `*meta` (`namespace`, `podname`,
+//   `container_name`, `docker_id`, `container_hash`, `container_image`,
+//   `cache_key`, `workload`, `cluster`) without freeing `meta` itself. Borrows
+//   `meta`.
+
+extern fn flb_kube_dummy_meta_get(out_buf: ptr<mut, ptr<mut, u8>>,
+                                  out_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_out(out_buf, nullable);
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_kube_meta_release(meta: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(meta);
+    ensures normal resource_return_none();
+};

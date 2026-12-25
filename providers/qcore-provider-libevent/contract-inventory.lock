@@ -697,8 +697,8 @@
       "sha256": "6635b0d4037c727251abe9cbd3907bb925b628bc9fd6a1d5d0b3f25073f245a9"
     },
     "monkey/mk_config.qv": {
-      "clause_count": 4,
-      "declaration_count": 1,
+      "clause_count": 10,
+      "declaration_count": 3,
       "declarations": [
         {
           "clauses": 4,
@@ -711,17 +711,43 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "mk_config_listeners_free",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "mk_config_free_all",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": false
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "de363032e5c94c5cb229c8331b7132051d833e213031a8db37d94bd7cce4f187"
+      "sha256": "8a982bfef7a5e93bc6b6bc5b954e13afa98334d3663640d0c8619cfd2f991eb8"
     },
     "monkey/mk_file.qv": {
-      "clause_count": 5,
-      "declaration_count": 1,
+      "clause_count": 8,
+      "declaration_count": 2,
       "declarations": [
         {
           "clauses": 5,
@@ -735,17 +761,32 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "mk_file_to_buffer",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "63e8eb71967cd2024910e06104aa40fefc695f887335221f8b349944f6b00c48"
+      "sha256": "4e1873f8228c345e179330e1cfa5468ad61b2ade6a0357b806ad4ac460baaa22"
     },
     "monkey/mk_header.qv": {
-      "clause_count": 9,
-      "declaration_count": 2,
+      "clause_count": 12,
+      "declaration_count": 3,
       "declarations": [
         {
           "clauses": 5,
@@ -771,13 +812,24 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "mk_header_response_reset",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "d59ee274620d395fcd7bcd9c94471e386b65def3c6d8c151e481bd80b4ab90e2"
+      "sha256": "7a0bd6ed61d9a24285482daa60feba41092463368e93753756488eb06c014906"
     },
     "monkey/mk_http_thread.qv": {
       "clause_count": 2,
@@ -855,8 +907,8 @@
       "sha256": "fb86a1655444327e5a825d6c5118e57763c626d21e0a50a2697eeb9fb4c99c8c"
     },
     "monkey/mk_rconf.qv": {
-      "clause_count": 10,
-      "declaration_count": 3,
+      "clause_count": 13,
+      "declaration_count": 4,
       "declarations": [
         {
           "clauses": 3,
@@ -906,13 +958,24 @@
             }
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "mk_rconf_free_entries",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "e9f90fe4fbda28695b927c392c522484329c26379ef3062ff7f5941d457a2714"
+      "sha256": "7760bc6fe9f68de623af96096d9a884819b58e4f4802973c22268fed1ff5e7f9"
     },
     "monkey/mk_stream.qv": {
       "clause_count": 3,
@@ -941,8 +1004,8 @@
       "sha256": "f9d037009ef7a4c3fb8cbc52834b15f3ca14513a2b762cb1e7ba94e5d1fc57bd"
     },
     "monkey/mk_string.qv": {
-      "clause_count": 8,
-      "declaration_count": 2,
+      "clause_count": 14,
+      "declaration_count": 4,
       "declarations": [
         {
           "clauses": 5,
@@ -975,13 +1038,65 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "mk_string_trim",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "mk_string_tolower",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "6b5d84901b9ad4e998e7c913681a2194145073dd7176f27c3091a53943f4dda9"
+      "sha256": "9e78eb94972e62249d6e3bcf48190df956a8b034d3dbb75bcc94d3189d577dbf"
+    },
+    "monkey/mk_thread_channel.qv": {
+      "clause_count": 3,
+      "declaration_count": 1,
+      "declarations": [
+        {
+          "clauses": 3,
+          "name": "mk_thread_channel_free",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": false
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        }
+      ],
+      "inherits": [],
+      "other_declarations": [],
+      "premise_bindings": [],
+      "premises": {},
+      "sha256": "5ac03c7c130200d8e21db650697b2ebe9328016ed05563934a402636369c2acc"
     },
     "monkey/mk_utils.qv": {
       "clause_count": 3,
@@ -2029,6 +2144,7 @@
     "monkey/mk_rconf.qv",
     "monkey/mk_stream.qv",
     "monkey/mk_string.qv",
+    "monkey/mk_thread_channel.qv",
     "monkey/mk_utils.qv",
     "monkey/rbtree.qv",
     "monkey/scalar_observation.qv",

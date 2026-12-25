@@ -28,3 +28,28 @@ contract {
     ensures normal resource_borrowed(str_len);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `flb_cloudwatch_create_log_stream_body`
+//   (`plugins/out_cloudwatch_logs/cloudwatch_api.c:1997-2067`): borrows
+//   `stream`, builds a fresh JSON `flb_sds_t` body (freeing temporary escaped
+//   strings on all paths and destroying `body` on error), and returns owned
+//   `body` or `NULL`.
+// - `cw_flush_destroy`
+//   (`plugins/out_cloudwatch_logs/cloudwatch_api.c:2259-2268`): guards
+//   `if (buf)`, frees interior buffers (`tmp_buf`, `out_buf`, `events`,
+//   `event_buf`), and calls `flb_free(buf)`. Releases nullable `buf`.
+
+extern fn flb_cloudwatch_create_log_stream_body(stream: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn cw_flush_destroy(buf: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(buf, nullable);
+    ensures normal resource_return_none();
+};

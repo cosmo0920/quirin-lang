@@ -1,0 +1,122 @@
+{
+  "cases": {
+    "joined_branch_slot_state_refuses_fail_closed_unknown#01": {
+      "contracts": "member_slot_out",
+      "contracts_sha256": "48df7437dff30d86351e96de290a22eaabf33539afedbc053cec3266f6163101",
+      "diagnostics": [
+        "Unsupported { description: \"member-slot-state-unknown: prior state of member slot `description` is unknown\" }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "672bef3cbe93a07e218b616fd6830752c1a0c741aff3271892cc169241b18df8",
+      "verdict": "Unknown"
+    },
+    "live_heap_obj_empty_slot_transfers_and_destructor_discharges_safe#01": {
+      "contracts": "member_slot_out",
+      "contracts_sha256": "48df7437dff30d86351e96de290a22eaabf33539afedbc053cec3266f6163101",
+      "diagnostics": [],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "6bc512f58ba27515f37f00c6c7a9eefe319d5d5bd39b5f57ce343dc3d24858b1",
+      "verdict": "Safe"
+    },
+    "live_heap_obj_overwrite_owned_slot_is_unsafe_leak#01": {
+      "contracts": "member_slot_out",
+      "contracts_sha256": "48df7437dff30d86351e96de290a22eaabf33539afedbc053cec3266f6163101",
+      "diagnostics": [
+        "Leak { acquisition_line: 17 }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "1eabf69d5f40447804160c641056e381b9c1edf6014b856adbe645d005691693",
+      "verdict": "Unsafe"
+    },
+    "live_heap_obj_two_distinct_fields_is_safe#01": {
+      "contracts": "member_slot_out",
+      "contracts_sha256": "48df7437dff30d86351e96de290a22eaabf33539afedbc053cec3266f6163101",
+      "diagnostics": [],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "1c1f29ba3d8482c83619e4e66e5fb106710e169879503f64c2ae6fb518b12d1b",
+      "verdict": "Safe"
+    },
+    "local_struct_empty_slot_and_in_place_destroy_is_safe#01": {
+      "contracts": "member_slot_out",
+      "contracts_sha256": "48df7437dff30d86351e96de290a22eaabf33539afedbc053cec3266f6163101",
+      "diagnostics": [],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "b2c74c0c13421da5083057224a5761022a827f19910b3210ef866652f978b8f1",
+      "verdict": "Safe"
+    },
+    "local_struct_overwrite_owned_slot_is_unsafe_leak#01": {
+      "contracts": "member_slot_out",
+      "contracts_sha256": "48df7437dff30d86351e96de290a22eaabf33539afedbc053cec3266f6163101",
+      "diagnostics": [
+        "Leak { acquisition_line: 14 }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "6443c5aa39ad069aded69e1ebda2694f120e1990271f67aa48bcb94ea5093be9",
+      "verdict": "Unsafe"
+    },
+    "null_obj_refuses_fail_closed_unknown#01": {
+      "contracts": "member_slot_out",
+      "contracts_sha256": "48df7437dff30d86351e96de290a22eaabf33539afedbc053cec3266f6163101",
+      "diagnostics": [
+        "Unsupported { description: \"member-slot-obj-liveness-unknown: owning object liveness for member slot `description` is unknown\" }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "bc59dd111784adee76dfef72b321c19d38a773e45a3b07e165d2c14adf8da095",
+      "verdict": "Unknown"
+    },
+    "second_write_after_nullable_slot_refuses_fail_closed_unknown#01": {
+      "contracts": "member_slot_out",
+      "contracts_sha256": "48df7437dff30d86351e96de290a22eaabf33539afedbc053cec3266f6163101",
+      "diagnostics": [
+        "Unsupported { description: \"member-slot-state-unknown: prior state of member slot `label` is unknown\" }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "34634514e9f83904a81a3a40b60ec2a69b2ef1f794937fa8358f38825446a2a3",
+      "verdict": "Unknown"
+    },
+    "unannotated_formal_obj_refuses_fail_closed_unknown#01": {
+      "contracts": "member_slot_out",
+      "contracts_sha256": "48df7437dff30d86351e96de290a22eaabf33539afedbc053cec3266f6163101",
+      "diagnostics": [
+        "Unsupported { description: \"member-slot-obj-liveness-unknown: owning object liveness for member slot `description` is unknown\" }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "288ba551aea832990a90eec83da2e5afa988f32288bf5377b37d95a4c1e3948a",
+      "verdict": "Unknown"
+    },
+    "unchecked_nullable_tracked_obj_refuses_fail_closed_unknown#01": {
+      "contracts": "member_slot_out",
+      "contracts_sha256": "48df7437dff30d86351e96de290a22eaabf33539afedbc053cec3266f6163101",
+      "diagnostics": [
+        "Unsupported { description: \"member-slot-obj-liveness-unknown: owning object liveness for member slot `description` is unknown\" }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "32ab7369b3d3cf146cd1d5d8340f06bef315ae5133fa1b72f0eb1b3d663f621b",
+      "verdict": "Unknown"
+    },
+    "write_after_destroy_is_unsafe_use_after_release#01": {
+      "contracts": "member_slot_out",
+      "contracts_sha256": "48df7437dff30d86351e96de290a22eaabf33539afedbc053cec3266f6163101",
+      "diagnostics": [
+        "UnknownAlias { variable: \"o\" }",
+        "UseAfterRelease { acquisition_line: 13 }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "851531f5dea24d89b0afab640da3081465fa90416c935d75976da24719bd3eb6",
+      "verdict": "Unsafe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "member_slot_out"
+}

@@ -287,6 +287,14 @@
    "declaration": "int EVP_PKEY_sign_init(EVP_PKEY_CTX *ctx)",
    "header": "/usr/include/openssl/evp.h"
   },
+  "EVP_PKEY_sign_message_final": {
+   "declaration": "int EVP_PKEY_sign_message_final(EVP_PKEY_CTX *ctx, unsigned char *sig, size_t *siglen)",
+   "header": "/usr/include/openssl/evp.h"
+  },
+  "EVP_PKEY_sign_message_update": {
+   "declaration": "int EVP_PKEY_sign_message_update(EVP_PKEY_CTX *ctx, const unsigned char *in, size_t inlen)",
+   "header": "/usr/include/openssl/evp.h"
+  },
   "EVP_default_properties_is_fips_enabled": {
    "declaration": "int EVP_default_properties_is_fips_enabled(OSSL_LIB_CTX *libctx)",
    "header": "/usr/include/openssl/evp.h"
@@ -355,6 +363,10 @@
    "declaration": "int SSL_CTX_check_private_key(const SSL_CTX *ctx)",
    "header": "/usr/include/openssl/ssl.h"
   },
+  "SSL_CTX_clear_options": {
+   "declaration": "uint64_t SSL_CTX_clear_options(SSL_CTX *ctx, uint64_t op)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
   "SSL_CTX_free": {
    "declaration": "void SSL_CTX_free(SSL_CTX *)",
    "header": "/usr/include/openssl/ssl.h"
@@ -385,6 +397,10 @@
   },
   "SSL_CTX_set_allow_early_data_cb": {
    "declaration": "void SSL_CTX_set_allow_early_data_cb(SSL_CTX *ctx, SSL_allow_early_data_cb_fn cb, void *arg)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
+  "SSL_CTX_set_alpn_protos": {
+   "declaration": "int SSL_CTX_set_alpn_protos(SSL_CTX *ctx, const unsigned char *protos, unsigned int protos_len)",
    "header": "/usr/include/openssl/ssl.h"
   },
   "SSL_CTX_set_alpn_select_cb": {
@@ -587,12 +603,20 @@
    "declaration": "void SSL_set_allow_early_data_cb(SSL *s, SSL_allow_early_data_cb_fn cb, void *arg)",
    "header": "/usr/include/openssl/ssl.h"
   },
+  "SSL_set_alpn_protos": {
+   "declaration": "int SSL_set_alpn_protos(SSL *ssl, const unsigned char *protos, unsigned int protos_len)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
   "SSL_set_async_callback": {
    "declaration": "int SSL_set_async_callback(SSL *s, SSL_async_callback_fn callback)",
    "header": "/usr/include/openssl/ssl.h"
   },
   "SSL_set_cert_cb": {
    "declaration": "void SSL_set_cert_cb(SSL *s, int (*cb)(SSL *ssl, void *arg), void *arg)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
+  "SSL_set_connect_state": {
+   "declaration": "void SSL_set_connect_state(SSL *s)",
    "header": "/usr/include/openssl/ssl.h"
   },
   "SSL_set_ct_validation_callback": {
@@ -711,6 +735,10 @@
    "declaration": "char *X509_NAME_oneline(const X509_NAME *a, char *buf, int size)",
    "header": "/usr/include/openssl/x509.h"
   },
+  "X509_STORE_CTX_get0_cert": {
+   "declaration": "X509 *X509_STORE_CTX_get0_cert(const X509_STORE_CTX *ctx)",
+   "header": "/usr/include/openssl/x509_vfy.h"
+  },
   "X509_STORE_CTX_get_current_cert": {
    "declaration": "X509 *X509_STORE_CTX_get_current_cert(const X509_STORE_CTX *ctx)",
    "header": "/usr/include/openssl/x509_vfy.h"
@@ -729,6 +757,10 @@
   },
   "X509_STORE_add_cert": {
    "declaration": "int X509_STORE_add_cert(X509_STORE *xs, X509 *x)",
+   "header": "/usr/include/openssl/x509_vfy.h"
+  },
+  "X509_STORE_add_crl": {
+   "declaration": "int X509_STORE_add_crl(X509_STORE *xs, X509_CRL *x)",
    "header": "/usr/include/openssl/x509_vfy.h"
   },
   "X509_STORE_free": {

@@ -1,0 +1,52 @@
+// Contracts for plugins/out_kafka/kafka_topic.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `flb_kafka_topic_destroy` (`plugins/out_kafka/kafka_topic.c:74-83`):
+//   unlinks `&topic->_head` unconditionally, destroys `topic->tp`, frees
+//   `topic->name`, and calls `flb_free(topic)`. Releases nonnull `topic` and
+//   borrows `ctx`.
+// - `flb_kafka_topic_destroy_all` (`plugins/out_kafka/kafka_topic.c:86-100`):
+//   iterates `ctx->topics` and destroys every topic entry without freeing
+//   `ctx`. Borrows `ctx`.
+// - `flb_kafka_topic_default` (`plugins/out_kafka/kafka_topic.c:116-124`):
+//   returns the first entry of `ctx->topics` or `NULL`; borrowed from `ctx`.
+// - `flb_kafka_topic_lookup` (`plugins/out_kafka/kafka_topic.c:127-176`):
+//   searches `ctx->topics` (optionally creating and linking a dynamic topic
+//   owned by `ctx->topics`, or falling back to `topic_default(ctx)`) and
+//   returns a nullable pointer borrowed from `ctx`.
+
+extern fn flb_kafka_topic_destroy(topic: ptr<mut, u8>,
+                                  ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(topic, nonnull);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_kafka_topic_destroy_all(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_kafka_topic_default(ctx: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_borrowed_from(ctx, nullable);
+};
+
+extern fn flb_kafka_topic_lookup(name: ptr<mut, u8>,
+                                 name_len: i32,
+                                 ctx: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(name_len);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_borrowed_from(ctx, nullable);
+};

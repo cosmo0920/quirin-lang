@@ -23,3 +23,14 @@ contract {
     ensures normal resource_borrowed(name);
     ensures normal resource_return_borrowed_from(conf, nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/monkey/mk_core/mk_rconf.c:709-723`): unlinks and frees every entry
+// (`key`, `val`, and node) on `&section->entries` without freeing `section`
+// itself. Borrows `section`.
+extern fn mk_rconf_free_entries(section: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(section);
+    ensures normal resource_return_none();
+};

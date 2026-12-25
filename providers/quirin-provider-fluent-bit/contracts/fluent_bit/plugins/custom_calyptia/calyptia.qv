@@ -1,0 +1,40 @@
+// Contracts for plugins/custom_calyptia/calyptia.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `custom_calyptia_pipeline_config_get` (`plugins/custom_calyptia/calyptia.c:80-191`):
+//   allocates a fresh `flb_sds_t` via `flb_sds_create_size(2048)` (returning
+//   `NULL` on allocation failure), formats pipeline config sections into it,
+//   and returns it. Borrows `ctx`.
+// - `agent_config_filename` (`plugins/custom_calyptia/calyptia.c:409-429`):
+//   returns `NULL` if `ctx == NULL || fname == NULL` or on formatting failure
+//   (destroying any intermediate `flb_sds_t`), otherwise returns a fresh
+//   `flb_sds_t`. Borrows `ctx` and `fname`.
+// - `get_machine_id` (`plugins/custom_calyptia/calyptia.c:491-580`):
+//   obtains and SHA-256 hashes the machine ID, frees all temporary buffers on
+//   every path, and returns a fresh `flb_sds_t` from `sha256_to_hex` (or
+//   `NULL` on error). Borrows `ctx`.
+
+extern fn custom_calyptia_pipeline_config_get(ctx: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn agent_config_filename(ctx: ptr<mut, u8>,
+                                fname: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(fname);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn get_machine_id(ctx: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_owned(nullable);
+};

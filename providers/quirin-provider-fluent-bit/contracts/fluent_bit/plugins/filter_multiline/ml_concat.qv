@@ -1,0 +1,40 @@
+// Contracts for plugins/filter_multiline/ml_concat.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `ml_create_packer` (`plugins/filter_multiline/ml_concat.c:183-334`):
+//   allocates `struct split_message_packer` via `flb_calloc`, copies string
+//   inputs into owned SDS fields, initializes `log_encoder`, destroys partial
+//   allocations via `ml_split_message_packer_destroy` and returns `NULL` on
+//   any error, or returns a fresh heap-owned `packer` on success. Borrows all
+//   arguments.
+// - `ml_split_message_packer_destroy` (`plugins/filter_multiline/ml_concat.c:510-532`):
+//   returns immediately if `!packer`, otherwise destroys owned SDS fields and
+//   `log_encoder` and calls `flb_free(packer)`. Releases nullable `packer`.
+
+extern fn ml_create_packer(tag: ptr<const, u8>,
+                           input_name: ptr<mut, u8>,
+                           partial_id_str: ptr<mut, u8>,
+                           partial_id_size: usize,
+                           map: ptr<mut, u8>,
+                           multiline_key_content: ptr<mut, u8>,
+                           tm: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(input_name);
+    ensures normal resource_borrowed(partial_id_str);
+    ensures normal resource_borrowed(partial_id_size);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(multiline_key_content);
+    ensures normal resource_borrowed(tm);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn ml_split_message_packer_destroy(packer: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(packer, nullable);
+    ensures normal resource_return_none();
+};

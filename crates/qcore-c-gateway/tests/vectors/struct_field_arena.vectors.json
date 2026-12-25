@@ -1,0 +1,536 @@
+{
+  "lean_audit": "AuditStructFieldArenaReturn.lean",
+  "lean_module": "QCore.StructFieldArenaReturn",
+  "module": "struct_field_arena",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 26,
+      "fields": [
+        {
+          "lean_kind": "nat",
+          "lean_type": "ParamId",
+          "name": "base"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "FieldId",
+          "name": "field"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "BasePtrState",
+          "name": "base_state"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "FieldArenaState",
+          "name": "field_state"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "nullable"
+        }
+      ],
+      "lean_fn": "resolveStructFieldArena",
+      "lean_output_type": "StructFieldArenaDecision",
+      "name": "resolve",
+      "output_ctor_arities": {
+        "refuseUnknown": 0,
+        "returnArenaBorrowed": 3,
+        "returnOwned": 1
+      },
+      "output_kind": "ctor",
+      "vectors": [
+        {
+          "expected": {
+            "args": [
+              true
+            ],
+            "ctor": "returnOwned"
+          },
+          "id": "nonnull_base_proved_null_field_nullable",
+          "input": {
+            "base": 0,
+            "base_state": "nonnull",
+            "field": 0,
+            "field_state": "provedNull",
+            "nullable": true
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              false
+            ],
+            "ctor": "returnOwned"
+          },
+          "id": "nonnull_base_proved_null_field_nonnull",
+          "input": {
+            "base": 0,
+            "base_state": "nonnull",
+            "field": 0,
+            "field_state": "provedNull",
+            "nullable": false
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              0,
+              0,
+              true
+            ],
+            "ctor": "returnArenaBorrowed"
+          },
+          "id": "nonnull_base_proved_nonnull_field_nullable",
+          "input": {
+            "base": 0,
+            "base_state": "nonnull",
+            "field": 0,
+            "field_state": "provedNonNull",
+            "nullable": true
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              0,
+              0,
+              false
+            ],
+            "ctor": "returnArenaBorrowed"
+          },
+          "id": "nonnull_base_proved_nonnull_field_nonnull",
+          "input": {
+            "base": 0,
+            "base_state": "nonnull",
+            "field": 0,
+            "field_state": "provedNonNull",
+            "nullable": false
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              1,
+              2,
+              true
+            ],
+            "ctor": "returnArenaBorrowed"
+          },
+          "id": "nonnull_base_nonzero_slot_proved_nonnull_field_nullable",
+          "input": {
+            "base": 1,
+            "base_state": "nonnull",
+            "field": 2,
+            "field_state": "provedNonNull",
+            "nullable": true
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              1,
+              2,
+              false
+            ],
+            "ctor": "returnArenaBorrowed"
+          },
+          "id": "nonnull_base_nonzero_slot_proved_nonnull_field_nonnull",
+          "input": {
+            "base": 1,
+            "base_state": "nonnull",
+            "field": 2,
+            "field_state": "provedNonNull",
+            "nullable": false
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "nonnull_base_mutated_field_nullable",
+          "input": {
+            "base": 0,
+            "base_state": "nonnull",
+            "field": 0,
+            "field_state": "mutatedAcrossCall",
+            "nullable": true
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "nonnull_base_mutated_field_nonnull",
+          "input": {
+            "base": 0,
+            "base_state": "nonnull",
+            "field": 0,
+            "field_state": "mutatedAcrossCall",
+            "nullable": false
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "nonnull_base_unknown_field_nullable",
+          "input": {
+            "base": 0,
+            "base_state": "nonnull",
+            "field": 0,
+            "field_state": "unknown",
+            "nullable": true
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "nonnull_base_unknown_field_nonnull",
+          "input": {
+            "base": 0,
+            "base_state": "nonnull",
+            "field": 0,
+            "field_state": "unknown",
+            "nullable": false
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "null_base_proved_null_field_nullable",
+          "input": {
+            "base": 0,
+            "base_state": "null",
+            "field": 0,
+            "field_state": "provedNull",
+            "nullable": true
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "null_base_proved_null_field_nonnull",
+          "input": {
+            "base": 0,
+            "base_state": "null",
+            "field": 0,
+            "field_state": "provedNull",
+            "nullable": false
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "null_base_proved_nonnull_field_nullable",
+          "input": {
+            "base": 0,
+            "base_state": "null",
+            "field": 0,
+            "field_state": "provedNonNull",
+            "nullable": true
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "null_base_proved_nonnull_field_nonnull",
+          "input": {
+            "base": 0,
+            "base_state": "null",
+            "field": 0,
+            "field_state": "provedNonNull",
+            "nullable": false
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "null_base_mutated_field_nullable",
+          "input": {
+            "base": 0,
+            "base_state": "null",
+            "field": 0,
+            "field_state": "mutatedAcrossCall",
+            "nullable": true
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "null_base_mutated_field_nonnull",
+          "input": {
+            "base": 0,
+            "base_state": "null",
+            "field": 0,
+            "field_state": "mutatedAcrossCall",
+            "nullable": false
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "null_base_unknown_field_nullable",
+          "input": {
+            "base": 0,
+            "base_state": "null",
+            "field": 0,
+            "field_state": "unknown",
+            "nullable": true
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "null_base_unknown_field_nonnull",
+          "input": {
+            "base": 0,
+            "base_state": "null",
+            "field": 0,
+            "field_state": "unknown",
+            "nullable": false
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "unknown_base_proved_null_field_nullable",
+          "input": {
+            "base": 0,
+            "base_state": "unknown",
+            "field": 0,
+            "field_state": "provedNull",
+            "nullable": true
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "unknown_base_proved_null_field_nonnull",
+          "input": {
+            "base": 0,
+            "base_state": "unknown",
+            "field": 0,
+            "field_state": "provedNull",
+            "nullable": false
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "unknown_base_proved_nonnull_field_nullable",
+          "input": {
+            "base": 0,
+            "base_state": "unknown",
+            "field": 0,
+            "field_state": "provedNonNull",
+            "nullable": true
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "unknown_base_proved_nonnull_field_nonnull",
+          "input": {
+            "base": 0,
+            "base_state": "unknown",
+            "field": 0,
+            "field_state": "provedNonNull",
+            "nullable": false
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "unknown_base_mutated_field_nullable",
+          "input": {
+            "base": 0,
+            "base_state": "unknown",
+            "field": 0,
+            "field_state": "mutatedAcrossCall",
+            "nullable": true
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "unknown_base_mutated_field_nonnull",
+          "input": {
+            "base": 0,
+            "base_state": "unknown",
+            "field": 0,
+            "field_state": "mutatedAcrossCall",
+            "nullable": false
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "unknown_base_unknown_field_nullable",
+          "input": {
+            "base": 0,
+            "base_state": "unknown",
+            "field": 0,
+            "field_state": "unknown",
+            "nullable": true
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "unknown_base_unknown_field_nonnull",
+          "input": {
+            "base": 0,
+            "base_state": "unknown",
+            "field": 0,
+            "field_state": "unknown",
+            "nullable": false
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 5,
+      "fields": [
+        {
+          "ctor_arities": {
+            "refuseUnknown": 0,
+            "returnArenaBorrowed": 3,
+            "returnOwned": 1
+          },
+          "lean_kind": "ctor",
+          "lean_type": "StructFieldArenaDecision",
+          "name": "decision"
+        }
+      ],
+      "lean_fn": "decideDestroyAction",
+      "lean_output_type": "Verdict",
+      "name": "destroy_action",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "safe",
+          "id": "destroy_return_owned_nullable",
+          "input": {
+            "decision": {
+              "args": [
+                true
+              ],
+              "ctor": "returnOwned"
+            }
+          }
+        },
+        {
+          "expected": "safe",
+          "id": "destroy_return_owned_nonnull",
+          "input": {
+            "decision": {
+              "args": [
+                false
+              ],
+              "ctor": "returnOwned"
+            }
+          }
+        },
+        {
+          "expected": "unsafe_",
+          "id": "destroy_return_arena_borrowed_nullable",
+          "input": {
+            "decision": {
+              "args": [
+                0,
+                0,
+                true
+              ],
+              "ctor": "returnArenaBorrowed"
+            }
+          }
+        },
+        {
+          "expected": "unsafe_",
+          "id": "destroy_return_arena_borrowed_nonnull",
+          "input": {
+            "decision": {
+              "args": [
+                0,
+                0,
+                false
+              ],
+              "ctor": "returnArenaBorrowed"
+            }
+          }
+        },
+        {
+          "expected": "unknown",
+          "id": "destroy_refuse_unknown",
+          "input": {
+            "decision": "refuseUnknown"
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 5,
+      "fields": [
+        {
+          "ctor_arities": {
+            "refuseUnknown": 0,
+            "returnArenaBorrowed": 3,
+            "returnOwned": 1
+          },
+          "lean_kind": "ctor",
+          "lean_type": "StructFieldArenaDecision",
+          "name": "decision"
+        }
+      ],
+      "lean_fn": "decideDropWithoutDestroy",
+      "lean_output_type": "Verdict",
+      "name": "drop_action",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "unsafe_",
+          "id": "drop_return_owned_nullable",
+          "input": {
+            "decision": {
+              "args": [
+                true
+              ],
+              "ctor": "returnOwned"
+            }
+          }
+        },
+        {
+          "expected": "unsafe_",
+          "id": "drop_return_owned_nonnull",
+          "input": {
+            "decision": {
+              "args": [
+                false
+              ],
+              "ctor": "returnOwned"
+            }
+          }
+        },
+        {
+          "expected": "safe",
+          "id": "drop_return_arena_borrowed_nullable",
+          "input": {
+            "decision": {
+              "args": [
+                0,
+                0,
+                true
+              ],
+              "ctor": "returnArenaBorrowed"
+            }
+          }
+        },
+        {
+          "expected": "safe",
+          "id": "drop_return_arena_borrowed_nonnull",
+          "input": {
+            "decision": {
+              "args": [
+                0,
+                0,
+                false
+              ],
+              "ctor": "returnArenaBorrowed"
+            }
+          }
+        },
+        {
+          "expected": "unknown",
+          "id": "drop_refuse_unknown",
+          "input": {
+            "decision": "refuseUnknown"
+          }
+        }
+      ]
+    }
+  ]
+}
