@@ -573,6 +573,7 @@ import QCore.ReferenceResult
 import QCore.RefusedBindingPoison
 import QCore.RefusedCallHandOn
 import QCore.RefusedHandOnCustody
+import QCore.RefusedRemoval
 import QCore.RefusedStoreHandOn
 import QCore.RefusedTestAccusation
 import QCore.RefusedWrites
@@ -840,6 +841,7 @@ import QCore.Vectors.PtrNullnessHandoffVectors
 import QCore.Vectors.PublicationNestedStoreReaderVectors
 import QCore.Vectors.ReferenceBodyValidationVectors
 import QCore.Vectors.RefusedBindingPoisonVectors
+import QCore.Vectors.RefusedRemovalVectors
 import QCore.Vectors.ReleaseSitePremisesVectors
 import QCore.Vectors.RetentionDescriptorVectors
 import QCore.Vectors.RetentionUndecidedPendingVectors

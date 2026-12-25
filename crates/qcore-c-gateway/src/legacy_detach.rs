@@ -126,6 +126,14 @@ pub(super) fn prepare(
                 super::mark_unresolved_effect(state, &pointer);
             }
         }
+        // Rule 5l (7): the refused call may have detached the item.
+        if let Some(ResourceParameterMode::Removed {
+            owner_parameter, ..
+        }) = contract.parameters.get(parameter)
+        {
+            let actual = |index: usize| arguments.get(index).and_then(Option::as_deref);
+            super::refused_removal::apply(state, actual(*owner_parameter), actual(parameter));
+        }
     }
     checked
 }

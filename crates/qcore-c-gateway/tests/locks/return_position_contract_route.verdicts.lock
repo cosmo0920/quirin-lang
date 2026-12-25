@@ -47,14 +47,12 @@
       "contracts": "q_base+q_container_remove+q_container_store+z_detach",
       "contracts_sha256": "646d185fab66c7460ad2f6a79c985ab5ecd038b39f9bb396f08ea6f954f62037",
       "diagnostics": [
-        "CustodyConflict { acquisition_line: 2 }",
-        "UnknownAlias { variable: \"owner\" }",
         "indirect memory access is outside the resource projection"
       ],
       "entry": "subject",
       "rule_citation": null,
       "source_sha256": "d7b870aa04250fcc6cca4f0a02a262d25acca8e801764cd96d9b962c93978b62",
-      "verdict": "Unsafe"
+      "verdict": "Unknown"
     },
     "removed_result_member_chain_control": {
       "contracts": "q_base+q_container_remove+q_container_store+z_detach",
@@ -124,13 +122,12 @@
       "contracts": "q_base+q_container_remove+q_container_store+z_detach",
       "contracts_sha256": "646d185fab66c7460ad2f6a79c985ab5ecd038b39f9bb396f08ea6f954f62037",
       "diagnostics": [
-        "Leak { acquisition_line: 2 }",
         "UnknownAlias { variable: \"view\" }"
       ],
       "entry": "subject",
       "rule_citation": null,
       "source_sha256": "ab36cbe8e07c4aa05a88be3596779db68b57e95bf22869c36778914790c2b179",
-      "verdict": "Unsafe"
+      "verdict": "Unknown"
     },
     "stored_owner_formal_chain_refused": {
       "contracts": "q_base+q_container_remove+q_container_store+z_detach",

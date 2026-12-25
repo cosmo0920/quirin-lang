@@ -6436,6 +6436,17 @@ pub(super) fn transfer_base(
             // refusal that has no complete expression or statement text. A
             // `Sparing` refusal preserves only plain automatic names of this
             // body, never address-taken, that the refused text cannot write; see [`RefusedWrites`].
+            // Rule 5l (7): a declared removal the refused text calls, read
+            // from the bindings the statement ran in.
+            if let super::RefusedWrites::Removing { removals, .. } = writes {
+                for removal in removals {
+                    refused_removal::apply(
+                        &mut state,
+                        removal.owner.as_deref(),
+                        removal.item.as_deref(),
+                    );
+                }
+            }
             for (place, pointer) in state.pointers.iter_mut() {
                 if writes.poisons(place) {
                     pointer.unknown = true;
@@ -7566,6 +7577,13 @@ pub(super) fn apply_contract_call(
                 });
                 mark_unresolved_effect(state, &child);
             }
+            if matches!(mode, ResourceParameterMode::Removed { .. }) {
+                refused_removal::apply(
+                    state,
+                    arguments.get(owner_parameter).and_then(Option::as_deref),
+                    source,
+                );
+            }
             continue;
         }
         match mode {
@@ -7802,6 +7820,7 @@ pub(super) fn apply_contract_call(
                 let owner = arguments.get(owner_parameter).and_then(Option::as_deref);
                 let (Some(source), Some(owner)) = (source, owner) else {
                     report_unsupported_contract(function, line, called, diagnostics);
+                    refused_removal::apply(state, owner, source);
                     continue;
                 };
                 detach_contained_resource(
@@ -9223,10 +9242,13 @@ pub(super) fn attach_contained_resource(
 ) {
     let owner_live = require_live_resource(function, line, owner, false, state, diagnostics);
     let child_live = require_live_resource(function, line, source, nullable, state, diagnostics);
-    let Some(owners) = state.pointers.get(owner).cloned() else {
+    let Some(children) = state.pointers.get(source).cloned() else {
         return;
     };
-    let Some(children) = state.pointers.get(source).cloned() else {
+    // Rule 5l (7): a store under an owner this body never binds is refused
+    // like one under an unresolved owner; the callee may have taken the child.
+    let Some(owners) = state.pointers.get(owner).cloned() else {
+        mark_unresolved_effect(state, &children);
         return;
     };
     if !owner_live || !child_live {
@@ -9276,6 +9298,7 @@ pub(super) fn detach_contained_resource(
 ) {
     let owner_live = require_live_resource(function, line, owner, false, state, diagnostics);
     let Some(owners) = state.pointers.get(owner).cloned() else {
+        refused_removal::apply(state, Some(owner), Some(source));
         return;
     };
     let Some(children) = state.pointers.get(source).cloned() else {
@@ -9286,6 +9309,7 @@ pub(super) fn detach_contained_resource(
                 variable: source.to_owned(),
             },
         });
+        refused_removal::apply(state, Some(owner), Some(source));
         return;
     };
     if !owner_live
@@ -9304,6 +9328,7 @@ pub(super) fn detach_contained_resource(
                 variable: format!("{owner}/{source}"),
             },
         });
+        refused_removal::apply(state, Some(owner), Some(source));
         return;
     }
     let owner_site = *owners.targets.first().expect("one owner target");
