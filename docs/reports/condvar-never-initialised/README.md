@@ -123,6 +123,7 @@ effect. No row is an upstream defect claim.
 | `qcore-c-gateway/src/condvar_census.rs` | runs it; a site carries the raw object; names the deallocators and the calls that write over an object |
 | `quirin-source-analysis/src/condvar_join_census.rs` | joins the verdict |
 | `quirin-source-analysis/tests/condvar_path_budgets/initialised.rs` | new: the controls |
+| `quirin-source-analysis/tests/condvar_*`, `qcore-audit/tests/sync_prepass_retention.rs` | older fixtures initialise their condvar |
 
 ## Lean
 
@@ -155,7 +156,7 @@ change a decision, and were given one or replaced.
 `qcore-core/src/condvar_join.rs`, `docs/agents/rules/10q.md`,
 `proof/QCore/CondvarJoin.lean`, `tests/condvar_path_budgets/*.rs`; generated:
 `docs/agents/gateway.md`, `docs/agents/README.md`, `CondvarJoinVectors.lean`,
-`docs/reports/INDEX.md`. No `legacy_*.rs` file is touched.
+`docs/reports/INDEX.md`, `docs/reports/README.md`. No `legacy_*.rs` file is touched.
 
 ## Gate
 
