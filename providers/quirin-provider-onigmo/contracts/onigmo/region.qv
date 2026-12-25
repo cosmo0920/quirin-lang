@@ -60,3 +60,15 @@ contract {
     ensures normal resource_borrowed(free_self);
     ensures normal resource_return_none();
 };
+
+// onig_region_clear (`regexec.c:662-673`): dereferences `region->num_regs`,
+// resets `region->beg[i]` and `region->end[i]` to `ONIG_REGION_NOTPOS`, and
+// clears capture history without freeing `region` itself.
+// doc/API: "Clear contents of region."
+extern fn onig_region_clear(region: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    requires resource_library_version(onigmo, documented "6.1.2");
+    ensures normal resource_owned(region, nonnull);
+    ensures normal resource_return_none();
+};

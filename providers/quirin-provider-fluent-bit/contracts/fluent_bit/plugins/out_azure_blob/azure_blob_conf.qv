@@ -27,3 +27,15 @@ contract {
     ensures normal resource_released(ctx, nonnull);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `set_shared_key` (`plugins/out_azure_blob/azure_blob_conf.c:33-59`):
+//   borrows `ctx`, allocates `ctx->decoded_sk` owned by `ctx` via `flb_malloc`
+//   and base64-decodes `ctx->shared_key` into it; returns `0` or `-1`.
+
+extern fn set_shared_key(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};

@@ -134,7 +134,13 @@
     {
       "functions": [
         "calculate_label_set_hash",
-        "pack_basic_metric_sample"
+        "cmt_destroy_prometheus_remote_write_context",
+        "cmt_encode_prometheus_remote_write_create",
+        "cmt_encode_prometheus_remote_write_destroy",
+        "destroy_prometheus_label_list",
+        "destroy_prometheus_sample_list",
+        "pack_basic_metric_sample",
+        "render_remote_write_context_to_sds"
       ],
       "module": "cmetrics/cmt_encode_prometheus_remote_write.qv",
       "package": "checkers/cmetrics-check"

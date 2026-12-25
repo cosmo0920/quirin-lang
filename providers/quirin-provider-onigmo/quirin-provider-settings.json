@@ -2,20 +2,23 @@
   "checkers": [
     {
       "functions": [
-        "onig_init"
+        "onig_init",
+        "onig_version"
       ],
       "module": "onigmo/init.qv",
       "package": "checkers/onigmo-check"
     },
     {
       "functions": [
-        "onig_foreach_name"
+        "onig_foreach_name",
+        "onig_number_of_names"
       ],
       "module": "onigmo/names.qv",
       "package": "checkers/onigmo-check"
     },
     {
       "functions": [
+        "onig_free",
         "onig_new"
       ],
       "module": "onigmo/regex.qv",
@@ -23,13 +26,16 @@
     },
     {
       "functions": [
-        "onig_free"
+        "onig_free",
+        "onig_new"
       ],
       "module": "onigmo/regex.qv",
       "package": "checkers/onigmo-check"
     },
     {
       "functions": [
+        "onig_region_clear",
+        "onig_region_free",
         "onig_region_new"
       ],
       "module": "onigmo/region.qv",
@@ -37,13 +43,17 @@
     },
     {
       "functions": [
-        "onig_region_free"
+        "onig_region_clear",
+        "onig_region_free",
+        "onig_region_new"
       ],
       "module": "onigmo/region.qv",
       "package": "checkers/onigmo-check"
     },
     {
       "functions": [
+        "onig_match",
+        "onig_name_to_backref_number",
         "onig_search"
       ],
       "module": "onigmo/search.qv",
@@ -51,14 +61,18 @@
     },
     {
       "functions": [
-        "onig_match"
+        "onig_match",
+        "onig_name_to_backref_number",
+        "onig_search"
       ],
       "module": "onigmo/search.qv",
       "package": "checkers/onigmo-check"
     },
     {
       "functions": [
-        "onig_name_to_backref_number"
+        "onig_match",
+        "onig_name_to_backref_number",
+        "onig_search"
       ],
       "module": "onigmo/search.qv",
       "package": "checkers/onigmo-check"
@@ -162,6 +176,26 @@
       "variadic": false
     },
     {
+      "arity": 1,
+      "function": "onig_number_of_names",
+      "module": "onigmo/names.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "onig_region_clear",
+      "module": "onigmo/region.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
       "arity": 2,
       "function": "onig_region_free",
       "module": "onigmo/region.qv",
@@ -194,6 +228,14 @@
         "u32"
       ],
       "result": "isize",
+      "variadic": false
+    },
+    {
+      "arity": 0,
+      "function": "onig_version",
+      "module": "onigmo/init.qv",
+      "parameters": [],
+      "result": "ptr<const, u8>",
       "variadic": false
     }
   ],

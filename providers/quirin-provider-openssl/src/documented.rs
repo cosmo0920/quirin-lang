@@ -1086,6 +1086,27 @@ pub const EX_DATA_AUDIT: &[(&str, ExData)] = &[
         },
     ),
     (
+        "BN_signed_bin2bn",
+        // Card AB10-OpenSSL-Wave-9: allocates a BIGNUM when `ret` is NULL.
+        ExData::NoClass {
+            why: "a BIGNUM is no ex_data class and holds no object of one",
+        },
+    ),
+    (
+        "BN_signed_lebin2bn",
+        // Card AB10-OpenSSL-Wave-9: allocates a BIGNUM when `ret` is NULL.
+        ExData::NoClass {
+            why: "a BIGNUM is no ex_data class and holds no object of one",
+        },
+    ),
+    (
+        "BN_signed_native2bn",
+        // Card AB10-OpenSSL-Wave-9: allocates a BIGNUM when `ret` is NULL.
+        ExData::NoClass {
+            why: "a BIGNUM is no ex_data class and holds no object of one",
+        },
+    ),
+    (
         "ENGINE_by_id",
         ExData::Runs {
             classes: &["ENGINE"],
@@ -3066,6 +3087,7 @@ const SINCE_3_5_0: &str = "resource_library_version(openssl, since \"3.5.0\")";
 // ([`SOURCE_SERIES`]) admits the release whose source was read.
 const SINCE_3_5_5: &str = "resource_library_version(openssl, since \"3.5.5\")";
 const DOC_3_2: &str = "resource_library_version(openssl, documented \"3.2\")";
+const DOC_3_5: &str = "resource_library_version(openssl, documented \"3.5\")";
 
 /// Card **OPENSSL-BIO-METHODS-AND-CALLBACKS**: a method table setter added in
 /// 1.1.0 (`BIO_meth_new` 1.1.1 HISTORY: "The functions described here were
@@ -4260,6 +4282,39 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
     entry("BN_new", "BN_new", "1.0.2", DOC_1_0_2, Constructor),
     // Card AA10-OpenSSL-Wave-8.
     entry("BN_secure_new", "BN_new", "1.1.1", DOC_1_1_1, Constructor),
+    // Card AB10-OpenSSL-Wave-9.
+    with(
+        "BN_signed_bin2bn",
+        "BN_bn2bin",
+        "3.5",
+        DOC_3_5,
+        Constructor,
+        &[Premise::NullArgument(2)],
+    ),
+    // Card AB10-OpenSSL-Wave-9.
+    entry("BN_signed_bn2bin", "BN_bn2bin", "3.5", DOC_3_5, Plain),
+    // Card AB10-OpenSSL-Wave-9.
+    entry("BN_signed_bn2lebin", "BN_bn2bin", "3.5", DOC_3_5, Plain),
+    // Card AB10-OpenSSL-Wave-9.
+    entry("BN_signed_bn2native", "BN_bn2bin", "3.5", DOC_3_5, Plain),
+    // Card AB10-OpenSSL-Wave-9.
+    with(
+        "BN_signed_lebin2bn",
+        "BN_bn2bin",
+        "3.5",
+        DOC_3_5,
+        Constructor,
+        &[Premise::NullArgument(2)],
+    ),
+    // Card AB10-OpenSSL-Wave-9.
+    with(
+        "BN_signed_native2bn",
+        "BN_bn2bin",
+        "3.5",
+        DOC_3_5,
+        Constructor,
+        &[Premise::NullArgument(2)],
+    ),
     with(
         "ENGINE_by_id",
         "ENGINE_add",
@@ -4312,11 +4367,27 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         Plain,
     ),
     entry("ERR_peek_error", "ERR_get_error", "1.0.2", DOC_1_0_2, Plain),
+    // Card AB10-OpenSSL-Wave-9.
+    entry(
+        "ERR_peek_error_func",
+        "ERR_get_error",
+        "3.5",
+        SINCE_3_0_0,
+        Plain,
+    ),
     entry(
         "ERR_peek_last_error",
         "ERR_get_error",
         "1.0.2",
         "resource_library_version(openssl, since \"0.9.7\")",
+        Plain,
+    ),
+    // Card AB10-OpenSSL-Wave-9.
+    entry(
+        "ERR_peek_last_error_func",
+        "ERR_get_error",
+        "3.5",
+        SINCE_3_0_0,
         Plain,
     ),
     // Card W4-OpenSSL-Batch.
@@ -5508,6 +5579,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
     ),
     // Card AA10-OpenSSL-Wave-8.
     entry("X509_CRL_match", "X509_cmp", "1.1.1", DOC_1_1_1, Plain),
+    // Card AB10-OpenSSL-Wave-9.
+    entry(
+        "X509_CRL_set_issuer_name",
+        "X509_get_subject_name",
+        "1.1.1",
+        DOC_1_1_1,
+        Plain,
+    ),
     // Card OPENSSL-FREE-INDIRECT-CALLBACKS: the lookup method table setters.
     lookup(
         "X509_LOOKUP_meth_set_ctrl",
@@ -5568,6 +5647,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         "1.1.1",
         SINCE_1_1_0,
         BorrowedResult(0, Nullable),
+    ),
+    // Card AB10-OpenSSL-Wave-9.
+    entry(
+        "X509_REQ_set_subject_name",
+        "X509_get_subject_name",
+        "1.1.1",
+        DOC_1_1_1,
+        Plain,
     ),
     // Card R6-OpenSSL-U4-Harvest.
     entry(
@@ -5766,6 +5853,22 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         DOC_1_0_2,
         CountedConstructor,
         EX_DATA_ONLY,
+    ),
+    // Card AB10-OpenSSL-Wave-9.
+    entry(
+        "X509_set_issuer_name",
+        "X509_get_subject_name",
+        "1.1.1",
+        DOC_1_1_1,
+        Plain,
+    ),
+    // Card AB10-OpenSSL-Wave-9.
+    entry(
+        "X509_set_subject_name",
+        "X509_get_subject_name",
+        "1.1.1",
+        DOC_1_1_1,
+        Plain,
     ),
     // Card AA10-OpenSSL-Wave-8.
     entry(

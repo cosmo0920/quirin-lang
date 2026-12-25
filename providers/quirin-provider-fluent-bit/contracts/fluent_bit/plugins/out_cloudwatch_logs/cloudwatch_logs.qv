@@ -24,3 +24,27 @@ contract {
     ensures normal resource_released(stream, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `validate_log_group_class`
+//   (`plugins/out_cloudwatch_logs/cloudwatch_logs.c:53-77`): validates
+//   `ctx->log_group_class` and updates `ctx->log_group_class_type`; borrows
+//   `ctx` and returns `0` or `-1`.
+// - `entity_destroy` (`plugins/out_cloudwatch_logs/cloudwatch_logs.c:571-591`):
+//   dereferences `entity->attributes` and `entity->key_attributes`
+//   unconditionally, frees interior fields and sub-structs, and calls
+//   `flb_free(entity)`. Releases nonnull `entity`.
+
+extern fn validate_log_group_class(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn entity_destroy(entity: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(entity, nonnull);
+    ensures normal resource_return_none();
+};

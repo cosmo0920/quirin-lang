@@ -79,3 +79,21 @@ contract {
     ensures normal resource_borrowed(zVfsName);
     ensures normal resource_return_none();
 };
+
+// `main.c:2854-2868`: reads `db->errCode & db->errMask` under `db->mutex`
+// (NULL returns `SQLITE_NOMEM_BKPT`).
+extern fn sqlite3_errcode(db: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(db);
+    ensures normal resource_return_none();
+};
+
+// `main.c:2869-2883`: reads `db->errCode` under `db->mutex` (NULL returns
+// `SQLITE_NOMEM_BKPT`).
+extern fn sqlite3_extended_errcode(db: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(db);
+    ensures normal resource_return_none();
+};

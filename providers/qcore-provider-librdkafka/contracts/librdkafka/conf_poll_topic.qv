@@ -301,3 +301,36 @@ contract {
     ensures normal resource_borrowed(rk);
     ensures normal resource_return_none();
 };
+
+// Card AB7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/librdkafka-2.15.0/src/rdkafka.c`, prototypes in
+// `lib/librdkafka-2.15.0/src/rdkafka.h`):
+// - `rd_kafka_consumer_closed` (`rdkafka.c:5358-5363`, `rdkafka.h:4504`):
+//   returns `0` if `!rk->rk_cgrp`, otherwise atomic read of
+//   `rk->rk_cgrp->rkcg_terminated`. Borrows `rk`; allocates/frees nothing.
+// - `rd_kafka_Uuid_least_significant_bits` (`rdkafka.c:7280-7282`,
+//   `rdkafka.h:1805`): returns `uuid->least_significant_bits` (`int64_t`).
+//   Borrows `uuid`.
+// - `rd_kafka_Uuid_most_significant_bits` (`rdkafka.c:7285-7287`,
+//   `rdkafka.h:1816`): returns `uuid->most_significant_bits` (`int64_t`).
+//   Borrows `uuid`.
+extern fn rd_kafka_consumer_closed(rk: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(rk);
+    ensures normal resource_return_none();
+};
+
+extern fn rd_kafka_Uuid_least_significant_bits(uuid: ptr<const, u8>) -> i64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(uuid);
+    ensures normal resource_return_none();
+};
+
+extern fn rd_kafka_Uuid_most_significant_bits(uuid: ptr<const, u8>) -> i64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(uuid);
+    ensures normal resource_return_none();
+};

@@ -333,7 +333,13 @@
         "BN_mpi2bn",
         "BN_native2bn",
         "BN_new",
-        "BN_secure_new"
+        "BN_secure_new",
+        "BN_signed_bin2bn",
+        "BN_signed_bn2bin",
+        "BN_signed_bn2lebin",
+        "BN_signed_bn2native",
+        "BN_signed_lebin2bn",
+        "BN_signed_native2bn"
       ],
       "module": "openssl/bn.qv",
       "package": "checkers/openssl-check"
@@ -355,7 +361,13 @@
         "BN_mpi2bn",
         "BN_native2bn",
         "BN_new",
-        "BN_secure_new"
+        "BN_secure_new",
+        "BN_signed_bin2bn",
+        "BN_signed_bn2bin",
+        "BN_signed_bn2lebin",
+        "BN_signed_bn2native",
+        "BN_signed_lebin2bn",
+        "BN_signed_native2bn"
       ],
       "module": "openssl/bn.qv",
       "package": "checkers/openssl-check"
@@ -377,7 +389,13 @@
         "BN_mpi2bn",
         "BN_native2bn",
         "BN_new",
-        "BN_secure_new"
+        "BN_secure_new",
+        "BN_signed_bin2bn",
+        "BN_signed_bn2bin",
+        "BN_signed_bn2lebin",
+        "BN_signed_bn2native",
+        "BN_signed_lebin2bn",
+        "BN_signed_native2bn"
       ],
       "module": "openssl/bn.qv",
       "package": "checkers/openssl-check"
@@ -399,7 +417,13 @@
         "BN_mpi2bn",
         "BN_native2bn",
         "BN_new",
-        "BN_secure_new"
+        "BN_secure_new",
+        "BN_signed_bin2bn",
+        "BN_signed_bn2bin",
+        "BN_signed_bn2lebin",
+        "BN_signed_bn2native",
+        "BN_signed_lebin2bn",
+        "BN_signed_native2bn"
       ],
       "module": "openssl/bn.qv",
       "package": "checkers/openssl-check"
@@ -421,7 +445,13 @@
         "BN_mpi2bn",
         "BN_native2bn",
         "BN_new",
-        "BN_secure_new"
+        "BN_secure_new",
+        "BN_signed_bin2bn",
+        "BN_signed_bn2bin",
+        "BN_signed_bn2lebin",
+        "BN_signed_bn2native",
+        "BN_signed_lebin2bn",
+        "BN_signed_native2bn"
       ],
       "module": "openssl/bn.qv",
       "package": "checkers/openssl-check"
@@ -443,7 +473,13 @@
         "BN_mpi2bn",
         "BN_native2bn",
         "BN_new",
-        "BN_secure_new"
+        "BN_secure_new",
+        "BN_signed_bin2bn",
+        "BN_signed_bn2bin",
+        "BN_signed_bn2lebin",
+        "BN_signed_bn2native",
+        "BN_signed_lebin2bn",
+        "BN_signed_native2bn"
       ],
       "module": "openssl/bn.qv",
       "package": "checkers/openssl-check"
@@ -479,7 +515,9 @@
         "ERR_get_error",
         "ERR_lib_error_string",
         "ERR_peek_error",
+        "ERR_peek_error_func",
         "ERR_peek_last_error",
+        "ERR_peek_last_error_func",
         "ERR_reason_error_string"
       ],
       "module": "openssl/err.qv",
@@ -493,7 +531,9 @@
         "ERR_get_error",
         "ERR_lib_error_string",
         "ERR_peek_error",
+        "ERR_peek_error_func",
         "ERR_peek_last_error",
+        "ERR_peek_last_error_func",
         "ERR_reason_error_string"
       ],
       "module": "openssl/err.qv",
@@ -507,7 +547,9 @@
         "ERR_get_error",
         "ERR_lib_error_string",
         "ERR_peek_error",
+        "ERR_peek_error_func",
         "ERR_peek_last_error",
+        "ERR_peek_last_error_func",
         "ERR_reason_error_string"
       ],
       "module": "openssl/err.qv",
@@ -521,7 +563,9 @@
         "ERR_get_error",
         "ERR_lib_error_string",
         "ERR_peek_error",
+        "ERR_peek_error_func",
         "ERR_peek_last_error",
+        "ERR_peek_last_error_func",
         "ERR_reason_error_string"
       ],
       "module": "openssl/err.qv",
@@ -535,7 +579,9 @@
         "ERR_get_error",
         "ERR_lib_error_string",
         "ERR_peek_error",
+        "ERR_peek_error_func",
         "ERR_peek_last_error",
+        "ERR_peek_last_error_func",
         "ERR_reason_error_string"
       ],
       "module": "openssl/err.qv",
@@ -549,7 +595,9 @@
         "ERR_get_error",
         "ERR_lib_error_string",
         "ERR_peek_error",
+        "ERR_peek_error_func",
         "ERR_peek_last_error",
+        "ERR_peek_last_error_func",
         "ERR_reason_error_string"
       ],
       "module": "openssl/err.qv",
@@ -563,7 +611,9 @@
         "ERR_get_error",
         "ERR_lib_error_string",
         "ERR_peek_error",
+        "ERR_peek_error_func",
         "ERR_peek_last_error",
+        "ERR_peek_last_error_func",
         "ERR_reason_error_string"
       ],
       "module": "openssl/err.qv",
@@ -4634,8 +4684,10 @@
         "X509_CRL_cmp",
         "X509_CRL_get_issuer",
         "X509_CRL_match",
+        "X509_CRL_set_issuer_name",
         "X509_NAME_cmp",
         "X509_REQ_get_subject_name",
+        "X509_REQ_set_subject_name",
         "X509_STORE_CTX_get0_cert",
         "X509_STORE_CTX_get_current_cert",
         "X509_STORE_CTX_get_error",
@@ -4659,6 +4711,8 @@
         "X509_issuer_and_serial_cmp",
         "X509_issuer_name_cmp",
         "X509_new",
+        "X509_set_issuer_name",
+        "X509_set_subject_name",
         "X509_subject_name_cmp",
         "X509_verify_cert_error_string"
       ],
@@ -4670,8 +4724,10 @@
         "X509_CRL_cmp",
         "X509_CRL_get_issuer",
         "X509_CRL_match",
+        "X509_CRL_set_issuer_name",
         "X509_NAME_cmp",
         "X509_REQ_get_subject_name",
+        "X509_REQ_set_subject_name",
         "X509_STORE_CTX_get0_cert",
         "X509_STORE_CTX_get_current_cert",
         "X509_STORE_CTX_get_error",
@@ -4695,6 +4751,8 @@
         "X509_issuer_and_serial_cmp",
         "X509_issuer_name_cmp",
         "X509_new",
+        "X509_set_issuer_name",
+        "X509_set_subject_name",
         "X509_subject_name_cmp",
         "X509_verify_cert_error_string"
       ],
@@ -4706,8 +4764,10 @@
         "X509_CRL_cmp",
         "X509_CRL_get_issuer",
         "X509_CRL_match",
+        "X509_CRL_set_issuer_name",
         "X509_NAME_cmp",
         "X509_REQ_get_subject_name",
+        "X509_REQ_set_subject_name",
         "X509_STORE_CTX_get0_cert",
         "X509_STORE_CTX_get_current_cert",
         "X509_STORE_CTX_get_error",
@@ -4731,6 +4791,8 @@
         "X509_issuer_and_serial_cmp",
         "X509_issuer_name_cmp",
         "X509_new",
+        "X509_set_issuer_name",
+        "X509_set_subject_name",
         "X509_subject_name_cmp",
         "X509_verify_cert_error_string"
       ],
@@ -4742,8 +4804,10 @@
         "X509_CRL_cmp",
         "X509_CRL_get_issuer",
         "X509_CRL_match",
+        "X509_CRL_set_issuer_name",
         "X509_NAME_cmp",
         "X509_REQ_get_subject_name",
+        "X509_REQ_set_subject_name",
         "X509_STORE_CTX_get0_cert",
         "X509_STORE_CTX_get_current_cert",
         "X509_STORE_CTX_get_error",
@@ -4767,6 +4831,8 @@
         "X509_issuer_and_serial_cmp",
         "X509_issuer_name_cmp",
         "X509_new",
+        "X509_set_issuer_name",
+        "X509_set_subject_name",
         "X509_subject_name_cmp",
         "X509_verify_cert_error_string"
       ],
@@ -4778,8 +4844,10 @@
         "X509_CRL_cmp",
         "X509_CRL_get_issuer",
         "X509_CRL_match",
+        "X509_CRL_set_issuer_name",
         "X509_NAME_cmp",
         "X509_REQ_get_subject_name",
+        "X509_REQ_set_subject_name",
         "X509_STORE_CTX_get0_cert",
         "X509_STORE_CTX_get_current_cert",
         "X509_STORE_CTX_get_error",
@@ -4803,6 +4871,8 @@
         "X509_issuer_and_serial_cmp",
         "X509_issuer_name_cmp",
         "X509_new",
+        "X509_set_issuer_name",
+        "X509_set_subject_name",
         "X509_subject_name_cmp",
         "X509_verify_cert_error_string"
       ],
@@ -4814,8 +4884,10 @@
         "X509_CRL_cmp",
         "X509_CRL_get_issuer",
         "X509_CRL_match",
+        "X509_CRL_set_issuer_name",
         "X509_NAME_cmp",
         "X509_REQ_get_subject_name",
+        "X509_REQ_set_subject_name",
         "X509_STORE_CTX_get0_cert",
         "X509_STORE_CTX_get_current_cert",
         "X509_STORE_CTX_get_error",
@@ -4839,6 +4911,8 @@
         "X509_issuer_and_serial_cmp",
         "X509_issuer_name_cmp",
         "X509_new",
+        "X509_set_issuer_name",
+        "X509_set_subject_name",
         "X509_subject_name_cmp",
         "X509_verify_cert_error_string"
       ],
@@ -4850,8 +4924,10 @@
         "X509_CRL_cmp",
         "X509_CRL_get_issuer",
         "X509_CRL_match",
+        "X509_CRL_set_issuer_name",
         "X509_NAME_cmp",
         "X509_REQ_get_subject_name",
+        "X509_REQ_set_subject_name",
         "X509_STORE_CTX_get0_cert",
         "X509_STORE_CTX_get_current_cert",
         "X509_STORE_CTX_get_error",
@@ -4875,6 +4951,8 @@
         "X509_issuer_and_serial_cmp",
         "X509_issuer_name_cmp",
         "X509_new",
+        "X509_set_issuer_name",
+        "X509_set_subject_name",
         "X509_subject_name_cmp",
         "X509_verify_cert_error_string"
       ],
@@ -4886,8 +4964,10 @@
         "X509_CRL_cmp",
         "X509_CRL_get_issuer",
         "X509_CRL_match",
+        "X509_CRL_set_issuer_name",
         "X509_NAME_cmp",
         "X509_REQ_get_subject_name",
+        "X509_REQ_set_subject_name",
         "X509_STORE_CTX_get0_cert",
         "X509_STORE_CTX_get_current_cert",
         "X509_STORE_CTX_get_error",
@@ -4911,6 +4991,8 @@
         "X509_issuer_and_serial_cmp",
         "X509_issuer_name_cmp",
         "X509_new",
+        "X509_set_issuer_name",
+        "X509_set_subject_name",
         "X509_subject_name_cmp",
         "X509_verify_cert_error_string"
       ],
@@ -4922,8 +5004,10 @@
         "X509_CRL_cmp",
         "X509_CRL_get_issuer",
         "X509_CRL_match",
+        "X509_CRL_set_issuer_name",
         "X509_NAME_cmp",
         "X509_REQ_get_subject_name",
+        "X509_REQ_set_subject_name",
         "X509_STORE_CTX_get0_cert",
         "X509_STORE_CTX_get_current_cert",
         "X509_STORE_CTX_get_error",
@@ -4947,6 +5031,8 @@
         "X509_issuer_and_serial_cmp",
         "X509_issuer_name_cmp",
         "X509_new",
+        "X509_set_issuer_name",
+        "X509_set_subject_name",
         "X509_subject_name_cmp",
         "X509_verify_cert_error_string"
       ],
@@ -4958,8 +5044,10 @@
         "X509_CRL_cmp",
         "X509_CRL_get_issuer",
         "X509_CRL_match",
+        "X509_CRL_set_issuer_name",
         "X509_NAME_cmp",
         "X509_REQ_get_subject_name",
+        "X509_REQ_set_subject_name",
         "X509_STORE_CTX_get0_cert",
         "X509_STORE_CTX_get_current_cert",
         "X509_STORE_CTX_get_error",
@@ -4983,6 +5071,8 @@
         "X509_issuer_and_serial_cmp",
         "X509_issuer_name_cmp",
         "X509_new",
+        "X509_set_issuer_name",
+        "X509_set_subject_name",
         "X509_subject_name_cmp",
         "X509_verify_cert_error_string"
       ],
@@ -4994,8 +5084,10 @@
         "X509_CRL_cmp",
         "X509_CRL_get_issuer",
         "X509_CRL_match",
+        "X509_CRL_set_issuer_name",
         "X509_NAME_cmp",
         "X509_REQ_get_subject_name",
+        "X509_REQ_set_subject_name",
         "X509_STORE_CTX_get0_cert",
         "X509_STORE_CTX_get_current_cert",
         "X509_STORE_CTX_get_error",
@@ -5019,6 +5111,8 @@
         "X509_issuer_and_serial_cmp",
         "X509_issuer_name_cmp",
         "X509_new",
+        "X509_set_issuer_name",
+        "X509_set_subject_name",
         "X509_subject_name_cmp",
         "X509_verify_cert_error_string"
       ],
@@ -5030,8 +5124,10 @@
         "X509_CRL_cmp",
         "X509_CRL_get_issuer",
         "X509_CRL_match",
+        "X509_CRL_set_issuer_name",
         "X509_NAME_cmp",
         "X509_REQ_get_subject_name",
+        "X509_REQ_set_subject_name",
         "X509_STORE_CTX_get0_cert",
         "X509_STORE_CTX_get_current_cert",
         "X509_STORE_CTX_get_error",
@@ -5055,6 +5151,8 @@
         "X509_issuer_and_serial_cmp",
         "X509_issuer_name_cmp",
         "X509_new",
+        "X509_set_issuer_name",
+        "X509_set_subject_name",
         "X509_subject_name_cmp",
         "X509_verify_cert_error_string"
       ],
@@ -5066,8 +5164,10 @@
         "X509_CRL_cmp",
         "X509_CRL_get_issuer",
         "X509_CRL_match",
+        "X509_CRL_set_issuer_name",
         "X509_NAME_cmp",
         "X509_REQ_get_subject_name",
+        "X509_REQ_set_subject_name",
         "X509_STORE_CTX_get0_cert",
         "X509_STORE_CTX_get_current_cert",
         "X509_STORE_CTX_get_error",
@@ -5091,6 +5191,8 @@
         "X509_issuer_and_serial_cmp",
         "X509_issuer_name_cmp",
         "X509_new",
+        "X509_set_issuer_name",
+        "X509_set_subject_name",
         "X509_subject_name_cmp",
         "X509_verify_cert_error_string"
       ],
@@ -5102,8 +5204,10 @@
         "X509_CRL_cmp",
         "X509_CRL_get_issuer",
         "X509_CRL_match",
+        "X509_CRL_set_issuer_name",
         "X509_NAME_cmp",
         "X509_REQ_get_subject_name",
+        "X509_REQ_set_subject_name",
         "X509_STORE_CTX_get0_cert",
         "X509_STORE_CTX_get_current_cert",
         "X509_STORE_CTX_get_error",
@@ -5127,6 +5231,8 @@
         "X509_issuer_and_serial_cmp",
         "X509_issuer_name_cmp",
         "X509_new",
+        "X509_set_issuer_name",
+        "X509_set_subject_name",
         "X509_subject_name_cmp",
         "X509_verify_cert_error_string"
       ],
@@ -5138,8 +5244,10 @@
         "X509_CRL_cmp",
         "X509_CRL_get_issuer",
         "X509_CRL_match",
+        "X509_CRL_set_issuer_name",
         "X509_NAME_cmp",
         "X509_REQ_get_subject_name",
+        "X509_REQ_set_subject_name",
         "X509_STORE_CTX_get0_cert",
         "X509_STORE_CTX_get_current_cert",
         "X509_STORE_CTX_get_error",
@@ -5163,6 +5271,8 @@
         "X509_issuer_and_serial_cmp",
         "X509_issuer_name_cmp",
         "X509_new",
+        "X509_set_issuer_name",
+        "X509_set_subject_name",
         "X509_subject_name_cmp",
         "X509_verify_cert_error_string"
       ],
@@ -5174,8 +5284,10 @@
         "X509_CRL_cmp",
         "X509_CRL_get_issuer",
         "X509_CRL_match",
+        "X509_CRL_set_issuer_name",
         "X509_NAME_cmp",
         "X509_REQ_get_subject_name",
+        "X509_REQ_set_subject_name",
         "X509_STORE_CTX_get0_cert",
         "X509_STORE_CTX_get_current_cert",
         "X509_STORE_CTX_get_error",
@@ -5199,6 +5311,8 @@
         "X509_issuer_and_serial_cmp",
         "X509_issuer_name_cmp",
         "X509_new",
+        "X509_set_issuer_name",
+        "X509_set_subject_name",
         "X509_subject_name_cmp",
         "X509_verify_cert_error_string"
       ],
@@ -5886,6 +6000,78 @@
       "variadic": false
     },
     {
+      "arity": 3,
+      "function": "BN_signed_bin2bn",
+      "module": "openssl/bn.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "i32",
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "BN_signed_bn2bin",
+      "module": "openssl/bn.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "ptr<mut, u8>",
+        "i32"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "BN_signed_bn2lebin",
+      "module": "openssl/bn.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "ptr<mut, u8>",
+        "i32"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "BN_signed_bn2native",
+      "module": "openssl/bn.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "ptr<mut, u8>",
+        "i32"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "BN_signed_lebin2bn",
+      "module": "openssl/bn.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "i32",
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "BN_signed_native2bn",
+      "module": "openssl/bn.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "i32",
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
       "arity": 2,
       "function": "DH_meth_set_finish",
       "module": "openssl/teardown_slots.qv",
@@ -6055,10 +6241,30 @@
       "variadic": false
     },
     {
+      "arity": 1,
+      "function": "ERR_peek_error_func",
+      "module": "openssl/err.qv",
+      "parameters": [
+        "ptr<mut, ptr<const, u8>>"
+      ],
+      "result": "u64",
+      "variadic": false
+    },
+    {
       "arity": 0,
       "function": "ERR_peek_last_error",
       "module": "openssl/err.qv",
       "parameters": [],
+      "result": "u64",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ERR_peek_last_error_func",
+      "module": "openssl/err.qv",
+      "parameters": [
+        "ptr<mut, ptr<const, u8>>"
+      ],
       "result": "u64",
       "variadic": false
     },
@@ -7824,6 +8030,17 @@
     },
     {
       "arity": 2,
+      "function": "X509_CRL_set_issuer_name",
+      "module": "openssl/x509_store.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
       "function": "X509_LOOKUP_meth_set_ctrl",
       "module": "openssl/x509_lookup_slots.qv",
       "parameters": [
@@ -7952,6 +8169,17 @@
         "ptr<const, u8>"
       ],
       "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "X509_REQ_set_subject_name",
+      "module": "openssl/x509_store.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>"
+      ],
+      "result": "i32",
       "variadic": false
     },
     {
@@ -8333,6 +8561,28 @@
       "module": "openssl/x509_store.qv",
       "parameters": [],
       "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "X509_set_issuer_name",
+      "module": "openssl/x509_store.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "X509_set_subject_name",
+      "module": "openssl/x509_store.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>"
+      ],
+      "result": "i32",
       "variadic": false
     },
     {

@@ -81,3 +81,49 @@ contract {
     ensures normal resource_borrowed(fs);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AB2):
+// - `chunk_is_linked_to_stream` (`src/flb_fstore.c:218-236`, static, unique
+//   across the tree): read-only membership check of `fsf->chunk` in
+//   `fsf->stream->chunks`; returns `FLB_TRUE` or `FLB_FALSE`. Borrows `fsf`.
+// - `map_chunks` (`src/flb_fstore.c:419-451`, static, unique across the tree):
+//   for each chunk in `stream->chunks`, allocates `fsf` (`flb_calloc`, `:429`)
+//   and `fsf->name` (`flb_sds_create`, `:434`; frees `fsf` on failure, `:436`),
+//   stores `fsf->stream = stream` and `fsf->chunk = chunk` (`:442-443`), loads
+//   metadata via `flb_fstore_file_meta_get(ctx, fsf)` (`:446`), and links `fsf`
+//   into `fs_stream->files` (`:447`). Borrows `ctx`, `fs_stream`, and `stream`,
+//   with `resource_retained_by(stream, fs_stream)`.
+// - `load_references` (`src/flb_fstore.c:453-477`, static, unique across the
+//   tree): iterates `fs->cio->streams`, creating streams via
+//   `flb_fstore_stream_create` (linked into `fs->streams`) and mapping their
+//   chunks via `map_chunks`; returns `0` or `-1`. Borrows `fs`.
+//
+// Fail-closed omission:
+// - `log_cb` (`src/flb_fstore.c:27-44`): static name collides with
+//   `src/flb_storage.c:508`.
+
+extern fn chunk_is_linked_to_stream(fsf: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fsf);
+    ensures normal resource_return_none();
+};
+
+extern fn map_chunks(ctx: ptr<mut, u8>,
+                     fs_stream: ptr<mut, u8>,
+                     stream: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(fs_stream);
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_retained_by(stream, fs_stream);
+    ensures normal resource_return_none();
+};
+
+extern fn load_references(fs: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fs);
+    ensures normal resource_return_none();
+};

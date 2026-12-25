@@ -133,3 +133,39 @@ contract {
     ensures normal resource_borrowed(val);
     ensures normal resource_return_none();
 };
+
+// `yyjson.h:5507-5509`: returns content length for raw/string/array/object
+// values (0 if `val` is NULL).
+extern fn yyjson_get_len(val: ptr<const, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
+
+// `yyjson.h:5503-5505`: returns interior string pointer into `val`'s document
+// buffer (NULL if `val` is NULL or not a string).
+extern fn yyjson_get_str(val: ptr<const, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_interior(val, nullable);
+};
+
+// `yyjson.h:5723-5725`: returns key-value pair count for an object value
+// (0 if `obj` is NULL or not an object).
+extern fn yyjson_obj_size(obj: ptr<const, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(obj);
+    ensures normal resource_return_none();
+};
+
+// `yyjson.h:5633-5635`: returns element count for an array value (0 if `arr`
+// is NULL or not an array).
+extern fn yyjson_arr_size(arr: ptr<const, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(arr);
+    ensures normal resource_return_none();
+};

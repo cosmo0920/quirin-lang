@@ -11,10 +11,13 @@
         "mz_deflateEnd",
         "mz_deflateInit",
         "mz_deflateInit2",
+        "mz_deflateReset",
+        "mz_error",
         "mz_inflate",
         "mz_inflateEnd",
         "mz_inflateInit",
-        "mz_inflateInit2"
+        "mz_inflateInit2",
+        "mz_version"
       ],
       "package": "checkers/miniz-check"
     }

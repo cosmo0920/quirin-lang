@@ -98,3 +98,22 @@ contract {
     ensures normal resource_borrowed(uri);
     ensures normal resource_return_interior(uri, nonnull);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AB2):
+// - `buf_append` (`src/flb_env.c:37-47`, static inline, unique across the
+//   tree): direct wrapper around `flb_sds_cat(buf, str, len)` (`:41`),
+//   returning the reallocated `flb_sds_t` or `NULL` on allocation failure
+//   (`:42-44`). Matches `flb_sds_cat` (`sds_lifetime.qv`): `buf` is owned
+//   nonnull and reallocated into the nullable return value; `str` and `len`
+//   are borrowed.
+
+extern fn buf_append(buf: ptr<mut, u8>,
+                     str: ptr<const, u8>,
+                     len: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_owned(buf, nonnull);
+    ensures normal resource_borrowed(str);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_reallocated(buf, nullable);
+};

@@ -68,3 +68,129 @@ contract {
     ensures normal resource_borrowed(map);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AB2):
+// - `check_list_size` (`src/flb_config_map.c:32-59`, static, unique across the
+//   tree): counts `list` via `mk_list_size` and compares against the minimum
+//   required by `type`; returns `0` or `-1`. Read-only; borrows all arguments.
+// - `parse_string_map_to_list` (`src/flb_config_map.c:65-107`, static, unique
+//   across the tree): allocates `list = flb_malloc(sizeof(struct mk_list))`
+//   (`:75`), splits `str` into `list` via `flb_slist_split_string` /
+//   `flb_slist_split_tokens` (copying tokens), destroys and frees `list` on
+//   failure (`:99-104`), and returns caller-owned `list` or `NULL`.
+// - `translate_default_value` (`src/flb_config_map.c:111-217`, static, unique
+//   across the tree): populates `&map->value` or a newly allocated `entry`
+//   linked into `map->value.mult` (`:205-207`) from copies/parsed scalars of
+//   `val`; destroys and frees `entry` on error (`:212-215`). Never frees or
+//   retains caller pointers; borrows all arguments.
+// - `destroy_map_val` (`src/flb_config_map.c:386-402`, static, unique across
+//   the tree): destroys interior fields (`value->val.str`, `value->raw`, or
+//   `value->val.list`) without freeing `value` itself; borrows `value`.
+// - `property_count` (`src/flb_config_map.c:440-457`, non-static): counts
+//   matching keys in `properties`; read-only, borrows all arguments.
+// - `is_internal_debug_property` (`src/flb_config_map.c:463-472`, static,
+//   unique across the tree): checks `"_debug.http."` prefix; borrows
+//   `prop_name`.
+// - `properties_override_default` (`src/flb_config_map.c:569-589`, static,
+//   unique across the tree): scans `properties` for a case-insensitive key
+//   match against `name`; read-only, borrows all arguments.
+// - `flb_config_map_expected_values` (`src/flb_config_map.c:595-604`,
+//   `include/fluent-bit/flb_config_map.h`): pure arithmetic on `type`;
+//   borrows `type`.
+// - `flb_config_map_find` (`src/flb_config_map.c:943-956`,
+//   `include/fluent-bit/flb_config_map.h`): scans `map` and returns matching
+//   list entry owned by `map`, or `NULL`. Borrows `map` and `name`; returns
+//   borrowed from `map` (nullable).
+// - `flb_config_map_translate_dynamic` (`src/flb_config_map.c:992-1006`,
+//   `include/fluent-bit/flb_config_map.h`): returns `NULL` if `!map` or
+//   `!flb_config_map_get_raw(map)`, otherwise returns freshly allocated
+//   caller-owned `flb_sds_t` from `flb_env_var_translate(config->env, raw)`
+//   (or `NULL`). Borrows `config` and `map`.
+
+extern fn check_list_size(list: ptr<mut, u8>, map_type: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(list);
+    ensures normal resource_borrowed(map_type);
+    ensures normal resource_return_none();
+};
+
+extern fn parse_string_map_to_list(map: ptr<mut, u8>,
+                                   str: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(str);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn translate_default_value(config: ptr<mut, u8>,
+                                  map: ptr<mut, u8>,
+                                  val: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
+
+extern fn destroy_map_val(map_type: i32, value: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map_type);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};
+
+extern fn property_count(key: ptr<mut, u8>,
+                         len: i32,
+                         properties: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(properties);
+    ensures normal resource_return_none();
+};
+
+extern fn is_internal_debug_property(prop_name: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(prop_name);
+    ensures normal resource_return_none();
+};
+
+extern fn properties_override_default(properties: ptr<mut, u8>,
+                                      name: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(properties);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_config_map_expected_values(map_type: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map_type);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_config_map_find(map: ptr<mut, u8>,
+                              name: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_borrowed_from(map, nullable);
+};
+
+extern fn flb_config_map_translate_dynamic(config: ptr<mut, u8>,
+                                           map: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_return_owned(nullable);
+};

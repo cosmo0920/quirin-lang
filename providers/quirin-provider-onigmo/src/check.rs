@@ -177,6 +177,26 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         ],
     },
     DocumentedFunction {
+        function: "onig_number_of_names",
+        ensures: &[
+            "ensures normal resource_owned(reg, nonnull)",
+            "ensures normal resource_return_none()",
+        ],
+        premises: &[],
+        result_classes: &[],
+        evidence: &["Return the number of names defined in the pattern."],
+    },
+    DocumentedFunction {
+        function: "onig_region_clear",
+        ensures: &[
+            "ensures normal resource_owned(region, nonnull)",
+            "ensures normal resource_return_none()",
+        ],
+        premises: &[],
+        result_classes: &[],
+        evidence: &["Clear contents of region."],
+    },
+    DocumentedFunction {
         function: "onig_region_free",
         ensures: &[
             "ensures normal resource_released(region, nullable)",
@@ -216,6 +236,13 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
             "normal return: match position offset (i.e. p - str >= 0) not found: ONIG_MISMATCH (< 0)",
             "7 region: address for return group match range info (NULL is allowed)",
         ],
+    },
+    DocumentedFunction {
+        function: "onig_version",
+        ensures: &["ensures normal resource_return_none()"],
+        premises: &[],
+        result_classes: &[],
+        evidence: &["Return version string."],
     },
 ];
 
@@ -726,9 +753,12 @@ mod tests {
                 "onig_match",
                 "onig_name_to_backref_number",
                 "onig_new",
+                "onig_number_of_names",
+                "onig_region_clear",
                 "onig_region_free",
                 "onig_region_new",
                 "onig_search",
+                "onig_version",
             ]
         );
         // onig_end is deliberately not declared.

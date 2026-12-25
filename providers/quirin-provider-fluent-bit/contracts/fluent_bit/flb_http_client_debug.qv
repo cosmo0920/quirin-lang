@@ -31,3 +31,17 @@ contract {
     ensures normal resource_borrowed(props);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AB1):
+// - `flb_http_client_debug_property_is_valid` (`src/flb_http_client_debug.c:108-139`,
+//   `include/fluent-bit/flb_http_client.h`): checks `key` against static
+//   `http_callbacks[]` via `strcasecmp` and validates `val` via `flb_utils_bool`.
+//   Borrows both arguments; no allocation, free, retention, or callback invocation.
+extern fn flb_http_client_debug_property_is_valid(key: ptr<mut, u8>,
+                                                  val: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};

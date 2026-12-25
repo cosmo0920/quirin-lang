@@ -46,7 +46,9 @@
     {
       "functions": [
         "ctr_decode_opentelemetry_create",
-        "ctr_decode_opentelemetry_destroy"
+        "ctr_decode_opentelemetry_destroy",
+        "ctr_scope_span_set_scope",
+        "ctr_span_set_links"
       ],
       "module": "ctraces/ctr_decode_opentelemetry.qv",
       "package": "checkers/ctraces-check"
@@ -68,8 +70,12 @@
       "functions": [
         "create_export_service_request",
         "ctr_kvlist_to_otlp_kvpair_list",
+        "ctr_set_resource",
         "ctr_variant_array_to_otlp_any_value",
         "ctr_variant_binary_to_otlp_any_value",
+        "ctr_variant_boolean_to_otlp_any_value",
+        "ctr_variant_double_to_otlp_any_value",
+        "ctr_variant_int64_to_otlp_any_value",
         "ctr_variant_kvlist_to_otlp_any_value",
         "ctr_variant_kvpair_to_otlp_kvpair",
         "ctr_variant_string_to_otlp_any_value",

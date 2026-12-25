@@ -359,3 +359,53 @@ contract {
     ensures normal resource_callback_registry_invoked(pk, _, _, _);
     ensures normal resource_return_none();
 };
+
+// Card AB7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `msgpack_pack_fix_int8` (`lib/msgpack-c/include/msgpack/pack.h:74`,
+//   `pack_template.h:309-313`): packs a fixed-width `int8_t` via
+//   `msgpack_pack_append_buffer`, invoking `pk->callback(pk->data, ...)`.
+// - `msgpack_pack_fix_int16` (`pack.h:75`, `pack_template.h:315-320`): packs a
+//   fixed-width `int16_t` via `msgpack_pack_append_buffer`, invoking
+//   `pk->callback`.
+// - `msgpack_pack_fix_int32` (`pack.h:76`, `pack_template.h:322-327`): packs a
+//   fixed-width `int32_t` via `msgpack_pack_append_buffer`, invoking
+//   `pk->callback`.
+// - `msgpack_pack_bin_with_body` (`pack.h:99, 156-161`): calls
+//   `msgpack_pack_bin(pk, l)` and then `msgpack_pack_bin_body(pk, b, l)`,
+//   invoking `pk->callback(pk->data, ...)`. Borrows `pk`, `b`, and `l`.
+extern fn msgpack_pack_fix_int8(pk: ptr<mut, u8>, d: i8) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pk);
+    ensures normal resource_borrowed(d);
+    ensures normal resource_callback_registry_invoked(pk, _, _, _);
+    ensures normal resource_return_none();
+};
+
+extern fn msgpack_pack_fix_int16(pk: ptr<mut, u8>, d: i16) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pk);
+    ensures normal resource_borrowed(d);
+    ensures normal resource_callback_registry_invoked(pk, _, _, _);
+    ensures normal resource_return_none();
+};
+
+extern fn msgpack_pack_fix_int32(pk: ptr<mut, u8>, d: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pk);
+    ensures normal resource_borrowed(d);
+    ensures normal resource_callback_registry_invoked(pk, _, _, _);
+    ensures normal resource_return_none();
+};
+
+extern fn msgpack_pack_bin_with_body(pk: ptr<mut, u8>, b: ptr<const, u8>, l: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pk);
+    ensures normal resource_borrowed(b);
+    ensures normal resource_borrowed(l);
+    ensures normal resource_callback_registry_invoked(pk, _, _, _);
+    ensures normal resource_return_none();
+};

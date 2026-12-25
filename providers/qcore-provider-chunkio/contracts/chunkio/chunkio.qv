@@ -97,3 +97,20 @@ contract {
     ensures normal resource_callback_member_invoked(ctx, cio_options.log_cb, ctx, _, _, _, _);
     ensures normal resource_return_none();
 };
+
+// Card AB7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/chunkio/src/chunkio.c:268-279`, `qsort_stream` at `:221-260`,
+// prototype in `lib/chunkio/include/chunkio/chunkio.h:130`):
+// - `cio_qsort`: iterates `ctx->streams`, allocates a temporary pointer array,
+//   sorts each stream's chunks via `qsort(arr, items, ..., compar)` (invoking
+//   `compar(_, _)` synchronously), re-links the chunks, frees the temporary
+//   array, and returns `0`. Does not invoke `cio_options.log_cb`, does not
+//   retain `compar`, and borrows `ctx` and `compar`.
+extern fn cio_qsort(ctx: ptr<mut, u8>, compar: fnptr) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(compar);
+    ensures normal resource_callback_invoked(compar, _, _);
+    ensures normal resource_return_none();
+};

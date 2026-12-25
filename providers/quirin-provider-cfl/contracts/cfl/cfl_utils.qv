@@ -31,3 +31,19 @@ contract {
     ensures normal resource_borrowed(max_split);
     ensures normal resource_return_owned(nullable);
 };
+
+// Card AB7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `cfl_report_runtime_error_impl` (`lib/cfl/src/cfl_log.c:30-40`,
+//   `lib/cfl/include/cfl/cfl_log.h:25`): formats `errnum` into a stack buffer
+//   via `strerror_r`, writes a diagnostic line to `stderr`, and returns `0`.
+//   Allocates, frees, and retains nothing; borrows all arguments.
+extern fn cfl_report_runtime_error_impl(errnum: i32,
+                                        file: ptr<mut, u8>,
+                                        line: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(errnum);
+    ensures normal resource_borrowed(file);
+    ensures normal resource_borrowed(line);
+    ensures normal resource_return_none();
+};

@@ -53,3 +53,49 @@ contract {
     ensures normal resource_released(buf, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `flb_cloudwatch_init_put_payload`
+//   (`plugins/out_cloudwatch_logs/cloudwatch_api.c:439-527`): escapes `stream`
+//   group/name into temporary buffers, writes PutLogEvents JSON header into
+//   `buf->out_buf` updating `*offset`, and frees temporary buffers on all
+//   paths; borrows all arguments and returns `0` or `-1`.
+// - `check_stream_time_span`
+//   (`plugins/out_cloudwatch_logs/cloudwatch_api.c:603-613`): checks whether
+//   the span between `stream` and `event` is less than 24 hours; borrows
+//   `stream` and `event`, returns `FLB_TRUE` or `FLB_FALSE`.
+// - `set_stream_time_span`
+//   (`plugins/out_cloudwatch_logs/cloudwatch_api.c:616-625`): updates
+//   `stream->oldest_event` and `stream->newest_event` from `event->timestamp`;
+//   borrows `stream` and `event`.
+
+extern fn flb_cloudwatch_init_put_payload(ctx: ptr<mut, u8>,
+                                          buf: ptr<mut, u8>,
+                                          stream: ptr<mut, u8>,
+                                          offset: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_borrowed(offset);
+    ensures normal resource_return_none();
+};
+
+extern fn check_stream_time_span(stream: ptr<mut, u8>,
+                                 event: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_borrowed(event);
+    ensures normal resource_return_none();
+};
+
+extern fn set_stream_time_span(stream: ptr<mut, u8>,
+                               event: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_borrowed(event);
+    ensures normal resource_return_none();
+};

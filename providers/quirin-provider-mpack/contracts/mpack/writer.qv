@@ -854,3 +854,35 @@ contract {
     ensures normal resource_borrowed(tag_type);
     ensures normal resource_return_none();
 };
+
+// Card AB7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/mpack-amalgamation-1.1.1/src/mpack/mpack.h`):
+// - `mpack_writer_buffer_used(writer)` (`mpack.h:3501-3503`): `MPACK_INLINE`
+//   accessor returning `(size_t)(writer->position - writer->buffer)`. Borrows
+//   `writer`; allocates/frees nothing.
+// - `mpack_writer_buffer_left(writer)` (`mpack.h:3509-3511`): `MPACK_INLINE`
+//   accessor returning `(size_t)(writer->end - writer->position)`. Borrows
+//   `writer`; allocates/frees nothing.
+// - `mpack_writer_buffer_size(writer)` (`mpack.h:3517-3519`): `MPACK_INLINE`
+//   accessor returning `(size_t)(writer->end - writer->buffer)`. Borrows
+//   `writer`; allocates/frees nothing.
+extern fn mpack_writer_buffer_used(writer: ptr<mut, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(writer);
+    ensures normal resource_return_none();
+};
+
+extern fn mpack_writer_buffer_left(writer: ptr<mut, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(writer);
+    ensures normal resource_return_none();
+};
+
+extern fn mpack_writer_buffer_size(writer: ptr<mut, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(writer);
+    ensures normal resource_return_none();
+};

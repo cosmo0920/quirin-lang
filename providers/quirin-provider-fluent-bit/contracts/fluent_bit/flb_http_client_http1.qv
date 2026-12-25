@@ -21,3 +21,49 @@ contract {
     ensures normal resource_borrowed(length);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AB1):
+// - `flb_http1_client_session_init` (`src/flb_http_client_http1.c:58-61`,
+//   `include/fluent-bit/flb_http_client_http1.h`): no-op returning `0`;
+//   borrows `session`.
+// - `flb_http1_client_session_destroy` (`src/flb_http_client_http1.c:63-70`,
+//   `include/fluent-bit/flb_http_client_http1.h`): NULL-guarded reset of
+//   `session->initialized = FLB_FALSE`; does not free `session` (embedded
+//   sub-session). Borrows `session`.
+// - `flb_http1_request_begin` (`src/flb_http_client_http1.c:408-411`,
+//   `include/fluent-bit/flb_http_client_http1.h`): no-op returning `0`;
+//   borrows `request`.
+// - `flb_http1_request_commit` (`src/flb_http_client_http1.c:414-582`,
+//   `include/fluent-bit/flb_http_client_http1.h`): allocates temporary
+//   `request_buffer` via `cfl_sds_create_size`, formats request line, headers,
+//   and body into it, appends to `session->parent->outgoing_data`, and
+//   destroys `request_buffer` on all post-allocation exits. Borrows `request`;
+//   no retention or callbacks.
+
+extern fn flb_http1_client_session_init(session: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(session);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http1_client_session_destroy(session: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(session);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http1_request_begin(request: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(request);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http1_request_commit(request: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(request);
+    ensures normal resource_return_none();
+};

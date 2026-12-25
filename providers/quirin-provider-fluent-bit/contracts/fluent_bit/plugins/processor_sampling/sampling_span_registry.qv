@@ -61,3 +61,18 @@ contract {
     ensures normal resource_borrowed(ctr);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `sampling_span_registry_delete_traces`
+//   (`plugins/processor_sampling/sampling_span_registry.c:49-60`): deletes
+//   every trace entry in `reg->trace_list` without freeing `reg`. Borrows
+//   `ctx` and `reg`.
+
+extern fn sampling_span_registry_delete_traces(ctx: ptr<mut, u8>,
+                                               reg: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(reg);
+    ensures normal resource_return_none();
+};

@@ -607,3 +607,87 @@ contract {
     ensures normal resource_borrowed(b);
     ensures normal resource_return_none();
 };
+
+// Card AB10-OpenSSL-Wave-9. X509_CRL_set_issuer_name:
+// https://docs.openssl.org/1.1.1/man3/X509_get_subject_name/ (also 3.5; no
+// page at 1.0.2; in `doc-snapshots.json`). No HISTORY entry names its
+// introduction, so the bound is the oldest series checked that documents it
+// (`1.1.1`). DESCRIPTION (3.5): sets the issuer name of CRL `x` to a copy of
+// `name` (via `X509_NAME_set`, which duplicates `name` and frees any prior
+// `X509_NAME`); `name` is not retained. `X509_NAME` is no ex_data class.
+// Borrows `x` and `name`, transfers or returns no custody, and invokes no
+// callbacks.
+// Pinned prototype: `int X509_CRL_set_issuer_name(X509_CRL *x, const X509_NAME *name)`
+// (openssl/x509.h).
+extern fn X509_CRL_set_issuer_name(x: ptr<mut, u8>, name: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(x);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_none();
+};
+
+// Card AB10-OpenSSL-Wave-9. X509_REQ_set_subject_name:
+// https://docs.openssl.org/1.1.1/man3/X509_get_subject_name/ (also 3.5; no
+// page at 1.0.2; in `doc-snapshots.json`). No HISTORY entry names its
+// introduction, so the bound is the oldest series checked that documents it
+// (`1.1.1`). DESCRIPTION (3.5): sets the subject name of certificate request
+// `req` to a copy of `name` (via `X509_NAME_set`, which duplicates `name` and
+// frees any prior `X509_NAME`); `name` is not retained. `X509_NAME` is no
+// ex_data class. Borrows `req` and `name`, transfers or returns no custody, and
+// invokes no callbacks.
+// Pinned prototype: `int X509_REQ_set_subject_name(X509_REQ *req, const X509_NAME *name)`
+// (openssl/x509.h).
+extern fn X509_REQ_set_subject_name(req: ptr<mut, u8>, name: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(req);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_none();
+};
+
+// Card AB10-OpenSSL-Wave-9. X509_set_issuer_name:
+// https://docs.openssl.org/1.1.1/man3/X509_get_subject_name/ (also 3.5; no
+// page at 1.0.2; in `doc-snapshots.json`). No HISTORY entry names its
+// introduction, so the bound is the oldest series checked that documents it
+// (`1.1.1`). DESCRIPTION (3.5): sets the issuer name of certificate `x` to a
+// copy of `name` (via `X509_NAME_set`, which duplicates `name` and frees any
+// prior `X509_NAME`); `name` is not retained. `X509_NAME` is no ex_data class.
+// Borrows `x` and `name`, transfers or returns no custody, and invokes no
+// callbacks.
+// Pinned prototype: `int X509_set_issuer_name(X509 *x, const X509_NAME *name)`
+// (openssl/x509.h).
+extern fn X509_set_issuer_name(x: ptr<mut, u8>, name: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(x);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_none();
+};
+
+// Card AB10-OpenSSL-Wave-9. X509_set_subject_name:
+// https://docs.openssl.org/1.1.1/man3/X509_get_subject_name/ (also 3.5; no
+// page at 1.0.2; in `doc-snapshots.json`). No HISTORY entry names its
+// introduction, so the bound is the oldest series checked that documents it
+// (`1.1.1`). DESCRIPTION (3.5): sets the subject name of certificate `x` to a
+// copy of `name` (via `X509_NAME_set`, which duplicates `name` and frees any
+// prior `X509_NAME`); `name` is not retained. `X509_NAME` is no ex_data class.
+// Borrows `x` and `name`, transfers or returns no custody, and invokes no
+// callbacks.
+// Pinned prototype: `int X509_set_subject_name(X509 *x, const X509_NAME *name)`
+// (openssl/x509.h).
+extern fn X509_set_subject_name(x: ptr<mut, u8>, name: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(x);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_none();
+};

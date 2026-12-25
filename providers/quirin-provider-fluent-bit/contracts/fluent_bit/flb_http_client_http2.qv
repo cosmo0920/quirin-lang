@@ -19,3 +19,43 @@ contract {
     ensures normal resource_borrowed(request);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AB1):
+// - `flb_http2_client_session_destroy` (`src/flb_http_client_http2.c:565-574`,
+//   `include/fluent-bit/flb_http_client_http2.h`): NULL-guarded teardown of
+//   internal `session->inner_session` via `nghttp2_session_del` when
+//   `session->initialized` is set; does not free `session` (embedded
+//   sub-session). Borrows `session`.
+// - `flb_http2_client_session_ingest` (`src/flb_http_client_http2.c:576-595`,
+//   `include/fluent-bit/flb_http_client_http2.h`): passes `buffer[0..length]`
+//   to `nghttp2_session_mem_recv` and flushes via `nghttp2_session_send`
+//   (all registered nghttp2 callbacks are TU-static functions manipulating
+//   internal `session`/`stream` buffers only). Borrows all arguments.
+// - `flb_http2_request_begin` (`src/flb_http_client_http2.c:597-600`,
+//   `include/fluent-bit/flb_http_client_http2.h`): no-op returning `0`;
+//   borrows `request`.
+
+extern fn flb_http2_client_session_destroy(session: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(session);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http2_client_session_ingest(session: ptr<mut, u8>,
+                                          buffer: ptr<mut, u8>,
+                                          length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(session);
+    ensures normal resource_borrowed(buffer);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http2_request_begin(request: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(request);
+    ensures normal resource_return_none();
+};

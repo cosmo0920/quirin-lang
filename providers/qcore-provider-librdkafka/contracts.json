@@ -5,7 +5,7 @@
     "contracts/librdkafka/cjson.qv": "f890b04a53f975bce7e884b41889b31438dd7fc8b84ad21fe09eb8a061d45209",
     "contracts/librdkafka/client.qv": "f35f8f908baa81d9e382d2b33f0ce150b069894b43fd93be42a5ee45325bc505",
     "contracts/librdkafka/compress_out.qv": "ac4fadc5ffdf844d29450e291185165701b049115b41dc2b23089aec09833627",
-    "contracts/librdkafka/conf_poll_topic.qv": "0722f6a8189631ad19e2810bdf0d242c648dacd1ab234a76de54985a18f68529",
+    "contracts/librdkafka/conf_poll_topic.qv": "84d8a81f99cf8295f284cfaa965dbfe9003a0e29b9c6255d21bcb7bd6e3bbdc8",
     "contracts/librdkafka/header_inlines.qv": "d60dd572f68f8c6342bdb744ef2d0cf604bfe81ce4e970418707b0ddbaf0e22b",
     "contracts/librdkafka/kafka_mem.qv": "a5c50cab0c769ec8bec04839185fefed0781c7d8578d9f6ea5e7c1fc4958337e",
     "contracts/librdkafka/list_error.qv": "fcee33d51e71054ed5ce35c77609b97de806388ee97c042e594813dcad238d84",
@@ -17,7 +17,7 @@
     "contracts/librdkafka/outer.qv": "f3ae5ffafc75fb9504227457cbc8652e6d7ec2c67aefcb062cf8ca0b49435c19",
     "contracts/librdkafka/queue_destructor.qv": "20a9084583c5a31503eb68a541df97fda2cd1259a12f78bebd13774541551adf",
     "contracts/librdkafka/refcount.qv": "a2d6ec77603e5bad6075ec38998384d536b15c944d40e37ca4d2e29a118a1105",
-    "contracts/librdkafka/topic_partition.qv": "3d63e90b133bff533430ef4d36a1c6e4068eceea35e03b041cd394370d9da2bf",
+    "contracts/librdkafka/topic_partition.qv": "7ccb4192a6b3bb3da8e91c81489a354f4d33b41c7c9c1e66950f8b1b45a92717",
     "contracts/librdkafka/topic_partition_constructors.qv": "9fc0f682735316874ecd3d5a2765e208187f4997f3435124be15852f19dfebd9",
     "contracts/librdkafka/typed_queue.qv": "2a1fd15a56841dbffffad271a90188aca77e25e59e4bfd767bc62ed555c344ea",
     "contracts/librdkafka/zero_filled.qv": "d08e71bd0979cbf883a0921b5d4e150568b6ea57f8f60feecf087bda951b747a"

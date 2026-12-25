@@ -133,7 +133,13 @@
     {
       "functions": [
         "calculate_label_set_hash",
-        "pack_basic_metric_sample"
+        "cmt_destroy_prometheus_remote_write_context",
+        "cmt_encode_prometheus_remote_write_create",
+        "cmt_encode_prometheus_remote_write_destroy",
+        "destroy_prometheus_label_list",
+        "destroy_prometheus_sample_list",
+        "pack_basic_metric_sample",
+        "render_remote_write_context_to_sds"
       ],
       "module": "cmetrics/cmt_encode_prometheus_remote_write.qv",
       "package": "checkers/cmetrics-check"
@@ -972,6 +978,16 @@
       "variadic": false
     },
     {
+      "arity": 1,
+      "function": "cmt_destroy_prometheus_remote_write_context",
+      "module": "cmetrics/cmt_encode_prometheus_remote_write.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
       "arity": 3,
       "function": "cmt_double_non_finite_name",
       "module": "cmetrics/resource_metrics.qv",
@@ -1074,6 +1090,26 @@
       "arity": 1,
       "function": "cmt_encode_prometheus_destroy",
       "module": "cmetrics/cmt_encode_prometheus.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "cmt_encode_prometheus_remote_write_create",
+      "module": "cmetrics/cmt_encode_prometheus_remote_write.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "cmt_encode_prometheus_remote_write_destroy",
+      "module": "cmetrics/cmt_encode_prometheus_remote_write.qv",
       "parameters": [
         "ptr<mut, u8>"
       ],
@@ -2385,6 +2421,28 @@
       "variadic": false
     },
     {
+      "arity": 2,
+      "function": "destroy_prometheus_label_list",
+      "module": "cmetrics/cmt_encode_prometheus_remote_write.qv",
+      "parameters": [
+        "ptr<mut, ptr<mut, u8>>",
+        "usize"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "destroy_prometheus_sample_list",
+      "module": "cmetrics/cmt_encode_prometheus_remote_write.qv",
+      "parameters": [
+        "ptr<mut, ptr<mut, u8>>",
+        "usize"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
       "arity": 1,
       "function": "double_to_string",
       "module": "cmetrics/cmt_encode_splunk_hec.qv",
@@ -2794,6 +2852,16 @@
         "ptr<mut, u8>",
         "usize",
         "ptr<const, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "render_remote_write_context_to_sds",
+      "module": "cmetrics/cmt_encode_prometheus_remote_write.qv",
+      "parameters": [
+        "ptr<mut, u8>"
       ],
       "result": "ptr<mut, u8>",
       "variadic": false

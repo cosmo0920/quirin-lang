@@ -90,3 +90,36 @@ contract {
     ensures normal resource_borrowed(encoding_name);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`src/unicode/flb_conv.c`):
+// - `flb_report_invalid_encoding` (`:79-94`): formats up to 16 bytes of
+//   `mbstr` into a stack buffer and logs via `flb_error`; no heap allocation,
+//   release, or pointer retention.
+// - `flb_report_untranslatable_char` (`:107-125`): formats up to 16 bytes of
+//   `mbstr` into a stack buffer and logs via `flb_error`; no heap allocation,
+//   release, or pointer retention.
+
+extern fn flb_report_invalid_encoding(encoding: i32,
+                                      mbstr: ptr<const, u8>,
+                                      len: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(encoding);
+    ensures normal resource_borrowed(mbstr);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_report_untranslatable_char(src_encoding: i32,
+                                         dest_encoding: i32,
+                                         mbstr: ptr<const, u8>,
+                                         len: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(src_encoding);
+    ensures normal resource_borrowed(dest_encoding);
+    ensures normal resource_borrowed(mbstr);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};

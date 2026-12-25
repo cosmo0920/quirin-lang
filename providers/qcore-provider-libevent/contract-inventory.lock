@@ -1122,12 +1122,56 @@
       "sha256": "c900152e9142d8687f34842ec512f1c2ecfe8146d6340410b8039f81be2c2730"
     },
     "monkey/mk_list.qv": {
-      "clause_count": 3,
-      "declaration_count": 1,
+      "clause_count": 15,
+      "declaration_count": 5,
       "declarations": [
         {
           "clauses": 3,
           "name": "mk_list_init",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "mk_list_is_empty",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "mk_list_entry_init",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "mk_list_entry_is_orphan",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "mk_list_entry_orphan",
           "resource_mode": {
             "parameters": [
               "borrowed"
@@ -1141,7 +1185,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "349e97d8d3ce47e06793580418f9761f7f0aecdaa202539fc5b4a2e73fca7f85"
+      "sha256": "422f9e2cc55b1ea5cb295fb4336bbd1f68bc3e34948f29b1af6c8243448bde91"
     },
     "monkey/mk_memory.qv": {
       "clause_count": 6,

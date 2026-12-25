@@ -8,3 +8,44 @@ contract {
     ensures normal resource_borrowed(list);
     ensures normal resource_return_none();
 };
+
+// Card AB7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/monkey/include/monkey/mk_core/mk_list.h`):
+// - `mk_list_is_empty` (`mk_list.h:86-90`): static inline predicate returning
+//   `0` when `head->next == head`, else `-1`. Borrows `head`; allocates, frees,
+//   and links nothing.
+// - `mk_list_entry_init` (`mk_list.h:169-173`): static inline initializer
+//   setting `list->next = NULL` and `list->prev = NULL`. Borrows `list`;
+//   allocates, frees, and links nothing.
+// - `mk_list_entry_is_orphan` (`mk_list.h:175-183`): static inline predicate
+//   returning `MK_FALSE` when `head->next != NULL && head->prev != NULL`, else
+//   `MK_TRUE`. Borrows `head`.
+// - `mk_list_entry_orphan` (`mk_list.h:185-192`): static inline predicate
+//   returning `0` when `head->next && head->prev`, else `-1`. Borrows `head`.
+extern fn mk_list_is_empty(head: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(head);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_list_entry_init(list: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(list);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_list_entry_is_orphan(head: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(head);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_list_entry_orphan(head: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(head);
+    ensures normal resource_return_none();
+};

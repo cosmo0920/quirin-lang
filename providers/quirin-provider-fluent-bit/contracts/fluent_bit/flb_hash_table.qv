@@ -199,3 +199,64 @@ contract {
     ensures normal resource_out_derived(out_buf, ht, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AB2):
+// - `flb_hash_table_evict_random` (`src/flb_hash_table.c:226-243`, static,
+//   unique across the tree): selects a random entry in `ht->entries` and frees
+//   it via `flb_hash_table_entry_free(ht, entry)` (`:238`). Leaves `ht` alive
+//   and caller-owned; borrows `ht`.
+// - `flb_hash_table_evict_less_used` (`src/flb_hash_table.c:245-262`, static,
+//   unique across the tree): selects the lowest-`hits` entry in `ht->entries`
+//   and frees it via `flb_hash_table_entry_free(ht, entry_less_used)` (`:261`).
+//   Leaves `ht` alive and caller-owned; borrows `ht`.
+// - `entry_set_value` (`src/flb_hash_table.c:357-399`, static, unique across
+//   the tree): frees any prior table-owned heap copy (`entry->val_size > 0`,
+//   `:365-367`), then either allocates a copy when `val_size > 0` (`:374-389`)
+//   or stores the caller pointer by reference (`entry->val = val;
+//   entry->val_size = -1;`, `:390-394`, never freed on entry teardown). Borrows
+//   `entry`, `val`, `val_size`, and records `resource_retained_by(val, entry)`
+//   (unguarded C04.14 over-approximation covering the `val_size == 0` arm).
+// - `flb_hash_table_exists` (`src/flb_hash_table.c:525-544`,
+//   `include/fluent-bit/flb_hash_table.h`): read-only scan of bucket
+//   `ht->table[hash % ht->size].chains` for `entry->hash == hash`; returns
+//   `FLB_TRUE` or `FLB_FALSE`. Borrows `ht` and `hash`.
+//
+// Fail-closed omission:
+// - `convert_string_to_lowercase` (`src/flb_hash_table.c:31-54`): returns a
+//   fresh caller-owned `flb_calloc` buffer when `output_buffer == NULL` and
+//   returns the borrowed `output_buffer` otherwise; cannot be stated
+//   unconditionally in `resource_contract_v1`.
+
+extern fn flb_hash_table_evict_random(ht: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ht);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_hash_table_evict_less_used(ht: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ht);
+    ensures normal resource_return_none();
+};
+
+extern fn entry_set_value(entry: ptr<mut, u8>,
+                          val: ptr<mut, u8>,
+                          val_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(entry);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_retained_by(val, entry);
+    ensures normal resource_borrowed(val_size);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_hash_table_exists(ht: ptr<mut, u8>, hash: u64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ht);
+    ensures normal resource_borrowed(hash);
+    ensures normal resource_return_none();
+};

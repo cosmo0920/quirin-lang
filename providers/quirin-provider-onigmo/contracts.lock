@@ -10,13 +10,17 @@
       "function": "onig_foreach_name",
       "module": "onigmo/names.qv",
       "contract_sha256": "f5fd5defbf94fce81ecad6c6a8e7c8d12c112aaa577f62df9f93628301fde892",
-      "pinned_at": "2026-11-25T01:13:22Z",
+      "pinned_at": "2026-12-25T15:48:19Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
             }
           ],
           "sites": [
@@ -51,13 +55,17 @@
       "function": "onig_free",
       "module": "onigmo/regex.qv",
       "contract_sha256": "226de8861a67d894d6fee9951d9a92386a7cc191d8f004b6673b7128e335592b",
-      "pinned_at": "2026-11-25T01:13:22Z",
+      "pinned_at": "2026-12-25T15:48:19Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
             }
           ],
           "sites": [
@@ -80,13 +88,17 @@
       "function": "onig_init",
       "module": "onigmo/init.qv",
       "contract_sha256": "b72d844fd47f7523e3e6cac922ea3a671caa156f05988a690ebd9bb52bffa131",
-      "pinned_at": "2026-11-25T01:13:22Z",
+      "pinned_at": "2026-12-25T15:48:19Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
             }
           ],
           "sites": [
@@ -109,13 +121,17 @@
       "function": "onig_match",
       "module": "onigmo/search.qv",
       "contract_sha256": "a0577ab619d24098e46c2c9f259ce1a2e442b0e0dec7a88c317d192d2671b1c5",
-      "pinned_at": "2026-11-30T04:24:47Z",
+      "pinned_at": "2026-12-25T15:48:19Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
             }
           ],
           "sites": [
@@ -138,13 +154,17 @@
       "function": "onig_name_to_backref_number",
       "module": "onigmo/search.qv",
       "contract_sha256": "91fc1ce7acf76dd3989b59322b41b18e46c0df25b2e27edcd32ecf878478ac40",
-      "pinned_at": "2026-11-25T01:13:22Z",
+      "pinned_at": "2026-12-25T15:48:19Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
             }
           ],
           "sites": [
@@ -173,13 +193,17 @@
       "function": "onig_new",
       "module": "onigmo/regex.qv",
       "contract_sha256": "2e6db4915c757fa66b59f50584310b05d95818191db4ebea467eea5936d6a223",
-      "pinned_at": "2026-11-25T01:13:22Z",
+      "pinned_at": "2026-12-25T15:48:19Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
             }
           ],
           "sites": [
@@ -199,10 +223,80 @@
       ]
     },
     {
+      "function": "onig_number_of_names",
+      "module": "onigmo/names.qv",
+      "contract_sha256": "477e7f29e4e4b76aa9eddf7931603d2c37214d9d14b45bfc09b76a82bd1a0bc1",
+      "pinned_at": "2026-12-25T15:48:19Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/onigmo/onigmo.h",
+              "kind": "declaration",
+              "declaration_sha256": "55fd5e0f447c02bd263b42a20b66cc251d0e3a222b2a3a5fcabde5376a5d7497"
+            },
+            {
+              "path": "lib/onigmo/regparse.c",
+              "kind": "definition",
+              "declaration_sha256": "f8568afef5ce85d229fb3f8548fdf86d87de39e7e4b9c6806202d92c54125b36",
+              "body_sha256": "20e71c00b9e851b51487acb135b4ef4e57ba6a965874b9c0ef4e0634c3efa6be"
+            },
+            {
+              "path": "lib/onigmo/regparse.c",
+              "kind": "definition",
+              "declaration_sha256": "f8568afef5ce85d229fb3f8548fdf86d87de39e7e4b9c6806202d92c54125b36",
+              "body_sha256": "6d54a63c257ae57f5d54979c0fece328e1c30c9553e0702afb382a00ed013ea5"
+            },
+            {
+              "path": "lib/onigmo/regparse.c",
+              "kind": "definition",
+              "declaration_sha256": "f8568afef5ce85d229fb3f8548fdf86d87de39e7e4b9c6806202d92c54125b36",
+              "body_sha256": "b2eb5cc0613516c5ee493dcff85b2c390d18c83adbf9dbcbf348d6e8dae2c942"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "onig_region_clear",
+      "module": "onigmo/region.qv",
+      "contract_sha256": "f325c55efacf221dd7010e3c8c415ef0cf0855a643dafa150e6b83657261e278",
+      "pinned_at": "2026-12-25T15:48:19Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/onigmo/onigmo.h",
+              "kind": "declaration",
+              "declaration_sha256": "35c7905355580092801c09c2c45474f4e1f74dc4231bb2ade18d4799582ff43a"
+            },
+            {
+              "path": "lib/onigmo/regexec.c",
+              "kind": "definition",
+              "declaration_sha256": "7ae1302a332ecaade379c351cd5b8e9f674cdb88e99716cb5bc7931bc7cce8f1",
+              "body_sha256": "99fa2633aba003fe87770ecbe82c4c41774480cc8333e1354093094217c2ee36"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "onig_region_free",
       "module": "onigmo/region.qv",
       "contract_sha256": "14c7ee5fcd576c25b9ecdc09b02de8254a2767b32b96db08401f6734db17f3e7",
-      "pinned_at": "2026-11-30T04:24:47Z",
+      "pinned_at": "2026-12-25T15:48:19Z",
       "identities": [
         {
           "reviewed_at": [
@@ -224,6 +318,27 @@
               "body_sha256": "42e9fd29637e505eec7de5c250d040683a094a2e5c0052e1f850af18399bb646"
             }
           ]
+        },
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/onigmo/onigmo.h",
+              "kind": "declaration",
+              "declaration_sha256": "856e66c9616c21ab5bed67dcd49d6bbf0d4eb82fcf87dab9e934be9cf95a609a"
+            },
+            {
+              "path": "lib/onigmo/regexec.c",
+              "kind": "definition",
+              "declaration_sha256": "d3a17acdaec8c8dc98be59b0e13618f55007f9b8415d2ae392dfbc6ab2189b5f",
+              "body_sha256": "e8d828567e7093b586201b9cb5c95ddd9b6a927ce08b1e72481c47f80e77a721"
+            }
+          ]
         }
       ]
     },
@@ -231,7 +346,7 @@
       "function": "onig_region_new",
       "module": "onigmo/region.qv",
       "contract_sha256": "e65e9fde74268af6731cbd1dcb2a32647675f2927d679ee2a54a0d0e404cb848",
-      "pinned_at": "2026-11-25T01:13:22Z",
+      "pinned_at": "2026-12-25T15:48:19Z",
       "identities": [
         {
           "reviewed_at": [
@@ -253,6 +368,27 @@
               "body_sha256": "916698ff10653f53a8d591165798293b81b49972eb6cf7a9b93ab748e5504b26"
             }
           ]
+        },
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/onigmo/onigmo.h",
+              "kind": "declaration",
+              "declaration_sha256": "237eb77aae432f05d9f00e06c8ec0edbd1af91da2b621c0caad7a28b9becd4a8"
+            },
+            {
+              "path": "lib/onigmo/regexec.c",
+              "kind": "definition",
+              "declaration_sha256": "c4ad6cd823722d18134d577fea81b94f3fbba8d6d01ea664a81ea2bee3990113",
+              "body_sha256": "4e59382f7c36fbcd496fcd536e53d73fd93c7961b3e4a88856602392c8aaeaa6"
+            }
+          ]
         }
       ]
     },
@@ -260,13 +396,17 @@
       "function": "onig_search",
       "module": "onigmo/search.qv",
       "contract_sha256": "2335373ba89132ababe1f50197d9044dde6c9bd3095ef4d2d997e004f319b8d3",
-      "pinned_at": "2026-11-30T04:24:47Z",
+      "pinned_at": "2026-12-25T15:48:19Z",
       "identities": [
         {
           "reviewed_at": [
             {
               "kind": "git",
               "revision": "046accf6aded7906f66a1baf0202da349e521736"
+            },
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
             }
           ],
           "sites": [
@@ -284,14 +424,48 @@
           ]
         }
       ]
+    },
+    {
+      "function": "onig_version",
+      "module": "onigmo/init.qv",
+      "contract_sha256": "7e15223597d4198e36d70c13ed58b4b890426c38c253df3aa5330e6f8b71916f",
+      "pinned_at": "2026-12-25T15:48:19Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/onigmo/onigmo.h",
+              "kind": "declaration",
+              "declaration_sha256": "0892184b6cdea36ec55d050c6b489b065492b329a84c4cf45d1c4a3c7352dda5"
+            },
+            {
+              "path": "lib/onigmo/onigmoposix.h",
+              "kind": "declaration",
+              "declaration_sha256": "0892184b6cdea36ec55d050c6b489b065492b329a84c4cf45d1c4a3c7352dda5"
+            },
+            {
+              "path": "lib/onigmo/regversion.c",
+              "kind": "definition",
+              "declaration_sha256": "d1d8b242a146ecb463e8d56d3f19cce6d5c55d7845d2a906fb3eaedd38bc39ae",
+              "body_sha256": "e5ad1589b60bb4d571e0167494675dee07e8f50bf7fda2b3768456239881d8d3"
+            }
+          ]
+        }
+      ]
     }
   ],
   "flexible": [],
   "library_versions": {
     "onigmo": {
       "version": "6.2.0",
-      "header": "/home/cosmo/Documents/GitHub/quirin-lang/private/fb-046accf6/fluent-bit-clang-source/lib/onigmo/onigmo.h",
-      "header_sha256": "6217b2834613955a58e26211923d215bf540db73e7daaca95c133545935312a1"
+      "header": "/media/Data/GitHub/quirin-lang/build/cycle19/clang/da48bebbd878116853252914d9766491449e770f/fluent-bit-clang-source/fluent-bit-clang-source/lib/onigmo/onigmo.h",
+      "header_sha256": "7ea127b78d6dfbfb6ec45a31b4989325d1a59e5e0bfb5872a4abfe35408c3afd"
     }
   }
 }

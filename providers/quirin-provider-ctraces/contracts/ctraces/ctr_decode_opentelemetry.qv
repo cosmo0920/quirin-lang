@@ -47,3 +47,36 @@ contract {
     ensures normal resource_released(ctr, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/ctraces/src/ctr_decode_opentelemetry.c`):
+// - `ctr_scope_span_set_scope` (`:541-563`): converts `scope->attributes` into
+//   fresh `ctr_attributes`, creates a fresh `ctr_instrumentation_scope`
+//   (copying `name` and `version`, destroying `ctr_attributes` on failure), and
+//   attaches it to `scope_span` via `ctr_scope_span_set_instrumentation_scope`.
+//   Borrows `scope_span` and `scope`; returns status `i32`.
+// - `ctr_span_set_links` (`:565-609`): iterates `links[0..n_links)`, creates
+//   each `ctr_link` owned by `ctr_span` via `ctr_link_create` (copying trace/
+//   span ID bytes), converts attributes via `convert_otel_attrs`, copies
+//   `trace_state`, `dropped_attributes_count`, and `flags`. Borrows `ctr_span`,
+//   `n_links`, and `links`; returns status `i32`.
+
+extern fn ctr_scope_span_set_scope(scope_span: ptr<mut, u8>,
+                                   scope: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(scope_span);
+    ensures normal resource_borrowed(scope);
+    ensures normal resource_return_none();
+};
+
+extern fn ctr_span_set_links(ctr_span: ptr<mut, u8>,
+                             n_links: usize,
+                             links: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctr_span);
+    ensures normal resource_borrowed(n_links);
+    ensures normal resource_borrowed(links);
+    ensures normal resource_return_none();
+};

@@ -63,3 +63,58 @@ contract {
     ensures normal resource_callback_invoked_or_default(get_variant, _, ctx);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AB4):
+// - `default_get_record_variant` (`src/flb_conditionals.c:28-55`, static):
+//   returns `NULL` if `!record || !rule`, else `record->cobj_metadata->variant`
+//   or `record->cobj_record->variant` (nullable pointer borrowed from `ctx`).
+// - `flb_condition_add_rule` (`src/flb_conditionals.c:239-259`,
+//   `include/fluent-bit/flb_conditionals.h:91-96`): allocates a new rule via
+//   `rule_create` copying `field` and `value` into owned rule fields, links it
+//   into `cond->rules` (released by `flb_condition_destroy`), and returns
+//   `FLB_TRUE`/`FLB_FALSE`. Both `enum flb_rule_operator` (`:54-65`) and
+//   `enum record_context_type` (`:37-45`) have only non-negative enumerators
+//   -> `u32` under C04.1 rule 12u. Borrows all arguments.
+// - `evaluate_rule` (`src/flb_conditionals.c:280-361`, static): translates
+//   `record_variant` via `flb_cfl_ra_translate` into a temporary `flb_sds_t`,
+//   evaluates the operator, and destroys `str_val` via `flb_sds_destroy`
+//   (`:359`) before returning `FLB_TRUE`/`FLB_FALSE`. Borrows `rule` and
+//   `record_variant`.
+//
+// Fail-closed omission:
+// - `rule_destroy`: multi-TU `static` name collision between
+//   `src/flb_conditionals.c:175-221` and `plugins/filter_expect/expect.c`.
+extern fn default_get_record_variant(rule: ptr<mut, u8>,
+                                     ctx: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(rule);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_borrowed_from(ctx, nullable);
+};
+
+extern fn flb_condition_add_rule(cond: ptr<mut, u8>,
+                                 field: ptr<const, u8>,
+                                 op: u32,
+                                 value: ptr<mut, u8>,
+                                 value_count: i32,
+                                 context: u32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cond);
+    ensures normal resource_borrowed(field);
+    ensures normal resource_borrowed(op);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(value_count);
+    ensures normal resource_borrowed(context);
+    ensures normal resource_return_none();
+};
+
+extern fn evaluate_rule(rule: ptr<mut, u8>,
+                        record_variant: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(rule);
+    ensures normal resource_borrowed(record_variant);
+    ensures normal resource_return_none();
+};

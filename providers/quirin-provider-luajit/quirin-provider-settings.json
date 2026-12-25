@@ -2,13 +2,12 @@
   "checkers": [
     {
       "functions": [
-        "lua_gettop"
-      ],
-      "module": "luajit/stack.qv",
-      "package": "checkers/luajit-check"
-    },
-    {
-      "functions": [
+        "lua_checkstack",
+        "lua_gettop",
+        "lua_insert",
+        "lua_pushvalue",
+        "lua_remove",
+        "lua_replace",
         "lua_settop"
       ],
       "module": "luajit/stack.qv",
@@ -16,48 +15,96 @@
     },
     {
       "functions": [
-        "lua_pushvalue"
+        "lua_checkstack",
+        "lua_gettop",
+        "lua_insert",
+        "lua_pushvalue",
+        "lua_remove",
+        "lua_replace",
+        "lua_settop"
       ],
       "module": "luajit/stack.qv",
       "package": "checkers/luajit-check"
     },
     {
       "functions": [
-        "lua_insert"
+        "lua_checkstack",
+        "lua_gettop",
+        "lua_insert",
+        "lua_pushvalue",
+        "lua_remove",
+        "lua_replace",
+        "lua_settop"
       ],
       "module": "luajit/stack.qv",
       "package": "checkers/luajit-check"
     },
     {
       "functions": [
-        "lua_remove"
+        "lua_checkstack",
+        "lua_gettop",
+        "lua_insert",
+        "lua_pushvalue",
+        "lua_remove",
+        "lua_replace",
+        "lua_settop"
       ],
       "module": "luajit/stack.qv",
       "package": "checkers/luajit-check"
     },
     {
       "functions": [
-        "lua_replace"
+        "lua_checkstack",
+        "lua_gettop",
+        "lua_insert",
+        "lua_pushvalue",
+        "lua_remove",
+        "lua_replace",
+        "lua_settop"
       ],
       "module": "luajit/stack.qv",
       "package": "checkers/luajit-check"
     },
     {
       "functions": [
-        "lua_checkstack"
+        "lua_checkstack",
+        "lua_gettop",
+        "lua_insert",
+        "lua_pushvalue",
+        "lua_remove",
+        "lua_replace",
+        "lua_settop"
       ],
       "module": "luajit/stack.qv",
       "package": "checkers/luajit-check"
     },
     {
       "functions": [
-        "lua_type"
+        "lua_checkstack",
+        "lua_gettop",
+        "lua_insert",
+        "lua_pushvalue",
+        "lua_remove",
+        "lua_replace",
+        "lua_settop"
       ],
-      "module": "luajit/inspect.qv",
+      "module": "luajit/stack.qv",
       "package": "checkers/luajit-check"
     },
     {
       "functions": [
+        "lua_iscfunction",
+        "lua_isnumber",
+        "lua_isstring",
+        "lua_isuserdata",
+        "lua_objlen",
+        "lua_rawequal",
+        "lua_toboolean",
+        "lua_tointeger",
+        "lua_tonumber",
+        "lua_topointer",
+        "lua_touserdata",
+        "lua_type",
         "lua_typename"
       ],
       "module": "luajit/inspect.qv",
@@ -65,118 +112,205 @@
     },
     {
       "functions": [
-        "lua_isnumber"
+        "lua_iscfunction",
+        "lua_isnumber",
+        "lua_isstring",
+        "lua_isuserdata",
+        "lua_objlen",
+        "lua_rawequal",
+        "lua_toboolean",
+        "lua_tointeger",
+        "lua_tonumber",
+        "lua_topointer",
+        "lua_touserdata",
+        "lua_type",
+        "lua_typename"
       ],
       "module": "luajit/inspect.qv",
       "package": "checkers/luajit-check"
     },
     {
       "functions": [
-        "lua_isstring"
+        "lua_iscfunction",
+        "lua_isnumber",
+        "lua_isstring",
+        "lua_isuserdata",
+        "lua_objlen",
+        "lua_rawequal",
+        "lua_toboolean",
+        "lua_tointeger",
+        "lua_tonumber",
+        "lua_topointer",
+        "lua_touserdata",
+        "lua_type",
+        "lua_typename"
       ],
       "module": "luajit/inspect.qv",
       "package": "checkers/luajit-check"
     },
     {
       "functions": [
-        "lua_rawequal"
+        "lua_iscfunction",
+        "lua_isnumber",
+        "lua_isstring",
+        "lua_isuserdata",
+        "lua_objlen",
+        "lua_rawequal",
+        "lua_toboolean",
+        "lua_tointeger",
+        "lua_tonumber",
+        "lua_topointer",
+        "lua_touserdata",
+        "lua_type",
+        "lua_typename"
       ],
       "module": "luajit/inspect.qv",
       "package": "checkers/luajit-check"
     },
     {
       "functions": [
-        "lua_tonumber"
+        "lua_iscfunction",
+        "lua_isnumber",
+        "lua_isstring",
+        "lua_isuserdata",
+        "lua_objlen",
+        "lua_rawequal",
+        "lua_toboolean",
+        "lua_tointeger",
+        "lua_tonumber",
+        "lua_topointer",
+        "lua_touserdata",
+        "lua_type",
+        "lua_typename"
       ],
       "module": "luajit/inspect.qv",
       "package": "checkers/luajit-check"
     },
     {
       "functions": [
-        "lua_tointeger"
+        "lua_iscfunction",
+        "lua_isnumber",
+        "lua_isstring",
+        "lua_isuserdata",
+        "lua_objlen",
+        "lua_rawequal",
+        "lua_toboolean",
+        "lua_tointeger",
+        "lua_tonumber",
+        "lua_topointer",
+        "lua_touserdata",
+        "lua_type",
+        "lua_typename"
       ],
       "module": "luajit/inspect.qv",
       "package": "checkers/luajit-check"
     },
     {
       "functions": [
-        "lua_toboolean"
+        "lua_iscfunction",
+        "lua_isnumber",
+        "lua_isstring",
+        "lua_isuserdata",
+        "lua_objlen",
+        "lua_rawequal",
+        "lua_toboolean",
+        "lua_tointeger",
+        "lua_tonumber",
+        "lua_topointer",
+        "lua_touserdata",
+        "lua_type",
+        "lua_typename"
       ],
       "module": "luajit/inspect.qv",
       "package": "checkers/luajit-check"
     },
     {
       "functions": [
-        "lua_objlen"
+        "lua_iscfunction",
+        "lua_isnumber",
+        "lua_isstring",
+        "lua_isuserdata",
+        "lua_objlen",
+        "lua_rawequal",
+        "lua_toboolean",
+        "lua_tointeger",
+        "lua_tonumber",
+        "lua_topointer",
+        "lua_touserdata",
+        "lua_type",
+        "lua_typename"
       ],
       "module": "luajit/inspect.qv",
       "package": "checkers/luajit-check"
     },
     {
       "functions": [
-        "lua_touserdata"
+        "lua_iscfunction",
+        "lua_isnumber",
+        "lua_isstring",
+        "lua_isuserdata",
+        "lua_objlen",
+        "lua_rawequal",
+        "lua_toboolean",
+        "lua_tointeger",
+        "lua_tonumber",
+        "lua_topointer",
+        "lua_touserdata",
+        "lua_type",
+        "lua_typename"
       ],
       "module": "luajit/inspect.qv",
       "package": "checkers/luajit-check"
     },
     {
       "functions": [
-        "lua_topointer"
+        "lua_iscfunction",
+        "lua_isnumber",
+        "lua_isstring",
+        "lua_isuserdata",
+        "lua_objlen",
+        "lua_rawequal",
+        "lua_toboolean",
+        "lua_tointeger",
+        "lua_tonumber",
+        "lua_topointer",
+        "lua_touserdata",
+        "lua_type",
+        "lua_typename"
       ],
       "module": "luajit/inspect.qv",
       "package": "checkers/luajit-check"
     },
     {
       "functions": [
-        "lua_pushnil"
+        "lua_iscfunction",
+        "lua_isnumber",
+        "lua_isstring",
+        "lua_isuserdata",
+        "lua_objlen",
+        "lua_rawequal",
+        "lua_toboolean",
+        "lua_tointeger",
+        "lua_tonumber",
+        "lua_topointer",
+        "lua_touserdata",
+        "lua_type",
+        "lua_typename"
       ],
-      "module": "luajit/push_raw.qv",
+      "module": "luajit/inspect.qv",
       "package": "checkers/luajit-check"
     },
     {
       "functions": [
-        "lua_pushnumber"
-      ],
-      "module": "luajit/push_raw.qv",
-      "package": "checkers/luajit-check"
-    },
-    {
-      "functions": [
-        "lua_pushinteger"
-      ],
-      "module": "luajit/push_raw.qv",
-      "package": "checkers/luajit-check"
-    },
-    {
-      "functions": [
-        "lua_pushboolean"
-      ],
-      "module": "luajit/push_raw.qv",
-      "package": "checkers/luajit-check"
-    },
-    {
-      "functions": [
-        "lua_rawgeti"
-      ],
-      "module": "luajit/push_raw.qv",
-      "package": "checkers/luajit-check"
-    },
-    {
-      "functions": [
-        "lua_rawget"
-      ],
-      "module": "luajit/push_raw.qv",
-      "package": "checkers/luajit-check"
-    },
-    {
-      "functions": [
-        "lua_getmetatable"
-      ],
-      "module": "luajit/push_raw.qv",
-      "package": "checkers/luajit-check"
-    },
-    {
-      "functions": [
+        "lua_getfenv",
+        "lua_getmetatable",
+        "lua_pushboolean",
+        "lua_pushinteger",
+        "lua_pushnil",
+        "lua_pushnumber",
+        "lua_rawget",
+        "lua_rawgeti",
+        "lua_setfenv",
         "lua_setmetatable"
       ],
       "module": "luajit/push_raw.qv",
@@ -184,69 +318,238 @@
     },
     {
       "functions": [
-        "lua_setfenv"
+        "lua_getfenv",
+        "lua_getmetatable",
+        "lua_pushboolean",
+        "lua_pushinteger",
+        "lua_pushnil",
+        "lua_pushnumber",
+        "lua_rawget",
+        "lua_rawgeti",
+        "lua_setfenv",
+        "lua_setmetatable"
       ],
       "module": "luajit/push_raw.qv",
       "package": "checkers/luajit-check"
     },
     {
       "functions": [
-        "luaL_newstate"
+        "lua_getfenv",
+        "lua_getmetatable",
+        "lua_pushboolean",
+        "lua_pushinteger",
+        "lua_pushnil",
+        "lua_pushnumber",
+        "lua_rawget",
+        "lua_rawgeti",
+        "lua_setfenv",
+        "lua_setmetatable"
+      ],
+      "module": "luajit/push_raw.qv",
+      "package": "checkers/luajit-check"
+    },
+    {
+      "functions": [
+        "lua_getfenv",
+        "lua_getmetatable",
+        "lua_pushboolean",
+        "lua_pushinteger",
+        "lua_pushnil",
+        "lua_pushnumber",
+        "lua_rawget",
+        "lua_rawgeti",
+        "lua_setfenv",
+        "lua_setmetatable"
+      ],
+      "module": "luajit/push_raw.qv",
+      "package": "checkers/luajit-check"
+    },
+    {
+      "functions": [
+        "lua_getfenv",
+        "lua_getmetatable",
+        "lua_pushboolean",
+        "lua_pushinteger",
+        "lua_pushnil",
+        "lua_pushnumber",
+        "lua_rawget",
+        "lua_rawgeti",
+        "lua_setfenv",
+        "lua_setmetatable"
+      ],
+      "module": "luajit/push_raw.qv",
+      "package": "checkers/luajit-check"
+    },
+    {
+      "functions": [
+        "lua_getfenv",
+        "lua_getmetatable",
+        "lua_pushboolean",
+        "lua_pushinteger",
+        "lua_pushnil",
+        "lua_pushnumber",
+        "lua_rawget",
+        "lua_rawgeti",
+        "lua_setfenv",
+        "lua_setmetatable"
+      ],
+      "module": "luajit/push_raw.qv",
+      "package": "checkers/luajit-check"
+    },
+    {
+      "functions": [
+        "lua_getfenv",
+        "lua_getmetatable",
+        "lua_pushboolean",
+        "lua_pushinteger",
+        "lua_pushnil",
+        "lua_pushnumber",
+        "lua_rawget",
+        "lua_rawgeti",
+        "lua_setfenv",
+        "lua_setmetatable"
+      ],
+      "module": "luajit/push_raw.qv",
+      "package": "checkers/luajit-check"
+    },
+    {
+      "functions": [
+        "lua_getfenv",
+        "lua_getmetatable",
+        "lua_pushboolean",
+        "lua_pushinteger",
+        "lua_pushnil",
+        "lua_pushnumber",
+        "lua_rawget",
+        "lua_rawgeti",
+        "lua_setfenv",
+        "lua_setmetatable"
+      ],
+      "module": "luajit/push_raw.qv",
+      "package": "checkers/luajit-check"
+    },
+    {
+      "functions": [
+        "lua_getfenv",
+        "lua_getmetatable",
+        "lua_pushboolean",
+        "lua_pushinteger",
+        "lua_pushnil",
+        "lua_pushnumber",
+        "lua_rawget",
+        "lua_rawgeti",
+        "lua_setfenv",
+        "lua_setmetatable"
+      ],
+      "module": "luajit/push_raw.qv",
+      "package": "checkers/luajit-check"
+    },
+    {
+      "functions": [
+        "luaJIT_setmode",
+        "luaL_newstate",
+        "luaL_openlibs",
+        "lua_close",
+        "lua_gc",
+        "lua_getallocf",
+        "lua_setallocf",
+        "lua_status"
       ],
       "module": "luajit/state.qv",
       "package": "checkers/luajit-check"
     },
     {
       "functions": [
-        "lua_close"
+        "luaJIT_setmode",
+        "luaL_newstate",
+        "luaL_openlibs",
+        "lua_close",
+        "lua_gc",
+        "lua_getallocf",
+        "lua_setallocf",
+        "lua_status"
       ],
       "module": "luajit/state.qv",
       "package": "checkers/luajit-check"
     },
     {
       "functions": [
-        "luaL_openlibs"
+        "luaJIT_setmode",
+        "luaL_newstate",
+        "luaL_openlibs",
+        "lua_close",
+        "lua_gc",
+        "lua_getallocf",
+        "lua_setallocf",
+        "lua_status"
       ],
       "module": "luajit/state.qv",
       "package": "checkers/luajit-check"
     },
     {
       "functions": [
-        "lua_gc"
+        "luaJIT_setmode",
+        "luaL_newstate",
+        "luaL_openlibs",
+        "lua_close",
+        "lua_gc",
+        "lua_getallocf",
+        "lua_setallocf",
+        "lua_status"
       ],
       "module": "luajit/state.qv",
       "package": "checkers/luajit-check"
     },
     {
       "functions": [
-        "luaJIT_setmode"
+        "luaJIT_setmode",
+        "luaL_newstate",
+        "luaL_openlibs",
+        "lua_close",
+        "lua_gc",
+        "lua_getallocf",
+        "lua_setallocf",
+        "lua_status"
       ],
       "module": "luajit/state.qv",
       "package": "checkers/luajit-check"
     },
     {
       "functions": [
-        "lua_getallocf"
+        "luaJIT_setmode",
+        "luaL_newstate",
+        "luaL_openlibs",
+        "lua_close",
+        "lua_gc",
+        "lua_getallocf",
+        "lua_setallocf",
+        "lua_status"
       ],
       "module": "luajit/state.qv",
       "package": "checkers/luajit-check"
     },
     {
       "functions": [
-        "lua_setallocf"
+        "luaJIT_setmode",
+        "luaL_newstate",
+        "luaL_openlibs",
+        "lua_close",
+        "lua_gc",
+        "lua_getallocf",
+        "lua_setallocf",
+        "lua_status"
       ],
       "module": "luajit/state.qv",
       "package": "checkers/luajit-check"
     },
     {
       "functions": [
-        "luaL_error"
-      ],
-      "module": "luajit/error.qv",
-      "package": "checkers/luajit-check"
-    },
-    {
-      "functions": [
+        "luaL_argerror",
+        "luaL_checkinteger",
+        "luaL_checklstring",
+        "luaL_checknumber",
+        "luaL_checktype",
+        "luaL_error",
         "lua_error"
       ],
       "module": "luajit/error.qv",
@@ -254,104 +557,101 @@
     },
     {
       "functions": [
-        "luaL_argerror"
+        "luaL_argerror",
+        "luaL_checkinteger",
+        "luaL_checklstring",
+        "luaL_checknumber",
+        "luaL_checktype",
+        "luaL_error",
+        "lua_error"
       ],
       "module": "luajit/error.qv",
       "package": "checkers/luajit-check"
     },
     {
       "functions": [
-        "luaL_checklstring"
+        "luaL_argerror",
+        "luaL_checkinteger",
+        "luaL_checklstring",
+        "luaL_checknumber",
+        "luaL_checktype",
+        "luaL_error",
+        "lua_error"
       ],
       "module": "luajit/error.qv",
       "package": "checkers/luajit-check"
     },
     {
       "functions": [
-        "luaL_checknumber"
+        "luaL_argerror",
+        "luaL_checkinteger",
+        "luaL_checklstring",
+        "luaL_checknumber",
+        "luaL_checktype",
+        "luaL_error",
+        "lua_error"
       ],
       "module": "luajit/error.qv",
       "package": "checkers/luajit-check"
     },
     {
       "functions": [
-        "luaL_checkinteger"
+        "luaL_argerror",
+        "luaL_checkinteger",
+        "luaL_checklstring",
+        "luaL_checknumber",
+        "luaL_checktype",
+        "luaL_error",
+        "lua_error"
       ],
       "module": "luajit/error.qv",
       "package": "checkers/luajit-check"
     },
     {
       "functions": [
-        "luaL_checktype"
+        "luaL_argerror",
+        "luaL_checkinteger",
+        "luaL_checklstring",
+        "luaL_checknumber",
+        "luaL_checktype",
+        "luaL_error",
+        "lua_error"
       ],
       "module": "luajit/error.qv",
       "package": "checkers/luajit-check"
     },
     {
       "functions": [
-        "lua_setfield"
+        "luaL_argerror",
+        "luaL_checkinteger",
+        "luaL_checklstring",
+        "luaL_checknumber",
+        "luaL_checktype",
+        "luaL_error",
+        "lua_error"
       ],
-      "module": "luajit/table_alloc.qv",
+      "module": "luajit/error.qv",
       "package": "checkers/luajit-check"
     },
     {
       "functions": [
-        "lua_getfield"
-      ],
-      "module": "luajit/table_alloc.qv",
-      "package": "checkers/luajit-check"
-    },
-    {
-      "functions": [
-        "lua_settable"
-      ],
-      "module": "luajit/table_alloc.qv",
-      "package": "checkers/luajit-check"
-    },
-    {
-      "functions": [
-        "lua_rawseti"
-      ],
-      "module": "luajit/table_alloc.qv",
-      "package": "checkers/luajit-check"
-    },
-    {
-      "functions": [
-        "lua_rawset"
-      ],
-      "module": "luajit/table_alloc.qv",
-      "package": "checkers/luajit-check"
-    },
-    {
-      "functions": [
-        "lua_next"
-      ],
-      "module": "luajit/table_alloc.qv",
-      "package": "checkers/luajit-check"
-    },
-    {
-      "functions": [
-        "lua_createtable"
-      ],
-      "module": "luajit/table_alloc.qv",
-      "package": "checkers/luajit-check"
-    },
-    {
-      "functions": [
-        "lua_pushlstring"
-      ],
-      "module": "luajit/table_alloc.qv",
-      "package": "checkers/luajit-check"
-    },
-    {
-      "functions": [
-        "lua_pushstring"
-      ],
-      "module": "luajit/table_alloc.qv",
-      "package": "checkers/luajit-check"
-    },
-    {
-      "functions": [
+        "luaL_buffinit",
+        "luaL_newmetatable",
+        "luaL_pushresult",
+        "luaL_ref",
+        "luaL_unref",
+        "lua_createtable",
+        "lua_getfield",
+        "lua_newuserdata",
+        "lua_next",
+        "lua_pushcclosure",
+        "lua_pushlightuserdata",
+        "lua_pushlstring",
+        "lua_pushstring",
+        "lua_rawset",
+        "lua_rawseti",
+        "lua_setfield",
+        "lua_settable",
         "lua_tolstring"
       ],
       "module": "luajit/table_alloc.qv",
@@ -359,104 +659,498 @@
     },
     {
       "functions": [
-        "lua_pushcclosure"
+        "luaL_buffinit",
+        "luaL_newmetatable",
+        "luaL_pushresult",
+        "luaL_ref",
+        "luaL_unref",
+        "lua_createtable",
+        "lua_getfield",
+        "lua_newuserdata",
+        "lua_next",
+        "lua_pushcclosure",
+        "lua_pushlightuserdata",
+        "lua_pushlstring",
+        "lua_pushstring",
+        "lua_rawset",
+        "lua_rawseti",
+        "lua_setfield",
+        "lua_settable",
+        "lua_tolstring"
       ],
       "module": "luajit/table_alloc.qv",
       "package": "checkers/luajit-check"
     },
     {
       "functions": [
-        "lua_pushlightuserdata"
+        "luaL_buffinit",
+        "luaL_newmetatable",
+        "luaL_pushresult",
+        "luaL_ref",
+        "luaL_unref",
+        "lua_createtable",
+        "lua_getfield",
+        "lua_newuserdata",
+        "lua_next",
+        "lua_pushcclosure",
+        "lua_pushlightuserdata",
+        "lua_pushlstring",
+        "lua_pushstring",
+        "lua_rawset",
+        "lua_rawseti",
+        "lua_setfield",
+        "lua_settable",
+        "lua_tolstring"
       ],
       "module": "luajit/table_alloc.qv",
       "package": "checkers/luajit-check"
     },
     {
       "functions": [
-        "lua_newuserdata"
+        "luaL_buffinit",
+        "luaL_newmetatable",
+        "luaL_pushresult",
+        "luaL_ref",
+        "luaL_unref",
+        "lua_createtable",
+        "lua_getfield",
+        "lua_newuserdata",
+        "lua_next",
+        "lua_pushcclosure",
+        "lua_pushlightuserdata",
+        "lua_pushlstring",
+        "lua_pushstring",
+        "lua_rawset",
+        "lua_rawseti",
+        "lua_setfield",
+        "lua_settable",
+        "lua_tolstring"
       ],
       "module": "luajit/table_alloc.qv",
       "package": "checkers/luajit-check"
     },
     {
       "functions": [
-        "luaL_ref"
+        "luaL_buffinit",
+        "luaL_newmetatable",
+        "luaL_pushresult",
+        "luaL_ref",
+        "luaL_unref",
+        "lua_createtable",
+        "lua_getfield",
+        "lua_newuserdata",
+        "lua_next",
+        "lua_pushcclosure",
+        "lua_pushlightuserdata",
+        "lua_pushlstring",
+        "lua_pushstring",
+        "lua_rawset",
+        "lua_rawseti",
+        "lua_setfield",
+        "lua_settable",
+        "lua_tolstring"
       ],
       "module": "luajit/table_alloc.qv",
       "package": "checkers/luajit-check"
     },
     {
       "functions": [
-        "luaL_unref"
+        "luaL_buffinit",
+        "luaL_newmetatable",
+        "luaL_pushresult",
+        "luaL_ref",
+        "luaL_unref",
+        "lua_createtable",
+        "lua_getfield",
+        "lua_newuserdata",
+        "lua_next",
+        "lua_pushcclosure",
+        "lua_pushlightuserdata",
+        "lua_pushlstring",
+        "lua_pushstring",
+        "lua_rawset",
+        "lua_rawseti",
+        "lua_setfield",
+        "lua_settable",
+        "lua_tolstring"
       ],
       "module": "luajit/table_alloc.qv",
       "package": "checkers/luajit-check"
     },
     {
       "functions": [
-        "luaL_newmetatable"
+        "luaL_buffinit",
+        "luaL_newmetatable",
+        "luaL_pushresult",
+        "luaL_ref",
+        "luaL_unref",
+        "lua_createtable",
+        "lua_getfield",
+        "lua_newuserdata",
+        "lua_next",
+        "lua_pushcclosure",
+        "lua_pushlightuserdata",
+        "lua_pushlstring",
+        "lua_pushstring",
+        "lua_rawset",
+        "lua_rawseti",
+        "lua_setfield",
+        "lua_settable",
+        "lua_tolstring"
       ],
       "module": "luajit/table_alloc.qv",
       "package": "checkers/luajit-check"
     },
     {
       "functions": [
-        "luaL_buffinit"
+        "luaL_buffinit",
+        "luaL_newmetatable",
+        "luaL_pushresult",
+        "luaL_ref",
+        "luaL_unref",
+        "lua_createtable",
+        "lua_getfield",
+        "lua_newuserdata",
+        "lua_next",
+        "lua_pushcclosure",
+        "lua_pushlightuserdata",
+        "lua_pushlstring",
+        "lua_pushstring",
+        "lua_rawset",
+        "lua_rawseti",
+        "lua_setfield",
+        "lua_settable",
+        "lua_tolstring"
       ],
       "module": "luajit/table_alloc.qv",
       "package": "checkers/luajit-check"
     },
     {
       "functions": [
-        "luaL_pushresult"
+        "luaL_buffinit",
+        "luaL_newmetatable",
+        "luaL_pushresult",
+        "luaL_ref",
+        "luaL_unref",
+        "lua_createtable",
+        "lua_getfield",
+        "lua_newuserdata",
+        "lua_next",
+        "lua_pushcclosure",
+        "lua_pushlightuserdata",
+        "lua_pushlstring",
+        "lua_pushstring",
+        "lua_rawset",
+        "lua_rawseti",
+        "lua_setfield",
+        "lua_settable",
+        "lua_tolstring"
       ],
       "module": "luajit/table_alloc.qv",
       "package": "checkers/luajit-check"
     },
     {
       "functions": [
-        "lua_call"
+        "luaL_buffinit",
+        "luaL_newmetatable",
+        "luaL_pushresult",
+        "luaL_ref",
+        "luaL_unref",
+        "lua_createtable",
+        "lua_getfield",
+        "lua_newuserdata",
+        "lua_next",
+        "lua_pushcclosure",
+        "lua_pushlightuserdata",
+        "lua_pushlstring",
+        "lua_pushstring",
+        "lua_rawset",
+        "lua_rawseti",
+        "lua_setfield",
+        "lua_settable",
+        "lua_tolstring"
+      ],
+      "module": "luajit/table_alloc.qv",
+      "package": "checkers/luajit-check"
+    },
+    {
+      "functions": [
+        "luaL_buffinit",
+        "luaL_newmetatable",
+        "luaL_pushresult",
+        "luaL_ref",
+        "luaL_unref",
+        "lua_createtable",
+        "lua_getfield",
+        "lua_newuserdata",
+        "lua_next",
+        "lua_pushcclosure",
+        "lua_pushlightuserdata",
+        "lua_pushlstring",
+        "lua_pushstring",
+        "lua_rawset",
+        "lua_rawseti",
+        "lua_setfield",
+        "lua_settable",
+        "lua_tolstring"
+      ],
+      "module": "luajit/table_alloc.qv",
+      "package": "checkers/luajit-check"
+    },
+    {
+      "functions": [
+        "luaL_buffinit",
+        "luaL_newmetatable",
+        "luaL_pushresult",
+        "luaL_ref",
+        "luaL_unref",
+        "lua_createtable",
+        "lua_getfield",
+        "lua_newuserdata",
+        "lua_next",
+        "lua_pushcclosure",
+        "lua_pushlightuserdata",
+        "lua_pushlstring",
+        "lua_pushstring",
+        "lua_rawset",
+        "lua_rawseti",
+        "lua_setfield",
+        "lua_settable",
+        "lua_tolstring"
+      ],
+      "module": "luajit/table_alloc.qv",
+      "package": "checkers/luajit-check"
+    },
+    {
+      "functions": [
+        "luaL_buffinit",
+        "luaL_newmetatable",
+        "luaL_pushresult",
+        "luaL_ref",
+        "luaL_unref",
+        "lua_createtable",
+        "lua_getfield",
+        "lua_newuserdata",
+        "lua_next",
+        "lua_pushcclosure",
+        "lua_pushlightuserdata",
+        "lua_pushlstring",
+        "lua_pushstring",
+        "lua_rawset",
+        "lua_rawseti",
+        "lua_setfield",
+        "lua_settable",
+        "lua_tolstring"
+      ],
+      "module": "luajit/table_alloc.qv",
+      "package": "checkers/luajit-check"
+    },
+    {
+      "functions": [
+        "luaL_buffinit",
+        "luaL_newmetatable",
+        "luaL_pushresult",
+        "luaL_ref",
+        "luaL_unref",
+        "lua_createtable",
+        "lua_getfield",
+        "lua_newuserdata",
+        "lua_next",
+        "lua_pushcclosure",
+        "lua_pushlightuserdata",
+        "lua_pushlstring",
+        "lua_pushstring",
+        "lua_rawset",
+        "lua_rawseti",
+        "lua_setfield",
+        "lua_settable",
+        "lua_tolstring"
+      ],
+      "module": "luajit/table_alloc.qv",
+      "package": "checkers/luajit-check"
+    },
+    {
+      "functions": [
+        "luaL_buffinit",
+        "luaL_newmetatable",
+        "luaL_pushresult",
+        "luaL_ref",
+        "luaL_unref",
+        "lua_createtable",
+        "lua_getfield",
+        "lua_newuserdata",
+        "lua_next",
+        "lua_pushcclosure",
+        "lua_pushlightuserdata",
+        "lua_pushlstring",
+        "lua_pushstring",
+        "lua_rawset",
+        "lua_rawseti",
+        "lua_setfield",
+        "lua_settable",
+        "lua_tolstring"
+      ],
+      "module": "luajit/table_alloc.qv",
+      "package": "checkers/luajit-check"
+    },
+    {
+      "functions": [
+        "luaL_buffinit",
+        "luaL_newmetatable",
+        "luaL_pushresult",
+        "luaL_ref",
+        "luaL_unref",
+        "lua_createtable",
+        "lua_getfield",
+        "lua_newuserdata",
+        "lua_next",
+        "lua_pushcclosure",
+        "lua_pushlightuserdata",
+        "lua_pushlstring",
+        "lua_pushstring",
+        "lua_rawset",
+        "lua_rawseti",
+        "lua_setfield",
+        "lua_settable",
+        "lua_tolstring"
+      ],
+      "module": "luajit/table_alloc.qv",
+      "package": "checkers/luajit-check"
+    },
+    {
+      "functions": [
+        "luaL_buffinit",
+        "luaL_newmetatable",
+        "luaL_pushresult",
+        "luaL_ref",
+        "luaL_unref",
+        "lua_createtable",
+        "lua_getfield",
+        "lua_newuserdata",
+        "lua_next",
+        "lua_pushcclosure",
+        "lua_pushlightuserdata",
+        "lua_pushlstring",
+        "lua_pushstring",
+        "lua_rawset",
+        "lua_rawseti",
+        "lua_setfield",
+        "lua_settable",
+        "lua_tolstring"
+      ],
+      "module": "luajit/table_alloc.qv",
+      "package": "checkers/luajit-check"
+    },
+    {
+      "functions": [
+        "luaL_buffinit",
+        "luaL_newmetatable",
+        "luaL_pushresult",
+        "luaL_ref",
+        "luaL_unref",
+        "lua_createtable",
+        "lua_getfield",
+        "lua_newuserdata",
+        "lua_next",
+        "lua_pushcclosure",
+        "lua_pushlightuserdata",
+        "lua_pushlstring",
+        "lua_pushstring",
+        "lua_rawset",
+        "lua_rawseti",
+        "lua_setfield",
+        "lua_settable",
+        "lua_tolstring"
+      ],
+      "module": "luajit/table_alloc.qv",
+      "package": "checkers/luajit-check"
+    },
+    {
+      "functions": [
+        "luaL_loadbuffer",
+        "luaL_loadfile",
+        "lua_call",
+        "lua_getinfo",
+        "lua_pcall",
+        "lua_sethook",
+        "lua_setupvalue"
       ],
       "module": "luajit/call_debug.qv",
       "package": "checkers/luajit-check"
     },
     {
       "functions": [
-        "lua_pcall"
+        "luaL_loadbuffer",
+        "luaL_loadfile",
+        "lua_call",
+        "lua_getinfo",
+        "lua_pcall",
+        "lua_sethook",
+        "lua_setupvalue"
       ],
       "module": "luajit/call_debug.qv",
       "package": "checkers/luajit-check"
     },
     {
       "functions": [
-        "luaL_loadbuffer"
+        "luaL_loadbuffer",
+        "luaL_loadfile",
+        "lua_call",
+        "lua_getinfo",
+        "lua_pcall",
+        "lua_sethook",
+        "lua_setupvalue"
       ],
       "module": "luajit/call_debug.qv",
       "package": "checkers/luajit-check"
     },
     {
       "functions": [
-        "luaL_loadfile"
+        "luaL_loadbuffer",
+        "luaL_loadfile",
+        "lua_call",
+        "lua_getinfo",
+        "lua_pcall",
+        "lua_sethook",
+        "lua_setupvalue"
       ],
       "module": "luajit/call_debug.qv",
       "package": "checkers/luajit-check"
     },
     {
       "functions": [
-        "lua_getinfo"
+        "luaL_loadbuffer",
+        "luaL_loadfile",
+        "lua_call",
+        "lua_getinfo",
+        "lua_pcall",
+        "lua_sethook",
+        "lua_setupvalue"
       ],
       "module": "luajit/call_debug.qv",
       "package": "checkers/luajit-check"
     },
     {
       "functions": [
-        "lua_sethook"
+        "luaL_loadbuffer",
+        "luaL_loadfile",
+        "lua_call",
+        "lua_getinfo",
+        "lua_pcall",
+        "lua_sethook",
+        "lua_setupvalue"
       ],
       "module": "luajit/call_debug.qv",
       "package": "checkers/luajit-check"
     },
     {
       "functions": [
+        "luaL_loadbuffer",
+        "luaL_loadfile",
+        "lua_call",
+        "lua_getinfo",
+        "lua_pcall",
+        "lua_sethook",
         "lua_setupvalue"
       ],
       "module": "luajit/call_debug.qv",
@@ -747,6 +1441,17 @@
       "variadic": false
     },
     {
+      "arity": 2,
+      "function": "lua_getfenv",
+      "module": "luajit/push_raw.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
       "arity": 3,
       "function": "lua_getfield",
       "module": "luajit/table_alloc.qv",
@@ -804,6 +1509,17 @@
     },
     {
       "arity": 2,
+      "function": "lua_iscfunction",
+      "module": "luajit/inspect.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
       "function": "lua_isnumber",
       "module": "luajit/inspect.qv",
       "parameters": [
@@ -816,6 +1532,17 @@
     {
       "arity": 2,
       "function": "lua_isstring",
+      "module": "luajit/inspect.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "lua_isuserdata",
       "module": "luajit/inspect.qv",
       "parameters": [
         "ptr<mut, u8>",
@@ -1141,6 +1868,16 @@
         "i32"
       ],
       "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "lua_status",
+      "module": "luajit/state.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
       "variadic": false
     },
     {

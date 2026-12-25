@@ -155,3 +155,52 @@ contract {
     ensures normal resource_released_if_heap(connection, nonnull);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AB1):
+// - `flb_connection_set_remote_host` (`src/flb_connection.c:134-147`,
+//   `include/fluent-bit/flb_connection.h`): copies `remote_host` bytes into
+//   embedded `connection->raw_remote_host` via `memcpy`; borrows both args,
+//   no allocation, free, or pointer retention.
+// - `flb_connection_enable_flags` (`src/flb_connection.c:216-219`,
+//   `include/fluent-bit/flb_connection.h`): bitwise-ORs `flags` into
+//   `connection->flags`; borrows both args.
+// - `flb_connection_disable_flags` (`src/flb_connection.c:221-224`,
+//   `include/fluent-bit/flb_connection.h`): clears `flags` bits from
+//   `connection->flags`; borrows both args.
+// - `flb_connection_unset_io_timeout` (`src/flb_connection.c:276-281`,
+//   `include/fluent-bit/flb_connection.h`): asserts `connection != NULL` and
+//   sets `connection->ts_io_timeout = -1`; borrows `connection`.
+
+extern fn flb_connection_set_remote_host(connection: ptr<mut, u8>,
+                                         remote_host: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(connection);
+    ensures normal resource_borrowed(remote_host);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_connection_enable_flags(connection: ptr<mut, u8>,
+                                      flags: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(connection);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_connection_disable_flags(connection: ptr<mut, u8>,
+                                       flags: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(connection);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_connection_unset_io_timeout(connection: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(connection);
+    ensures normal resource_return_none();
+};

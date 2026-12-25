@@ -185,3 +185,64 @@ contract {
     ensures normal resource_borrowed(entry_count);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cprofiles/src/cprof_encode_opentelemetry.c`):
+// - `destroy_value_type` (`:593-600`): NULL-tolerant destructor that frees
+//   `instance`.
+// - `destroy_line` (`:649-656`): NULL-tolerant destructor that frees
+//   `instance`.
+// - `destroy_location` (`:680-701`): NULL-tolerant destructor that destroys
+//   each `lines[0..n_lines)` via `destroy_line`, frees `lines` and
+//   `attribute_indices`, and frees `instance`.
+// - `destroy_keyvalueandunit` (`:703-713`): NULL-tolerant destructor that
+//   destroys `instance->value` via `otlp_any_value_destroy` and frees
+//   `instance`.
+// - `destroy_function` (`:715-722`): NULL-tolerant destructor that frees
+//   `instance`.
+// - `destroy_profile` (`:747-787`): NULL-tolerant destructor that destroys
+//   `sample_type`, `samples[0..n_samples)`, `period_type`, frees
+//   `attribute_indices` and releaseable `profile_id`/`original_payload*`
+//   buffers, and frees `instance`.
+
+extern fn destroy_value_type(instance: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(instance, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn destroy_line(instance: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(instance, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn destroy_location(instance: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(instance, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn destroy_keyvalueandunit(instance: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(instance, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn destroy_function(instance: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(instance, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn destroy_profile(instance: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(instance, nullable);
+    ensures normal resource_return_none();
+};

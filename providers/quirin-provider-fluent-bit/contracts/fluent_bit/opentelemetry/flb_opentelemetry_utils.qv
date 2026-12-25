@@ -148,3 +148,85 @@ contract {
     ensures normal resource_out_derived(value, wrapper, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`src/opentelemetry/flb_opentelemetry_utils.c`):
+// - `flb_otel_utils_json_payload_append_unwrapped_value` (`:365-495`):
+//   unwraps OTLP JSON value from borrowed `object`, copies converted value
+//   into `encoder` (freeing any temporary base64 decode buffer at `:428`),
+//   and writes `*encoder_result` before returning `0`; borrows all args.
+// - `flb_otel_utils_json_payload_append_converted_map` (`:497-556`),
+//   `flb_otel_utils_json_payload_append_converted_array` (`:558-594`),
+//   `flb_otel_utils_json_payload_append_converted_kvlist` (`:596-711`):
+//   copy converted values from borrowed `object` into `encoder` and commit
+//   or roll back the encoder scope; borrow all arguments, return status.
+// - `flb_otel_utils_convert_string_number_to_u64` (`:759-780`): copies up to
+//   31 digits into a stack buffer and parses via `strtoull`; borrows `str`
+//   and `len`.
+// - `flb_otel_utils_msgpack_object_to_cfl_variant` (`:1104-1215`): recursively
+//   clones borrowed `object` into a freshly allocated caller-owned
+//   `struct cfl_variant *` (copying strings/bytes with `referenced=CFL_FALSE`,
+//   destroying partial containers on error); returns nullable owned pointer.
+
+extern fn flb_otel_utils_json_payload_append_unwrapped_value(encoder: ptr<mut, u8>,
+                                                             target_field: i32,
+                                                             object: ptr<mut, u8>,
+                                                             encoder_result: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(encoder);
+    ensures normal resource_borrowed(target_field);
+    ensures normal resource_borrowed(object);
+    ensures normal resource_borrowed(encoder_result);
+    ensures normal resource_on_return(eq, 0, resource_written(encoder_result));
+    ensures normal resource_return_none();
+};
+
+extern fn flb_otel_utils_json_payload_append_converted_map(encoder: ptr<mut, u8>,
+                                                           target_field: i32,
+                                                           object: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(encoder);
+    ensures normal resource_borrowed(target_field);
+    ensures normal resource_borrowed(object);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_otel_utils_json_payload_append_converted_array(encoder: ptr<mut, u8>,
+                                                             target_field: i32,
+                                                             object: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(encoder);
+    ensures normal resource_borrowed(target_field);
+    ensures normal resource_borrowed(object);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_otel_utils_json_payload_append_converted_kvlist(encoder: ptr<mut, u8>,
+                                                              target_field: i32,
+                                                              object: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(encoder);
+    ensures normal resource_borrowed(target_field);
+    ensures normal resource_borrowed(object);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_otel_utils_convert_string_number_to_u64(str: ptr<mut, u8>,
+                                                      len: usize) -> u64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(str);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_otel_utils_msgpack_object_to_cfl_variant(object: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(object);
+    ensures normal resource_return_owned(nullable);
+};

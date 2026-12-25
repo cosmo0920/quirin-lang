@@ -113,3 +113,22 @@ contract {
     ensures normal resource_on_return(eq, 0, resource_written(payload_size));
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AB4):
+// - `decompress_snappy_dispatch` (`src/flb_compression.c:306-338`, static,
+//   unique across Fluent Bit): initializes `*output_size = 0`, lazily
+//   decompresses `context->read_buffer` into `snappy->buffer` (owned by
+//   `context->inner_context`, freed at `:332` once fully drained or by
+//   `flb_decompression_context_destroy`), copies up to `*output_size` bytes
+//   into caller-owned `output_buffer`, and writes `*output_size`. Borrows all
+//   arguments and returns `FLB_DECOMPRESSOR_*` status.
+extern fn decompress_snappy_dispatch(context: ptr<mut, u8>,
+                                     output_buffer: ptr<mut, u8>,
+                                     output_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(output_buffer);
+    ensures normal resource_borrowed(output_size);
+    ensures normal resource_return_none();
+};

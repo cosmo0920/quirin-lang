@@ -117,3 +117,27 @@ contract {
     ensures normal resource_interior_limited_released(pStream, state);
     ensures normal resource_return_none();
 };
+
+// `miniz.c:182-185`: returns static `MZ_VERSION` string literal.
+extern fn mz_version() -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+// `miniz.c:599-614`: returns static error description string literal or NULL.
+extern fn mz_error(err: i32) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(err);
+    ensures normal resource_return_none();
+};
+
+// `miniz.c:232-239`: reinitializes `pStream->state` in place without
+// allocating or freeing `pStream->state`.
+extern fn mz_deflateReset(pStream: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pStream);
+    ensures normal resource_return_none();
+};

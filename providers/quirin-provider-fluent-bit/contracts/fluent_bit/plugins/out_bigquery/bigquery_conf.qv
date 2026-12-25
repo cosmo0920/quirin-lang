@@ -36,3 +36,21 @@ contract {
     ensures normal resource_released(ctx, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `flb_bigquery_read_credentials_file`
+//   (`plugins/out_bigquery/bigquery_conf.c:43-171`): reads and parses JSON
+//   credentials from `creds` into interior `flb_sds_t` fields of `ctx_creds`,
+//   freeing temporary `buf`, `tokens`, and `tmp` on all paths; borrows all
+//   arguments and returns `0` or `-1`.
+
+extern fn flb_bigquery_read_credentials_file(ctx: ptr<mut, u8>,
+                                             creds: ptr<mut, u8>,
+                                             ctx_creds: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(creds);
+    ensures normal resource_borrowed(ctx_creds);
+    ensures normal resource_return_none();
+};

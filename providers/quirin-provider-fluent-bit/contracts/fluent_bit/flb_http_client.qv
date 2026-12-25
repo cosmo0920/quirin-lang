@@ -380,3 +380,124 @@ contract {
     ensures normal resource_borrowed(key_len);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AB1):
+// - `flb_http_buffer_available` (`src/flb_http_client.c:1198-1201`,
+//   `include/fluent-bit/flb_http_client.h`): returns `c->resp.data_size -
+//   c->resp.data_len`; pure read, borrows `c`.
+// - `flb_http_buffer_increase` (`src/flb_http_client.c:1209-1276`,
+//   `include/fluent-bit/flb_http_client.h`): reallocates internal
+//   `c->resp.data` in place, updates internal response pointers, writes
+//   allocated delta to `*out_size`, and returns `0`/`-1`; borrows all args.
+// - `flb_http_client_process_response_buffer` (`src/flb_http_client.c:1387-1394`,
+//   `include/fluent-bit/flb_http_client.h`): NULL-guarded wrapper around
+//   `process_data(c)`; borrows `c`.
+// - `flb_http_set_keepalive` (`src/flb_http_client.c:1486-1503`,
+//   `include/fluent-bit/flb_http_client.h`): checks `flb_stream_is_keepalive`
+//   and appends `"Connection: Keep-Alive"` via `flb_http_add_header`; borrows `c`.
+// - `flb_http_set_content_encoding_zstd` (`src/flb_http_client.c:1517-1526`,
+//   `include/fluent-bit/flb_http_client.h`): appends `"Content-Encoding: zstd"`
+//   via `flb_http_add_header`; borrows `c`.
+// - `flb_http_set_content_encoding_snappy` (`src/flb_http_client.c:1528-1537`,
+//   `include/fluent-bit/flb_http_client.h`): appends `"Content-Encoding: snappy"`
+//   via `flb_http_add_header`; borrows `c`.
+// - `flb_http_client_detach_connection` (`src/flb_http_client.c:1654-1657`,
+//   `include/fluent-bit/flb_http_client.h`): delegates to
+//   `http_client_unbind_connection(c)`; borrows `c`.
+// - `flb_http_set_callback_context` (`src/flb_http_client.c:1673-1678`,
+//   `include/fluent-bit/flb_http_client.h`): stores unowned `c->cb_ctx = cb_ctx`
+//   and returns `0`; borrows both args and retains `cb_ctx` in `c`.
+// - `flb_http_proxy_auth` (`src/flb_http_client.c:1834-1838`,
+//   `include/fluent-bit/flb_http_client.h`): delegates to
+//   `flb_http_add_auth_header` (`:1765-1826`), which allocates and frees a
+//   temporary buffer on all paths and appends a copied `Proxy-Authorization`
+//   header via `flb_http_add_header`; borrows all args.
+// - `flb_http_client_session_ingest` (`src/flb_http_client.c:3112-3151`,
+//   `include/fluent-bit/flb_http_client.h`): checks `max_wire_size` budget and
+//   dispatches to `flb_http1_client_session_ingest` or
+//   `flb_http2_client_session_ingest`; borrows all args.
+
+extern fn flb_http_buffer_available(c: ptr<mut, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_buffer_increase(c: ptr<mut, u8>,
+                                   size: usize,
+                                   out_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_client_process_response_buffer(c: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_set_keepalive(c: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_set_content_encoding_zstd(c: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_set_content_encoding_snappy(c: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_client_detach_connection(c: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_set_callback_context(c: ptr<mut, u8>,
+                                        cb_ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_borrowed(cb_ctx);
+    ensures normal resource_retained_by(cb_ctx, c);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_proxy_auth(c: ptr<mut, u8>,
+                              user: ptr<const, u8>,
+                              passwd: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_borrowed(user);
+    ensures normal resource_borrowed(passwd);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_client_session_ingest(session: ptr<mut, u8>,
+                                         buffer: ptr<mut, u8>,
+                                         length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(session);
+    ensures normal resource_borrowed(buffer);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_return_none();
+};

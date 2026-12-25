@@ -166,3 +166,85 @@ contract {
     ensures normal resource_written(result);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`src/opentelemetry/flb_opentelemetry_otlp_json.c`):
+// - `flb_opentelemetry_log_is_otlp` (`:914-936`): reads `log_event` metadata
+//   maps and returns `FLB_TRUE`/`FLB_FALSE`; borrows `log_event`.
+// - `flb_opentelemetry_logs_chunk_is_otlp` (`:938-969`): scans borrowed
+//   `event_chunk_data[0..event_chunk_size]` via a stack-local decoder that is
+//   destroyed on every path after successful init; returns `FLB_TRUE`/`FLB_FALSE`.
+// - `flb_opentelemetry_logs_to_otlp_json` (`:1871-1881`) and
+//   `flb_opentelemetry_logs_to_otlp_json_pretty` (`:1883-1893`): direct
+//   wrappers around `flb_opentelemetry_logs_to_otlp_json_render`; borrow all
+//   arguments, write `*result` whenever non-NULL, return nullable owned `flb_sds_t`.
+// - `flb_opentelemetry_metrics_to_otlp_json` (`:3336-3342`): direct wrapper
+//   around `flb_opentelemetry_metrics_to_otlp_json_render`; borrows `context`
+//   and `result`, writes `*result` whenever non-NULL, returns nullable owned `flb_sds_t`.
+// - `flb_opentelemetry_traces_to_otlp_json` (`:3957-3963`): direct wrapper
+//   around `flb_opentelemetry_traces_to_otlp_json_render`; borrows `context`
+//   and `result`, writes `*result` whenever non-NULL, returns nullable owned `flb_sds_t`.
+
+extern fn flb_opentelemetry_log_is_otlp(log_event: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(log_event);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_opentelemetry_logs_chunk_is_otlp(event_chunk_data: ptr<const, u8>,
+                                               event_chunk_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(event_chunk_data);
+    ensures normal resource_borrowed(event_chunk_size);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_opentelemetry_logs_to_otlp_json(event_chunk_data: ptr<const, u8>,
+                                              event_chunk_size: usize,
+                                              options: ptr<mut, u8>,
+                                              result: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(event_chunk_data);
+    ensures normal resource_borrowed(event_chunk_size);
+    ensures normal resource_borrowed(options);
+    ensures normal resource_borrowed(result);
+    ensures normal resource_written(result);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_opentelemetry_logs_to_otlp_json_pretty(event_chunk_data: ptr<const, u8>,
+                                                     event_chunk_size: usize,
+                                                     options: ptr<mut, u8>,
+                                                     result: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(event_chunk_data);
+    ensures normal resource_borrowed(event_chunk_size);
+    ensures normal resource_borrowed(options);
+    ensures normal resource_borrowed(result);
+    ensures normal resource_written(result);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_opentelemetry_metrics_to_otlp_json(context: ptr<mut, u8>,
+                                                 result: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(result);
+    ensures normal resource_written(result);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_opentelemetry_traces_to_otlp_json(context: ptr<mut, u8>,
+                                                result: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(result);
+    ensures normal resource_written(result);
+    ensures normal resource_return_owned(nullable);
+};

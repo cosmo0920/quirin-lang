@@ -110,3 +110,35 @@ contract {
     ensures normal resource_borrowed(s);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`src/unicode/flb_wchar.c`, unique `static` definitions across the tree):
+// - `flb_ascii_dsplen` (`:67-80`): inspects `*s` only; no allocation,
+//   release, or pointer retention.
+// - `flb_sjis_mblen` (`:259-273`): inspects `*s` only; no allocation,
+//   release, or pointer retention.
+// - `flb_sjis_verifychar` (`:299-326`): validates 1- or 2-byte SJIS sequence
+//   in `s[0..len)`; no allocation, release, or pointer retention.
+
+extern fn flb_ascii_dsplen(s: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(s);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_sjis_mblen(s: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(s);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_sjis_verifychar(s: ptr<const, u8>,
+                              len: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};

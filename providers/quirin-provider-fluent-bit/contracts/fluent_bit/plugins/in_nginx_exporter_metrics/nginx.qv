@@ -68,3 +68,43 @@ contract {
     ensures normal resource_borrowed(config);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `nginx_parse_stub_status` (`plugins/in_nginx_exporter_metrics/nginx.c:52-96`):
+//   splits `buf`, parses stub-status counters into `*status`, frees the split
+//   list on every exit path, and returns `0` or `-1`. Borrows `buf` and `status`.
+// - `nginx_collect_stub_status` (`plugins/in_nginx_exporter_metrics/nginx.c:108-199`):
+//   fetches and parses stub status over HTTP, releasing `data`, `client`, and
+//   `u_conn` on every exit path, and appends metrics to `ins`. Borrows all
+//   arguments and returns `0` or `-1`.
+// - `nginx_ctx_destroy` (`plugins/in_nginx_exporter_metrics/nginx.c:2573-2593`):
+//   dereferences `ctx` unconditionally, destroys `upstream`, `cmt`, and NGINX
+//   Plus metric structs, and calls `flb_free(ctx)`. Releases nonnull `ctx` and
+//   returns `0`.
+
+extern fn nginx_parse_stub_status(buf: ptr<mut, u8>,
+                                  status: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(status);
+    ensures normal resource_return_none();
+};
+
+extern fn nginx_collect_stub_status(ins: ptr<mut, u8>,
+                                    config: ptr<mut, u8>,
+                                    in_context: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(in_context);
+    ensures normal resource_return_none();
+};
+
+extern fn nginx_ctx_destroy(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ctx, nonnull);
+    ensures normal resource_return_none();
+};

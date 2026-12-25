@@ -201,3 +201,26 @@ contract {
     ensures normal resource_borrowed(path);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AB2):
+// - `flb_file_mkdir_safe` (`src/flb_file.c:271-292`, under
+//   `#ifndef FLB_SYSTEM_WINDOWS`, `include/fluent-bit/flb_file.h`): returns
+//   `-1` on NULL/empty `path` (`:276-279`); allocates temporary `directory`
+//   (`flb_malloc`, `:280`), opens via `flb_file_open_safe` (`:285`), frees
+//   `directory` unconditionally (`:286`), and closes `fd` on success (`:290`)
+//   before returning `0` (`:291`). No resource escapes; borrows `path` and
+//   `mode`.
+//
+// Fail-closed omission:
+// - `file_parent_open` (`src/flb_file.c:294-327`): simultaneously returns an
+//   owned directory descriptor (`>= 0`), writes an owned `flb_strdup` buffer
+//   into `*copy` (freed without clearing `*copy` on `< 0` error paths), and
+//   writes an interior pointer of `*copy` into `*name`.
+
+extern fn flb_file_mkdir_safe(path: ptr<const, u8>, mode: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(path);
+    ensures normal resource_borrowed(mode);
+    ensures normal resource_return_none();
+};

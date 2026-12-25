@@ -83,3 +83,74 @@ contract {
     ensures normal resource_borrowed(add_metadata);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_encode_prometheus_remote_write.c`):
+// - `cmt_encode_prometheus_remote_write_create` (`:1290-1423`): initializes a
+//   stack-local `struct cmt_prometheus_remote_write_context`, packs all metric
+//   families from `cmt`, renders to a fresh owned `cfl_sds_t` via
+//   `render_remote_write_context_to_sds`, cleans up the stack-local context via
+//   `cmt_destroy_prometheus_remote_write_context`, and returns the owned
+//   nullable `cfl_sds_t`. Borrows `cmt`.
+// - `cmt_encode_prometheus_remote_write_destroy` (`:1425-1428`): delegates to
+//   NULL-tolerant `cfl_sds_destroy(text)`. Releases `text` (`nullable`).
+// - `cmt_destroy_prometheus_remote_write_context` (`:188-237`): releases all
+//   interior `time_series_entries` and `metadata_entries` owned by `context`
+//   without freeing `context` itself. Borrows `context`.
+// - `render_remote_write_context_to_sds` (`:122-186`): allocates temporary
+//   `timeseries`/`metadata` arrays, packs into a fresh owned `cfl_sds_t` via
+//   `cfl_sds_create_size`, frees both temporary arrays on every path, and
+//   returns the owned nullable `cfl_sds_t`. Borrows `context`.
+// - `destroy_prometheus_sample_list` (`:334-349`): NULL-tolerant destructor
+//   that frees each non-NULL `sample_list[0..entry_count)` and frees
+//   `sample_list`. Borrows `entry_count`.
+// - `destroy_prometheus_label_list` (`:351-376`): NULL-tolerant destructor
+//   that destroys `name`/`value` SDS strings, frees each non-NULL
+//   `label_list[0..entry_count)`, and frees `label_list`. Borrows
+//   `entry_count`.
+
+extern fn cmt_encode_prometheus_remote_write_create(cmt: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmt);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn cmt_encode_prometheus_remote_write_destroy(text: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(text, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_destroy_prometheus_remote_write_context(context: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_return_none();
+};
+
+extern fn render_remote_write_context_to_sds(context: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn destroy_prometheus_sample_list(sample_list: ptr<mut, ptr<mut, u8>>,
+                                         entry_count: usize) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(sample_list, nullable);
+    ensures normal resource_borrowed(entry_count);
+    ensures normal resource_return_none();
+};
+
+extern fn destroy_prometheus_label_list(label_list: ptr<mut, ptr<mut, u8>>,
+                                        entry_count: usize) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(label_list, nullable);
+    ensures normal resource_borrowed(entry_count);
+    ensures normal resource_return_none();
+};

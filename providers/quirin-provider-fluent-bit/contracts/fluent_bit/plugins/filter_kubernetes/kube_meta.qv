@@ -28,3 +28,16 @@ contract {
     ensures normal resource_borrowed(meta);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `flb_kube_get_http_auth_header` (`plugins/filter_kubernetes/kube_meta.c:177-251`):
+//   refreshes `ctx->token` and `ctx->auth` from `ctx->kube_token_command` or
+//   `ctx->token_file`, freeing any temporary token buffer on failure. Borrows
+//   `ctx` and returns `0` or `-1`.
+
+extern fn flb_kube_get_http_auth_header(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};

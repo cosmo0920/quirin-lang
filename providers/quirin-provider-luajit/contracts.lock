@@ -800,6 +800,36 @@
       ]
     },
     {
+      "function": "lua_getfenv",
+      "module": "luajit/push_raw.qv",
+      "contract_sha256": "d653c4069956fbcced906ad36c90d3e67378878f55c398ecc7d511135653e6e8",
+      "pinned_at": "2026-12-25T15:48:19Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/luajit-c6ffc141/src/host/minilua.c",
+              "kind": "definition",
+              "declaration_sha256": "a2c9fc7ac301bd9cc0d33c55278ed011a4e01dc63303b99fcd0c7f7b1829b765",
+              "body_sha256": "8c511c3334aaf1278d8017dfce2df2aee27c58e537a440698bd72938c9d3641d"
+            },
+            {
+              "path": "lib/luajit-c6ffc141/src/lj_api.c",
+              "kind": "definition",
+              "declaration_sha256": "edcce3391bd7a4025f6307d2dd3b71774d0a14dbc84c45f90e37f9eb42749896",
+              "body_sha256": "f357c14809e422a7ee08503afb4d751e789b931feafe8368f5bbf0057eba0395"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "lua_getfield",
       "module": "luajit/table_alloc.qv",
       "contract_sha256": "741afaf9cc7389a475b32fe56577c97ac8c26d3c31a3751bc064584ee081010a",
@@ -975,6 +1005,36 @@
       ]
     },
     {
+      "function": "lua_iscfunction",
+      "module": "luajit/inspect.qv",
+      "contract_sha256": "19bb2ca51ccae57eaad5261c74fb34f470b98450695d677bcd35c248dd510ae9",
+      "pinned_at": "2026-12-25T15:48:19Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/luajit-c6ffc141/src/host/minilua.c",
+              "kind": "definition",
+              "declaration_sha256": "4be97d1a47733abefa8607db0672bec610fd2d850c37ccc43f8ca2367ac41f92",
+              "body_sha256": "73e63822b0b7eebd5551f37c61053e4f9a4352ab60c000c89d7f6af9559fd0cb"
+            },
+            {
+              "path": "lib/luajit-c6ffc141/src/lj_api.c",
+              "kind": "definition",
+              "declaration_sha256": "96c592b77af7ddaa67d06fd19547d7d10a3b07a352780746811fe2e032126643",
+              "body_sha256": "7527b8d3642605742bc88fb69ae31693cbc4804f1a359d938b2d09061b1cfbc2"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "lua_isnumber",
       "module": "luajit/inspect.qv",
       "contract_sha256": "00d4039df0d75829079a10462b6231d2f033c489eb43600488f164fbbb5a6767",
@@ -1037,6 +1097,30 @@
               "kind": "definition",
               "declaration_sha256": "b5cc59244aadf699b717865a90e29ce04d62b1167d661093b732bbd18f292d4d",
               "body_sha256": "de24ac0f6d15411030e0e39bf6d08feae8a00e85fe22ed9c70f15acde6582786"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "lua_isuserdata",
+      "module": "luajit/inspect.qv",
+      "contract_sha256": "e863d22a396387da6ca8eb269b8fc452c0dca58d40fa06e57da109b30f877bab",
+      "pinned_at": "2026-12-25T15:48:19Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/luajit-c6ffc141/src/lj_api.c",
+              "kind": "definition",
+              "declaration_sha256": "0427147550ea67c18dedc67f25616467fdf6545bee2384f40098a00dd4f5b106",
+              "body_sha256": "dd52120fdd4ba74f794fcc7a3ae1c83d9ceeef3e6b377d4ccae9535e83357a31"
             }
           ]
         }
@@ -2005,6 +2089,30 @@
               "path": "lib/luajit-c6ffc141/src/lua.h",
               "kind": "declaration",
               "declaration_sha256": "81a9e31406718beead8a7700295cd8b26ce3018af1b34b94c637adb513b83bc5"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "lua_status",
+      "module": "luajit/state.qv",
+      "contract_sha256": "8d56e3b9752dc310f44352dc2087036da0462eed2969f9a38bdc4947b7874a6e",
+      "pinned_at": "2026-12-25T15:48:19Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/luajit-c6ffc141/src/lj_api.c",
+              "kind": "definition",
+              "declaration_sha256": "7545afc8444b1d458e8229fe1255fd74944c006f0eb1e903e6cc019070ef3917",
+              "body_sha256": "a854f18dd60b999d630f80aef684823459140f80580f513efffbe882e9be0b65"
             }
           ]
         }

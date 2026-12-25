@@ -201,3 +201,23 @@ contract {
     ensures normal resource_callback_invoked_or_default(cmp, _, _, opaque);
     ensures normal resource_return_none();
 };
+
+// Card AB7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/librdkafka-2.15.0/src/rdkafka_partition.c:3232-3240`, prototype in
+// `lib/librdkafka-2.15.0/src/rdkafka.h:1074-1077`):
+// - `rd_kafka_topic_partition_list_add_range`: loops `start <= stop` calling
+//   `rd_kafka_topic_partition_list_add(rktparlist, topic, start)`, which
+//   duplicates `topic` internally and appends entries owned by `rktparlist`.
+//   Borrows all arguments; returns no resource.
+extern fn rd_kafka_topic_partition_list_add_range(rktparlist: ptr<mut, u8>,
+                                                  topic: ptr<const, u8>,
+                                                  start: i32,
+                                                  stop: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(rktparlist);
+    ensures normal resource_borrowed(topic);
+    ensures normal resource_borrowed(start);
+    ensures normal resource_borrowed(stop);
+    ensures normal resource_return_none();
+};

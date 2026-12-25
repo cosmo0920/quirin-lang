@@ -2,34 +2,19 @@
   "checkers": [
     {
       "functions": [
-        "sqlite3_prepare_v2"
-      ],
-      "module": "sqlite/stmt.qv",
-      "package": "checkers/sqlite-check"
-    },
-    {
-      "functions": [
-        "sqlite3_finalize"
-      ],
-      "module": "sqlite/stmt.qv",
-      "package": "checkers/sqlite-check"
-    },
-    {
-      "functions": [
-        "sqlite3_reset"
-      ],
-      "module": "sqlite/stmt.qv",
-      "package": "checkers/sqlite-check"
-    },
-    {
-      "functions": [
-        "sqlite3_clear_bindings"
-      ],
-      "module": "sqlite/stmt.qv",
-      "package": "checkers/sqlite-check"
-    },
-    {
-      "functions": [
+        "sqlite3_bind_int",
+        "sqlite3_bind_int64",
+        "sqlite3_bind_null",
+        "sqlite3_bind_text",
+        "sqlite3_clear_bindings",
+        "sqlite3_column_bytes",
+        "sqlite3_column_count",
+        "sqlite3_column_int",
+        "sqlite3_column_int64",
+        "sqlite3_column_text",
+        "sqlite3_finalize",
+        "sqlite3_prepare_v2",
+        "sqlite3_reset",
         "sqlite3_step"
       ],
       "module": "sqlite/stmt.qv",
@@ -37,97 +22,234 @@
     },
     {
       "functions": [
-        "sqlite3_bind_int64"
+        "sqlite3_bind_int",
+        "sqlite3_bind_int64",
+        "sqlite3_bind_null",
+        "sqlite3_bind_text",
+        "sqlite3_clear_bindings",
+        "sqlite3_column_bytes",
+        "sqlite3_column_count",
+        "sqlite3_column_int",
+        "sqlite3_column_int64",
+        "sqlite3_column_text",
+        "sqlite3_finalize",
+        "sqlite3_prepare_v2",
+        "sqlite3_reset",
+        "sqlite3_step"
       ],
       "module": "sqlite/stmt.qv",
       "package": "checkers/sqlite-check"
     },
     {
       "functions": [
-        "sqlite3_bind_text"
+        "sqlite3_bind_int",
+        "sqlite3_bind_int64",
+        "sqlite3_bind_null",
+        "sqlite3_bind_text",
+        "sqlite3_clear_bindings",
+        "sqlite3_column_bytes",
+        "sqlite3_column_count",
+        "sqlite3_column_int",
+        "sqlite3_column_int64",
+        "sqlite3_column_text",
+        "sqlite3_finalize",
+        "sqlite3_prepare_v2",
+        "sqlite3_reset",
+        "sqlite3_step"
       ],
       "module": "sqlite/stmt.qv",
       "package": "checkers/sqlite-check"
     },
     {
       "functions": [
-        "sqlite3_bind_int"
+        "sqlite3_bind_int",
+        "sqlite3_bind_int64",
+        "sqlite3_bind_null",
+        "sqlite3_bind_text",
+        "sqlite3_clear_bindings",
+        "sqlite3_column_bytes",
+        "sqlite3_column_count",
+        "sqlite3_column_int",
+        "sqlite3_column_int64",
+        "sqlite3_column_text",
+        "sqlite3_finalize",
+        "sqlite3_prepare_v2",
+        "sqlite3_reset",
+        "sqlite3_step"
       ],
       "module": "sqlite/stmt.qv",
       "package": "checkers/sqlite-check"
     },
     {
       "functions": [
-        "sqlite3_bind_null"
+        "sqlite3_bind_int",
+        "sqlite3_bind_int64",
+        "sqlite3_bind_null",
+        "sqlite3_bind_text",
+        "sqlite3_clear_bindings",
+        "sqlite3_column_bytes",
+        "sqlite3_column_count",
+        "sqlite3_column_int",
+        "sqlite3_column_int64",
+        "sqlite3_column_text",
+        "sqlite3_finalize",
+        "sqlite3_prepare_v2",
+        "sqlite3_reset",
+        "sqlite3_step"
       ],
       "module": "sqlite/stmt.qv",
       "package": "checkers/sqlite-check"
     },
     {
       "functions": [
-        "sqlite3_column_int64"
+        "sqlite3_bind_int",
+        "sqlite3_bind_int64",
+        "sqlite3_bind_null",
+        "sqlite3_bind_text",
+        "sqlite3_clear_bindings",
+        "sqlite3_column_bytes",
+        "sqlite3_column_count",
+        "sqlite3_column_int",
+        "sqlite3_column_int64",
+        "sqlite3_column_text",
+        "sqlite3_finalize",
+        "sqlite3_prepare_v2",
+        "sqlite3_reset",
+        "sqlite3_step"
       ],
       "module": "sqlite/stmt.qv",
       "package": "checkers/sqlite-check"
     },
     {
       "functions": [
-        "sqlite3_column_int"
+        "sqlite3_bind_int",
+        "sqlite3_bind_int64",
+        "sqlite3_bind_null",
+        "sqlite3_bind_text",
+        "sqlite3_clear_bindings",
+        "sqlite3_column_bytes",
+        "sqlite3_column_count",
+        "sqlite3_column_int",
+        "sqlite3_column_int64",
+        "sqlite3_column_text",
+        "sqlite3_finalize",
+        "sqlite3_prepare_v2",
+        "sqlite3_reset",
+        "sqlite3_step"
       ],
       "module": "sqlite/stmt.qv",
       "package": "checkers/sqlite-check"
     },
     {
       "functions": [
-        "sqlite3_column_text"
+        "sqlite3_bind_int",
+        "sqlite3_bind_int64",
+        "sqlite3_bind_null",
+        "sqlite3_bind_text",
+        "sqlite3_clear_bindings",
+        "sqlite3_column_bytes",
+        "sqlite3_column_count",
+        "sqlite3_column_int",
+        "sqlite3_column_int64",
+        "sqlite3_column_text",
+        "sqlite3_finalize",
+        "sqlite3_prepare_v2",
+        "sqlite3_reset",
+        "sqlite3_step"
       ],
       "module": "sqlite/stmt.qv",
       "package": "checkers/sqlite-check"
     },
     {
       "functions": [
-        "sqlite3_changes"
+        "sqlite3_bind_int",
+        "sqlite3_bind_int64",
+        "sqlite3_bind_null",
+        "sqlite3_bind_text",
+        "sqlite3_clear_bindings",
+        "sqlite3_column_bytes",
+        "sqlite3_column_count",
+        "sqlite3_column_int",
+        "sqlite3_column_int64",
+        "sqlite3_column_text",
+        "sqlite3_finalize",
+        "sqlite3_prepare_v2",
+        "sqlite3_reset",
+        "sqlite3_step"
       ],
-      "module": "sqlite/db.qv",
+      "module": "sqlite/stmt.qv",
       "package": "checkers/sqlite-check"
     },
     {
       "functions": [
-        "sqlite3_errmsg"
+        "sqlite3_bind_int",
+        "sqlite3_bind_int64",
+        "sqlite3_bind_null",
+        "sqlite3_bind_text",
+        "sqlite3_clear_bindings",
+        "sqlite3_column_bytes",
+        "sqlite3_column_count",
+        "sqlite3_column_int",
+        "sqlite3_column_int64",
+        "sqlite3_column_text",
+        "sqlite3_finalize",
+        "sqlite3_prepare_v2",
+        "sqlite3_reset",
+        "sqlite3_step"
       ],
-      "module": "sqlite/db.qv",
+      "module": "sqlite/stmt.qv",
       "package": "checkers/sqlite-check"
     },
     {
       "functions": [
-        "sqlite3_busy_timeout"
+        "sqlite3_bind_int",
+        "sqlite3_bind_int64",
+        "sqlite3_bind_null",
+        "sqlite3_bind_text",
+        "sqlite3_clear_bindings",
+        "sqlite3_column_bytes",
+        "sqlite3_column_count",
+        "sqlite3_column_int",
+        "sqlite3_column_int64",
+        "sqlite3_column_text",
+        "sqlite3_finalize",
+        "sqlite3_prepare_v2",
+        "sqlite3_reset",
+        "sqlite3_step"
       ],
-      "module": "sqlite/db.qv",
+      "module": "sqlite/stmt.qv",
       "package": "checkers/sqlite-check"
     },
     {
       "functions": [
-        "sqlite3_errstr"
+        "sqlite3_bind_int",
+        "sqlite3_bind_int64",
+        "sqlite3_bind_null",
+        "sqlite3_bind_text",
+        "sqlite3_clear_bindings",
+        "sqlite3_column_bytes",
+        "sqlite3_column_count",
+        "sqlite3_column_int",
+        "sqlite3_column_int64",
+        "sqlite3_column_text",
+        "sqlite3_finalize",
+        "sqlite3_prepare_v2",
+        "sqlite3_reset",
+        "sqlite3_step"
       ],
-      "module": "sqlite/db.qv",
+      "module": "sqlite/stmt.qv",
       "package": "checkers/sqlite-check"
     },
     {
       "functions": [
-        "sqlite3_last_insert_rowid"
-      ],
-      "module": "sqlite/db.qv",
-      "package": "checkers/sqlite-check"
-    },
-    {
-      "functions": [
-        "sqlite3_limit"
-      ],
-      "module": "sqlite/db.qv",
-      "package": "checkers/sqlite-check"
-    },
-    {
-      "functions": [
+        "sqlite3_busy_timeout",
+        "sqlite3_changes",
+        "sqlite3_errcode",
+        "sqlite3_errmsg",
+        "sqlite3_errstr",
+        "sqlite3_extended_errcode",
+        "sqlite3_last_insert_rowid",
+        "sqlite3_limit",
         "sqlite3_vfs_find"
       ],
       "module": "sqlite/db.qv",
@@ -135,13 +257,105 @@
     },
     {
       "functions": [
-        "sqlite3_free"
+        "sqlite3_busy_timeout",
+        "sqlite3_changes",
+        "sqlite3_errcode",
+        "sqlite3_errmsg",
+        "sqlite3_errstr",
+        "sqlite3_extended_errcode",
+        "sqlite3_last_insert_rowid",
+        "sqlite3_limit",
+        "sqlite3_vfs_find"
+      ],
+      "module": "sqlite/db.qv",
+      "package": "checkers/sqlite-check"
+    },
+    {
+      "functions": [
+        "sqlite3_busy_timeout",
+        "sqlite3_changes",
+        "sqlite3_errcode",
+        "sqlite3_errmsg",
+        "sqlite3_errstr",
+        "sqlite3_extended_errcode",
+        "sqlite3_last_insert_rowid",
+        "sqlite3_limit",
+        "sqlite3_vfs_find"
+      ],
+      "module": "sqlite/db.qv",
+      "package": "checkers/sqlite-check"
+    },
+    {
+      "functions": [
+        "sqlite3_busy_timeout",
+        "sqlite3_changes",
+        "sqlite3_errcode",
+        "sqlite3_errmsg",
+        "sqlite3_errstr",
+        "sqlite3_extended_errcode",
+        "sqlite3_last_insert_rowid",
+        "sqlite3_limit",
+        "sqlite3_vfs_find"
+      ],
+      "module": "sqlite/db.qv",
+      "package": "checkers/sqlite-check"
+    },
+    {
+      "functions": [
+        "sqlite3_busy_timeout",
+        "sqlite3_changes",
+        "sqlite3_errcode",
+        "sqlite3_errmsg",
+        "sqlite3_errstr",
+        "sqlite3_extended_errcode",
+        "sqlite3_last_insert_rowid",
+        "sqlite3_limit",
+        "sqlite3_vfs_find"
+      ],
+      "module": "sqlite/db.qv",
+      "package": "checkers/sqlite-check"
+    },
+    {
+      "functions": [
+        "sqlite3_busy_timeout",
+        "sqlite3_changes",
+        "sqlite3_errcode",
+        "sqlite3_errmsg",
+        "sqlite3_errstr",
+        "sqlite3_extended_errcode",
+        "sqlite3_last_insert_rowid",
+        "sqlite3_limit",
+        "sqlite3_vfs_find"
+      ],
+      "module": "sqlite/db.qv",
+      "package": "checkers/sqlite-check"
+    },
+    {
+      "functions": [
+        "sqlite3_busy_timeout",
+        "sqlite3_changes",
+        "sqlite3_errcode",
+        "sqlite3_errmsg",
+        "sqlite3_errstr",
+        "sqlite3_extended_errcode",
+        "sqlite3_last_insert_rowid",
+        "sqlite3_limit",
+        "sqlite3_vfs_find"
+      ],
+      "module": "sqlite/db.qv",
+      "package": "checkers/sqlite-check"
+    },
+    {
+      "functions": [
+        "sqlite3_free",
+        "sqlite3_mprintf"
       ],
       "module": "sqlite/mem.qv",
       "package": "checkers/sqlite-check"
     },
     {
       "functions": [
+        "sqlite3_free",
         "sqlite3_mprintf"
       ],
       "module": "sqlite/mem.qv",
@@ -249,6 +463,27 @@
     },
     {
       "arity": 2,
+      "function": "sqlite3_column_bytes",
+      "module": "sqlite/stmt.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "sqlite3_column_count",
+      "module": "sqlite/stmt.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
       "function": "sqlite3_column_int",
       "module": "sqlite/stmt.qv",
       "parameters": [
@@ -282,6 +517,16 @@
     },
     {
       "arity": 1,
+      "function": "sqlite3_errcode",
+      "module": "sqlite/db.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
       "function": "sqlite3_errmsg",
       "module": "sqlite/db.qv",
       "parameters": [
@@ -298,6 +543,16 @@
         "i32"
       ],
       "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "sqlite3_extended_errcode",
+      "module": "sqlite/db.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
       "variadic": false
     },
     {

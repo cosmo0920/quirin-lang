@@ -36,3 +36,66 @@ contract {
     ensures normal resource_released(ctx, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `chronicle_labels_destroy`
+//   (`plugins/out_chronicle/chronicle_conf.c:45-64`): unlinks and destroys all
+//   `struct flb_chronicle_label` entries in `ctx->labels`; borrows `ctx`.
+// - `chronicle_label_add`
+//   (`plugins/out_chronicle/chronicle_conf.c:66-110`): allocates a label with
+//   copied SDS key/value and optional record accessor, freeing partial
+//   allocations on error and linking into `ctx->labels` on success; borrows
+//   all arguments and returns `0` or `-1`.
+// - `flb_chronicle_read_credentials_file`
+//   (`plugins/out_chronicle/chronicle_conf.c:169-297`): reads and parses JSON
+//   credentials from `creds` into interior `flb_sds_t` fields of `ctx_creds`,
+//   freeing temporary `buf`, `tokens`, and `tmp` on all paths; borrows all
+//   arguments and returns `0` or `-1`.
+// - `chronicle_api_check_path_segment`
+//   (`plugins/out_chronicle/chronicle_conf.c:300-322`): validates characters
+//   in `value` as a request path segment; borrows all arguments and returns
+//   `0` or `-1`.
+
+extern fn chronicle_labels_destroy(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn chronicle_label_add(ctx: ptr<mut, u8>,
+                              key: ptr<mut, u8>,
+                              key_len: usize,
+                              value: ptr<mut, u8>,
+                              value_len: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(key_len);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(value_len);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_chronicle_read_credentials_file(ctx: ptr<mut, u8>,
+                                              creds: ptr<mut, u8>,
+                                              ctx_creds: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(creds);
+    ensures normal resource_borrowed(ctx_creds);
+    ensures normal resource_return_none();
+};
+
+extern fn chronicle_api_check_path_segment(ctx: ptr<mut, u8>,
+                                           name: ptr<const, u8>,
+                                           value: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};

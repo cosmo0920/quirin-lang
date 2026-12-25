@@ -208,3 +208,100 @@ contract {
     ensures normal resource_borrowed(in_remaining);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AB4):
+// - `gzip_header` (`src/flb_gzip.c:83-99`, static inline): writes the fixed
+//   10-byte gzip header into `buf`; borrows `buf`.
+// - `gzip_inflate_alloc` (`src/flb_gzip.c:755-760`, static): ignores `opaque`
+//   and returns `flb_calloc(items, size)` (owned nullable, released by
+//   `flb_free`/`gzip_inflate_free`).
+// - `gzip_inflate_free` (`src/flb_gzip.c:762-767`, static): ignores `opaque`
+//   and frees nullable `ptr` via `flb_free`.
+// - `flb_gzip_decompressor_process_optional_headers` (`src/flb_gzip.c:769-898`,
+//   static): parses optional gzip header fields from `context->read_buffer`
+//   and initializes `inner_context->miniz_stream` via `mz_inflateInit2` (owned
+//   by `inner_context`, released on stream end/error or destroy); borrows
+//   `context`.
+// - `flb_gzip_decompressor_process_body_chunk` (`src/flb_gzip.c:900-959`,
+//   static): inflates a chunk into `output_buffer`, updates `*output_length`
+//   and `context` state, and calls `mz_inflateEnd` on error or `MZ_STREAM_END`;
+//   borrows all arguments.
+// - `flb_gzip_decompressor_process_footer` (`src/flb_gzip.c:962-989`, static):
+//   validates the 8-byte CRC32/size trailer and resets `context->state`;
+//   borrows `context`.
+// - `flb_gzip_decompressor_dispatch` (`src/flb_gzip.c:991-1041`,
+//   `include/fluent-bit/flb_gzip.h:46-47`): dispatches across the stateful
+//   header/optional-headers/body/footer stages; borrows all arguments.
+// - `flb_is_http_session_gzip_compressed` (`src/flb_gzip.c:1075-1099`,
+//   `include/fluent-bit/flb_gzip.h:50`): scans `session->parser.headers_extra`
+//   for `Content-Encoding: gzip` without allocating or retaining pointers;
+//   borrows `session`.
+extern fn gzip_header(buf: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_return_none();
+};
+
+extern fn gzip_inflate_alloc(opaque: ptr<mut, u8>,
+                             items: usize,
+                             size: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(opaque);
+    ensures normal resource_borrowed(items);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn gzip_inflate_free(opaque: ptr<mut, u8>,
+                            ptr: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(opaque);
+    ensures normal resource_released(ptr, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_gzip_decompressor_process_optional_headers(context: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_gzip_decompressor_process_body_chunk(context: ptr<mut, u8>,
+                                                   output_buffer: ptr<mut, u8>,
+                                                   output_length: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(output_buffer);
+    ensures normal resource_borrowed(output_length);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_gzip_decompressor_process_footer(context: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_gzip_decompressor_dispatch(context: ptr<mut, u8>,
+                                         output_buffer: ptr<mut, u8>,
+                                         output_length: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(output_buffer);
+    ensures normal resource_borrowed(output_length);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_is_http_session_gzip_compressed(session: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(session);
+    ensures normal resource_return_none();
+};

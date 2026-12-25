@@ -25,3 +25,15 @@ contract {
     ensures normal resource_released(sampling_conditions, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `condition_type_str_to_int`
+//   (`plugins/processor_sampling/sampling_conditions.c:29-54`): read-only
+//   string-to-enum lookup. Borrows `type_str` and returns the enum tag or `-1`.
+
+extern fn condition_type_str_to_int(type_str: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(type_str);
+    ensures normal resource_return_none();
+};

@@ -19,3 +19,20 @@ contract {
     ensures normal resource_borrowed(sampling_condition);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `cond_attr_check_kvlist`
+//   (`plugins/processor_sampling/sampling_cond_attribute.c:26-115`): read-only
+//   attribute matcher against `kvlist`. Borrows all arguments and returns
+//   `FLB_TRUE` or `FLB_FALSE`.
+
+extern fn cond_attr_check_kvlist(ctx: ptr<mut, u8>,
+                                 kvlist: ptr<mut, u8>,
+                                 attribute_type: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(kvlist);
+    ensures normal resource_borrowed(attribute_type);
+    ensures normal resource_return_none();
+};

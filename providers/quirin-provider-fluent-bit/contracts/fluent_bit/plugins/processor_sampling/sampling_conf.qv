@@ -44,3 +44,35 @@ contract {
     ensures normal resource_released(ctx, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `sampling_type_lookup` (`plugins/processor_sampling/sampling_conf.c:25-38`):
+//   read-only string-to-enum lookup. Borrows `type_str` and returns enum tag or `-1`.
+// - `sampling_config_get_plugin` (`plugins/processor_sampling/sampling_conf.c:54-75`):
+//   returns a static plugin descriptor pointer or `NULL`. Borrows `type`.
+// - `sampling_config_process_rules` (`plugins/processor_sampling/sampling_conf.c:78-165`):
+//   populates `ctx->plugin_config_map` and `ctx->plugin_settings_properties`
+//   (both owned by `ctx`). Borrows `config` and `ctx`; returns `0` or `-1`.
+
+extern fn sampling_type_lookup(type_str: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(type_str);
+    ensures normal resource_return_none();
+};
+
+extern fn sampling_config_get_plugin(type: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(type);
+    ensures normal resource_return_none();
+};
+
+extern fn sampling_config_process_rules(config: ptr<mut, u8>,
+                                        ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};

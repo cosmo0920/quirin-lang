@@ -70,8 +70,8 @@
       "sha256": "6b55faa8ebff9ff4b25611ca52f52ad07a530976c6063854c6f3c98c5d192bf3"
     },
     "cfl/cfl_arena.qv": {
-      "clause_count": 60,
-      "declaration_count": 16,
+      "clause_count": 71,
+      "declaration_count": 18,
       "declarations": [
         {
           "clauses": 3,
@@ -317,13 +317,54 @@
             }
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "cfl_arena_alloc_external",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "borrowed",
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 7,
+          "name": "cfl_arena_alloc_sds",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "borrowed",
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "43d323fc8aaad0bd7e0f78d76078046ae4e9b638bc74bde715d277c00ed2da0a"
+      "sha256": "da2bbe3a745654240d2dd4ab325a03e79d689cbdb9ce000481e3f7e52d413202"
     },
     "cfl/cfl_array.qv": {
       "clause_count": 50,
@@ -1284,8 +1325,8 @@
       "sha256": "6e9e8a7acea2392e7dc9228a70628db411dbba73ae2ef8397e890fdd36826922"
     },
     "cfl/cfl_utils.qv": {
-      "clause_count": 8,
-      "declaration_count": 2,
+      "clause_count": 13,
+      "declaration_count": 3,
       "declarations": [
         {
           "clauses": 3,
@@ -1318,13 +1359,26 @@
             }
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "cfl_report_runtime_error_impl",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "10d6a35a3d0f436f56354e0c3c9a03e1f2c83f149e1a937fa8b1bc0551b010aa"
+      "sha256": "ee2306e377a59583c4045692ec727e874dd539546827076a53f31ee7086f0c16"
     },
     "cfl/cfl_variant.qv": {
       "clause_count": 92,

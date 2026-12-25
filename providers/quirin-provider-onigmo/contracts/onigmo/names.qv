@@ -50,3 +50,15 @@ contract {
     ensures normal resource_callback_invoked(func, _, _, _, _, reg, arg);
     ensures normal resource_return_none();
 };
+
+// onig_number_of_names (`regparse.c:631-640`): reads `reg->name_table` on
+// every call and returns `t->num_entries` (or 0 when `name_table` is NULL);
+// nothing is written or released. doc/API: "Return the number of names defined
+// in the pattern."
+extern fn onig_number_of_names(reg: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_library_version(onigmo, documented "6.1.2");
+    ensures normal resource_owned(reg, nonnull);
+    ensures normal resource_return_none();
+};

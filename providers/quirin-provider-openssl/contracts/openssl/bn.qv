@@ -350,3 +350,131 @@ contract {
     requires resource_library_version(openssl, documented "1.1.1");
     ensures normal resource_return_owned(nullable);
 };
+
+// Card AB10-OpenSSL-Wave-9. BN_signed_bin2bn:
+// https://docs.openssl.org/3.5/man3/BN_bn2bin/ (in `doc-snapshots.json`).
+// Twin of BN_bin2bn: converts the signed big-endian two's-complement integer
+// of length `len` at `s` into a BIGNUM; if `ret` is NULL a new BIGNUM is
+// allocated (with BN_FLG_MALLOCED, freed by BN_free), otherwise it is written
+// into `*ret`. First documented in the 3.5 series snapshot (`documented "3.5"`).
+// Bounded to NULL `ret` (`resource_literal_argument(ret, 0)`, C04.5). BIGNUM
+// is not reference counted and is no ex_data class; no callbacks are invoked.
+// Pinned prototype: `BIGNUM *BN_signed_bin2bn(const unsigned char *s, int len, BIGNUM *ret)`
+// (openssl/bn.h).
+extern fn BN_signed_bin2bn(s: ptr<const, u8>, len: i32, ret: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "3.5");
+    requires resource_literal_argument(ret, 0);
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(ret);
+    ensures normal resource_return_owned(nullable);
+};
+
+// Card AB10-OpenSSL-Wave-9. BN_signed_bn2bin:
+// https://docs.openssl.org/3.5/man3/BN_bn2bin/ (in `doc-snapshots.json`).
+// Twin of BN_bn2binpad: writes the signed big-endian two's-complement
+// representation of `a` into the caller-provided buffer `to` of size `tolen`
+// bytes, returning the byte count or -1 on error. First documented in the 3.5
+// series snapshot (`documented "3.5"`). Borrows all arguments, transfers or
+// returns no custody, and invokes no callbacks.
+// Pinned prototype: `int BN_signed_bn2bin(const BIGNUM *a, unsigned char *to, int tolen)`
+// (openssl/bn.h).
+extern fn BN_signed_bn2bin(a: ptr<const, u8>, to: ptr<mut, u8>, tolen: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "3.5");
+    ensures normal resource_borrowed(a);
+    ensures normal resource_borrowed(to);
+    ensures normal resource_borrowed(tolen);
+    ensures normal resource_return_none();
+};
+
+// Card AB10-OpenSSL-Wave-9. BN_signed_bn2lebin:
+// https://docs.openssl.org/3.5/man3/BN_bn2bin/ (in `doc-snapshots.json`).
+// Twin of BN_bn2lebinpad: writes the signed little-endian two's-complement
+// representation of `a` into the caller-provided buffer `to` of size `tolen`
+// bytes, returning the byte count or -1 on error. First documented in the 3.5
+// series snapshot (`documented "3.5"`). Borrows all arguments, transfers or
+// returns no custody, and invokes no callbacks.
+// Pinned prototype: `int BN_signed_bn2lebin(const BIGNUM *a, unsigned char *to, int tolen)`
+// (openssl/bn.h).
+extern fn BN_signed_bn2lebin(a: ptr<const, u8>, to: ptr<mut, u8>, tolen: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "3.5");
+    ensures normal resource_borrowed(a);
+    ensures normal resource_borrowed(to);
+    ensures normal resource_borrowed(tolen);
+    ensures normal resource_return_none();
+};
+
+// Card AB10-OpenSSL-Wave-9. BN_signed_bn2native:
+// https://docs.openssl.org/3.5/man3/BN_bn2bin/ (in `doc-snapshots.json`).
+// Twin of BN_bn2nativepad: writes the signed native-endian two's-complement
+// representation of `a` into the caller-provided buffer `to` of size `tolen`
+// bytes, returning the byte count or -1 on error. First documented in the 3.5
+// series snapshot (`documented "3.5"`). Borrows all arguments, transfers or
+// returns no custody, and invokes no callbacks.
+// Pinned prototype: `int BN_signed_bn2native(const BIGNUM *a, unsigned char *to, int tolen)`
+// (openssl/bn.h).
+extern fn BN_signed_bn2native(a: ptr<const, u8>, to: ptr<mut, u8>, tolen: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "3.5");
+    ensures normal resource_borrowed(a);
+    ensures normal resource_borrowed(to);
+    ensures normal resource_borrowed(tolen);
+    ensures normal resource_return_none();
+};
+
+// Card AB10-OpenSSL-Wave-9. BN_signed_lebin2bn:
+// https://docs.openssl.org/3.5/man3/BN_bn2bin/ (in `doc-snapshots.json`).
+// Twin of BN_lebin2bn: converts the signed little-endian two's-complement
+// integer of length `len` at `s` into a BIGNUM; if `ret` is NULL a new BIGNUM
+// is allocated (with BN_FLG_MALLOCED, freed by BN_free), otherwise it is
+// written into `*ret`. First documented in the 3.5 series snapshot
+// (`documented "3.5"`). Bounded to NULL `ret` (`resource_literal_argument(ret, 0)`,
+// C04.5). BIGNUM is not reference counted and is no ex_data class; no
+// callbacks are invoked.
+// Pinned prototype: `BIGNUM *BN_signed_lebin2bn(const unsigned char *s, int len, BIGNUM *ret)`
+// (openssl/bn.h).
+extern fn BN_signed_lebin2bn(s: ptr<const, u8>, len: i32, ret: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "3.5");
+    requires resource_literal_argument(ret, 0);
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(ret);
+    ensures normal resource_return_owned(nullable);
+};
+
+// Card AB10-OpenSSL-Wave-9. BN_signed_native2bn:
+// https://docs.openssl.org/3.5/man3/BN_bn2bin/ (in `doc-snapshots.json`).
+// Twin of BN_native2bn: converts the signed native-endian two's-complement
+// integer of length `len` at `s` into a BIGNUM; if `ret` is NULL a new BIGNUM
+// is allocated (with BN_FLG_MALLOCED, freed by BN_free), otherwise it is
+// written into `*ret`. First documented in the 3.5 series snapshot
+// (`documented "3.5"`). Bounded to NULL `ret` (`resource_literal_argument(ret, 0)`,
+// C04.5). BIGNUM is not reference counted and is no ex_data class; no
+// callbacks are invoked.
+// Pinned prototype: `BIGNUM *BN_signed_native2bn(const unsigned char *s, int len, BIGNUM *ret)`
+// (openssl/bn.h).
+extern fn BN_signed_native2bn(s: ptr<const, u8>, len: i32, ret: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "3.5");
+    requires resource_literal_argument(ret, 0);
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(ret);
+    ensures normal resource_return_owned(nullable);
+};

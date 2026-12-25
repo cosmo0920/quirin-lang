@@ -43,3 +43,12 @@ contract {
     requires resource_library_version(onigmo, documented "6.1.2");
     ensures normal resource_return_none();
 };
+
+// onig_version (`regversion.c:39-45`): returns the static `ONIG_VERSION_STRING`
+// literal; no argument, no custody. doc/API: "Return version string."
+extern fn onig_version() -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_library_version(onigmo, documented "6.1.2");
+    ensures normal resource_return_none();
+};

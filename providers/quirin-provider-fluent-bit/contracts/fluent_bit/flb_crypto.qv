@@ -112,3 +112,193 @@ contract {
     ensures normal resource_borrowed(output_length);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AB4):
+// - `flb_crypto_get_rsa_padding_type_by_id` (`src/flb_crypto.c:64-85`, static):
+//   pure scalar mapping from `FLB_CRYPTO_PADDING_*` to OpenSSL `RSA_*_PADDING`.
+// - `flb_crypto_import_pem_key` (`src/flb_crypto.c:107-154`, static): reads
+//   `key[0..key_length)` via a temporary `BIO_new_mem_buf` freed at `:150`;
+//   returns `FLB_CRYPTO_SUCCESS` (`0`) only when `*ingested_key != NULL`
+//   (`:145-146`), transferring a non-NULL caller-owned `EVP_PKEY *` (released
+//   by `EVP_PKEY_free`). On non-zero error, transfers no custody.
+// - `flb_crypto_build_rsa_public_key_from_components` (`src/flb_crypto.c:157-264`,
+//   static): copies `modulus_bytes` and `exponent_bytes` via `BN_bin2bn`,
+//   cleans up all temporary `BIGNUM`/`RSA` handles on every path (`:246-261`),
+//   and returns `FLB_CRYPTO_SUCCESS` (`0`) only with non-NULL caller-owned
+//   `*pkey` (`EVP_PKEY_free`); on error frees any partial `*pkey` and sets it
+//   to `NULL` (`:198-199`, `:236-237`).
+// - `flb_crypto_sign` (`:424-436`), `flb_crypto_encrypt` (`:438-450`),
+//   `flb_crypto_decrypt` (`:452-464`, `include/fluent-bit/flb_crypto.h:59-75`):
+//   thin wrappers delegating directly to `flb_crypto_transform`; borrow all
+//   arguments and return `FLB_CRYPTO_*` status.
+// - `flb_crypto_encrypt_simple` (`:497-525`), `flb_crypto_decrypt_simple`
+//   (`:527-554`, `include/fluent-bit/flb_crypto.h:87-101`): initialize a
+//   stack-local `struct flb_crypto`, run encrypt/decrypt, and call
+//   `flb_crypto_cleanup`; borrow all arguments and return status.
+// - `flb_crypto_verify` (`:605-668`, `include/fluent-bit/flb_crypto.h:111-115`):
+//   allocates a temporary `EVP_MD_CTX` (`:619`), runs `EVP_DigestVerify*`, and
+//   frees it via `EVP_MD_CTX_free` on every exit (`:631`, `:639`, `:652`,
+//   `:657`); borrows all arguments and returns status.
+// - `flb_crypto_verify_simple` (`:670-701`,
+//   `include/fluent-bit/flb_crypto.h:117-126`): stack-local `struct flb_crypto`
+//   wrapper around `flb_crypto_init_from_rsa_components`, `flb_crypto_verify`,
+//   and `flb_crypto_cleanup`; borrows all arguments and returns status.
+extern fn flb_crypto_get_rsa_padding_type_by_id(padding_type_id: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(padding_type_id);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_crypto_import_pem_key(key_type: i32,
+                                    key: ptr<mut, u8>,
+                                    key_length: usize,
+                                    ingested_key: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(key_type);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(key_length);
+    ensures normal resource_on_return(eq, 0, resource_out(ingested_key, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(ingested_key));
+    ensures normal resource_return_none();
+};
+
+extern fn flb_crypto_build_rsa_public_key_from_components(modulus_bytes: ptr<mut, u8>,
+                                                          modulus_len: usize,
+                                                          exponent_bytes: ptr<mut, u8>,
+                                                          exponent_len: usize,
+                                                          pkey: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(modulus_bytes);
+    ensures normal resource_borrowed(modulus_len);
+    ensures normal resource_borrowed(exponent_bytes);
+    ensures normal resource_borrowed(exponent_len);
+    ensures normal resource_on_return(eq, 0, resource_out(pkey, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(pkey));
+    ensures normal resource_return_none();
+};
+
+extern fn flb_crypto_sign(context: ptr<mut, u8>,
+                          input_buffer: ptr<mut, u8>,
+                          input_length: usize,
+                          output_buffer: ptr<mut, u8>,
+                          output_length: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(input_buffer);
+    ensures normal resource_borrowed(input_length);
+    ensures normal resource_borrowed(output_buffer);
+    ensures normal resource_borrowed(output_length);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_crypto_encrypt(context: ptr<mut, u8>,
+                             input_buffer: ptr<mut, u8>,
+                             input_length: usize,
+                             output_buffer: ptr<mut, u8>,
+                             output_length: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(input_buffer);
+    ensures normal resource_borrowed(input_length);
+    ensures normal resource_borrowed(output_buffer);
+    ensures normal resource_borrowed(output_length);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_crypto_decrypt(context: ptr<mut, u8>,
+                             input_buffer: ptr<mut, u8>,
+                             input_length: usize,
+                             output_buffer: ptr<mut, u8>,
+                             output_length: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(input_buffer);
+    ensures normal resource_borrowed(input_length);
+    ensures normal resource_borrowed(output_buffer);
+    ensures normal resource_borrowed(output_length);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_crypto_encrypt_simple(padding_type: i32,
+                                    key: ptr<mut, u8>,
+                                    key_length: usize,
+                                    input_buffer: ptr<mut, u8>,
+                                    input_length: usize,
+                                    output_buffer: ptr<mut, u8>,
+                                    output_length: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(padding_type);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(key_length);
+    ensures normal resource_borrowed(input_buffer);
+    ensures normal resource_borrowed(input_length);
+    ensures normal resource_borrowed(output_buffer);
+    ensures normal resource_borrowed(output_length);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_crypto_decrypt_simple(padding_type: i32,
+                                    key: ptr<mut, u8>,
+                                    key_length: usize,
+                                    input_buffer: ptr<mut, u8>,
+                                    input_length: usize,
+                                    output_buffer: ptr<mut, u8>,
+                                    output_length: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(padding_type);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(key_length);
+    ensures normal resource_borrowed(input_buffer);
+    ensures normal resource_borrowed(input_length);
+    ensures normal resource_borrowed(output_buffer);
+    ensures normal resource_borrowed(output_length);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_crypto_verify(context: ptr<mut, u8>,
+                            data: ptr<mut, u8>,
+                            data_length: usize,
+                            signature: ptr<mut, u8>,
+                            signature_length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(data_length);
+    ensures normal resource_borrowed(signature);
+    ensures normal resource_borrowed(signature_length);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_crypto_verify_simple(padding_type: i32,
+                                   digest_algorithm: i32,
+                                   modulus_bytes: ptr<mut, u8>,
+                                   modulus_len: usize,
+                                   exponent_bytes: ptr<mut, u8>,
+                                   exponent_len: usize,
+                                   data: ptr<mut, u8>,
+                                   data_length: usize,
+                                   signature: ptr<mut, u8>,
+                                   signature_length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(padding_type);
+    ensures normal resource_borrowed(digest_algorithm);
+    ensures normal resource_borrowed(modulus_bytes);
+    ensures normal resource_borrowed(modulus_len);
+    ensures normal resource_borrowed(exponent_bytes);
+    ensures normal resource_borrowed(exponent_len);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(data_length);
+    ensures normal resource_borrowed(signature);
+    ensures normal resource_borrowed(signature_length);
+    ensures normal resource_return_none();
+};

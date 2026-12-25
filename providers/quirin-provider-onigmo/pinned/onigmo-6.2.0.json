@@ -2,9 +2,9 @@
  "schema_version": 1,
  "generated_by": "providers/quirin-provider-onigmo/scripts/pin_prototypes.py",
  "version": "6.2.0",
- "provenance": "Fluent Bit 046accf6aded7906f66a1baf0202da349e521736 lib/onigmo (vendored Onigmo)",
+ "provenance": "Fluent Bit da48bebbd878116853252914d9766491449e770f lib/onigmo (vendored Onigmo)",
  "headers": {
-  "onigmo.h": "6217b2834613955a58e26211923d215bf540db73e7daaca95c133545935312a1"
+  "onigmo.h": "7ea127b78d6dfbfb6ec45a31b4989325d1a59e5e0bfb5872a4abfe35408c3afd"
  },
  "typedefs": {
   "OnigEncoding": "const struct OnigEncodingTypeST *",
@@ -117,6 +117,30 @@
     "OnigErrorInfo *"
    ]
   },
+  "onig_number_of_names": {
+   "declaration": "int onig_number_of_names(const OnigRegexType *reg)",
+   "header": "onigmo.h",
+   "result": "int",
+   "parameters": [
+    "const OnigRegexType *"
+   ],
+   "canonical_result": "int",
+   "canonical_parameters": [
+    "const OnigRegexType *"
+   ]
+  },
+  "onig_region_clear": {
+   "declaration": "void onig_region_clear(OnigRegion* region)",
+   "header": "onigmo.h",
+   "result": "void",
+   "parameters": [
+    "OnigRegion *"
+   ],
+   "canonical_result": "void",
+   "canonical_parameters": [
+    "struct re_registers *"
+   ]
+  },
   "onig_region_free": {
    "declaration": "void onig_region_free(OnigRegion* region, int free_self)",
    "header": "onigmo.h",
@@ -162,6 +186,14 @@
     "struct re_registers *",
     "unsigned int"
    ]
+  },
+  "onig_version": {
+   "declaration": "const char* onig_version(void)",
+   "header": "onigmo.h",
+   "result": "const char *",
+   "parameters": [],
+   "canonical_result": "const char *",
+   "canonical_parameters": []
   }
  }
 }

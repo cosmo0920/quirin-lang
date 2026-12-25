@@ -161,3 +161,41 @@ contract {
     ensures normal resource_borrowed(e);
     ensures normal resource_return_none();
 };
+
+// Card AB10-OpenSSL-Wave-9. ERR_peek_error_func:
+// https://docs.openssl.org/3.5/man3/ERR_get_error/ (in `doc-snapshots.json`).
+// HISTORY (3.5): "ERR_peek_error_func(), ERR_peek_last_error_func(),
+// ERR_peek_error_data(), ERR_peek_last_error_data(), ERR_peek_error_all() and
+// ERR_peek_last_error_all() were added in OpenSSL 3.0." DESCRIPTION (3.5):
+// returns the earliest error code from the thread's error queue without
+// modifying it and, if `func` is non-NULL, stores a pointer to the static
+// function-name string (or NULL) in `*func`. Borrows `func`, returns a scalar
+// error code, transfers or returns no custody, and invokes no callbacks.
+// Pinned prototype: `unsigned long ERR_peek_error_func(const char **func)`
+// (openssl/err.h).
+extern fn ERR_peek_error_func(func: ptr<mut, ptr<const, u8>>) -> u64
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "3.0.0");
+    ensures normal resource_borrowed(func);
+    ensures normal resource_return_none();
+};
+
+// Card AB10-OpenSSL-Wave-9. ERR_peek_last_error_func:
+// https://docs.openssl.org/3.5/man3/ERR_get_error/ (in `doc-snapshots.json`).
+// HISTORY (3.5): added in OpenSSL 3.0. DESCRIPTION (3.5): returns the latest
+// error code from the thread's error queue without modifying it and, if `func`
+// is non-NULL, stores a pointer to the static function-name string (or NULL)
+// in `*func`. Borrows `func`, returns a scalar error code, transfers or
+// returns no custody, and invokes no callbacks.
+// Pinned prototype: `unsigned long ERR_peek_last_error_func(const char **func)`
+// (openssl/err.h).
+extern fn ERR_peek_last_error_func(func: ptr<mut, ptr<const, u8>>) -> u64
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "3.0.0");
+    ensures normal resource_borrowed(func);
+    ensures normal resource_return_none();
+};

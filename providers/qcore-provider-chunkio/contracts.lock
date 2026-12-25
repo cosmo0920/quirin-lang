@@ -3294,6 +3294,35 @@
       ]
     },
     {
+      "function": "cio_qsort",
+      "module": "chunkio/chunkio.qv",
+      "contract_sha256": "b3d3485e0c5707d2ada88ef37b6b361c4ca9f8eef90b7af3c95770a10a19cb04",
+      "pinned_at": "2026-12-25T15:47:19Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/chunkio/include/chunkio/chunkio.h",
+              "kind": "declaration",
+              "declaration_sha256": "2e0d370be64c2df690a7e9fc7166aa8146f7fbb2d04524dea42d153e04f82bfd"
+            },
+            {
+              "path": "lib/chunkio/src/chunkio.c",
+              "kind": "definition",
+              "declaration_sha256": "2e0d370be64c2df690a7e9fc7166aa8146f7fbb2d04524dea42d153e04f82bfd",
+              "body_sha256": "a33bba23de410a4a007135a8d08780d2592aa8d72a0499a6ac0cb20968527738"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "cio_scan_dump",
       "module": "chunkio/cio_scan.qv",
       "contract_sha256": "9f65950fc835bcfcf87663a82e17b1221f36cc07e836dbdb150d5fb8ada80f51",

@@ -22,3 +22,86 @@ contract {
     ensures normal resource_released(bulk, nonnull);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `influxdb_bulk_buffer` (`plugins/out_influxdb/influxdb_bulk.c:46-65`):
+//   grows `bulk->ptr` via `flb_realloc` when needed (owned by `bulk`); borrows
+//   `bulk` and `required`, returns `0` or `-1`.
+// - `influxdb_bulk_append_header`
+//   (`plugins/out_influxdb/influxdb_bulk.c:98-136`): appends measurement tag
+//   and optional sequence metadata to `bulk`; borrows all arguments and
+//   returns `0` or `-1`.
+// - `influxdb_bulk_append_kv`
+//   (`plugins/out_influxdb/influxdb_bulk.c:138-185`): appends escaped
+//   key/value pair to `bulk`; borrows all arguments and returns `0` or `-1`.
+// - `influxdb_bulk_append_timestamp`
+//   (`plugins/out_influxdb/influxdb_bulk.c:187-210`): appends nanosecond
+//   timestamp formatted from `t` to `bulk`; borrows `bulk` and `t`, returns
+//   `0` or `-1`.
+// - `influxdb_bulk_append_bulk`
+//   (`plugins/out_influxdb/influxdb_bulk.c:212-233`): appends `bulk_from`
+//   bytes into `bulk_to` with `separator`; borrows all arguments and returns
+//   `0` or `-1`.
+
+extern fn influxdb_bulk_buffer(bulk: ptr<mut, u8>,
+                               required: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(bulk);
+    ensures normal resource_borrowed(required);
+    ensures normal resource_return_none();
+};
+
+extern fn influxdb_bulk_append_header(bulk: ptr<mut, u8>,
+                                      tag: ptr<const, u8>,
+                                      tag_len: i32,
+                                      seq_n: u64,
+                                      seq: ptr<const, u8>,
+                                      seq_len: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(bulk);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_borrowed(seq_n);
+    ensures normal resource_borrowed(seq);
+    ensures normal resource_borrowed(seq_len);
+    ensures normal resource_return_none();
+};
+
+extern fn influxdb_bulk_append_kv(bulk: ptr<mut, u8>,
+                                  key: ptr<const, u8>,
+                                  k_len: i32,
+                                  val: ptr<const, u8>,
+                                  v_len: i32,
+                                  quote: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(bulk);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(k_len);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_borrowed(v_len);
+    ensures normal resource_borrowed(quote);
+    ensures normal resource_return_none();
+};
+
+extern fn influxdb_bulk_append_timestamp(bulk: ptr<mut, u8>,
+                                         t: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(bulk);
+    ensures normal resource_borrowed(t);
+    ensures normal resource_return_none();
+};
+
+extern fn influxdb_bulk_append_bulk(bulk_to: ptr<mut, u8>,
+                                    bulk_from: ptr<mut, u8>,
+                                    separator: i8) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(bulk_to);
+    ensures normal resource_borrowed(bulk_from);
+    ensures normal resource_borrowed(separator);
+    ensures normal resource_return_none();
+};

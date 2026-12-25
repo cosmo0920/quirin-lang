@@ -38,3 +38,55 @@ contract {
     ensures normal resource_released(packer, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `ml_split_message_packer_write` (`plugins/filter_multiline/ml_concat.c:342-374`):
+//   looks up `multiline_key_content` in `map` and appends the content to
+//   `packer->buf`. Borrows all arguments and returns `0` or `-1`.
+// - `ml_split_message_packer_exceeds` (`plugins/filter_multiline/ml_concat.c:382-420`):
+//   read-only predicate checking whether appending `map`'s content would exceed
+//   `limit`. Borrows all arguments and returns `FLB_TRUE` or `FLB_FALSE`.
+// - `ml_split_message_packer_truncated` (`plugins/filter_multiline/ml_concat.c:426-432`):
+//   appends `multiline_truncated = true` metadata to `packer->log_encoder`.
+//   Borrows `packer`.
+// - `ml_split_message_packer_complete` (`plugins/filter_multiline/ml_concat.c:434-441`):
+//   appends `packer->buf` as body and commits the record on `packer->log_encoder`.
+//   Borrows `packer`.
+
+extern fn ml_split_message_packer_write(packer: ptr<mut, u8>,
+                                        map: ptr<mut, u8>,
+                                        multiline_key_content: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(packer);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(multiline_key_content);
+    ensures normal resource_return_none();
+};
+
+extern fn ml_split_message_packer_exceeds(packer: ptr<mut, u8>,
+                                          map: ptr<mut, u8>,
+                                          multiline_key_content: ptr<mut, u8>,
+                                          limit: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(packer);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(multiline_key_content);
+    ensures normal resource_borrowed(limit);
+    ensures normal resource_return_none();
+};
+
+extern fn ml_split_message_packer_truncated(packer: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(packer);
+    ensures normal resource_return_none();
+};
+
+extern fn ml_split_message_packer_complete(packer: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(packer);
+    ensures normal resource_return_none();
+};

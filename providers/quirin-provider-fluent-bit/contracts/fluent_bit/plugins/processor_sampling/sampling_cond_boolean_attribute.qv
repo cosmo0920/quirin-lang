@@ -15,3 +15,21 @@ contract {
     ensures normal resource_borrowed(sampling_condition);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `cond_boolean_attr_create`
+//   (`plugins/processor_sampling/sampling_cond_boolean_attribute.c:26-115`):
+//   allocates a boolean attribute condition, links it into
+//   `sampling_conditions->list` (owned by `sampling_conditions`), and returns a
+//   borrowed pointer to the inserted condition or `NULL`. Borrows all arguments.
+
+extern fn cond_boolean_attr_create(ctx: ptr<mut, u8>,
+                                   sampling_conditions: ptr<mut, u8>,
+                                   settings: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(sampling_conditions);
+    ensures normal resource_borrowed(settings);
+    ensures normal resource_return_none();
+};

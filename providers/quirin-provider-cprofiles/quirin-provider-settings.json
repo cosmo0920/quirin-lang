@@ -69,9 +69,15 @@
         "build_profiles_dictionary",
         "cprof_encode_opentelemetry_create",
         "cprof_encode_opentelemetry_destroy",
+        "destroy_function",
+        "destroy_keyvalueandunit",
+        "destroy_line",
+        "destroy_location",
         "destroy_mapping",
+        "destroy_profile",
         "destroy_resource_profiles",
         "destroy_sample",
+        "destroy_value_type",
         "dict_add_string",
         "dict_build_function",
         "dict_build_link",
@@ -88,9 +94,15 @@
         "build_profiles_dictionary",
         "cprof_encode_opentelemetry_create",
         "cprof_encode_opentelemetry_destroy",
+        "destroy_function",
+        "destroy_keyvalueandunit",
+        "destroy_line",
+        "destroy_location",
         "destroy_mapping",
+        "destroy_profile",
         "destroy_resource_profiles",
         "destroy_sample",
+        "destroy_value_type",
         "dict_add_string",
         "dict_build_function",
         "dict_build_link",
@@ -107,9 +119,15 @@
         "build_profiles_dictionary",
         "cprof_encode_opentelemetry_create",
         "cprof_encode_opentelemetry_destroy",
+        "destroy_function",
+        "destroy_keyvalueandunit",
+        "destroy_line",
+        "destroy_location",
         "destroy_mapping",
+        "destroy_profile",
         "destroy_resource_profiles",
         "destroy_sample",
+        "destroy_value_type",
         "dict_add_string",
         "dict_build_function",
         "dict_build_link",
@@ -126,9 +144,15 @@
         "build_profiles_dictionary",
         "cprof_encode_opentelemetry_create",
         "cprof_encode_opentelemetry_destroy",
+        "destroy_function",
+        "destroy_keyvalueandunit",
+        "destroy_line",
+        "destroy_location",
         "destroy_mapping",
+        "destroy_profile",
         "destroy_resource_profiles",
         "destroy_sample",
+        "destroy_value_type",
         "dict_add_string",
         "dict_build_function",
         "dict_build_link",
@@ -145,9 +169,15 @@
         "build_profiles_dictionary",
         "cprof_encode_opentelemetry_create",
         "cprof_encode_opentelemetry_destroy",
+        "destroy_function",
+        "destroy_keyvalueandunit",
+        "destroy_line",
+        "destroy_location",
         "destroy_mapping",
+        "destroy_profile",
         "destroy_resource_profiles",
         "destroy_sample",
+        "destroy_value_type",
         "dict_add_string",
         "dict_build_function",
         "dict_build_link",
@@ -164,9 +194,15 @@
         "build_profiles_dictionary",
         "cprof_encode_opentelemetry_create",
         "cprof_encode_opentelemetry_destroy",
+        "destroy_function",
+        "destroy_keyvalueandunit",
+        "destroy_line",
+        "destroy_location",
         "destroy_mapping",
+        "destroy_profile",
         "destroy_resource_profiles",
         "destroy_sample",
+        "destroy_value_type",
         "dict_add_string",
         "dict_build_function",
         "dict_build_link",
@@ -183,9 +219,15 @@
         "build_profiles_dictionary",
         "cprof_encode_opentelemetry_create",
         "cprof_encode_opentelemetry_destroy",
+        "destroy_function",
+        "destroy_keyvalueandunit",
+        "destroy_line",
+        "destroy_location",
         "destroy_mapping",
+        "destroy_profile",
         "destroy_resource_profiles",
         "destroy_sample",
+        "destroy_value_type",
         "dict_add_string",
         "dict_build_function",
         "dict_build_link",
@@ -1450,7 +1492,57 @@
     },
     {
       "arity": 1,
+      "function": "destroy_function",
+      "module": "cprofiles/cprof_encode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "destroy_keyvalueandunit",
+      "module": "cprofiles/cprof_encode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "destroy_line",
+      "module": "cprofiles/cprof_encode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "destroy_location",
+      "module": "cprofiles/cprof_encode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
       "function": "destroy_mapping",
+      "module": "cprofiles/cprof_encode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "destroy_profile",
       "module": "cprofiles/cprof_encode_opentelemetry.qv",
       "parameters": [
         "ptr<mut, u8>"
@@ -1471,6 +1563,16 @@
     {
       "arity": 1,
       "function": "destroy_sample",
+      "module": "cprofiles/cprof_encode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "destroy_value_type",
       "module": "cprofiles/cprof_encode_opentelemetry.qv",
       "parameters": [
         "ptr<mut, u8>"

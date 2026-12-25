@@ -21,3 +21,42 @@ contract {
     ensures normal resource_borrowed(kvlist);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `cm_otel_get_or_create_attributes`
+//   (`plugins/processor_content_modifier/cm_opentelemetry.c:35-81`): fetches or
+//   inserts an `"attributes"` kvlist owned by `kvlist`, destroying temporary
+//   allocations on insert failure, and returns a borrowed pointer into `kvlist`
+//   (or `NULL`). Borrows `kvlist`.
+// - `otel_get_or_create_attributes`
+//   (`plugins/processor_content_modifier/cm_opentelemetry.c:83-128`): static
+//   helper with the same ownership semantics as `cm_otel_get_or_create_attributes`.
+//   Borrows `kvlist` and returns a borrowed pointer into `kvlist` (or `NULL`).
+// - `otel_get_or_create_scope_metadata`
+//   (`plugins/processor_content_modifier/cm_opentelemetry.c:172-208`): fetches
+//   or inserts a `"metadata"` kvlist owned by `kvlist`, destroying temporary
+//   allocations on insert failure, and returns a borrowed pointer into `kvlist`
+//   (or `NULL`). Borrows `telemetry_type` and `kvlist`.
+
+extern fn cm_otel_get_or_create_attributes(kvlist: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(kvlist);
+    ensures normal resource_return_none();
+};
+
+extern fn otel_get_or_create_attributes(kvlist: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(kvlist);
+    ensures normal resource_return_none();
+};
+
+extern fn otel_get_or_create_scope_metadata(telemetry_type: i32,
+                                            kvlist: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(telemetry_type);
+    ensures normal resource_borrowed(kvlist);
+    ensures normal resource_return_none();
+};
