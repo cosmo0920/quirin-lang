@@ -56,3 +56,45 @@ contract {
     ensures normal resource_borrowed(ts);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_decode_prometheus_remote_write.c`):
+// - `cmt_decode_prometheus_remote_write_create_with_budget` (`:1288-1330`):
+//   allocates `cmt = cmt_create()`, unpacks and decodes `in_buf[0..in_size]`
+//   within `budget`, frees the unpacked request, and on success (`0`) stores
+//   nonnull owned `cmt` into `*out_cmt`; on nonzero error destroys `cmt`
+//   without writing `*out_cmt`. Borrows `in_buf`, `in_size`, `budget`.
+// - `decode_histogram_time_series` (`:652-688`): resolves labels into a
+//   temporary `label_values` array, decodes `ts->histograms[0..hist_count]`
+//   into `map`-owned metrics, and frees `label_values` before returning status
+//   `i32`. Borrows `cmt`, `map`, `hist_count`, and `ts`.
+//
+// Deliberately omitted (fail-closed):
+// - `resolve_labels` (`:149-237`): depth-3 pointer parameter `char ***out_values`
+//   is outside `resource_contract_v1` `POINTER_ABI_TYPES`.
+extern fn cmt_decode_prometheus_remote_write_create_with_budget(out_cmt: ptr<mut, ptr<mut, u8>>,
+                                                                in_buf: ptr<mut, u8>,
+                                                                in_size: usize,
+                                                                budget: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_on_return(eq, 0, resource_out(out_cmt, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_cmt));
+    ensures normal resource_borrowed(in_buf);
+    ensures normal resource_borrowed(in_size);
+    ensures normal resource_borrowed(budget);
+    ensures normal resource_return_none();
+};
+
+extern fn decode_histogram_time_series(cmt: ptr<mut, u8>,
+                                       map: ptr<mut, u8>,
+                                       hist_count: usize,
+                                       ts: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmt);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(hist_count);
+    ensures normal resource_borrowed(ts);
+    ensures normal resource_return_none();
+};

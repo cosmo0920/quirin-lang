@@ -165,9 +165,11 @@ pub(super) fn entry_requirement(mode: ResourceParameterMode) -> Option<Option<bo
         ResourceParameterMode::Owned { nullable }
         | ResourceParameterMode::Consumed { nullable }
         | ResourceParameterMode::Released { nullable } => Some(Some(nullable)),
-        // Stored and removed name an owner position; they are not admitted
-        // inside a disposition (the loader refuses them by name).
-        ResourceParameterMode::Stored { .. } | ResourceParameterMode::Removed { .. } => None,
+        // Stored, removed and origin-dispatched released are not admitted
+        // inside a disposition (the loader refuses them fail-closed).
+        ResourceParameterMode::Stored { .. }
+        | ResourceParameterMode::Removed { .. }
+        | ResourceParameterMode::ReleasedIfHeap { .. } => None,
     }
 }
 

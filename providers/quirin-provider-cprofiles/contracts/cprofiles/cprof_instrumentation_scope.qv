@@ -1,0 +1,38 @@
+// Contracts for lib/cprofiles/src/cprof_instrumentation_scope.c.
+
+module contract;
+
+// `cprof_instrumentation_scope_create`
+// (`lib/cprofiles/src/cprof_instrumentation_scope.c:23-74`,
+// `lib/cprofiles/include/cprofiles/cprofiles.h:313`): `calloc`s an instance,
+// copies `name` and `version` with `cfl_sds_create` (destroying partial
+// allocations and returning `NULL` on failure), and stores `attributes` if
+// non-NULL (taking ownership only on non-NULL return) or creates a fresh
+// `cfl_kvlist_create()` when `attributes == NULL`. Because non-NULL
+// `attributes` is a conditional handoff keyed on pointer result nullness
+// (C04.13), declared only under `resource_literal_argument(attributes, 0)`.
+extern fn cprof_instrumentation_scope_create(name: ptr<mut, u8>,
+                                             version: ptr<mut, u8>,
+                                             attributes: ptr<mut, u8>,
+                                             dropped_attributes_count: u32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_literal_argument(attributes, 0);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(version);
+    ensures normal resource_borrowed(attributes);
+    ensures normal resource_borrowed(dropped_attributes_count);
+    ensures normal resource_return_owned(nullable);
+};
+
+// `cprof_instrumentation_scope_destroy`
+// (`lib/cprofiles/src/cprof_instrumentation_scope.c:76-94`,
+// `lib/cprofiles/include/cprofiles/cprofiles.h:318`): leading
+// `if (instance != NULL)`, destroys `name`, `version`, `attributes`, and frees
+// `instance`.
+extern fn cprof_instrumentation_scope_destroy(instance: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(instance, nullable);
+    ensures normal resource_return_none();
+};

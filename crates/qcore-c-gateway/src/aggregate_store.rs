@@ -762,10 +762,26 @@ pub(crate) fn member_address_actuals(
     };
     let mut addresses = Vec::new();
     for (position, (start, end)) in arguments.iter().copied().enumerate() {
+        let mode = contract.parameters.get(position);
         if !matches!(
-            contract.parameters.get(position),
-            Some(ResourceParameterMode::Borrowed)
+            mode,
+            Some(ResourceParameterMode::Borrowed | ResourceParameterMode::ReleasedIfHeap { .. })
         ) {
+            continue;
+        }
+        if let ["&", base, ".", field] = &texts[start..end]
+            && matches!(mode, Some(ResourceParameterMode::ReleasedIfHeap { .. }))
+            && is_name(base)
+            && is_name(field)
+            && let Some(DeclaredType::Record(tag)) = types.declared_type(base)
+            && model.record_definition_is_complete(tag)
+            && model.addressable_field(tag, field)
+        {
+            addresses.push(MemberAddressActual {
+                start,
+                end,
+                bound_owner: None,
+            });
             continue;
         }
         let ["&", base, "-", ">", field] = &texts[start..end] else {

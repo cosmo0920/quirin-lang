@@ -30,3 +30,36 @@ contract {
     ensures normal resource_released(instance, nullable);
     ensures normal resource_return_none();
 };
+
+// `destroy_sample` (`lib/cprofiles/src/cprof_encode_opentelemetry.c:602-621`):
+// NULL-tolerant destructor that frees `values`, `attribute_indices`,
+// `timestamps_unix_nano`, and `instance`.
+extern fn destroy_sample(instance: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(instance, nullable);
+    ensures normal resource_return_none();
+};
+
+// `destroy_resource_profiles`
+// (`lib/cprofiles/src/cprof_encode_opentelemetry.c:817-844`):
+// NULL-tolerant destructor that destroys `resource`, `scope_profiles` elements
+// and array, releaseable `schema_url`, and frees `instance`.
+extern fn destroy_resource_profiles(instance: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(instance, nullable);
+    ensures normal resource_return_none();
+};
+
+// `dict_add_string` (`lib/cprofiles/src/cprof_encode_opentelemetry.c:981-1010`):
+// finds `str` (or `""` if `NULL`) in `dict->string_table` or appends a fresh
+// `cfl_sds_create(str)` copy (cleaning up `dup` on `realloc` failure),
+// returning the dictionary index or `-1`. Both parameters are borrowed.
+extern fn dict_add_string(dict: ptr<mut, u8>, str: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(dict);
+    ensures normal resource_borrowed(str);
+    ensures normal resource_return_none();
+};

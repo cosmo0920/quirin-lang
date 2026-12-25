@@ -11,3 +11,30 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_return_owned(nullable);
 };
+
+// `cprof_profile_destroy` (`lib/cprofiles/src/cprof_profile.c:96-234`,
+// `lib/cprofiles/include/cprofiles/cprofiles.h:281`): leading
+// `if (instance == NULL) return;`, unlinks if not orphan, destroys all owned
+// lists, kvlists, strings, and tables, and frees `instance`.
+extern fn cprof_profile_destroy(instance: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(instance, nullable);
+    ensures normal resource_return_none();
+};
+
+// `cprof_profile_string_add` (`lib/cprofiles/src/cprof_profile.c:236-288`,
+// `lib/cprofiles/include/cprofiles/cprofiles.h:283`): copies `str` via
+// `cfl_sds_create_len` into `profile->string_table` (allocating/growing the
+// table as needed) and returns the new `size_t` index or `(size_t)-1` on error.
+// All parameters are borrowed.
+extern fn cprof_profile_string_add(profile: ptr<mut, u8>,
+                                   str: ptr<mut, u8>,
+                                   str_len: i32) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(profile);
+    ensures normal resource_borrowed(str);
+    ensures normal resource_borrowed(str_len);
+    ensures normal resource_return_none();
+};

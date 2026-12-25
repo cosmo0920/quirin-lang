@@ -210,6 +210,35 @@
       ]
     },
     {
+      "function": "cfl_arena_strndup",
+      "module": "cfl/cfl_arena.qv",
+      "contract_sha256": "53fccddc0e2c41c29eb48e7cccf146cc1f5e47f35ff234e66fc7501c325fb845",
+      "pinned_at": "2026-12-25T05:33:14Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cfl/include/cfl/cfl_arena.h",
+              "kind": "declaration",
+              "declaration_sha256": "e4f87ffdbbe22fa5b848cf9347f7bca06110aefe188bf1ab1994819628055c2b"
+            },
+            {
+              "path": "lib/cfl/src/cfl_arena.c",
+              "kind": "definition",
+              "declaration_sha256": "e4f87ffdbbe22fa5b848cf9347f7bca06110aefe188bf1ab1994819628055c2b",
+              "body_sha256": "4037b9fdbaa5a8cda01456bee8e16d6dbfbbcb6f8924d68626f64fd29ab3405d"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "cfl_array_append",
       "module": "cfl/sds_lifetime.qv",
       "contract_sha256": "7a3ce56f2e4d337c861d5647827d78e5d1c2bbb9b4e344e78f2d37d0624a3580",
@@ -3375,6 +3404,35 @@
               "kind": "definition",
               "declaration_sha256": "7b58fe56513f41109e00c72dfa5d279275ca0459eaa8b49c66ad5a3e51d259de",
               "body_sha256": "f5e903ff817468e683b612c9e0c0821ce2e2a74c2b2f39eda82c9deb21c365e1"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "cfl_variant_create_from_string_s",
+      "module": "cfl/cfl_variant.qv",
+      "contract_sha256": "c605aa4f5061a1d7a964d1ef758717343417e50428c2ddffcc0c89aa2e522b09",
+      "pinned_at": "2026-12-25T05:33:14Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cfl/include/cfl/cfl_variant.h",
+              "kind": "declaration",
+              "declaration_sha256": "b50036c35dcc516f70bfc2f8e2486b8afd734924a22c6d338258c995a30cdfe3"
+            },
+            {
+              "path": "lib/cfl/src/cfl_variant.c",
+              "kind": "definition",
+              "declaration_sha256": "da7b9a7f00b133a9e9d28d0aaed4a7348be6cd9cea01a05d410dcf56386c1fce",
+              "body_sha256": "67756464baaa30c94a1fba1b222d5ea1d138f2073dc3acf10024186feaa6fc4b"
             }
           ]
         }

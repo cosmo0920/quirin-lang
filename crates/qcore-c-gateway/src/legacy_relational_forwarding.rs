@@ -356,7 +356,9 @@ fn entry_requirement(mode: &ResourceParameterMode) -> Option<(u8, bool)> {
         | ResourceParameterMode::Consumed { nullable }
         | ResourceParameterMode::Released { nullable } => Some((1, nullable)),
         ResourceParameterMode::Out { nullable } => Some((2, nullable)),
-        ResourceParameterMode::Stored { .. } | ResourceParameterMode::Removed { .. } => None,
+        ResourceParameterMode::Stored { .. }
+        | ResourceParameterMode::Removed { .. }
+        | ResourceParameterMode::ReleasedIfHeap { .. } => None,
     }
 }
 

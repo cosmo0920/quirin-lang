@@ -299,6 +299,12 @@ fn parameter_clause(index: usize, mode: ResourceParameterMode, kind: ResourceKin
                 nullability(nullable, kind)
             )
         }
+        ResourceParameterMode::ReleasedIfHeap { nullable } => {
+            format!(
+                "resource_released_if_heap(#{index}, {})",
+                nullability(nullable, kind)
+            )
+        }
         ResourceParameterMode::Out { nullable } => {
             format!("resource_out(#{index}, {})", nullability(nullable, kind))
         }

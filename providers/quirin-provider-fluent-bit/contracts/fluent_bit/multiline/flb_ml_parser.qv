@@ -44,3 +44,47 @@ contract {
     ensures normal resource_borrowed(ml_parser);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave O2,
+// `src/multiline/flb_ml_parser.c`,
+// `include/fluent-bit/multiline/flb_ml_parser.h`):
+// - `flb_ml_parser_builtin_create` (`:143-203`, header `:62`): registers the
+//   built-in multiline parsers (docker, cri, java, go, ruby, python, json) into
+//   `config->parsers` and `config->multiline_parsers`. On any failure, calls
+//   `flb_ml_parser_destroy_all(&config->multiline_parsers)` and returns `-1`;
+//   on success returns `0`. Borrows `config`; no callbacks.
+// - `flb_ml_parser_instance_destroy` (`:385-410`, header `:82`): dereferences
+//   `ins` unconditionally (`&ins->streams` `:392`), destroys every stream via
+//   `flb_ml_stream_destroy`, frees `key_content`/`key_pattern`/`key_group` via
+//   `flb_sds_destroy`, and calls `flb_free(ins)`; returns `0`. Releases
+//   non-null `ins`.
+// - `flb_ml_parser_destroy_all` (`:412-422`, header `:74`): walks `list`
+//   (embedded `struct mk_list` head such as `&config->multiline_parsers`) and
+//   calls `flb_ml_parser_destroy(parser)` on each linked parser without freeing
+//   `list` itself. Borrows `list`; returns `unit`.
+//
+// Omitted fail-closed in Wave O2:
+// - `flb_ml_parser_params_default` (`:31-43`, header `:54`): returns
+//   `struct flb_ml_parser_params` by value, outside the `resource_contract_v1`
+//   C ABI projection (§C04.1).
+
+extern fn flb_ml_parser_builtin_create(config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_ml_parser_instance_destroy(ins: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ins, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_ml_parser_destroy_all(list: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(list);
+    ensures normal resource_return_none();
+};

@@ -4,9 +4,12 @@
   "contracts": {
     "contracts/ctraces/builders_otel.qv": "9987a107e2eaa06722ad2fab592c88f24f70732946479579332e084bd145696f",
     "contracts/ctraces/context_lifetime.qv": "445a80e5afec23f80401a60f2ae6f3114e30f4f73806097c0400d917a1dcbe2a",
-    "contracts/ctraces/ctr_encode_msgpack.qv": "a9738af23ba3a195ef39dc285df5b167a4081b48a004ea6fdb38d630dc7c188b",
-    "contracts/ctraces/ctr_encode_opentelemetry.qv": "eb96353a3f5278b7c6e351d8aa0d0fe8bf4064ec06496b46008cacbd1fa96f47",
-    "contracts/ctraces/ctr_id.qv": "f6574318ea7a607ee2fa5a325c81a2a9bb288282bf5a4467de14bba3ba647d72",
+    "contracts/ctraces/ctr_encode_msgpack.qv": "6aa627288f9a9e7e997705051291409614beb935d25a43682cf6ee257ab13e25",
+    "contracts/ctraces/ctr_encode_opentelemetry.qv": "9e2c3be20d337aa7bb76152ba0e63d9864ddd2950c15d169d94e94bbcc72f167",
+    "contracts/ctraces/ctr_id.qv": "8e5ca2dbb2c2124732d28f9d816a9645e86bde127e346a31f92d577b8d4f7980",
+    "contracts/ctraces/ctr_random.qv": "c9a9d799d873c70e98469273a7946162e0ba80a01d6b17d89bfd34264ed4abc2",
+    "contracts/ctraces/ctr_resource.qv": "8d93177f99a47e6b42f66b2d54ec54399edf4f02831510e2797cbe3e278bc8bd",
+    "contracts/ctraces/ctr_span.qv": "d4a94ec2c08c97bee3843fc0bd0aba2881fbcf3cc1b6b0b3dcd1acea039db9da",
     "contracts/ctraces/mpack_string_out.qv": "cc83ed7eb0911364a697edf9f79e585ad6db8e423fc245adfe57c84984b38140",
     "contracts/ctraces/resource_mpack_core.qv": "4073e4057786feef09247fe2eaac4f97f9fd3bc7097e0d3afb4a9faff2e53a03"
   }

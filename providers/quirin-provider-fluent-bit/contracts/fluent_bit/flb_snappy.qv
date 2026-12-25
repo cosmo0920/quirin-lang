@@ -1,0 +1,32 @@
+// Contracts for src/flb_snappy.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave O1):
+// - `flb_snappy_uncompress_bounded` (`src/flb_snappy.c:117-231`,
+//   `include/fluent-bit/flb_snappy.h:58-59`, single external definition):
+//   returns `FLB_DECOMPRESSOR_FAILURE` (`-1`) if `output_buffer == NULL ||
+//   output_size == NULL`; otherwise initializes `*output_buffer = NULL` and
+//   `*output_size = 0`. On every path returning `0` (`FLB_DECOMPRESSOR_SUCCESS`,
+//   either raw via `flb_snappy_uncompress` at `:150-154` or framed at `:224-226`),
+//   writes a fresh non-NULL `flb_malloc` buffer into `*output_buffer` (released
+//   by `flb_free`) and writes its byte count into `*output_size`. On every
+//   non-zero error return (`-1`, `-4`, `-5`), frees any internal buffer and
+//   transfers no custody through `output_buffer`. Borrows `input_buffer`,
+//   `input_size`, and `limit`.
+extern fn flb_snappy_uncompress_bounded(output_buffer: ptr<mut, ptr<mut, u8>>,
+                                        output_size: ptr<mut, u8>,
+                                        input_buffer: ptr<mut, u8>,
+                                        input_size: usize,
+                                        limit: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_on_return(eq, 0, resource_out(output_buffer, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(output_buffer));
+    ensures normal resource_borrowed(output_size);
+    ensures normal resource_on_return(eq, 0, resource_written(output_size));
+    ensures normal resource_borrowed(input_buffer);
+    ensures normal resource_borrowed(input_size);
+    ensures normal resource_borrowed(limit);
+    ensures normal resource_return_none();
+};

@@ -2,30 +2,16 @@
   "checkers": [
     {
       "functions": [
-        "cprof_create"
+        "clone_variant"
       ],
-      "module": "cprofiles/cprofiles.qv",
+      "module": "cprofiles/cmt_decode_opentelemetry.qv",
       "package": "checkers/cprofiles-check"
     },
     {
       "functions": [
-        "cprof_destroy"
+        "pack_cfl_variant_kvlist"
       ],
-      "module": "cprofiles/cprofiles.qv",
-      "package": "checkers/cprofiles-check"
-    },
-    {
-      "functions": [
-        "cprof_encode_msgpack_create"
-      ],
-      "module": "cprofiles/cprof_encode_msgpack.qv",
-      "package": "checkers/cprofiles-check"
-    },
-    {
-      "functions": [
-        "cprof_encode_msgpack_destroy"
-      ],
-      "module": "cprofiles/cprof_encode_msgpack.qv",
+      "module": "cprofiles/cmt_variant_utils.qv",
       "package": "checkers/cprofiles-check"
     },
     {
@@ -44,6 +30,55 @@
     },
     {
       "functions": [
+        "cprof_encode_msgpack_create"
+      ],
+      "module": "cprofiles/cprof_encode_msgpack.qv",
+      "package": "checkers/cprofiles-check"
+    },
+    {
+      "functions": [
+        "cprof_encode_msgpack_destroy"
+      ],
+      "module": "cprofiles/cprof_encode_msgpack.qv",
+      "package": "checkers/cprofiles-check"
+    },
+    {
+      "functions": [
+        "build_profiles_dictionary"
+      ],
+      "module": "cprofiles/cprof_encode_opentelemetry.qv",
+      "package": "checkers/cprofiles-check"
+    },
+    {
+      "functions": [
+        "destroy_mapping"
+      ],
+      "module": "cprofiles/cprof_encode_opentelemetry.qv",
+      "package": "checkers/cprofiles-check"
+    },
+    {
+      "functions": [
+        "destroy_resource_profiles"
+      ],
+      "module": "cprofiles/cprof_encode_opentelemetry.qv",
+      "package": "checkers/cprofiles-check"
+    },
+    {
+      "functions": [
+        "destroy_sample"
+      ],
+      "module": "cprofiles/cprof_encode_opentelemetry.qv",
+      "package": "checkers/cprofiles-check"
+    },
+    {
+      "functions": [
+        "dict_add_string"
+      ],
+      "module": "cprofiles/cprof_encode_opentelemetry.qv",
+      "package": "checkers/cprofiles-check"
+    },
+    {
+      "functions": [
         "cprof_encode_text_create"
       ],
       "module": "cprofiles/cprof_encode_text.qv",
@@ -58,28 +93,63 @@
     },
     {
       "functions": [
+        "encode_bytes"
+      ],
+      "module": "cprofiles/cprof_encode_text.qv",
+      "package": "checkers/cprofiles-check"
+    },
+    {
+      "functions": [
+        "encode_int64_string_ref"
+      ],
+      "module": "cprofiles/cprof_encode_text.qv",
+      "package": "checkers/cprofiles-check"
+    },
+    {
+      "functions": [
+        "encode_location_reference_array"
+      ],
+      "module": "cprofiles/cprof_encode_text.qv",
+      "package": "checkers/cprofiles-check"
+    },
+    {
+      "functions": [
+        "encode_uint64_t"
+      ],
+      "module": "cprofiles/cprof_encode_text.qv",
+      "package": "checkers/cprofiles-check"
+    },
+    {
+      "functions": [
+        "cprof_instrumentation_scope_create"
+      ],
+      "module": "cprofiles/cprof_instrumentation_scope.qv",
+      "package": "checkers/cprofiles-check"
+    },
+    {
+      "functions": [
+        "cprof_instrumentation_scope_destroy"
+      ],
+      "module": "cprofiles/cprof_instrumentation_scope.qv",
+      "package": "checkers/cprofiles-check"
+    },
+    {
+      "functions": [
+        "cprof_line_create"
+      ],
+      "module": "cprofiles/cprof_line.qv",
+      "package": "checkers/cprofiles-check"
+    },
+    {
+      "functions": [
+        "cprof_mapping_add_attribute"
+      ],
+      "module": "cprofiles/cprof_mapping.qv",
+      "package": "checkers/cprofiles-check"
+    },
+    {
+      "functions": [
         "cprof_mpack_consume_binary_tag"
-      ],
-      "module": "cprofiles/cprof_mpack_utils.qv",
-      "package": "checkers/cprofiles-check"
-    },
-    {
-      "functions": [
-        "clone_variant"
-      ],
-      "module": "cprofiles/cmt_decode_opentelemetry.qv",
-      "package": "checkers/cprofiles-check"
-    },
-    {
-      "functions": [
-        "build_profiles_dictionary"
-      ],
-      "module": "cprofiles/cprof_encode_opentelemetry.qv",
-      "package": "checkers/cprofiles-check"
-    },
-    {
-      "functions": [
-        "cprof_mpack_consume_uint64_tag"
       ],
       "module": "cprofiles/cprof_mpack_utils.qv",
       "package": "checkers/cprofiles-check"
@@ -93,7 +163,7 @@
     },
     {
       "functions": [
-        "cprof_mpack_unpack_array"
+        "cprof_mpack_consume_int_tag"
       ],
       "module": "cprofiles/cprof_mpack_utils.qv",
       "package": "checkers/cprofiles-check"
@@ -107,28 +177,7 @@
     },
     {
       "functions": [
-        "cprof_mpack_unpack_map"
-      ],
-      "module": "cprofiles/cprof_mpack_utils.qv",
-      "package": "checkers/cprofiles-check"
-    },
-    {
-      "functions": [
-        "encode_uint64_t"
-      ],
-      "module": "cprofiles/cprof_encode_text.qv",
-      "package": "checkers/cprofiles-check"
-    },
-    {
-      "functions": [
-        "pack_cfl_variant_kvlist"
-      ],
-      "module": "cprofiles/cmt_variant_utils.qv",
-      "package": "checkers/cprofiles-check"
-    },
-    {
-      "functions": [
-        "cprof_mpack_consume_int_tag"
+        "cprof_mpack_consume_uint64_tag"
       ],
       "module": "cprofiles/cprof_mpack_utils.qv",
       "package": "checkers/cprofiles-check"
@@ -149,6 +198,20 @@
     },
     {
       "functions": [
+        "cprof_mpack_unpack_array"
+      ],
+      "module": "cprofiles/cprof_mpack_utils.qv",
+      "package": "checkers/cprofiles-check"
+    },
+    {
+      "functions": [
+        "cprof_mpack_unpack_map"
+      ],
+      "module": "cprofiles/cprof_mpack_utils.qv",
+      "package": "checkers/cprofiles-check"
+    },
+    {
+      "functions": [
         "cprof_profile_create"
       ],
       "module": "cprofiles/cprof_profile.qv",
@@ -156,16 +219,58 @@
     },
     {
       "functions": [
-        "destroy_mapping"
+        "cprof_profile_destroy"
       ],
-      "module": "cprofiles/cprof_encode_opentelemetry.qv",
+      "module": "cprofiles/cprof_profile.qv",
       "package": "checkers/cprofiles-check"
     },
     {
       "functions": [
-        "encode_bytes"
+        "cprof_profile_string_add"
       ],
-      "module": "cprofiles/cprof_encode_text.qv",
+      "module": "cprofiles/cprof_profile.qv",
+      "package": "checkers/cprofiles-check"
+    },
+    {
+      "functions": [
+        "cprof_resource_create"
+      ],
+      "module": "cprofiles/cprof_resource.qv",
+      "package": "checkers/cprofiles-check"
+    },
+    {
+      "functions": [
+        "cprof_sample_add_location_index"
+      ],
+      "module": "cprofiles/cprof_sample.qv",
+      "package": "checkers/cprofiles-check"
+    },
+    {
+      "functions": [
+        "cprof_sample_destroy"
+      ],
+      "module": "cprofiles/cprof_sample.qv",
+      "package": "checkers/cprofiles-check"
+    },
+    {
+      "functions": [
+        "cprof_sample_type_destroy"
+      ],
+      "module": "cprofiles/cprof_sample.qv",
+      "package": "checkers/cprofiles-check"
+    },
+    {
+      "functions": [
+        "cprof_create"
+      ],
+      "module": "cprofiles/cprofiles.qv",
+      "package": "checkers/cprofiles-check"
+    },
+    {
+      "functions": [
+        "cprof_destroy"
+      ],
+      "module": "cprofiles/cprofiles.qv",
       "package": "checkers/cprofiles-check"
     }
   ],
@@ -179,8 +284,13 @@
       "cprofiles/cprof_encode_msgpack.qv",
       "cprofiles/cprof_encode_opentelemetry.qv",
       "cprofiles/cprof_encode_text.qv",
+      "cprofiles/cprof_instrumentation_scope.qv",
+      "cprofiles/cprof_line.qv",
+      "cprofiles/cprof_mapping.qv",
       "cprofiles/cprof_mpack_utils.qv",
       "cprofiles/cprof_profile.qv",
+      "cprofiles/cprof_resource.qv",
+      "cprofiles/cprof_sample.qv",
       "cprofiles/cprofiles.qv"
     ],
     "name": "quirin-provider-cprofiles",
@@ -193,8 +303,13 @@
       "cprofiles/cprof_encode_msgpack.qv",
       "cprofiles/cprof_encode_opentelemetry.qv",
       "cprofiles/cprof_encode_text.qv",
+      "cprofiles/cprof_instrumentation_scope.qv",
+      "cprofiles/cprof_line.qv",
+      "cprofiles/cprof_mapping.qv",
       "cprofiles/cprof_mpack_utils.qv",
       "cprofiles/cprof_profile.qv",
+      "cprofiles/cprof_resource.qv",
+      "cprofiles/cprof_sample.qv",
       "cprofiles/cprofiles.qv"
     ],
     "version": "0.1.0"
@@ -312,6 +427,50 @@
       "variadic": false
     },
     {
+      "arity": 4,
+      "function": "cprof_instrumentation_scope_create",
+      "module": "cprofiles/cprof_instrumentation_scope.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "u32"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "cprof_instrumentation_scope_destroy",
+      "module": "cprofiles/cprof_instrumentation_scope.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "cprof_line_create",
+      "module": "cprofiles/cprof_line.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "cprof_mapping_add_attribute",
+      "module": "cprofiles/cprof_mapping.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u64"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
       "arity": 2,
       "function": "cprof_mpack_consume_binary_tag",
       "module": "cprofiles/cprof_mpack_utils.qv",
@@ -421,12 +580,106 @@
     },
     {
       "arity": 1,
+      "function": "cprof_profile_destroy",
+      "module": "cprofiles/cprof_profile.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "cprof_profile_string_add",
+      "module": "cprofiles/cprof_profile.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "i32"
+      ],
+      "result": "usize",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "cprof_resource_create",
+      "module": "cprofiles/cprof_resource.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "cprof_sample_add_location_index",
+      "module": "cprofiles/cprof_sample.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u64"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "cprof_sample_destroy",
+      "module": "cprofiles/cprof_sample.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "cprof_sample_type_destroy",
+      "module": "cprofiles/cprof_sample.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
       "function": "destroy_mapping",
       "module": "cprofiles/cprof_encode_opentelemetry.qv",
       "parameters": [
         "ptr<mut, u8>"
       ],
       "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "destroy_resource_profiles",
+      "module": "cprofiles/cprof_encode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "destroy_sample",
+      "module": "cprofiles/cprof_encode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "dict_add_string",
+      "module": "cprofiles/cprof_encode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>"
+      ],
+      "result": "i32",
       "variadic": false
     },
     {
@@ -441,6 +694,37 @@
         "ptr<mut, u8>",
         "usize",
         "i32"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 5,
+      "function": "encode_int64_string_ref",
+      "module": "cprofiles/cprof_encode_text.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32",
+        "ptr<const, u8>",
+        "i64",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 8,
+      "function": "encode_location_reference_array",
+      "module": "cprofiles/cprof_encode_text.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "usize"
       ],
       "result": "i32",
       "variadic": false

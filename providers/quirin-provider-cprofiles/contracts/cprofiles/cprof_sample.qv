@@ -1,0 +1,36 @@
+// Contracts for lib/cprofiles/src/cprof_sample.c.
+
+module contract;
+
+// `cprof_sample_add_location_index` (`lib/cprofiles/src/cprof_sample.c:36-71`,
+// `lib/cprofiles/include/cprofiles/cprofiles.h:347`): allocates or grows
+// `sample->location_index` and appends `location_index`, returning `0` or `-1`.
+extern fn cprof_sample_add_location_index(sample: ptr<mut, u8>,
+                                          location_index: u64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(sample);
+    ensures normal resource_borrowed(location_index);
+    ensures normal resource_return_none();
+};
+
+// `cprof_sample_destroy` (`lib/cprofiles/src/cprof_sample.c:178-204`,
+// `lib/cprofiles/include/cprofiles/cprofiles.h:342`): leading
+// `if (sample != NULL)`, unlinks if not orphan, frees `location_index`,
+// `values`, `attributes`, `timestamps_unix_nano`, and `sample`.
+extern fn cprof_sample_destroy(sample: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(sample, nullable);
+    ensures normal resource_return_none();
+};
+
+// `cprof_sample_type_destroy` (`lib/cprofiles/src/cprof_sample.c:266-275`,
+// `lib/cprofiles/include/cprofiles/cprofiles.h:351`): leading
+// `if (sample_type != NULL)`, unlinks if not orphan, and frees `sample_type`.
+extern fn cprof_sample_type_destroy(sample_type: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(sample_type, nullable);
+    ensures normal resource_return_none();
+};

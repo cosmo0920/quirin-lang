@@ -1,0 +1,15 @@
+// Contracts for lib/cprofiles/src/cprof_line.c.
+
+module contract;
+
+// `cprof_line_create` (`lib/cprofiles/src/cprof_line.c:23-36`,
+// `lib/cprofiles/include/cprofiles/cprofiles.h:298`): allocates a
+// `struct cprof_line` via `calloc`, links it into `&location->lines` (released
+// when `location` is destroyed by `cprof_location_destroy`), and returns the
+// child pointer or `NULL`.
+extern fn cprof_line_create(location: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(location);
+    ensures normal resource_return_borrowed_from(location, nullable);
+};

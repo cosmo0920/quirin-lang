@@ -9,6 +9,13 @@
     },
     {
       "functions": [
+        "BIO_new_mem_buf"
+      ],
+      "module": "openssl/bio.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
         "BIO_set_callback_ex"
       ],
       "module": "openssl/bio_slots.qv",
@@ -1434,6 +1441,17 @@
       "parameters": [
         "ptr<const, u8>",
         "ptr<const, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "BIO_new_mem_buf",
+      "module": "openssl/bio.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "i32"
       ],
       "result": "ptr<mut, u8>",
       "variadic": false

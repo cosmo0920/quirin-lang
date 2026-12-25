@@ -1,0 +1,19 @@
+// Contracts for lib/cprofiles/src/cprof_resource.c.
+
+module contract;
+
+// `cprof_resource_create` (`lib/cprofiles/src/cprof_resource.c:23-47`,
+// `lib/cprofiles/include/cprofiles/cprofiles.h:307`): allocates a
+// `struct cprof_resource` via `calloc`; if `attributes == NULL`, allocates a
+// fresh `cfl_kvlist_create()` (freeing `resource` and returning `NULL` on
+// failure); if `attributes != NULL`, takes ownership on non-NULL return only
+// (leaving `attributes` caller-owned if `calloc` fails). Because non-NULL
+// `attributes` is a conditional handoff keyed on pointer result nullness
+// (C04.13), declared only under `resource_literal_argument(attributes, 0)`.
+extern fn cprof_resource_create(attributes: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_literal_argument(attributes, 0);
+    ensures normal resource_borrowed(attributes);
+    ensures normal resource_return_owned(nullable);
+};

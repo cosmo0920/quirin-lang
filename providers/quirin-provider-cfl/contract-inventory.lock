@@ -41,8 +41,8 @@
       "sha256": "0e8d41e4a7fc36920c066460a2c253e39556fd433e6b3322c9883a06b1c0123a"
     },
     "cfl/cfl_arena.qv": {
-      "clause_count": 3,
-      "declaration_count": 1,
+      "clause_count": 8,
+      "declaration_count": 2,
       "declarations": [
         {
           "clauses": 3,
@@ -54,13 +54,33 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "cfl_arena_strndup",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "borrowed",
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "5e095d5f93895a68e4046863bd711b637da2182e90839f495de233afd7f4d72b"
+      "sha256": "efce559cb226f514902a1635b2e92869e7278210e1beb7511fd7fe6c53085187"
     },
     "cfl/cfl_array.qv": {
       "clause_count": 8,
@@ -301,8 +321,8 @@
       "sha256": "e067f306d36797bffdf0ec71851a5ea021c6b68f9c23384c13598828c7d9724e"
     },
     "cfl/cfl_variant.qv": {
-      "clause_count": 47,
-      "declaration_count": 11,
+      "clause_count": 53,
+      "declaration_count": 12,
       "declarations": [
         {
           "clauses": 4,
@@ -371,6 +391,23 @@
           "resource_table": "owned_unless"
         },
         {
+          "clauses": 6,
+          "name": "cfl_variant_create_from_string_s",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
           "clauses": 3,
           "name": "cfl_variant_create_from_uint64",
           "resource_mode": {
@@ -407,7 +444,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "9caaf2d5542d718154f1a49d550c66a3870b932dd283cfa77628c35105c9f172"
+      "sha256": "660befd2aa1c8edb40bfb1197d80c16b270af6717f331f9081b8cb253b9ad4b8"
     },
     "cfl/hash_state.qv": {
       "clause_count": 13,

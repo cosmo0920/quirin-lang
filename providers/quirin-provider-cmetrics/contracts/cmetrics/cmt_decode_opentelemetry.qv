@@ -110,3 +110,44 @@ contract {
     ensures normal resource_borrowed(data_point_list);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_decode_opentelemetry.c`):
+// - `decode_exponential_histogram_data_point_list` (`:1555-1591`): initializes
+//   a stack-local `struct cmt_label_index`, iterates
+//   `data_point_list[0..data_point_count]` decoding each point into `map`-owned
+//   samples and OTLP metadata, and destroys the stack-local index before
+//   returning status `i32`. Borrows `cmt`, `map`, `data_point_count`, and
+//   `data_point_list`.
+// - `validate_resource_expansion` (`:2217-2249`): read-only walk over
+//   `request->resource_metrics[0..n_resource_metrics]` bounding shared resource
+//   expansion against `remaining`; no allocations or custody changes. Borrows
+//   `request` and `remaining`; returns status `i32`.
+//
+// Deliberately omitted (fail-closed):
+// - `cmt_decode_opentelemetry_create_with_options` (`:2300-2341`): same
+//   container-ownership transfer as `cmt_decode_opentelemetry_create` — moves
+//   freshly allocated `struct cmt` contexts into caller's `result_context_list`
+//   on success and destroys them on error, which `resource_contract_v1` cannot
+//   represent.
+extern fn decode_exponential_histogram_data_point_list(cmt: ptr<mut, u8>,
+                                                       map: ptr<mut, u8>,
+                                                       data_point_count: usize,
+                                                       data_point_list: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmt);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(data_point_count);
+    ensures normal resource_borrowed(data_point_list);
+    ensures normal resource_return_none();
+};
+
+extern fn validate_resource_expansion(request: ptr<mut, u8>,
+                                      remaining: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(request);
+    ensures normal resource_borrowed(remaining);
+    ensures normal resource_return_none();
+};

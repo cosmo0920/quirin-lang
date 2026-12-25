@@ -1,0 +1,51 @@
+// Contracts for src/multiline/flb_ml_stream.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave O2,
+// `src/multiline/flb_ml_stream.c`,
+// `include/fluent-bit/multiline/flb_ml.h:357`):
+// - `stream_group_create` (`:43-89`, `static`, unique across the tree):
+//   allocates `struct flb_ml_stream_group`, copies `name[0..len]` (or
+//   `"_default"` when `name == NULL`) via `flb_sds_create_len`, allocates
+//   `group->buf` via `flb_sds_create_size`, initializes embedded msgpack
+//   sbuffers/packers, sets back-pointer `group->stream = mst`, and links
+//   `&group->_head` into `&mst->groups` (freed by `stream_group_destroy_all`
+//   in `flb_ml_stream_destroy`); frees all partial allocations on failure and
+//   returns `NULL`. Borrows `mst`, `name`, and `len`; returns a nullable
+//   child pointer borrowed from `mst`.
+// - `stream_group_destroy` (`:137-152`, `static`, unique across the tree):
+//   dereferences `group` unconditionally (`group->name` `:139`), frees
+//   `group->name` and `group->buf`, destroys embedded msgpack sbuffers,
+//   unlinks `&group->_head`, purges metadata via
+//   `flb_ml_stream_group_purge_metadata(group)`, and calls `flb_free(group)`.
+//   Releases non-null `group`; returns `unit`.
+// - `flb_ml_stream_destroy` (`:330-343`, header `:357`): dereferences `mst`
+//   unconditionally (`mk_list_del(&mst->_head)` `:332`), frees `mst->name`,
+//   destroys all stream groups via `stream_group_destroy_all(mst)`, and calls
+//   `flb_free(mst)`. Releases non-null `mst`; returns `0`.
+
+extern fn stream_group_create(mst: ptr<mut, u8>,
+                              name: ptr<mut, u8>,
+                              len: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mst);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_borrowed_from(mst, nullable);
+};
+
+extern fn stream_group_destroy(group: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(group, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_ml_stream_destroy(mst: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(mst, nonnull);
+    ensures normal resource_return_none();
+};

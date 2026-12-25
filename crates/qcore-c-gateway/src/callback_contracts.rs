@@ -141,7 +141,7 @@ pub fn fold_requirement(
             owner_parameter,
             nullable: own && nullable,
         }),
-        M::Out { .. } | M::Removed { .. } => None,
+        M::ReleasedIfHeap { .. } | M::Out { .. } | M::Removed { .. } => None,
     }
 }
 /// Card **CG22-OP-CALLBACKS-AND-SERVED-QUEUES** (rule 12o): a discriminant

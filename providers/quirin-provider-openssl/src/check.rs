@@ -1532,6 +1532,10 @@ pub fn expected_clauses(
                 name(*item)?,
                 name(*holder)?
             ),
+            Premise::RetainsResult(item) => format!(
+                "ensures normal resource_retained_by({}, result, nullable)",
+                name(*item)?
+            ),
             Premise::DescriptorKind(position) => format!(
                 "ensures normal resource_kind({}, descriptor)",
                 name(*position)?
@@ -1815,8 +1819,9 @@ mod tests {
         // SSL_CTX_set_client_cert_engine names the two engine premises (121).
         // Card FQ-34: SSL_set_fd names the BIO free, ex_data and built-in BIO
         // method premises (124 together). Card K6: EVP_MD_fetch names the
-        // ex_data premise (125).
-        assert_eq!(refused, 125);
+        // ex_data premise (125). Card U7: BIO_new_mem_buf names the ex_data
+        // premise (126).
+        assert_eq!(refused, 126);
     }
 
     #[test]
@@ -3304,8 +3309,8 @@ mod tests {
         // The audit's count: the 29 declarations this card premised and
         // SSL_CTX_use_certificate_chain_file; card MISSING-CONTRACTS-53 adds
         // EVP_default_properties_is_fips_enabled; card FQ-34 adds SSL_set_fd;
-        // card K6 adds EVP_MD_fetch.
-        assert_eq!(runs, 33);
+        // card K6 adds EVP_MD_fetch; card U7 adds BIO_new_mem_buf.
+        assert_eq!(runs, 34);
         for documented in DOCUMENTED {
             let audited = EX_DATA_AUDIT.iter().any(|(f, _)| *f == documented.function);
             if creates_or_frees(documented.shape) {
@@ -4662,6 +4667,37 @@ mod tests {
         {
             assert_ne!(wrong, text);
             let outcome = check_function(path, &wrong, "X509_NAME_oneline");
+            assert!(outcome.is_err(), "drift {index}: {outcome:?}");
+        }
+    }
+
+    /// Card U7: `BIO_new_mem_buf` retains `buf` in its nullable result
+    /// (`resource_retained_by(buf, result, nullable)`). Dropping or altering
+    /// that retention clause is refused.
+    #[test]
+    fn bio_new_mem_buf_retains_buf_in_nullable_result() {
+        let (path, text) = module_of("BIO_new_mem_buf");
+        check_function(path, text, "BIO_new_mem_buf").expect("the declaration is documented");
+        let retention = "    ensures normal resource_retained_by(buf, result, nullable);\n";
+        assert!(text.contains(retention));
+        for (index, wrong) in [
+            text.replacen(retention, "", 1),
+            text.replacen(
+                retention,
+                "    ensures normal resource_retained_by(buf, result);\n",
+                1,
+            ),
+            text.replacen(
+                retention,
+                "    ensures normal resource_retained_by(len, result, nullable);\n",
+                1,
+            ),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            assert_ne!(wrong, text);
+            let outcome = check_function(path, &wrong, "BIO_new_mem_buf");
             assert!(outcome.is_err(), "drift {index}: {outcome:?}");
         }
     }

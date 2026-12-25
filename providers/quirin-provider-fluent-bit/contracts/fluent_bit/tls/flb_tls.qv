@@ -45,3 +45,15 @@ contract {
     ensures normal resource_borrowed(tls);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave O1):
+// - `flb_tls_init` (`src/tls/flb_tls.c:540-543`,
+//   `include/fluent-bit/tls/flb_tls.h:169`, single external definition):
+//   delegates to `tls_init()` (`src/tls/openssl.c:173-188`, a no-op returning
+//   `0` on OpenSSL >= 1.1.0 and one-time global initialization returning `0`
+//   on older OpenSSL). Takes no arguments, transfers no custody, returns `0`.
+extern fn flb_tls_init() -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};

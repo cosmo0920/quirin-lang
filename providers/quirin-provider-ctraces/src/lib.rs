@@ -45,6 +45,18 @@ pub const MODULES: &[(&str, &str)] = &[
         include_str!("../contracts/ctraces/ctr_id.qv"),
     ),
     (
+        "ctraces/ctr_random.qv",
+        include_str!("../contracts/ctraces/ctr_random.qv"),
+    ),
+    (
+        "ctraces/ctr_resource.qv",
+        include_str!("../contracts/ctraces/ctr_resource.qv"),
+    ),
+    (
+        "ctraces/ctr_span.qv",
+        include_str!("../contracts/ctraces/ctr_span.qv"),
+    ),
+    (
         "ctraces/mpack_string_out.qv",
         include_str!("../contracts/ctraces/mpack_string_out.qv"),
     ),

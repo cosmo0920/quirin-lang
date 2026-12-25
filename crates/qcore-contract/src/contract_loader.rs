@@ -5754,6 +5754,9 @@ fn check_kinds(
                 ResourceParameterMode::Stored { .. } | ResourceParameterMode::Removed { .. } => {
                     return Err("a stored or removed parameter is heap only".into());
                 }
+                ResourceParameterMode::ReleasedIfHeap { .. } => {
+                    return Err("`resource_released_if_heap` is heap only".into());
+                }
             }
             declared.parameter_kinds.insert(index, kind);
         }
@@ -5796,6 +5799,7 @@ fn plain_parameter_predicate<'w>(
                 "resource_owned" => ResourceParameterMode::Owned { nullable },
                 "resource_consumed" => ResourceParameterMode::Consumed { nullable },
                 "resource_released" => ResourceParameterMode::Released { nullable },
+                "resource_released_if_heap" => ResourceParameterMode::ReleasedIfHeap { nullable },
                 "resource_out" => ResourceParameterMode::Out { nullable },
                 _ => return Err(format!("unsupported predicate `{expression}`")),
             };
@@ -5937,5 +5941,103 @@ contract {{
                 "rejection error for `{return_clause}` must be non-empty"
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod origin_dispatched_release_tests {
+    use super::*;
+
+    fn load_single(body: &str) -> Result<ResourceContracts, String> {
+        load_resource_contract_sources(&BTreeMap::from([(
+            "origin_dispatched_release.qv".to_owned(),
+            format!("module contract;\n\n{body}"),
+        )]))
+    }
+
+    #[test]
+    fn loads_nullable_and_nonnull_released_if_heap() {
+        let contracts = load_single(
+            "\
+extern fn dec_destroy(p: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released_if_heap(p, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn dec_destroy_strict(p: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released_if_heap(p, nonnull);
+    ensures normal resource_return_none();
+};
+",
+        )
+        .expect("nullable and nonnull `resource_released_if_heap` must load");
+        assert_eq!(
+            contracts.contract("dec_destroy").unwrap().parameters,
+            vec![ResourceParameterMode::ReleasedIfHeap { nullable: true }]
+        );
+        assert_eq!(
+            contracts.contract("dec_destroy_strict").unwrap().parameters,
+            vec![ResourceParameterMode::ReleasedIfHeap { nullable: false }]
+        );
+    }
+
+    #[test]
+    fn rejects_non_pointer_parameter() {
+        let err = load_single(
+            "\
+extern fn bad_destroy(fd: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released_if_heap(fd, nullable);
+    ensures normal resource_return_none();
+};
+",
+        )
+        .expect_err("non-pointer parameter must be rejected");
+        assert!(err.contains("pointer"), "unexpected error: {err}");
+    }
+
+    #[test]
+    fn rejects_duplicate_and_conflicting_modes() {
+        for extra in [
+            "ensures normal resource_released_if_heap(p, nullable);",
+            "ensures normal resource_released(p, nullable);",
+            "ensures normal resource_borrowed(p);",
+        ] {
+            let err = load_single(&format!(
+                "\
+extern fn bad_dup(p: ptr<mut, u8>) -> unit
+contract {{
+    requires resource_contract_v1;
+    ensures normal resource_released_if_heap(p, nullable);
+    {extra}
+    ensures normal resource_return_none();
+}};
+"
+            ))
+            .expect_err("duplicate/conflicting mode must be rejected");
+            assert!(err.contains("duplicate mode"), "unexpected error: {err}");
+        }
+    }
+
+    #[test]
+    fn rejects_non_heap_resource_kind() {
+        let err = load_single(
+            "\
+extern fn bad_kind(s: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released_if_heap(s, nullable);
+    ensures normal resource_kind(s, stream);
+    ensures normal resource_return_none();
+};
+",
+        )
+        .expect_err("non-heap kind on `resource_released_if_heap` must be rejected");
+        assert!(err.contains("heap only"), "unexpected error: {err}");
     }
 }

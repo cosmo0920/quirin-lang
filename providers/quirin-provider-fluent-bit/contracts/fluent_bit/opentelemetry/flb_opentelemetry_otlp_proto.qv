@@ -132,3 +132,25 @@ contract {
     ensures normal resource_borrowed(size);
     ensures normal resource_return_interior(arena, nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave O2,
+// `src/opentelemetry/flb_opentelemetry_otlp_proto.c:126-131`, `static`, unique
+// across the tree):
+// - `otlp_proto_arena_strndup`: 1-line wrapper returning
+//   `cfl_arena_strndup(arena->backend, input, length)`, which allocates
+//   `length + 1` bytes from `arena->backend` (`lib/cfl/src/cfl_arena.c:513-529`),
+//   copies `input[0..length]` with a NUL terminator, or returns `NULL` on
+//   `input == NULL`, `length == SIZE_MAX`, or OOM. Borrows `arena`, `input`,
+//   and `length`; returns a nullable interior pointer owned by `arena` (freed
+//   only by `otlp_proto_arena_destroy`).
+
+extern fn otlp_proto_arena_strndup(arena: ptr<mut, u8>,
+                                   input: ptr<const, u8>,
+                                   length: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(arena);
+    ensures normal resource_borrowed(input);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_return_interior(arena, nullable);
+};

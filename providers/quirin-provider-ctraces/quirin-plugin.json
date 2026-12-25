@@ -2,7 +2,6 @@
   "schema_version": 1,
   "checkers": [
     {
-      "module": "ctraces/builders_otel.qv",
       "functions": [
         "ctr_encode_opentelemetry_create",
         "ctr_encode_opentelemetry_destroy",
@@ -16,10 +15,10 @@
         "ctr_scope_span_set_instrumentation_scope",
         "ctr_span_set_attribute_string"
       ],
+      "module": "ctraces/builders_otel.qv",
       "package": "checkers/ctraces-check"
     },
     {
-      "module": "ctraces/context_lifetime.qv",
       "functions": [
         "ctr_attributes_set_array",
         "ctr_attributes_set_bool",
@@ -41,39 +40,76 @@
         "ctr_span_set_flags",
         "sds_cat_safe"
       ],
+      "module": "ctraces/context_lifetime.qv",
       "package": "checkers/ctraces-check"
     },
     {
+      "functions": [
+        "pack_id",
+        "pack_instrumentation_scope",
+        "pack_kvlist",
+        "pack_span",
+        "pack_variant"
+      ],
       "module": "ctraces/ctr_encode_msgpack.qv",
-      "functions": [
-        "pack_id"
-      ],
       "package": "checkers/ctraces-check"
     },
     {
-      "module": "ctraces/ctr_encode_opentelemetry.qv",
       "functions": [
+        "create_export_service_request",
+        "ctr_kvlist_to_otlp_kvpair_list",
         "ctr_variant_kvpair_to_otlp_kvpair",
-        "ctr_variant_to_otlp_any_value"
+        "ctr_variant_string_to_otlp_any_value",
+        "ctr_variant_to_otlp_any_value",
+        "destroy_events",
+        "destroy_scope",
+        "destroy_span",
+        "set_event",
+        "set_resource_spans"
       ],
+      "module": "ctraces/ctr_encode_opentelemetry.qv",
       "package": "checkers/ctraces-check"
     },
     {
-      "module": "ctraces/ctr_id.qv",
       "functions": [
+        "ctr_id_set",
         "ctr_id_to_lower_base16"
       ],
+      "module": "ctraces/ctr_id.qv",
       "package": "checkers/ctraces-check"
     },
     {
-      "module": "ctraces/mpack_string_out.qv",
+      "functions": [
+        "ctr_random_get"
+      ],
+      "module": "ctraces/ctr_random.qv",
+      "package": "checkers/ctraces-check"
+    },
+    {
+      "functions": [
+        "ctr_resource_span_destroy"
+      ],
+      "module": "ctraces/ctr_resource.qv",
+      "package": "checkers/ctraces-check"
+    },
+    {
+      "functions": [
+        "ctr_span_event_delete",
+        "ctr_span_set_parent_span_id",
+        "ctr_span_set_span_id",
+        "ctr_span_set_trace_id"
+      ],
+      "module": "ctraces/ctr_span.qv",
+      "package": "checkers/ctraces-check"
+    },
+    {
       "functions": [
         "ctr_mpack_consume_string_or_nil_tag"
       ],
+      "module": "ctraces/mpack_string_out.qv",
       "package": "checkers/ctraces-check"
     },
     {
-      "module": "ctraces/resource_mpack_core.qv",
       "functions": [
         "convert_otel_attrs",
         "ctr_attributes_create",
@@ -103,6 +139,7 @@
         "ctr_span_event_add_ts",
         "unpack_cfl_kvlist"
       ],
+      "module": "ctraces/resource_mpack_core.qv",
       "package": "checkers/ctraces-check"
     }
   ],

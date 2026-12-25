@@ -105,3 +105,21 @@ contract {
     ensures normal resource_borrowed(value);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave O1):
+// - `flb_log_event_encoder_append_boolean`
+//   (`src/flb_log_event_encoder_primitives.c:330-339`,
+//   `include/fluent-bit/flb_log_event_encoder_primitives.h:107-110`, single
+//   external definition): forwards to `flb_log_event_encoder_append_value` to
+//   pack the boolean `value` by copy into `context`'s target field; borrows
+//   all arguments and returns an `int` status.
+extern fn flb_log_event_encoder_append_boolean(context: ptr<mut, u8>,
+                                               target_field: i32,
+                                               value: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(target_field);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};

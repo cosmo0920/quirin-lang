@@ -1,0 +1,17 @@
+// Contracts for src/http_server/flb_hs_endpoints.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave O1):
+// - `endpoint_root` (`src/http_server/flb_hs_endpoints.c:29-105`, single
+//   static definition): builds service info JSON in a stack-local
+//   `msgpack_sbuffer`, frees its temporary split list (`flb_utils_split_free`)
+//   and sbuffer (`msgpack_sbuffer_destroy`), stores the resulting `flb_sds_t`
+//   on `hs->ep_root_buf` (later freed by `flb_hs_endpoints_free(hs)`), and
+//   returns `-1`. Borrows `hs`; no caller custody transferred or released.
+extern fn endpoint_root(hs: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(hs);
+    ensures normal resource_return_none();
+};

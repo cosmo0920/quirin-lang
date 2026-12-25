@@ -63,3 +63,49 @@ contract {
     ensures normal resource_borrowed(hex_encode);
     ensures normal resource_return_none();
 };
+
+// `encode_int64_string_ref` (`lib/cprofiles/src/cprof_encode_text.c:604-690`):
+// resolves `value` against `profile->string_table` and formats `label` and the
+// index/string into `context->output_buffer`, returning status `int` without
+// taking or releasing ownership of any parameter.
+extern fn encode_int64_string_ref(context: ptr<mut, u8>,
+                                  indent: i32,
+                                  label: ptr<const, u8>,
+                                  value: i64,
+                                  profile: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(indent);
+    ensures normal resource_borrowed(label);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(profile);
+    ensures normal resource_return_none();
+};
+
+// `encode_location_reference_array`
+// (`lib/cprofiles/src/cprof_encode_text.c:955-1053`): formats `prefix`,
+// `data_list[0..data_length)` (resolving location/function names via `profile`
+// when in resolved mode) separated by `separator`, and `suffix` into
+// `context->output_buffer`, returning status `int` without taking or releasing
+// ownership of any parameter.
+extern fn encode_location_reference_array(context: ptr<mut, u8>,
+                                          indent: i32,
+                                          prefix: ptr<mut, u8>,
+                                          separator: ptr<mut, u8>,
+                                          suffix: ptr<mut, u8>,
+                                          profile: ptr<mut, u8>,
+                                          data_list: ptr<mut, u8>,
+                                          data_length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(indent);
+    ensures normal resource_borrowed(prefix);
+    ensures normal resource_borrowed(separator);
+    ensures normal resource_borrowed(suffix);
+    ensures normal resource_borrowed(profile);
+    ensures normal resource_borrowed(data_list);
+    ensures normal resource_borrowed(data_length);
+    ensures normal resource_return_none();
+};

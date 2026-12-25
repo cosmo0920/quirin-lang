@@ -2259,7 +2259,9 @@ fn parameter_matches(mode: ResourceParameterMode, observed: Option<SiteDispositi
         );
     };
     let (expected, nullable) = match mode {
-        ResourceParameterMode::Borrowed | ResourceParameterMode::Out { .. } => return false,
+        ResourceParameterMode::Borrowed
+        | ResourceParameterMode::Out { .. }
+        | ResourceParameterMode::ReleasedIfHeap { .. } => return false,
         ResourceParameterMode::Owned { nullable }
         | ResourceParameterMode::Removed { nullable, .. } => (SiteDisposition::Live, nullable),
         // A stored formal ends up inside the owner's aggregate, not in the

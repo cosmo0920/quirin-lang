@@ -177,7 +177,12 @@ pub fn declared_contract(
         let abi = AbiType::parse(spelling).ok_or_else(|| {
             format!("`{name}`: parameter {index} type `{spelling}` is not an admitted ABI type")
         })?;
-        parameters.push((abi, parameter_mode(*mode)));
+        let mode = parameter_mode(*mode).ok_or_else(|| {
+            format!(
+                "`{name}`: `resource_released_if_heap` (§C04.25) has no extern-call model"
+            )
+        })?;
+        parameters.push((abi, mode));
     }
     let result = AbiType::parse(&signature.result_type).ok_or_else(|| {
         format!(
@@ -198,31 +203,34 @@ pub fn declared_contract(
     })
 }
 
-const fn parameter_mode(mode: ResourceParameterMode) -> ContractParameterMode {
+const fn parameter_mode(mode: ResourceParameterMode) -> Option<ContractParameterMode> {
     match mode {
-        ResourceParameterMode::Borrowed => ContractParameterMode::Borrowed,
-        ResourceParameterMode::Owned { nullable } => ContractParameterMode::Owned { nullable },
+        ResourceParameterMode::Borrowed => Some(ContractParameterMode::Borrowed),
+        ResourceParameterMode::Owned { nullable } => {
+            Some(ContractParameterMode::Owned { nullable })
+        }
         ResourceParameterMode::Consumed { nullable } => {
-            ContractParameterMode::Consumed { nullable }
+            Some(ContractParameterMode::Consumed { nullable })
         }
         ResourceParameterMode::Released { nullable } => {
-            ContractParameterMode::Released { nullable }
+            Some(ContractParameterMode::Released { nullable })
         }
-        ResourceParameterMode::Out { nullable } => ContractParameterMode::Out { nullable },
+        ResourceParameterMode::ReleasedIfHeap { .. } => None,
+        ResourceParameterMode::Out { nullable } => Some(ContractParameterMode::Out { nullable }),
         ResourceParameterMode::Stored {
             owner_parameter,
             nullable,
-        } => ContractParameterMode::Stored {
+        } => Some(ContractParameterMode::Stored {
             owner: owner_parameter,
             nullable,
-        },
+        }),
         ResourceParameterMode::Removed {
             owner_parameter,
             nullable,
-        } => ContractParameterMode::Removed {
+        } => Some(ContractParameterMode::Removed {
             owner: owner_parameter,
             nullable,
-        },
+        }),
     }
 }
 

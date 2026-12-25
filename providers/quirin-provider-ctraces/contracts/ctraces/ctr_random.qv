@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+// Contracts for lib/ctraces/src/ctr_random.c.
+
+module contract;
+
+// `ctr_random_get` (`lib/ctraces/src/ctr_random.c:45-101`,
+// `lib/ctraces/include/ctraces/ctr_random.h:25`): returns `-1` if `buf == NULL`
+// or `len == 0`; otherwise fills `buf[0..len)` using `getrandom`,
+// `/dev/urandom` (closing `fd` on every path), or `RtlGenRandom`, returning
+// bytes written (`ssize_t`) or `-1`. Both parameters are borrowed.
+extern fn ctr_random_get(buf: ptr<mut, u8>, len: usize) -> isize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};

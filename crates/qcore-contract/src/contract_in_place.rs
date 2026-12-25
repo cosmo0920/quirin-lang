@@ -102,6 +102,7 @@ pub(super) fn check_parameter(
         ResourceParameterMode::Borrowed => Ok(()),
         ResourceParameterMode::Owned { .. }
         | ResourceParameterMode::Consumed { .. }
+        | ResourceParameterMode::ReleasedIfHeap { .. }
         | ResourceParameterMode::Stored { .. }
         | ResourceParameterMode::Removed { .. } => Err(format!(
             "a {spelling} object stays in caller storage: only initialise, use and finalise positions"

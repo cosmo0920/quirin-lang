@@ -1,0 +1,77 @@
+// Contracts for src/flb_router_config.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave O1):
+// - `route_condition_destroy` (`src/flb_router_config.c:283-304`, single
+//   static definition across the tree): returns early if `!condition`
+//   (`nullable`), destroys all rules in `condition->rules`, destroys
+//   `condition->compiled` if non-NULL, and frees `condition` via `flb_free`.
+// - `route_processors_destroy` (`src/flb_router_config.c:326-360`, single
+//   static definition): returns early if `!processors`; unlinks and destroys
+//   every `struct flb_route_processor` and its `properties` in `processors`
+//   without freeing the `processors` list head itself. Borrows `processors`.
+// - `parse_condition` (`src/flb_router_config.c:728-825`, single static
+//   definition): allocates a fresh `struct flb_route_condition` via
+//   `flb_calloc`, parses copied rules from `variant` via `parse_condition_rule`,
+//   destroys `condition` on every error path, and returns `condition` or `NULL`
+//   (later released by `route_condition_destroy`). `*error` is set to string
+//   literals on validation failures only (unwritten on OOM and on success).
+//   Borrows `variant`, `signals`, and `error`.
+// - `add_output_from_variant` (`src/flb_router_config.c:847-906`, single
+//   static definition): allocates a `struct flb_route_output`, copies `name`
+//   and optional `fallback` from `variant` via `copy_from_cfl_sds`, frees on
+//   error, and links the output into `&route->outputs`. Borrows `route` and
+//   `variant`; returns `i32` status.
+// - `parse_route` (`src/flb_router_config.c:965-1087`, single static
+//   definition): allocates a `struct flb_route`, copies `name`, parses
+//   `condition`, `processors`, and `outputs` from `variant`, cleans up `route`
+//   on every error path, and links `route` into `&input->routes` on success.
+//   Ignores `config`; borrows all arguments and returns `i32` status.
+
+extern fn route_condition_destroy(condition: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(condition, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn route_processors_destroy(processors: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(processors);
+    ensures normal resource_return_none();
+};
+
+extern fn parse_condition(variant: ptr<mut, u8>,
+                          signals: u32,
+                          error: ptr<mut, ptr<const, u8>>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(variant);
+    ensures normal resource_borrowed(signals);
+    ensures normal resource_borrowed(error);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn add_output_from_variant(route: ptr<mut, u8>,
+                                  variant: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(route);
+    ensures normal resource_borrowed(variant);
+    ensures normal resource_return_none();
+};
+
+extern fn parse_route(variant: ptr<mut, u8>,
+                      input: ptr<mut, u8>,
+                      config: ptr<mut, u8>,
+                      signals: u32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(variant);
+    ensures normal resource_borrowed(input);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(signals);
+    ensures normal resource_return_none();
+};

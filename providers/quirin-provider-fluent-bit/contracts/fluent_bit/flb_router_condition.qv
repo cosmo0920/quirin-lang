@@ -91,3 +91,15 @@ contract {
     ensures normal resource_borrowed(condition);
     ensures normal resource_return_borrowed_from(condition, nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave O1):
+// - `get_body_variant` (`src/flb_router_condition.c:43-50`, single static
+//   inline definition across the tree): returns `NULL` if `!record ||
+//   !record->cobj_record`; otherwise returns `record->cobj_record->variant`
+//   (a borrowed pointer owned by `record`).
+extern fn get_body_variant(record: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(record);
+    ensures normal resource_return_borrowed_from(record, nullable);
+};

@@ -49,6 +49,14 @@ pub enum ResourceParameterMode {
     Consumed { nullable: bool },
     /// The trusted call destroys the resource.
     Released { nullable: bool },
+    /// Card U2 (§C04.25): origin-dispatched destructor.
+    ///
+    /// Discharges heap custody identically to [`Self::Released`] when the
+    /// actual argument is a tracked heap-owned handle (or known null when
+    /// `nullable`), treats structurally non-heap addresses (`&local` or
+    /// `&parent->embedded_field`) as in-place teardown (`Borrowed`), and
+    /// refuses fail-closed (`Unknown`) for any unproved or merged origin.
+    ReleasedIfHeap { nullable: bool },
     /// The call initializes the pointed-to destination with fresh custody.
     Out { nullable: bool },
     /// The callee stores this resource under the resource passed at

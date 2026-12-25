@@ -23,3 +23,38 @@ contract {
     ensures normal resource_released(rule, nonnull);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave O2,
+// `src/multiline/flb_ml_rule.c`,
+// `include/fluent-bit/multiline/flb_ml_rule.h:41`):
+// - `set_to_state_map` (`:198-243`, `static`, unique across the tree): walks
+//   `ml_parser->regex_rules`, validates that `rule->to_state` names a
+//   registered `from_state`, and appends freshly allocated `struct to_state`
+//   entries into `rule->to_state_map` (interior of `rule`, freed by
+//   `flb_ml_rule_destroy(rule)`). Borrows `ml_parser` and `rule`; returns `0`
+//   or `-1`.
+// - `flb_ml_rule_init` (`:281-300`, header `:41`): walks
+//   `ml_parser->regex_rules` and invokes `set_to_state_map(ml_parser, rule)`
+//   for each rule, populating each rule's interior `to_state_map`. Borrows
+//   `ml_parser`; returns `0` or `-1`.
+//
+// NOT CLAIMED, recorded rather than hidden:
+// - `set_to_state_map` stores non-owning sibling rule pointers (`s->rule = r`)
+//   within `ml_parser->regex_rules`; destruction order among sibling rules is
+//   not stated here (matching `flb_ml_mode.qv`).
+
+extern fn set_to_state_map(ml_parser: ptr<mut, u8>,
+                           rule: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ml_parser);
+    ensures normal resource_borrowed(rule);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_ml_rule_init(ml_parser: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ml_parser);
+    ensures normal resource_return_none();
+};

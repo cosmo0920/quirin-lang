@@ -1,0 +1,89 @@
+// Contracts for lib/cmetrics/src/cmt_encode_opentelemetry_batch.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_encode_opentelemetry_batch.c`):
+// - `batches_append` (`:135-160`): grows `batches->entries` via `realloc`; on
+//   success (`0`) moves `payload` into `batches->entries[count].payload`
+//   (released by `cmt_encode_opentelemetry_destroy_batches` via NULL-safe
+//   `cfl_sds_destroy`); on nonzero allocation error leaves `payload` owned by
+//   the caller. Borrows `batches` and `data_point_count`.
+// - `batch_add_resource` (`:162-203`): allocates a shallow copy of `*source`,
+//   appends it to `batch->request.resource_metrics`, and records
+//   `batch->source_resource = source` (retaining `source` in `batch`); frees
+//   temporary allocation on error. Borrows `batch` and `source`.
+// - `batch_ensure_resource` (`:205-214`): returns success immediately if
+//   `batch->source_resource == source && batch->active_resource != NULL`, else
+//   delegates to `batch_add_resource(batch, source)` (retaining `source` in
+//   `batch`). Borrows `batch` and `source`.
+// - `batch_ensure_scope` (`:256-273`): ensures `source_resource` via
+//   `batch_ensure_resource` and `source_scope` via `batch_add_scope`
+//   (retaining both `source_resource` and `source_scope` in `batch`). Borrows
+//   `batch`, `source_resource`, and `source_scope`.
+// - `metrics_batch_view_destroy` (`:80-116`): frees all interior view
+//   allocations owned by `batch` and re-initializes `*batch` in place without
+//   freeing `batch` itself. Borrows `batch`.
+// - `cmt_encode_opentelemetry_destroy_batches` (`:118-133`): leading NULL
+//   guard, destroys each `batches->entries[i].payload` via `cfl_sds_destroy`,
+//   frees `batches->entries`, and frees `batches`. Releases `batches`
+//   (`nullable`).
+
+extern fn batches_append(batches: ptr<mut, u8>,
+                         payload: ptr<mut, u8>,
+                         data_point_count: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(batches);
+    ensures normal resource_on_return(eq, 0, resource_consumed(payload, nullable));
+    ensures normal resource_on_return(ne, 0, resource_owned(payload, nullable));
+    ensures normal resource_borrowed(data_point_count);
+    ensures normal resource_return_none();
+};
+
+extern fn batch_ensure_scope(batch: ptr<mut, u8>,
+                             source_resource: ptr<const, u8>,
+                             source_scope: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(batch);
+    ensures normal resource_borrowed(source_resource);
+    ensures normal resource_retained_by(source_resource, batch);
+    ensures normal resource_borrowed(source_scope);
+    ensures normal resource_retained_by(source_scope, batch);
+    ensures normal resource_return_none();
+};
+
+extern fn batch_add_resource(batch: ptr<mut, u8>,
+                             source: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(batch);
+    ensures normal resource_borrowed(source);
+    ensures normal resource_retained_by(source, batch);
+    ensures normal resource_return_none();
+};
+
+extern fn batch_ensure_resource(batch: ptr<mut, u8>,
+                                source: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(batch);
+    ensures normal resource_borrowed(source);
+    ensures normal resource_retained_by(source, batch);
+    ensures normal resource_return_none();
+};
+
+extern fn metrics_batch_view_destroy(batch: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(batch);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_encode_opentelemetry_destroy_batches(batches: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(batches, nullable);
+    ensures normal resource_return_none();
+};
