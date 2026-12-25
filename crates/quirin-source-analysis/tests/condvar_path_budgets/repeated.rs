@@ -21,11 +21,10 @@ use qcore_c_gateway::condvar_census::ReadSite;
 use qcore_core::condvar_join::existence_verdict;
 use quirin_source_analysis::condvar_join_census::Census;
 
-use super::remaining::{DESTROY, SECTION, SPAWN, WAIT, signalled};
+use super::remaining::{DESTROY, INIT, SECTION, SPAWN, WAIT, signalled};
 use super::retention::read;
 use super::verdict_name;
 
-const INIT: &str = "pthread_cond_init(&b.cond, NULL);";
 const JOINED: &str = "ret = pthread_join(tid, NULL); if (ret != 0) { exit(1); }";
 /// Destroys its argument's condvar, and initialises it. The path reader enters
 /// a function that releases something.
@@ -82,7 +81,7 @@ fn census(code: &str, body: &str) -> Census {
 
 /// The destroys of the root, after its signaller signalled for the last time.
 fn destroys(code: &str, body: &str) -> Vec<(bool, &'static str)> {
-    let body = format!("struct box b; {SPAWN} {WAIT} {body}");
+    let body = format!("struct box b; {INIT} {SPAWN} {WAIT} {body}");
     sites(&census(code, &body), "destroy", "test_case")
 }
 
@@ -166,7 +165,7 @@ pub(super) fn existence_control(shape: &str, again: &str, init: bool) -> &'stati
         ),
         other => panic!("unknown shape {other}"),
     };
-    let census = census(&code, &format!("struct box b; {body}"));
+    let census = census(&code, &format!("struct box b; {INIT} {body}"));
     if shape == "earlierThread" {
         // Its own verdict answers for the uses beside it.
         assert_ne!(sites(&census, "destroy", "kill")[0].1, "discharged");
@@ -255,14 +254,14 @@ fn a_destroy_no_earlier_one_reaches_is_admitted() {
             "if (ret) { DESTROY } else { DESTROY }",
             "if (ret) { DESTROY return; } DESTROY",
             "if (ret) { DESTROY exit(1); } DESTROY",
-            "struct box a; pthread_cond_destroy(&a.cond); DESTROY",
+            "struct box a; pthread_cond_init(&a.cond, NULL); pthread_cond_destroy(&a.cond); DESTROY",
             "struct box *p = &b; pthread_cond_destroy(&p->cond); pthread_cond_init(&p->cond, NULL); \
              pthread_cond_destroy(&p->cond);",
         ],
     );
     // A new object each time, before anybody has it.
     let allocated = "struct box *p; for (i = 0; i < 2; i++) { p = malloc(sizeof(struct box)); \
-                     pthread_cond_destroy(&p->cond); }";
+                     pthread_cond_init(&p->cond, NULL); pthread_cond_destroy(&p->cond); }";
     let found = sites(&census("", allocated), "destroy", "test_case");
     assert_eq!(found, [ADMITTED]);
 }
@@ -288,7 +287,7 @@ fn a_function_that_destroys_again_is_refused() {
                 code.push_str(&format!("static void {name}(struct box *b) {text}\n"));
             }
         }
-        let body = format!("struct box b; {SPAWN} {WAIT} {JOINED} {body}");
+        let body = format!("struct box b; {INIT} {SPAWN} {WAIT} {JOINED} {body}");
         sites(&census(&code, &body), "destroy", function)
     };
     for body in [
@@ -325,7 +324,7 @@ fn a_function_that_destroys_again_is_refused() {
 #[test]
 fn a_destroy_in_no_known_order_reaches_every_other() {
     let exists = |code: &str, body: &str, function: &str| {
-        let body = format!("struct box b; {body}")
+        let body = format!("struct box b; {INIT} {body}")
             .replace("DESTROY", DESTROY)
             .replace("INIT", INIT);
         sites(
@@ -472,7 +471,7 @@ fn a_destroy_in_no_known_order_reaches_every_other() {
 #[test]
 fn a_use_after_a_destroy_is_refused() {
     let waits = |body: &str| {
-        let body = format!("struct box b; {body}")
+        let body = format!("struct box b; {INIT} {body}")
             .replace("DESTROY", DESTROY)
             .replace("INIT", INIT);
         sites(&census(HELPERS, &body), "wait", "waiter")
@@ -503,12 +502,15 @@ fn a_use_after_a_destroy_is_refused() {
          static void begin_reaper(struct box *b) {{ pthread_t t; \
          mk_utils_worker_spawn(reaper, b, &t); }}\n"
     );
-    let found = census(&starter, "struct box b; begin_reaper(&b); waiter(&b);");
+    let found = census(
+        &starter,
+        &format!("struct box b; {INIT} begin_reaper(&b); waiter(&b);"),
+    );
     assert_eq!(sites(&found, "wait", "waiter"), [ADMITTED]);
     assert_eq!(sites(&found, "destroy", "kill")[0].1, "unresolved");
     let signals = |body: &str| {
         sites(
-            &census("", &format!("struct box b; {body}")),
+            &census("", &format!("struct box b; {INIT} {body}")),
             "signal",
             "publish",
         )
@@ -521,13 +523,13 @@ fn a_use_after_a_destroy_is_refused() {
 /// Each test root runs in a process of its own.
 #[test]
 fn one_test_root_destroys_nothing_for_another() {
-    let body = format!("struct box b; {SPAWN} {WAIT} {JOINED} kill(&b);");
+    let body = format!("struct box b; {INIT} {SPAWN} {WAIT} {JOINED} kill(&b);");
     let one = signalled(HELPERS, SECTION, &body);
     let two = one
         .replace(
             "\nTEST_LIST",
             "\nvoid test_too(void)\n{ struct engine e; struct box b; \
-             e.data = &b; kill(&b); }\nTEST_LIST",
+             pthread_cond_init(&b.cond, NULL); e.data = &b; kill(&b); }\nTEST_LIST",
         )
         .replace(
             "{ \"case\", test_case },",

@@ -238,6 +238,15 @@ and `crates/quirin-source-analysis/tests/condvar_join_census.rs`. -/
 #print axioms QCore.CondvarJoin.a_read_program_uses_no_destroyed_condvar
 #print axioms QCore.CondvarJoin.reading_a_loop_once_admits_the_second_destroy
 #print axioms QCore.CondvarJoin.an_init_of_another_name_makes_nothing
+#print axioms QCore.CondvarJoin.a_covered_reading_is_made
+#print axioms QCore.CondvarJoin.a_join_covers_both_readings
+#print axioms QCore.CondvarJoin.a_joined_reading_is_made_after_either_path
+#print axioms QCore.CondvarJoin.a_renamed_reading_is_made
+#print axioms QCore.CondvarJoin.a_read_step_is_made
+#print axioms QCore.CondvarJoin.a_settled_loop_covers_its_body
+#print axioms QCore.CondvarJoin.a_read_program_uses_only_initialised_condvars
+#print axioms QCore.CondvarJoin.a_new_object_read_as_ready_admits_a_raw_use
+#print axioms QCore.CondvarJoin.an_init_some_path_misses_makes_nothing
 #print axioms QCore.Vectors.CondvarJoinVectors.control_verdict_vectors_hold
 #print axioms QCore.Vectors.CondvarJoinVectors.control_verdict_vectors_count
 #print axioms QCore.Vectors.CondvarJoinVectors.retention_control_vectors_hold
@@ -256,3 +265,5 @@ and `crates/quirin-source-analysis/tests/condvar_join_census.rs`. -/
 #print axioms QCore.Vectors.CondvarJoinVectors.last_use_control_vectors_count
 #print axioms QCore.Vectors.CondvarJoinVectors.existence_control_vectors_hold
 #print axioms QCore.Vectors.CondvarJoinVectors.existence_control_vectors_count
+#print axioms QCore.Vectors.CondvarJoinVectors.initialisation_control_vectors_hold
+#print axioms QCore.Vectors.CondvarJoinVectors.initialisation_control_vectors_count

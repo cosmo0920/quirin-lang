@@ -349,4 +349,62 @@ theorem existence_control_vectors_hold :
 
 theorem existence_control_vectors_count : existenceControlVectors.length = 54 := by decide
 
+def initialisationControlVectors : List (Origin × Placed × Verdict) :=
+  [ (.declared, .absent, .unresolved)
+  , (.declared, .before, .discharged)
+  , (.declared, .oneArm, .unresolved)
+  , (.declared, .bothArms, .discharged)
+  , (.declared, .mayNotRun, .unresolved)
+  , (.declared, .failureReturns, .discharged)
+  , (.declared, .failureGoesOn, .unresolved)
+  , (.declared, .inHelper, .discharged)
+  , (.declared, .otherObject, .unresolved)
+  , (.declared, .after, .unresolved)
+  , (.initialiser, .absent, .discharged)
+  , (.initialiser, .before, .discharged)
+  , (.initialiser, .oneArm, .discharged)
+  , (.initialiser, .bothArms, .discharged)
+  , (.initialiser, .mayNotRun, .discharged)
+  , (.initialiser, .failureReturns, .discharged)
+  , (.initialiser, .inHelper, .discharged)
+  , (.initialiser, .otherObject, .discharged)
+  , (.initialiser, .after, .discharged)
+  , (.allocated, .absent, .unresolved)
+  , (.allocated, .before, .discharged)
+  , (.allocated, .oneArm, .unresolved)
+  , (.allocated, .bothArms, .discharged)
+  , (.allocated, .mayNotRun, .unresolved)
+  , (.allocated, .failureReturns, .discharged)
+  , (.allocated, .failureGoesOn, .unresolved)
+  , (.allocated, .inHelper, .discharged)
+  , (.allocated, .otherObject, .unresolved)
+  , (.allocated, .after, .unresolved)
+  , (.foundMade, .absent, .discharged)
+  , (.foundMade, .before, .discharged)
+  , (.foundMade, .oneArm, .discharged)
+  , (.foundMade, .bothArms, .discharged)
+  , (.foundMade, .mayNotRun, .discharged)
+  , (.foundMade, .failureReturns, .discharged)
+  , (.foundMade, .failureGoesOn, .discharged)
+  , (.foundMade, .inHelper, .discharged)
+  , (.foundMade, .otherObject, .discharged)
+  , (.foundMade, .after, .discharged)
+  , (.foundRaw, .absent, .unresolved)
+  , (.foundRaw, .before, .discharged)
+  , (.foundRaw, .oneArm, .unresolved)
+  , (.foundRaw, .bothArms, .discharged)
+  , (.foundRaw, .mayNotRun, .unresolved)
+  , (.foundRaw, .failureReturns, .discharged)
+  , (.foundRaw, .failureGoesOn, .unresolved)
+  , (.foundRaw, .inHelper, .discharged)
+  , (.foundRaw, .otherObject, .unresolved)
+  , (.foundRaw, .after, .unresolved)
+  ]
+
+theorem initialisation_control_vectors_hold :
+    initialisationControlVectors.all (fun (a0, a1, expected) => initialisationControl a0 a1 == expected) = true := by
+  decide
+
+theorem initialisation_control_vectors_count : initialisationControlVectors.length = 49 := by decide
+
 end QCore.Vectors.CondvarJoinVectors

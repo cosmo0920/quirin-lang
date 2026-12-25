@@ -37,6 +37,8 @@ use quirin_source_analysis::loop_owner_census::FLUENT_BIT_HOPS;
 
 #[path = "../../qcore-c-gateway/tests/support/decision_vectors.rs"]
 mod decision_vectors;
+#[path = "condvar_path_budgets/initialised.rs"]
+mod initialised;
 #[path = "condvar_path_budgets/remaining.rs"]
 mod remaining;
 #[path = "condvar_path_budgets/repeated.rs"]
@@ -100,6 +102,7 @@ void test_joined(void)
     struct engine e;
     struct box b;
 
+    pthread_cond_init(&b.cond, NULL);
     e.data = &b;
     mk_utils_worker_spawn(engine_worker, &b, &tid);
     ret = pthread_join(tid, NULL);
@@ -115,7 +118,7 @@ void test_joined(void)
 fn unjoined(filler: usize, release: &str) -> String {
     format!(
         "\nvoid test_unjoined(void)\n{{\n    int ret;\n    pthread_t tid;\n    struct engine e;\n    \
-         struct box b;\n\n    e.data = &b;\n    mk_utils_worker_spawn(engine_worker, &b, &tid);\n{}    \
+         struct box b;\n\n    pthread_cond_init(&b.cond, NULL);\n    e.data = &b;\n    mk_utils_worker_spawn(engine_worker, &b, &tid);\n{}    \
          ret = pick(0);\n    if (ret == 1) {{\n        {release}(&b);\n    }}\n}}\n",
         "    tick();\n".repeat(filler)
     )
@@ -283,6 +286,11 @@ fn decision_vectors_hold() {
             repeated::existence_control(row.str("shape"), row.str("again"), row.bool("init"))
                 .to_owned()
         },
+        |row| row.expected_str().to_owned(),
+    );
+    harness.assert_table(
+        "initialisation_control",
+        |row| initialised::initialisation_control(row.str("origin"), row.str("placed")).to_owned(),
         |row| row.expected_str().to_owned(),
     );
     harness.finish();

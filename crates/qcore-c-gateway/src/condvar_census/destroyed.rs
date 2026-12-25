@@ -126,22 +126,22 @@ struct State {
 }
 
 /// How one body names its objects.
-struct Frame {
-    types: BTreeMap<String, String>,
+pub(super) struct Frame {
+    pub(super) types: BTreeMap<String, String>,
     /// Structs the function declares, once, with automatic storage.
-    objects: BTreeMap<String, String>,
+    pub(super) objects: BTreeMap<String, String>,
     /// Pointers and arrays declared once whose own address is not taken.
-    pointers: BTreeSet<String>,
+    pub(super) pointers: BTreeSet<String>,
     /// Names that stay equal to a parameter.
-    parameters: BTreeMap<String, usize>,
+    pub(super) parameters: BTreeMap<String, usize>,
     /// `void *` names.
-    untyped: BTreeSet<String>,
+    pub(super) untyped: BTreeSet<String>,
     /// Tokens that declare a name.
-    declared: BTreeSet<usize>,
+    pub(super) declared: BTreeSet<usize>,
 }
 
 impl Frame {
-    fn new(scan: &FileScan, definition: &Definition, unseen: &Unseen<'_>) -> Self {
+    pub(super) fn new(scan: &FileScan, definition: &Definition, unseen: &Unseen<'_>) -> Self {
         let tokens = scan.tokens.as_slice();
         let (open, close) = definition.body;
         let at = |index: usize| tokens.get(index).map_or("", |token| token.text.as_str());
@@ -308,7 +308,7 @@ impl Frame {
 }
 
 /// `range` without the casts and parentheses around it.
-fn uncast(tokens: &[Token], (mut start, mut end): (usize, usize)) -> (usize, usize) {
+pub(super) fn uncast(tokens: &[Token], (mut start, mut end): (usize, usize)) -> (usize, usize) {
     while start < end && tokens[start].text == "(" {
         match matching(tokens, start, "(", ")") {
             Some(close) if close == end - 1 => {
@@ -323,7 +323,7 @@ fn uncast(tokens: &[Token], (mut start, mut end): (usize, usize)) -> (usize, usi
 }
 
 /// Where the value assigned at `equals` ends.
-fn initializer_end(tokens: &[Token], equals: usize, limit: usize) -> usize {
+pub(super) fn initializer_end(tokens: &[Token], equals: usize, limit: usize) -> usize {
     let mut depth = 0usize;
     for index in equals + 1..limit {
         match tokens[index].text.as_str() {
@@ -340,7 +340,7 @@ fn initializer_end(tokens: &[Token], equals: usize, limit: usize) -> usize {
 /// Whether C orders a call before one that starts after it and is not its
 /// argument: a `;`, `&&`, `||`, `?`, `:` or a comma that separates neither
 /// arguments nor initialisers stands between them.
-fn ordered(tokens: &[Token], start: usize, close: usize, next: usize) -> bool {
+pub(super) fn ordered(tokens: &[Token], start: usize, close: usize, next: usize) -> bool {
     let mut depth = 0isize;
     let mut lowest = 0isize;
     let mut found = false;
@@ -389,7 +389,7 @@ fn ordered(tokens: &[Token], start: usize, close: usize, next: usize) -> bool {
 
 /// How the name at `index` is written there, if it is: `=` and where its value
 /// starts, or in another way.
-fn write_of(tokens: &[Token], index: usize) -> Option<Option<usize>> {
+pub(super) fn write_of(tokens: &[Token], index: usize) -> Option<Option<usize>> {
     let at = |index: usize| tokens.get(index).map_or("", |token| token.text.as_str());
     let (mut before, mut after) = (index, index + 1);
     while before > 0 && at(before - 1) == "(" && at(after) == ")" {
@@ -410,13 +410,101 @@ fn note<K: Ord>(map: &mut BTreeMap<K, String>, key: K, site: &str) {
 }
 
 /// A call or spawn of functions of the program, with its arguments' tokens.
-struct Call {
-    name: usize,
-    close: usize,
-    callees: Vec<usize>,
+pub(super) struct Call {
+    pub(super) name: usize,
+    pub(super) close: usize,
+    pub(super) callees: Vec<usize>,
     /// The callees run on a thread of their own, handed this argument.
-    spawned: Option<Option<(usize, usize)>>,
-    arguments: Vec<(usize, usize)>,
+    pub(super) spawned: Option<Option<(usize, usize)>>,
+    pub(super) arguments: Vec<(usize, usize)>,
+}
+
+/// What a reader of the program's calls needs.
+pub(super) type Program<'a> = (
+    &'a [FileScan],
+    &'a [Definition],
+    &'a SyncTables,
+    &'a Unseen<'a>,
+);
+
+/// The calls of `range` the program's bodies answer, inner ones first.
+pub(super) fn program_calls(
+    (scans, definitions, tables, unseen): Program<'_>,
+    definition: usize,
+    range: (usize, usize),
+) -> Vec<Call> {
+    let file = definitions[definition].file;
+    let tokens = scans[file].tokens.as_slice();
+    let mut calls: Vec<Call> = calls_in(tokens, range.0, range.1)
+        .into_iter()
+        .map(|(name, open, close)| {
+            let text = tokens[name].text.as_str();
+            let arguments = arguments(tokens, open, close);
+            let spawn = tables.spawns.iter().find(|(spawn, ..)| *spawn == text);
+            let (callees, spawned) = match spawn {
+                Some((_, entry, _)) => {
+                    let named = arguments.get(*entry).copied().unwrap_or((close, close));
+                    let callees = (named.0..named.1)
+                        .flat_map(|index| unseen.candidates(file, &tokens[index].text))
+                        .copied()
+                        .collect();
+                    (callees, Some(arguments.get(entry + 1).copied()))
+                }
+                None => (unseen.candidates(file, text).to_vec(), None),
+            };
+            Call {
+                name,
+                close,
+                callees,
+                spawned,
+                arguments,
+            }
+        })
+        .collect();
+    calls.sort_by_key(|call| call.close);
+    calls
+}
+
+/// The calls that may run again, or that C runs in no fixed order.
+pub(super) fn loose_calls(
+    tokens: &[Token],
+    range: (usize, usize),
+    calls: &[Call],
+    unseen: &Unseen<'_>,
+) -> BTreeSet<usize> {
+    calls
+        .iter()
+        .filter(|call| {
+            may_repeat(tokens, range, call.name, unseen)
+                || calls.iter().any(|other| {
+                    let (first, second) = if other.name < call.name {
+                        (other, *call)
+                    } else {
+                        (*call, other)
+                    };
+                    first.name != second.name
+                        && first.close < second.name
+                        && !ordered(tokens, range.0, first.close, second.name)
+                })
+        })
+        .map(|call| call.name)
+        .collect()
+}
+
+/// Whether a call stands where a macro of a read file, or a statement
+/// expression, may run it more than once.
+fn may_repeat(
+    tokens: &[Token],
+    (start, _): (usize, usize),
+    name: usize,
+    unseen: &Unseen<'_>,
+) -> bool {
+    (start..name).any(|index| {
+        tokens[index].text == "("
+            && matching(tokens, index, "(", ")").is_some_and(|close| name < close)
+            && (tokens[index + 1].text == "{"
+                || (index > start && unseen.macros.contains_key(&tokens[index - 1].text)))
+    })
 }
 
 struct Reader<'a> {
@@ -577,38 +665,12 @@ impl<'a> Reader<'a> {
         Some(format!("the code included in the body at {site}"))
     }
 
-    /// The calls of `range` the program's bodies answer, inner ones first.
     fn calls(&self, definition: usize, range: (usize, usize)) -> Vec<Call> {
-        let tokens = self.tokens(definition);
-        let file = self.definitions[definition].file;
-        let mut calls: Vec<Call> = calls_in(tokens, range.0, range.1)
-            .into_iter()
-            .map(|(name, open, close)| {
-                let text = tokens[name].text.as_str();
-                let arguments = arguments(tokens, open, close);
-                let spawn = self.tables.spawns.iter().find(|(spawn, ..)| *spawn == text);
-                let (callees, spawned) = match spawn {
-                    Some((_, entry, _)) => {
-                        let named = arguments.get(*entry).copied().unwrap_or((close, close));
-                        let callees = (named.0..named.1)
-                            .flat_map(|index| self.unseen.candidates(file, &tokens[index].text))
-                            .copied()
-                            .collect();
-                        (callees, Some(arguments.get(entry + 1).copied()))
-                    }
-                    None => (self.unseen.candidates(file, text).to_vec(), None),
-                };
-                Call {
-                    name,
-                    close,
-                    callees,
-                    spawned,
-                    arguments,
-                }
-            })
-            .collect();
-        calls.sort_by_key(|call| call.close);
-        calls
+        program_calls(
+            (self.scans, self.definitions, self.tables, self.unseen),
+            definition,
+            range,
+        )
     }
 
     /// What a call hands a function that is not read: the objects it may
@@ -892,23 +954,7 @@ impl<'a> Reader<'a> {
         }
         // What runs again, and what C runs in no fixed order: its destroys may
         // come first, and its inits last.
-        let loose: BTreeSet<usize> = calls
-            .iter()
-            .filter(|call| {
-                self.may_repeat(tokens, range, call.name)
-                    || calls.iter().any(|other| {
-                        let (first, second) = if other.name < call.name {
-                            (other, *call)
-                        } else {
-                            (*call, other)
-                        };
-                        first.name != second.name
-                            && first.close < second.name
-                            && !ordered(tokens, range.0, first.close, second.name)
-                    })
-            })
-            .map(|call| call.name)
-            .collect();
+        let loose = loose_calls(tokens, range, &calls, self.unseen);
         for call in &calls {
             if loose.contains(&call.name) {
                 self.destroys(definition, call, &mut state);
@@ -990,17 +1036,6 @@ impl<'a> Reader<'a> {
             self.tables.broadcast,
         ]
         .contains(&name)
-    }
-
-    /// Whether a call stands where a macro of a read file, or a statement
-    /// expression, may run it more than once.
-    fn may_repeat(&self, tokens: &[Token], (start, _): (usize, usize), name: usize) -> bool {
-        (start..name).any(|index| {
-            tokens[index].text == "("
-                && matching(tokens, index, "(", ")").is_some_and(|close| name < close)
-                && (tokens[index + 1].text == "{"
-                    || (index > start && self.unseen.macros.contains_key(&tokens[index - 1].text)))
-        })
     }
 
     /// Everything a call may destroy, itself and through what it runs.
@@ -1440,29 +1475,29 @@ impl<'a> Reader<'a> {
 /// stands. For a wait, signal or broadcast only the paths the reader follows
 /// count (`CONDVAR-USE-AFTER-UNSEEN-DESTROY`).
 pub(super) fn read(
-    scans: &[FileScan],
-    definitions: &[Definition],
-    tables: &SyncTables,
-    unseen: &Unseen<'_>,
+    program: Program<'_>,
     trees: &BTreeMap<usize, Result<Vec<Stmt>, String>>,
-    census: &CensusReading,
+    graph: &Graph,
 ) -> BTreeMap<(String, usize), String> {
+    let (scans, definitions, tables, unseen) = program;
     let roles = &tables.roles;
-    let condvar_calls = [
-        roles.cond_destroy.as_str(),
-        &roles.cond_init,
-        &roles.wait,
-        &roles.timed_wait,
-        &roles.signal,
-        tables.broadcast,
-    ];
+    let destroys = unseen.replacements.contains(roles.cond_destroy.as_str())
+        || graph.relevant.iter().any(|id| {
+            let tokens = &scans[definitions[*id].file].tokens;
+            program_calls(program, *id, definitions[*id].body)
+                .iter()
+                .any(|call| tokens[call.name].text == roles.cond_destroy)
+        });
+    if !destroys {
+        return BTreeMap::new();
+    }
     let mut reader = Reader {
         scans,
         definitions,
         tables,
         unseen,
         trees,
-        relevant: BTreeSet::new(),
+        relevant: graph.relevant.clone(),
         frames: BTreeMap::new(),
         keys: BTreeSet::new(),
         effects: BTreeMap::new(),
@@ -1476,43 +1511,13 @@ pub(super) fn read(
         summarising: true,
         reached: BTreeMap::new(),
     };
-    // Who calls or spawns whom, and who names a condvar call.
-    let mut callers: BTreeMap<usize, BTreeSet<usize>> = BTreeMap::new();
-    let mut destroys = false;
-    for id in 0..definitions.len() {
-        let tokens = reader.tokens(id);
-        // Code that is not read may destroy too.
-        if unseen.included_code(id).is_some() {
-            reader.relevant.insert(id);
-        }
-        for call in reader.calls(id, definitions[id].body) {
-            let text = tokens[call.name].text.as_str();
-            destroys |= text == roles.cond_destroy;
-            if condvar_calls.contains(&text) {
-                reader.relevant.insert(id);
-            }
-            for callee in &call.callees {
-                callers.entry(*callee).or_default().insert(id);
-            }
-        }
-    }
-    destroys |= unseen.replacements.contains(roles.cond_destroy.as_str());
-    if !destroys {
-        return BTreeMap::new();
-    }
-    let mut work: Vec<usize> = reader.relevant.iter().copied().collect();
-    while let Some(id) = work.pop() {
-        for caller in callers.get(&id).into_iter().flatten() {
-            if reader.relevant.insert(*caller) {
-                work.push(*caller);
-            }
-        }
-    }
     for id in reader.relevant.clone() {
         let frame = Frame::new(&scans[definitions[id].file], &definitions[id], unseen);
         let tokens = reader.tokens(id);
         for call in reader.calls(id, definitions[id].body) {
-            if condvar_calls.contains(&tokens[call.name].text.as_str())
+            if tables
+                .condvar_calls()
+                .contains(&tokens[call.name].text.as_str())
                 && let Some((Object::Key(key), ..)) = call
                     .arguments
                     .first()
@@ -1525,36 +1530,17 @@ pub(super) fn read(
     }
     let mut work: Vec<usize> = reader.hides.iter().copied().collect();
     while let Some(id) = work.pop() {
-        for caller in callers.get(&id).into_iter().flatten() {
+        for caller in graph.callers.get(&id).into_iter().flatten() {
             if reader.hides.insert(*caller) {
                 work.push(*caller);
             }
         }
     }
-    let mut by_name: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
-    for (id, definition) in definitions.iter().enumerate() {
-        by_name.entry(&definition.census).or_default().push(id);
-    }
-    let named = |name: &str| by_name.get(name).cloned().unwrap_or_default();
-    // Functions some caller of which is not read by name.
-    let mut open: BTreeSet<usize> = census
-        .edges
-        .iter()
-        .filter(|edge| edge.hop != ReadHop::Direct)
-        .map(|edge| edge.callee)
-        .chain(census.unresolved.keys().copied())
-        .flat_map(|id| named(&census.functions[id]))
-        .collect();
-    open.retain(|id| reader.relevant.contains(id));
-    let roots: BTreeSet<usize> = census
-        .roots
-        .iter()
-        .flat_map(|(id, _)| named(&census.functions[*id]))
-        .filter(|id| reader.relevant.contains(id))
-        .collect();
+    let of = |ids: &BTreeSet<usize>| ids.intersection(&graph.relevant).copied().collect();
+    let (open, roots): (BTreeSet<usize>, BTreeSet<usize>) = (of(&graph.open), of(&graph.roots));
     let mut found = BTreeMap::new();
     for followed in [false, true] {
-        reader.derive(followed, &callers, &open, &roots);
+        reader.derive(followed, &graph.callers, &open, &roots);
         for ((id, token), site) in std::mem::take(&mut reader.reached) {
             let destroy = reader.tokens(id)[token].text == roles.cond_destroy;
             if destroy != followed {
@@ -1563,4 +1549,73 @@ pub(super) fn read(
         }
     }
     found
+}
+
+/// What the readers of condvars need of the call graph.
+pub(super) struct Graph {
+    /// Functions that name a condvar call, or call one that does.
+    pub(super) relevant: BTreeSet<usize>,
+    pub(super) callers: BTreeMap<usize, BTreeSet<usize>>,
+    /// Functions some caller of which is not read by name.
+    pub(super) open: BTreeSet<usize>,
+    pub(super) roots: BTreeSet<usize>,
+}
+
+impl Graph {
+    pub(super) fn new(program: Program<'_>, census: &CensusReading) -> Self {
+        let (scans, definitions, tables, unseen) = program;
+        let mut relevant = BTreeSet::new();
+        // Who calls or spawns whom, and who names a condvar call.
+        let mut callers: BTreeMap<usize, BTreeSet<usize>> = BTreeMap::new();
+        for (id, definition) in definitions.iter().enumerate() {
+            let tokens = &scans[definition.file].tokens;
+            // Code that is not read may destroy too.
+            if unseen.included_code(id).is_some() {
+                relevant.insert(id);
+            }
+            for call in program_calls(program, id, definition.body) {
+                if tables
+                    .condvar_calls()
+                    .contains(&tokens[call.name].text.as_str())
+                {
+                    relevant.insert(id);
+                }
+                for callee in &call.callees {
+                    callers.entry(*callee).or_default().insert(id);
+                }
+            }
+        }
+        let mut work: Vec<usize> = relevant.iter().copied().collect();
+        while let Some(id) = work.pop() {
+            for caller in callers.get(&id).into_iter().flatten() {
+                if relevant.insert(*caller) {
+                    work.push(*caller);
+                }
+            }
+        }
+        let mut by_name: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
+        for (id, definition) in definitions.iter().enumerate() {
+            by_name.entry(&definition.census).or_default().push(id);
+        }
+        let named = |name: &str| by_name.get(name).cloned().unwrap_or_default();
+        let open = census
+            .edges
+            .iter()
+            .filter(|edge| edge.hop != ReadHop::Direct)
+            .map(|edge| edge.callee)
+            .chain(census.unresolved.keys().copied())
+            .flat_map(|id| named(&census.functions[id]))
+            .collect();
+        let roots = census
+            .roots
+            .iter()
+            .flat_map(|(id, _)| named(&census.functions[*id]))
+            .collect();
+        Self {
+            relevant,
+            callers,
+            open,
+            roots,
+        }
+    }
 }
