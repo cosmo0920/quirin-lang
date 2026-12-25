@@ -867,6 +867,10 @@ fn analyze_on_stack(
         .filter(|(_, b)| *b == b'\n')
         .map(|(i, _)| i)
         .collect::<Vec<_>>();
+    // Card PLATFORM-ONLY-DECLARATION-SCOPE: the declarations of the unit's own
+    // target, as the custody analysis reads them.
+    let resource = crate::legacy_c::contracts_for_unit_target(&unit.preprocessor_options, resource);
+    let resource = resource.as_ref();
     // Rule 37: a custody specification is not an unchecked null-result
     // declaration. Independent null summaries are still derived bottom-up.
     let checked_results =

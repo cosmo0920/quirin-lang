@@ -364,6 +364,52 @@ fn a_cross_unit_home_reads_its_own_target_s_declaration() {
     );
 }
 
+/// A function linker unit is reused by a digest of the contracts it consults;
+/// a changed platform-only declaration changes it.
+#[test]
+fn a_reuse_digest_covers_platform_only_declarations() {
+    let changed = release(WINDOWS_SCOPE).replace("nullable", "nonnull");
+    let digest = |text: &str| {
+        let contracts = load(&[("make.qv", DEFAULTS), ("release.qv", text)]);
+        let callees = ["h_make".to_owned(), "h_release".to_owned()];
+        qcore_c_gateway::function_fragment::function_contracts_digest("pairs", &callees, &contracts)
+    };
+    assert_ne!(digest(&release(WINDOWS_SCOPE)), digest(&changed));
+}
+
+/// The null projection reads the declarations of the unit's own target too:
+/// under Windows as if they had no scope, under Linux as if there were none.
+#[test]
+fn the_null_projection_reads_its_unit_s_target() {
+    if !clang_available() {
+        return;
+    }
+    let new = |scope: &str| {
+        format!(
+            "module contract;\n{scope}extern fn h_new() -> ptr<mut, u8>\ncontract {{\n    \
+             requires resource_contract_v1;\n    \
+             ensures normal resource_return_owned(nullable);\n}};\n"
+        )
+    };
+    let source = "char *h_new(void);\nint reads(void) { char *p = h_new(); return *p; }\n";
+    let row = |contracts: &ResourceContracts, triple: &str| {
+        let report = qcore_c_gateway::null_deref::analyze_null_c11(
+            &unit(source, triple),
+            &["reads".to_owned()],
+            contracts,
+            &Default::default(),
+        )
+        .unwrap();
+        serde_json::to_value(&report.functions).unwrap()
+    };
+    let scoped = load(&[("new.qv", &new(WINDOWS_SCOPE))]);
+    let default = load(&[("new.qv", &new(""))]);
+    let none = ResourceContracts::default();
+    assert_ne!(row(&default, WINDOWS), row(&none, WINDOWS));
+    assert_eq!(row(&scoped, WINDOWS), row(&default, WINDOWS));
+    assert_eq!(row(&scoped, LINUX), row(&none, LINUX));
+}
+
 /// Every function of the unit under both targets (user decision 3: a new
 /// gateway integration test ships a verdict lock).
 #[test]
