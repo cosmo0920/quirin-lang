@@ -260,6 +260,9 @@ pub const CLAUSES_KEY: &str = "clauses";
 /// hypothesis graphs, and callback-member declarations across units of a
 /// slice instead of re-parsing the contract corpus on every translation unit.
 struct CachedContractPremises {
+    /// Card PLATFORM-ONLY-DECLARATION-SCOPE: the target whose declarations
+    /// these are; without one, the inventory of every declaration.
+    target: Option<String>,
     assumptions: BTreeMap<String, String>,
     result_holders: BTreeSet<String>,
     invoked: BTreeMap<String, BTreeSet<String>>,
@@ -300,12 +303,14 @@ fn result_holder_names(contracts: &ResourceContracts) -> BTreeSet<String> {
 }
 
 fn cache_key(
+    target: Option<&str>,
     assumptions: &BTreeMap<String, String>,
     result_holders: &BTreeSet<String>,
     invoked: &BTreeMap<String, BTreeSet<String>>,
     constructed: &BTreeMap<String, BTreeMap<String, bool>>,
 ) -> u64 {
     let mut hasher = DefaultHasher::new();
+    target.hash(&mut hasher);
     assumptions.hash(&mut hasher);
     result_holders.hash(&mut hasher);
     invoked.hash(&mut hasher);
@@ -320,9 +325,11 @@ fn cached_contract_premises(
     let result_holders = result_holder_names(contracts);
     let invoked = crate::callback_member_fold::member_declarations(contracts);
     let constructed = crate::callback_member_fold::constructed_declarations(contracts);
-    let key = cache_key(assumptions, &result_holders, &invoked, &constructed);
+    let target = contracts.active_target();
+    let key = cache_key(target, assumptions, &result_holders, &invoked, &constructed);
     if let Ok(guard) = premises_cache().lock()
         && let Some(cached) = guard.get(&key)
+        && cached.target.as_deref() == target
         && &cached.assumptions == assumptions
         && cached.result_holders == result_holders
         && cached.invoked == invoked
@@ -332,7 +339,14 @@ fn cached_contract_premises(
     }
 
     let mut premises = BTreeMap::<String, Vec<Value>>::new();
-    for (name, declared) in qcore_contract::contract_loader::declared_premises(contracts)? {
+    // The run's own section lists the premises of every declaration, whatever
+    // the target; a unit's rows read those of its target.
+    let declared_premises = if target.is_some() {
+        qcore_contract::contract_loader::declared_premises(contracts)?
+    } else {
+        qcore_contract::contract_loader::declaration_premises(assumptions)?
+    };
+    for (name, declared) in declared_premises {
         premises
             .entry(name)
             .or_default()
@@ -411,6 +425,7 @@ fn cached_contract_premises(
     value["$hypothesis_graph_digests"] = json!(digests);
 
     let cached = Arc::new(CachedContractPremises {
+        target: target.map(str::to_owned),
         assumptions: assumptions.clone(),
         result_holders,
         invoked,

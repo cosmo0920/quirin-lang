@@ -410,6 +410,42 @@ fn the_null_projection_reads_its_unit_s_target() {
     assert_eq!(row(&scoped, LINUX), row(&none, LINUX));
 }
 
+/// A scoped declaration stating what is read before any target is chosen is
+/// refused, not applied everywhere.
+#[test]
+fn a_scoped_declaration_states_nothing_read_without_a_target() {
+    let module = |clause: &str| {
+        format!(
+            "module contract;\n{WINDOWS_SCOPE}extern fn h_each(f: fnptr, p: ptr<mut, u8>) -> unit\n\
+             contract {{\n    requires resource_contract_v1;\n    \
+             ensures normal resource_borrowed(f);\n    ensures normal resource_borrowed(p);\n    \
+             {clause}\n    ensures normal resource_return_none();\n}};\n"
+        )
+    };
+    let load = |clause: &str| {
+        let sources = BTreeMap::from([("each.qv".to_owned(), module(clause))]);
+        load_resource_contract_sources(&sources).map(|_| ())
+    };
+    load("").unwrap();
+    for (clause, reason) in [
+        (
+            "ensures normal resource_callback_invoked(f, p);",
+            "may not state a callback",
+        ),
+        (
+            "requires resource_library_version(openssl, since \"1.1.0\");",
+            "may state a library",
+        ),
+        (
+            "requires resource_review_pending(\"who frees p?\", \"owner\");",
+            "may not carry a review marker",
+        ),
+    ] {
+        let refusal = load(clause).unwrap_err();
+        assert!(refusal.contains(reason), "{clause}: {refusal}");
+    }
+}
+
 /// Every function of the unit under both targets (user decision 3: a new
 /// gateway integration test ships a verdict lock).
 #[test]

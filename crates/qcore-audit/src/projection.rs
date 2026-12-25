@@ -25,8 +25,8 @@ use qcore_c_gateway::legacy_c::{
     PreparedTranslationUnit, SourceDefinitionInventory, SourceLineMap, UnrestrictedLegacyResult,
     analyze_prepared_translation_unit, analyze_prepared_translation_unit_with_cross_unit,
     analyze_unrestricted_c11_with_inventory,
-    analyze_unrestricted_c11_with_inventory_and_cross_unit, map_preprocessed_lines,
-    validate_unrestricted_c11,
+    analyze_unrestricted_c11_with_inventory_and_cross_unit, contracts_for_unit_target,
+    map_preprocessed_lines, validate_unrestricted_c11,
 };
 use qcore_schemas::contract::ResourceContracts;
 use qcore_schemas::verdict::Verdict;
@@ -770,6 +770,10 @@ pub fn project_unit_into_with_cross_unit(
     let contracts = scoped
         .as_ref()
         .map_or(contracts, |scoped| &scoped.environment);
+    // Card PLATFORM-ONLY-DECLARATION-SCOPE: the unit's rows, folds and
+    // dependency records read the declarations its analysis read.
+    let contracts = contracts_for_unit_target(&unit.preprocessor_options, contracts);
+    let contracts = contracts.as_ref();
     let homes = scoped
         .as_ref()
         .map_or(&[][..], |scoped| scoped.homes.as_slice());
@@ -1102,6 +1106,10 @@ pub(crate) fn project_prepared_unit_observed(
     let contracts = scoped
         .as_ref()
         .map_or(contracts, |scoped| &scoped.environment);
+    // Card PLATFORM-ONLY-DECLARATION-SCOPE: the unit's rows, folds and
+    // dependency records read the declarations its analysis read.
+    let contracts = contracts_for_unit_target(prepared.preprocessor_options(), contracts);
+    let contracts = contracts.as_ref();
     let homes = scoped
         .as_ref()
         .map_or(&[][..], |scoped| scoped.homes.as_slice());

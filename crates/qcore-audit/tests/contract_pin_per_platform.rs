@@ -723,3 +723,60 @@ fn every_user_crate_lock_lists_the_declarations_of_its_modules() {
     assert!(crates > 10, "{crates}");
     assert!(scoped.contains("quirin-provider-miniz"), "{scoped:?}");
 }
+
+/// Card PLATFORM-ONLY-DECLARATION-SCOPE: a unit's rows name the declaration
+/// of its own target, so a Linux-only one is recorded under Linux.
+#[test]
+fn a_row_names_the_declaration_of_its_own_target() {
+    use qcore_c_gateway::c_frontend_identity::CTargetTriple;
+    use qcore_c_gateway::legacy_c::{
+        C11TranslationUnit, CFrontendFlag, CPreprocessorOption, LegacyFunctionScope,
+        prepare_translation_unit,
+    };
+    if qcore_c_gateway::clang_command().is_err() {
+        return;
+    }
+    let sources = std::collections::BTreeMap::from([(
+        "linux.qv".to_owned(),
+        "module contract;\n[[quant #platform Linux]]\nextern fn l_touch(p: ptr<mut, u8>) -> unit\n\
+         contract {\n    requires resource_contract_v1;\n    \
+         ensures normal resource_borrowed(p);\n    ensures normal resource_return_none();\n};\n"
+            .to_owned(),
+    )]);
+    let contracts =
+        qcore_contract::contract_loader::load_resource_contract_sources(&sources).unwrap();
+    for (triple, status, named) in [
+        ("x86_64-pc-linux-gnu", "Safe", true),
+        ("x86_64-pc-windows-msvc", "Unknown", false),
+    ] {
+        let unit = C11TranslationUnit {
+            source: "void l_touch(void *p);\nvoid touches(void *p) { l_touch(p); }\n",
+            preprocessor_options: vec![CPreprocessorOption::FrontendFlag(CFrontendFlag::Target(
+                CTargetTriple::parse(triple).unwrap(),
+            ))],
+            function_scope: LegacyFunctionScope::MainSourceDefinitions,
+            ..Default::default()
+        };
+        let mut report = qcore_audit::report::AuditReport::new("fixture-revision");
+        qcore_audit::projection::project_unit(
+            "fixture",
+            "touches.c",
+            &unit,
+            prepare_translation_unit(&unit).inventory(),
+            &contracts,
+            &mut report,
+            &mut Default::default(),
+        )
+        .unwrap();
+        let path = std::env::temp_dir().join(format!("qcore-row-target-{}", std::process::id()));
+        report.write(&path).unwrap();
+        let written: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        std::fs::remove_file(&path).unwrap();
+        let row = &written["units"][0]["functions"][0];
+        assert_eq!(row["status"], status, "{triple}: {row}");
+        let declarations = row["contract_dependencies"]["declarations"].as_array();
+        let names = declarations.is_some_and(|names| names.iter().any(|name| name == "l_touch"));
+        assert_eq!(names, named, "{triple}: {row}");
+    }
+}

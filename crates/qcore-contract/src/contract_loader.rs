@@ -1584,6 +1584,18 @@ fn platform_declaration(
              an owned-unless result or a `#c_ffi` marker: their tables hold no platform scope"
         ));
     }
+    // The run-wide folds of members, stated results and descriptor cells read
+    // the environment before any target is chosen.
+    if loaded.retaining.as_ref().is_some_and(|retaining| {
+        !retaining.callbacks.is_empty()
+            || !retaining.constructed.is_empty()
+            || retaining.descriptor_cells != Default::default()
+    }) {
+        return Err(format!(
+            "{context}: a `[[quant #platform ...]]` declaration may not state a callback, a \
+             constructed result or a descriptor cell: a run-wide fold reads them without a target"
+        ));
+    }
     let contract = if let Some(relational) = &loaded.relational {
         (relational.classes.first())
             .map(|class| class.contract.clone())

@@ -3852,7 +3852,8 @@ A `[[quant #platform ...]]` declaration applies only under targets its scope adm
 * **Text-derived facts follow:** a fact read from a declaration's text (no-return, variadic tail, premise, declared ABI) is read for an environment only from the declarations in force in it. An inventory of the texts alone still lists every declaration.
 * **Union, imports, second providers:** a union carries scoped declarations as scoped ones; a cross-unit import does not replace a name that has one.
 * **Certificates:** replay refuses contracts that are not those of the unit's own target.
-* **Refused modules:** a scoped declaration may not state a library version range, a dependency link, a review marker, an owned-unless result or a `#c_ffi` marker. Those tables are keyed by name and hold no scope.
+* **Refused modules:** a scoped declaration may not state a library version range, a dependency link, a review marker, an owned-unless result or a `#c_ffi` marker. Those tables are keyed by name and hold no scope. Nor may it state a callback, a constructed result or a descriptor cell, which a run-wide fold reads before any target is chosen.
+* **Reports:** a unit's rows name the declarations of its own target. The run's premise section is an inventory of every declaration.
 
 Lean `QCore.ContractRevisionMode`: `a_platform_only_function_is_admitted_only_in_scope`, `a_platform_only_function_has_no_contract_elsewhere`, `an_unknown_target_admits_no_scoped_function`, `an_override_taken_for_the_base_is_admitted_elsewhere`; the Rust evaluation reads the same `platformOnlyVectors`.
 
