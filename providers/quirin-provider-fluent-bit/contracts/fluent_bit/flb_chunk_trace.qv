@@ -68,3 +68,95 @@ contract {
     ensures normal resource_borrowed(input);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AC2):
+// - `flb_chunk_trace_to_be_destroyed` (`src/flb_chunk_trace.c:56-62`, static
+//   inline, unique across the tree): returns `FLB_TRUE` iff `ctxt->to_destroy == 1`.
+// - `flb_chunk_trace_has_chunks` (`src/flb_chunk_trace.c:64-70`, static inline,
+//   unique across the tree): returns `FLB_TRUE` iff `ctxt->chunks > 0`.
+// - `flb_chunk_trace_add` (`src/flb_chunk_trace.c:72-75`, static inline, unique
+//   across the tree): increments `ctxt->chunks`.
+// - `flb_chunk_trace_sub` (`src/flb_chunk_trace.c:77-80`, static inline, unique
+//   across the tree): decrements `ctxt->chunks`.
+// - `flb_chunk_trace_set_destroy` (`src/flb_chunk_trace.c:82-85`, static inline,
+//   unique across the tree): sets `ctxt->to_destroy = 1`.
+// - `find_calyptia_output_instance` (`src/flb_chunk_trace.c:87-99`, static,
+//   unique across the tree): walks `config->outputs` and returns the borrowed
+//   `"calyptia"` output instance pointer or `NULL`.
+// - `trace_pipeline_wait` (`src/flb_chunk_trace.c:124-133`, static, unique
+//   across the tree): polls `flb_task_running_count(pipeline->flb->config)` up
+//   to 5 times with `usleep(10 * 1000)`. Borrows `pipeline`.
+// - `flb_chunk_trace_context_set_limit` (`src/flb_chunk_trace.c:502-535`,
+//   `include/fluent-bit/flb_chunk_trace.h:116`, external): locks
+//   `in->chunk_trace_lock`, updates `ctxt->limit` (calling `flb_time_get` on
+//   time limit), unlocks on every path, and returns `0` or `-1`.
+// - `flb_chunk_trace_context_hit_limit` (`src/flb_chunk_trace.c:537-570`,
+//   `include/fluent-bit/flb_chunk_trace.h:117`, external): locks
+//   `in->chunk_trace_lock`, checks `ctxt->limit` (calling `flb_time_get` on
+//   time limit), unlocks on every path, and returns `FLB_TRUE` or `FLB_FALSE`.
+extern fn flb_chunk_trace_to_be_destroyed(ctxt: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctxt);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_chunk_trace_has_chunks(ctxt: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctxt);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_chunk_trace_add(ctxt: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctxt);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_chunk_trace_sub(ctxt: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctxt);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_chunk_trace_set_destroy(ctxt: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctxt);
+    ensures normal resource_return_none();
+};
+
+extern fn find_calyptia_output_instance(config: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};
+
+extern fn trace_pipeline_wait(pipeline: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pipeline);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_chunk_trace_context_set_limit(input: ptr<mut, u8>,
+                                            limit_type: i32,
+                                            limit_arg: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(input);
+    ensures normal resource_borrowed(limit_type);
+    ensures normal resource_borrowed(limit_arg);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_chunk_trace_context_hit_limit(input: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(input);
+    ensures normal resource_return_none();
+};

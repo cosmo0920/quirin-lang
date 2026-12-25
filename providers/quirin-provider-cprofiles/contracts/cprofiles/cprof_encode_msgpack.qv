@@ -18,3 +18,80 @@ contract {
     ensures normal resource_released(instance, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cprofiles/src/cprof_encode_msgpack.c`):
+// - `encode_cprof_value_type` (`:169-186`): serializes `instance->type`,
+//   `unit`, and `aggregation_temporality` into `&context->writer` via `mpack_*`
+//   calls. Borrows `context` and `instance`; returns status `i32`.
+// - `encode_cprof_sample` (`:188-244`): serializes `instance`'s arrays and
+//   scalar fields into `&context->writer` via `encode_uint64_t_array`,
+//   `encode_int64_t_array`, and `mpack_*` calls. Borrows `context` and
+//   `instance`; returns status `i32`.
+// - `encode_cprof_mapping` (`:246-292`): serializes `instance`'s 10 mapping
+//   fields into `&context->writer` via `encode_uint64_t_array` and `mpack_*`
+//   calls. Borrows `context` and `instance`; returns status `i32`.
+// - `encode_cprof_line` (`:298-315`): serializes `instance->function_index`,
+//   `line`, and `column` into `&context->writer`. Borrows `context` and
+//   `instance`; returns status `i32`.
+// - `encode_cprof_location` (`:319-369`): serializes `instance`'s location
+//   fields, `lines` list (via `encode_cprof_line`), and `attributes` array
+//   into `&context->writer`. Borrows `context` and `instance`; returns status
+//   `i32`.
+// - `encode_cprof_function` (`:374-397`): serializes `instance`'s 5 function
+//   fields into `&context->writer`. Borrows `context` and `instance`; returns
+//   status `i32`.
+
+extern fn encode_cprof_value_type(context: ptr<mut, u8>,
+                                  instance: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(instance);
+    ensures normal resource_return_none();
+};
+
+extern fn encode_cprof_sample(context: ptr<mut, u8>,
+                              instance: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(instance);
+    ensures normal resource_return_none();
+};
+
+extern fn encode_cprof_mapping(context: ptr<mut, u8>,
+                               instance: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(instance);
+    ensures normal resource_return_none();
+};
+
+extern fn encode_cprof_line(context: ptr<mut, u8>,
+                            instance: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(instance);
+    ensures normal resource_return_none();
+};
+
+extern fn encode_cprof_location(context: ptr<mut, u8>,
+                                instance: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(instance);
+    ensures normal resource_return_none();
+};
+
+extern fn encode_cprof_function(context: ptr<mut, u8>,
+                                instance: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(instance);
+    ensures normal resource_return_none();
+};

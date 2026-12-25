@@ -83,6 +83,12 @@
         "destroy_events",
         "destroy_scope",
         "destroy_span",
+        "otel_span_set_attributes",
+        "otel_span_set_dropped_attributes_count",
+        "otel_span_set_dropped_events_count",
+        "otel_span_set_end_time",
+        "otel_span_set_kind",
+        "otel_span_set_start_time",
         "set_event",
         "set_resource_spans"
       ],

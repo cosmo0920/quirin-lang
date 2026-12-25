@@ -10,6 +10,14 @@ module contract;
 //   `ctx` and `node`; returns a borrowed `struct flb_forward_config *` from
 //   `ctx->ha` or `ctx->configs` (or `NULL`), storing a borrowed HA node
 //   pointer (or `NULL`) into `*node`.
+// - `forward_config_destroy` (`plugins/out_forward/forward.c:1074-1087`):
+//   dereferences `fc->shared_key` unconditionally, destroys interior SDS and
+//   record-accessor fields, and calls `flb_free(fc)`. Releases nonnull `fc`.
+// - `cb_forward_exit` (`plugins/out_forward/forward.c:1874-1912`): returns
+//   `0` immediately when `!ctx`, otherwise destroys all `ctx->configs`
+//   entries, drops UDS connections, destroys `ctx->ha` or `ctx->u` and
+//   `ctx->uds_connection_list_mutex`, and calls `flb_free(ctx)`; borrows
+//   `config`. Releases nullable `data`.
 
 extern fn initialize_uds_connection_tls_slot() -> unit
 contract {
@@ -23,5 +31,21 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(ctx);
     ensures normal resource_borrowed(node);
+    ensures normal resource_return_none();
+};
+
+extern fn forward_config_destroy(fc: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(fc, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn cb_forward_exit(data: ptr<mut, u8>,
+                          config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(data, nullable);
+    ensures normal resource_borrowed(config);
     ensures normal resource_return_none();
 };

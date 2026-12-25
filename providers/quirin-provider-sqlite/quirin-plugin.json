@@ -4,6 +4,7 @@
     {
       "module": "sqlite/stmt.qv",
       "functions": [
+        "sqlite3_bind_double",
         "sqlite3_bind_int",
         "sqlite3_bind_int64",
         "sqlite3_bind_null",
@@ -11,9 +12,11 @@
         "sqlite3_clear_bindings",
         "sqlite3_column_bytes",
         "sqlite3_column_count",
+        "sqlite3_column_double",
         "sqlite3_column_int",
         "sqlite3_column_int64",
         "sqlite3_column_text",
+        "sqlite3_column_type",
         "sqlite3_finalize",
         "sqlite3_prepare_v2",
         "sqlite3_reset",
@@ -24,6 +27,7 @@
     {
       "module": "sqlite/stmt.qv",
       "functions": [
+        "sqlite3_bind_double",
         "sqlite3_bind_int",
         "sqlite3_bind_int64",
         "sqlite3_bind_null",
@@ -31,9 +35,11 @@
         "sqlite3_clear_bindings",
         "sqlite3_column_bytes",
         "sqlite3_column_count",
+        "sqlite3_column_double",
         "sqlite3_column_int",
         "sqlite3_column_int64",
         "sqlite3_column_text",
+        "sqlite3_column_type",
         "sqlite3_finalize",
         "sqlite3_prepare_v2",
         "sqlite3_reset",
@@ -44,6 +50,7 @@
     {
       "module": "sqlite/stmt.qv",
       "functions": [
+        "sqlite3_bind_double",
         "sqlite3_bind_int",
         "sqlite3_bind_int64",
         "sqlite3_bind_null",
@@ -51,9 +58,11 @@
         "sqlite3_clear_bindings",
         "sqlite3_column_bytes",
         "sqlite3_column_count",
+        "sqlite3_column_double",
         "sqlite3_column_int",
         "sqlite3_column_int64",
         "sqlite3_column_text",
+        "sqlite3_column_type",
         "sqlite3_finalize",
         "sqlite3_prepare_v2",
         "sqlite3_reset",
@@ -64,6 +73,7 @@
     {
       "module": "sqlite/stmt.qv",
       "functions": [
+        "sqlite3_bind_double",
         "sqlite3_bind_int",
         "sqlite3_bind_int64",
         "sqlite3_bind_null",
@@ -71,9 +81,11 @@
         "sqlite3_clear_bindings",
         "sqlite3_column_bytes",
         "sqlite3_column_count",
+        "sqlite3_column_double",
         "sqlite3_column_int",
         "sqlite3_column_int64",
         "sqlite3_column_text",
+        "sqlite3_column_type",
         "sqlite3_finalize",
         "sqlite3_prepare_v2",
         "sqlite3_reset",
@@ -84,6 +96,7 @@
     {
       "module": "sqlite/stmt.qv",
       "functions": [
+        "sqlite3_bind_double",
         "sqlite3_bind_int",
         "sqlite3_bind_int64",
         "sqlite3_bind_null",
@@ -91,9 +104,11 @@
         "sqlite3_clear_bindings",
         "sqlite3_column_bytes",
         "sqlite3_column_count",
+        "sqlite3_column_double",
         "sqlite3_column_int",
         "sqlite3_column_int64",
         "sqlite3_column_text",
+        "sqlite3_column_type",
         "sqlite3_finalize",
         "sqlite3_prepare_v2",
         "sqlite3_reset",
@@ -104,6 +119,7 @@
     {
       "module": "sqlite/stmt.qv",
       "functions": [
+        "sqlite3_bind_double",
         "sqlite3_bind_int",
         "sqlite3_bind_int64",
         "sqlite3_bind_null",
@@ -111,9 +127,11 @@
         "sqlite3_clear_bindings",
         "sqlite3_column_bytes",
         "sqlite3_column_count",
+        "sqlite3_column_double",
         "sqlite3_column_int",
         "sqlite3_column_int64",
         "sqlite3_column_text",
+        "sqlite3_column_type",
         "sqlite3_finalize",
         "sqlite3_prepare_v2",
         "sqlite3_reset",
@@ -124,6 +142,7 @@
     {
       "module": "sqlite/stmt.qv",
       "functions": [
+        "sqlite3_bind_double",
         "sqlite3_bind_int",
         "sqlite3_bind_int64",
         "sqlite3_bind_null",
@@ -131,9 +150,11 @@
         "sqlite3_clear_bindings",
         "sqlite3_column_bytes",
         "sqlite3_column_count",
+        "sqlite3_column_double",
         "sqlite3_column_int",
         "sqlite3_column_int64",
         "sqlite3_column_text",
+        "sqlite3_column_type",
         "sqlite3_finalize",
         "sqlite3_prepare_v2",
         "sqlite3_reset",
@@ -144,6 +165,7 @@
     {
       "module": "sqlite/stmt.qv",
       "functions": [
+        "sqlite3_bind_double",
         "sqlite3_bind_int",
         "sqlite3_bind_int64",
         "sqlite3_bind_null",
@@ -151,9 +173,11 @@
         "sqlite3_clear_bindings",
         "sqlite3_column_bytes",
         "sqlite3_column_count",
+        "sqlite3_column_double",
         "sqlite3_column_int",
         "sqlite3_column_int64",
         "sqlite3_column_text",
+        "sqlite3_column_type",
         "sqlite3_finalize",
         "sqlite3_prepare_v2",
         "sqlite3_reset",
@@ -164,6 +188,7 @@
     {
       "module": "sqlite/stmt.qv",
       "functions": [
+        "sqlite3_bind_double",
         "sqlite3_bind_int",
         "sqlite3_bind_int64",
         "sqlite3_bind_null",
@@ -171,9 +196,11 @@
         "sqlite3_clear_bindings",
         "sqlite3_column_bytes",
         "sqlite3_column_count",
+        "sqlite3_column_double",
         "sqlite3_column_int",
         "sqlite3_column_int64",
         "sqlite3_column_text",
+        "sqlite3_column_type",
         "sqlite3_finalize",
         "sqlite3_prepare_v2",
         "sqlite3_reset",
@@ -184,6 +211,7 @@
     {
       "module": "sqlite/stmt.qv",
       "functions": [
+        "sqlite3_bind_double",
         "sqlite3_bind_int",
         "sqlite3_bind_int64",
         "sqlite3_bind_null",
@@ -191,9 +219,11 @@
         "sqlite3_clear_bindings",
         "sqlite3_column_bytes",
         "sqlite3_column_count",
+        "sqlite3_column_double",
         "sqlite3_column_int",
         "sqlite3_column_int64",
         "sqlite3_column_text",
+        "sqlite3_column_type",
         "sqlite3_finalize",
         "sqlite3_prepare_v2",
         "sqlite3_reset",
@@ -204,6 +234,7 @@
     {
       "module": "sqlite/stmt.qv",
       "functions": [
+        "sqlite3_bind_double",
         "sqlite3_bind_int",
         "sqlite3_bind_int64",
         "sqlite3_bind_null",
@@ -211,9 +242,11 @@
         "sqlite3_clear_bindings",
         "sqlite3_column_bytes",
         "sqlite3_column_count",
+        "sqlite3_column_double",
         "sqlite3_column_int",
         "sqlite3_column_int64",
         "sqlite3_column_text",
+        "sqlite3_column_type",
         "sqlite3_finalize",
         "sqlite3_prepare_v2",
         "sqlite3_reset",
@@ -224,6 +257,7 @@
     {
       "module": "sqlite/stmt.qv",
       "functions": [
+        "sqlite3_bind_double",
         "sqlite3_bind_int",
         "sqlite3_bind_int64",
         "sqlite3_bind_null",
@@ -231,9 +265,11 @@
         "sqlite3_clear_bindings",
         "sqlite3_column_bytes",
         "sqlite3_column_count",
+        "sqlite3_column_double",
         "sqlite3_column_int",
         "sqlite3_column_int64",
         "sqlite3_column_text",
+        "sqlite3_column_type",
         "sqlite3_finalize",
         "sqlite3_prepare_v2",
         "sqlite3_reset",
@@ -252,6 +288,7 @@
         "sqlite3_extended_errcode",
         "sqlite3_last_insert_rowid",
         "sqlite3_limit",
+        "sqlite3_total_changes",
         "sqlite3_vfs_find"
       ],
       "package": "checkers/sqlite-check"
@@ -267,6 +304,7 @@
         "sqlite3_extended_errcode",
         "sqlite3_last_insert_rowid",
         "sqlite3_limit",
+        "sqlite3_total_changes",
         "sqlite3_vfs_find"
       ],
       "package": "checkers/sqlite-check"
@@ -282,6 +320,7 @@
         "sqlite3_extended_errcode",
         "sqlite3_last_insert_rowid",
         "sqlite3_limit",
+        "sqlite3_total_changes",
         "sqlite3_vfs_find"
       ],
       "package": "checkers/sqlite-check"
@@ -297,6 +336,7 @@
         "sqlite3_extended_errcode",
         "sqlite3_last_insert_rowid",
         "sqlite3_limit",
+        "sqlite3_total_changes",
         "sqlite3_vfs_find"
       ],
       "package": "checkers/sqlite-check"
@@ -312,6 +352,7 @@
         "sqlite3_extended_errcode",
         "sqlite3_last_insert_rowid",
         "sqlite3_limit",
+        "sqlite3_total_changes",
         "sqlite3_vfs_find"
       ],
       "package": "checkers/sqlite-check"
@@ -327,6 +368,7 @@
         "sqlite3_extended_errcode",
         "sqlite3_last_insert_rowid",
         "sqlite3_limit",
+        "sqlite3_total_changes",
         "sqlite3_vfs_find"
       ],
       "package": "checkers/sqlite-check"
@@ -342,6 +384,7 @@
         "sqlite3_extended_errcode",
         "sqlite3_last_insert_rowid",
         "sqlite3_limit",
+        "sqlite3_total_changes",
         "sqlite3_vfs_find"
       ],
       "package": "checkers/sqlite-check"

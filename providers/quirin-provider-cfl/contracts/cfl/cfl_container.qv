@@ -130,3 +130,34 @@ contract {
     ensures normal resource_borrowed(variant);
     ensures normal resource_return_none();
 };
+
+// Card AC7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cfl/src/cfl_container.c`, prototypes in
+// `lib/cfl/include/cfl/cfl_container.h`):
+// - `cfl_container_claim_array` (`cfl_container.c:424-438`): returns -1 if
+//   `array == NULL || owner == NULL` or if `array->owner` is already set to a
+//   different owner; otherwise stores `array->owner = owner` and returns 0.
+//   Allocates and frees nothing; `array` retains the non-owning back-pointer
+//   `owner` (`resource_retained_by(owner, array)`).
+// - `cfl_container_claim_kvlist` (`cfl_container.c:440-454`): returns -1 if
+//   `kvlist == NULL || owner == NULL` or if `kvlist->owner` is already set to
+//   a different owner; otherwise stores `kvlist->owner = owner` and returns 0.
+//   Allocates and frees nothing; `kvlist` retains the non-owning back-pointer
+//   `owner` (`resource_retained_by(owner, kvlist)`).
+extern fn cfl_container_claim_array(array: ptr<mut, u8>, owner: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(array);
+    ensures normal resource_borrowed(owner);
+    ensures normal resource_retained_by(owner, array);
+    ensures normal resource_return_none();
+};
+
+extern fn cfl_container_claim_kvlist(kvlist: ptr<mut, u8>, owner: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(kvlist);
+    ensures normal resource_borrowed(owner);
+    ensures normal resource_retained_by(owner, kvlist);
+    ensures normal resource_return_none();
+};

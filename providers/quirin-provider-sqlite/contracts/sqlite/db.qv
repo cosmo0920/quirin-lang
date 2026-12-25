@@ -97,3 +97,12 @@ contract {
     ensures normal resource_borrowed(db);
     ensures normal resource_return_none();
 };
+
+// `main.c:1199-1201`: delegates to `sqlite3_total_changes64(db)`, reading
+// `db->nTotalChange` under `db->mutex`.
+extern fn sqlite3_total_changes(db: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(db);
+    ensures normal resource_return_none();
+};

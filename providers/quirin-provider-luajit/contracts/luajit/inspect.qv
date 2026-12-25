@@ -127,3 +127,22 @@ contract {
     ensures normal resource_borrowed(idx);
     ensures normal resource_return_none();
 };
+
+// `lj_api.c:583-592` (`[-0, +0, -]`): strictly non-throwing C function reader.
+extern fn lua_tocfunction(L: ptr<mut, u8>, idx: i32) -> fnptr
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(idx);
+    ensures normal resource_return_none();
+};
+
+// `lj_api.c:605-609` (`[-0, +0, -]`): returns interior `lua_State *` owned by `L`
+// (NULL if stack slot is not a thread).
+extern fn lua_tothread(L: ptr<mut, u8>, idx: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(idx);
+    ensures normal resource_return_interior(L, nullable);
+};

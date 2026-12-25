@@ -82,6 +82,12 @@
         "destroy_events",
         "destroy_scope",
         "destroy_span",
+        "otel_span_set_attributes",
+        "otel_span_set_dropped_attributes_count",
+        "otel_span_set_dropped_events_count",
+        "otel_span_set_end_time",
+        "otel_span_set_kind",
+        "otel_span_set_start_time",
         "set_event",
         "set_resource_spans"
       ],
@@ -1547,6 +1553,72 @@
       "module": "ctraces/ctr_encode_opentelemetry.qv",
       "parameters": [
         "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "otel_span_set_attributes",
+      "module": "ctraces/ctr_encode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "otel_span_set_dropped_attributes_count",
+      "module": "ctraces/ctr_encode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u32"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "otel_span_set_dropped_events_count",
+      "module": "ctraces/ctr_encode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u32"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "otel_span_set_end_time",
+      "module": "ctraces/ctr_encode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u64"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "otel_span_set_kind",
+      "module": "ctraces/ctr_encode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "otel_span_set_start_time",
+      "module": "ctraces/ctr_encode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u64"
       ],
       "result": "unit",
       "variadic": false

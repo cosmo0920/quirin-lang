@@ -229,3 +229,48 @@ contract {
     ensures normal resource_borrowed(tag_type);
     ensures normal resource_return_none();
 };
+
+// Card AC7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/mpack-amalgamation-1.1.1/src/mpack/mpack.c`, prototypes in
+// `lib/mpack-amalgamation-1.1.1/src/mpack/mpack.h`), on the same callback-free
+// reader boundary as the declarations above:
+// - `mpack_expect_bool` (`mpack.c:4362-4367`, `mpack.h:5848`): reads one type
+//   byte from `reader`, flags `mpack_error_type` if not 0xc2/0xc3, and returns
+//   `bool`. Borrows `reader`; allocates/frees nothing.
+// - `mpack_expect_true` (`mpack.c:4369-4372`, `mpack.h:5853`): calls
+//   `mpack_expect_bool(reader)` and flags `mpack_error_type` if not `true`.
+//   Borrows `reader`.
+// - `mpack_expect_false` (`mpack.c:4374-4377`, `mpack.h:5858`): calls
+//   `mpack_expect_bool(reader)` and flags `mpack_error_type` if not `false`.
+//   Borrows `reader`.
+// - `mpack_expect_array` (`mpack.c:4446-4452`, `mpack.h:6036`): reads one tag
+//   via `mpack_read_tag(reader)`, returns `var.v.n` (`uint32_t`) on
+//   `mpack_type_array`, otherwise flags `mpack_error_type` and returns `0`.
+//   Borrows `reader`.
+extern fn mpack_expect_bool(reader: ptr<mut, u8>) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_return_none();
+};
+
+extern fn mpack_expect_true(reader: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_return_none();
+};
+
+extern fn mpack_expect_false(reader: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_return_none();
+};
+
+extern fn mpack_expect_array(reader: ptr<mut, u8>) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_return_none();
+};

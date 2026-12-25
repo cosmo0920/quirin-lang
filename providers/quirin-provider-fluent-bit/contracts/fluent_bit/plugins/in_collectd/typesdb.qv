@@ -39,3 +39,59 @@ contract {
     quant live #node: typesdb_node.type |-> #released;
     quant live #node: typesdb_node.fields |-> #released;
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `typesdb_find_node` (`plugins/in_collectd/typesdb.c:109-129`): scans `tdb`
+//   in reverse for matching `type`; borrows `tdb` and `type_name`, returns a
+//   borrowed `struct typesdb_node *` inside `tdb` or `NULL`.
+// - `typesdb_last_node` (`plugins/in_collectd/typesdb.c:131-134`): returns a
+//   borrowed pointer to the last `struct typesdb_node` in `tdb`.
+// - `typesdb_add_node` (`plugins/in_collectd/typesdb.c:139-158`): allocates a
+//   `struct typesdb_node` and `flb_strdup(type)` and links it into `tdb`
+//   (freeing on allocation error); borrows `tdb` and `type_name`.
+// - `typesdb_add_field` (`plugins/in_collectd/typesdb.c:176-205`): grows
+//   `node->fields` as needed and stores a `flb_strndup` copy of the field name;
+//   borrows `node` and `field`.
+// - `typesdb_dump` (`plugins/in_collectd/typesdb.c:208-223`): walks `tdb` and
+//   prints each node; borrows `tdb`.
+
+extern fn typesdb_find_node(tdb: ptr<mut, u8>,
+                            type_name: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tdb);
+    ensures normal resource_borrowed(type_name);
+    ensures normal resource_return_none();
+};
+
+extern fn typesdb_last_node(tdb: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tdb);
+    ensures normal resource_return_none();
+};
+
+extern fn typesdb_add_node(tdb: ptr<mut, u8>,
+                           type_name: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tdb);
+    ensures normal resource_borrowed(type_name);
+    ensures normal resource_return_none();
+};
+
+extern fn typesdb_add_field(node: ptr<mut, u8>,
+                            field: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(node);
+    ensures normal resource_borrowed(field);
+    ensures normal resource_return_none();
+};
+
+extern fn typesdb_dump(tdb: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tdb);
+    ensures normal resource_return_none();
+};

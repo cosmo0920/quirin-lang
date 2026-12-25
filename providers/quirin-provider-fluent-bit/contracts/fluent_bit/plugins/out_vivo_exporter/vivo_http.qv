@@ -10,6 +10,15 @@ module contract;
 // - `vivo_http_server_destroy`
 //   (`plugins/out_vivo_exporter/vivo_http.c:613-619`): checks `if (ph != NULL)`,
 //   destroys the HTTP server, and calls `flb_free(ph)`. Releases nullable `ph`.
+// - `vivo_http_server_start`
+//   (`plugins/out_vivo_exporter/vivo_http.c:621-624`): borrows `ph` and starts
+//   `&ph->server`.
+// - `vivo_http_server_stop`
+//   (`plugins/out_vivo_exporter/vivo_http.c:626-629`): borrows `ph` and stops
+//   `&ph->server`.
+// - `vivo_http_server_mq_push_metrics`
+//   (`plugins/out_vivo_exporter/vivo_http.c:631-639`): no-op stub borrowing
+//   `ph`, `data`, and `size` and returning `0`.
 
 extern fn vivo_http_server_create(ctx: ptr<mut, u8>,
                                   config: ptr<mut, u8>) -> ptr<mut, u8>
@@ -24,5 +33,30 @@ extern fn vivo_http_server_destroy(ph: ptr<mut, u8>) -> unit
 contract {
     requires resource_contract_v1;
     ensures normal resource_released(ph, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn vivo_http_server_start(ph: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ph);
+    ensures normal resource_return_none();
+};
+
+extern fn vivo_http_server_stop(ph: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ph);
+    ensures normal resource_return_none();
+};
+
+extern fn vivo_http_server_mq_push_metrics(ph: ptr<mut, u8>,
+                                           data: ptr<mut, u8>,
+                                           size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ph);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(size);
     ensures normal resource_return_none();
 };

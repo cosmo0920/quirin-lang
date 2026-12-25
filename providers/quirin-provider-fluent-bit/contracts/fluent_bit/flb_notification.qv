@@ -53,3 +53,36 @@ contract {
     ensures normal resource_borrowed(processor);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AC2):
+// - `find_filter_instance` (`src/flb_notification.c:77-95`, file-static, unique
+//   across the tree): walks `config->filters`, comparing `flb_filter_name`
+//   against `name`, and returns the borrowed `struct flb_filter_instance *` or
+//   `NULL`. Borrows both arguments.
+// - `find_processor_instance` (`src/flb_notification.c:168-209`, file-static,
+//   unique across the tree): walks `config->inputs` and `config->outputs`,
+//   delegating to `find_processor_instance_internal_processor_level`, returning
+//   the first borrowed match (after writing `*plugin_type`) or `NULL`. Borrows
+//   all arguments.
+// - Fail-closed omissions: `find_input_instance` and `find_output_instance`
+//   (`src/flb_notification.c:37,57`) collide with static definitions in
+//   `src/flb_router_config.c:1352,1436`.
+extern fn find_filter_instance(name: ptr<mut, u8>,
+                               config: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};
+
+extern fn find_processor_instance(name: ptr<mut, u8>,
+                                  plugin_type: ptr<mut, u8>,
+                                  config: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(plugin_type);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

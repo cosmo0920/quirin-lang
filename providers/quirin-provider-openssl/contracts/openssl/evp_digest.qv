@@ -444,3 +444,221 @@ contract {
     ensures normal resource_borrowed(md);
     ensures normal resource_return_none();
 };
+
+// Card AC10-OpenSSL-Wave-10. EVP_ENCODE_CTX_new:
+// https://docs.openssl.org/1.1.1/man3/EVP_EncodeInit/ (also 3.5; in
+// `doc-snapshots.json`). No HISTORY version names it; 1.1.1 is the oldest
+// series checked that documents it (`documented "1.1.1"`). DESCRIPTION (3.5):
+// allocates, initializes and returns a new `EVP_ENCODE_CTX` structure, or NULL
+// on error. Not reference counted, no ex_data class, invokes no callbacks.
+// Pinned prototype: `EVP_ENCODE_CTX *EVP_ENCODE_CTX_new(void)` (openssl/evp.h).
+extern fn EVP_ENCODE_CTX_new() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_return_owned(nullable);
+};
+
+// Card AC10-OpenSSL-Wave-10. EVP_ENCODE_CTX_free:
+// https://docs.openssl.org/3.5/man3/EVP_EncodeInit/ (in `doc-snapshots.json`).
+// 3.5 explicitly states "If the argument is NULL, nothing is done."
+// (`documented "3.5"`). Frees the `EVP_ENCODE_CTX` allocated by
+// `EVP_ENCODE_CTX_new`; holds only flat counters and a byte buffer, no ex_data
+// class, no indirect teardown callbacks.
+// Pinned prototype: `void EVP_ENCODE_CTX_free(EVP_ENCODE_CTX *ctx)` (openssl/evp.h).
+extern fn EVP_ENCODE_CTX_free(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "3.5");
+    ensures normal resource_released(ctx, nullable);
+    ensures normal resource_return_none();
+};
+
+// Card AC10-OpenSSL-Wave-10. EVP_ENCODE_CTX_copy:
+// https://docs.openssl.org/1.1.1/man3/EVP_EncodeInit/ (also 3.5; in
+// `doc-snapshots.json`). No HISTORY version names it; 1.1.1 is the oldest
+// series checked that documents it (`documented "1.1.1"`). DESCRIPTION (3.5):
+// copies the flat state of `sctx` into `dctx`, returning 1 on success or 0 on
+// error. Borrows both contexts, transfers or returns no custody, invokes no
+// callbacks.
+// Pinned prototype: `int EVP_ENCODE_CTX_copy(EVP_ENCODE_CTX *dctx, const EVP_ENCODE_CTX *sctx)`
+// (openssl/evp.h).
+extern fn EVP_ENCODE_CTX_copy(dctx: ptr<mut, u8>, sctx: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(dctx);
+    ensures normal resource_borrowed(sctx);
+    ensures normal resource_return_none();
+};
+
+// Card AC10-OpenSSL-Wave-10. EVP_ENCODE_CTX_num:
+// https://docs.openssl.org/1.1.1/man3/EVP_EncodeInit/ (also 3.5; in
+// `doc-snapshots.json`). No HISTORY version names it; 1.1.1 is the oldest
+// series checked that documents it (`documented "1.1.1"`). DESCRIPTION (3.5):
+// returns the number of bytes not yet encoded or decoded in `ctx`. Pure scalar
+// getter; borrows `ctx`, transfers or returns no custody, invokes no callbacks.
+// Pinned prototype: `int EVP_ENCODE_CTX_num(EVP_ENCODE_CTX *ctx)` (openssl/evp.h).
+extern fn EVP_ENCODE_CTX_num(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+// Card AC10-OpenSSL-Wave-10. EVP_EncodeInit:
+// https://docs.openssl.org/1.0.2/man3/EVP_EncodeInit/ (also 1.1.1, 3.5; in
+// `doc-snapshots.json`). No HISTORY version names it, so the bound is the
+// oldest series checked (`1.0.2`). DESCRIPTION (3.5): initializes `ctx` for
+// a new base64 encoding operation. Borrows `ctx`, transfers or returns no
+// custody, invokes no callbacks.
+// Pinned prototype: `void EVP_EncodeInit(EVP_ENCODE_CTX *ctx)` (openssl/evp.h).
+extern fn EVP_EncodeInit(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.0.2");
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+// Card AC10-OpenSSL-Wave-10. EVP_EncodeUpdate:
+// https://docs.openssl.org/1.0.2/man3/EVP_EncodeInit/ (also 1.1.1, 3.5; in
+// `doc-snapshots.json`). No HISTORY version names it, so the bound is the
+// oldest series checked (`1.0.2`). DESCRIPTION (3.5): encodes `inl` bytes from
+// `input` into caller buffer `out`, writing the output length to `*outl` and
+// returning 1 on success or 0 on error. Borrows all arguments, transfers or
+// returns no custody, invokes no callbacks.
+// Pinned prototype: `int EVP_EncodeUpdate(EVP_ENCODE_CTX *ctx, unsigned char *out,
+// int *outl, const unsigned char *in, int inl)` (openssl/evp.h).
+extern fn EVP_EncodeUpdate(ctx: ptr<mut, u8>, out: ptr<mut, u8>, outl: ptr<mut, u8>, input: ptr<const, u8>, inl: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.0.2");
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(out);
+    ensures normal resource_borrowed(outl);
+    ensures normal resource_borrowed(input);
+    ensures normal resource_borrowed(inl);
+    ensures normal resource_return_none();
+};
+
+// Card AC10-OpenSSL-Wave-10. EVP_EncodeFinal:
+// https://docs.openssl.org/1.0.2/man3/EVP_EncodeInit/ (also 1.1.1, 3.5; in
+// `doc-snapshots.json`). No HISTORY version names it, so the bound is the
+// oldest series checked (`1.0.2`). DESCRIPTION (3.5): flushes remaining base64
+// data from `ctx` into caller buffer `out` and writes the output length to
+// `*outl`. Borrows all arguments, transfers or returns no custody, invokes no
+// callbacks.
+// Pinned prototype: `void EVP_EncodeFinal(EVP_ENCODE_CTX *ctx, unsigned char *out,
+// int *outl)` (openssl/evp.h).
+extern fn EVP_EncodeFinal(ctx: ptr<mut, u8>, out: ptr<mut, u8>, outl: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.0.2");
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(out);
+    ensures normal resource_borrowed(outl);
+    ensures normal resource_return_none();
+};
+
+// Card AC10-OpenSSL-Wave-10. EVP_DecodeInit:
+// https://docs.openssl.org/1.0.2/man3/EVP_EncodeInit/ (also 1.1.1, 3.5; in
+// `doc-snapshots.json`). No HISTORY version names it, so the bound is the
+// oldest series checked (`1.0.2`). DESCRIPTION (3.5): initializes `ctx` for
+// a new base64 decoding operation. Borrows `ctx`, transfers or returns no
+// custody, invokes no callbacks.
+// Pinned prototype: `void EVP_DecodeInit(EVP_ENCODE_CTX *ctx)` (openssl/evp.h).
+extern fn EVP_DecodeInit(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.0.2");
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+// Card AC10-OpenSSL-Wave-10. EVP_DecodeUpdate:
+// https://docs.openssl.org/1.0.2/man3/EVP_EncodeInit/ (also 1.1.1, 3.5; in
+// `doc-snapshots.json`). No HISTORY version names it (3.5 notes a padding bug
+// fix), so the bound is the oldest series checked (`1.0.2`). DESCRIPTION (3.5):
+// decodes `inl` base64 bytes from `input` into caller buffer `out`, writing the
+// output length to `*outl` and returning -1 on error, 0 on EOF, or 1 to
+// continue. Borrows all arguments, transfers or returns no custody, invokes no
+// callbacks.
+// Pinned prototype: `int EVP_DecodeUpdate(EVP_ENCODE_CTX *ctx, unsigned char *out,
+// int *outl, const unsigned char *in, int inl)` (openssl/evp.h).
+extern fn EVP_DecodeUpdate(ctx: ptr<mut, u8>, out: ptr<mut, u8>, outl: ptr<mut, u8>, input: ptr<const, u8>, inl: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.0.2");
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(out);
+    ensures normal resource_borrowed(outl);
+    ensures normal resource_borrowed(input);
+    ensures normal resource_borrowed(inl);
+    ensures normal resource_return_none();
+};
+
+// Card AC10-OpenSSL-Wave-10. EVP_DecodeFinal:
+// https://docs.openssl.org/1.0.2/man3/EVP_EncodeInit/ (also 1.1.1, 3.5; in
+// `doc-snapshots.json`). No HISTORY version names it, so the bound is the
+// oldest series checked (`1.0.2`). DESCRIPTION (3.5): completes a base64
+// decoding operation, flushing any remaining bytes into caller buffer `out`,
+// writing the output length to `*outl`, and returning 1 on success or -1 on
+// error. Borrows all arguments, transfers or returns no custody, invokes no
+// callbacks.
+// Pinned prototype: `int EVP_DecodeFinal(EVP_ENCODE_CTX *ctx, unsigned char *out,
+// int *outl)` (openssl/evp.h).
+extern fn EVP_DecodeFinal(ctx: ptr<mut, u8>, out: ptr<mut, u8>, outl: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.0.2");
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(out);
+    ensures normal resource_borrowed(outl);
+    ensures normal resource_return_none();
+};
+
+// Card AC10-OpenSSL-Wave-10. EVP_MD_get0_name:
+// https://docs.openssl.org/3.5/man3/EVP_DigestInit/ (in `doc-snapshots.json`).
+// HISTORY (3.5): "The EVP_MD_type(), EVP_MD_nid(), EVP_MD_name(), ...
+// functions were renamed to include get or get0 in their names in OpenSSL 3.0."
+// DESCRIPTION (3.5): returns the internal name string of `md` (or NULL if `md`
+// is NULL). The returned pointer is owned by `md` (or static); the caller owes
+// nothing and must not free it. Invokes no callbacks.
+// Pinned prototype: `const char *EVP_MD_get0_name(const EVP_MD *md)` (openssl/evp.h).
+extern fn EVP_MD_get0_name(md: ptr<const, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "3.0.0");
+    ensures normal resource_borrowed(md);
+    ensures normal resource_return_borrowed_from(md, nullable);
+};
+
+// Card AC10-OpenSSL-Wave-10. EVP_MD_CTX_get0_md:
+// https://docs.openssl.org/3.5/man3/EVP_DigestInit/ (in `doc-snapshots.json`).
+// HISTORY (3.5): "The EVP_MD_CTX_md() function was deprecated in OpenSSL 3.0;
+// use EVP_MD_CTX_get0_md() instead." DESCRIPTION (3.5): returns the `EVP_MD`
+// structure corresponding to `ctx` (or NULL if none is set or `ctx` is NULL)
+// without incrementing its reference count. Borrowed result owned by `ctx`;
+// invokes no callbacks.
+// Pinned prototype: `const EVP_MD *EVP_MD_CTX_get0_md(const EVP_MD_CTX *ctx)` (openssl/evp.h).
+extern fn EVP_MD_CTX_get0_md(ctx: ptr<const, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "3.0.0");
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_borrowed_from(ctx, nullable);
+};

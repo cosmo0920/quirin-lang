@@ -500,6 +500,14 @@ pub const FREE_AUDIT: &[(&str, Frees)] = &[
         },
     ),
     (
+        "EVP_ENCODE_CTX_free",
+        // Card AC10-OpenSSL-Wave-10.
+        Frees::Nothing {
+            why: "frees the EVP_ENCODE_CTX struct only (encode.c), which holds only flat \
+                  counters and a byte buffer, no method, provider or engine",
+        },
+    ),
+    (
         "EVP_MD_CTX_free",
         // Card OPENSSL-RELEASED-PARAMETER-SLOTS: stated through the released
         // `ctx` (C04.19.3 amended).
@@ -1118,6 +1126,20 @@ pub const EX_DATA_AUDIT: &[(&str, ExData)] = &[
         ExData::Runs {
             classes: &["ENGINE"],
             how: "the last structural reference frees the ENGINE",
+        },
+    ),
+    (
+        "EVP_ENCODE_CTX_free",
+        // Card AC10-OpenSSL-Wave-10.
+        ExData::NoClass {
+            why: "an EVP_ENCODE_CTX is no ex_data class and holds no object of one",
+        },
+    ),
+    (
+        "EVP_ENCODE_CTX_new",
+        // Card AC10-OpenSSL-Wave-10.
+        ExData::NoClass {
+            why: "an EVP_ENCODE_CTX is no ex_data class and holds no object of one",
         },
     ),
     (
@@ -4406,6 +4428,30 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         DOC_1_0_2,
         Plain,
     ),
+    // Card AC10-OpenSSL-Wave-10.
+    entry(
+        "EVP_DecodeFinal",
+        "EVP_EncodeInit",
+        "1.0.2",
+        DOC_1_0_2,
+        Plain,
+    ),
+    // Card AC10-OpenSSL-Wave-10.
+    entry(
+        "EVP_DecodeInit",
+        "EVP_EncodeInit",
+        "1.0.2",
+        DOC_1_0_2,
+        Plain,
+    ),
+    // Card AC10-OpenSSL-Wave-10.
+    entry(
+        "EVP_DecodeUpdate",
+        "EVP_EncodeInit",
+        "1.0.2",
+        DOC_1_0_2,
+        Plain,
+    ),
     // Card Q6-OpenSSL-EVP-X509.
     with(
         "EVP_DigestFinalXOF",
@@ -4442,8 +4488,64 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         Plain,
         EVP_DISPATCH_ONLY,
     ),
+    // Card AC10-OpenSSL-Wave-10.
+    entry(
+        "EVP_ENCODE_CTX_copy",
+        "EVP_EncodeInit",
+        "1.1.1",
+        DOC_1_1_1,
+        Plain,
+    ),
+    // Card AC10-OpenSSL-Wave-10.
+    entry(
+        "EVP_ENCODE_CTX_free",
+        "EVP_EncodeInit",
+        "3.5",
+        DOC_3_5,
+        Release(0, Nullable),
+    ),
+    // Card AC10-OpenSSL-Wave-10.
+    entry(
+        "EVP_ENCODE_CTX_new",
+        "EVP_EncodeInit",
+        "1.1.1",
+        DOC_1_1_1,
+        Constructor,
+    ),
+    // Card AC10-OpenSSL-Wave-10.
+    entry(
+        "EVP_ENCODE_CTX_num",
+        "EVP_EncodeInit",
+        "1.1.1",
+        DOC_1_1_1,
+        Plain,
+    ),
     entry(
         "EVP_EncodeBlock",
+        "EVP_EncodeInit",
+        "1.0.2",
+        DOC_1_0_2,
+        Plain,
+    ),
+    // Card AC10-OpenSSL-Wave-10.
+    entry(
+        "EVP_EncodeFinal",
+        "EVP_EncodeInit",
+        "1.0.2",
+        DOC_1_0_2,
+        Plain,
+    ),
+    // Card AC10-OpenSSL-Wave-10.
+    entry(
+        "EVP_EncodeInit",
+        "EVP_EncodeInit",
+        "1.0.2",
+        DOC_1_0_2,
+        Plain,
+    ),
+    // Card AC10-OpenSSL-Wave-10.
+    entry(
+        "EVP_EncodeUpdate",
         "EVP_EncodeInit",
         "1.0.2",
         DOC_1_0_2,
@@ -4456,6 +4558,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         SINCE_1_1_0,
         Release(0, Nullable),
         DIGEST_CONTEXT_FREED,
+    ),
+    // Card AC10-OpenSSL-Wave-10.
+    entry(
+        "EVP_MD_CTX_get0_md",
+        "EVP_DigestInit",
+        "3.5",
+        SINCE_3_0_0,
+        BorrowedResult(0, Nullable),
     ),
     entry(
         "EVP_MD_CTX_new",
@@ -4471,6 +4581,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         SINCE_3_0_0,
         CountedConstructor,
         EX_DATA_ONLY,
+    ),
+    // Card AC10-OpenSSL-Wave-10.
+    entry(
+        "EVP_MD_get0_name",
+        "EVP_DigestInit",
+        "3.5",
+        SINCE_3_0_0,
+        BorrowedResult(0, Nullable),
     ),
     // Card S6-OpenSSL-Batch.
     entry(

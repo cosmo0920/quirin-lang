@@ -1807,21 +1807,33 @@
       "sha256": "7012c073f93d2ac3fd7c38e2ed302746abd3bea965bd92a60a6510e6e7ed643e"
     },
     "chunkio/logging.qv": {
-      "clause_count": 8,
-      "declaration_count": 1,
+      "clause_count": 12,
+      "declaration_count": 2,
       "declarations": [
         {
           "clauses": 8,
           "name": "cio_log_print",
           "resource_mode": null,
           "resource_table": "retaining"
+        },
+        {
+          "clauses": 4,
+          "name": "cio_winapi_error_print",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "91465edfe2a4c6de278fa8eead89d091c1cc357296e143cb4dc43a8f1e6da7f1"
+      "sha256": "858c6e5a28cbb3ba78fdf3e6459cc87656c2be391536aaf4614e617a58403032"
     },
     "chunkio/memory_backend.qv": {
       "clause_count": 22,

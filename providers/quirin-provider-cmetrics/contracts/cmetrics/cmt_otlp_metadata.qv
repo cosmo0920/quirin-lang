@@ -127,3 +127,79 @@ contract {
     ensures normal resource_borrowed(fingerprint);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_otlp_metadata.c`):
+// - `cmt_otlp_metadata_clone` (`:132-138`): returns `NULL` if `source` is
+//   `NULL`, otherwise deep-copies `source` via `clone_kvlist(source)`
+//   (destroying the partial copy and returning `NULL` on failure). Borrows
+//   `source`; returns owned nullable `struct cfl_kvlist *`.
+// - `cmt_otlp_metadata_pack_external` (`:662-687`): packs
+//   `context->external_metadata` directly into `writer` when no legacy map
+//   metadata exists, otherwise clones `external_metadata`, merges legacy map
+//   entries, packs the clone, and destroys the clone on every path. Borrows
+//   `writer` and `context`; returns status `i32`.
+// - `cmt_otlp_metadata_restore` (`:1447-1453`): calls
+//   `restore_native_metadata(context)` and drops shared legacy keys via
+//   `visit_maps`, mutating `context` in place without freeing `context`.
+//   Borrows `context`; returns `0`.
+// - `cmt_otlp_capture_labels` (`:1506-1539`): allocates a fresh `projection`
+//   kvlist, copies `(key->name, value->name)` strings from `map` and `sample`,
+//   and attaches `projection` under `"label_projection"` in
+//   `sample->otlp_metadata` (destroying `projection` on failure). Borrows
+//   `map` and `sample`; returns status `i32`.
+// - `cmt_otlp_attributes_match_labels` (`:1541-1579`): read-only comparison of
+//   `sample->otlp_metadata`'s `"label_projection"` against `map->label_keys`
+//   and `sample->labels`. Borrows `map` and `sample`; returns `CMT_TRUE`/`CMT_FALSE`.
+// - `cmt_otlp_histogram_restore` (`:1654-1684`): removes the advisory
+//   histogram marker from `context->internal_metadata` and normalizes
+//   independent histogram buckets to cumulative counts in place. Borrows
+//   `context`; returns `0`.
+
+extern fn cmt_otlp_metadata_clone(source: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(source);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn cmt_otlp_metadata_pack_external(writer: ptr<mut, u8>,
+                                          context: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(writer);
+    ensures normal resource_borrowed(context);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_otlp_metadata_restore(context: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_otlp_capture_labels(map: ptr<mut, u8>,
+                                  sample: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(sample);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_otlp_attributes_match_labels(map: ptr<mut, u8>,
+                                           sample: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(sample);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_otlp_histogram_restore(context: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_return_none();
+};

@@ -3,9 +3,11 @@
     {
       "functions": [
         "mz_adler32",
+        "mz_compress",
         "mz_compressBound",
         "mz_crc32",
         "mz_deflate",
+        "mz_deflateBound",
         "mz_deflateEnd",
         "mz_deflateInit",
         "mz_deflateInit2",
@@ -15,6 +17,8 @@
         "mz_inflateEnd",
         "mz_inflateInit",
         "mz_inflateInit2",
+        "mz_inflateReset",
+        "mz_uncompress",
         "mz_version"
       ],
       "module": "miniz/miniz.qv",
@@ -30,7 +34,7 @@
     "name": "quirin-provider-miniz",
     "namespace": "miniz",
     "published": {
-      "miniz/miniz.qv": "cbe573d69125044c400fee9e5d2806153650f910af4ea891634a1a28e71babf4"
+      "miniz/miniz.qv": "77aff92a4ae178fc4e50a56c9f7123596990de84b43ed5fa8af551b806e0e2ca"
     },
     "resource_view": [
       "miniz/miniz.qv"
@@ -48,6 +52,19 @@
         "usize"
       ],
       "result": "u64",
+      "variadic": false
+    },
+    {
+      "arity": 4,
+      "function": "mz_compress",
+      "module": "miniz/miniz.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "u64"
+      ],
+      "result": "i32",
       "variadic": false
     },
     {
@@ -81,6 +98,17 @@
         "i32"
       ],
       "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "mz_deflateBound",
+      "module": "miniz/miniz.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u64"
+      ],
+      "result": "u64",
       "variadic": false
     },
     {
@@ -177,6 +205,29 @@
       "parameters": [
         "ptr<mut, u8>",
         "i32"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "mz_inflateReset",
+      "module": "miniz/miniz.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 4,
+      "function": "mz_uncompress",
+      "module": "miniz/miniz.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "u64"
       ],
       "result": "i32",
       "variadic": false

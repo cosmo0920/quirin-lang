@@ -334,3 +334,65 @@ contract {
     ensures normal resource_borrowed(uuid);
     ensures normal resource_return_none();
 };
+
+// Card AC7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/librdkafka-2.15.0/src/rdkafka_admin.c`, `rdkafka_conf.c`, prototypes in
+// `lib/librdkafka-2.15.0/src/rdkafka.h`):
+// - `rd_kafka_AclOperation_name` (`rdkafka_admin.c:5168-5188`, `rdkafka.h:10869`):
+//   returns a static string literal from `names[]` or `"UNSUPPORTED"`.
+//   `rd_kafka_AclOperation_t` has only non-negative enumerators (0..12, `__CNT`),
+//   so `u32`. Borrows `acl_operation`; returns no owned resource.
+// - `rd_kafka_AclPermissionType_name` (`rdkafka_admin.c:5191-5199`,
+//   `rdkafka.h:10887-10888`): returns a static string literal from `names[]` or
+//   `"UNSUPPORTED"`. `rd_kafka_AclPermissionType_t` has only non-negative
+//   enumerators (0..3, `__CNT`), so `u32`. Borrows `acl_permission_type`;
+//   returns no owned resource.
+// - `rd_kafka_AdminOptions_set_validate_only` (`rdkafka_admin.c:1558-1565`,
+//   `rdkafka.h:8364-8367`): delegates to `rd_kafka_confval_set_type`
+//   (`rdkafka_conf.c:3763-3822`) with `RD_KAFKA_CONFVAL_INT`, writing the int
+//   field in `*options` or formatting an error into `errstr[0..errstr_size)`.
+//   Allocates, frees, and retains nothing; borrows all arguments.
+// - `rd_kafka_AdminOptions_set_broker` (`rdkafka_admin.c:1568-1576`,
+//   `rdkafka.h:8398-8401`): delegates to `rd_kafka_confval_set_type` with
+//   `RD_KAFKA_CONFVAL_INT`, writing the int field in `*options` or formatting
+//   an error into `errstr[0..errstr_size)`. Allocates, frees, and retains
+//   nothing; borrows all arguments.
+extern fn rd_kafka_AclOperation_name(acl_operation: u32) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(acl_operation);
+    ensures normal resource_return_none();
+};
+
+extern fn rd_kafka_AclPermissionType_name(acl_permission_type: u32) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(acl_permission_type);
+    ensures normal resource_return_none();
+};
+
+extern fn rd_kafka_AdminOptions_set_validate_only(options: ptr<mut, u8>,
+                                                  true_or_false: i32,
+                                                  errstr: ptr<mut, u8>,
+                                                  errstr_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(options);
+    ensures normal resource_borrowed(true_or_false);
+    ensures normal resource_borrowed(errstr);
+    ensures normal resource_borrowed(errstr_size);
+    ensures normal resource_return_none();
+};
+
+extern fn rd_kafka_AdminOptions_set_broker(options: ptr<mut, u8>,
+                                           broker_id: i32,
+                                           errstr: ptr<mut, u8>,
+                                           errstr_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(options);
+    ensures normal resource_borrowed(broker_id);
+    ensures normal resource_borrowed(errstr);
+    ensures normal resource_borrowed(errstr_size);
+    ensures normal resource_return_none();
+};

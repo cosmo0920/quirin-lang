@@ -284,3 +284,58 @@ contract {
     ensures normal resource_on_return(eq, 0, resource_written(seconds));
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AC3):
+// - `flb_utils_error_c` (`src/flb_utils.c:197-203`, `include/fluent-bit/flb_utils.h:36`):
+//   prints `msg` to `stderr` via `fprintf` and calls `exit(EXIT_FAILURE)`;
+//   borrows `msg` (sound fallthrough over-approximation matching `flb_utils_error`).
+// - `flb_utils_warn_c` (`src/flb_utils.c:205-210`, `include/fluent-bit/flb_utils.h:37`):
+//   prints `msg` to `stderr` via `fprintf`; borrows `msg`.
+// - `flb_utils_write_str_buf` (`src/flb_utils.c:1448-1486`,
+//   `include/fluent-bit/flb_utils.h:63-64`): allocates `buf` via `flb_malloc`
+//   and grows with `flb_realloc` while formatting `str[0..str_len]` via
+//   `flb_utils_write_str`. On `0` return, writes non-NULL owned `buf` to `*out`
+//   and formatted length to `*out_size`; on `-1`, frees `buf` and leaves `*out`
+//   and `*out_size` untouched.
+// - `flb_utils_mkdir` (`src/flb_utils.c:2512-2549`, `include/fluent-bit/flb_utils.h:107`):
+//   copies `dir` into a stack buffer and recursively creates directories with
+//   `access`/`mkdir`; no allocations, frees, or pointer retention.
+
+extern fn flb_utils_error_c(msg: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(msg);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_utils_warn_c(msg: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(msg);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_utils_write_str_buf(str: ptr<const, u8>,
+                                  str_len: usize,
+                                  out: ptr<mut, ptr<mut, u8>>,
+                                  out_size: ptr<mut, u8>,
+                                  escape_unicode: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(str);
+    ensures normal resource_borrowed(str_len);
+    ensures normal resource_on_return(eq, 0, resource_out(out, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_on_return(eq, 0, resource_written(out_size));
+    ensures normal resource_borrowed(escape_unicode);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_utils_mkdir(dir: ptr<const, u8>, perms: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(dir);
+    ensures normal resource_borrowed(perms);
+    ensures normal resource_return_none();
+};

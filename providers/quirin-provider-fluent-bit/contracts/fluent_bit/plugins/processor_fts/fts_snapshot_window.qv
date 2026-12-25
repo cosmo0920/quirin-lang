@@ -19,3 +19,24 @@ contract {
     ensures normal resource_borrowed(accept);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `fts_snapshot_window_destroy` (`plugins/processor_fts/fts_snapshot_window.c:484-490`):
+//   when `window` is non-NULL, stops it and calls `flb_free(window)`; releases
+//   nullable `window`.
+// - `fts_snapshot_window_pending` (`plugins/processor_fts/fts_snapshot_window.c:492-495`):
+//   read-only accessor returning `window ? window->pending : 0`; borrows `window`.
+
+extern fn fts_snapshot_window_destroy(window: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(window, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn fts_snapshot_window_pending(window: ptr<mut, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(window);
+    ensures normal resource_return_none();
+};

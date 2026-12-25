@@ -152,3 +152,28 @@ contract {
     ensures normal resource_confined_writes(module_inst);
     ensures normal resource_return_none();
 };
+
+// `wasm_runtime_common.c:2123-2126` (`wasm_exec_env.c:223-226`): returns
+// `exec_env->module_inst` (interior pointer owned by caller's instance).
+extern fn wasm_runtime_get_module_inst(exec_env: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(exec_env);
+    ensures normal resource_confined_writes(exec_env);
+    ensures normal resource_return_interior(exec_env, nullable);
+};
+
+// `wasm_runtime_common.c:3185-3193` (`wasm_set_exception_local:3073-3084`):
+// copies `exception` via `snprintf` into `module_inst->cur_exception` (or clears
+// it when `exception` is NULL).
+extern fn wasm_runtime_set_exception(
+    module_inst: ptr<mut, u8>,
+    exception: ptr<const, u8>
+) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(module_inst);
+    ensures normal resource_confined_writes(module_inst);
+    ensures normal resource_borrowed(exception);
+    ensures normal resource_return_none();
+};

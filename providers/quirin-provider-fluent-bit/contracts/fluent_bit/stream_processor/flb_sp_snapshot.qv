@@ -50,3 +50,29 @@ contract {
     ensures normal resource_borrowed(tms);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AC4):
+// - `snapshot_page_create` (`src/stream_processor/flb_sp_snapshot.c:30-54`,
+//   single `static` definition across the tree): allocates
+//   `struct flb_sp_snapshot_page` via `flb_calloc` (`:35`) and
+//   `page->snapshot_page` via `flb_malloc` (`:46`, calling `flb_free(page)` on
+//   OOM at `:49`), returning the fresh owned page or `NULL`. Borrows `min_size`.
+extern fn snapshot_page_create(min_size: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(min_size);
+    ensures normal resource_return_owned(nullable);
+};
+
+// - `snapshot_page_is_full` (`src/stream_processor/flb_sp_snapshot.c:121-124`,
+//   single `static` definition across the tree): returns
+//   `page->size - page->end_pos < buf_size`. Allocates, frees, and retains
+//   nothing; borrows `page` and `buf_size`.
+extern fn snapshot_page_is_full(page: ptr<mut, u8>,
+                                buf_size: usize) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(page);
+    ensures normal resource_borrowed(buf_size);
+    ensures normal resource_return_none();
+};

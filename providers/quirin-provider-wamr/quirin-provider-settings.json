@@ -2,41 +2,18 @@
   "checkers": [
     {
       "functions": [
-        "bh_read_file_to_buffer"
-      ],
-      "module": "wamr/runtime.qv",
-      "package": "checkers/wamr-check"
-    },
-    {
-      "functions": [
-        "get_package_type"
-      ],
-      "module": "wamr/runtime.qv",
-      "package": "checkers/wamr-check"
-    },
-    {
-      "functions": [
-        "wasm_runtime_full_init"
-      ],
-      "module": "wamr/runtime.qv",
-      "package": "checkers/wamr-check"
-    },
-    {
-      "functions": [
-        "wasm_runtime_destroy"
-      ],
-      "module": "wamr/runtime.qv",
-      "package": "checkers/wamr-check"
-    },
-    {
-      "functions": [
-        "wasm_runtime_load"
-      ],
-      "module": "wamr/runtime.qv",
-      "package": "checkers/wamr-check"
-    },
-    {
-      "functions": [
+        "bh_read_file_to_buffer",
+        "get_package_type",
+        "wasm_runtime_create_exec_env",
+        "wasm_runtime_deinstantiate",
+        "wasm_runtime_destroy",
+        "wasm_runtime_destroy_exec_env",
+        "wasm_runtime_free",
+        "wasm_runtime_full_init",
+        "wasm_runtime_instantiate",
+        "wasm_runtime_load",
+        "wasm_runtime_malloc",
+        "wasm_runtime_set_wasi_args_ex",
         "wasm_runtime_unload"
       ],
       "module": "wamr/runtime.qv",
@@ -44,161 +21,492 @@
     },
     {
       "functions": [
-        "wasm_runtime_set_wasi_args_ex"
+        "bh_read_file_to_buffer",
+        "get_package_type",
+        "wasm_runtime_create_exec_env",
+        "wasm_runtime_deinstantiate",
+        "wasm_runtime_destroy",
+        "wasm_runtime_destroy_exec_env",
+        "wasm_runtime_free",
+        "wasm_runtime_full_init",
+        "wasm_runtime_instantiate",
+        "wasm_runtime_load",
+        "wasm_runtime_malloc",
+        "wasm_runtime_set_wasi_args_ex",
+        "wasm_runtime_unload"
       ],
       "module": "wamr/runtime.qv",
       "package": "checkers/wamr-check"
     },
     {
       "functions": [
-        "wasm_runtime_instantiate"
+        "bh_read_file_to_buffer",
+        "get_package_type",
+        "wasm_runtime_create_exec_env",
+        "wasm_runtime_deinstantiate",
+        "wasm_runtime_destroy",
+        "wasm_runtime_destroy_exec_env",
+        "wasm_runtime_free",
+        "wasm_runtime_full_init",
+        "wasm_runtime_instantiate",
+        "wasm_runtime_load",
+        "wasm_runtime_malloc",
+        "wasm_runtime_set_wasi_args_ex",
+        "wasm_runtime_unload"
       ],
       "module": "wamr/runtime.qv",
       "package": "checkers/wamr-check"
     },
     {
       "functions": [
-        "wasm_runtime_deinstantiate"
+        "bh_read_file_to_buffer",
+        "get_package_type",
+        "wasm_runtime_create_exec_env",
+        "wasm_runtime_deinstantiate",
+        "wasm_runtime_destroy",
+        "wasm_runtime_destroy_exec_env",
+        "wasm_runtime_free",
+        "wasm_runtime_full_init",
+        "wasm_runtime_instantiate",
+        "wasm_runtime_load",
+        "wasm_runtime_malloc",
+        "wasm_runtime_set_wasi_args_ex",
+        "wasm_runtime_unload"
       ],
       "module": "wamr/runtime.qv",
       "package": "checkers/wamr-check"
     },
     {
       "functions": [
-        "wasm_runtime_create_exec_env"
+        "bh_read_file_to_buffer",
+        "get_package_type",
+        "wasm_runtime_create_exec_env",
+        "wasm_runtime_deinstantiate",
+        "wasm_runtime_destroy",
+        "wasm_runtime_destroy_exec_env",
+        "wasm_runtime_free",
+        "wasm_runtime_full_init",
+        "wasm_runtime_instantiate",
+        "wasm_runtime_load",
+        "wasm_runtime_malloc",
+        "wasm_runtime_set_wasi_args_ex",
+        "wasm_runtime_unload"
       ],
       "module": "wamr/runtime.qv",
       "package": "checkers/wamr-check"
     },
     {
       "functions": [
-        "wasm_runtime_destroy_exec_env"
+        "bh_read_file_to_buffer",
+        "get_package_type",
+        "wasm_runtime_create_exec_env",
+        "wasm_runtime_deinstantiate",
+        "wasm_runtime_destroy",
+        "wasm_runtime_destroy_exec_env",
+        "wasm_runtime_free",
+        "wasm_runtime_full_init",
+        "wasm_runtime_instantiate",
+        "wasm_runtime_load",
+        "wasm_runtime_malloc",
+        "wasm_runtime_set_wasi_args_ex",
+        "wasm_runtime_unload"
       ],
       "module": "wamr/runtime.qv",
       "package": "checkers/wamr-check"
     },
     {
       "functions": [
-        "wasm_runtime_malloc"
+        "bh_read_file_to_buffer",
+        "get_package_type",
+        "wasm_runtime_create_exec_env",
+        "wasm_runtime_deinstantiate",
+        "wasm_runtime_destroy",
+        "wasm_runtime_destroy_exec_env",
+        "wasm_runtime_free",
+        "wasm_runtime_full_init",
+        "wasm_runtime_instantiate",
+        "wasm_runtime_load",
+        "wasm_runtime_malloc",
+        "wasm_runtime_set_wasi_args_ex",
+        "wasm_runtime_unload"
       ],
       "module": "wamr/runtime.qv",
       "package": "checkers/wamr-check"
     },
     {
       "functions": [
-        "wasm_runtime_free"
+        "bh_read_file_to_buffer",
+        "get_package_type",
+        "wasm_runtime_create_exec_env",
+        "wasm_runtime_deinstantiate",
+        "wasm_runtime_destroy",
+        "wasm_runtime_destroy_exec_env",
+        "wasm_runtime_free",
+        "wasm_runtime_full_init",
+        "wasm_runtime_instantiate",
+        "wasm_runtime_load",
+        "wasm_runtime_malloc",
+        "wasm_runtime_set_wasi_args_ex",
+        "wasm_runtime_unload"
       ],
       "module": "wamr/runtime.qv",
       "package": "checkers/wamr-check"
     },
     {
       "functions": [
-        "wasm_runtime_lookup_function"
+        "bh_read_file_to_buffer",
+        "get_package_type",
+        "wasm_runtime_create_exec_env",
+        "wasm_runtime_deinstantiate",
+        "wasm_runtime_destroy",
+        "wasm_runtime_destroy_exec_env",
+        "wasm_runtime_free",
+        "wasm_runtime_full_init",
+        "wasm_runtime_instantiate",
+        "wasm_runtime_load",
+        "wasm_runtime_malloc",
+        "wasm_runtime_set_wasi_args_ex",
+        "wasm_runtime_unload"
+      ],
+      "module": "wamr/runtime.qv",
+      "package": "checkers/wamr-check"
+    },
+    {
+      "functions": [
+        "bh_read_file_to_buffer",
+        "get_package_type",
+        "wasm_runtime_create_exec_env",
+        "wasm_runtime_deinstantiate",
+        "wasm_runtime_destroy",
+        "wasm_runtime_destroy_exec_env",
+        "wasm_runtime_free",
+        "wasm_runtime_full_init",
+        "wasm_runtime_instantiate",
+        "wasm_runtime_load",
+        "wasm_runtime_malloc",
+        "wasm_runtime_set_wasi_args_ex",
+        "wasm_runtime_unload"
+      ],
+      "module": "wamr/runtime.qv",
+      "package": "checkers/wamr-check"
+    },
+    {
+      "functions": [
+        "bh_read_file_to_buffer",
+        "get_package_type",
+        "wasm_runtime_create_exec_env",
+        "wasm_runtime_deinstantiate",
+        "wasm_runtime_destroy",
+        "wasm_runtime_destroy_exec_env",
+        "wasm_runtime_free",
+        "wasm_runtime_full_init",
+        "wasm_runtime_instantiate",
+        "wasm_runtime_load",
+        "wasm_runtime_malloc",
+        "wasm_runtime_set_wasi_args_ex",
+        "wasm_runtime_unload"
+      ],
+      "module": "wamr/runtime.qv",
+      "package": "checkers/wamr-check"
+    },
+    {
+      "functions": [
+        "bh_read_file_to_buffer",
+        "get_package_type",
+        "wasm_runtime_create_exec_env",
+        "wasm_runtime_deinstantiate",
+        "wasm_runtime_destroy",
+        "wasm_runtime_destroy_exec_env",
+        "wasm_runtime_free",
+        "wasm_runtime_full_init",
+        "wasm_runtime_instantiate",
+        "wasm_runtime_load",
+        "wasm_runtime_malloc",
+        "wasm_runtime_set_wasi_args_ex",
+        "wasm_runtime_unload"
+      ],
+      "module": "wamr/runtime.qv",
+      "package": "checkers/wamr-check"
+    },
+    {
+      "functions": [
+        "bh_read_file_to_buffer",
+        "get_package_type",
+        "wasm_runtime_create_exec_env",
+        "wasm_runtime_deinstantiate",
+        "wasm_runtime_destroy",
+        "wasm_runtime_destroy_exec_env",
+        "wasm_runtime_free",
+        "wasm_runtime_full_init",
+        "wasm_runtime_instantiate",
+        "wasm_runtime_load",
+        "wasm_runtime_malloc",
+        "wasm_runtime_set_wasi_args_ex",
+        "wasm_runtime_unload"
+      ],
+      "module": "wamr/runtime.qv",
+      "package": "checkers/wamr-check"
+    },
+    {
+      "functions": [
+        "wasm_application_execute_main",
+        "wasm_func_get_param_count",
+        "wasm_func_get_param_types",
+        "wasm_func_get_result_count",
+        "wasm_func_get_result_types",
+        "wasm_runtime_call_wasm",
+        "wasm_runtime_call_wasm_a",
+        "wasm_runtime_clear_exception",
+        "wasm_runtime_get_exception",
+        "wasm_runtime_get_module_inst",
+        "wasm_runtime_lookup_function",
+        "wasm_runtime_set_exception"
       ],
       "module": "wamr/exec.qv",
       "package": "checkers/wamr-check"
     },
     {
       "functions": [
-        "wasm_func_get_param_count"
+        "wasm_application_execute_main",
+        "wasm_func_get_param_count",
+        "wasm_func_get_param_types",
+        "wasm_func_get_result_count",
+        "wasm_func_get_result_types",
+        "wasm_runtime_call_wasm",
+        "wasm_runtime_call_wasm_a",
+        "wasm_runtime_clear_exception",
+        "wasm_runtime_get_exception",
+        "wasm_runtime_get_module_inst",
+        "wasm_runtime_lookup_function",
+        "wasm_runtime_set_exception"
       ],
       "module": "wamr/exec.qv",
       "package": "checkers/wamr-check"
     },
     {
       "functions": [
-        "wasm_func_get_param_types"
+        "wasm_application_execute_main",
+        "wasm_func_get_param_count",
+        "wasm_func_get_param_types",
+        "wasm_func_get_result_count",
+        "wasm_func_get_result_types",
+        "wasm_runtime_call_wasm",
+        "wasm_runtime_call_wasm_a",
+        "wasm_runtime_clear_exception",
+        "wasm_runtime_get_exception",
+        "wasm_runtime_get_module_inst",
+        "wasm_runtime_lookup_function",
+        "wasm_runtime_set_exception"
       ],
       "module": "wamr/exec.qv",
       "package": "checkers/wamr-check"
     },
     {
       "functions": [
-        "wasm_func_get_result_count"
+        "wasm_application_execute_main",
+        "wasm_func_get_param_count",
+        "wasm_func_get_param_types",
+        "wasm_func_get_result_count",
+        "wasm_func_get_result_types",
+        "wasm_runtime_call_wasm",
+        "wasm_runtime_call_wasm_a",
+        "wasm_runtime_clear_exception",
+        "wasm_runtime_get_exception",
+        "wasm_runtime_get_module_inst",
+        "wasm_runtime_lookup_function",
+        "wasm_runtime_set_exception"
       ],
       "module": "wamr/exec.qv",
       "package": "checkers/wamr-check"
     },
     {
       "functions": [
-        "wasm_func_get_result_types"
+        "wasm_application_execute_main",
+        "wasm_func_get_param_count",
+        "wasm_func_get_param_types",
+        "wasm_func_get_result_count",
+        "wasm_func_get_result_types",
+        "wasm_runtime_call_wasm",
+        "wasm_runtime_call_wasm_a",
+        "wasm_runtime_clear_exception",
+        "wasm_runtime_get_exception",
+        "wasm_runtime_get_module_inst",
+        "wasm_runtime_lookup_function",
+        "wasm_runtime_set_exception"
       ],
       "module": "wamr/exec.qv",
       "package": "checkers/wamr-check"
     },
     {
       "functions": [
-        "wasm_runtime_call_wasm"
+        "wasm_application_execute_main",
+        "wasm_func_get_param_count",
+        "wasm_func_get_param_types",
+        "wasm_func_get_result_count",
+        "wasm_func_get_result_types",
+        "wasm_runtime_call_wasm",
+        "wasm_runtime_call_wasm_a",
+        "wasm_runtime_clear_exception",
+        "wasm_runtime_get_exception",
+        "wasm_runtime_get_module_inst",
+        "wasm_runtime_lookup_function",
+        "wasm_runtime_set_exception"
       ],
       "module": "wamr/exec.qv",
       "package": "checkers/wamr-check"
     },
     {
       "functions": [
-        "wasm_runtime_call_wasm_a"
+        "wasm_application_execute_main",
+        "wasm_func_get_param_count",
+        "wasm_func_get_param_types",
+        "wasm_func_get_result_count",
+        "wasm_func_get_result_types",
+        "wasm_runtime_call_wasm",
+        "wasm_runtime_call_wasm_a",
+        "wasm_runtime_clear_exception",
+        "wasm_runtime_get_exception",
+        "wasm_runtime_get_module_inst",
+        "wasm_runtime_lookup_function",
+        "wasm_runtime_set_exception"
       ],
       "module": "wamr/exec.qv",
       "package": "checkers/wamr-check"
     },
     {
       "functions": [
-        "wasm_application_execute_main"
+        "wasm_application_execute_main",
+        "wasm_func_get_param_count",
+        "wasm_func_get_param_types",
+        "wasm_func_get_result_count",
+        "wasm_func_get_result_types",
+        "wasm_runtime_call_wasm",
+        "wasm_runtime_call_wasm_a",
+        "wasm_runtime_clear_exception",
+        "wasm_runtime_get_exception",
+        "wasm_runtime_get_module_inst",
+        "wasm_runtime_lookup_function",
+        "wasm_runtime_set_exception"
       ],
       "module": "wamr/exec.qv",
       "package": "checkers/wamr-check"
     },
     {
       "functions": [
-        "wasm_runtime_get_exception"
+        "wasm_application_execute_main",
+        "wasm_func_get_param_count",
+        "wasm_func_get_param_types",
+        "wasm_func_get_result_count",
+        "wasm_func_get_result_types",
+        "wasm_runtime_call_wasm",
+        "wasm_runtime_call_wasm_a",
+        "wasm_runtime_clear_exception",
+        "wasm_runtime_get_exception",
+        "wasm_runtime_get_module_inst",
+        "wasm_runtime_lookup_function",
+        "wasm_runtime_set_exception"
       ],
       "module": "wamr/exec.qv",
       "package": "checkers/wamr-check"
     },
     {
       "functions": [
-        "wasm_runtime_clear_exception"
+        "wasm_application_execute_main",
+        "wasm_func_get_param_count",
+        "wasm_func_get_param_types",
+        "wasm_func_get_result_count",
+        "wasm_func_get_result_types",
+        "wasm_runtime_call_wasm",
+        "wasm_runtime_call_wasm_a",
+        "wasm_runtime_clear_exception",
+        "wasm_runtime_get_exception",
+        "wasm_runtime_get_module_inst",
+        "wasm_runtime_lookup_function",
+        "wasm_runtime_set_exception"
       ],
       "module": "wamr/exec.qv",
       "package": "checkers/wamr-check"
     },
     {
       "functions": [
-        "wasm_runtime_module_malloc"
+        "wasm_runtime_addr_app_to_native",
+        "wasm_runtime_addr_native_to_app",
+        "wasm_runtime_module_dup_data",
+        "wasm_runtime_module_free",
+        "wasm_runtime_module_malloc",
+        "wasm_runtime_validate_app_addr",
+        "wasm_runtime_validate_app_str_addr",
+        "wasm_runtime_validate_native_addr"
       ],
       "module": "wamr/memory.qv",
       "package": "checkers/wamr-check"
     },
     {
       "functions": [
-        "wasm_runtime_module_dup_data"
+        "wasm_runtime_addr_app_to_native",
+        "wasm_runtime_addr_native_to_app",
+        "wasm_runtime_module_dup_data",
+        "wasm_runtime_module_free",
+        "wasm_runtime_module_malloc",
+        "wasm_runtime_validate_app_addr",
+        "wasm_runtime_validate_app_str_addr",
+        "wasm_runtime_validate_native_addr"
       ],
       "module": "wamr/memory.qv",
       "package": "checkers/wamr-check"
     },
     {
       "functions": [
-        "wasm_runtime_module_free"
+        "wasm_runtime_addr_app_to_native",
+        "wasm_runtime_addr_native_to_app",
+        "wasm_runtime_module_dup_data",
+        "wasm_runtime_module_free",
+        "wasm_runtime_module_malloc",
+        "wasm_runtime_validate_app_addr",
+        "wasm_runtime_validate_app_str_addr",
+        "wasm_runtime_validate_native_addr"
       ],
       "module": "wamr/memory.qv",
       "package": "checkers/wamr-check"
     },
     {
       "functions": [
-        "wasm_runtime_validate_app_addr"
+        "wasm_runtime_addr_app_to_native",
+        "wasm_runtime_addr_native_to_app",
+        "wasm_runtime_module_dup_data",
+        "wasm_runtime_module_free",
+        "wasm_runtime_module_malloc",
+        "wasm_runtime_validate_app_addr",
+        "wasm_runtime_validate_app_str_addr",
+        "wasm_runtime_validate_native_addr"
       ],
       "module": "wamr/memory.qv",
       "package": "checkers/wamr-check"
     },
     {
       "functions": [
-        "wasm_runtime_validate_app_str_addr"
+        "wasm_runtime_addr_app_to_native",
+        "wasm_runtime_addr_native_to_app",
+        "wasm_runtime_module_dup_data",
+        "wasm_runtime_module_free",
+        "wasm_runtime_module_malloc",
+        "wasm_runtime_validate_app_addr",
+        "wasm_runtime_validate_app_str_addr",
+        "wasm_runtime_validate_native_addr"
       ],
       "module": "wamr/memory.qv",
       "package": "checkers/wamr-check"
     },
     {
       "functions": [
-        "wasm_runtime_addr_app_to_native"
+        "wasm_runtime_addr_app_to_native",
+        "wasm_runtime_addr_native_to_app",
+        "wasm_runtime_module_dup_data",
+        "wasm_runtime_module_free",
+        "wasm_runtime_module_malloc",
+        "wasm_runtime_validate_app_addr",
+        "wasm_runtime_validate_app_str_addr",
+        "wasm_runtime_validate_native_addr"
       ],
       "module": "wamr/memory.qv",
       "package": "checkers/wamr-check"
@@ -315,6 +623,17 @@
       "variadic": false
     },
     {
+      "arity": 2,
+      "function": "wasm_runtime_addr_native_to_app",
+      "module": "wamr/memory.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "u64",
+      "variadic": false
+    },
+    {
       "arity": 4,
       "function": "wasm_runtime_call_wasm",
       "module": "wamr/exec.qv",
@@ -422,6 +741,16 @@
       "variadic": false
     },
     {
+      "arity": 1,
+      "function": "wasm_runtime_get_module_inst",
+      "module": "wamr/exec.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
       "arity": 5,
       "function": "wasm_runtime_instantiate",
       "module": "wamr/runtime.qv",
@@ -505,6 +834,17 @@
       "variadic": false
     },
     {
+      "arity": 2,
+      "function": "wasm_runtime_set_exception",
+      "module": "wamr/exec.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
       "arity": 12,
       "function": "wasm_runtime_set_wasi_args_ex",
       "module": "wamr/runtime.qv",
@@ -552,6 +892,18 @@
       "function": "wasm_runtime_validate_app_str_addr",
       "module": "wamr/memory.qv",
       "parameters": [
+        "ptr<mut, u8>",
+        "u64"
+      ],
+      "result": "bool",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "wasm_runtime_validate_native_addr",
+      "module": "wamr/memory.qv",
+      "parameters": [
+        "ptr<mut, u8>",
         "ptr<mut, u8>",
         "u64"
       ],

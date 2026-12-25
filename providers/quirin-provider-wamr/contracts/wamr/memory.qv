@@ -95,3 +95,33 @@ contract {
     ensures normal resource_borrowed(app_offset);
     ensures normal resource_return_interior(module_inst, nullable);
 };
+
+// `wasm_memory.c:1121-1180`: validates that `[native_ptr, native_ptr + size)`
+// lies within `module_inst`'s linear memory or shared heap.
+extern fn wasm_runtime_validate_native_addr(
+    module_inst: ptr<mut, u8>,
+    native_ptr: ptr<mut, u8>,
+    size: u64
+) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(module_inst);
+    ensures normal resource_confined_writes(module_inst);
+    ensures normal resource_borrowed(native_ptr);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_none();
+};
+
+// `wasm_memory.c:1219-1265`: translates a native pointer into `module_inst`'s
+// guest linear-memory offset (0 if out of range or no default memory).
+extern fn wasm_runtime_addr_native_to_app(
+    module_inst: ptr<mut, u8>,
+    native_ptr: ptr<mut, u8>
+) -> u64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(module_inst);
+    ensures normal resource_confined_writes(module_inst);
+    ensures normal resource_borrowed(native_ptr);
+    ensures normal resource_return_none();
+};

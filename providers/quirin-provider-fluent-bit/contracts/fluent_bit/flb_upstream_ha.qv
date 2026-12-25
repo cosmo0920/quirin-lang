@@ -28,3 +28,18 @@ contract {
     ensures normal resource_borrowed(name);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AC1):
+// - `flb_upstream_ha_node_add` (`src/flb_upstream_ha.c:80-84`,
+//   `include/fluent-bit/flb_upstream_ha.h:36`): links `&node->_head` into
+//   `&ctx->nodes`; `flb_upstream_ha_destroy` (`:69-73`) unlinks and destroys
+//   every node on `&ctx->nodes` via `flb_upstream_node_destroy`. Borrows `ctx`
+//   and consumes non-null `node`.
+extern fn flb_upstream_ha_node_add(ctx: ptr<mut, u8>,
+                                   node: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_consumed(node, nonnull);
+    ensures normal resource_return_none();
+};

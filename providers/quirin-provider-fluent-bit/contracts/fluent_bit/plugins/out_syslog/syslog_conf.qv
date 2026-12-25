@@ -3,8 +3,48 @@
 module contract;
 
 // Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `is_valid_severity` (`plugins/out_syslog/syslog_conf.c:25-42`): borrows
+//   `ins`, `val`, and `format`; validates the severity range without
+//   allocating or freeing.
+// - `is_valid_facility` (`plugins/out_syslog/syslog_conf.c:44-61`): borrows
+//   `ins`, `val`, and `format`; validates the facility range without
+//   allocating or freeing.
+// - `validate_sd_preset` (`plugins/out_syslog/syslog_conf.c:109-173`): borrows
+//   `preset` and `allow_longer_sd_id`; parses and validates RFC5424 structured
+//   data without allocating or freeing.
 // - `flb_syslog_config_destroy` (`plugins/out_syslog/syslog_conf.c:315-318`):
 //   calls `flb_free(ctx)` directly. Releases nullable `ctx`.
+
+extern fn is_valid_severity(ins: ptr<mut, u8>,
+                            val: i32,
+                            format: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_borrowed(format);
+    ensures normal resource_return_none();
+};
+
+extern fn is_valid_facility(ins: ptr<mut, u8>,
+                            val: i32,
+                            format: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_borrowed(format);
+    ensures normal resource_return_none();
+};
+
+extern fn validate_sd_preset(preset: ptr<const, u8>,
+                             allow_longer_sd_id: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(preset);
+    ensures normal resource_borrowed(allow_longer_sd_id);
+    ensures normal resource_return_none();
+};
 
 extern fn flb_syslog_config_destroy(ctx: ptr<mut, u8>) -> unit
 contract {

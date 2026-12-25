@@ -3,6 +3,8 @@
 module contract;
 
 // Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `flb_loki_kv_init` (`plugins/out_loki/loki.c:90-93`): borrows `list` and
+//   initializes it via `mk_list_init`.
 // - `flb_loki_kv_destroy` (`plugins/out_loki/loki.c:169-189`): dereferences
 //   `kv->key` unconditionally, destroys interior SDS and record-accessor
 //   fields, and calls `flb_free(kv)`. Releases nonnull `kv`.
@@ -10,6 +12,25 @@ module contract;
 //   `list`, `key`, and `val`; allocates a `struct flb_loki_kv`, copies `key`
 //   and `val` into fresh SDS/RA fields (destroying `kv` on error), and links
 //   `kv->_head` into `list` on success.
+// - `flb_loki_kv_exit` (`plugins/out_loki/loki.c:290-317`): borrows `ctx`;
+//   unlinks and destroys all entries in `ctx->labels_list`,
+//   `ctx->structured_metadata_list`, and
+//   `ctx->structured_metadata_map_keys_list` without freeing `ctx`.
+// - `loki_config_destroy` (`plugins/out_loki/loki.c:1063-1083`): dereferences
+//   `ctx->u` unconditionally, destroys upstream, record accessors,
+//   `remove_mpa`, `remove_keys_derived`, and KV lists, and calls
+//   `flb_free(ctx)`. Releases nonnull `ctx`.
+// - `cb_loki_exit` (`plugins/out_loki/loki.c:2241-2264`): returns `0`
+//   immediately when `!ctx`, otherwise releases `remove_mpa_list`, destroys
+//   `remove_mpa_list_lock` and `remove_mpa_key`, and calls
+//   `loki_config_destroy(ctx)`; borrows `config`. Releases nullable `data`.
+
+extern fn flb_loki_kv_init(list: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(list);
+    ensures normal resource_return_none();
+};
 
 extern fn flb_loki_kv_destroy(kv: ptr<mut, u8>) -> unit
 contract {
@@ -28,5 +49,28 @@ contract {
     ensures normal resource_borrowed(list);
     ensures normal resource_borrowed(key);
     ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_loki_kv_exit(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn loki_config_destroy(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ctx, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn cb_loki_exit(data: ptr<mut, u8>,
+                       config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(data, nullable);
+    ensures normal resource_borrowed(config);
     ensures normal resource_return_none();
 };

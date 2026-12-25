@@ -3911,6 +3911,35 @@
           ]
         }
       ]
+    },
+    {
+      "function": "cio_winapi_error_print",
+      "module": "chunkio/logging.qv",
+      "contract_sha256": "a500ccfa5992b6aa38fc7f771465dfb7e7501270ae9718e0a6067cb1f3d17aa3",
+      "pinned_at": "2026-12-25T16:48:06Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/chunkio/include/chunkio/cio_log.h",
+              "kind": "declaration",
+              "declaration_sha256": "072a488f227edbcde0dd465001f7206423c6e00a85491e242f4718e7dda8183f"
+            },
+            {
+              "path": "lib/chunkio/src/cio_log.c",
+              "kind": "definition",
+              "declaration_sha256": "072a488f227edbcde0dd465001f7206423c6e00a85491e242f4718e7dda8183f",
+              "body_sha256": "fd9ad7e1de8ca7b3f519381eab6642cc2089ef9507a48de72ae7ae9def25147d"
+            }
+          ]
+        }
+      ]
     }
   ],
   "flexible": []

@@ -3,6 +3,9 @@
 module contract;
 
 // Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `file_rotate_unlink` (`plugins/out_file/file_rotate.c:73-79`): borrows
+//   `rot` and `path`; unlinks `path` directly when `rot->follow_symlinks` is
+//   set or via `flb_file_unlink_safe`.
 // - `file_rotate_create` (`plugins/out_file/file_rotate.c:81-137`): borrows
 //   `ins` and scalar configuration parameters; allocates
 //   `struct file_rotate_ctx` via `flb_calloc`, freeing `rot` (and destroying
@@ -20,6 +23,18 @@ module contract;
 //   `entry` and `fp`; flushes `fp` and refreshes `entry->size` via `stat`.
 // - `file_rotate_release` (`plugins/out_file/file_rotate.c:787-795`): borrows
 //   `entry`; releases `entry->lock` without freeing `entry`.
+// - `generate_rotation_suffix` (`plugins/out_file/file_rotate.c:170-200`):
+//   borrows `suffix` and `size`; formats a timestamp and random hex suffix
+//   into caller-supplied `suffix`.
+
+extern fn file_rotate_unlink(rot: ptr<mut, u8>,
+                             path: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(rot);
+    ensures normal resource_borrowed(path);
+    ensures normal resource_return_none();
+};
 
 extern fn file_rotate_create(ins: ptr<mut, u8>,
                              enabled: i32,
@@ -69,5 +84,14 @@ extern fn file_rotate_release(entry: ptr<mut, u8>) -> unit
 contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(entry);
+    ensures normal resource_return_none();
+};
+
+extern fn generate_rotation_suffix(suffix: ptr<mut, u8>,
+                                   size: usize) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(suffix);
+    ensures normal resource_borrowed(size);
     ensures normal resource_return_none();
 };

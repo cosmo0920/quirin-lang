@@ -141,3 +141,58 @@ contract {
     ensures normal resource_borrowed(pStream);
     ensures normal resource_return_none();
 };
+
+// `miniz.c:412-436`: reinitializes inflate `pStream->state` in place without
+// allocating or freeing `pStream->state`.
+extern fn mz_inflateReset(pStream: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pStream);
+    ensures normal resource_return_none();
+};
+
+// `miniz.c:311-316`: pure upper-bound calculation ignoring `pStream` (`mz_ulong`).
+[[quant #platform LP64]]
+extern fn mz_deflateBound(pStream: ptr<mut, u8>, source_len: u64) -> u64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pStream);
+    ensures normal resource_borrowed(source_len);
+    ensures normal resource_return_none();
+};
+
+// `miniz.c:348-351` (`mz_compress2:318-346`): compresses `pSource` into caller-owned
+// `pDest` using a stack-local `mz_stream`, updating `*pDest_len` on success.
+[[quant #platform LP64]]
+extern fn mz_compress(
+    pDest: ptr<mut, u8>,
+    pDest_len: ptr<mut, u8>,
+    pSource: ptr<const, u8>,
+    source_len: u64
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pDest);
+    ensures normal resource_borrowed(pDest_len);
+    ensures normal resource_borrowed(pSource);
+    ensures normal resource_borrowed(source_len);
+    ensures normal resource_return_none();
+};
+
+// `miniz.c:592-595` (`mz_uncompress2:561-590`): decompresses `pSource` into caller-owned
+// `pDest` using a stack-local `mz_stream`, updating `*pDest_len` on success.
+[[quant #platform LP64]]
+extern fn mz_uncompress(
+    pDest: ptr<mut, u8>,
+    pDest_len: ptr<mut, u8>,
+    pSource: ptr<const, u8>,
+    source_len: u64
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pDest);
+    ensures normal resource_borrowed(pDest_len);
+    ensures normal resource_borrowed(pSource);
+    ensures normal resource_borrowed(source_len);
+    ensures normal resource_return_none();
+};

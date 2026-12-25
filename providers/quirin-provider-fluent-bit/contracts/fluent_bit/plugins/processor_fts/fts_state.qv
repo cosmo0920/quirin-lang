@@ -17,3 +17,55 @@ contract {
     ensures normal resource_borrowed(ctx);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `fts_state_base_cost` (`plugins/processor_fts/fts_state.c:44-55`): pure
+//   size calculation for bucket allocation; borrows `max_keys`.
+// - `fts_state_create` (`plugins/processor_fts/fts_state.c:68-105`): allocates
+//   a fresh `struct fts_state *` via `flb_calloc(1, base_cost)` (freeing on
+//   seed failure) and returns it or `NULL`; borrows all scalar arguments.
+// - `fts_state_destroy` (`plugins/processor_fts/fts_state.c:149-166`): returns
+//   immediately on `NULL`, otherwise finishes active state, frees all entries,
+//   and calls `flb_free(state)`; releases nullable `state`.
+// - `fts_state_begin` (`plugins/processor_fts/fts_state.c:168-202`): expires
+//   stale entries and activates `state` (no-op on `NULL`); borrows `state`.
+
+extern fn fts_state_base_cost(max_keys: usize) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(max_keys);
+    ensures normal resource_return_none();
+};
+
+extern fn fts_state_create(kind: i32,
+                           ttl_ms: u64,
+                           rate: u64,
+                           burst: u64,
+                           max_keys: usize,
+                           max_key_bytes: usize,
+                           limit: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(kind);
+    ensures normal resource_borrowed(ttl_ms);
+    ensures normal resource_borrowed(rate);
+    ensures normal resource_borrowed(burst);
+    ensures normal resource_borrowed(max_keys);
+    ensures normal resource_borrowed(max_key_bytes);
+    ensures normal resource_borrowed(limit);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn fts_state_destroy(state: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(state, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn fts_state_begin(state: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(state);
+    ensures normal resource_return_none();
+};

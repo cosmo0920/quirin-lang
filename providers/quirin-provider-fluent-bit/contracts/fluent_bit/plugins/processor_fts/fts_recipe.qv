@@ -12,3 +12,17 @@ contract {
     ensures normal resource_borrowed(error_class);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `fts_recipe_count` (`plugins/processor_fts/fts_recipe.c:535-550`):
+//   increments `ctx->recipe_outcomes` with `outcome` label if initialized;
+//   borrows `ctx` and `outcome`.
+
+extern fn fts_recipe_count(ctx: ptr<mut, u8>,
+                           outcome: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(outcome);
+    ensures normal resource_return_none();
+};

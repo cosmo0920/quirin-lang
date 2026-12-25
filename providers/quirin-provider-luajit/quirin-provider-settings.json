@@ -100,9 +100,11 @@
         "lua_objlen",
         "lua_rawequal",
         "lua_toboolean",
+        "lua_tocfunction",
         "lua_tointeger",
         "lua_tonumber",
         "lua_topointer",
+        "lua_tothread",
         "lua_touserdata",
         "lua_type",
         "lua_typename"
@@ -119,9 +121,11 @@
         "lua_objlen",
         "lua_rawequal",
         "lua_toboolean",
+        "lua_tocfunction",
         "lua_tointeger",
         "lua_tonumber",
         "lua_topointer",
+        "lua_tothread",
         "lua_touserdata",
         "lua_type",
         "lua_typename"
@@ -138,9 +142,11 @@
         "lua_objlen",
         "lua_rawequal",
         "lua_toboolean",
+        "lua_tocfunction",
         "lua_tointeger",
         "lua_tonumber",
         "lua_topointer",
+        "lua_tothread",
         "lua_touserdata",
         "lua_type",
         "lua_typename"
@@ -157,9 +163,11 @@
         "lua_objlen",
         "lua_rawequal",
         "lua_toboolean",
+        "lua_tocfunction",
         "lua_tointeger",
         "lua_tonumber",
         "lua_topointer",
+        "lua_tothread",
         "lua_touserdata",
         "lua_type",
         "lua_typename"
@@ -176,9 +184,11 @@
         "lua_objlen",
         "lua_rawequal",
         "lua_toboolean",
+        "lua_tocfunction",
         "lua_tointeger",
         "lua_tonumber",
         "lua_topointer",
+        "lua_tothread",
         "lua_touserdata",
         "lua_type",
         "lua_typename"
@@ -195,9 +205,11 @@
         "lua_objlen",
         "lua_rawequal",
         "lua_toboolean",
+        "lua_tocfunction",
         "lua_tointeger",
         "lua_tonumber",
         "lua_topointer",
+        "lua_tothread",
         "lua_touserdata",
         "lua_type",
         "lua_typename"
@@ -214,9 +226,11 @@
         "lua_objlen",
         "lua_rawequal",
         "lua_toboolean",
+        "lua_tocfunction",
         "lua_tointeger",
         "lua_tonumber",
         "lua_topointer",
+        "lua_tothread",
         "lua_touserdata",
         "lua_type",
         "lua_typename"
@@ -233,9 +247,11 @@
         "lua_objlen",
         "lua_rawequal",
         "lua_toboolean",
+        "lua_tocfunction",
         "lua_tointeger",
         "lua_tonumber",
         "lua_topointer",
+        "lua_tothread",
         "lua_touserdata",
         "lua_type",
         "lua_typename"
@@ -252,9 +268,11 @@
         "lua_objlen",
         "lua_rawequal",
         "lua_toboolean",
+        "lua_tocfunction",
         "lua_tointeger",
         "lua_tonumber",
         "lua_topointer",
+        "lua_tothread",
         "lua_touserdata",
         "lua_type",
         "lua_typename"
@@ -271,9 +289,11 @@
         "lua_objlen",
         "lua_rawequal",
         "lua_toboolean",
+        "lua_tocfunction",
         "lua_tointeger",
         "lua_tonumber",
         "lua_topointer",
+        "lua_tothread",
         "lua_touserdata",
         "lua_type",
         "lua_typename"
@@ -290,9 +310,11 @@
         "lua_objlen",
         "lua_rawequal",
         "lua_toboolean",
+        "lua_tocfunction",
         "lua_tointeger",
         "lua_tonumber",
         "lua_topointer",
+        "lua_tothread",
         "lua_touserdata",
         "lua_type",
         "lua_typename"
@@ -308,6 +330,7 @@
         "lua_pushinteger",
         "lua_pushnil",
         "lua_pushnumber",
+        "lua_pushthread",
         "lua_rawget",
         "lua_rawgeti",
         "lua_setfenv",
@@ -324,6 +347,7 @@
         "lua_pushinteger",
         "lua_pushnil",
         "lua_pushnumber",
+        "lua_pushthread",
         "lua_rawget",
         "lua_rawgeti",
         "lua_setfenv",
@@ -340,6 +364,7 @@
         "lua_pushinteger",
         "lua_pushnil",
         "lua_pushnumber",
+        "lua_pushthread",
         "lua_rawget",
         "lua_rawgeti",
         "lua_setfenv",
@@ -356,6 +381,7 @@
         "lua_pushinteger",
         "lua_pushnil",
         "lua_pushnumber",
+        "lua_pushthread",
         "lua_rawget",
         "lua_rawgeti",
         "lua_setfenv",
@@ -372,6 +398,7 @@
         "lua_pushinteger",
         "lua_pushnil",
         "lua_pushnumber",
+        "lua_pushthread",
         "lua_rawget",
         "lua_rawgeti",
         "lua_setfenv",
@@ -388,6 +415,7 @@
         "lua_pushinteger",
         "lua_pushnil",
         "lua_pushnumber",
+        "lua_pushthread",
         "lua_rawget",
         "lua_rawgeti",
         "lua_setfenv",
@@ -404,6 +432,7 @@
         "lua_pushinteger",
         "lua_pushnil",
         "lua_pushnumber",
+        "lua_pushthread",
         "lua_rawget",
         "lua_rawgeti",
         "lua_setfenv",
@@ -420,6 +449,7 @@
         "lua_pushinteger",
         "lua_pushnil",
         "lua_pushnumber",
+        "lua_pushthread",
         "lua_rawget",
         "lua_rawgeti",
         "lua_setfenv",
@@ -436,6 +466,7 @@
         "lua_pushinteger",
         "lua_pushnil",
         "lua_pushnumber",
+        "lua_pushthread",
         "lua_rawget",
         "lua_rawgeti",
         "lua_setfenv",
@@ -1070,6 +1101,7 @@
         "luaL_loadbuffer",
         "luaL_loadfile",
         "lua_call",
+        "lua_gethookmask",
         "lua_getinfo",
         "lua_pcall",
         "lua_sethook",
@@ -1083,6 +1115,7 @@
         "luaL_loadbuffer",
         "luaL_loadfile",
         "lua_call",
+        "lua_gethookmask",
         "lua_getinfo",
         "lua_pcall",
         "lua_sethook",
@@ -1096,6 +1129,7 @@
         "luaL_loadbuffer",
         "luaL_loadfile",
         "lua_call",
+        "lua_gethookmask",
         "lua_getinfo",
         "lua_pcall",
         "lua_sethook",
@@ -1109,6 +1143,7 @@
         "luaL_loadbuffer",
         "luaL_loadfile",
         "lua_call",
+        "lua_gethookmask",
         "lua_getinfo",
         "lua_pcall",
         "lua_sethook",
@@ -1122,6 +1157,7 @@
         "luaL_loadbuffer",
         "luaL_loadfile",
         "lua_call",
+        "lua_gethookmask",
         "lua_getinfo",
         "lua_pcall",
         "lua_sethook",
@@ -1135,6 +1171,7 @@
         "luaL_loadbuffer",
         "luaL_loadfile",
         "lua_call",
+        "lua_gethookmask",
         "lua_getinfo",
         "lua_pcall",
         "lua_sethook",
@@ -1148,6 +1185,7 @@
         "luaL_loadbuffer",
         "luaL_loadfile",
         "lua_call",
+        "lua_gethookmask",
         "lua_getinfo",
         "lua_pcall",
         "lua_sethook",
@@ -1464,6 +1502,16 @@
       "variadic": false
     },
     {
+      "arity": 1,
+      "function": "lua_gethookmask",
+      "module": "luajit/call_debug.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
       "arity": 3,
       "function": "lua_getinfo",
       "module": "luajit/call_debug.qv",
@@ -1687,6 +1735,16 @@
       "variadic": false
     },
     {
+      "arity": 1,
+      "function": "lua_pushthread",
+      "module": "luajit/push_raw.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
       "arity": 2,
       "function": "lua_pushvalue",
       "module": "luajit/stack.qv",
@@ -1893,6 +1951,17 @@
     },
     {
       "arity": 2,
+      "function": "lua_tocfunction",
+      "module": "luajit/inspect.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32"
+      ],
+      "result": "fnptr",
+      "variadic": false
+    },
+    {
+      "arity": 2,
       "function": "lua_tointeger",
       "module": "luajit/inspect.qv",
       "parameters": [
@@ -1934,6 +2003,17 @@
         "i32"
       ],
       "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "lua_tothread",
+      "module": "luajit/inspect.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32"
+      ],
+      "result": "ptr<mut, u8>",
       "variadic": false
     },
     {

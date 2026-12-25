@@ -2661,8 +2661,8 @@
       "sha256": "ac4fadc5ffdf844d29450e291185165701b049115b41dc2b23089aec09833627"
     },
     "librdkafka/conf_poll_topic.qv": {
-      "clause_count": 84,
-      "declaration_count": 20,
+      "clause_count": 102,
+      "declaration_count": 24,
       "declarations": [
         {
           "clauses": 3,
@@ -2888,6 +2888,56 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "rd_kafka_AclOperation_name",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "rd_kafka_AclPermissionType_name",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "rd_kafka_AdminOptions_set_validate_only",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "rd_kafka_AdminOptions_set_broker",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
@@ -2907,7 +2957,7 @@
           }
         ]
       },
-      "sha256": "84d8a81f99cf8295f284cfaa965dbfe9003a0e29b9c6255d21bcb7bd6e3bbdc8"
+      "sha256": "73846a455ee5756df24e19a020ba6b74b53fca5074ff205f42089b8b2833f006"
     },
     "librdkafka/header_inlines.qv": {
       "clause_count": 253,

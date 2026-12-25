@@ -4351,6 +4351,122 @@
       ]
     },
     {
+      "function": "cmt_otlp_attributes_match_labels",
+      "module": "cmetrics/cmt_otlp_metadata.qv",
+      "contract_sha256": "c568ec1f0b1c683d57007c189f5d5240bc560fade90d447216f798df7cfa9c24",
+      "pinned_at": "2026-12-25T16:48:18Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/include/cmetrics/cmt_otlp_metadata.h",
+              "kind": "declaration",
+              "declaration_sha256": "0bfd40fb0abaf423c7f861b0cecf770a4bf55bfc57ffaa17ce8ac6fea1da15dc"
+            },
+            {
+              "path": "lib/cmetrics/src/cmt_otlp_metadata.c",
+              "kind": "definition",
+              "declaration_sha256": "0bfd40fb0abaf423c7f861b0cecf770a4bf55bfc57ffaa17ce8ac6fea1da15dc",
+              "body_sha256": "a26569df756bb8c7a0ae3cb866f3f9b0f612acf455a4f29fc4091c424d3091a5"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "cmt_otlp_capture_labels",
+      "module": "cmetrics/cmt_otlp_metadata.qv",
+      "contract_sha256": "26ce2b5d2cb63368e173bd08643359f9ca17e42a582f75acdd5dd64f3213d64c",
+      "pinned_at": "2026-12-25T16:48:18Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/include/cmetrics/cmt_otlp_metadata.h",
+              "kind": "declaration",
+              "declaration_sha256": "decbcdce6cd2671926c06742127acd7c7f7226043b2e078161de3da62d323c43"
+            },
+            {
+              "path": "lib/cmetrics/src/cmt_otlp_metadata.c",
+              "kind": "definition",
+              "declaration_sha256": "decbcdce6cd2671926c06742127acd7c7f7226043b2e078161de3da62d323c43",
+              "body_sha256": "0c662ee57dd655e95e93d22760377d62053119457bbe68b352b5ae3629343fd7"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "cmt_otlp_histogram_restore",
+      "module": "cmetrics/cmt_otlp_metadata.qv",
+      "contract_sha256": "598efdc2f1e02f8dcb82ab6b67606d7b40d0d4d034a09c5ba2fff83ffa03920b",
+      "pinned_at": "2026-12-25T16:48:18Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/include/cmetrics/cmt_otlp_metadata.h",
+              "kind": "declaration",
+              "declaration_sha256": "abf41825caf1369a4de2ea6c3e63a5170cf685f78d4175ed53001e60c09292ff"
+            },
+            {
+              "path": "lib/cmetrics/src/cmt_otlp_metadata.c",
+              "kind": "definition",
+              "declaration_sha256": "abf41825caf1369a4de2ea6c3e63a5170cf685f78d4175ed53001e60c09292ff",
+              "body_sha256": "539d2a8bca5358b5d7ca992d5888e25789f206157b3bba2d6305cc17fd30f098"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "cmt_otlp_metadata_clone",
+      "module": "cmetrics/cmt_otlp_metadata.qv",
+      "contract_sha256": "93e992361554032679bed4533ef971e017bec985fe8921d3803fd624455b686d",
+      "pinned_at": "2026-12-25T16:48:18Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/include/cmetrics/cmt_otlp_metadata.h",
+              "kind": "declaration",
+              "declaration_sha256": "1ca97092180bb73e264d9c685e57e622b1bf808bed971a6f9471915f4f4e4c4b"
+            },
+            {
+              "path": "lib/cmetrics/src/cmt_otlp_metadata.c",
+              "kind": "definition",
+              "declaration_sha256": "1ca97092180bb73e264d9c685e57e622b1bf808bed971a6f9471915f4f4e4c4b",
+              "body_sha256": "8298829bc29fbdb89a807eb23d6dcc19fbcfdae2b8478ef989e2370eb07481b7"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "cmt_otlp_metadata_pack",
       "module": "cmetrics/cmt_otlp_metadata.qv",
       "contract_sha256": "5f4eaf0a78ec616ed35b5d6669874c84bc1eabd097ae4452bb6f12b46ffeb39b",
@@ -4374,6 +4490,64 @@
               "kind": "definition",
               "declaration_sha256": "5c56a8d0e67b8a6a3d81bb2ff875b9cfc2a88fc1e0cbd5bd8234ec57701c96e0",
               "body_sha256": "2ba00056e0f7e7725ea1d1e55f011459be6c97481d88829222c4a06c5055885d"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "cmt_otlp_metadata_pack_external",
+      "module": "cmetrics/cmt_otlp_metadata.qv",
+      "contract_sha256": "0ca5f376ab308fe11d51b104e72761fc96754e6a52989cded48d10d549c27c5c",
+      "pinned_at": "2026-12-25T16:48:18Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/include/cmetrics/cmt_otlp_metadata.h",
+              "kind": "declaration",
+              "declaration_sha256": "d0e9f340114c9a62fe2a377d39a1e62fcdb89a61c78b19dcee940e160dae5412"
+            },
+            {
+              "path": "lib/cmetrics/src/cmt_otlp_metadata.c",
+              "kind": "definition",
+              "declaration_sha256": "d0e9f340114c9a62fe2a377d39a1e62fcdb89a61c78b19dcee940e160dae5412",
+              "body_sha256": "1ce211760770a95198373f8e6b2534238f67c0781bdd799ac36aa23d22531671"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "cmt_otlp_metadata_restore",
+      "module": "cmetrics/cmt_otlp_metadata.qv",
+      "contract_sha256": "85faabc101faa73ae0b8c0a91e18c33d4e40b76c05d772023c7710d023bb901e",
+      "pinned_at": "2026-12-25T16:48:18Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/include/cmetrics/cmt_otlp_metadata.h",
+              "kind": "declaration",
+              "declaration_sha256": "4f9f4d3f486a2f8520e135f2cc15fd1b175422bc8b3c69887017dbc2c6dcddb9"
+            },
+            {
+              "path": "lib/cmetrics/src/cmt_otlp_metadata.c",
+              "kind": "definition",
+              "declaration_sha256": "4f9f4d3f486a2f8520e135f2cc15fd1b175422bc8b3c69887017dbc2c6dcddb9",
+              "body_sha256": "3f702915a120e304490414afdf1f2eaf2ddd079534d236d295feb12e3809f7c4"
             }
           ]
         }

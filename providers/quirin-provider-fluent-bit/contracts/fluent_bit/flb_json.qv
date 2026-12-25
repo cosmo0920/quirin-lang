@@ -82,3 +82,179 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AC3):
+// - `flb_json_read` (`src/flb_json.c:1157-1196`, `include/fluent-bit/flb_json.h:31`):
+//   packs `input[0..length]` to msgpack, allocates `struct flb_json_doc` via
+//   `flb_calloc`, unpacks into `document->unpacked` (freeing all partial
+//   allocations on error), and returns the caller-owned document or `NULL`.
+// - `flb_json_doc_destroy` (`src/flb_json.c:1198-1217`): NULL-safe; frees
+//   `document->wrappers`, destroys `document->unpacked`, frees `document->buffer`
+//   and `document`.
+// - `flb_json_doc_get_root` (`src/flb_json.c:1219-1222`): returns `&document->root`
+//   (interior pointer into `document`) or `NULL` when `document == NULL`.
+// - `flb_json_write` (`:1224-1242`) / `flb_json_write_pretty` (`:1244-1262`):
+//   render `document` to a caller-owned heap string (or `NULL`), writing `*length`
+//   on every non-NULL return when `length != NULL`.
+// - `flb_json_obj_get` (`:1436-1458`) / `flb_json_arr_get` (`:1470-1479`):
+//   wrap a child `msgpack_object` into `value->owner->wrappers` (freed by
+//   `flb_json_doc_destroy`), returning a nullable pointer borrowed from `value`.
+// - `flb_json_arr_size` (`:1460-1468`): read-only array length accessor.
+// - `flb_json_mut_doc_set_root` (`:1536-1548`): sets `document->root = root`
+//   when `root == NULL || root->owner == document` (no custody transfer).
+// - `flb_json_val_mut_copy` (`:1611-1619`): deep-copies `source->object` into
+//   nodes owned by `target->values`, returning a nullable pointer borrowed from
+//   `target`.
+// - `flb_json_mut_arr_add_real` (`:1621-1640`),
+//   `flb_json_mut_arr_add_strncpy` (`:1642-1660`),
+//   `flb_json_mut_obj_add_bool` (`:1706-1725`),
+//   `flb_json_mut_obj_add_str` (`:1769-1780`),
+//   `flb_json_mut_obj_add_strcpy` (`:1782-1788`): allocate child entries owned
+//   by `document` and link them into `array`/`object`; borrow all arguments.
+
+extern fn flb_json_read(input: ptr<const, u8>, length: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(input);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_json_doc_destroy(document: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(document, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_json_doc_get_root(document: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(document);
+    ensures normal resource_return_interior(document, nullable);
+};
+
+extern fn flb_json_write(document: ptr<mut, u8>,
+                         length: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    quant #depends_on when ret != null ensures initialized(#length);
+    ensures normal resource_borrowed(document);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_json_write_pretty(document: ptr<mut, u8>,
+                                length: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    quant #depends_on when ret != null ensures initialized(#length);
+    ensures normal resource_borrowed(document);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_json_obj_get(value: ptr<mut, u8>,
+                           key: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_return_borrowed_from(value, nullable);
+};
+
+extern fn flb_json_arr_size(value: ptr<mut, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_json_arr_get(value: ptr<mut, u8>, index: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(index);
+    ensures normal resource_return_borrowed_from(value, nullable);
+};
+
+extern fn flb_json_mut_doc_set_root(document: ptr<mut, u8>,
+                                    root: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(document);
+    ensures normal resource_borrowed(root);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_json_val_mut_copy(target: ptr<mut, u8>,
+                                source: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(target);
+    ensures normal resource_borrowed(source);
+    ensures normal resource_return_borrowed_from(target, nullable);
+};
+
+extern fn flb_json_mut_arr_add_real(document: ptr<mut, u8>,
+                                    array: ptr<mut, u8>,
+                                    value: f64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(document);
+    ensures normal resource_borrowed(array);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_json_mut_arr_add_strncpy(document: ptr<mut, u8>,
+                                       array: ptr<mut, u8>,
+                                       value: ptr<const, u8>,
+                                       length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(document);
+    ensures normal resource_borrowed(array);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_json_mut_obj_add_bool(document: ptr<mut, u8>,
+                                    object: ptr<mut, u8>,
+                                    key: ptr<const, u8>,
+                                    value: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(document);
+    ensures normal resource_borrowed(object);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_json_mut_obj_add_str(document: ptr<mut, u8>,
+                                   object: ptr<mut, u8>,
+                                   key: ptr<const, u8>,
+                                   value: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(document);
+    ensures normal resource_borrowed(object);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_json_mut_obj_add_strcpy(document: ptr<mut, u8>,
+                                      object: ptr<mut, u8>,
+                                      key: ptr<const, u8>,
+                                      value: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(document);
+    ensures normal resource_borrowed(object);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};

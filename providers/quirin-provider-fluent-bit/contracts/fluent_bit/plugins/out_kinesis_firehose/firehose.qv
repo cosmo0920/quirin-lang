@@ -7,10 +7,23 @@ module contract;
 //   (`plugins/out_kinesis_firehose/firehose.c:402-435`): guards `ctx != NULL`,
 //   destroys AWS providers, TLS contexts, HTTP client, and non-custom
 //   `ctx->endpoint`, and calls `flb_free(ctx)`. Releases nullable `ctx`.
+// - `cb_firehose_exit`
+//   (`plugins/out_kinesis_firehose/firehose.c:437-443`): delegates to
+//   `flb_firehose_ctx_destroy(data)` and returns `0`; borrows `config`.
+//   Releases nullable `data`.
 
 extern fn flb_firehose_ctx_destroy(ctx: ptr<mut, u8>) -> unit
 contract {
     requires resource_contract_v1;
     ensures normal resource_released(ctx, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn cb_firehose_exit(data: ptr<mut, u8>,
+                           config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(data, nullable);
+    ensures normal resource_borrowed(config);
     ensures normal resource_return_none();
 };

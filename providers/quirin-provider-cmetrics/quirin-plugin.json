@@ -248,7 +248,13 @@
     },
     {
       "functions": [
+        "cmt_otlp_attributes_match_labels",
+        "cmt_otlp_capture_labels",
+        "cmt_otlp_histogram_restore",
+        "cmt_otlp_metadata_clone",
         "cmt_otlp_metadata_pack",
+        "cmt_otlp_metadata_pack_external",
+        "cmt_otlp_metadata_restore",
         "compare_ids",
         "find_point_id",
         "legacy_child",

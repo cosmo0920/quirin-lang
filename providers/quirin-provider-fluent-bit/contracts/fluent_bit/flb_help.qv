@@ -137,3 +137,21 @@ contract {
     ensures normal resource_callback_registry_invoked(mp_pck, _, _, _);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AC2):
+// - `pack_map_kv` (`src/flb_help.c:722-736`, static, unique across the tree):
+//   computes `strlen(key)` and `strlen(val)` and packs both strings into
+//   `mp_pck` via `msgpack_pack_str` and `msgpack_pack_str_body`. Borrows all
+//   three arguments and invokes the msgpack packer callback registry on
+//   `mp_pck`.
+extern fn pack_map_kv(mp_pck: ptr<mut, u8>,
+                      key: ptr<mut, u8>,
+                      val: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mp_pck);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_callback_registry_invoked(mp_pck, _, _, _);
+    ensures normal resource_return_none();
+};

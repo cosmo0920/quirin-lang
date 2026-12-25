@@ -222,3 +222,78 @@ contract {
     ensures normal resource_borrowed(resource);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/ctraces/src/ctr_encode_opentelemetry.c`):
+// - `otel_span_set_kind` (`:658-663`): assigns `otel_span->kind = kind`.
+//   Borrows `otel_span` and `kind`; returns `unit`.
+// - `otel_span_set_start_time` (`:665-669`): assigns
+//   `span->start_time_unix_nano = start_time`. Borrows `span` and `start_time`;
+//   returns `unit`.
+// - `otel_span_set_end_time` (`:671-675`): assigns
+//   `span->end_time_unix_nano = end_time`. Borrows `span` and `end_time`;
+//   returns `unit`.
+// - `otel_span_set_attributes` (`:677-682`): sets `span->n_attributes` via
+//   `get_attributes_count(attr)` and deep-copies `attr->kv` into fresh
+//   `span`-owned OTLP key-value pairs via `set_attributes_from_ctr(attr)`.
+//   Borrows `span` and `attr`; returns `unit`.
+// - `otel_span_set_dropped_attributes_count` (`:684-688`): assigns
+//   `span->dropped_attributes_count = dropped_attr_count`. Borrows `span` and
+//   `dropped_attr_count`; returns `unit`.
+// - `otel_span_set_dropped_events_count` (`:762-766`): assigns
+//   `span->dropped_events_count = dropped_events_count`. Borrows `span` and
+//   `dropped_events_count`; returns `unit`.
+
+extern fn otel_span_set_kind(otel_span: ptr<mut, u8>,
+                             kind: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(otel_span);
+    ensures normal resource_borrowed(kind);
+    ensures normal resource_return_none();
+};
+
+extern fn otel_span_set_start_time(span: ptr<mut, u8>,
+                                   start_time: u64) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(span);
+    ensures normal resource_borrowed(start_time);
+    ensures normal resource_return_none();
+};
+
+extern fn otel_span_set_end_time(span: ptr<mut, u8>,
+                                 end_time: u64) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(span);
+    ensures normal resource_borrowed(end_time);
+    ensures normal resource_return_none();
+};
+
+extern fn otel_span_set_attributes(span: ptr<mut, u8>,
+                                   attr: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(span);
+    ensures normal resource_borrowed(attr);
+    ensures normal resource_return_none();
+};
+
+extern fn otel_span_set_dropped_attributes_count(span: ptr<mut, u8>,
+                                                 dropped_attr_count: u32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(span);
+    ensures normal resource_borrowed(dropped_attr_count);
+    ensures normal resource_return_none();
+};
+
+extern fn otel_span_set_dropped_events_count(span: ptr<mut, u8>,
+                                             dropped_events_count: u32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(span);
+    ensures normal resource_borrowed(dropped_events_count);
+    ensures normal resource_return_none();
+};

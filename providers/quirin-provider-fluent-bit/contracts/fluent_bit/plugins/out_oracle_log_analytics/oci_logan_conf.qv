@@ -3,14 +3,40 @@
 module contract;
 
 // Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `global_metadata_fields_create`
+//   (`plugins/out_oracle_log_analytics/oci_logan_conf.c:184-223`): borrows
+//   `ctx`; allocates `struct metadata_obj` entries (freeing partially built
+//   entries on error) and links them into `ctx->global_metadata_fields`.
+// - `log_event_metadata_create`
+//   (`plugins/out_oracle_log_analytics/oci_logan_conf.c:225-264`): borrows
+//   `ctx`; allocates `struct metadata_obj` entries (freeing partially built
+//   entries on error) and links them into `ctx->log_event_metadata_fields`.
 // - `flb_oci_logan_conf_create`
 //   (`plugins/out_oracle_log_analytics/oci_logan_conf.c:265-431`): borrows
 //   `ins` and `config`; allocates `struct flb_oci_logan` via `flb_calloc`,
 //   destroying `ctx` on error paths and returning owned `ctx` or `NULL`.
+// - `metadata_fields_destroy`
+//   (`plugins/out_oracle_log_analytics/oci_logan_conf.c:433-463`): borrows
+//   `ctx`; drains and frees all entries in `ctx->global_metadata_fields` and
+//   `ctx->log_event_metadata_fields` without freeing `ctx`.
 // - `flb_oci_logan_conf_destroy`
 //   (`plugins/out_oracle_log_analytics/oci_logan_conf.c:465-505`): returns `0`
 //   immediately when `ctx == NULL`, otherwise destroys interior resources and
 //   calls `flb_free(ctx)`. Releases nullable `ctx`.
+
+extern fn global_metadata_fields_create(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn log_event_metadata_create(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
 
 extern fn flb_oci_logan_conf_create(ins: ptr<mut, u8>,
                                     config: ptr<mut, u8>) -> ptr<mut, u8>
@@ -19,6 +45,13 @@ contract {
     ensures normal resource_borrowed(ins);
     ensures normal resource_borrowed(config);
     ensures normal resource_return_owned(nullable);
+};
+
+extern fn metadata_fields_destroy(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
 };
 
 extern fn flb_oci_logan_conf_destroy(ctx: ptr<mut, u8>) -> i32

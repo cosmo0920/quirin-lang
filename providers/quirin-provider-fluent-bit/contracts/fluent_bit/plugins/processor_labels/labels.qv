@@ -29,3 +29,41 @@ contract {
     ensures normal resource_borrowed(label_index);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `metrics_data_point_set_label_value` (`plugins/processor_labels/labels.c:730-807`):
+//   updates or inserts a label value at `label_index` on `metric->labels` using
+//   a fresh `cfl_sds_t` copy of `label_value`; borrows all arguments.
+// - `metrics_map_set_label_value` (`plugins/processor_labels/labels.c:914-954`):
+//   applies `metrics_data_point_set_label_value` across `map->metrics` (and
+//   optionally promotes static metrics); borrows all arguments.
+
+extern fn metrics_data_point_set_label_value(metric: ptr<mut, u8>,
+                                             label_index: usize,
+                                             label_value: ptr<mut, u8>,
+                                             overwrite: i32,
+                                             insert: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(metric);
+    ensures normal resource_borrowed(label_index);
+    ensures normal resource_borrowed(label_value);
+    ensures normal resource_borrowed(overwrite);
+    ensures normal resource_borrowed(insert);
+    ensures normal resource_return_none();
+};
+
+extern fn metrics_map_set_label_value(map: ptr<mut, u8>,
+                                      label_index: usize,
+                                      label_value: ptr<mut, u8>,
+                                      overwrite: i32,
+                                      insert: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(label_index);
+    ensures normal resource_borrowed(label_value);
+    ensures normal resource_borrowed(overwrite);
+    ensures normal resource_borrowed(insert);
+    ensures normal resource_return_none();
+};

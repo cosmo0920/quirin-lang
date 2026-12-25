@@ -168,6 +168,35 @@
       ]
     },
     {
+      "function": "yyjson_get_bool",
+      "module": "yyjson/inlines.qv",
+      "contract_sha256": "d84c6d952f71284c84e4879c8bcfc6ded2b4188e3e3f790946b500f33049fe8c",
+      "pinned_at": "2026-12-25T16:48:18Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/yyjson-0.13.0/src/yyjson.h",
+              "kind": "declaration",
+              "declaration_sha256": "e833bf5bd8101869c4de94725b6675c963c8a3e4e77f285094e7e33f29388909"
+            },
+            {
+              "path": "lib/yyjson-0.13.0/src/yyjson.h",
+              "kind": "definition",
+              "declaration_sha256": "e833bf5bd8101869c4de94725b6675c963c8a3e4e77f285094e7e33f29388909",
+              "body_sha256": "035b2bd3a3e04e4e6ef0ac63b3c9fa57fffecd540e7345394c1b6e4749c3de98"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "yyjson_get_len",
       "module": "yyjson/inlines.qv",
       "contract_sha256": "1d1ff6c625e44755c69365459657e584389bf3dae759f6a10cd8b86cf274bf5c",
@@ -197,6 +226,64 @@
       ]
     },
     {
+      "function": "yyjson_get_real",
+      "module": "yyjson/inlines.qv",
+      "contract_sha256": "8e6dbef45c39174bb0c9dcf0923b4cc03d9fd23d4deae3332d9f6631cd478047",
+      "pinned_at": "2026-12-25T16:48:18Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/yyjson-0.13.0/src/yyjson.h",
+              "kind": "declaration",
+              "declaration_sha256": "71ce5831cd66fa3a9fb0449342af098bb328942a26c59baa22df49a3e722f0b5"
+            },
+            {
+              "path": "lib/yyjson-0.13.0/src/yyjson.h",
+              "kind": "definition",
+              "declaration_sha256": "71ce5831cd66fa3a9fb0449342af098bb328942a26c59baa22df49a3e722f0b5",
+              "body_sha256": "1f4b9a7e7323917b56d1d46ff72d1aae481f473f446b4f5743029e3d6efcad2a"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "yyjson_get_sint",
+      "module": "yyjson/inlines.qv",
+      "contract_sha256": "6742121080fd5488fea5631e9dc7284b3a891bc834fb0f5f0c1aa3283fcf11e0",
+      "pinned_at": "2026-12-25T16:48:18Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/yyjson-0.13.0/src/yyjson.h",
+              "kind": "declaration",
+              "declaration_sha256": "a3b7058638705460d846494630431d722f70510e46da7232de46f40fed750e48"
+            },
+            {
+              "path": "lib/yyjson-0.13.0/src/yyjson.h",
+              "kind": "definition",
+              "declaration_sha256": "a3b7058638705460d846494630431d722f70510e46da7232de46f40fed750e48",
+              "body_sha256": "a72e347f39f7ea1fa3d856f156302f87a96d23c78c7425919f9806ab36965647"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "yyjson_get_str",
       "module": "yyjson/inlines.qv",
       "contract_sha256": "a9028530696646df040e26fd93a6ef211d55cc45d674f27768b58fbd8ebc422b",
@@ -220,6 +307,35 @@
               "kind": "definition",
               "declaration_sha256": "4d4fd4442e2fc42d8029a7a956cf879301fccc0f21ab3620757f33d79dfa83a2",
               "body_sha256": "d7a83e7604a55332b6f22e095827a0cfe5cfbb0de28cfce5c2bd5a1dbb8f0431"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "yyjson_get_uint",
+      "module": "yyjson/inlines.qv",
+      "contract_sha256": "860edaf781ca06e824732435ab4459b3bd66f7999765fcf36e531e1081e9c13b",
+      "pinned_at": "2026-12-25T16:48:18Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/yyjson-0.13.0/src/yyjson.h",
+              "kind": "declaration",
+              "declaration_sha256": "4aae300f29d9a0e10f0bb1ed49d657da49f26f332efed7d3bd0df993d908c762"
+            },
+            {
+              "path": "lib/yyjson-0.13.0/src/yyjson.h",
+              "kind": "definition",
+              "declaration_sha256": "4aae300f29d9a0e10f0bb1ed49d657da49f26f332efed7d3bd0df993d908c762",
+              "body_sha256": "b6e43e079efe7e34f44844d67bae295eb74f1699c0a3db5793c4d0ed91e823f6"
             }
           ]
         }

@@ -211,3 +211,107 @@ contract {
     ensures normal resource_borrowed(no_proxy);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AC1):
+// - `flb_upstream_queue_init` (`src/flb_upstream.c:219-224`,
+//   `include/fluent-bit/flb_upstream.h:99`): initializes `av_queue`,
+//   `busy_queue`, and `destroy_queue` heads in `uq`. Borrows `uq`.
+// - `flb_upstream_create_thread_safe` (`src/flb_upstream.c:421-426`,
+//   `include/fluent-bit/flb_upstream.h:109`): delegates directly to
+//   `upstream_create(config, host, port, flags, tls, FLB_TRUE)`; borrows all
+//   arguments and returns an owned `struct flb_upstream *` or `NULL`.
+// - `flb_upstream_conn_pending_destroy` (`src/flb_upstream.c:1219-1240`,
+//   `include/fluent-bit/flb_upstream_conn.h:32`): resolves `uq`, locks
+//   `&u->base`, destroys non-busy entries on `uq->destroy_queue` via
+//   `destroy_conn`, and unlocks. Borrows `u`.
+// - `flb_upstream_conn_active_destroy` (`src/flb_upstream.c:1242-1259`):
+//   resolves `uq` and destroys non-busy entries on `uq->av_queue` via
+//   `destroy_conn`. Borrows `u`.
+// - `flb_upstream_conn_active_destroy_list` (`src/flb_upstream.c:1261-1274`,
+//   `include/fluent-bit/flb_upstream_conn.h:34`): iterates `list` and calls
+//   `flb_upstream_conn_active_destroy(u)` on each upstream. Borrows `list`.
+// - `flb_upstream_set_total_connections_gauge` (`src/flb_upstream.c:1303-1308`,
+//   `include/fluent-bit/flb_upstream.h:134`): assigns
+//   `stream->cmt_total_connections = gauge_instance`; borrows both and retains
+//   unowned `gauge_instance` in `stream`.
+// - `flb_upstream_set_busy_connections_label` (`src/flb_upstream.c:1362-1367`,
+//   `include/fluent-bit/flb_upstream.h:138`): assigns
+//   `stream->cmt_busy_connections_label = label_value`; borrows both and
+//   retains unowned `label_value` in `stream`.
+// - `flb_upstream_set_busy_connections_gauge` (`src/flb_upstream.c:1369-1374`,
+//   `include/fluent-bit/flb_upstream.h:141`): assigns
+//   `stream->cmt_busy_connections = gauge_instance`; borrows both and retains
+//   unowned `gauge_instance` in `stream`.
+
+extern fn flb_upstream_queue_init(uq: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(uq);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_upstream_create_thread_safe(config: ptr<mut, u8>,
+                                          host: ptr<const, u8>,
+                                          port: i32,
+                                          flags: i32,
+                                          tls: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(host);
+    ensures normal resource_borrowed(port);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_borrowed(tls);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_upstream_conn_pending_destroy(u: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(u);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_upstream_conn_active_destroy(u: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(u);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_upstream_conn_active_destroy_list(list: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(list);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_upstream_set_total_connections_gauge(stream: ptr<mut, u8>,
+                                                   gauge_instance: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_borrowed(gauge_instance);
+    ensures normal resource_retained_by(gauge_instance, stream);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_upstream_set_busy_connections_label(stream: ptr<mut, u8>,
+                                                  label_value: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_borrowed(label_value);
+    ensures normal resource_retained_by(label_value, stream);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_upstream_set_busy_connections_gauge(stream: ptr<mut, u8>,
+                                                  gauge_instance: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_borrowed(gauge_instance);
+    ensures normal resource_retained_by(gauge_instance, stream);
+    ensures normal resource_return_none();
+};

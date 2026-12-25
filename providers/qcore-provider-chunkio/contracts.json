@@ -46,7 +46,7 @@
     "contracts/chunkio/import_composition.qv": "798de8ab67f1af5ef6c0ec0aeeb231916fb3eb23198a258c359d06219d0ced1a",
     "contracts/chunkio/list_unlink.qv": "e969058fd82b46a6c195403d519d693b79557fc9c7f6d231a249eb0ac92dfcd7",
     "contracts/chunkio/lock_state.qv": "7012c073f93d2ac3fd7c38e2ed302746abd3bea965bd92a60a6510e6e7ed643e",
-    "contracts/chunkio/logging.qv": "91465edfe2a4c6de278fa8eead89d091c1cc357296e143cb4dc43a8f1e6da7f1",
+    "contracts/chunkio/logging.qv": "858c6e5a28cbb3ba78fdf3e6459cc87656c2be391536aaf4614e617a58403032",
     "contracts/chunkio/memory_backend.qv": "876baf1957a1ad59c044827d84c033159565ffdc8d2a8303e480cb253531e177",
     "contracts/chunkio/memory_close.qv": "8b30c083b7c9f95cfb670bf91a8c4875ca28dfbf70ea293bf140ab1336c96dca",
     "contracts/chunkio/meta_len_bounds.qv": "90d41ecb927a2ef63beb47cccfdeacfc257cb5452f6b16a31f69431e043c93ef",

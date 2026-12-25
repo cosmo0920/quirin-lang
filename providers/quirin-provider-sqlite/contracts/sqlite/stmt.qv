@@ -164,3 +164,31 @@ contract {
     ensures normal resource_borrowed(iCol);
     ensures normal resource_return_none();
 };
+
+// `vdbeapi.c:1468-1472`: returns floating-point value of column `iCol` in `pStmt`.
+extern fn sqlite3_column_double(pStmt: ptr<mut, u8>, iCol: i32) -> f64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pStmt);
+    ensures normal resource_borrowed(iCol);
+    ensures normal resource_return_none();
+};
+
+// `vdbeapi.c:1504-1508`: returns `SQLITE_*` datatype code of column `iCol` in `pStmt`.
+extern fn sqlite3_column_type(pStmt: ptr<mut, u8>, iCol: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pStmt);
+    ensures normal resource_borrowed(iCol);
+    ensures normal resource_return_none();
+};
+
+// `vdbeapi.c:1849-1859`: binds a scalar `double` value to parameter `idx` in `pStmt`.
+extern fn sqlite3_bind_double(pStmt: ptr<mut, u8>, idx: i32, val: f64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pStmt);
+    ensures normal resource_borrowed(idx);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};

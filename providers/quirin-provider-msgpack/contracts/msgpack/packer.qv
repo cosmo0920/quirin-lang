@@ -409,3 +409,54 @@ contract {
     ensures normal resource_callback_registry_invoked(pk, _, _, _);
     ensures normal resource_return_none();
 };
+
+// Card AC7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/msgpack-c/include/msgpack/pack.h:70-73` and
+// `lib/msgpack-c/include/msgpack/pack_template.h:282-307`):
+// - `msgpack_pack_fix_uint8` (`pack.h:70`, `pack_template.h:282-286`): packs a
+//   fixed-width `uint8_t` via `msgpack_pack_append_buffer`, invoking
+//   `pk->callback(pk->data, ...)`. Borrows `pk` and `d`.
+// - `msgpack_pack_fix_uint16` (`pack.h:71`, `pack_template.h:288-293`): packs a
+//   fixed-width `uint16_t` via `msgpack_pack_append_buffer`, invoking
+//   `pk->callback`. Borrows `pk` and `d`.
+// - `msgpack_pack_fix_uint32` (`pack.h:72`, `pack_template.h:295-300`): packs a
+//   fixed-width `uint32_t` via `msgpack_pack_append_buffer`, invoking
+//   `pk->callback`. Borrows `pk` and `d`.
+// - `msgpack_pack_fix_uint64` (`pack.h:73`, `pack_template.h:302-307`): packs a
+//   fixed-width `uint64_t` via `msgpack_pack_append_buffer`, invoking
+//   `pk->callback`. Borrows `pk` and `d`.
+extern fn msgpack_pack_fix_uint8(pk: ptr<mut, u8>, d: u8) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pk);
+    ensures normal resource_borrowed(d);
+    ensures normal resource_callback_registry_invoked(pk, _, _, _);
+    ensures normal resource_return_none();
+};
+
+extern fn msgpack_pack_fix_uint16(pk: ptr<mut, u8>, d: u16) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pk);
+    ensures normal resource_borrowed(d);
+    ensures normal resource_callback_registry_invoked(pk, _, _, _);
+    ensures normal resource_return_none();
+};
+
+extern fn msgpack_pack_fix_uint32(pk: ptr<mut, u8>, d: u32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pk);
+    ensures normal resource_borrowed(d);
+    ensures normal resource_callback_registry_invoked(pk, _, _, _);
+    ensures normal resource_return_none();
+};
+
+extern fn msgpack_pack_fix_uint64(pk: ptr<mut, u8>, d: u64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pk);
+    ensures normal resource_borrowed(d);
+    ensures normal resource_callback_registry_invoked(pk, _, _, _);
+    ensures normal resource_return_none();
+};

@@ -21,3 +21,41 @@ contract {
     ensures normal resource_borrowed(name);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AC4):
+// - `flb_callback_set` (`src/flb_callback.c:47-77`,
+//   `include/fluent-bit/flb_callback.h:42-43`, single external definition):
+//   allocates `struct flb_callback_entry` (`flb_malloc`, `:54`) and copies
+//   `name` via `flb_sds_create` (`:59`), stores function pointer `cb` (`:64`),
+//   registers the entry in `ctx->ht` (`:67-68`) and links it onto
+//   `&ctx->entries` (`:74`, freed by `flb_callback_destroy`), freeing `entry`
+//   and `entry->name` on every error path (`:61,70-71`). Borrows `ctx`,
+//   `name`, and `cb`.
+// - `flb_callback_exists` (`src/flb_callback.c:79-93`,
+//   `include/fluent-bit/flb_callback.h:46`, single external definition):
+//   looks up `name` in `ctx->ht` via `flb_hash_table_get` and returns
+//   `FLB_TRUE` or `FLB_FALSE`. Allocates, frees, and retains nothing; borrows
+//   `ctx` and `name`.
+//
+// Omitted fail-closed in Card AC4:
+// - `flb_callback_do` (`src/flb_callback.c:95-116`): invokes the arbitrary
+//   registered callback `entry->cb(entry->name, p1, p2)` on `p1` and `p2`.
+extern fn flb_callback_set(ctx: ptr<mut, u8>,
+                           name: ptr<mut, u8>,
+                           cb: fnptr) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(cb);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_callback_exists(ctx: ptr<mut, u8>,
+                              name: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_none();
+};

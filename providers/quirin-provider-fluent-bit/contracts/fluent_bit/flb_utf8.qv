@@ -10,3 +10,28 @@ contract {
     ensures normal resource_borrowed(s);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AC3):
+// - `flb_utf8_decode` (`src/flb_utf8.c:44-106`, `include/fluent-bit/flb_utf8.h:30`):
+//   pure UTF-8 byte decoder updating `*state` and `*codep` in place; no
+//   allocations, frees, or pointer retention. Borrows all arguments.
+// - `flb_utf8_print` (`src/flb_utf8.c:108-127`, `include/fluent-bit/flb_utf8.h:31`):
+//   decodes `input` with `flb_utf8_decode` and prints codepoints via `printf`;
+//   borrows `input`.
+extern fn flb_utf8_decode(state: ptr<mut, u8>,
+                          codep: ptr<mut, u8>,
+                          byte: u8) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(state);
+    ensures normal resource_borrowed(codep);
+    ensures normal resource_borrowed(byte);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_utf8_print(input: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(input);
+    ensures normal resource_return_none();
+};

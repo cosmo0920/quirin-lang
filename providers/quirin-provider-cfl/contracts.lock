@@ -1884,6 +1884,64 @@
       ]
     },
     {
+      "function": "cfl_container_claim_array",
+      "module": "cfl/cfl_container.qv",
+      "contract_sha256": "f827ae964d115c91ff4fa3a5340ff5b31110bcb826bf08f8c6171b50f31a8572",
+      "pinned_at": "2026-12-25T16:48:06Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cfl/include/cfl/cfl_container.h",
+              "kind": "declaration",
+              "declaration_sha256": "b14d1a138528b3d8ea9fea56fe7ab49be232849f58854daf2af040739cc22f1a"
+            },
+            {
+              "path": "lib/cfl/src/cfl_container.c",
+              "kind": "definition",
+              "declaration_sha256": "b14d1a138528b3d8ea9fea56fe7ab49be232849f58854daf2af040739cc22f1a",
+              "body_sha256": "0a174d3d3563cf0b2349fd7c053fd721ea1fa93526e5056b42fd666f2f180b88"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "cfl_container_claim_kvlist",
+      "module": "cfl/cfl_container.qv",
+      "contract_sha256": "16737b70adc8563e86fd6eba7eb342540269a95d8d3653aa8e28a2c165c1f54a",
+      "pinned_at": "2026-12-25T16:48:06Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cfl/include/cfl/cfl_container.h",
+              "kind": "declaration",
+              "declaration_sha256": "42b0dc7b96070bf1eb6224025fe5af49a7839b0dcd3992c34edbf3cca4a78147"
+            },
+            {
+              "path": "lib/cfl/src/cfl_container.c",
+              "kind": "definition",
+              "declaration_sha256": "42b0dc7b96070bf1eb6224025fe5af49a7839b0dcd3992c34edbf3cca4a78147",
+              "body_sha256": "7269a5425eca71bca8c5936ab85171f65d3c9ee7d7c15484406b88e7b5842ba0"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "cfl_container_kvlist_contains_array",
       "module": "cfl/cfl_container.qv",
       "contract_sha256": "7e56de490fda9b896c137608a7fd9e675daee4229524f3913125c5d01b52e5ca",

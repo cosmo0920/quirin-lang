@@ -144,3 +144,95 @@ contract {
     ensures normal resource_borrowed(task);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AC4):
+// - `subkeys_compare` (`src/stream_processor/flb_sp.c:186-219`, single
+//   external definition): compares two `struct mk_list` subkey lists by length
+//   and `flb_sds_cmp`, returning `0` or `-1`. Allocates, frees, and retains
+//   nothing; borrows `subkeys1` and `subkeys2`.
+extern fn subkeys_compare(subkeys1: ptr<mut, u8>,
+                          subkeys2: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(subkeys1);
+    ensures normal resource_borrowed(subkeys2);
+    ensures normal resource_return_none();
+};
+
+// - `groupby_nums_destroy` (`src/stream_processor/flb_sp.c:572-583`,
+//   `include/fluent-bit/stream_processor/flb_sp.h:186`, single external
+//   definition): destroys any `FLB_SP_STRING` elements in `groupby_nums[0..size]`
+//   (unguarded indexing when `size > 0`) and calls `flb_free(groupby_nums)`
+//   (`:582`) on every path. Releases `groupby_nums` (`nonnull`); borrows `size`.
+extern fn groupby_nums_destroy(groupby_nums: ptr<mut, u8>,
+                               size: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(groupby_nums, nonnull);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_none();
+};
+
+// - `flb_sp_window_destroy` (`src/stream_processor/flb_sp.c:625-665`, single
+//   external definition): destroys interior `task->window` lists (`data`,
+//   `aggregate_list`, `hopping_slot`), closes `task->window.fd` if `> 0`, and
+//   destroys `task->window.aggregate_tree` without freeing `task` itself.
+//   Borrows `task`.
+extern fn flb_sp_window_destroy(task: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(task);
+    ensures normal resource_return_none();
+};
+
+// - `free_value` (`src/stream_processor/flb_sp.c:764-775`, single external
+//   definition): guarded by `if (!v) return;` (`:766-768`), destroys
+//   `v->val.string` when `FLB_EXP_STRING` (`:770-772`), and calls
+//   `flb_free(v)` (`:774`). Releases `v` (`nullable`).
+extern fn free_value(v: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(v, nullable);
+    ensures normal resource_return_none();
+};
+
+// - `sp_record_is_valid` (`src/stream_processor/flb_sp.c:1424-1435`, single
+//   `static` definition across the tree): checks whether `root` is a 2-element
+//   msgpack array whose second element is a map, returning `FLB_TRUE` or
+//   `FLB_FALSE`. Allocates, frees, and retains nothing; borrows `root`.
+extern fn sp_record_is_valid(root: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(root);
+    ensures normal resource_return_none();
+};
+
+// - `aggregate_nums_clone` (`src/stream_processor/flb_sp.c:1882-1906`, single
+//   `static` definition across the tree): allocates `clone` via `flb_calloc`
+//   (`:1888`), duplicates `FLB_SP_STRING` entries via `flb_sds_create_len`
+//   (`:1896`, calling `groupby_nums_destroy(clone, i)` and returning `NULL` on
+//   OOM at `:1899-1900`), and returns the fresh owned array (released by
+//   `groupby_nums_destroy`) or `NULL`. Borrows `nums` and `size`.
+extern fn aggregate_nums_clone(nums: ptr<mut, u8>,
+                               size: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(nums);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_owned(nullable);
+};
+
+// - `hopping_slot_destroy` (`src/stream_processor/flb_sp.c:1912-1927`, single
+//   `static` definition across the tree): unguarded dereference of
+//   `&hs->aggregate_list` (`:1919`), destroys all linked aggregation nodes via
+//   `flb_sp_aggregate_node_destroy(cmd, aggr_node)` (`:1922`), destroys
+//   `&hs->aggregate_tree` (`:1925`), and calls `flb_free(hs)` (`:1926`) on
+//   every path. Borrows `cmd`; releases `hs` (`nonnull`).
+extern fn hopping_slot_destroy(cmd: ptr<mut, u8>,
+                               hs: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmd);
+    ensures normal resource_released(hs, nonnull);
+    ensures normal resource_return_none();
+};

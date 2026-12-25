@@ -28,3 +28,45 @@ contract {
     ensures normal resource_borrowed(node);
     ensures normal resource_return_borrowed_from(node, nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AC1):
+// - `flb_upstream_node_create` (`src/flb_upstream_node.c:52-208`,
+//   `include/fluent-bit/flb_upstream_node.h:66`): takes ownership of `name`,
+//   `host`, `port`, and `ht` on every path (releasing all four via
+//   `upstream_node_args_destroy` on early error or `flb_upstream_node_destroy`
+//   on later error / teardown); copies TLS strings and borrows `config`;
+//   returns an owned `struct flb_upstream_node *` or `NULL`.
+extern fn flb_upstream_node_create(name: ptr<mut, u8>,
+                                   host: ptr<mut, u8>,
+                                   port: ptr<mut, u8>,
+                                   tls: i32,
+                                   tls_verify: i32,
+                                   tls_verify_hostname: i32,
+                                   tls_debug: i32,
+                                   tls_vhost: ptr<const, u8>,
+                                   tls_ca_path: ptr<const, u8>,
+                                   tls_ca_file: ptr<const, u8>,
+                                   tls_crt_file: ptr<const, u8>,
+                                   tls_key_file: ptr<const, u8>,
+                                   tls_key_passwd: ptr<const, u8>,
+                                   ht: ptr<mut, u8>,
+                                   config: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_consumed(name, nullable);
+    ensures normal resource_consumed(host, nullable);
+    ensures normal resource_consumed(port, nullable);
+    ensures normal resource_borrowed(tls);
+    ensures normal resource_borrowed(tls_verify);
+    ensures normal resource_borrowed(tls_verify_hostname);
+    ensures normal resource_borrowed(tls_debug);
+    ensures normal resource_borrowed(tls_vhost);
+    ensures normal resource_borrowed(tls_ca_path);
+    ensures normal resource_borrowed(tls_ca_file);
+    ensures normal resource_borrowed(tls_crt_file);
+    ensures normal resource_borrowed(tls_key_file);
+    ensures normal resource_borrowed(tls_key_passwd);
+    ensures normal resource_consumed(ht, nullable);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_owned(nullable);
+};

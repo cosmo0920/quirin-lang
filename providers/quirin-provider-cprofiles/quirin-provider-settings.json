@@ -51,7 +51,13 @@
     {
       "functions": [
         "cprof_encode_msgpack_create",
-        "cprof_encode_msgpack_destroy"
+        "cprof_encode_msgpack_destroy",
+        "encode_cprof_function",
+        "encode_cprof_line",
+        "encode_cprof_location",
+        "encode_cprof_mapping",
+        "encode_cprof_sample",
+        "encode_cprof_value_type"
       ],
       "module": "cprofiles/cprof_encode_msgpack.qv",
       "package": "checkers/cprofiles-check"
@@ -59,7 +65,13 @@
     {
       "functions": [
         "cprof_encode_msgpack_create",
-        "cprof_encode_msgpack_destroy"
+        "cprof_encode_msgpack_destroy",
+        "encode_cprof_function",
+        "encode_cprof_line",
+        "encode_cprof_location",
+        "encode_cprof_mapping",
+        "encode_cprof_sample",
+        "encode_cprof_value_type"
       ],
       "module": "cprofiles/cprof_encode_msgpack.qv",
       "package": "checkers/cprofiles-check"
@@ -1655,6 +1667,72 @@
         "ptr<mut, u8>",
         "usize",
         "i32"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "encode_cprof_function",
+      "module": "cprofiles/cprof_encode_msgpack.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "encode_cprof_line",
+      "module": "cprofiles/cprof_encode_msgpack.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "encode_cprof_location",
+      "module": "cprofiles/cprof_encode_msgpack.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "encode_cprof_mapping",
+      "module": "cprofiles/cprof_encode_msgpack.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "encode_cprof_sample",
+      "module": "cprofiles/cprof_encode_msgpack.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "encode_cprof_value_type",
+      "module": "cprofiles/cprof_encode_msgpack.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
       ],
       "result": "i32",
       "variadic": false

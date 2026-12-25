@@ -2,6 +2,7 @@
   "checkers": [
     {
       "functions": [
+        "sqlite3_bind_double",
         "sqlite3_bind_int",
         "sqlite3_bind_int64",
         "sqlite3_bind_null",
@@ -9,9 +10,11 @@
         "sqlite3_clear_bindings",
         "sqlite3_column_bytes",
         "sqlite3_column_count",
+        "sqlite3_column_double",
         "sqlite3_column_int",
         "sqlite3_column_int64",
         "sqlite3_column_text",
+        "sqlite3_column_type",
         "sqlite3_finalize",
         "sqlite3_prepare_v2",
         "sqlite3_reset",
@@ -22,6 +25,7 @@
     },
     {
       "functions": [
+        "sqlite3_bind_double",
         "sqlite3_bind_int",
         "sqlite3_bind_int64",
         "sqlite3_bind_null",
@@ -29,9 +33,11 @@
         "sqlite3_clear_bindings",
         "sqlite3_column_bytes",
         "sqlite3_column_count",
+        "sqlite3_column_double",
         "sqlite3_column_int",
         "sqlite3_column_int64",
         "sqlite3_column_text",
+        "sqlite3_column_type",
         "sqlite3_finalize",
         "sqlite3_prepare_v2",
         "sqlite3_reset",
@@ -42,6 +48,7 @@
     },
     {
       "functions": [
+        "sqlite3_bind_double",
         "sqlite3_bind_int",
         "sqlite3_bind_int64",
         "sqlite3_bind_null",
@@ -49,9 +56,11 @@
         "sqlite3_clear_bindings",
         "sqlite3_column_bytes",
         "sqlite3_column_count",
+        "sqlite3_column_double",
         "sqlite3_column_int",
         "sqlite3_column_int64",
         "sqlite3_column_text",
+        "sqlite3_column_type",
         "sqlite3_finalize",
         "sqlite3_prepare_v2",
         "sqlite3_reset",
@@ -62,6 +71,7 @@
     },
     {
       "functions": [
+        "sqlite3_bind_double",
         "sqlite3_bind_int",
         "sqlite3_bind_int64",
         "sqlite3_bind_null",
@@ -69,9 +79,11 @@
         "sqlite3_clear_bindings",
         "sqlite3_column_bytes",
         "sqlite3_column_count",
+        "sqlite3_column_double",
         "sqlite3_column_int",
         "sqlite3_column_int64",
         "sqlite3_column_text",
+        "sqlite3_column_type",
         "sqlite3_finalize",
         "sqlite3_prepare_v2",
         "sqlite3_reset",
@@ -82,6 +94,7 @@
     },
     {
       "functions": [
+        "sqlite3_bind_double",
         "sqlite3_bind_int",
         "sqlite3_bind_int64",
         "sqlite3_bind_null",
@@ -89,9 +102,11 @@
         "sqlite3_clear_bindings",
         "sqlite3_column_bytes",
         "sqlite3_column_count",
+        "sqlite3_column_double",
         "sqlite3_column_int",
         "sqlite3_column_int64",
         "sqlite3_column_text",
+        "sqlite3_column_type",
         "sqlite3_finalize",
         "sqlite3_prepare_v2",
         "sqlite3_reset",
@@ -102,6 +117,7 @@
     },
     {
       "functions": [
+        "sqlite3_bind_double",
         "sqlite3_bind_int",
         "sqlite3_bind_int64",
         "sqlite3_bind_null",
@@ -109,9 +125,11 @@
         "sqlite3_clear_bindings",
         "sqlite3_column_bytes",
         "sqlite3_column_count",
+        "sqlite3_column_double",
         "sqlite3_column_int",
         "sqlite3_column_int64",
         "sqlite3_column_text",
+        "sqlite3_column_type",
         "sqlite3_finalize",
         "sqlite3_prepare_v2",
         "sqlite3_reset",
@@ -122,6 +140,7 @@
     },
     {
       "functions": [
+        "sqlite3_bind_double",
         "sqlite3_bind_int",
         "sqlite3_bind_int64",
         "sqlite3_bind_null",
@@ -129,9 +148,11 @@
         "sqlite3_clear_bindings",
         "sqlite3_column_bytes",
         "sqlite3_column_count",
+        "sqlite3_column_double",
         "sqlite3_column_int",
         "sqlite3_column_int64",
         "sqlite3_column_text",
+        "sqlite3_column_type",
         "sqlite3_finalize",
         "sqlite3_prepare_v2",
         "sqlite3_reset",
@@ -142,6 +163,7 @@
     },
     {
       "functions": [
+        "sqlite3_bind_double",
         "sqlite3_bind_int",
         "sqlite3_bind_int64",
         "sqlite3_bind_null",
@@ -149,9 +171,11 @@
         "sqlite3_clear_bindings",
         "sqlite3_column_bytes",
         "sqlite3_column_count",
+        "sqlite3_column_double",
         "sqlite3_column_int",
         "sqlite3_column_int64",
         "sqlite3_column_text",
+        "sqlite3_column_type",
         "sqlite3_finalize",
         "sqlite3_prepare_v2",
         "sqlite3_reset",
@@ -162,6 +186,7 @@
     },
     {
       "functions": [
+        "sqlite3_bind_double",
         "sqlite3_bind_int",
         "sqlite3_bind_int64",
         "sqlite3_bind_null",
@@ -169,9 +194,11 @@
         "sqlite3_clear_bindings",
         "sqlite3_column_bytes",
         "sqlite3_column_count",
+        "sqlite3_column_double",
         "sqlite3_column_int",
         "sqlite3_column_int64",
         "sqlite3_column_text",
+        "sqlite3_column_type",
         "sqlite3_finalize",
         "sqlite3_prepare_v2",
         "sqlite3_reset",
@@ -182,6 +209,7 @@
     },
     {
       "functions": [
+        "sqlite3_bind_double",
         "sqlite3_bind_int",
         "sqlite3_bind_int64",
         "sqlite3_bind_null",
@@ -189,9 +217,11 @@
         "sqlite3_clear_bindings",
         "sqlite3_column_bytes",
         "sqlite3_column_count",
+        "sqlite3_column_double",
         "sqlite3_column_int",
         "sqlite3_column_int64",
         "sqlite3_column_text",
+        "sqlite3_column_type",
         "sqlite3_finalize",
         "sqlite3_prepare_v2",
         "sqlite3_reset",
@@ -202,6 +232,7 @@
     },
     {
       "functions": [
+        "sqlite3_bind_double",
         "sqlite3_bind_int",
         "sqlite3_bind_int64",
         "sqlite3_bind_null",
@@ -209,9 +240,11 @@
         "sqlite3_clear_bindings",
         "sqlite3_column_bytes",
         "sqlite3_column_count",
+        "sqlite3_column_double",
         "sqlite3_column_int",
         "sqlite3_column_int64",
         "sqlite3_column_text",
+        "sqlite3_column_type",
         "sqlite3_finalize",
         "sqlite3_prepare_v2",
         "sqlite3_reset",
@@ -222,6 +255,7 @@
     },
     {
       "functions": [
+        "sqlite3_bind_double",
         "sqlite3_bind_int",
         "sqlite3_bind_int64",
         "sqlite3_bind_null",
@@ -229,9 +263,11 @@
         "sqlite3_clear_bindings",
         "sqlite3_column_bytes",
         "sqlite3_column_count",
+        "sqlite3_column_double",
         "sqlite3_column_int",
         "sqlite3_column_int64",
         "sqlite3_column_text",
+        "sqlite3_column_type",
         "sqlite3_finalize",
         "sqlite3_prepare_v2",
         "sqlite3_reset",
@@ -250,6 +286,7 @@
         "sqlite3_extended_errcode",
         "sqlite3_last_insert_rowid",
         "sqlite3_limit",
+        "sqlite3_total_changes",
         "sqlite3_vfs_find"
       ],
       "module": "sqlite/db.qv",
@@ -265,6 +302,7 @@
         "sqlite3_extended_errcode",
         "sqlite3_last_insert_rowid",
         "sqlite3_limit",
+        "sqlite3_total_changes",
         "sqlite3_vfs_find"
       ],
       "module": "sqlite/db.qv",
@@ -280,6 +318,7 @@
         "sqlite3_extended_errcode",
         "sqlite3_last_insert_rowid",
         "sqlite3_limit",
+        "sqlite3_total_changes",
         "sqlite3_vfs_find"
       ],
       "module": "sqlite/db.qv",
@@ -295,6 +334,7 @@
         "sqlite3_extended_errcode",
         "sqlite3_last_insert_rowid",
         "sqlite3_limit",
+        "sqlite3_total_changes",
         "sqlite3_vfs_find"
       ],
       "module": "sqlite/db.qv",
@@ -310,6 +350,7 @@
         "sqlite3_extended_errcode",
         "sqlite3_last_insert_rowid",
         "sqlite3_limit",
+        "sqlite3_total_changes",
         "sqlite3_vfs_find"
       ],
       "module": "sqlite/db.qv",
@@ -325,6 +366,7 @@
         "sqlite3_extended_errcode",
         "sqlite3_last_insert_rowid",
         "sqlite3_limit",
+        "sqlite3_total_changes",
         "sqlite3_vfs_find"
       ],
       "module": "sqlite/db.qv",
@@ -340,6 +382,7 @@
         "sqlite3_extended_errcode",
         "sqlite3_last_insert_rowid",
         "sqlite3_limit",
+        "sqlite3_total_changes",
         "sqlite3_vfs_find"
       ],
       "module": "sqlite/db.qv",
@@ -381,6 +424,18 @@
     "version": "0.1.0"
   },
   "functions": [
+    {
+      "arity": 3,
+      "function": "sqlite3_bind_double",
+      "module": "sqlite/stmt.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32",
+        "f64"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
     {
       "arity": 3,
       "function": "sqlite3_bind_int",
@@ -484,6 +539,17 @@
     },
     {
       "arity": 2,
+      "function": "sqlite3_column_double",
+      "module": "sqlite/stmt.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32"
+      ],
+      "result": "f64",
+      "variadic": false
+    },
+    {
+      "arity": 2,
       "function": "sqlite3_column_int",
       "module": "sqlite/stmt.qv",
       "parameters": [
@@ -513,6 +579,17 @@
         "i32"
       ],
       "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "sqlite3_column_type",
+      "module": "sqlite/stmt.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32"
+      ],
+      "result": "i32",
       "variadic": false
     },
     {
@@ -635,6 +712,16 @@
       "arity": 1,
       "function": "sqlite3_step",
       "module": "sqlite/stmt.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "sqlite3_total_changes",
+      "module": "sqlite/db.qv",
       "parameters": [
         "ptr<mut, u8>"
       ],

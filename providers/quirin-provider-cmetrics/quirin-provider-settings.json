@@ -247,7 +247,13 @@
     },
     {
       "functions": [
+        "cmt_otlp_attributes_match_labels",
+        "cmt_otlp_capture_labels",
+        "cmt_otlp_histogram_restore",
+        "cmt_otlp_metadata_clone",
         "cmt_otlp_metadata_pack",
+        "cmt_otlp_metadata_pack_external",
+        "cmt_otlp_metadata_restore",
         "compare_ids",
         "find_point_id",
         "legacy_child",
@@ -2118,10 +2124,73 @@
     },
     {
       "arity": 2,
+      "function": "cmt_otlp_attributes_match_labels",
+      "module": "cmetrics/cmt_otlp_metadata.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "cmt_otlp_capture_labels",
+      "module": "cmetrics/cmt_otlp_metadata.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "cmt_otlp_histogram_restore",
+      "module": "cmetrics/cmt_otlp_metadata.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "cmt_otlp_metadata_clone",
+      "module": "cmetrics/cmt_otlp_metadata.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 2,
       "function": "cmt_otlp_metadata_pack",
       "module": "cmetrics/cmt_otlp_metadata.qv",
       "parameters": [
         "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "cmt_otlp_metadata_pack_external",
+      "module": "cmetrics/cmt_otlp_metadata.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "cmt_otlp_metadata_restore",
+      "module": "cmetrics/cmt_otlp_metadata.qv",
+      "parameters": [
         "ptr<mut, u8>"
       ],
       "result": "i32",

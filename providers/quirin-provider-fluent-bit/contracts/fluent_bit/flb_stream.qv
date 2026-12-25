@@ -8,3 +8,95 @@ contract {
     ensures normal resource_borrowed(stream);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AC2):
+// Header-inline stream flag and mutex helpers (`include/fluent-bit/flb_stream.h`,
+// unique across the tree). None allocates, frees, or transfers custody of
+// `stream`:
+// - `flb_stream_get_flags` (`:82-85`): returns `stream->flags`.
+// - `flb_stream_get_flag_status` (`:92-95`): tests `flag` in `stream->flags`.
+// - `flb_stream_enable_flags` (`:97-100`): ORs `flag` into `stream->flags`.
+// - `flb_stream_enable_async_mode` (`:107-110`): enables `FLB_IO_ASYNC`.
+// - `flb_stream_disable_async_mode` (`:112-115`): clears `FLB_IO_ASYNC`.
+// - `flb_stream_is_async` (`:117-120`): tests `FLB_IO_ASYNC`.
+// - `flb_stream_is_secure` (`:137-141`): tests `FLB_IO_TLS` or `FLB_IO_DTLS`.
+// - `flb_stream_is_thread_safe` (`:143-146`): returns `stream->thread_safety_flag`.
+// - `flb_stream_acquire_lock` (`:163-187`): locks/trylocks `&stream->list_mutex`
+//   when `stream->thread_safety_flag` is set; returns `FLB_TRUE`/`FLB_FALSE`.
+// - `flb_stream_release_lock` (`:189-207`): unlocks `&stream->list_mutex` when
+//   `stream->thread_safety_flag` is set; returns `FLB_TRUE`/`FLB_FALSE`.
+extern fn flb_stream_get_flags(stream: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_stream_get_flag_status(stream: ptr<mut, u8>,
+                                     flag: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_borrowed(flag);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_stream_enable_flags(stream: ptr<mut, u8>,
+                                  flag: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_borrowed(flag);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_stream_enable_async_mode(stream: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_stream_disable_async_mode(stream: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_stream_is_async(stream: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_stream_is_secure(stream: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_stream_is_thread_safe(stream: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_stream_acquire_lock(stream: ptr<mut, u8>,
+                                  wait_flag: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_borrowed(wait_flag);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_stream_release_lock(stream: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_return_none();
+};

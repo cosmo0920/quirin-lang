@@ -40,3 +40,23 @@ contract {
     ensures normal resource_released(ht, nonnull);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `lock_throttle_size_table` (`plugins/filter_throttle_size/size_window.c:126-145`):
+//   acquires `ht->lock`; borrows `ht` and returns `unit`.
+// - `unlock_throttle_size_table` (`plugins/filter_throttle_size/size_window.c:147-162`):
+//   releases `ht->lock`; borrows `ht` and returns `unit`.
+
+extern fn lock_throttle_size_table(ht: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ht);
+    ensures normal resource_return_none();
+};
+
+extern fn unlock_throttle_size_table(ht: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ht);
+    ensures normal resource_return_none();
+};

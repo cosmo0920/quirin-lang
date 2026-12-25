@@ -5,9 +5,11 @@
       "module": "miniz/miniz.qv",
       "functions": [
         "mz_adler32",
+        "mz_compress",
         "mz_compressBound",
         "mz_crc32",
         "mz_deflate",
+        "mz_deflateBound",
         "mz_deflateEnd",
         "mz_deflateInit",
         "mz_deflateInit2",
@@ -17,6 +19,8 @@
         "mz_inflateEnd",
         "mz_inflateInit",
         "mz_inflateInit2",
+        "mz_inflateReset",
+        "mz_uncompress",
         "mz_version"
       ],
       "package": "checkers/miniz-check"

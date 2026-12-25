@@ -48,3 +48,14 @@ contract {
     ensures normal resource_released(uri, nonnull);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AC3):
+// - `flb_uri_dump` (`src/flb_uri.c:176-186`, `include/fluent-bit/flb_uri.h:59`):
+//   iterates `uri->map[0..uri->count]` and prints each segment via `printf`.
+//   No allocations, frees, or pointer retention; borrows `uri`.
+extern fn flb_uri_dump(uri: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(uri);
+    ensures normal resource_return_none();
+};

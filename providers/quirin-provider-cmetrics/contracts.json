@@ -26,7 +26,7 @@
     "contracts/cmetrics/cmt_label_index.qv": "02c2dfc14829f14fcbe572603e2a048260ebbf8708babe1300c28185b85c74a9",
     "contracts/cmetrics/cmt_metric.qv": "c3c96a630f0db39c7b61bae664990d9b6ec535ec65b523096d64ac16799eb844",
     "contracts/cmetrics/cmt_metric_histogram.qv": "91620161b5101a8e1cbfda02f00f3901153c7407de7d48befbf92669ae3f9694",
-    "contracts/cmetrics/cmt_otlp_metadata.qv": "bc71d4a5104daf5c326ef79c092cc01ca1658023a75f26fd55ebe872b24d7f8a",
+    "contracts/cmetrics/cmt_otlp_metadata.qv": "36540f7a329275bbd58ff465c5dbc306e9408881945f20a463b0184f2316b9e8",
     "contracts/cmetrics/cmt_summary.qv": "7ac8dbf8a9a46747499a6dca3c5dd62bc85f7d8bbba404d5f67c974da70c7ee8",
     "contracts/cmetrics/cmt_time.qv": "c63d30ed8047c888d2de34f9a450f21b2b973d2bf9c914fccaf935c9ef7e5b04",
     "contracts/cmetrics/cmt_untyped.qv": "053bf839f81bba1bee74d161eb378a5d487e15f7f5ae4b852bfd84eac5158437",

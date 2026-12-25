@@ -8,10 +8,23 @@ module contract;
 //   destroys AWS providers, TLS contexts, HTTP client, non-custom
 //   `ctx->endpoint`, and `ctx->uuid`, and calls `flb_free(ctx)`. Releases
 //   nullable `ctx`.
+// - `cb_kinesis_exit`
+//   (`plugins/out_kinesis_streams/kinesis.c:447-453`): delegates to
+//   `flb_kinesis_ctx_destroy(data)` and returns `0`; borrows `config`.
+//   Releases nullable `data`.
 
 extern fn flb_kinesis_ctx_destroy(ctx: ptr<mut, u8>) -> unit
 contract {
     requires resource_contract_v1;
     ensures normal resource_released(ctx, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn cb_kinesis_exit(data: ptr<mut, u8>,
+                          config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(data, nullable);
+    ensures normal resource_borrowed(config);
     ensures normal resource_return_none();
 };
