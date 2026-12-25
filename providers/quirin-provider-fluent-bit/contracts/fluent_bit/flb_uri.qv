@@ -24,3 +24,27 @@ contract {
     ensures normal resource_borrowed(len);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card R4-FB-HTTP-Core):
+// - `flb_uri_create` (`src/flb_uri.c:91-157`, `include/fluent-bit/flb_uri.h:57`):
+//   allocates `struct flb_uri` + inline field map via `flb_calloc` (returning
+//   `NULL` on failure), copies slash-delimited segments via `flb_strdup` (freeing
+//   temporary `mk_string_copy_substr` buffers) and duplicates `full_uri` into
+//   `uri->full` via `flb_strdup` without retaining `full_uri`, returning the
+//   caller-owned `struct flb_uri *` or `NULL`.
+// - `flb_uri_destroy` (`src/flb_uri.c:160-174`, `include/fluent-bit/flb_uri.h:58`):
+//   unconditionally iterates `&uri->list`, frees each `field->value`, frees
+//   `uri->full`, and calls `flb_free(uri)`. Non-NULL release.
+extern fn flb_uri_create(full_uri: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(full_uri);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_uri_destroy(uri: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(uri, nonnull);
+    ensures normal resource_return_none();
+};

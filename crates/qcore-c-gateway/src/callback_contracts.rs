@@ -198,12 +198,15 @@ pub enum CandidateClass {
 }
 
 /// Whether a contract states no custody effect besides its modes.
+/// (`written`, `confined_writes`, and §C04.27 `field_unchanged` are pure
+/// frame guarantees on `Borrowed` parameters with no custody effect.)
 fn plain(contract: &ResourceFunctionContract) -> bool {
     contract.parameter_kinds.is_empty()
         && contract.result_kind.is_heap()
         && contract.container_effects.is_empty()
         && contract.counted_users.is_empty()
         && contract.interior_limited.is_empty()
+        && contract.member_slot_outs.is_empty()
         && contract.result == ResourceReturnMode::None
 }
 

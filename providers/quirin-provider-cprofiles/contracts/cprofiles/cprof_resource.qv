@@ -17,3 +17,13 @@ contract {
     ensures normal resource_borrowed(attributes);
     ensures normal resource_return_owned(nullable);
 };
+
+// `cprof_resource_destroy` (`lib/cprofiles/src/cprof_resource.c:49-60`):
+// leading `if (resource == NULL) return;`, destroys `resource->attributes` if
+// non-NULL, and frees `resource`; releases `resource` (`nullable`).
+extern fn cprof_resource_destroy(resource: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(resource, nullable);
+    ensures normal resource_return_none();
+};

@@ -63,3 +63,21 @@ contract {
     ensures normal resource_borrowed(list);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card S4-FB-Core-Remaining):
+// - `flb_kv_item_set` (`src/flb_kv.c:79-107`,
+//   `include/fluent-bit/flb_kv.h:39-40`): returns `NULL` if `!k_buf`; otherwise
+//   replaces the matching entry's `kv->val` with a fresh `flb_sds_create(v_buf)`
+//   (unlinking and freeing `kv` on OOM) or delegates to `flb_kv_item_create` to
+//   allocate and link a new `struct flb_kv` into `list`. Returns a nullable
+//   pointer borrowed from `list`. Borrows `list`, `k_buf`, and `v_buf`.
+extern fn flb_kv_item_set(list: ptr<mut, u8>,
+                          k_buf: ptr<mut, u8>,
+                          v_buf: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(list);
+    ensures normal resource_borrowed(k_buf);
+    ensures normal resource_borrowed(v_buf);
+    ensures normal resource_return_borrowed_from(list, nullable);
+};

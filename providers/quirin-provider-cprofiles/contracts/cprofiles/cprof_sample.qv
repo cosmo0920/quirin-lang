@@ -34,3 +34,15 @@ contract {
     ensures normal resource_released(sample_type, nullable);
     ensures normal resource_return_none();
 };
+
+// `cprof_sample_add_value` (`lib/cprofiles/src/cprof_sample.c:73-106`):
+// allocates or grows `sample->values` and appends `value`, returning `0` or
+// `-1`. Borrows `sample` and `value`.
+extern fn cprof_sample_add_value(sample: ptr<mut, u8>,
+                                 value: i64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(sample);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};

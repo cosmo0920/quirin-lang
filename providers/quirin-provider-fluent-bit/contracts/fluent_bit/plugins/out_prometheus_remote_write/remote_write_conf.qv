@@ -1,0 +1,31 @@
+// Contracts for plugins/out_prometheus_remote_write/remote_write_conf.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `flb_prometheus_remote_write_context_create`
+//   (`plugins/out_prometheus_remote_write/remote_write_conf.c:67-228`):
+//   borrows `ins` and `config`; allocates `struct prometheus_remote_write_context`
+//   via `flb_calloc`, configuring labels/proxy/AWS/upstream/uri, and returns
+//   owned `ctx` or `NULL`.
+// - `flb_prometheus_remote_write_context_destroy`
+//   (`plugins/out_prometheus_remote_write/remote_write_conf.c:230-254`):
+//   returns immediately when `!ctx`, otherwise releases `kv_labels`, destroys
+//   `u` and `aws_provider`, frees `proxy_host` and `uri`, and calls
+//   `flb_free(ctx)`. Releases nullable `ctx`.
+
+extern fn flb_prometheus_remote_write_context_create(ins: ptr<mut, u8>,
+                                                     config: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_prometheus_remote_write_context_destroy(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ctx, nullable);
+    ensures normal resource_return_none();
+};

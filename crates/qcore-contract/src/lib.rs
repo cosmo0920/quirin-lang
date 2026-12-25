@@ -53,13 +53,18 @@ pub mod descriptor_contract_binding;
 pub mod descriptor_observation;
 mod extension_compatibility;
 pub mod extern_bridge;
+pub mod field_invariance;
 // Card RUST-SIDE-CONTRACT-MIGRATION phase 2: declared frame effects (rule 48).
 pub mod frame_effects;
 // Card RUST-SIDE-CONTRACT-MIGRATION phase 3: one-fact callee declarations
 // (rules 14e and 38c).
 pub mod library_version;
 pub mod literal_facts;
+pub mod member_slot_out;
+pub mod multi_parent_borrow;
+pub mod ptr_nullness_handoff;
 pub mod refcount_acquire;
+pub mod struct_field_arena;
 pub mod vtable_dispatch;
 // Card QUIRIN-AUDIT-CONNECT: declared cross-crate contract dependencies (C15.2).
 pub mod contract_dependency;

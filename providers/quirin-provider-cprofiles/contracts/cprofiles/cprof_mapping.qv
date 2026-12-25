@@ -13,3 +13,14 @@ contract {
     ensures normal resource_borrowed(attribute);
     ensures normal resource_return_none();
 };
+
+// `cprof_mapping_destroy` (`lib/cprofiles/src/cprof_mapping.c:38-53`): leading
+// `if (instance != NULL)`, unlinks `_head` if not orphan, frees
+// `instance->attributes` if non-NULL, and frees `instance`; releases
+// `instance` (`nullable`).
+extern fn cprof_mapping_destroy(instance: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(instance, nullable);
+    ensures normal resource_return_none();
+};

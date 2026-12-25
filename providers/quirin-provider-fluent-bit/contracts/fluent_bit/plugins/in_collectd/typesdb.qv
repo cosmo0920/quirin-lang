@@ -1,0 +1,41 @@
+// Contracts for plugins/in_collectd/typesdb.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `typesdb_load_all` (`plugins/in_collectd/typesdb.c:61-94`): borrows `ctx`
+//   and `paths`, allocates a fresh `struct mk_list *tdb`, cleans up via
+//   `typesdb_destroy` on parse failure, and returns the owned list or `NULL`.
+// - `typesdb_destroy` (`plugins/in_collectd/typesdb.c:96-107`): dereferences
+//   `tdb`, destroys every `struct typesdb_node` in the list via
+//   `typesdb_destroy_node`, and calls `flb_free(tdb)`. Releases non-NULL
+//   `tdb`.
+// - `typesdb_destroy_node` (`plugins/in_collectd/typesdb.c:160-174`):
+//   dereferences `node`, frees `type`, frees each entry of `fields` and
+//   `fields` itself, unlinks `_head`, and calls `flb_free(node)`. Releases
+//   non-NULL `node`.
+
+extern fn typesdb_load_all(ctx: ptr<mut, u8>,
+                           paths: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(paths);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn typesdb_destroy(tdb: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(tdb, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn typesdb_destroy_node(node: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(node, nonnull);
+    ensures normal resource_return_none();
+    quant live #node: typesdb_node.type |-> #released;
+    quant live #node: typesdb_node.fields |-> #released;
+};

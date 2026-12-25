@@ -1,0 +1,29 @@
+// Contracts for plugins/filter_lua/lua_config.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `lua_config_create` (`plugins/filter_lua/lua_config.c:35-160`):
+//   allocates `struct lua_filter` via `flb_calloc`, populates SDS fields and
+//   `l2c_types`, frees/destroys partial allocations and returns `NULL` on any
+//   error, or returns a fresh heap-owned `lf` on success. Borrows `ins` and
+//   `config`.
+// - `lua_config_destroy` (`plugins/filter_lua/lua_config.c:162-197`):
+//   returns immediately if `!lf`, otherwise destroys owned SDS strings and
+//   `l2c_types` entries and calls `flb_free(lf)`. Releases nullable `lf`.
+
+extern fn lua_config_create(ins: ptr<mut, u8>,
+                            config: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn lua_config_destroy(lf: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(lf, nullable);
+    ensures normal resource_return_none();
+};

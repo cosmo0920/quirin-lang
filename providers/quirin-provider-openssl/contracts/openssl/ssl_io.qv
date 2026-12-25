@@ -760,6 +760,25 @@ contract {
     ensures normal resource_return_none();
 };
 
+// Card R6-OpenSSL-U4-Harvest (Fluent Bit src/tls/openssl.c:2173).
+// SSL_set_connect_state: https://docs.openssl.org/1.0.2/man3/SSL_set_connect_state/
+// (also 3.5, 1.1.1; in `doc-snapshots.json`). No HISTORY entry. DESCRIPTION
+// (3.5): it "sets ssl to work in client mode"; RETURN VALUES: it does "not
+// return diagnostic information". Twin of SSL_set_accept_state: resets the
+// record layer (RECORD_LAYER_reset, 3.5 sources), freeing and creating memory
+// BIOs (`openssl_ex_data_callbacks`).
+// Pinned prototype: `void SSL_set_connect_state(SSL *s)` (openssl/ssl.h).
+extern fn SSL_set_connect_state(s: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.0.2");
+    requires resource_premise(openssl_ex_data_callbacks,
+        quant all #o in #created | #copied | #freed: #ex_data(#class(#o)) |-> #inert);
+    ensures normal resource_borrowed(s);
+    ensures normal resource_return_none();
+};
+
 // SSL_set_fd: https://docs.openssl.org/1.0.2/man3/SSL_set_fd/ (also 3.5,
 // 1.1.1). No HISTORY entry. DESCRIPTION (3.5): it "sets the file descriptor
 // fd as the input/output facility for the TLS/SSL (encrypted) side of ssl";

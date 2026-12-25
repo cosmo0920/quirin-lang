@@ -30,3 +30,48 @@ contract {
     ensures normal resource_borrowed(limit);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card S4-FB-Core-Remaining):
+// - `flb_snappy_compress` (`src/flb_snappy.c:33-73`,
+//   `include/fluent-bit/flb_snappy.h:48-49`): allocates `tmp_data = flb_malloc(tmp_len)`,
+//   initializes a stack `snappy_env`, compresses `in_data` into `tmp_data`, and
+//   frees the env. On `0`, writes the non-NULL owned `tmp_data` into `*out_data`
+//   and its length into `*out_len`; on non-zero error (`-1`, `-2`, `-3`), frees
+//   `tmp_data` and transfers no custody through `out_data`. Borrows `in_data`,
+//   `in_len`, and `out_len`.
+// - `flb_snappy_uncompress` (`src/flb_snappy.c:75-108`,
+//   `include/fluent-bit/flb_snappy.h:51-52`): queries uncompressed length,
+//   allocates `tmp_data = flb_malloc(tmp_len)`, and decompresses `in_data`. On
+//   `0`, writes the non-NULL owned `tmp_data` into `*out_data` and its length
+//   into `*out_len`; on non-zero error (`-1`, `-2`, `-3`), frees `tmp_data` and
+//   transfers no custody through `out_data`. Borrows `in_data`, `in_len`, and
+//   `out_len`.
+extern fn flb_snappy_compress(in_data: ptr<mut, u8>,
+                              in_len: usize,
+                              out_data: ptr<mut, ptr<mut, u8>>,
+                              out_len: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(in_data);
+    ensures normal resource_borrowed(in_len);
+    ensures normal resource_on_return(eq, 0, resource_out(out_data, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_data));
+    ensures normal resource_borrowed(out_len);
+    ensures normal resource_on_return(eq, 0, resource_written(out_len));
+    ensures normal resource_return_none();
+};
+
+extern fn flb_snappy_uncompress(in_data: ptr<mut, u8>,
+                                in_len: usize,
+                                out_data: ptr<mut, ptr<mut, u8>>,
+                                out_len: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(in_data);
+    ensures normal resource_borrowed(in_len);
+    ensures normal resource_on_return(eq, 0, resource_out(out_data, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_data));
+    ensures normal resource_borrowed(out_len);
+    ensures normal resource_on_return(eq, 0, resource_written(out_len));
+    ensures normal resource_return_none();
+};

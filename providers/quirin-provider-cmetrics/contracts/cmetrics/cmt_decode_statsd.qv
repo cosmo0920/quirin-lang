@@ -56,3 +56,13 @@ contract {
     ensures normal resource_borrowed(incremental);
     ensures normal resource_return_none();
 };
+
+// `cmt_decode_statsd_destroy` (`lib/cmetrics/src/cmt_decode_statsd.c:637-640`):
+// unconditionally calls `cmt_destroy(cmt)` without a leading NULL guard;
+// releases `cmt` (`nonnull`).
+extern fn cmt_decode_statsd_destroy(cmt: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(cmt, nonnull);
+    ensures normal resource_return_none();
+};

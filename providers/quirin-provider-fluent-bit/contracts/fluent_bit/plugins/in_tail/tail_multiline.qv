@@ -11,6 +11,17 @@ module contract;
 // - `flb_tail_db_file_offset` (`plugins/in_tail/tail_db.c:526-590`): updates
 //   the SQLite offset row for `file` under `tail_db_lock(ctx)`; borrows both.
 
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `flb_tail_mult_destroy` (`plugins/in_tail/tail_multiline.c:99-116`):
+//   frees all entries in `ctx->mult_parsers` when `ctx->multiline` is set;
+//   borrows `ctx` and returns `0`.
+extern fn flb_tail_mult_destroy(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
 extern fn flb_tail_mult_flush(file: ptr<mut, u8>,
                               ctx: ptr<mut, u8>) -> i32
 contract {

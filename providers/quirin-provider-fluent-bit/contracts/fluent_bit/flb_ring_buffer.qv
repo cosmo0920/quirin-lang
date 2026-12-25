@@ -76,3 +76,28 @@ contract {
     ensures normal resource_borrowed(rb);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card R4-FB-HTTP-Core):
+// - `flb_ring_buffer_create` (`src/flb_ring_buffer.c:42-83`,
+//   `include/fluent-bit/flb_ring_buffer.h:39`): allocates `struct flb_ring_buffer`
+//   via `flb_calloc`, `lwrb_t` via `flb_malloc`, and `data_buf` via `flb_calloc`,
+//   freeing partial allocations on error, and returns the caller-owned ring
+//   buffer or `NULL`.
+// - `flb_ring_buffer_destroy` (`src/flb_ring_buffer.c:85-99`,
+//   `include/fluent-bit/flb_ring_buffer.h:40`): unconditionally calls
+//   `flb_ring_buffer_remove_event_loop(rb)` (locking `&rb->lock`, so `rb` must
+//   be non-NULL), destroys `rb->lock`, frees `rb->data_buf` and `rb->ctx` if
+//   non-NULL, and frees `rb`.
+extern fn flb_ring_buffer_create(size: u64) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_ring_buffer_destroy(rb: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(rb, nonnull);
+    ensures normal resource_return_none();
+};

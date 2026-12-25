@@ -41,3 +41,15 @@ contract {
     ensures normal resource_borrowed(mode);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/monkey/mk_core/mk_file.c:121-153`): stats `path`, opens with `fopen`,
+// allocates `mk_mem_alloc_z(finfo.size + 1)`, reads content, and closes `fp`
+// (freeing `buffer` on read failure). Borrows `path`; returns owned heap
+// buffer or `NULL`.
+extern fn mk_file_to_buffer(path: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(path);
+    ensures normal resource_return_owned(nullable);
+};

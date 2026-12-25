@@ -1,0 +1,27 @@
+// Contracts for plugins/in_mem/proc.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `proc_stat` (`plugins/in_mem/proc.c:89-179`): allocates a fresh
+//   `struct proc_task *t`, populates fields from `/proc/<pid>/stat` and
+//   `human_readable_size`, frees `t` on every failure path, and returns the
+//   owned struct or `NULL`.
+// - `proc_free` (`plugins/in_mem/proc.c:181-185`): dereferences `t`, frees
+//   `proc_rss_hr`, and calls `flb_free(t)`. Releases non-NULL `t`.
+
+extern fn proc_stat(pid: i32, page_size: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pid);
+    ensures normal resource_borrowed(page_size);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn proc_free(t: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(t, nonnull);
+    ensures normal resource_return_none();
+    quant live #t: proc_task.proc_rss_hr |-> #released;
+};

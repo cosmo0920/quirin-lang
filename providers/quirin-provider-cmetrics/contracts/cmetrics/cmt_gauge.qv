@@ -14,3 +14,21 @@ contract {
     ensures normal resource_borrowed(out_val);
     ensures normal resource_return_none();
 };
+
+// `cmt_gauge_sub` (`lib/cmetrics/src/cmt_gauge.c:163-178`): looks up or creates
+// a gauge-owned metric via `cmt_map_metric_get` and subtracts `val` via
+// `cmt_metric_sub`, returning `0` or `-1`. Borrows every argument.
+extern fn cmt_gauge_sub(gauge: ptr<mut, u8>,
+                        timestamp: u64,
+                        val: f64,
+                        labels_count: i32,
+                        label_vals: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(gauge);
+    ensures normal resource_borrowed(timestamp);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_borrowed(labels_count);
+    ensures normal resource_borrowed(label_vals);
+    ensures normal resource_return_none();
+};

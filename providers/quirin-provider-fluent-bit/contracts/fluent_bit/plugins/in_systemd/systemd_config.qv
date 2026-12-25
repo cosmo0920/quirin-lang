@@ -1,0 +1,21 @@
+// Contracts for plugins/in_systemd/systemd_config.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `flb_systemd_config_destroy` (`plugins/in_systemd/systemd_config.c:325-350`):
+//   dereferences `ctx`, destroys `log_encoder`, closes journal handle `j`,
+//   under `FLB_HAVE_SQLDB` finalizes `stmt_cursor` and closes `db` when `db`
+//   is set, closes pipe descriptors `ch_manager[0..1]`, and calls
+//   `flb_free(ctx)`. Releases non-NULL `ctx`.
+
+extern fn flb_systemd_config_destroy(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ctx, nonnull);
+    ensures normal resource_return_none();
+    quant live #ctx: flb_systemd_config.log_encoder |-> #released;
+    quant live #ctx: flb_systemd_config.j |-> #released;
+    quant live #ctx: flb_systemd_config.stmt_cursor |-> {#released, #kept};
+    quant live #ctx: flb_systemd_config.db |-> {#released, #kept};
+};

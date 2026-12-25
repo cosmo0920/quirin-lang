@@ -38,3 +38,32 @@ contract {
     ensures normal resource_borrowed(router);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card R4-FB-HTTP-Core):
+// - `flb_routes_mask_set_bit` (`src/flb_routes_mask.c:97-116`,
+//   `include/fluent-bit/flb_routes_mask.h:57`): returns early if `router == NULL`
+//   or `value` is out of range; otherwise sets the bit at `value` in
+//   `routes_mask`. Borrows all arguments.
+// - `flb_routes_mask_set_size` (`src/flb_routes_mask.c:218-235`,
+//   `include/fluent-bit/flb_routes_mask.h:66`): returns `-1` if `router == NULL`;
+//   otherwise updates `router->route_mask_size`/`route_mask_slots` and delegates
+//   to `flb_routes_empty_mask_create(router)`. Borrows all arguments.
+extern fn flb_routes_mask_set_bit(routes_mask: ptr<mut, u8>,
+                                  value: i32,
+                                  router: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(routes_mask);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(router);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_routes_mask_set_size(mask_size: usize,
+                                   router: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mask_size);
+    ensures normal resource_borrowed(router);
+    ensures normal resource_return_none();
+};

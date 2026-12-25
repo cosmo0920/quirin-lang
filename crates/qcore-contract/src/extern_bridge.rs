@@ -167,6 +167,14 @@ pub fn declared_contract(
              has no extern-call model"
         ));
     }
+    if !contract.member_slot_outs.is_empty() {
+        return Err(format!(
+            "`{name}`: `resource_member_out` (§C04.26) has no extern-call model"
+        ));
+    }
+    // Card S3 (§C04.27): `resource_field_unchanged` is a pure non-mutation
+    // frame guarantee on a `Borrowed` pointer parameter and carries no custody
+    // effect, so it is compatible with the checked extern-call model.
     let mut parameters = Vec::with_capacity(contract.parameters.len());
     for (index, (spelling, mode)) in signature
         .parameter_types

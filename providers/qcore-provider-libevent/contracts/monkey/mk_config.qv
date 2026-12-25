@@ -17,3 +17,25 @@ contract {
     ensures normal resource_borrowed(server);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/monkey/mk_server/mk_config.c`):
+// - `mk_config_listeners_free` (`mk_config.c:54-67`): unlinks and frees every
+//   listener (`address`, `port`, and node) on `&server->listeners` without
+//   freeing `server` itself. Borrows `server`.
+// - `mk_config_free_all` (`mk_config.c:69-127`): no leading NULL guard
+//   (`nonnull`); releases vhosts, mimetypes, rconf, strings, listeners,
+//   `server_software`, and calls `mk_mem_free(server)`.
+extern fn mk_config_listeners_free(server: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(server);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_config_free_all(server: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(server, nonnull);
+    ensures normal resource_return_none();
+};

@@ -1,0 +1,27 @@
+// Contracts for plugins/out_http/http_conf.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `flb_http_conf_create` (`plugins/out_http/http_conf.c:37-398`): borrows
+//   `ins` and `config`; allocates `struct flb_out_http` via `flb_calloc`,
+//   freeing `ctx` on every error path and returning owned `ctx` or `NULL`.
+// - `flb_http_conf_destroy` (`plugins/out_http/http_conf.c:400-442`): returns
+//   immediately when `!ctx`, otherwise destroys interior resources and calls
+//   `flb_free(ctx)`. Releases nullable `ctx`.
+
+extern fn flb_http_conf_create(ins: ptr<mut, u8>,
+                               config: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_http_conf_destroy(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ctx, nullable);
+    ensures normal resource_return_none();
+};

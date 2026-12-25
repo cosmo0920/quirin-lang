@@ -1,0 +1,18 @@
+// Contracts for plugins/out_es/es_conf.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `flb_es_conf_create` (`plugins/out_es/es_conf.c:478-865`): borrows `ins`
+//   and `config`; allocates `struct flb_elasticsearch` via `flb_calloc`,
+//   destroying `ctx` on error paths and returning owned `ctx` or `NULL`.
+//   (`flb_es_conf_destroy` is already declared in `plugins/out_es.qv`.)
+
+extern fn flb_es_conf_create(ins: ptr<mut, u8>,
+                             config: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_owned(nullable);
+};

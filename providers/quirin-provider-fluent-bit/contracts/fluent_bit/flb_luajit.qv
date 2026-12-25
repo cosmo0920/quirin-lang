@@ -8,3 +8,44 @@ contract {
     ensures normal resource_released(lj, nonnull);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card S4-FB-Core-Remaining):
+// - `flb_luajit_load_script` (`src/flb_luajit.c:48-60`,
+//   `include/fluent-bit/flb_luajit.h:38`): calls `luaL_loadfile(lj->state, script)`,
+//   returning `0` on success or `-1` on error. Borrows `lj` and `script`.
+// - `flb_luajit_load_buffer` (`src/flb_luajit.c:62-74`,
+//   `include/fluent-bit/flb_luajit.h:39`): calls `luaL_loadbuffer(lj->state, string, len, name)`,
+//   returning `0` on success or `-1` on error. Borrows `lj`, `string`, `len`,
+//   and `name`.
+// - `flb_luajit_destroy_all` (`src/flb_luajit.c:83-97`,
+//   `include/fluent-bit/flb_luajit.h:42`): iterates `ctx->luajit_list` and calls
+//   `flb_luajit_destroy(lj)` on each entry without freeing `ctx` itself; returns
+//   destroyed count `c`. Borrows `ctx`.
+extern fn flb_luajit_load_script(lj: ptr<mut, u8>,
+                                 script: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(lj);
+    ensures normal resource_borrowed(script);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_luajit_load_buffer(lj: ptr<mut, u8>,
+                                 string: ptr<mut, u8>,
+                                 len: usize,
+                                 name: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(lj);
+    ensures normal resource_borrowed(string);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_luajit_destroy_all(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};

@@ -1,0 +1,52 @@
+// Contracts for plugins/in_systemd/systemd_db.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `flb_systemd_db_open` (`plugins/in_systemd/systemd_db.c:84-121`): opens a
+//   fresh `struct flb_sqldb *` via `flb_sqldb_open`, closes it on every setup
+//   failure path, borrows all arguments, and returns it or `NULL`.
+// - `flb_systemd_db_close` (`plugins/in_systemd/systemd_db.c:123-127`):
+//   delegates directly to `flb_sqldb_close(db)`; releases non-NULL `db`.
+// - `flb_systemd_db_set_cursor` (`plugins/in_systemd/systemd_db.c:160-177`):
+//   binds `cursor` to `ctx->stmt_cursor`, steps, clears bindings, and resets;
+//   borrows both arguments.
+// - `flb_systemd_db_get_cursor` (`plugins/in_systemd/systemd_db.c:179-197`):
+//   queries `ctx->db`, duplicates the cursor via `flb_strdup` in
+//   `cb_cursor_check`, borrows `ctx`, and returns the owned string or `NULL`.
+
+extern fn flb_systemd_db_open(path: ptr<const, u8>,
+                              ins: ptr<mut, u8>,
+                              ctx: ptr<mut, u8>,
+                              config: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(path);
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_systemd_db_close(db: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(db, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_systemd_db_set_cursor(ctx: ptr<mut, u8>,
+                                    cursor: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(cursor);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_systemd_db_get_cursor(ctx: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_owned(nullable);
+};

@@ -70,3 +70,25 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card U5-Harvest-FB):
+// - `set_log_level_from_env` (`src/flb_config.c:867-875`): looks up
+//   `FLB_CONF_ENV_LOGLEVEL` in `config->env` via `flb_env_get` and updates
+//   scalar `config->verbose` via `set_log_level`; borrows `config` and returns
+//   `0` or `-1`.
+// - `flb_config_service_property_is_valid` (`src/flb_config.c:877-895`):
+//   read-only scan of the static `service_configs` table comparing `k` via
+//   `prop_key_check`; borrows `k` and returns `FLB_TRUE`/`FLB_FALSE`.
+extern fn set_log_level_from_env(config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_config_service_property_is_valid(k: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(k);
+    ensures normal resource_return_none();
+};

@@ -1,0 +1,546 @@
+{
+  "lean_audit": "AuditFieldInvarianceAcrossCall.lean",
+  "lean_module": "QCore.FieldInvarianceAcrossCall",
+  "module": "field_invariance",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 29,
+      "fields": [
+        {
+          "ctor_arities": {
+            "baseReassign": 0,
+            "call": 2,
+            "directFieldWrite": 1,
+            "disjointBaseWrite": 0,
+            "pureOp": 0
+          },
+          "lean_kind": "ctor",
+          "lean_type": "InterveningStep",
+          "name": "step"
+        }
+      ],
+      "lean_fn": "decideStep",
+      "lean_output_type": "InvarianceDecision",
+      "name": "step_decision",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "preserve",
+          "id": "pure_op",
+          "input": {
+            "step": "pureOp"
+          }
+        },
+        {
+          "expected": "preserve",
+          "id": "disjoint_base_write",
+          "input": {
+            "step": "disjointBaseWrite"
+          }
+        },
+        {
+          "expected": "invalidate",
+          "id": "base_reassign",
+          "input": {
+            "step": "baseReassign"
+          }
+        },
+        {
+          "expected": "invalidate",
+          "id": "direct_write_exact",
+          "input": {
+            "step": {
+              "args": [
+                "exact"
+              ],
+              "ctor": "directFieldWrite"
+            }
+          }
+        },
+        {
+          "expected": "invalidate",
+          "id": "direct_write_strict_prefix",
+          "input": {
+            "step": {
+              "args": [
+                "strictPrefix"
+              ],
+              "ctor": "directFieldWrite"
+            }
+          }
+        },
+        {
+          "expected": "invalidate",
+          "id": "direct_write_strict_descendant",
+          "input": {
+            "step": {
+              "args": [
+                "strictDescendant"
+              ],
+              "ctor": "directFieldWrite"
+            }
+          }
+        },
+        {
+          "expected": "invalidate",
+          "id": "direct_write_union_aliased",
+          "input": {
+            "step": {
+              "args": [
+                "unionAliased"
+              ],
+              "ctor": "directFieldWrite"
+            }
+          }
+        },
+        {
+          "expected": "preserve",
+          "id": "direct_write_disjoint_sibling",
+          "input": {
+            "step": {
+              "args": [
+                "disjointSibling"
+              ],
+              "ctor": "directFieldWrite"
+            }
+          }
+        },
+        {
+          "expected": "preserve",
+          "id": "call_disjoint_field_unchanged_exact",
+          "input": {
+            "step": {
+              "args": [
+                "disjoint",
+                {
+                  "args": [
+                    "exact"
+                  ],
+                  "ctor": "fieldUnchanged"
+                }
+              ],
+              "ctor": "call"
+            }
+          }
+        },
+        {
+          "expected": "preserve",
+          "id": "call_disjoint_field_unchanged_strict_prefix",
+          "input": {
+            "step": {
+              "args": [
+                "disjoint",
+                {
+                  "args": [
+                    "strictPrefix"
+                  ],
+                  "ctor": "fieldUnchanged"
+                }
+              ],
+              "ctor": "call"
+            }
+          }
+        },
+        {
+          "expected": "preserve",
+          "id": "call_disjoint_field_unchanged_strict_descendant",
+          "input": {
+            "step": {
+              "args": [
+                "disjoint",
+                {
+                  "args": [
+                    "strictDescendant"
+                  ],
+                  "ctor": "fieldUnchanged"
+                }
+              ],
+              "ctor": "call"
+            }
+          }
+        },
+        {
+          "expected": "preserve",
+          "id": "call_disjoint_field_unchanged_union_aliased",
+          "input": {
+            "step": {
+              "args": [
+                "disjoint",
+                {
+                  "args": [
+                    "unionAliased"
+                  ],
+                  "ctor": "fieldUnchanged"
+                }
+              ],
+              "ctor": "call"
+            }
+          }
+        },
+        {
+          "expected": "preserve",
+          "id": "call_disjoint_field_unchanged_disjoint_sibling",
+          "input": {
+            "step": {
+              "args": [
+                "disjoint",
+                {
+                  "args": [
+                    "disjointSibling"
+                  ],
+                  "ctor": "fieldUnchanged"
+                }
+              ],
+              "ctor": "call"
+            }
+          }
+        },
+        {
+          "expected": "preserve",
+          "id": "call_disjoint_contracted_no_field_clause",
+          "input": {
+            "step": {
+              "args": [
+                "disjoint",
+                "contractedNoFieldClause"
+              ],
+              "ctor": "call"
+            }
+          }
+        },
+        {
+          "expected": "invalidate",
+          "id": "call_disjoint_uncontracted",
+          "input": {
+            "step": {
+              "args": [
+                "disjoint",
+                "uncontracted"
+              ],
+              "ctor": "call"
+            }
+          }
+        },
+        {
+          "expected": "preserve",
+          "id": "call_passed_field_unchanged_exact",
+          "input": {
+            "step": {
+              "args": [
+                "passedAsArg",
+                {
+                  "args": [
+                    "exact"
+                  ],
+                  "ctor": "fieldUnchanged"
+                }
+              ],
+              "ctor": "call"
+            }
+          }
+        },
+        {
+          "expected": "preserve",
+          "id": "call_passed_field_unchanged_strict_prefix",
+          "input": {
+            "step": {
+              "args": [
+                "passedAsArg",
+                {
+                  "args": [
+                    "strictPrefix"
+                  ],
+                  "ctor": "fieldUnchanged"
+                }
+              ],
+              "ctor": "call"
+            }
+          }
+        },
+        {
+          "expected": "invalidate",
+          "id": "call_passed_field_unchanged_strict_descendant",
+          "input": {
+            "step": {
+              "args": [
+                "passedAsArg",
+                {
+                  "args": [
+                    "strictDescendant"
+                  ],
+                  "ctor": "fieldUnchanged"
+                }
+              ],
+              "ctor": "call"
+            }
+          }
+        },
+        {
+          "expected": "invalidate",
+          "id": "call_passed_field_unchanged_union_aliased",
+          "input": {
+            "step": {
+              "args": [
+                "passedAsArg",
+                {
+                  "args": [
+                    "unionAliased"
+                  ],
+                  "ctor": "fieldUnchanged"
+                }
+              ],
+              "ctor": "call"
+            }
+          }
+        },
+        {
+          "expected": "invalidate",
+          "id": "call_passed_field_unchanged_disjoint_sibling",
+          "input": {
+            "step": {
+              "args": [
+                "passedAsArg",
+                {
+                  "args": [
+                    "disjointSibling"
+                  ],
+                  "ctor": "fieldUnchanged"
+                }
+              ],
+              "ctor": "call"
+            }
+          }
+        },
+        {
+          "expected": "invalidate",
+          "id": "call_passed_contracted_no_field_clause",
+          "input": {
+            "step": {
+              "args": [
+                "passedAsArg",
+                "contractedNoFieldClause"
+              ],
+              "ctor": "call"
+            }
+          }
+        },
+        {
+          "expected": "invalidate",
+          "id": "call_passed_uncontracted",
+          "input": {
+            "step": {
+              "args": [
+                "passedAsArg",
+                "uncontracted"
+              ],
+              "ctor": "call"
+            }
+          }
+        },
+        {
+          "expected": "invalidate",
+          "id": "call_possible_alias_field_unchanged_exact",
+          "input": {
+            "step": {
+              "args": [
+                "possibleAlias",
+                {
+                  "args": [
+                    "exact"
+                  ],
+                  "ctor": "fieldUnchanged"
+                }
+              ],
+              "ctor": "call"
+            }
+          }
+        },
+        {
+          "expected": "invalidate",
+          "id": "call_possible_alias_field_unchanged_strict_prefix",
+          "input": {
+            "step": {
+              "args": [
+                "possibleAlias",
+                {
+                  "args": [
+                    "strictPrefix"
+                  ],
+                  "ctor": "fieldUnchanged"
+                }
+              ],
+              "ctor": "call"
+            }
+          }
+        },
+        {
+          "expected": "invalidate",
+          "id": "call_possible_alias_field_unchanged_strict_descendant",
+          "input": {
+            "step": {
+              "args": [
+                "possibleAlias",
+                {
+                  "args": [
+                    "strictDescendant"
+                  ],
+                  "ctor": "fieldUnchanged"
+                }
+              ],
+              "ctor": "call"
+            }
+          }
+        },
+        {
+          "expected": "invalidate",
+          "id": "call_possible_alias_field_unchanged_union_aliased",
+          "input": {
+            "step": {
+              "args": [
+                "possibleAlias",
+                {
+                  "args": [
+                    "unionAliased"
+                  ],
+                  "ctor": "fieldUnchanged"
+                }
+              ],
+              "ctor": "call"
+            }
+          }
+        },
+        {
+          "expected": "invalidate",
+          "id": "call_possible_alias_field_unchanged_disjoint_sibling",
+          "input": {
+            "step": {
+              "args": [
+                "possibleAlias",
+                {
+                  "args": [
+                    "disjointSibling"
+                  ],
+                  "ctor": "fieldUnchanged"
+                }
+              ],
+              "ctor": "call"
+            }
+          }
+        },
+        {
+          "expected": "invalidate",
+          "id": "call_possible_alias_contracted_no_field_clause",
+          "input": {
+            "step": {
+              "args": [
+                "possibleAlias",
+                "contractedNoFieldClause"
+              ],
+              "ctor": "call"
+            }
+          }
+        },
+        {
+          "expected": "invalidate",
+          "id": "call_possible_alias_uncontracted",
+          "input": {
+            "step": {
+              "args": [
+                "possibleAlias",
+                "uncontracted"
+              ],
+              "ctor": "call"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 4,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "InvarianceDecision",
+          "name": "first"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "InvarianceDecision",
+          "name": "second"
+        }
+      ],
+      "lean_fn": "composeDecision",
+      "lean_output_type": "InvarianceDecision",
+      "name": "compose_decision",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "preserve",
+          "id": "preserve_then_preserve",
+          "input": {
+            "first": "preserve",
+            "second": "preserve"
+          }
+        },
+        {
+          "expected": "invalidate",
+          "id": "preserve_then_invalidate",
+          "input": {
+            "first": "preserve",
+            "second": "invalidate"
+          }
+        },
+        {
+          "expected": "invalidate",
+          "id": "invalidate_then_preserve",
+          "input": {
+            "first": "invalidate",
+            "second": "preserve"
+          }
+        },
+        {
+          "expected": "invalidate",
+          "id": "invalidate_then_invalidate",
+          "input": {
+            "first": "invalidate",
+            "second": "invalidate"
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 2,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "InvarianceDecision",
+          "name": "decision"
+        }
+      ],
+      "lean_fn": "decisionVerdict",
+      "lean_output_type": "Verdict",
+      "name": "verdict",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "safe",
+          "id": "preserve_is_safe",
+          "input": {
+            "decision": "preserve"
+          }
+        },
+        {
+          "expected": "unknown",
+          "id": "invalidate_is_unknown",
+          "input": {
+            "decision": "invalidate"
+          }
+        }
+      ]
+    }
+  ]
+}

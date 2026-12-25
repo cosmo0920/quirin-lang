@@ -1,0 +1,47 @@
+// Contracts for plugins/out_es/es_bulk.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `es_bulk_create` (`plugins/out_es/es_bulk.c:28-52`): allocates
+//   `struct es_bulk` and `b->ptr` via `flb_malloc`, freeing `b` if `b->ptr`
+//   allocation fails; returns owned `b` or `NULL`.
+// - `es_bulk_destroy` (`plugins/out_es/es_bulk.c:54-60`): dereferences
+//   `bulk->size` unconditionally, frees `bulk->ptr` if `bulk->size > 0`, and
+//   calls `flb_free(bulk)`. Releases nonnull `bulk`.
+// - `es_bulk_append` (`plugins/out_es/es_bulk.c:62-113`): grows `bulk->ptr`
+//   via `flb_realloc` when needed and copies `index[0..i_len]` and
+//   `json[0..j_len]` into `bulk->ptr`; borrows all arguments.
+
+extern fn es_bulk_create(estimated_size: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(estimated_size);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn es_bulk_destroy(bulk: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(bulk, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn es_bulk_append(bulk: ptr<mut, u8>,
+                         index: ptr<mut, u8>,
+                         i_len: i32,
+                         json: ptr<mut, u8>,
+                         j_len: usize,
+                         whole_size: usize,
+                         converted_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(bulk);
+    ensures normal resource_borrowed(index);
+    ensures normal resource_borrowed(i_len);
+    ensures normal resource_borrowed(json);
+    ensures normal resource_borrowed(j_len);
+    ensures normal resource_borrowed(whole_size);
+    ensures normal resource_borrowed(converted_size);
+    ensures normal resource_return_none();
+};

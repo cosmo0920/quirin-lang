@@ -2,6 +2,23 @@
 
 module contract;
 
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `sampling_conditions_create`
+//   (`plugins/processor_sampling/sampling_conditions.c:145-237`): allocates
+//   `struct sampling_conditions` via `flb_calloc`, parses each condition entry
+//   into `sampling_cond->list`, calls `sampling_conditions_destroy` and returns
+//   `NULL` on any error, or returns a fresh heap-owned `sampling_cond` on
+//   success. Borrows `ctx` and `conditions`.
+
+extern fn sampling_conditions_create(ctx: ptr<mut, u8>,
+                                     conditions: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(conditions);
+    ensures normal resource_return_owned(nullable);
+};
+
 extern fn sampling_conditions_destroy(sampling_conditions: ptr<mut, u8>) -> unit
 contract {
     requires resource_contract_v1;

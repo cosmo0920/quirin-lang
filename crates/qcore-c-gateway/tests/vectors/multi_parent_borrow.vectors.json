@@ -1,0 +1,586 @@
+{
+  "lean_audit": "AuditMultiParentBorrow.lean",
+  "lean_module": "QCore.MultiParentBorrow",
+  "module": "multi_parent_borrow",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 32,
+      "fields": [
+        {
+          "lean_kind": "list_enum",
+          "lean_type": "List ParentState",
+          "name": "parent_states"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "nullable"
+        }
+      ],
+      "lean_fn": "resolveMultiParentBorrow",
+      "lean_output_type": "MultiParentBorrowDecision",
+      "name": "resolve",
+      "output_ctor_arities": {
+        "borrowedLive": 1,
+        "dangling": 0,
+        "refuseUnknown": 0
+      },
+      "output_kind": "ctor",
+      "vectors": [
+        {
+          "expected": "refuseUnknown",
+          "id": "empty_parents_nullable",
+          "input": {
+            "nullable": true,
+            "parent_states": []
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "empty_parents_nonnull",
+          "input": {
+            "nullable": false,
+            "parent_states": []
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              true
+            ],
+            "ctor": "borrowedLive"
+          },
+          "id": "single_live_nullable",
+          "input": {
+            "nullable": true,
+            "parent_states": [
+              "live"
+            ]
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              false
+            ],
+            "ctor": "borrowedLive"
+          },
+          "id": "single_live_nonnull",
+          "input": {
+            "nullable": false,
+            "parent_states": [
+              "live"
+            ]
+          }
+        },
+        {
+          "expected": "dangling",
+          "id": "single_released_nullable",
+          "input": {
+            "nullable": true,
+            "parent_states": [
+              "released"
+            ]
+          }
+        },
+        {
+          "expected": "dangling",
+          "id": "single_released_nonnull",
+          "input": {
+            "nullable": false,
+            "parent_states": [
+              "released"
+            ]
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "single_unknown_nullable",
+          "input": {
+            "nullable": true,
+            "parent_states": [
+              "unknown"
+            ]
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "single_unknown_nonnull",
+          "input": {
+            "nullable": false,
+            "parent_states": [
+              "unknown"
+            ]
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              true
+            ],
+            "ctor": "borrowedLive"
+          },
+          "id": "two_live_live_nullable",
+          "input": {
+            "nullable": true,
+            "parent_states": [
+              "live",
+              "live"
+            ]
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              false
+            ],
+            "ctor": "borrowedLive"
+          },
+          "id": "two_live_live_nonnull",
+          "input": {
+            "nullable": false,
+            "parent_states": [
+              "live",
+              "live"
+            ]
+          }
+        },
+        {
+          "expected": "dangling",
+          "id": "two_live_released_nullable",
+          "input": {
+            "nullable": true,
+            "parent_states": [
+              "live",
+              "released"
+            ]
+          }
+        },
+        {
+          "expected": "dangling",
+          "id": "two_live_released_nonnull",
+          "input": {
+            "nullable": false,
+            "parent_states": [
+              "live",
+              "released"
+            ]
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "two_live_unknown_nullable",
+          "input": {
+            "nullable": true,
+            "parent_states": [
+              "live",
+              "unknown"
+            ]
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "two_live_unknown_nonnull",
+          "input": {
+            "nullable": false,
+            "parent_states": [
+              "live",
+              "unknown"
+            ]
+          }
+        },
+        {
+          "expected": "dangling",
+          "id": "two_released_live_nullable",
+          "input": {
+            "nullable": true,
+            "parent_states": [
+              "released",
+              "live"
+            ]
+          }
+        },
+        {
+          "expected": "dangling",
+          "id": "two_released_live_nonnull",
+          "input": {
+            "nullable": false,
+            "parent_states": [
+              "released",
+              "live"
+            ]
+          }
+        },
+        {
+          "expected": "dangling",
+          "id": "two_released_released_nullable",
+          "input": {
+            "nullable": true,
+            "parent_states": [
+              "released",
+              "released"
+            ]
+          }
+        },
+        {
+          "expected": "dangling",
+          "id": "two_released_released_nonnull",
+          "input": {
+            "nullable": false,
+            "parent_states": [
+              "released",
+              "released"
+            ]
+          }
+        },
+        {
+          "expected": "dangling",
+          "id": "two_released_unknown_nullable",
+          "input": {
+            "nullable": true,
+            "parent_states": [
+              "released",
+              "unknown"
+            ]
+          }
+        },
+        {
+          "expected": "dangling",
+          "id": "two_released_unknown_nonnull",
+          "input": {
+            "nullable": false,
+            "parent_states": [
+              "released",
+              "unknown"
+            ]
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "two_unknown_live_nullable",
+          "input": {
+            "nullable": true,
+            "parent_states": [
+              "unknown",
+              "live"
+            ]
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "two_unknown_live_nonnull",
+          "input": {
+            "nullable": false,
+            "parent_states": [
+              "unknown",
+              "live"
+            ]
+          }
+        },
+        {
+          "expected": "dangling",
+          "id": "two_unknown_released_nullable",
+          "input": {
+            "nullable": true,
+            "parent_states": [
+              "unknown",
+              "released"
+            ]
+          }
+        },
+        {
+          "expected": "dangling",
+          "id": "two_unknown_released_nonnull",
+          "input": {
+            "nullable": false,
+            "parent_states": [
+              "unknown",
+              "released"
+            ]
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "two_unknown_unknown_nullable",
+          "input": {
+            "nullable": true,
+            "parent_states": [
+              "unknown",
+              "unknown"
+            ]
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "two_unknown_unknown_nonnull",
+          "input": {
+            "nullable": false,
+            "parent_states": [
+              "unknown",
+              "unknown"
+            ]
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              true
+            ],
+            "ctor": "borrowedLive"
+          },
+          "id": "three_all_live_nullable",
+          "input": {
+            "nullable": true,
+            "parent_states": [
+              "live",
+              "live",
+              "live"
+            ]
+          }
+        },
+        {
+          "expected": "dangling",
+          "id": "three_first_released_nullable",
+          "input": {
+            "nullable": true,
+            "parent_states": [
+              "released",
+              "live",
+              "live"
+            ]
+          }
+        },
+        {
+          "expected": "dangling",
+          "id": "three_middle_released_nonnull",
+          "input": {
+            "nullable": false,
+            "parent_states": [
+              "live",
+              "released",
+              "live"
+            ]
+          }
+        },
+        {
+          "expected": "dangling",
+          "id": "three_last_released_nullable",
+          "input": {
+            "nullable": true,
+            "parent_states": [
+              "live",
+              "live",
+              "released"
+            ]
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "three_unknown_and_live_nullable",
+          "input": {
+            "nullable": true,
+            "parent_states": [
+              "live",
+              "unknown",
+              "live"
+            ]
+          }
+        },
+        {
+          "expected": "dangling",
+          "id": "three_released_dominates_unknown_nonnull",
+          "input": {
+            "nullable": false,
+            "parent_states": [
+              "unknown",
+              "released",
+              "live"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 4,
+      "fields": [
+        {
+          "ctor_arities": {
+            "borrowedLive": 1,
+            "dangling": 0,
+            "refuseUnknown": 0
+          },
+          "lean_kind": "ctor",
+          "lean_type": "MultiParentBorrowDecision",
+          "name": "decision"
+        }
+      ],
+      "lean_fn": "decideUseAction",
+      "lean_output_type": "Verdict",
+      "name": "use_action",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "safe",
+          "id": "use_borrowed_live_nullable",
+          "input": {
+            "decision": {
+              "args": [
+                true
+              ],
+              "ctor": "borrowedLive"
+            }
+          }
+        },
+        {
+          "expected": "safe",
+          "id": "use_borrowed_live_nonnull",
+          "input": {
+            "decision": {
+              "args": [
+                false
+              ],
+              "ctor": "borrowedLive"
+            }
+          }
+        },
+        {
+          "expected": "unsafe_",
+          "id": "use_dangling",
+          "input": {
+            "decision": "dangling"
+          }
+        },
+        {
+          "expected": "unknown",
+          "id": "use_refuse_unknown",
+          "input": {
+            "decision": "refuseUnknown"
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 4,
+      "fields": [
+        {
+          "ctor_arities": {
+            "borrowedLive": 1,
+            "dangling": 0,
+            "refuseUnknown": 0
+          },
+          "lean_kind": "ctor",
+          "lean_type": "MultiParentBorrowDecision",
+          "name": "decision"
+        }
+      ],
+      "lean_fn": "decideDestroyAction",
+      "lean_output_type": "Verdict",
+      "name": "destroy_action",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "unsafe_",
+          "id": "destroy_borrowed_live_nullable",
+          "input": {
+            "decision": {
+              "args": [
+                true
+              ],
+              "ctor": "borrowedLive"
+            }
+          }
+        },
+        {
+          "expected": "unsafe_",
+          "id": "destroy_borrowed_live_nonnull",
+          "input": {
+            "decision": {
+              "args": [
+                false
+              ],
+              "ctor": "borrowedLive"
+            }
+          }
+        },
+        {
+          "expected": "unsafe_",
+          "id": "destroy_dangling",
+          "input": {
+            "decision": "dangling"
+          }
+        },
+        {
+          "expected": "unsafe_",
+          "id": "destroy_refuse_unknown",
+          "input": {
+            "decision": "refuseUnknown"
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 4,
+      "fields": [
+        {
+          "ctor_arities": {
+            "borrowedLive": 1,
+            "dangling": 0,
+            "refuseUnknown": 0
+          },
+          "lean_kind": "ctor",
+          "lean_type": "MultiParentBorrowDecision",
+          "name": "decision"
+        }
+      ],
+      "lean_fn": "decideDropWithoutDestroy",
+      "lean_output_type": "Verdict",
+      "name": "drop_action",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "safe",
+          "id": "drop_borrowed_live_nullable",
+          "input": {
+            "decision": {
+              "args": [
+                true
+              ],
+              "ctor": "borrowedLive"
+            }
+          }
+        },
+        {
+          "expected": "safe",
+          "id": "drop_borrowed_live_nonnull",
+          "input": {
+            "decision": {
+              "args": [
+                false
+              ],
+              "ctor": "borrowedLive"
+            }
+          }
+        },
+        {
+          "expected": "safe",
+          "id": "drop_dangling",
+          "input": {
+            "decision": "dangling"
+          }
+        },
+        {
+          "expected": "unknown",
+          "id": "drop_refuse_unknown",
+          "input": {
+            "decision": "refuseUnknown"
+          }
+        }
+      ]
+    }
+  ]
+}

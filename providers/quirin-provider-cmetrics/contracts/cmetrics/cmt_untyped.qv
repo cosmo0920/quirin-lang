@@ -14,3 +14,19 @@ contract {
     ensures normal resource_borrowed(label_vals);
     ensures normal resource_return_none();
 };
+
+// `cmt_untyped_get_val` (`lib/cmetrics/src/cmt_untyped.c:119-137`): non-creating
+// lookup via `cmt_map_metric_get_val`, writing the scalar value to `*out_val`
+// on success and returning `0` or `-1`. Borrows every argument.
+extern fn cmt_untyped_get_val(untyped: ptr<mut, u8>,
+                              labels_count: i32,
+                              label_vals: ptr<mut, ptr<mut, u8>>,
+                              out_val: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(untyped);
+    ensures normal resource_borrowed(labels_count);
+    ensures normal resource_borrowed(label_vals);
+    ensures normal resource_borrowed(out_val);
+    ensures normal resource_return_none();
+};

@@ -91,3 +91,22 @@ contract {
     ensures normal resource_borrowed(ch);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/chunkio/src/cio_memfs.c:130-150`): allocates `mf->buf_len + 1` bytes
+// via `malloc`. On allocation failure, calls `cio_errno()` and returns `-1`
+// without writing `*out_buf` or `*out_size`. On success (`0`), copies
+// `mf->buf_data`, NUL-terminates, stores the owned heap buffer in `*out_buf`
+// (nonnull), and writes `*out_size`.
+extern fn cio_memfs_content_copy(ch: ptr<mut, u8>,
+                                 out_buf: ptr<mut, ptr<mut, u8>>,
+                                 out_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_on_return(eq, 0, resource_out(out_buf, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_buf));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_on_return(eq, 0, resource_written(out_size));
+    ensures normal resource_return_none();
+};

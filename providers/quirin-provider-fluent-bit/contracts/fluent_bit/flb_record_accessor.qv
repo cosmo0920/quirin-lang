@@ -129,3 +129,78 @@ contract {
     ensures normal resource_borrowed(check);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card U5-Harvest-FB):
+// - `flb_ra_create_from_list` (`src/flb_record_accessor.c:427-442`): builds a
+//   temporary pattern string via `flb_ra_create_str_from_list(str_list)`,
+//   constructs `struct flb_record_accessor *` via `flb_ra_create`, destroys
+//   the temporary string, and returns the fresh heap-owned accessor (released
+//   by `flb_ra_destroy`) or `NULL`. Borrows `str_list` and `translate_env`.
+// - `flb_ra_translate` (`src/flb_record_accessor.c:628-633`): delegates
+//   directly to `flb_ra_translate_check(ra, tag, tag_len, map, result, FLB_FALSE)`.
+//   Borrows all arguments; returns a fresh heap-owned `flb_sds_t` or `NULL`.
+// - `flb_ra_update_kv_pair` (`src/flb_record_accessor.c:841-887`): packs an
+//   updated msgpack map into a local `msgpack_sbuffer`; on `0` transfers
+//   ownership of `mp_sbuf.data` to `*out_map` (and writes `*out_size`), on
+//   `-1` destroys `mp_sbuf` and leaves `*out_map` untouched.
+// - `flb_ra_append_kv_pair` (`src/flb_record_accessor.c:901-950`): packs an
+//   appended msgpack map into a local `msgpack_sbuffer`; on `0` transfers
+//   ownership of `mp_sbuf.data` to `*out_map` (and writes `*out_size`), on
+//   `-1` destroys `mp_sbuf` and leaves `*out_map` untouched.
+extern fn flb_ra_create_from_list(str_list: ptr<mut, u8>,
+                                  translate_env: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(str_list);
+    ensures normal resource_borrowed(translate_env);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_ra_translate(ra: ptr<mut, u8>,
+                           tag: ptr<mut, u8>,
+                           tag_len: i32,
+                           map: record,
+                           result: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ra);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(result);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_ra_update_kv_pair(ra: ptr<mut, u8>,
+                                map: record,
+                                out_map: ptr<mut, ptr<mut, u8>>,
+                                out_size: ptr<mut, u8>,
+                                in_key: ptr<mut, u8>,
+                                in_val: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ra);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_on_return(eq, 0, resource_out(out_map, nullable));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_map));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_borrowed(in_key);
+    ensures normal resource_borrowed(in_val);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_ra_append_kv_pair(ra: ptr<mut, u8>,
+                                map: record,
+                                out_map: ptr<mut, ptr<mut, u8>>,
+                                out_size: ptr<mut, u8>,
+                                in_val: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ra);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_on_return(eq, 0, resource_out(out_map, nullable));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_map));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_borrowed(in_val);
+    ensures normal resource_return_none();
+};

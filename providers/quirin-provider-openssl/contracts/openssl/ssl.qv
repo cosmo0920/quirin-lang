@@ -380,3 +380,58 @@ contract {
     ensures normal resource_callback_slot_invoked(ssl, rsa_meth_st.rsa_meth_finish, _);
     ensures normal resource_return_none();
 };
+
+// Card R6-OpenSSL-U4-Harvest (Fluent Bit src/tls/openssl.c:2176).
+// SSL_set_alpn_protos: https://docs.openssl.org/1.0.2/man3/SSL_CTX_set_alpn_select_cb/
+// (also 1.1.1, 3.5; in `doc-snapshots.json`). No HISTORY entry, so the bound
+// is the oldest series checked. DESCRIPTION (3.5): sets the list of ALPN
+// protocols on `ssl` to a copy of the wire-format byte buffer `protos` of
+// length `protos_len` (OPENSSL_memdup / OPENSSL_free of a plain byte buffer,
+// no ex_data class, no callback invoked); returns 0 on success, non-zero on
+// failure. Listed as a non-writer on `ssl_ctx_st.alpn_select_cb`.
+// Pinned prototype: `int SSL_set_alpn_protos(SSL *ssl, const unsigned char
+// *protos, unsigned int protos_len)` (openssl/ssl.h).
+extern fn SSL_set_alpn_protos(ssl: ptr<mut, u8>, protos: ptr<const, u8>, protos_len: u32) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.0.2");
+    ensures normal resource_borrowed(ssl);
+    ensures normal resource_borrowed(protos);
+    ensures normal resource_borrowed(protos_len);
+    ensures normal resource_return_none();
+};
+
+// Card S6-OpenSSL-Batch. SSL_get0_peer_certificate:
+// https://docs.openssl.org/3.5/man3/SSL_get_peer_certificate/ (in
+// `doc-snapshots.json`). HISTORY (3.5): "SSL_get0_peer_certificate() and
+// SSL_get1_peer_certificate() were added in 3.0.0." DESCRIPTION (3.5): returns
+// an internal pointer to the X509 certificate presented by the peer (owned by
+// `s`, reference count NOT incremented, caller MUST NOT free it), or NULL if
+// no certificate was presented.
+// Pinned prototype: `X509 *SSL_get0_peer_certificate(const SSL *s)`
+// (openssl/ssl.h).
+extern fn SSL_get0_peer_certificate(s: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "3.0.0");
+    ensures normal resource_borrowed(s);
+    ensures normal resource_return_borrowed_from(s, nullable);
+};
+
+// Card S6-OpenSSL-Batch. TLS_client_method:
+// https://docs.openssl.org/3.5/man3/SSL_CTX_new/ (in `doc-snapshots.json`).
+// HISTORY (3.5): "TLS_method(), TLS_server_method() and TLS_client_method()
+// functions were added in OpenSSL 1.1.0." Twin of TLS_server_method: returns a
+// pointer to the static built-in TLS client `const SSL_METHOD` table;
+// allocates nothing and returns no custody.
+// Pinned prototype: `const SSL_METHOD *TLS_client_method(void)`
+// (openssl/ssl.h).
+extern fn TLS_client_method() -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_return_none();
+};

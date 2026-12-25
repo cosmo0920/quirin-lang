@@ -268,6 +268,7 @@ import QCore.ExternCall
 import QCore.ExternalIntegration
 import QCore.FfiStructImport
 import QCore.FieldDestructor
+import QCore.FieldInvarianceAcrossCall
 import QCore.FieldLinkJoin
 import QCore.FileClose
 import QCore.FilesystemChunkClose
@@ -405,6 +406,7 @@ import QCore.MonkeyLinkedSelection
 import QCore.MonkeyWaitProjection
 import QCore.MonkeyWaitSourcePolicy
 import QCore.MsvcAbiReader
+import QCore.MultiParentBorrow
 import QCore.MutexInvariant
 import QCore.MutexShareCross
 import QCore.MutexShareCrossArms
@@ -534,6 +536,7 @@ import QCore.ProcessQuotaPlan
 import QCore.ProtectionGrowthEmission
 import QCore.ProviderAdmission
 import QCore.ProviderSelection
+import QCore.PtrNullnessHandoff
 import QCore.PublicationCustody
 import QCore.PublicationNestedStoreReader
 import QCore.QrlibLinkage
@@ -705,6 +708,7 @@ import QCore.StdString
 import QCore.StorageDuration
 import QCore.StringConcat
 import QCore.StringSliceIo
+import QCore.StructFieldArenaReturn
 import QCore.SubObjectStore
 import QCore.SubcommandCertificateRoute
 import QCore.SubcommandPlugins
@@ -799,6 +803,7 @@ import QCore.Vectors.ConstScalarCursorVectors
 import QCore.Vectors.CustodyFreeCopyVectors
 import QCore.Vectors.DerivedNullPremiseAndLiteralFallbackVectors
 import QCore.Vectors.DuplicateTypedefReadingVectors
+import QCore.Vectors.FieldInvarianceAcrossCallVectors
 import QCore.Vectors.FunctionLinkerParityVectors
 import QCore.Vectors.FunctionTypedefAbiVectors
 import QCore.Vectors.IndexTraversalVectors
@@ -806,6 +811,7 @@ import QCore.Vectors.IntrusiveListHeadInitVectors
 import QCore.Vectors.LedgerSignednessVectors
 import QCore.Vectors.MemberPrepassSourceLocationVectors
 import QCore.Vectors.MemberSlotOutParamVectors
+import QCore.Vectors.MultiParentBorrowVectors
 import QCore.Vectors.MutexSyncKindsVectors
 import QCore.Vectors.NestedTaskWorkersVectors
 import QCore.Vectors.NonNullArgumentPremiseVectors
@@ -821,6 +827,7 @@ import QCore.Vectors.PassCorrelatedLoopVectors
 import QCore.Vectors.PinnedConfigurationSelectionVectors
 import QCore.Vectors.PointerTypedefFormalVectors
 import QCore.Vectors.PremiseFlowConsumerVectors
+import QCore.Vectors.PtrNullnessHandoffVectors
 import QCore.Vectors.PublicationNestedStoreReaderVectors
 import QCore.Vectors.ReferenceBodyValidationVectors
 import QCore.Vectors.RefusedBindingPoisonVectors
@@ -846,6 +853,7 @@ import QCore.Vectors.SourceReviewObservationsVectors
 import QCore.Vectors.SourceReviewStatusWitnessVectors
 import QCore.Vectors.StatementExpressionsVectors
 import QCore.Vectors.StdBufferVectors
+import QCore.Vectors.StructFieldArenaReturnVectors
 import QCore.Vectors.SubcommandCertificateRouteVectors
 import QCore.Vectors.SwitchConditionalVectors
 import QCore.Vectors.TaskMutexShareVectors

@@ -71,3 +71,55 @@ contract {
     ensures normal resource_released(event, nonnull);
     ensures normal resource_return_none();
 };
+
+// `ctr_span_set_trace_id_with_cid` (`lib/ctraces/src/ctr_span.c:115-120`):
+// delegates to `ctr_span_set_trace_id(span, ctr_id_get_buf(cid),
+// ctr_id_get_len(cid))`, copying the ID bytes into a fresh `ctr_id_create`
+// instance and returning `0` or `-1`. Borrows `span` and `cid`.
+extern fn ctr_span_set_trace_id_with_cid(span: ptr<mut, u8>,
+                                         cid: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(span);
+    ensures normal resource_borrowed(cid);
+    ensures normal resource_return_none();
+};
+
+// `ctr_span_set_span_id_with_cid` (`lib/ctraces/src/ctr_span.c:144-149`):
+// delegates to `ctr_span_set_span_id(span, ctr_id_get_buf(cid),
+// ctr_id_get_len(cid))`, copying the ID bytes into a fresh `ctr_id_create`
+// instance and returning `0` or `-1`. Borrows `span` and `cid`.
+extern fn ctr_span_set_span_id_with_cid(span: ptr<mut, u8>,
+                                        cid: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(span);
+    ensures normal resource_borrowed(cid);
+    ensures normal resource_return_none();
+};
+
+// `ctr_span_set_parent_span_id_with_cid`
+// (`lib/ctraces/src/ctr_span.c:174-179`): delegates to
+// `ctr_span_set_parent_span_id(span, ctr_id_get_buf(cid),
+// ctr_id_get_len(cid))`, copying the ID bytes into a fresh `ctr_id_create`
+// instance and returning `0` or `-1`. Borrows `span` and `cid`.
+extern fn ctr_span_set_parent_span_id_with_cid(span: ptr<mut, u8>,
+                                               cid: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(span);
+    ensures normal resource_borrowed(cid);
+    ensures normal resource_return_none();
+};
+
+// `ctr_span_kind_set` (`lib/ctraces/src/ctr_span.c:181-193`): validates `span`
+// and `kind`, stores `span->kind = kind`, and returns `0` or `-1`. Borrows
+// `span` and `kind`.
+extern fn ctr_span_kind_set(span: ptr<mut, u8>,
+                            kind: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(span);
+    ensures normal resource_borrowed(kind);
+    ensures normal resource_return_none();
+};

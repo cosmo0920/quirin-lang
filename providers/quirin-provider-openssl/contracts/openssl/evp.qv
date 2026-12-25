@@ -117,3 +117,54 @@ contract {
     ensures normal resource_borrowed(tbslen);
     ensures normal resource_return_none();
 };
+
+// Card R6-OpenSSL-U4-Harvest. EVP_PKEY_sign_message_update:
+// https://docs.openssl.org/3.5/man3/EVP_PKEY_sign/ (in `doc-snapshots.json`).
+// HISTORY (3.5): "The EVP_PKEY_sign_init_ex2(), EVP_PKEY_sign_message_init(),
+// EVP_PKEY_sign_message_update() and EVP_PKEY_sign_message_final() functions
+// where added in OpenSSL 3.4." DESCRIPTION (3.5): updates the streaming
+// public key signing context `ctx` with `inlen` bytes from `data`; RETURN
+// VALUES: 1 for success, 0 or negative for failure. All parameters are
+// borrowed and no custody is transferred or returned. Dispatches through the
+// context's EVP_SIGNATURE provider update callback
+// (`openssl_evp_dispatch_callbacks`) without allocating or freeing ex_data
+// objects.
+// Pinned prototype: `int EVP_PKEY_sign_message_update(EVP_PKEY_CTX *ctx,
+// const unsigned char *in, size_t inlen)` (openssl/evp.h).
+extern fn EVP_PKEY_sign_message_update(ctx: ptr<mut, u8>, data: ptr<const, u8>, inlen: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "3.4.0");
+    requires resource_premise(openssl_evp_dispatch_callbacks,
+        quant all #f in #slots(#args): #f |-> #inert);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(inlen);
+    ensures normal resource_return_none();
+};
+
+// Card R6-OpenSSL-U4-Harvest. EVP_PKEY_sign_message_final:
+// https://docs.openssl.org/3.5/man3/EVP_PKEY_sign/ (in `doc-snapshots.json`).
+// HISTORY (3.5): added in OpenSSL 3.4. DESCRIPTION (3.5): finalizes a
+// streaming public key signing operation on `ctx`, writing the signature to
+// `sig` (or querying its required length when `sig` is NULL) and storing the
+// length in `*siglen`; RETURN VALUES: 1 for success, 0 or negative for
+// failure. All parameters are borrowed and no custody is transferred or
+// returned. Dispatches through the context's EVP_SIGNATURE provider final
+// callback (`openssl_evp_dispatch_callbacks`) without allocating or freeing
+// ex_data objects.
+// Pinned prototype: `int EVP_PKEY_sign_message_final(EVP_PKEY_CTX *ctx,
+// unsigned char *sig, size_t *siglen)` (openssl/evp.h).
+extern fn EVP_PKEY_sign_message_final(ctx: ptr<mut, u8>, sig: ptr<mut, u8>, siglen: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "3.4.0");
+    requires resource_premise(openssl_evp_dispatch_callbacks,
+        quant all #f in #slots(#args): #f |-> #inert);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(sig);
+    ensures normal resource_borrowed(siglen);
+    ensures normal resource_return_none();
+};

@@ -1,0 +1,89 @@
+{
+  "cases": {
+    "fail_closed_negative_controls_stay_unknown#01": {
+      "contracts": "field_invariance",
+      "contracts_sha256": "6d466409b85f8268978ea537df8095e9570d9b936e9a608e48901c0570efeb88",
+      "diagnostics": [
+        "ctrl_base_pointer_reassign: argument 1 of log_limit: initialization of automatic dlq_total is unproved",
+        "ctrl_direct_field_write: argument 1 of log_limit: initialization of automatic dlq_total is unproved",
+        "ctrl_possible_pointer_alias: argument 1 of log_limit: initialization of automatic dlq_total is unproved",
+        "ctrl_uncontracted_callee: argument 1 of log_limit: initialization of automatic dlq_total is unproved",
+        "ctrl_union_aliased_field: argument 1 of log_limit: initialization of automatic dlq_total is unproved",
+        "ctrl_wrong_field_path: argument 1 of log_limit: initialization of automatic dlq_total is unproved"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "7b92395bd1a632f84d93a82e5e5388b4d4a5b6b017c21136f9d2d42d9fe431d7",
+      "verdict": "Unknown"
+    },
+    "flb_help_output_contracted_is_safe#01": {
+      "contracts": "field_invariance",
+      "contracts_sha256": "6d466409b85f8268978ea537df8095e9570d9b936e9a608e48901c0570efeb88",
+      "diagnostics": [
+        "flb_help_output_shape: clear"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "b9e45e50a5fb5b2aabf9d92c563faac61eb4627eb4efc06b0da5e0aed003a883",
+      "verdict": "Safe"
+    },
+    "flb_help_output_uncontracted_is_unknown#01": {
+      "contracts": "field_invariance",
+      "contracts_sha256": "6d466409b85f8268978ea537df8095e9570d9b936e9a608e48901c0570efeb88",
+      "diagnostics": [
+        "flb_help_output_shape: argument 1 of destroy_map: initialization of automatic tls_config_map is unproved"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "b9e45e50a5fb5b2aabf9d92c563faac61eb4627eb4efc06b0da5e0aed003a883",
+      "verdict": "Unknown"
+    },
+    "flb_sp_do_contracted_is_safe#01": {
+      "contracts": "field_invariance",
+      "contracts_sha256": "6d466409b85f8268978ea537df8095e9570d9b936e9a608e48901c0570efeb88",
+      "diagnostics": [
+        "flb_sp_do_shape: clear"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "070e47d24800fe7a5db795493422033ffab2b58c176ed48580782721374f46e8",
+      "verdict": "Safe"
+    },
+    "flb_sp_do_uncontracted_is_unknown#01": {
+      "contracts": "field_invariance",
+      "contracts_sha256": "6d466409b85f8268978ea537df8095e9570d9b936e9a608e48901c0570efeb88",
+      "diagnostics": [
+        "flb_sp_do_shape: argument 1 of sp_append: initialization of automatic out_buf is unproved",
+        "flb_sp_do_shape: argument 2 of sp_append: initialization of automatic out_size is unproved"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "070e47d24800fe7a5db795493422033ffab2b58c176ed48580782721374f46e8",
+      "verdict": "Unknown"
+    },
+    "flb_storage_quarantine_contracted_is_safe#01": {
+      "contracts": "field_invariance",
+      "contracts_sha256": "6d466409b85f8268978ea537df8095e9570d9b936e9a608e48901c0570efeb88",
+      "diagnostics": [
+        "flb_storage_quarantine_shape: clear"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "7ebcdc9a6a2ca9acb9f0ab59f73797c862d780404367c12722d7c47ec9006121",
+      "verdict": "Safe"
+    },
+    "flb_storage_quarantine_uncontracted_is_unknown#01": {
+      "contracts": "field_invariance",
+      "contracts_sha256": "6d466409b85f8268978ea537df8095e9570d9b936e9a608e48901c0570efeb88",
+      "diagnostics": [
+        "flb_storage_quarantine_shape: argument 1 of log_limit: initialization of automatic dlq_total is unproved"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "7ebcdc9a6a2ca9acb9f0ab59f73797c862d780404367c12722d7c47ec9006121",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "field_invariance"
+}

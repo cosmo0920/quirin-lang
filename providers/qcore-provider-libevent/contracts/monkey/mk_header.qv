@@ -18,3 +18,15 @@ contract {
     ensures normal resource_borrowed(status);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/monkey/mk_server/mk_header.c:427-452`): resets scalar fields, clears
+// `content_type`/`content_encoding` via `mk_ptr_reset`, and initializes
+// `&header->headers_iov` via `mk_iov_init` (inline scalar/pointer reset).
+// Borrows `header`.
+extern fn mk_header_response_reset(header: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(header);
+    ensures normal resource_return_none();
+};

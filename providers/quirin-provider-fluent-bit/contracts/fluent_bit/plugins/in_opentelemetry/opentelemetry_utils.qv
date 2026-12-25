@@ -2,6 +2,13 @@
 
 module contract;
 
+extern fn opentelemetry_is_grpc_content_type(content_type: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(content_type);
+    ensures normal resource_return_none();
+};
+
 extern fn opentelemetry_is_json_content_type(content_type: ptr<const, u8>) -> i32
 contract {
     requires resource_contract_v1;
@@ -22,5 +29,19 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(payload);
     ensures normal resource_borrowed(payload_size);
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `opentelemetry_is_grpc_content_type` (`plugins/in_opentelemetry/opentelemetry_utils.c:104-130`):
+//   read-only content-type predicate; borrows `content_type`.
+// - `convert_string_number_to_u64` (`plugins/in_opentelemetry/opentelemetry_utils.c:229-250`):
+//   parses decimal string into `uint64_t` using a stack buffer; borrows `str`.
+extern fn convert_string_number_to_u64(str: ptr<mut, u8>,
+                                       len: usize) -> u64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(str);
+    ensures normal resource_borrowed(len);
     ensures normal resource_return_none();
 };

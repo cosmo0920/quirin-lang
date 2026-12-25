@@ -37,3 +37,21 @@ contract {
     ensures normal resource_released(query, nonnull);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `sql_parser_query_key_add`
+//   (`plugins/processor_sql/parser/sql_parser.c:17-54`): allocates a fresh
+//   `struct sql_key`, copies `key_name` and `key_alias` via `flb_sds_create`,
+//   and links the key into `query->keys` (freeing partial allocations on error).
+//   Borrows `query`, `key_name`, and `key_alias`.
+
+extern fn sql_parser_query_key_add(query: ptr<mut, u8>,
+                                   key_name: ptr<mut, u8>,
+                                   key_alias: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(query);
+    ensures normal resource_borrowed(key_name);
+    ensures normal resource_borrowed(key_alias);
+    ensures normal resource_return_none();
+};

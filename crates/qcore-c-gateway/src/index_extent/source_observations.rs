@@ -61,6 +61,9 @@ pub(crate) fn collect(
                 let ast = selected_ast(source, &unit, &names.iter().cloned().collect())?;
                 let index = index_unit(&ast);
                 let intra_tu_writes = infer_intra_tu_write_summaries(&index.functions, contracts);
+                let variadic_tails =
+                    qcore_contract::contract_loader::declared_variadic_data_tails(contracts)
+                        .unwrap_or_default();
                 let depends_on = qcore_contract::depends_on_contract::load_depends_on_contracts(
                     contracts.source_assumptions(),
                 )?;
@@ -87,8 +90,10 @@ pub(crate) fn collect(
                     let mut review = Review {
                         contracts,
                         intra_tu_writes: &intra_tu_writes,
+                        variadic_tails: &variadic_tails,
                         depends_on: &depends_on,
                         array_bounds: &array_bounds,
+                        formal_params: BTreeSet::new(),
                         local_types: BTreeMap::new(),
                         unsigned_locals: BTreeSet::new(),
                         unsigned_bit_widths: BTreeMap::new(),
@@ -141,6 +146,7 @@ pub(crate) fn collect(
                             Some(id.to_owned())
                         })
                         .collect();
+                    review.formal_params = param_ids.iter().cloned().collect();
                     review.guard_decls = guard_decls(
                         decl.into_iter()
                             .flat_map(|decl| kids(decl))
@@ -689,6 +695,26 @@ struct GuardKey {
     fields: Vec<String>,
     /// Some member of the path is reached through `->`.
     through_pointer: bool,
+    /// True iff the path is a single-hop pointer root `p->f(.g)*` with no
+    /// nested `->` hops and no `union` member access along the chain.
+    single_arrow_struct_path: bool,
+}
+
+impl GuardKey {
+    /// Returns the C struct field path segments of this guard key, excluding
+    /// any trailing predicate tag (`>0`, `&mask`, `==const`).
+    fn struct_field_path(&self) -> &[String] {
+        let len = self
+            .fields
+            .iter()
+            .take_while(|seg| {
+                seg.as_bytes()
+                    .first()
+                    .is_some_and(|&b| b.is_ascii_alphabetic() || b == b'_')
+            })
+            .count();
+        &self.fields[..len]
+    }
 }
 
 /// Non-empty, sorted, deduplicated conjunction of guard literals.
@@ -878,6 +904,7 @@ impl State {
                         base_id: key.base_id.clone(),
                         fields: key.fields.clone(),
                         through_pointer: false,
+                        single_arrow_struct_path: false,
                     });
                 }
             }
@@ -894,16 +921,19 @@ impl State {
                     base_id: flag.base_id.clone(),
                     fields: flag.fields.clone(),
                     through_pointer,
+                    single_arrow_struct_path: false,
                 };
                 let direct_key = GuardKey {
                     base_id: flag.base_id.clone(),
                     fields: flag.fields.clone(),
                     through_pointer: false,
+                    single_arrow_struct_path: false,
                 };
                 let ptr_key = GuardKey {
                     base_id: flag.base_id.clone(),
                     fields: flag.fields.clone(),
                     through_pointer: true,
+                    single_arrow_struct_path: false,
                 };
                 for truth in [true, false] {
                     let conj = vec![(key.clone(), truth)];
@@ -1021,6 +1051,58 @@ impl State {
         self.pending_const_outs.clear();
         self.possible_values.retain(|id, _| !taken.contains(id));
     }
+
+    fn invalidate_pointer_guards_except_formals(&mut self, formal_params: &BTreeSet<String>) {
+        self.guarded_init.retain(|conj, _| {
+            conj.iter().all(|(key, _)| {
+                !key.through_pointer
+                    || (key.single_arrow_struct_path && formal_params.contains(&key.base_id))
+            })
+        });
+        let taken = &self.address_taken_so_far;
+        self.known_bool
+            .retain(|key, _| !taken.contains(&key.base_id));
+        self.pending_const_outs.clear();
+        self.possible_values.retain(|id, _| !taken.contains(id));
+    }
+}
+
+fn is_union_type(node: &Value) -> bool {
+    let ty = node["type"]["desugaredQualType"]
+        .as_str()
+        .or_else(|| node["type"]["qualType"].as_str())
+        .unwrap_or("");
+    ty.contains("union ")
+}
+
+fn is_scalar_non_pointer_arg(node: &Value) -> bool {
+    let ty = node["type"]["desugaredQualType"]
+        .as_str()
+        .or_else(|| node["type"]["qualType"].as_str())
+        .unwrap_or("");
+    let trimmed = ty.trim();
+    !trimmed.is_empty()
+        && !trimmed.contains('*')
+        && !trimmed.contains('[')
+        && !trimmed.contains('(')
+        && !trimmed.contains("struct ")
+        && !trimmed.contains("union ")
+}
+
+fn is_depth_one_const_pointer_type(ty: &str) -> bool {
+    let trimmed = ty.trim();
+    if trimmed.contains('[') || trimmed.contains('(') {
+        return false;
+    }
+    let Some((pointee, after_star)) = trimmed.split_once('*') else {
+        return false;
+    };
+    if after_star.contains('*') {
+        return false;
+    }
+    pointee
+        .split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+        .any(|tok| tok == "const")
 }
 
 fn guard_path(node: &Value) -> Option<GuardKey> {
@@ -1030,6 +1112,7 @@ fn guard_path(node: &Value) -> Option<GuardKey> {
             base_id: id.to_owned(),
             fields: Vec::new(),
             through_pointer: false,
+            single_arrow_struct_path: false,
         });
     }
     if kind(node) == "MemberExpr"
@@ -1038,8 +1121,15 @@ fn guard_path(node: &Value) -> Option<GuardKey> {
         && let Some(base) = kids(node).next()
         && let Some(mut key) = guard_path(base)
     {
+        let is_arrow = node["isArrow"].as_bool().unwrap_or(true);
+        let union_base = is_union_type(base);
+        if key.fields.is_empty() {
+            key.single_arrow_struct_path = is_arrow && !union_base;
+        } else {
+            key.single_arrow_struct_path = key.single_arrow_struct_path && !is_arrow && !union_base;
+        }
         key.fields.push(field.to_owned());
-        key.through_pointer |= node["isArrow"].as_bool().unwrap_or(true);
+        key.through_pointer |= is_arrow;
         return Some(key);
     }
     None
@@ -1098,6 +1188,18 @@ fn const_mask_tag(node: &Value) -> Option<String> {
     None
 }
 
+fn const_eq_tag(node: &Value) -> Option<String> {
+    if let Some(val) = eval_const_int_expr(node) {
+        return Some(format!("=={val}"));
+    }
+    if let Some((id, decl_kind, _)) = decl_ref(operand(node))
+        && decl_kind == "EnumConstantDecl"
+    {
+        return Some(format!("==enum:{id}"));
+    }
+    None
+}
+
 fn is_const_nonzero_condition(node: &Value) -> bool {
     eval_const_int_expr(node).is_some_and(|v| v != 0)
 }
@@ -1122,6 +1224,18 @@ fn extract_guard(node: &Value) -> Option<(GuardKey, bool)> {
                 if signed_int_literal(left) == Some(0) || is_null_expr(left) {
                     return guard_path(right).map(|key| (key, false));
                 }
+                if let Some(tag) = const_eq_tag(right) {
+                    return guard_path(left).map(|mut key| {
+                        key.fields.push(tag);
+                        (key, true)
+                    });
+                }
+                if let Some(tag) = const_eq_tag(left) {
+                    return guard_path(right).map(|mut key| {
+                        key.fields.push(tag);
+                        (key, true)
+                    });
+                }
                 return None;
             }
             Some("!=") => {
@@ -1130,6 +1244,18 @@ fn extract_guard(node: &Value) -> Option<(GuardKey, bool)> {
                 }
                 if signed_int_literal(left) == Some(0) || is_null_expr(left) {
                     return guard_path(right).map(|key| (key, true));
+                }
+                if let Some(tag) = const_eq_tag(right) {
+                    return guard_path(left).map(|mut key| {
+                        key.fields.push(tag);
+                        (key, false)
+                    });
+                }
+                if let Some(tag) = const_eq_tag(left) {
+                    return guard_path(right).map(|mut key| {
+                        key.fields.push(tag);
+                        (key, false)
+                    });
                 }
                 return None;
             }
@@ -1230,10 +1356,16 @@ struct Review<'a> {
     /// Sound intra-TU out-parameter write summaries inferred from static/local
     /// definitions in the same translation unit that carry no declared contract.
     intra_tu_writes: &'a BTreeMap<String, IntraTuWriteSummary>,
+    /// Declared variadic data-tail callees (`resource_variadic_data_tail` /
+    /// `resource_variadic_borrowed_tail`) for arity checks in Rule 11rb
+    /// field-invariance preservation.
+    variadic_tails: &'a BTreeSet<String>,
     /// Loaded cross-function `quant #depends_on` contracts.
     depends_on: &'a qcore_contract::depends_on_contract::DependsOnContractTable,
     /// Loaded `quant #bounds` contracts (`out_range`, `ret_range`).
     array_bounds: &'a qcore_contract::array_bounds_contract::ArrayBoundsContractTable,
+    /// Formal parameter declaration IDs of the current function (`ParmVarDecl`).
+    formal_params: BTreeSet<String>,
     /// Declared `qualType` for automatic locals, used to prove exact-size
     /// `memcpy`/`memset` full-object initialization.
     local_types: BTreeMap<String, String>,
@@ -1491,6 +1623,7 @@ impl Review<'_> {
                             base_id: id.to_owned(),
                             fields: Vec::new(),
                             through_pointer: false,
+                            single_arrow_struct_path: false,
                         };
                         if let Some(val) = signed_int_literal(child) {
                             state.known_bool.insert(key, val != 0);
@@ -1533,7 +1666,11 @@ impl Review<'_> {
                     state.forget_status(id);
                     state.invalidate_guard_base(id);
                     if !self.witnesses.contains(id) {
-                        state.invalidate_all_pointer_guards();
+                        if self.local_types.contains_key(id) {
+                            state.invalidate_pointer_guards_except_formals(&self.formal_params);
+                        } else {
+                            state.invalidate_all_pointer_guards();
+                        }
                     }
                     let member_prefix = format!("member:{id}.");
                     state
@@ -1551,6 +1688,7 @@ impl Review<'_> {
                             base_id: id.to_owned(),
                             fields: Vec::new(),
                             through_pointer: false,
+                            single_arrow_struct_path: false,
                         };
                         if let Some(val) = signed_int_literal(right) {
                             state.known_bool.insert(key, val != 0);
@@ -2249,6 +2387,7 @@ impl Review<'_> {
             }
             ("CallExpr", [_, args @ ..]) => {
                 let callee = callee_name(node);
+                let pre_call_address_taken = state.address_taken_so_far.clone();
                 for (i, arg) in args.iter().enumerate() {
                     self.walk(arg, state);
                     if let Some((id, _, _)) = decl_ref(operand(arg))
@@ -2260,8 +2399,16 @@ impl Review<'_> {
                             format!("argument {} of {target}: initialization of automatic {name} is unproved", i + 1)));
                     }
                 }
-                // Any call may alias and mutate pointee memory (rule 11rb).
-                state.invalidate_all_pointer_guards();
+                // Card S3 (Rule 11rb, §C04.27): preserve `->` struct-field
+                // guards across a call ONLY when `field_invariance::decide_step`
+                // proves the call non-mutating for `(base, field)`; invalidate
+                // fail-closed otherwise.
+                self.invalidate_pointer_guards_on_call(
+                    callee.as_deref(),
+                    args,
+                    &pre_call_address_taken,
+                    state,
+                );
                 for (i, arg) in args.iter().enumerate() {
                     if let Some((id, _, _)) = decl_ref(operand(arg))
                         && !matches!(
@@ -2497,6 +2644,212 @@ impl Review<'_> {
     fn keyed_guard_conj(&self, node: &Value) -> Option<GuardConj> {
         extract_guard_conj(node)
             .filter(|conj| conj.iter().all(|(key, _)| self.guard_atom_admitted(key)))
+    }
+
+    /// Card S3 (Rule 11rb, §C04.27, `QCore.FieldInvarianceAcrossCall`):
+    /// Preserve `->` struct-field guards across a call ONLY when
+    /// `field_invariance::decide_step` proves the call non-mutating for
+    /// `(key.base_id, guarded_path)`; invalidate fail-closed otherwise.
+    fn invalidate_pointer_guards_on_call(
+        &self,
+        callee: Option<&str>,
+        args: &[Value],
+        pre_call_address_taken: &BTreeSet<String>,
+        state: &mut State,
+    ) {
+        let taken = &state.address_taken_so_far;
+        state
+            .known_bool
+            .retain(|key, _| !taken.contains(&key.base_id));
+        state.pending_const_outs.clear();
+        state.possible_values.retain(|id, _| !taken.contains(id));
+
+        let callee_contracts = self.callee_contracts_for_field_invariance(callee, args.len());
+        state.guarded_init.retain(|conj, _| {
+            conj.iter().all(|(key, _)| {
+                if !key.through_pointer {
+                    return true;
+                }
+                self.pointer_guard_preserved_by_call(
+                    key,
+                    &callee_contracts,
+                    args,
+                    pre_call_address_taken,
+                )
+            })
+        });
+    }
+
+    fn callee_contracts_for_field_invariance(
+        &self,
+        callee: Option<&str>,
+        arg_count: usize,
+    ) -> Vec<&qcore_schemas::contract::ResourceFunctionContract> {
+        let Some(name) = callee else {
+            return Vec::new();
+        };
+        let is_variadic = self.variadic_tails.contains(name);
+        let arity_ok = |c: &qcore_schemas::contract::ResourceFunctionContract| {
+            if is_variadic {
+                arg_count >= c.parameters.len()
+            } else {
+                arg_count == c.parameters.len()
+            }
+        };
+        if let Some(relational) = self.contracts.relational_contract(name) {
+            if relational.withdrawn.is_none()
+                && !relational.classes.is_empty()
+                && relational.classes.iter().all(|ec| arity_ok(&ec.contract))
+            {
+                return relational.classes.iter().map(|ec| &ec.contract).collect();
+            }
+            return Vec::new();
+        }
+        if let Some(c) = self.contracts.functions().get(name) {
+            return if arity_ok(c) { vec![c] } else { Vec::new() };
+        }
+        if let Some(retaining) = self
+            .contracts
+            .retaining_contract(name)
+            .filter(|r| !r.references_withdrawn)
+        {
+            return if arity_ok(&retaining.contract) {
+                vec![&retaining.contract]
+            } else {
+                Vec::new()
+            };
+        }
+        Vec::new()
+    }
+
+    fn pointer_guard_preserved_by_call(
+        &self,
+        key: &GuardKey,
+        callee_contracts: &[&qcore_schemas::contract::ResourceFunctionContract],
+        args: &[Value],
+        pre_call_address_taken: &BTreeSet<String>,
+    ) -> bool {
+        use qcore_contract::field_invariance::{
+            BaseAliasStatus, CalleeContractStatus, FieldPathRelation, InterveningStep,
+            InvarianceDecision, classify_path_relation, contract_covers_field, decide_step,
+        };
+
+        if !key.single_arrow_struct_path {
+            return false;
+        }
+        let guarded_path = key.struct_field_path();
+        if guarded_path.is_empty() {
+            return false;
+        }
+        if callee_contracts.is_empty() {
+            return decide_step(InterveningStep::Call {
+                alias_status: BaseAliasStatus::Disjoint,
+                contract_status: CalleeContractStatus::Uncontracted,
+            }) == InvarianceDecision::Preserve;
+        }
+
+        let mut base_positions: Vec<usize> = Vec::new();
+        let mut has_possible_alias = false;
+        for (i, arg) in args.iter().enumerate() {
+            if let Some((id, _, _)) = decl_ref(operand(arg))
+                && id == key.base_id
+            {
+                base_positions.push(i);
+                continue;
+            }
+            if !self.arg_provably_disjoint_from_guarded_base(
+                arg,
+                &key.base_id,
+                pre_call_address_taken,
+            ) {
+                has_possible_alias = true;
+            }
+        }
+
+        let (alias_status, contract_status) = if has_possible_alias {
+            (
+                BaseAliasStatus::PossibleAlias,
+                CalleeContractStatus::ContractedNoFieldClause,
+            )
+        } else if base_positions.is_empty() {
+            (
+                BaseAliasStatus::Disjoint,
+                CalleeContractStatus::ContractedNoFieldClause,
+            )
+        } else {
+            let mut best_rel: Option<FieldPathRelation> = None;
+            let mut all_covered = true;
+            for c in callee_contracts {
+                for &pos in &base_positions {
+                    let covering_rel = c
+                        .field_unchanged
+                        .iter()
+                        .filter(|eff| eff.param_index == pos)
+                        .map(|eff| classify_path_relation(&eff.field_path, guarded_path, false))
+                        .find(|&rel| contract_covers_field(rel));
+                    match covering_rel {
+                        Some(rel) => {
+                            best_rel = Some(best_rel.unwrap_or(rel));
+                        }
+                        None => {
+                            all_covered = false;
+                            break;
+                        }
+                    }
+                }
+                if !all_covered {
+                    break;
+                }
+            }
+            let status = if all_covered {
+                CalleeContractStatus::FieldUnchanged(
+                    best_rel.unwrap_or(FieldPathRelation::DisjointSibling),
+                )
+            } else {
+                CalleeContractStatus::ContractedNoFieldClause
+            };
+            (BaseAliasStatus::PassedAsArg, status)
+        };
+
+        decide_step(InterveningStep::Call {
+            alias_status,
+            contract_status,
+        }) == InvarianceDecision::Preserve
+    }
+
+    fn arg_provably_disjoint_from_guarded_base(
+        &self,
+        arg: &Value,
+        base_id: &str,
+        pre_call_address_taken: &BTreeSet<String>,
+    ) -> bool {
+        if is_scalar_non_pointer_arg(arg) || is_null_expr(arg) {
+            return true;
+        }
+        let inner = operand(arg);
+        if kind(inner) == "StringLiteral" {
+            return true;
+        }
+        let ty = arg["type"]["desugaredQualType"]
+            .as_str()
+            .or_else(|| arg["type"]["qualType"].as_str())
+            .unwrap_or("");
+        if is_depth_one_const_pointer_type(ty) {
+            return true;
+        }
+        let local_id = address_actual(arg).or_else(|| {
+            decl_ref(inner)
+                .map(|(id, _, _)| id)
+                .filter(|id| self.arrays.contains(*id))
+        });
+        if let Some(id) = local_id
+            && id != base_id
+            && self.local_types.contains_key(id)
+            && (self.formal_params.contains(base_id) || !pre_call_address_taken.contains(id))
+        {
+            return true;
+        }
+        false
     }
 
     fn apply_guard_atom(key: GuardKey, effective: bool, state: &mut State) {
@@ -3599,7 +3952,26 @@ impl Review<'_> {
                     self.on_edge(right, false, state);
                     return;
                 }
-                Some("&&" | "||") => return,
+                Some("||") => {
+                    let mut left_state = state.clone();
+                    self.on_edge(left, true, &mut left_state);
+                    let mut right_state = state.clone();
+                    self.on_edge(left, false, &mut right_state);
+                    self.on_edge(right, true, &mut right_state);
+                    left_state.join(right_state);
+                    *state = left_state;
+                    return;
+                }
+                Some("&&") => {
+                    let mut left_state = state.clone();
+                    self.on_edge(left, false, &mut left_state);
+                    let mut right_state = state.clone();
+                    self.on_edge(left, true, &mut right_state);
+                    self.on_edge(right, false, &mut right_state);
+                    left_state.join(right_state);
+                    *state = left_state;
+                    return;
+                }
                 _ => {}
             }
         }
@@ -3950,21 +4322,24 @@ fn infer_intra_tu_write_summaries(
         let prev = summaries.clone();
         for (name, decl) in functions {
             let name = name.as_str();
-            if contracts.functions().contains_key(name)
+            // Resource contracts remain authoritative for write/init and
+            // return-status facts (`unconditional_writes`,
+            // `return_correlated_writes`, `const_return`, `possible_returns`).
+            // `.qv` contracts cannot express finite constant-value domains for
+            // pointer out-params (e.g. `*plugin_type ∈ {2, 4}` when `ret != NULL`),
+            // so `return_correlated_const_writes` is still derived directly from
+            // the TU's AST body even when a helper has a resource contract.
+            let has_contract = contracts.functions().contains_key(name)
                 || contracts.relational_contract(name).is_some()
-                || contracts.retaining_contract(name).is_some()
-            {
-                continue;
-            }
+                || contracts.retaining_contract(name).is_some();
             let Some(body) = kids(decl).find(|n| kind(n) == "CompoundStmt") else {
                 continue;
             };
             let params: Vec<&Value> = kids(decl).filter(|n| kind(n) == "ParmVarDecl").collect();
             let arity = params.len();
             let variadic = decl["variadic"].as_bool().unwrap_or(false);
-            if contracts.standing_written_on_return(name, arity).is_some() {
-                continue;
-            }
+            let has_contract =
+                has_contract || contracts.standing_written_on_return(name, arity).is_some();
             let mut assigned = BTreeSet::new();
             reassigned_direct_ids(body, &mut assigned);
             let mut ptr_params = BTreeMap::new();
@@ -3980,6 +4355,9 @@ fn infer_intra_tu_write_summaries(
                 continue;
             }
             if contains_goto_or_label(body) {
+                if has_contract {
+                    continue;
+                }
                 let mut unconditional = BTreeSet::new();
                 collect_unconditional_prefix_writes(body, &ptr_params, &mut unconditional);
                 if has_only_trailing_or_no_return(body) {
@@ -4016,7 +4394,7 @@ fn infer_intra_tu_write_summaries(
             if returns.is_empty() {
                 continue;
             }
-            let possible_returns = if returns.iter().all(|r| r.ret_val.is_some()) {
+            let possible_returns = if !has_contract && returns.iter().all(|r| r.ret_val.is_some()) {
                 let set: BTreeSet<i64> = returns.iter().filter_map(|r| r.ret_val).collect();
                 if set.is_empty() { None } else { Some(set) }
             } else {
@@ -4036,54 +4414,56 @@ fn infer_intra_tu_write_summaries(
                 possible_returns,
             };
             for &idx in ptr_params.values() {
-                if returns.iter().all(|r| r.written.contains(&idx)) {
-                    summary.unconditional_writes.insert(idx);
-                } else {
-                    for relation in [
-                        ReturnRelation::new(RelationOp::Eq, 0),
-                        ReturnRelation::new(RelationOp::Eq, 1),
-                        ReturnRelation::new(RelationOp::Ne, 0),
-                        ReturnRelation::new(RelationOp::Ne, -1),
-                        ReturnRelation::new(RelationOp::Ge, 0),
-                    ] {
-                        let mut matched_known = false;
-                        let mut matched_unknown_write = false;
-                        let mut matched_guarded = false;
-                        let mut saw_excluded_constant = false;
-                        let mut all_satisfying_write = true;
-                        for r in &returns {
-                            match r.ret_val {
-                                Some(v) => {
-                                    if relation.holds(v.into()) {
-                                        matched_known = true;
-                                        if !r.written.contains(&idx) {
+                if !has_contract {
+                    if returns.iter().all(|r| r.written.contains(&idx)) {
+                        summary.unconditional_writes.insert(idx);
+                    } else {
+                        for relation in [
+                            ReturnRelation::new(RelationOp::Eq, 0),
+                            ReturnRelation::new(RelationOp::Eq, 1),
+                            ReturnRelation::new(RelationOp::Ne, 0),
+                            ReturnRelation::new(RelationOp::Ne, -1),
+                            ReturnRelation::new(RelationOp::Ge, 0),
+                        ] {
+                            let mut matched_known = false;
+                            let mut matched_unknown_write = false;
+                            let mut matched_guarded = false;
+                            let mut saw_excluded_constant = false;
+                            let mut all_satisfying_write = true;
+                            for r in &returns {
+                                match r.ret_val {
+                                    Some(v) => {
+                                        if relation.holds(v.into()) {
+                                            matched_known = true;
+                                            if !r.written.contains(&idx) {
+                                                all_satisfying_write = false;
+                                                break;
+                                            }
+                                        } else {
+                                            saw_excluded_constant = true;
+                                        }
+                                    }
+                                    None => {
+                                        if r.written.contains(&idx) {
+                                            matched_unknown_write = true;
+                                        } else if r.guarded.iter().any(|(guard_rel, params)| {
+                                            params.contains(&idx) && relation.implies(*guard_rel)
+                                        }) {
+                                            matched_guarded = true;
+                                        } else {
                                             all_satisfying_write = false;
                                             break;
                                         }
-                                    } else {
-                                        saw_excluded_constant = true;
-                                    }
-                                }
-                                None => {
-                                    if r.written.contains(&idx) {
-                                        matched_unknown_write = true;
-                                    } else if r.guarded.iter().any(|(guard_rel, params)| {
-                                        params.contains(&idx) && relation.implies(*guard_rel)
-                                    }) {
-                                        matched_guarded = true;
-                                    } else {
-                                        all_satisfying_write = false;
-                                        break;
                                     }
                                 }
                             }
-                        }
-                        if all_satisfying_write
-                            && (matched_known
-                                || matched_guarded
-                                || (matched_unknown_write && saw_excluded_constant))
-                        {
-                            summary.return_correlated_writes.push((idx, relation));
+                            if all_satisfying_write
+                                && (matched_known
+                                    || matched_guarded
+                                    || (matched_unknown_write && saw_excluded_constant))
+                            {
+                                summary.return_correlated_writes.push((idx, relation));
+                            }
                         }
                     }
                 }

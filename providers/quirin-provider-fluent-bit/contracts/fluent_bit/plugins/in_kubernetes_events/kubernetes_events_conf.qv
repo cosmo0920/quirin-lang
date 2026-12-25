@@ -1,0 +1,32 @@
+// Contracts for plugins/in_kubernetes_events/kubernetes_events_conf.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `k8s_events_conf_destroy` (`plugins/in_kubernetes_events/kubernetes_events_conf.c:333-382`):
+//   dereferences `ctx`, destroys `ra_resource_version`, `streaming_client`,
+//   releases `current_connection`, destroys `upstream`, `encoder`, frees
+//   `api_host`, `token`, `auth`, conditionally destroys `tls` (under
+//   `FLB_HAVE_TLS`), conditionally finalizes the three SQLite statements and
+//   closes `db` (under `FLB_HAVE_SQLDB` when `ctx->db` is set), and calls
+//   `flb_free(ctx)`. Releases non-NULL `ctx`.
+
+extern fn k8s_events_conf_destroy(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ctx, nonnull);
+    ensures normal resource_return_none();
+    quant live #ctx: k8s_events.ra_resource_version |-> #released;
+    quant live #ctx: k8s_events.streaming_client |-> #released;
+    quant live #ctx: k8s_events.current_connection |-> #released;
+    quant live #ctx: k8s_events.upstream |-> #released;
+    quant live #ctx: k8s_events.encoder |-> #released;
+    quant live #ctx: k8s_events.api_host |-> #released;
+    quant live #ctx: k8s_events.token |-> #released;
+    quant live #ctx: k8s_events.auth |-> #released;
+    quant live #ctx: k8s_events.tls |-> {#released, #kept};
+    quant live #ctx: k8s_events.db |-> {#released, #kept};
+    quant live #ctx: k8s_events.stmt_get_kubernetes_event_exists_by_uid |-> {#released, #kept};
+    quant live #ctx: k8s_events.stmt_insert_kubernetes_event |-> {#released, #kept};
+    quant live #ctx: k8s_events.stmt_delete_old_kubernetes_events |-> {#released, #kept};
+};

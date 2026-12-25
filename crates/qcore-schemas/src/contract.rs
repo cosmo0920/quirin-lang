@@ -399,6 +399,42 @@ pub struct ResourceFunctionContract {
     /// Omitted when `None` so existing serialized contracts remain byte-identical.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub simd_align_bytes: Option<u32>,
+    /// Card U5 (`MEMBER-EFFECT-STORES`, §C04.26, `QCore.MemberSlotOutParam`):
+    /// `resource_member_out(p, field, nullable|nonnull)` clauses declaring
+    /// that the callee stores a fresh owned allocation into `p->field`,
+    /// transferring custody to `p` (discharged by `p`'s destructor, with no
+    /// orphan local obligation). Omitted when empty so existing serialized
+    /// contracts remain byte-identical.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub member_slot_outs: Vec<MemberSlotOutEffect>,
+    /// Card S3 (Rule 11rb, §C04.27, `QCore.FieldInvarianceAcrossCall`):
+    /// `resource_field_unchanged(p, field.path)` clauses declaring that the
+    /// callee does not modify the struct field at `field_path` reachable
+    /// through pointer parameter `param_index`. Omitted when empty so
+    /// existing serialized contracts remain byte-identical.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub field_unchanged: Vec<FieldUnchangedEffect>,
+}
+
+/// Card S3 (Rule 11rb, §C04.27, `QCore.FieldInvarianceAcrossCall`):
+/// `resource_field_unchanged(p, field.path)` — the callee guarantees that
+/// the struct field at `field_path` reachable through pointer parameter
+/// `param_index` is not modified during the call.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct FieldUnchangedEffect {
+    pub param_index: usize,
+    pub field_path: Vec<String>,
+}
+
+/// Card U5 (`MEMBER-EFFECT-STORES`, §C04.26, `QCore.MemberSlotOutParam`):
+/// `resource_member_out(p, field, nullable|nonnull)` — the callee writes a
+/// fresh owned resource into the struct member slot `p->field`, transferring
+/// custody to `p`.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct MemberSlotOutEffect {
+    pub parameter: usize,
+    pub field: String,
+    pub nullable: bool,
 }
 
 /// Frame-interior custody effect on a caller-owned container parameter's
@@ -582,6 +618,12 @@ impl std::fmt::Debug for ResourceFunctionContract {
         if !self.interior_limited.is_empty() {
             debug.field("interior_limited", &self.interior_limited);
         }
+        if !self.member_slot_outs.is_empty() {
+            debug.field("member_slot_outs", &self.member_slot_outs);
+        }
+        if !self.field_unchanged.is_empty() {
+            debug.field("field_unchanged", &self.field_unchanged);
+        }
         debug.finish()
     }
 }
@@ -606,6 +648,8 @@ impl ResourceFunctionContract {
             written: BTreeSet::new(),
             interior_limited: Vec::new(),
             simd_align_bytes: None,
+            member_slot_outs: Vec::new(),
+            field_unchanged: Vec::new(),
         }
     }
 
@@ -638,6 +682,9 @@ impl ResourceFunctionContract {
         // Card OUT-PARAM-UNCONDITIONAL-WRITERS: nor an unconditional plain
         // write; it states nothing about custody.
         projection.written.clear();
+        // Card S3 (Rule 11rb, §C04.27): field-invariance clauses state a
+        // frame non-mutation property, not custody.
+        projection.field_unchanged.clear();
         projection
     }
 

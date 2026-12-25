@@ -1,0 +1,42 @@
+// Contracts for plugins/filter_throttle_size/size_window.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `size_window_create` (`plugins/filter_throttle_size/size_window.c:42-91`):
+//   allocates `struct throttle_size_window`, its `table`, and a `flb_strndup`
+//   copy of `name`, freeing partial allocations and returning `NULL` on any
+//   error, or returning a fresh heap-owned window on success. Borrows all
+//   arguments.
+// - `create_throttle_size_table` (`plugins/filter_throttle_size/size_window.c:177-198`):
+//   allocates `struct throttle_size_table`, its hash table, and its lock,
+//   freeing `table` and returning `NULL` on error, or returning a fresh
+//   heap-owned table on success. Borrows `size`.
+// - `destroy_throttle_size_table` (`plugins/filter_throttle_size/size_window.c:200-226`):
+//   dereferences `ht->windows` unconditionally, frees all entries, lock, hash
+//   table, and `flb_free(ht)`. Releases nonnull `ht`.
+
+extern fn size_window_create(name: ptr<const, u8>,
+                             name_length: u32,
+                             size: u32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(name_length);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn create_throttle_size_table(size: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn destroy_throttle_size_table(ht: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ht, nonnull);
+    ensures normal resource_return_none();
+};

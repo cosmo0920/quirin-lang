@@ -35,6 +35,9 @@ use qcore_contract::contract_loader::load_resource_contract_sources;
 
 const FLB_MP: &str =
     include_str!("../../../providers/quirin-provider-fluent-bit/contracts/fluent_bit/flb_mp.qv");
+const FLB_NOTIFICATION: &str = include_str!(
+    "../../../providers/quirin-provider-fluent-bit/contracts/fluent_bit/flb_notification.qv"
+);
 const WAMR_MEMORY: &str =
     include_str!("../../../providers/quirin-provider-wamr/contracts/wamr/memory.qv");
 
@@ -1026,6 +1029,329 @@ int s2_notification_missing_final_null_check_unknown(int plugin_type, const char
 }
 
 #[test]
+fn s3_flb_notification_enqueue_contracted_helpers_and_controls() {
+    if !clang_available() {
+        return;
+    }
+    let contracts = load_resource_contract_sources(&BTreeMap::from([(
+        "fluent_bit/flb_notification.qv".to_owned(),
+        FLB_NOTIFICATION.to_owned(),
+    )]))
+    .expect("load flb_notification.qv");
+    assert!(
+        contracts
+            .functions()
+            .contains_key("find_processor_instance_internal_unit_level"),
+        "fixture requires contracted find_processor_instance_internal_unit_level"
+    );
+    assert!(
+        contracts
+            .functions()
+            .contains_key("find_processor_instance_internal_processor_level"),
+        "fixture requires contracted find_processor_instance_internal_processor_level"
+    );
+
+    let source = r#"
+struct mk_list { struct mk_list *prev; struct mk_list *next; };
+struct flb_processor {
+    struct mk_list logs;
+    struct mk_list metrics;
+    struct mk_list traces;
+};
+struct flb_processor_unit {
+    int unit_type;
+    void *ctx;
+    struct mk_list _head;
+};
+struct flb_input_instance {
+    int notification_channel;
+    struct flb_processor *processor;
+    struct mk_list _head;
+};
+struct flb_output_instance {
+    int notification_channel;
+    struct flb_processor *processor;
+    struct mk_list _head;
+};
+struct flb_filter_instance {
+    int notification_channel;
+    struct mk_list _head;
+};
+struct flb_processor_instance {
+    int notification_channel;
+};
+struct flb_config {
+    struct mk_list inputs;
+    struct mk_list outputs;
+    struct mk_list filters;
+};
+struct flb_notification {
+    int plugin_type;
+    void *plugin_instance;
+};
+
+union generic_plugin_instance {
+    struct flb_input_instance *input;
+    struct flb_output_instance *output;
+    struct flb_filter_instance *filter;
+    struct flb_processor_instance *processor;
+    void *generic;
+};
+
+int strcmp(const char *a, const char *b);
+const char *flb_input_name(struct flb_input_instance *ins);
+const char *flb_output_name(struct flb_output_instance *ins);
+const char *flb_filter_name(struct flb_filter_instance *ins);
+const char *flb_processor_instance_get_name(struct flb_processor_instance *ins);
+int flb_log_check(int level);
+void flb_log_print(int level, const char *file, int line, const char *fmt, ...);
+int write(int fd, const void *buf, __SIZE_TYPE__ count);
+int sink_int(int v);
+
+static struct flb_input_instance *find_input_instance(char *name, struct flb_config *config) {
+    struct mk_list *iterator;
+    struct flb_input_instance *instance;
+    for (iterator = (&config->inputs)->next; iterator != (&config->inputs); iterator = iterator->next) {
+        instance = ({
+            const __typeof__(((struct flb_input_instance *)0)->_head) *__mptr = (iterator);
+            (struct flb_input_instance *)((char *)__mptr - __builtin_offsetof(struct flb_input_instance, _head));
+        });
+        if (strcmp(flb_input_name(instance), name) == 0) {
+            return instance;
+        }
+    }
+    return ((void *)0);
+}
+
+static struct flb_output_instance *find_output_instance(char *name, struct flb_config *config) {
+    struct mk_list *iterator;
+    struct flb_output_instance *instance;
+    for (iterator = (&config->outputs)->next; iterator != (&config->outputs); iterator = iterator->next) {
+        instance = ({
+            const __typeof__(((struct flb_output_instance *)0)->_head) *__mptr = (iterator);
+            (struct flb_output_instance *)((char *)__mptr - __builtin_offsetof(struct flb_output_instance, _head));
+        });
+        if (strcmp(flb_output_name(instance), name) == 0) {
+            return instance;
+        }
+    }
+    return ((void *)0);
+}
+
+static struct flb_filter_instance *find_filter_instance(char *name, struct flb_config *config) {
+    struct mk_list *iterator;
+    struct flb_filter_instance *instance;
+    for (iterator = (&config->filters)->next; iterator != (&config->filters); iterator = iterator->next) {
+        instance = ({
+            const __typeof__(((struct flb_filter_instance *)0)->_head) *__mptr = (iterator);
+            (struct flb_filter_instance *)((char *)__mptr - __builtin_offsetof(struct flb_filter_instance, _head));
+        });
+        if (strcmp(flb_filter_name(instance), name) == 0) {
+            return instance;
+        }
+    }
+    return ((void *)0);
+}
+
+/* Contracted in fluent_bit/flb_notification.qv (resource_borrowed + resource_return_none). */
+static void *find_processor_instance_internal_unit_level(
+    char *name,
+    int *plugin_type,
+    struct mk_list *processor_unit_list)
+{
+    struct mk_list *iterator;
+    struct flb_processor_unit *processor_unit;
+    struct flb_filter_instance *filter_instance;
+    struct flb_processor_instance *processor_instance;
+
+    for (iterator = (processor_unit_list)->next; iterator != (processor_unit_list); iterator = iterator->next) {
+        processor_unit = ({
+            const __typeof__(((struct flb_processor_unit *)0)->_head) *__mptr = (iterator);
+            (struct flb_processor_unit *)((char *)__mptr - __builtin_offsetof(struct flb_processor_unit, _head));
+        });
+        if (processor_unit->unit_type == 1) {
+            filter_instance = (struct flb_filter_instance *) processor_unit->ctx;
+            if (strcmp(flb_filter_name(filter_instance), name) == 0) {
+                *plugin_type = 2;
+                return (void *) filter_instance;
+            }
+        } else if (processor_unit->unit_type == 0) {
+            processor_instance = (struct flb_processor_instance *) processor_unit->ctx;
+            if (strcmp(flb_processor_instance_get_name(processor_instance), name) == 0) {
+                *plugin_type = 4;
+                return (void *) processor_instance;
+            }
+        }
+    }
+    return ((void *)0);
+}
+
+/* Contracted in fluent_bit/flb_notification.qv (resource_borrowed + resource_return_none). */
+static void *find_processor_instance_internal_processor_level(
+    char *name,
+    int *plugin_type,
+    struct flb_processor *processor)
+{
+    void *result;
+    result = find_processor_instance_internal_unit_level(name, plugin_type, &processor->logs);
+    if (result == ((void *)0)) {
+        result = find_processor_instance_internal_unit_level(name, plugin_type, &processor->metrics);
+    }
+    if (result == ((void *)0)) {
+        result = find_processor_instance_internal_unit_level(name, plugin_type, &processor->traces);
+    }
+    return result;
+}
+
+static void *find_processor_instance(
+    char *name,
+    int *plugin_type,
+    struct flb_config *config)
+{
+    struct flb_output_instance *output_instance;
+    struct flb_input_instance *input_instance;
+    struct mk_list *iterator;
+    void *result;
+
+    for (iterator = (&config->inputs)->next; iterator != (&config->inputs); iterator = iterator->next) {
+        input_instance = ({
+            const __typeof__(((struct flb_input_instance *)0)->_head) *__mptr = (iterator);
+            (struct flb_input_instance *)((char *)__mptr - __builtin_offsetof(struct flb_input_instance, _head));
+        });
+        result = find_processor_instance_internal_processor_level(name, plugin_type, input_instance->processor);
+        if (result != ((void *)0)) {
+            return result;
+        }
+    }
+    for (iterator = (&config->outputs)->next; iterator != (&config->outputs); iterator = iterator->next) {
+        output_instance = ({
+            const __typeof__(((struct flb_output_instance *)0)->_head) *__mptr = (iterator);
+            (struct flb_output_instance *)((char *)__mptr - __builtin_offsetof(struct flb_output_instance, _head));
+        });
+        result = find_processor_instance_internal_processor_level(name, plugin_type, output_instance->processor);
+        if (result != ((void *)0)) {
+            return result;
+        }
+    }
+    return ((void *)0);
+}
+
+/* Honest: exact preprocessed AST shape of src/flb_notification.c::flb_notification_enqueue
+   with fluent_bit/flb_notification.qv contracts loaded. */
+int s3_flb_notification_enqueue_real_ast_ok(
+    int plugin_type,
+    char *instance_name,
+    struct flb_notification *notification,
+    struct flb_config *config)
+{
+    int notification_channel;
+    union generic_plugin_instance plugin_instance;
+    int result;
+
+    plugin_instance.generic = ((void *)0);
+
+    if (plugin_instance.generic == ((void *)0) && (plugin_type == 1 || plugin_type == -1)) {
+        plugin_instance.input = find_input_instance(instance_name, config);
+        notification_channel = plugin_instance.input->notification_channel;
+        plugin_type = 1;
+    }
+    if (plugin_instance.generic == ((void *)0) && (plugin_type == 3 || plugin_type == -1)) {
+        plugin_instance.output = find_output_instance(instance_name, config);
+        notification_channel = plugin_instance.output->notification_channel;
+        plugin_type = 3;
+    }
+    if (plugin_instance.generic == ((void *)0) && (plugin_type == 2 || plugin_type == -1)) {
+        plugin_instance.filter = find_filter_instance(instance_name, config);
+        notification_channel = plugin_instance.filter->notification_channel;
+        plugin_type = 2;
+    }
+    if (plugin_instance.generic == ((void *)0) && (plugin_type == 2 || plugin_type == -1)) {
+        plugin_instance.generic = find_processor_instance(instance_name, &plugin_type, config);
+        if (plugin_instance.generic != ((void *)0)) {
+            if (plugin_type == 2) {
+                notification_channel = plugin_instance.filter->notification_channel;
+            } else if (plugin_type == 4) {
+                notification_channel = plugin_instance.processor->notification_channel;
+            }
+        }
+    }
+    if (plugin_instance.generic == ((void *)0)) {
+        if (flb_log_check(1)) {
+            flb_log_print(1, ((void *)0), 0, "cannot enqueue notification", instance_name, plugin_type);
+        }
+        return -1;
+    }
+
+    notification->plugin_type = plugin_type;
+    notification->plugin_instance = plugin_instance.generic;
+
+    result = write(notification_channel, &notification, sizeof(void *));
+    if (result == -1) {
+        return -1;
+    }
+    return 0;
+}
+
+/* Fail-closed control: contracted helper without `resource_written` in its
+   contract MUST NOT discharge an uninitialized out-param directly via
+   `return_correlated_writes` (contract precedence preserved). */
+int s3_contracted_helper_uninit_out_param_stays_unknown(
+    char *name,
+    struct flb_processor *processor)
+{
+    int plugin_type;
+    void *found = find_processor_instance_internal_processor_level(name, &plugin_type, processor);
+    if (found != ((void *)0)) {
+        return sink_int(plugin_type);
+    }
+    return -1;
+}
+
+/* Fail-closed control: missing one of the two constant cases (`plugin_type == 4`)
+   leaves `notification_channel` uninitialized on that path. */
+int s3_flb_notification_enqueue_missing_case_unknown(
+    int plugin_type,
+    char *instance_name,
+    struct flb_notification *notification,
+    struct flb_config *config)
+{
+    int notification_channel;
+    union generic_plugin_instance plugin_instance;
+
+    plugin_instance.generic = ((void *)0);
+    if (plugin_instance.generic == ((void *)0) && (plugin_type == 2 || plugin_type == -1)) {
+        plugin_instance.generic = find_processor_instance(instance_name, &plugin_type, config);
+        if (plugin_instance.generic != ((void *)0)) {
+            if (plugin_type == 2) {
+                notification_channel = plugin_instance.filter->notification_channel;
+            }
+        }
+    }
+    if (plugin_instance.generic == ((void *)0)) {
+        return -1;
+    }
+    return write(notification_channel, &notification, sizeof(void *));
+}
+"#;
+
+    let obs = extract_observations("s3_flb_notif_contracted", source, &contracts);
+    assert!(
+        !obs.contains_key("s3_flb_notification_enqueue_real_ast_ok"),
+        "expected s3_flb_notification_enqueue_real_ast_ok to discharge, got: {:?}",
+        obs.get("s3_flb_notification_enqueue_real_ast_ok")
+    );
+    for ctrl in [
+        "s3_contracted_helper_uninit_out_param_stays_unknown",
+        "s3_flb_notification_enqueue_missing_case_unknown",
+    ] {
+        assert!(
+            obs.contains_key(ctrl),
+            "{ctrl} must stay Unknown; obs={obs:?}"
+        );
+    }
+}
+
+#[test]
 fn s2_preserved_fail_closed_rule_11rb_sites_stay_unknown() {
     if !clang_available() {
         return;
@@ -1138,12 +1464,13 @@ fn verdict_lock_matches() {
     }
     let contracts_sha = verdict_lock::canonical_contracts_sha256(&[
         ("fluent_bit/flb_mp.qv", FLB_MP),
+        ("fluent_bit/flb_notification.qv", FLB_NOTIFICATION),
         ("wamr/memory.qv", WAMR_MEMORY),
     ]);
     let session = verdict_lock::replay_suite(
         "source_review_unknown_sweep",
         "unit",
-        "fluent_bit/flb_mp+wamr/memory",
+        "fluent_bit/flb_mp+flb_notification+wamr/memory",
         &contracts_sha,
         &[
             (
@@ -1173,6 +1500,10 @@ fn verdict_lock_matches() {
             (
                 "s2_site3_flb_notification_enqueue_union_and_const_out_param_with_controls",
                 s2_site3_flb_notification_enqueue_union_and_const_out_param_with_controls as fn(),
+            ),
+            (
+                "s3_flb_notification_enqueue_contracted_helpers_and_controls",
+                s3_flb_notification_enqueue_contracted_helpers_and_controls as fn(),
             ),
             (
                 "s2_preserved_fail_closed_rule_11rb_sites_stay_unknown",

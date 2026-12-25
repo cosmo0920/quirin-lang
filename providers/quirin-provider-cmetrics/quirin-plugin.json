@@ -45,7 +45,8 @@
     },
     {
       "functions": [
-        "cmt_decode_prometheus_create"
+        "cmt_decode_prometheus_create",
+        "cmt_decode_prometheus_destroy"
       ],
       "module": "cmetrics/cmt_decode_prometheus.qv",
       "package": "checkers/cmetrics-check"
@@ -53,6 +54,7 @@
     {
       "functions": [
         "cmt_decode_prometheus_remote_write_create_with_budget",
+        "cmt_decode_prometheus_remote_write_destroy",
         "create_map_label",
         "decode_histogram_time_series",
         "decode_numerical_time_series"
@@ -62,6 +64,7 @@
     },
     {
       "functions": [
+        "cmt_decode_statsd_destroy",
         "decode_labels",
         "decode_metrics_lines",
         "decode_numerical_message"
@@ -109,6 +112,8 @@
     },
     {
       "functions": [
+        "cmt_encode_prometheus_create",
+        "cmt_encode_prometheus_destroy",
         "label_keys_collide",
         "prom_label_iter_init",
         "prom_names_claim"
@@ -167,7 +172,8 @@
     },
     {
       "functions": [
-        "cmt_gauge_get_val"
+        "cmt_gauge_get_val",
+        "cmt_gauge_sub"
       ],
       "module": "cmetrics/cmt_gauge.qv",
       "package": "checkers/cmetrics-check"
@@ -240,6 +246,7 @@
     },
     {
       "functions": [
+        "cmt_untyped_get_val",
         "cmt_untyped_set"
       ],
       "module": "cmetrics/cmt_untyped.qv",

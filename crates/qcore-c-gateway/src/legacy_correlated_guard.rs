@@ -303,6 +303,7 @@ pub(super) fn plain(state: &AbstractState, site: usize) -> bool {
         && state.registries.is_empty()
         && state.registry_retained_frame.is_empty()
         && state.interior_limited.is_empty()
+        && state.member_slot_states.is_empty()
         && state.cells == Default::default()
         && state.cell_witnesses.is_empty()
         && state.derived_out_witnesses.is_empty()

@@ -1,0 +1,56 @@
+// Contracts for plugins/filter_sysinfo/sysinfo_platform.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `flb_sysinfo_append_common_info`
+//   (`plugins/filter_sysinfo/sysinfo_platform.c:63-77`): appends configured
+//   version, OS name, and hostname key/value pairs into `enc` and returns `0`.
+//   Borrows `ctx` and `enc`.
+// - `flb_sysinfo_platform_init`
+//   (`plugins/filter_sysinfo/sysinfo_platform.c:89-101`,
+//   `plugins/filter_sysinfo/sysinfo_platform_linux.c:53-56`): logs unsupported
+//   key warnings on non-Linux or returns `0` directly on Linux. Borrows `ctx`.
+// - `flb_sysinfo_platform_filter`
+//   (`plugins/filter_sysinfo/sysinfo_platform.c:103-108`,
+//   `plugins/filter_sysinfo/sysinfo_platform_linux.c:58-70`): appends OS and
+//   kernel version key/value pairs into `enc` on Linux (no-op elsewhere) and
+//   returns `0`. Borrows `ctx`, `enc`, and `dec`.
+// - `flb_sysinfo_platform_exit`
+//   (`plugins/filter_sysinfo/sysinfo_platform.c:111-114`,
+//   `plugins/filter_sysinfo/sysinfo_platform_linux.c:73-76`): no-op returning
+//   `0`. Borrows `ctx`.
+
+extern fn flb_sysinfo_append_common_info(ctx: ptr<mut, u8>,
+                                         enc: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(enc);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_sysinfo_platform_init(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_sysinfo_platform_filter(ctx: ptr<mut, u8>,
+                                      enc: ptr<mut, u8>,
+                                      dec: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(enc);
+    ensures normal resource_borrowed(dec);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_sysinfo_platform_exit(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};

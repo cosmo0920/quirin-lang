@@ -3407,6 +3407,64 @@ At every call site whose parameter position declares `ResourceParameterMode::Rel
 
 **Implementation & Provenance.** `qcore_schemas::contract::ResourceParameterMode::ReleasedIfHeap`, `crates/qcore-contract/src/contract_loader.rs`, `crates/qcore-c-gateway/src/legacy_classify.rs`, `crates/qcore-c-gateway/src/legacy_transfer.rs`, `crates/qcore-c-gateway/src/aggregate_store.rs`. Lean model: `QCore.OriginDispatchedRelease` (`proof/AuditOriginDispatchedRelease.lean`). Card: `U2`.
 
+<a id="c0426-member-slot-out-param"></a>
+#### C04.26. Member-slot out-parameters (`resource_member_out`)
+
+Callees that allocate a fresh heap resource and store it into a named struct member slot `p->field` (transferring ownership to `p`, to be discharged by `p`'s destructor without creating an orphan local obligation) are declared with:
+
+```qcore
+ensures normal resource_member_out(p, field, nullable);
+// or
+ensures normal resource_member_out(p, field, nonnull);
+```
+
+##### Placement rules (total-or-reject)
+
+* `p` MUST name an existing parameter of the declaration with a mutable depth-one pointer type (`ptr<mut, T>` where `T` is not `ptr<...>`) and parameter custody mode `resource_borrowed(p)`.
+* `p` MUST be of the default heap kind; attaching any non-heap `resource_kind` clause to `p` is rejected.
+* `field` MUST be a valid ASCII C member identifier, and `(p, field)` MUST NOT be duplicated in the same declaration.
+* Nullability is spelled `nullable` or `nonnull` (never `sentinel`/`valid`).
+
+##### Mandatory consumer semantics (strictly gated, fail-closed)
+
+At every call site carrying `MemberSlotOutEffect { parameter, field, nullable }`, the consumer MUST evaluate `(obj_state, field_state)` through `evaluate_member_slot_out` (mirroring `QCore.MemberSlotOutParam.evaluate`, 12-row decision table pinned in `member_slot_out_param.vectors.json`):
+
+1. **Live object + empty slot (`Uninit` or `Null`):** admit as `TransferToObj` (`Safe`), transferring custody to `p` with zero orphan local obligations. A `nonnull` write transitions `(p, field)` to `Owned`; a `nullable` write transitions `(p, field)` to `Unknown` (may hold either `Owned` or `Null`). Destroying `p` (`resource_released` or `resource_released_if_heap`) discharges `(p, field)`.
+2. **Live object + `Owned` slot:** refuse as `OverwriteLeak` (`Unsafe` `Leak`), because overwriting an already-owned member slot without prior release leaks one allocation.
+3. **Released object (any slot state):** refuse as `UseAfterRelease` (`Unsafe` `UseAfterRelease`).
+4. **Live object + `Unknown` slot state** (e.g., joined across branches where only one branch populated the slot, or after a prior `nullable` write): refuse fail-closed as `FieldStateUnknown` (`Unknown`, `member-slot-state-unknown`).
+5. **Unknown object liveness** (e.g., an unannotated formal pointer parameter, an unchecked nullable tracked pointer, `NULL`, merged sites, or `&ptr_var`): refuse fail-closed as `ObjLivenessUnknown` (`Unknown`, `member-slot-obj-liveness-unknown`).
+
+**Implementation & Provenance.** `qcore_schemas::contract::MemberSlotOutEffect`, `crates/qcore-contract/src/member_slot_out.rs`, `crates/qcore-contract/src/contract_loader.rs`, `crates/qcore-c-gateway/src/member_slot_out.rs`, `crates/qcore-c-gateway/src/legacy_classify.rs`, `crates/qcore-c-gateway/src/legacy_transfer.rs`. Lean model: `QCore.MemberSlotOutParam` (`proof/QCore/MemberSlotOutParam.lean`, `proof/AuditMemberSlotOutParam.lean`, `proof/QCore/Vectors/MemberSlotOutParamVectors.lean`). Card: `U5`.
+
+<a id="c0427-field-invariance-across-calls"></a>
+#### C04.27. Field-invariance across calls (`resource_field_unchanged`)
+
+Callees that borrow a struct pointer `p` and guarantee that a named struct field (or embedded sub-struct path `a.b`) reachable through `p` is not modified during the call are declared with:
+
+```qcore
+ensures normal resource_field_unchanged(p, field);
+// or nested embedded struct path:
+ensures normal resource_field_unchanged(p, window.type);
+```
+
+##### Placement rules (total-or-reject)
+
+* `p` MUST name an existing parameter of the declaration with a depth-one pointer type (`ptr<mut, T>` or `ptr<const, T>` where `T` is not `ptr<...>`) and parameter custody mode `resource_borrowed(p)`.
+* `field.path` MUST be a non-empty dot-separated sequence of valid ASCII C identifiers (no leading/trailing/empty segments).
+* `(p, field.path)` MUST NOT be duplicated in the same declaration.
+* `resource_field_unchanged` states a pure non-mutation frame guarantee and carries no custody effect.
+
+##### Mandatory consumer semantics (strictly gated, fail-closed)
+
+In source-review correlated-guard tracking (Rule 11rb), a `->` struct-field guard on a single-hop pointer root (`p->field`, `p->a.b`, `p->flags & MASK`, `p->field == CONST`, excluding multi-hop `->` chains and `union` member accesses) is preserved across an intervening call ONLY when `qcore_contract::field_invariance::decide_step` (mirroring `QCore.FieldInvarianceAcrossCall.decideStep`, 29-row step decision table pinned in `field_invariance.vectors.json`) returns `Preserve`:
+
+1. **Passed as argument with covering clause (`PassedAsArg` + `FieldUnchanged(Exact | StrictPrefix)`):** the callee carries a non-withdrawn resource contract matching call arity, every position passing `p` has a `resource_field_unchanged(p, path)` clause whose path is equal to or a strict ancestor prefix of the guarded field path, and every other argument is provably disjoint from `*p` (scalar, `NULL`, string literal, depth-one `const` pointer, or `&local` / array decay of a disjoint automatic local).
+2. **Disjoint contracted call (`Disjoint` + contracted):** the callee carries a non-withdrawn resource contract matching call arity, `p` is not passed, and every argument is provably disjoint from `*p`.
+3. **Fail-closed invalidation (all other cases -> `Invalidate` / `Unknown`):** any uncontracted or indirect callee, any argument that may alias `*p` (`PossibleAlias`), any missing or non-covering field path (`StrictDescendant`, `DisjointSibling`, `UnionAliased`), any direct write through a pointer, any reassignment of `p`, any inline assembly or atomic operation, or any loop with memory writes immediately invalidates the `->` guard.
+
+**Implementation & Provenance.** `qcore_schemas::contract::FieldUnchangedEffect`, `crates/qcore-contract/src/field_invariance.rs`, `crates/qcore-contract/src/contract_loader.rs`, `crates/qcore-c-gateway/src/index_extent/source_observations.rs`, `crates/qcore-c-gateway/src/contract_clause_standing.rs`. Lean model: `QCore.FieldInvarianceAcrossCall` (`proof/QCore/FieldInvarianceAcrossCall.lean`, `proof/AuditFieldInvarianceAcrossCall.lean`, `proof/QCore/Vectors/FieldInvarianceAcrossCallVectors.lean`). Card: `S3`.
+
 
 # Part III — Contract Governance, Trust Standing, and Bundle Lifecycle
 

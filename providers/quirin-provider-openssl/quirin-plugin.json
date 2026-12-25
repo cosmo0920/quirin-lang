@@ -16,6 +16,13 @@
       "package": "checkers/openssl-check"
     },
     {
+      "module": "openssl/bio.qv",
+      "functions": [
+        "BIO_s_mem"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
       "module": "openssl/bio_slots.qv",
       "functions": [
         "BIO_set_callback_ex"
@@ -205,6 +212,20 @@
       "package": "checkers/openssl-check"
     },
     {
+      "module": "openssl/evp.qv",
+      "functions": [
+        "EVP_PKEY_sign_message_update"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/evp.qv",
+      "functions": [
+        "EVP_PKEY_sign_message_final"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
       "module": "openssl/evp_digest.qv",
       "functions": [
         "EVP_DigestFinal_ex"
@@ -285,6 +306,34 @@
       "module": "openssl/evp_digest.qv",
       "functions": [
         "EVP_MD_get_size"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/evp_digest.qv",
+      "functions": [
+        "EVP_DecodeBlock"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/evp_digest.qv",
+      "functions": [
+        "EVP_MD_get_block_size"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/evp_digest.qv",
+      "functions": [
+        "EVP_sha1"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/evp_digest.qv",
+      "functions": [
+        "EVP_sha384"
       ],
       "package": "checkers/openssl-check"
     },
@@ -383,6 +432,27 @@
       "module": "openssl/ssl.qv",
       "functions": [
         "TLS_server_method"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl.qv",
+      "functions": [
+        "SSL_set_alpn_protos"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl.qv",
+      "functions": [
+        "SSL_get0_peer_certificate"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl.qv",
+      "functions": [
+        "TLS_client_method"
       ],
       "package": "checkers/openssl-check"
     },
@@ -523,6 +593,27 @@
       "module": "openssl/ssl_ctx.qv",
       "functions": [
         "SSL_CTX_use_certificate_chain_file"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl_ctx.qv",
+      "functions": [
+        "SSL_CTX_clear_options"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl_ctx.qv",
+      "functions": [
+        "SSL_CTX_set_alpn_protos"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/ssl_ctx.qv",
+      "functions": [
+        "SSL_CTX_get_options"
       ],
       "package": "checkers/openssl-check"
     },
@@ -912,6 +1003,13 @@
       "package": "checkers/openssl-check"
     },
     {
+      "module": "openssl/ssl_io.qv",
+      "functions": [
+        "SSL_set_connect_state"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
       "module": "openssl/stack.qv",
       "functions": [
         "OPENSSL_sk_free"
@@ -936,6 +1034,13 @@
       "module": "openssl/stack.qv",
       "functions": [
         "OPENSSL_sk_value"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/stack.qv",
+      "functions": [
+        "OPENSSL_sk_num"
       ],
       "package": "checkers/openssl-check"
     },
@@ -1195,6 +1300,27 @@
       "module": "openssl/x509_store.qv",
       "functions": [
         "X509_verify_cert_error_string"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/x509_store.qv",
+      "functions": [
+        "X509_STORE_CTX_get0_cert"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/x509_store.qv",
+      "functions": [
+        "X509_STORE_add_crl"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/x509_store.qv",
+      "functions": [
+        "X509_STORE_get0_param"
       ],
       "package": "checkers/openssl-check"
     },

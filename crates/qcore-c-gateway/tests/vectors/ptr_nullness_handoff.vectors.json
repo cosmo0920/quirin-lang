@@ -1,0 +1,447 @@
+{
+  "lean_audit": "AuditPtrNullnessHandoff.lean",
+  "lean_module": "QCore.PtrNullnessHandoff",
+  "module": "ptr_nullness_handoff",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 24,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "Nullability",
+          "name": "nullability"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "ResultNullness",
+          "name": "result_nullness"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "ParamState",
+          "name": "param_state"
+        }
+      ],
+      "lean_fn": "decideHandoff",
+      "lean_output_type": "HandoffOutcome",
+      "name": "handoff_decision",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "consumedByResult",
+          "id": "nullable_nonnull_result_live_owned",
+          "input": {
+            "nullability": "nullable",
+            "param_state": "liveOwned",
+            "result_nullness": "provedNonNull"
+          }
+        },
+        {
+          "expected": "noOp",
+          "id": "nullable_nonnull_result_null_ptr",
+          "input": {
+            "nullability": "nullable",
+            "param_state": "nullPtr",
+            "result_nullness": "provedNonNull"
+          }
+        },
+        {
+          "expected": "unsafePrecondition",
+          "id": "nullable_nonnull_result_released",
+          "input": {
+            "nullability": "nullable",
+            "param_state": "released",
+            "result_nullness": "provedNonNull"
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "nullable_nonnull_result_unknown",
+          "input": {
+            "nullability": "nullable",
+            "param_state": "unknown",
+            "result_nullness": "provedNonNull"
+          }
+        },
+        {
+          "expected": "stillCallerOwned",
+          "id": "nullable_null_result_live_owned",
+          "input": {
+            "nullability": "nullable",
+            "param_state": "liveOwned",
+            "result_nullness": "provedNull"
+          }
+        },
+        {
+          "expected": "noOp",
+          "id": "nullable_null_result_null_ptr",
+          "input": {
+            "nullability": "nullable",
+            "param_state": "nullPtr",
+            "result_nullness": "provedNull"
+          }
+        },
+        {
+          "expected": "unsafePrecondition",
+          "id": "nullable_null_result_released",
+          "input": {
+            "nullability": "nullable",
+            "param_state": "released",
+            "result_nullness": "provedNull"
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "nullable_null_result_unknown",
+          "input": {
+            "nullability": "nullable",
+            "param_state": "unknown",
+            "result_nullness": "provedNull"
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "nullable_untested_result_live_owned",
+          "input": {
+            "nullability": "nullable",
+            "param_state": "liveOwned",
+            "result_nullness": "untested"
+          }
+        },
+        {
+          "expected": "noOp",
+          "id": "nullable_untested_result_null_ptr",
+          "input": {
+            "nullability": "nullable",
+            "param_state": "nullPtr",
+            "result_nullness": "untested"
+          }
+        },
+        {
+          "expected": "unsafePrecondition",
+          "id": "nullable_untested_result_released",
+          "input": {
+            "nullability": "nullable",
+            "param_state": "released",
+            "result_nullness": "untested"
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "nullable_untested_result_unknown",
+          "input": {
+            "nullability": "nullable",
+            "param_state": "unknown",
+            "result_nullness": "untested"
+          }
+        },
+        {
+          "expected": "consumedByResult",
+          "id": "nonnull_nonnull_result_live_owned",
+          "input": {
+            "nullability": "nonnull",
+            "param_state": "liveOwned",
+            "result_nullness": "provedNonNull"
+          }
+        },
+        {
+          "expected": "unsafePrecondition",
+          "id": "nonnull_nonnull_result_null_ptr",
+          "input": {
+            "nullability": "nonnull",
+            "param_state": "nullPtr",
+            "result_nullness": "provedNonNull"
+          }
+        },
+        {
+          "expected": "unsafePrecondition",
+          "id": "nonnull_nonnull_result_released",
+          "input": {
+            "nullability": "nonnull",
+            "param_state": "released",
+            "result_nullness": "provedNonNull"
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "nonnull_nonnull_result_unknown",
+          "input": {
+            "nullability": "nonnull",
+            "param_state": "unknown",
+            "result_nullness": "provedNonNull"
+          }
+        },
+        {
+          "expected": "stillCallerOwned",
+          "id": "nonnull_null_result_live_owned",
+          "input": {
+            "nullability": "nonnull",
+            "param_state": "liveOwned",
+            "result_nullness": "provedNull"
+          }
+        },
+        {
+          "expected": "unsafePrecondition",
+          "id": "nonnull_null_result_null_ptr",
+          "input": {
+            "nullability": "nonnull",
+            "param_state": "nullPtr",
+            "result_nullness": "provedNull"
+          }
+        },
+        {
+          "expected": "unsafePrecondition",
+          "id": "nonnull_null_result_released",
+          "input": {
+            "nullability": "nonnull",
+            "param_state": "released",
+            "result_nullness": "provedNull"
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "nonnull_null_result_unknown",
+          "input": {
+            "nullability": "nonnull",
+            "param_state": "unknown",
+            "result_nullness": "provedNull"
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "nonnull_untested_result_live_owned",
+          "input": {
+            "nullability": "nonnull",
+            "param_state": "liveOwned",
+            "result_nullness": "untested"
+          }
+        },
+        {
+          "expected": "unsafePrecondition",
+          "id": "nonnull_untested_result_null_ptr",
+          "input": {
+            "nullability": "nonnull",
+            "param_state": "nullPtr",
+            "result_nullness": "untested"
+          }
+        },
+        {
+          "expected": "unsafePrecondition",
+          "id": "nonnull_untested_result_released",
+          "input": {
+            "nullability": "nonnull",
+            "param_state": "released",
+            "result_nullness": "untested"
+          }
+        },
+        {
+          "expected": "refuseUnknown",
+          "id": "nonnull_untested_result_unknown",
+          "input": {
+            "nullability": "nonnull",
+            "param_state": "unknown",
+            "result_nullness": "untested"
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 10,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "HandoffOutcome",
+          "name": "outcome"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "CallerAction",
+          "name": "action"
+        }
+      ],
+      "lean_fn": "evaluateBranchVerdict",
+      "lean_output_type": "Verdict",
+      "name": "branch_verdict",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "safe",
+          "id": "consumed_does_not_free",
+          "input": {
+            "action": "doesNotFree",
+            "outcome": "consumedByResult"
+          }
+        },
+        {
+          "expected": "unsafeVerdict",
+          "id": "consumed_frees_param_double_free",
+          "input": {
+            "action": "freesParam",
+            "outcome": "consumedByResult"
+          }
+        },
+        {
+          "expected": "unsafeVerdict",
+          "id": "caller_owned_does_not_free_leak",
+          "input": {
+            "action": "doesNotFree",
+            "outcome": "stillCallerOwned"
+          }
+        },
+        {
+          "expected": "safe",
+          "id": "caller_owned_frees_param_cleanup",
+          "input": {
+            "action": "freesParam",
+            "outcome": "stillCallerOwned"
+          }
+        },
+        {
+          "expected": "safe",
+          "id": "noop_does_not_free",
+          "input": {
+            "action": "doesNotFree",
+            "outcome": "noOp"
+          }
+        },
+        {
+          "expected": "safe",
+          "id": "noop_frees_param",
+          "input": {
+            "action": "freesParam",
+            "outcome": "noOp"
+          }
+        },
+        {
+          "expected": "unsafeVerdict",
+          "id": "unsafe_precondition_does_not_free",
+          "input": {
+            "action": "doesNotFree",
+            "outcome": "unsafePrecondition"
+          }
+        },
+        {
+          "expected": "unsafeVerdict",
+          "id": "unsafe_precondition_frees_param",
+          "input": {
+            "action": "freesParam",
+            "outcome": "unsafePrecondition"
+          }
+        },
+        {
+          "expected": "unknown",
+          "id": "refuse_unknown_does_not_free",
+          "input": {
+            "action": "doesNotFree",
+            "outcome": "refuseUnknown"
+          }
+        },
+        {
+          "expected": "unknown",
+          "id": "refuse_unknown_frees_param",
+          "input": {
+            "action": "freesParam",
+            "outcome": "refuseUnknown"
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 9,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "Verdict",
+          "name": "left"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "Verdict",
+          "name": "right"
+        }
+      ],
+      "lean_fn": "joinVerdict",
+      "lean_output_type": "Verdict",
+      "name": "join_verdict",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "safe",
+          "id": "safe_join_safe",
+          "input": {
+            "left": "safe",
+            "right": "safe"
+          }
+        },
+        {
+          "expected": "unknown",
+          "id": "safe_join_unknown",
+          "input": {
+            "left": "safe",
+            "right": "unknown"
+          }
+        },
+        {
+          "expected": "unsafeVerdict",
+          "id": "safe_join_unsafe",
+          "input": {
+            "left": "safe",
+            "right": "unsafeVerdict"
+          }
+        },
+        {
+          "expected": "unknown",
+          "id": "unknown_join_safe",
+          "input": {
+            "left": "unknown",
+            "right": "safe"
+          }
+        },
+        {
+          "expected": "unknown",
+          "id": "unknown_join_unknown",
+          "input": {
+            "left": "unknown",
+            "right": "unknown"
+          }
+        },
+        {
+          "expected": "unsafeVerdict",
+          "id": "unknown_join_unsafe",
+          "input": {
+            "left": "unknown",
+            "right": "unsafeVerdict"
+          }
+        },
+        {
+          "expected": "unsafeVerdict",
+          "id": "unsafe_join_safe",
+          "input": {
+            "left": "unsafeVerdict",
+            "right": "safe"
+          }
+        },
+        {
+          "expected": "unsafeVerdict",
+          "id": "unsafe_join_unknown",
+          "input": {
+            "left": "unsafeVerdict",
+            "right": "unknown"
+          }
+        },
+        {
+          "expected": "unsafeVerdict",
+          "id": "unsafe_join_unsafe",
+          "input": {
+            "left": "unsafeVerdict",
+            "right": "unsafeVerdict"
+          }
+        }
+      ]
+    }
+  ]
+}

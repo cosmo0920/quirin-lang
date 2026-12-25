@@ -1,0 +1,29 @@
+// Contracts for plugins/out_azure/azure_conf.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `flb_azure_conf_create` (`plugins/out_azure/azure_conf.c:29-226`): borrows
+//   `ins` and `config`; allocates `struct flb_azure` via `flb_calloc`,
+//   initializing endpoint/auth/upstream fields and returning owned `ctx` or
+//   `NULL`.
+// - `flb_azure_conf_destroy` (`plugins/out_azure/azure_conf.c:228-253`):
+//   returns `-1` immediately when `!ctx`, otherwise destroys interior SDS,
+//   record accessor, and upstream resources and calls `flb_free(ctx)`.
+//   Releases nullable `ctx`.
+
+extern fn flb_azure_conf_create(ins: ptr<mut, u8>,
+                                config: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_azure_conf_destroy(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ctx, nullable);
+    ensures normal resource_return_none();
+};

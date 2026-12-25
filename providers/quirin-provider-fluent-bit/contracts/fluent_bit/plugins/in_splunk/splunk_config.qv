@@ -1,0 +1,32 @@
+// Contracts for plugins/in_splunk/splunk_config.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `splunk_config_create` (`plugins/in_splunk/splunk_config.c:120-228`):
+//   borrows `ins`, allocates a fresh `struct flb_splunk *`, cleans up via
+//   `flb_free` or `splunk_config_destroy` on every failure path, and returns
+//   the owned config or `NULL`.
+// - `splunk_config_destroy` (`plugins/in_splunk/splunk_config.c:230-249`):
+//   dereferences `ctx`, destroys `ra_tag_key`, embedded `log_encoder` and
+//   `http_server`, `success_headers_str`, drains `auth_tokens`, frees
+//   `listen` and `tcp_port`, and calls `flb_free(ctx)`. Releases non-NULL
+//   `ctx`.
+
+extern fn splunk_config_create(ins: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn splunk_config_destroy(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ctx, nonnull);
+    ensures normal resource_return_none();
+    quant live #ctx: flb_splunk.ra_tag_key |-> #released;
+    quant live #ctx: flb_splunk.success_headers_str |-> #released;
+    quant live #ctx: flb_splunk.listen |-> #released;
+    quant live #ctx: flb_splunk.tcp_port |-> #released;
+};

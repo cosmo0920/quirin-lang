@@ -1,0 +1,41 @@
+// Contracts for plugins/filter_throttle/window.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `window_create` (`plugins/filter_throttle/window.c:30-55`): returns `NULL`
+//   when `size <= 0`, allocates `struct throttle_window` via `flb_malloc` and
+//   `tw->table` via `flb_calloc`, freeing `tw` and returning `NULL` on error,
+//   or returning a fresh heap-owned window on success. Borrows `size`.
+// - `window_get` (`plugins/filter_throttle/window.c:58-66`): read-only scan of
+//   `tw->table` for `timestamp`. Borrows `tw` and `timestamp`.
+// - `window_add` (`plugins/filter_throttle/window.c:69-97`): updates scalar
+//   counters/timestamps in `tw->table` and `tw->total`, returning `0`. Borrows
+//   all arguments.
+
+extern fn window_create(size: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn window_get(tw: ptr<mut, u8>,
+                     timestamp: i64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tw);
+    ensures normal resource_borrowed(timestamp);
+    ensures normal resource_return_none();
+};
+
+extern fn window_add(tw: ptr<mut, u8>,
+                     timestamp: i64,
+                     val: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tw);
+    ensures normal resource_borrowed(timestamp);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};

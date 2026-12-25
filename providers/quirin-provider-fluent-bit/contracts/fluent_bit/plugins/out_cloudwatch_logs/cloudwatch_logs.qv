@@ -1,0 +1,26 @@
+// Contracts for plugins/out_cloudwatch_logs/cloudwatch_logs.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `flb_cloudwatch_ctx_destroy` (`plugins/out_cloudwatch_logs/cloudwatch_logs.c:490-561`):
+//   guards `if (ctx != NULL)`, tears down interior providers, TLS/client
+//   handles, record accessors, SDS fields, and stream lists, and calls
+//   `flb_free(ctx)`. Releases nullable `ctx`.
+// - `log_stream_destroy` (`plugins/out_cloudwatch_logs/cloudwatch_logs.c:593-607`):
+//   guards `if (stream)`, destroys interior `name`, `group`, and `entity`,
+//   and calls `flb_free(stream)`. Releases nullable `stream`.
+
+extern fn flb_cloudwatch_ctx_destroy(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ctx, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn log_stream_destroy(stream: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(stream, nullable);
+    ensures normal resource_return_none();
+};

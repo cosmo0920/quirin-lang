@@ -79,3 +79,14 @@ contract {
     ensures normal resource_borrowed(buffer);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card R4-FB-HTTP-Core):
+// - `flb_hs_cmt_buffer_destroy` (`src/http_server/flb_hs.c:70-73`): delegates
+//   to `flb_hs_destroy_cmt_buffer(data)` (`:65-68`), which calls
+//   `cmt_destroy((struct cmt *) data)` (`resource_released(..., nonnull)`).
+extern fn flb_hs_cmt_buffer_destroy(data: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(data, nonnull);
+    ensures normal resource_return_none();
+};

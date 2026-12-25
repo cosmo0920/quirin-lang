@@ -1,0 +1,15 @@
+// Contracts for plugins/in_mqtt/mqtt_conn.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `mqtt_conn_destroy_all` (`plugins/in_mqtt/mqtt_conn.c:193-205`): walks
+//   `ctx->conns` and deletes each connection via `mqtt_conn_del`; borrows
+//   `ctx` and returns `0`.
+
+extern fn mqtt_conn_destroy_all(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
