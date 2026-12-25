@@ -1,0 +1,17 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "PREPARE-PIN-DEFAULT-REPOSITORY-TRUST",
+  "base": "8d1b6b17a",
+  "measured_tip": "7ee9058d1",
+  "increment_paragraph": "**PREPARE-PIN-DEFAULT-REPOSITORY-TRUST** (base `8d1b6b17a`; [report](../../reports/prepare-pin-repository-trust/README.md)). `quirin-audit prepare`, started without `--repository` inside a project laid out like quirin-lang, ran that project's `providers/package.py`; `pin`, `repin`, `views` and the `libevent`, `libcurl` and `measure` plugins also took the repository from the working directory. They now accept it only when it is the source tree the tool was built from or another worktree of that tree's Git repository, as that repository records them. Elsewhere, and whenever that tree is gone, they refuse and name the option to use. The preparation of Fluent Bit from the tool's own tree gives byte-identical records.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "PREPARE-PIN-DEFAULT-REPOSITORY-TRUST",
+      "operation": "retire",
+      "source": "docs/reports/prepare-pin-repository-trust/README.md",
+      "why": "DISCHARGED by PREPARE-PIN-DEFAULT-REPOSITORY-TRUST: measured first (an imitation project's providers/package.py ran and wrote a marker), then refused. A default repository is accepted only by quirin_audit_plugin::tool_checkout::accept_default: the tool's own source tree or a worktree its Git repository registers. It covers prepare, pin, repin, views and the libevent, libcurl and measure plugins; a named repository or file works as before. Controls: crates/qcore-audit/tests/default_repository.rs, unit tests in tool_checkout.rs, one in each plugin. Fluent Bit preparation from the tool's tree gives byte-identical records on the base and new binaries."
+    }
+  ],
+  "profiles": []
+}

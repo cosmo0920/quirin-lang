@@ -1563,6 +1563,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [premise-symbolic-overlap-admission](premise-symbolic-overlap-admission/README.md) | PREMISE-SYMBOLIC-OVERLAP-ADMISSION |
 
+| [prepare-pin-repository-trust](prepare-pin-repository-trust/README.md) | PREPARE-PIN-DEFAULT-REPOSITORY-TRUST: no repository from an unrelated working directory |
+
 | [priority0-remeasurement](archive/language-and-tooling/priority0-remeasurement/README.md) | PRIORITY0-ATTRIBUTION: the priority-0 remeasurement, row by row |
 
 | [process-fixtures-fs-write](archive/language-and-tooling/process-fixtures-fs-write/README.md) | PROCESS-FIXTURES-FS-WRITE-OUTSIDE-HOST-CRATE: one out-of-process writer for every executable test fixture |
