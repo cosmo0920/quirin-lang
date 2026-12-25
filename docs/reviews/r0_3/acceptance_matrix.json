@@ -6769,7 +6769,7 @@
   ]
  },
  "corpus": {
-  "contract_modules": 253,
+  "contract_modules": 422,
   "contract_modules_pinned_by": "compiler/tests/qcore_contract_corpus.rs",
   "contract_clause_pin": {
    "const": "EXPECTED_CONTRACTS",
@@ -7085,7 +7085,7 @@
   "workspace_tests": 12013,
   "provider_tests": 243,
   "python_evidence_validator_tests": 939,
-  "lean_audits": 717,
+  "lean_audits": 718,
   "lean_audit_files": [
    "AuditAbiEnumConstPointer.lean",
    "AuditAddressArrowPlace.lean",
@@ -7478,6 +7478,7 @@
    "AuditNullableGuardedRelease.lean",
    "AuditNullableLazyConstructor.lean",
    "AuditNullableReferenceDrop.lean",
+   "AuditNullableResultRetention.lean",
    "AuditO05.lean",
    "AuditObsReordering.lean",
    "AuditObservationLeakRefusal.lean",
@@ -7811,7 +7812,7 @@
   "cargo_clippy": "clean",
   "standing_gate": "full landing gate on 1539d060b (base fb24a4493): 8 steps exit 0; Rust 12013 passed, 0 failed, 27 ignored; Python 939 tests; Lean 717 audits and providers 243 passed by separate runs",
   "full_language_conformance": false,
-  "measurement_provenance": "integrator_supplied (docs/reports/unit-cfg-build-reuse/integration/gate.json)"
+  "measurement_provenance": "carried_from_previous_matrix: these numbers were NOT measured for this regeneration; pass --gate PATH with the standing-gate results of this checkpoint to replace them"
  },
  "named_followups": [
   {

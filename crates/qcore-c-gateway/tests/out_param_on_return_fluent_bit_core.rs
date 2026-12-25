@@ -19,6 +19,8 @@
 
 #[path = "support/clang_gap.rs"]
 mod clang_gap;
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -77,13 +79,7 @@ const WRITERS: &[(&str, &str, &[usize], RelationOp, i64)] = &[
         RelationOp::Ne,
         -1,
     ),
-    (
-        FLB_PACK,
-        "flb_msgpack_expand_map",
-        &[5],
-        RelationOp::Eq,
-        0,
-    ),
+    (FLB_PACK, "flb_msgpack_expand_map", &[5], RelationOp::Eq, 0),
     (FLB_PACK, "flb_pack_json", &[3, 4], RelationOp::Ne, -1),
     (
         FLB_PACK,
@@ -563,6 +559,118 @@ fn while_one_break_and_positive_for_guard_prove_initialization() {
 }
 
 #[test]
+fn pointer_guards_end_at_any_memory_write() {
+    if !clang_available() {
+        return;
+    }
+    let shipped = contract_sources();
+    let row = |parameters: &str, between: &str, second: &str| {
+        let source = full(&format!(
+            "struct evl {{ int n; void *first; }}; \
+             struct evv {{ volatile int n; void *first; }}; \
+             void other(void); int ask(void); \
+             void subject({parameters}) {{ void *v; if (e->n > 0) {{ v = e->first; }} \
+             {between} if ({second}) {{ sink_ptr(v); }} }}"
+        ));
+        review_with(&shipped, &source)
+    };
+    let (unchanged, messages) = row("struct evl *e", "", "e->n > 0");
+    assert_eq!(unchanged, "Safe", "{messages:?}");
+    for (name, parameters, between, second) in [
+        ("call_between", "struct evl *e", "other();", "e->n > 0"),
+        (
+            "store_through_pointer",
+            "struct evl *e, int *q",
+            "*q = 3;",
+            "e->n > 0",
+        ),
+        (
+            "store_to_array",
+            "struct evl *e, int *q",
+            "q[1] = 3;",
+            "e->n > 0",
+        ),
+        (
+            "store_to_other_record",
+            "struct evl *e, struct evl *f",
+            "f->n = 3;",
+            "e->n > 0",
+        ),
+        (
+            "step_of_other_record",
+            "struct evl *e, struct evl *f",
+            "f->n++;",
+            "e->n > 0",
+        ),
+        (
+            "store_in_initializer",
+            "struct evl *e, int *q",
+            "int z = (*q = 3); sink_int(z);",
+            "e->n > 0",
+        ),
+        (
+            "store_in_condition",
+            "struct evl *e, int *q",
+            "",
+            "(*q = 3) && e->n > 0",
+        ),
+        (
+            "call_in_condition",
+            "struct evl *e",
+            "",
+            "ask() && e->n > 0",
+        ),
+        (
+            "pointer_reassigned",
+            "struct evl *e, struct evl *f",
+            "e = f;",
+            "e->n > 0",
+        ),
+        ("pointer_stepped", "struct evl *e", "e++;", "e->n > 0"),
+        (
+            "atomic_store",
+            "struct evl *e, int *q",
+            "__atomic_store_n(q, 3, 5);",
+            "e->n > 0",
+        ),
+        (
+            "atomic_add",
+            "struct evl *e, int *q",
+            "__atomic_fetch_add(q, 3, 5);",
+            "e->n > 0",
+        ),
+        (
+            "atomic_exchange",
+            "struct evl *e, int *q, int *x",
+            "__atomic_exchange_n(q, *x, 5);",
+            "e->n > 0",
+        ),
+        (
+            "assembly",
+            "struct evl *e",
+            "__asm__ volatile(\"\" ::: \"memory\");",
+            "e->n > 0",
+        ),
+        (
+            "atomic_in_loop",
+            "struct evl *e, int *q, int k",
+            "for (; k > 0; k--) { __atomic_store_n(q, 3, 5); }",
+            "e->n > 0",
+        ),
+        ("volatile_field", "struct evv *e", "", "e->n > 0"),
+    ] {
+        let (verdict, messages) = row(parameters, between, second);
+        assert_eq!(verdict, "Unknown", "{name}: {messages:?}");
+        assert!(
+            messages
+                .iter()
+                .any(|m| m.contains("initialization of automatic v is unproved")),
+            "{name}: {messages:?}"
+        );
+    }
+}
+
+#[test]
 fn intra_tu_var_guarded_while_one_and_two_hop_forwarding_prove_safe() {
     if !clang_available() {
         return;
@@ -694,4 +802,38 @@ fn yoda_condition_const_return_join_and_finite_domain_exclusion_prove_safe() {
         fdm_row, "Unknown",
         "incomplete finite-domain exclusion must stay Unknown"
     );
+}
+
+/// Every admitted and control case's row and observations, pinned by
+/// `locks/out_param_on_return_fluent_bit_core.verdicts.lock`.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let sources = contract_sources();
+    let pairs = sources
+        .iter()
+        .map(|(name, text)| (name.as_str(), text.as_str()))
+        .collect::<Vec<_>>();
+    let contracts_sha = verdict_lock::canonical_contracts_sha256(&pairs);
+    let mut session = verdict_lock::VerdictLockSession::new("out_param_on_return_fluent_bit_core");
+    for (kind, cases) in [("admitted", admitted()), ("control", controls())] {
+        for (id, source) in cases {
+            let text = full(source);
+            let (row, messages) = review_with(&sources, &text);
+            session.record(
+                format!("{kind}_{id}"),
+                "subject",
+                "fluent_bit_core_writers",
+                &contracts_sha,
+                &text,
+                row,
+                messages,
+            );
+        }
+    }
+    session.verify_or_emit(include_str!(
+        "locks/out_param_on_return_fluent_bit_core.verdicts.lock"
+    ));
 }

@@ -516,10 +516,10 @@ fn loop_carried_assigned_ids(node: &Value, out: &mut BTreeSet<String>) {
 }
 
 /// Conservative check: true when `node` may execute a call, inline assembly,
-/// or a write to any storage other than a protected automatic local witness.
+/// an atomic operation, or a write to any storage other than a protected automatic local witness.
 fn may_write_memory(node: &Value, witnesses: &BTreeSet<String>) -> bool {
     match kind(node) {
-        "CallExpr" | "GCCAsmStmt" | "MSAsmStmt" | "AsmStmt" => return true,
+        "AtomicExpr" | "CallExpr" | "GCCAsmStmt" | "MSAsmStmt" | "AsmStmt" => return true,
         "BinaryOperator" if node["opcode"] == "=" => {
             let direct_witness = kids(node)
                 .next()
@@ -2210,6 +2210,10 @@ impl Review<'_> {
             _ => {
                 for child in children {
                     self.walk(child, state);
+                }
+                // An atomic builtin may write the pointee of any guard (rule 11rb).
+                if kind(node) == "AtomicExpr" {
+                    state.invalidate_all_pointer_guards();
                 }
             }
         }

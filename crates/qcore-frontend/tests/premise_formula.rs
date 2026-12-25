@@ -323,7 +323,7 @@ fn the_openssl_formulas_are_the_lean_definitions() {
             // Card MISSING-CONTRACTS-53: EVP_default_properties_is_fips_enabled
             // (31). Card FQ-34: SSL_set_fd (32).
             "openssl_ex_data_callbacks",
-            &[("def exDataFormula : Raw :=", 32)],
+            &[("def exDataFormula : Raw :=", 33)],
         ),
         (
             "openssl_unstated_callback_slots",
@@ -419,8 +419,9 @@ fn the_openssl_formulas_are_the_lean_definitions() {
     // Card OPENSSL-LOOKUP-METHOD-HANDSHAKE-INVOCATIONS (115); card FQ-32: the
     // library-value premise on four calls (119); card
     // OPENSSL-CLIENT-CERT-ENGINE-SETTER: the two engine premises (121); card
-    // FQ-34: SSL_set_fd's three premises (124 together).
-    assert_eq!(total, 124);
+    // FQ-34: SSL_set_fd's three premises (124 together); card K6:
+    // EVP_MD_fetch's ex_data premise (125).
+    assert_eq!(total, 125);
 }
 
 /// Card SP3-SYMBOLIC-FLUENT-BIT-LIBC-PREMISES: the three modules of
