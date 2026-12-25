@@ -3159,7 +3159,9 @@ fn census_frontend_flags(options: &[CPreprocessorOption]) -> Vec<String> {
 /// The contract environment a unit prepared under `options` is analysed with:
 /// `contracts` specialised to the unit's target (its explicit `--target`, else
 /// the frontend's default), or `contracts` itself when no declaration states a
-/// `[[quant #platform ...]]` scope or the target is unknown. The analyzer
+/// `[[quant #platform ...]]` scope. A target that cannot be read is
+/// [`ResourceContracts::UNKNOWN_TARGET`], under which no function with a
+/// platform-scoped declaration has a contract. The analyzer
 /// issues certificates over this environment, so a caller that holds the
 /// loaded contracts independently must apply it before comparing the two.
 pub fn contracts_for_unit_target<'a>(
@@ -3183,10 +3185,8 @@ pub fn contracts_for_unit_target<'a>(
                 .ok()
                 .map(|identity| identity.target().to_owned())
         });
-    match target {
-        Some(triple) => Cow::Owned(contracts.specialize_for_target(&triple)),
-        None => Cow::Borrowed(contracts),
-    }
+    let triple = target.as_deref();
+    Cow::Owned(contracts.specialize_for_target(triple.unwrap_or(ResourceContracts::UNKNOWN_TARGET)))
 }
 
 // This private boundary spells out the exact retained PreparedTranslationUnit
@@ -3459,6 +3459,15 @@ pub fn check_legacy_safety_certificate(
         &certificate.cross_unit_homes,
     )?;
     crate::contract_loader::check_source_assumptions(&certificate.contracts)?;
+    // Card PLATFORM-ONLY-DECLARATION-SCOPE: the declarations in force are the
+    // ones that apply under the certified unit's own target.
+    if *contracts_for_unit_target(
+        &certificate.target_scope.request.preprocessor_options,
+        &certificate.contracts,
+    ) != certificate.contracts
+    {
+        return Err("certificate contracts are not those of its unit's target".into());
+    }
     let target_names = match (
         &certificate.function_scope,
         &certificate.target_scope.evidence,

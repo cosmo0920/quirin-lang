@@ -131,11 +131,12 @@ impl Tree {
     /// The environment an audit of `src` analyses with.
     fn evaluated(&self) -> ResourceContracts {
         let contracts = self.0.join("contracts");
-        let mut contracts = load_resource_contract_files(&[
-            contracts.join("close.qv"),
-            contracts.join("win32_close.qv"),
-        ])
-        .unwrap();
+        let modules = ["close.qv", "win32_close.qv"].map(|module| contracts.join(module));
+        let modules = modules
+            .into_iter()
+            .filter(|module| module.is_file())
+            .collect::<Vec<_>>();
+        let mut contracts = load_resource_contract_files(&modules).unwrap();
         apply_pins(
             &mut contracts,
             &ModuleOwners::default(),
@@ -304,6 +305,55 @@ fn lean_platform_vectors_match_the_evaluation() {
         }
         let admitted = standing(&tree.evaluated()).map(|reason| reason.is_none().to_string());
         assert_eq!(admitted.each_ref().map(String::as_str), row[2..], "{row:?}");
+    }
+}
+
+/// Every row of Lean's `platformOnlyVectors`: `h_close` with a Windows
+/// declaration and no default one, under Linux, Windows and no known target.
+/// On the base of card PLATFORM-ONLY-DECLARATION-SCOPE the first row stood
+/// under Linux by its own pin.
+#[test]
+fn lean_platform_only_vectors_match_the_evaluation() {
+    let table = LEAN
+        .split_once("def platformOnlyVectors")
+        .and_then(|(_, rest)| rest.split_once(":= ["))
+        .and_then(|(_, rest)| rest.split_once("\n]"))
+        .expect("the table")
+        .0;
+    let rows = table
+        .lines()
+        .map(|line| line.trim().trim_end_matches(',').trim_matches(['(', ')']))
+        .filter(|line| !line.is_empty())
+        .map(|line| line.split(", ").collect::<Vec<_>>())
+        .collect::<Vec<_>>();
+    assert_eq!(rows.len(), 3);
+    for row in rows {
+        let tree = Tree::unpinned();
+        fs::remove_file(tree.0.join("contracts/close.qv")).unwrap();
+        succeeded(&tree.pin(&["--source-root", "src"]));
+        match row[0] {
+            ".good" => {}
+            ".changed" => tree.reword("win32_close.qv"),
+            ".missing" => tree.drop_entry(&windows("h_close")),
+            other => panic!("unknown entry {other}"),
+        }
+        let contracts = tree.evaluated();
+        check_source_assumptions(&contracts).unwrap();
+        assert!(contracts.functions().is_empty(), "{row:?}");
+        let unknown = contracts.specialize_for_target(ResourceContracts::UNKNOWN_TARGET);
+        assert_eq!(unknown.functions().len(), 0);
+        for (triple, admitted) in [LINUX, WINDOWS, ResourceContracts::UNKNOWN_TARGET]
+            .into_iter()
+            .zip(&row[1..])
+        {
+            let target = contracts.specialize_for_target(triple);
+            check_source_assumptions(&target).unwrap();
+            let stands = target.contract("h_close").is_some();
+            assert_eq!(stands.to_string(), *admitted, "{triple} {row:?}");
+            // Outside its scope the declaration is not even a held one.
+            let held = target.pin_mismatch().contains_key("h_close");
+            assert_eq!(held, triple == WINDOWS && !stands, "{triple} {row:?}");
+        }
     }
 }
 

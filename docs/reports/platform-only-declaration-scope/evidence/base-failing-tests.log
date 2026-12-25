@@ -1,0 +1,54 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.69s
+     Running tests/platform_only_declaration_scope.rs (target/debug/deps/platform_only_declaration_scope-85c476077b56587a)
+
+running 6 tests
+test verdict_lock::verdict_lock_helper_self_checks ... ok
+test a_second_provider_or_a_union_never_widens_a_scope ... FAILED
+test a_target_outside_the_scope_has_no_contract_in_any_table ... FAILED
+test an_unknown_target_admits_no_platform_only_declaration ... FAILED
+test a_certificate_is_bound_to_the_scope_s_target ... FAILED
+test a_platform_only_declaration_applies_only_where_its_scope_does ... FAILED
+
+failures:
+
+---- a_second_provider_or_a_union_never_widens_a_scope stdout ----
+
+thread 'a_second_provider_or_a_union_never_widens_a_scope' panicked at crates/qcore-c-gateway/tests/platform_only_declaration_scope.rs:235:5:
+assertion failed: !holds(&union, "h_release")
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- a_target_outside_the_scope_has_no_contract_in_any_table stdout ----
+
+thread 'a_target_outside_the_scope_has_no_contract_in_any_table' panicked at crates/qcore-c-gateway/tests/platform_only_declaration_scope.rs:183:13:
+assertion `left == right` failed: x86_64-pc-linux-gnu h_release
+  left: true
+ right: false
+
+---- an_unknown_target_admits_no_platform_only_declaration stdout ----
+
+thread 'an_unknown_target_admits_no_platform_only_declaration' panicked at crates/qcore-c-gateway/tests/platform_only_declaration_scope.rs:206:9:
+h_release
+
+---- a_certificate_is_bound_to_the_scope_s_target stdout ----
+
+thread 'a_certificate_is_bound_to_the_scope_s_target' panicked at crates/qcore-c-gateway/tests/platform_only_declaration_scope.rs:281:5:
+assertion failed: check_legacy_safety_certificate(&other).is_err()
+
+---- a_platform_only_declaration_applies_only_where_its_scope_does stdout ----
+
+thread 'a_platform_only_declaration_applies_only_where_its_scope_does' panicked at crates/qcore-c-gateway/tests/platform_only_declaration_scope.rs:173:9:
+assertion `left == right` failed: pairs
+  left: Safe
+ right: Unknown
+
+
+failures:
+    a_certificate_is_bound_to_the_scope_s_target
+    a_platform_only_declaration_applies_only_where_its_scope_does
+    a_second_provider_or_a_union_never_widens_a_scope
+    a_target_outside_the_scope_has_no_contract_in_any_table
+    an_unknown_target_admits_no_platform_only_declaration
+
+test result: FAILED. 1 passed; 5 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+
+error: test failed, to rerun pass `-p qcore-c-gateway --test platform_only_declaration_scope`

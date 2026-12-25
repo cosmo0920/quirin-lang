@@ -283,8 +283,10 @@ pub struct DeclaredText {
     /// The source-assumption key of its module.
     pub module: String,
     pub contract_sha256: String,
-    /// Whether the loader puts it in the function map (and every table keyed
-    /// by name alone); any other one is a platform-scoped variant beside it.
+    /// Whether it is the default declaration, which the loader puts in the
+    /// function map or a table beside it. Any other one is platform-scoped and
+    /// stands in no table until a target is known, whether or not the function
+    /// has a default (card PLATFORM-ONLY-DECLARATION-SCOPE).
     pub base: bool,
 }
 
@@ -323,18 +325,14 @@ impl DeclaredText {
 /// declarations of one function with one scope (the loader refuses them too).
 pub fn declared_texts(sources: &BTreeMap<String, String>) -> Result<Vec<DeclaredText>, String> {
     let mut texts: BTreeMap<DeclarationKey, DeclaredText> = BTreeMap::new();
-    let mut bases: BTreeMap<String, DeclarationKey> = BTreeMap::new();
     for (module, source) in sources {
         for declaration in module_declaration_digests(module, source)? {
             let key = DeclarationKey::new(declaration.name, &declaration.scope);
-            if key.scope.is_unrestricted() || !bases.contains_key(&key.function) {
-                bases.insert(key.function.clone(), key.clone());
-            }
             let declared = DeclaredText {
                 key: key.clone(),
                 module: module.clone(),
                 contract_sha256: declaration.contract_sha256,
-                base: false,
+                base: key.scope.is_unrestricted(),
             };
             if let Some(other) = texts.insert(key.clone(), declared) {
                 return Err(format!(
@@ -342,11 +340,6 @@ pub fn declared_texts(sources: &BTreeMap<String, String>) -> Result<Vec<Declared
                     other.module
                 ));
             }
-        }
-    }
-    for key in bases.values() {
-        if let Some(declared) = texts.get_mut(key) {
-            declared.base = true;
         }
     }
     Ok(texts.into_values().collect())

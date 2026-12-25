@@ -123,8 +123,6 @@ def lock_totals(repository):
                 if (seen[0] if unscoped else any(other & hosts for other in seen[1])):
                     raise ValueError(f"{name}:{logical}: {declaration['name']} is in the "
                                      "function map twice")
-                if seen[0] or seen[1]:
-                    totals["platform_overrides"] += 1
                 if unscoped:
                     seen[0] = True
                 else:
@@ -135,11 +133,13 @@ def lock_totals(repository):
                 raise ValueError(f"{name}:{logical}: resource-view membership and resource "
                                  "tables disagree")
             totals["rejected_declarations"] += others + tables.count(None)
-            for table in RESOURCE_TABLES:
-                totals[table] += tables.count(table)
-                totals["v1_declarations"] += tables.count(table)
-    # An override is a `functions` declaration, but not a second name in the map.
-    totals["functions"] -= totals["platform_overrides"]
+            # A scoped declaration loads into the platform table and no other.
+            for declaration in entry["declarations"]:
+                table = declaration["resource_table"]
+                if table is not None:
+                    totals["v1_declarations"] += 1
+                    totals["platform_overrides" if declaration.get("platform_scope")
+                           else table] += 1
     return totals
 
 

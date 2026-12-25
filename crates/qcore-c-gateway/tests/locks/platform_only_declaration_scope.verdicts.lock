@@ -1,0 +1,60 @@
+{
+  "cases": {
+    "aborts_linux": {
+      "contracts": "fixture/make+win32/release+win32/side",
+      "contracts_sha256": "4c2b61a2c79369ae1e0988b78aa75804df838b274140db31358c1809a7bb8f1e",
+      "diagnostics": [],
+      "entry": "aborts",
+      "rule_citation": null,
+      "source_sha256": "1586916a8ef6af188ba1ee266bc542d4516ee8301a8d2056814cb3a6bda1d61f",
+      "verdict": "Unknown"
+    },
+    "aborts_windows": {
+      "contracts": "fixture/make+win32/release+win32/side",
+      "contracts_sha256": "4c2b61a2c79369ae1e0988b78aa75804df838b274140db31358c1809a7bb8f1e",
+      "diagnostics": [],
+      "entry": "aborts",
+      "rule_citation": null,
+      "source_sha256": "1586916a8ef6af188ba1ee266bc542d4516ee8301a8d2056814cb3a6bda1d61f",
+      "verdict": "Safe"
+    },
+    "opens_linux": {
+      "contracts": "fixture/make+win32/release+win32/side",
+      "contracts_sha256": "4c2b61a2c79369ae1e0988b78aa75804df838b274140db31358c1809a7bb8f1e",
+      "diagnostics": [],
+      "entry": "opens",
+      "rule_citation": null,
+      "source_sha256": "1586916a8ef6af188ba1ee266bc542d4516ee8301a8d2056814cb3a6bda1d61f",
+      "verdict": "Unknown"
+    },
+    "opens_windows": {
+      "contracts": "fixture/make+win32/release+win32/side",
+      "contracts_sha256": "4c2b61a2c79369ae1e0988b78aa75804df838b274140db31358c1809a7bb8f1e",
+      "diagnostics": [],
+      "entry": "opens",
+      "rule_citation": null,
+      "source_sha256": "1586916a8ef6af188ba1ee266bc542d4516ee8301a8d2056814cb3a6bda1d61f",
+      "verdict": "Safe"
+    },
+    "pairs_linux": {
+      "contracts": "fixture/make+win32/release+win32/side",
+      "contracts_sha256": "4c2b61a2c79369ae1e0988b78aa75804df838b274140db31358c1809a7bb8f1e",
+      "diagnostics": [],
+      "entry": "pairs",
+      "rule_citation": null,
+      "source_sha256": "1586916a8ef6af188ba1ee266bc542d4516ee8301a8d2056814cb3a6bda1d61f",
+      "verdict": "Unknown"
+    },
+    "pairs_windows": {
+      "contracts": "fixture/make+win32/release+win32/side",
+      "contracts_sha256": "4c2b61a2c79369ae1e0988b78aa75804df838b274140db31358c1809a7bb8f1e",
+      "diagnostics": [],
+      "entry": "pairs",
+      "rule_citation": null,
+      "source_sha256": "1586916a8ef6af188ba1ee266bc542d4516ee8301a8d2056814cb3a6bda1d61f",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "platform_only_declaration_scope"
+}

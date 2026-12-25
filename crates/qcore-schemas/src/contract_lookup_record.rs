@@ -285,16 +285,23 @@ mod tests {
         assert_ne!(added.restricted_sha256(&names).unwrap(), digest);
         // So does a platform override of a name, which the analyzer reads in
         // place of the default entry under its target; not one of another name.
+        use crate::contract::PlatformScopedContract;
         let windows = crate::contract::PlatformScope {
             platforms: vec![crate::contract::ContractPlatform::Nt],
             negated: false,
         };
         let contract = base.functions()["free"].clone();
         let mut scoped = environment();
-        scoped.insert_platform_contract("free", windows.clone(), contract.clone(), None);
+        scoped.insert_platform_contract(
+            "free",
+            PlatformScopedContract::plain(windows.clone(), contract.clone(), None),
+        );
         assert_ne!(scoped.restricted_sha256(&names).unwrap(), digest);
         let mut elsewhere = environment();
-        elsewhere.insert_platform_contract("realloc", windows, contract, None);
+        elsewhere.insert_platform_contract(
+            "realloc",
+            PlatformScopedContract::plain(windows, contract, None),
+        );
         assert_eq!(elsewhere.restricted_sha256(&names).unwrap(), digest);
         // A scalar moves it whatever the names.
         let mut scalar = environment();

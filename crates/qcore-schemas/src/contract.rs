@@ -1778,11 +1778,13 @@ pub struct ResourceContracts {
     /// before.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     written_on_return: BTreeMap<String, Vec<crate::relational_post::WrittenOnReturn>>,
-    /// Platform-scoped contract overrides (`[[quant #platform ...]]`) for
+    /// Every platform-scoped declaration (`[[quant #platform ...]]`), for
     /// functions whose C ABI differs across target platforms (e.g., POSIX
-    /// `socket`/`send`/`recv` vs Winsock2 `SOCKET` on Windows). Omitted when
-    /// empty so every environment without platform overrides serializes
-    /// byte-for-byte as before.
+    /// `socket`/`send`/`recv` vs Winsock2 `SOCKET` on Windows) and for those
+    /// only some platforms have. None of them is in another table until
+    /// [`Self::specialize_for_target`] puts the one its target admits there
+    /// (card PLATFORM-ONLY-DECLARATION-SCOPE). Omitted when empty so every
+    /// environment without one serializes byte-for-byte as before.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     platform_functions: BTreeMap<String, Vec<PlatformScopedContract>>,
     /// Target triple active on a target-specialized clone produced by
@@ -2011,9 +2013,44 @@ pub struct PlatformScopedContract {
     /// says nothing about the default declaration or another variant.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub withheld: Option<Box<crate::contract_revision::PinMismatch>>,
+    /// Card PLATFORM-ONLY-DECLARATION-SCOPE: the return-code disposition the
+    /// declaration states (`contract` is then its first class and never an
+    /// entry of the function map).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub relational: Option<crate::relational_post::RelationalContract>,
+    /// Likewise its retention clauses (`contract` is then its custody part).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub retaining: Option<crate::retained_by::RetainingContract>,
+    /// Likewise the return-correlated writes it states.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub written: Vec<crate::relational_post::WrittenOnReturn>,
 }
 
 impl PlatformScopedContract {
+    /// A plain custody declaration under `scope`, in force where it applies.
+    #[must_use]
+    pub fn plain(
+        scope: PlatformScope,
+        contract: ResourceFunctionContract,
+        revision: Option<crate::contract_revision::DeclaredRevision>,
+    ) -> Self {
+        Self {
+            scope,
+            contract,
+            revision,
+            withheld: None,
+            relational: None,
+            retaining: None,
+            written: Vec::new(),
+        }
+    }
+
+    /// Whether it states custody alone, an entry of the function map.
+    #[must_use]
+    pub fn is_plain(&self) -> bool {
+        self.relational.is_none() && self.retaining.is_none()
+    }
+
     /// The variant's effective revision mode: pinned unless its own markers
     /// make it flexible.
     #[must_use]
@@ -2096,23 +2133,48 @@ impl std::fmt::Debug for ResourceContracts {
 }
 
 impl ResourceContracts {
-    /// Record a platform-scoped contract override (`[[quant #platform ...]]`).
+    /// The platform an environment is specialised to when its unit's target
+    /// cannot be read (card PLATFORM-ONLY-DECLARATION-SCOPE): no function with
+    /// a platform-scoped declaration has a contract there, its default
+    /// declaration included, since nobody knows which of them applies.
+    pub const UNKNOWN_TARGET: &'static str = "unknown-target";
+
+    /// Record one platform-scoped declaration (`[[quant #platform ...]]`). It
+    /// is in force nowhere until [`Self::specialize_for_target`] is given a
+    /// target its scope admits.
     pub fn insert_platform_contract(
         &mut self,
         name: impl Into<String>,
-        scope: PlatformScope,
-        contract: ResourceFunctionContract,
-        revision: Option<crate::contract_revision::DeclaredRevision>,
+        declaration: PlatformScopedContract,
     ) {
         self.platform_functions
             .entry(name.into())
             .or_default()
-            .push(PlatformScopedContract {
-                scope,
-                contract,
-                revision,
-                withheld: None,
-            });
+            .push(declaration);
+    }
+
+    /// Union a plain declaration under exactly `scope` with the recorded one
+    /// of the same scope ([`ResourceFunctionContract::try_union`]).
+    ///
+    /// # Errors
+    ///
+    /// The two contracts' conflict, `self` unchanged.
+    pub fn union_platform_contract(
+        &mut self,
+        name: &str,
+        scope: &PlatformScope,
+        contract: &ResourceFunctionContract,
+    ) -> Result<(), ContractUnionConflict> {
+        if let Some(variant) = self
+            .platform_functions
+            .get_mut(name)
+            .into_iter()
+            .flatten()
+            .find(|variant| variant.scope.canonical() == scope.canonical())
+        {
+            variant.contract = variant.contract.try_union(contract)?;
+        }
+        Ok(())
     }
 
     /// Card CONTRACT-PIN-PER-PLATFORM: withhold the platform-scoped
@@ -2150,19 +2212,13 @@ impl ResourceContracts {
             reason,
             lock,
             detail,
-            relational: None,
-            retaining: None,
+            relational: variant.relational.clone(),
+            retaining: variant.retaining.clone(),
         }));
         Ok(())
     }
 
-    /// Remove a function from the default table (used when promoting an
-    /// earlier platform-scoped entry into `platform_functions`).
-    pub fn remove_contract(&mut self, name: &str) -> Option<ResourceFunctionContract> {
-        self.functions.remove(name)
-    }
-
-    /// Platform-scoped contract overrides keyed by function name.
+    /// Every platform-scoped declaration, keyed by function name.
     #[must_use]
     pub fn platform_functions(&self) -> &BTreeMap<String, Vec<PlatformScopedContract>> {
         &self.platform_functions
@@ -2174,46 +2230,58 @@ impl ResourceContracts {
         self.active_target.as_deref()
     }
 
-    /// Produce a target-specialized environment for `triple`: every function
-    /// with a unique matching `[[quant #platform ...]]` override takes that
-    /// declaration in place of its default one; if more than one override
-    /// matches the same target, the function is removed fail-closed.
+    /// Produce a target-specialized environment for `triple`: a function with
+    /// a unique matching `[[quant #platform ...]]` declaration takes that one
+    /// in place of its default. Where none matches, the default stands, and a
+    /// function that has none has no contract (card
+    /// PLATFORM-ONLY-DECLARATION-SCOPE). Where several match, or the target
+    /// is [`Self::UNKNOWN_TARGET`], the function has no contract.
     ///
     /// Card CONTRACT-PIN-PER-PLATFORM: the override brings its **own**
     /// standing and revision markers. One withheld for its pin is withheld
     /// here whatever the default's pin says, and one in force is in force here
-    /// although the default is withheld; where no override applies, the
-    /// default keeps its own standing. A name in neither the function map nor
-    /// the pin-mismatch table (a contract conflict, or a declaration a gateway
-    /// pass withdrew) is never put back in force by an override.
+    /// although the default is withheld. A withdrawn name
+    /// ([`Self::withdraw_declaration`]) and a contract conflict have no
+    /// platform-scoped declaration left, so neither is put back in force.
+    ///
+    /// An environment already specialised to `triple` is returned as it is.
+    /// One specialised to another target no longer says which declaration was
+    /// the default, so every function with a scoped one loses its contract.
     #[must_use]
     pub fn specialize_for_target(&self, triple: &str) -> Self {
         let mut copy = self.clone();
+        if self.active_target.as_deref() == Some(triple) {
+            return copy;
+        }
         copy.active_target = Some(triple.to_owned());
+        let decidable = self.active_target.is_none() && triple != Self::UNKNOWN_TARGET;
         for (name, variants) in &self.platform_functions {
+            // A gateway pass gave the name another reading, or an override
+            // would lend it a second one: that reading stands alone.
+            if copy.has_side_reading(name) {
+                continue;
+            }
             let matching: Vec<&PlatformScopedContract> = variants
                 .iter()
                 .filter(|variant| variant.scope.matches_target_triple(triple))
                 .collect();
             match matching.as_slice() {
-                [only] => {
-                    let applied = copy.functions.remove(name);
-                    let held = copy.pin_mismatch.remove(name);
-                    if applied.is_none() && held.is_none() {
-                        continue;
+                [only] if decidable => {
+                    copy.remove_declaration(name);
+                    if let Some(withheld) = &only.withheld {
+                        copy.pin_mismatch
+                            .insert(name.clone(), withheld.as_ref().clone());
+                        // A refutation is recorded only for a name in
+                        // force ([`Self::set_refuted_by_body`]).
+                        copy.refuted_by_body.remove(name);
+                    } else if let Some(relational) = &only.relational {
+                        copy.insert_relational(name.clone(), relational.clone());
+                    } else if let Some(retaining) = &only.retaining {
+                        copy.insert_retaining(name.clone(), retaining.clone());
+                    } else {
+                        copy.functions.insert(name.clone(), only.contract.clone());
                     }
-                    match &only.withheld {
-                        Some(withheld) => {
-                            copy.pin_mismatch
-                                .insert(name.clone(), withheld.as_ref().clone());
-                            // A refutation is recorded only for a name in
-                            // force ([`Self::set_refuted_by_body`]).
-                            copy.refuted_by_body.remove(name);
-                        }
-                        None => {
-                            copy.functions.insert(name.clone(), only.contract.clone());
-                        }
-                    }
+                    copy.insert_written_on_return(name.clone(), only.written.clone());
                     match &only.revision {
                         Some(revision) => {
                             copy.revision.insert(name.clone(), revision.clone());
@@ -2223,19 +2291,45 @@ impl ResourceContracts {
                         }
                     }
                 }
-                [] => {
+                [] if decidable => {
                     if !copy.functions.contains_key(name) {
                         copy.refuted_by_body.remove(name);
                     }
                 }
+                // Fail-closed: no one declaration is known to apply.
                 _ => {
-                    // Fail-closed on ambiguous platform matches.
-                    copy.functions.remove(name);
+                    copy.remove_declaration(name);
+                    copy.revision.remove(name);
+                    copy.refuted_by_body.remove(name);
                 }
             }
         }
         copy
     }
+
+    /// Whether a table beside the function map gives `name` a reading.
+    fn has_side_reading(&self, name: &str) -> bool {
+        self.active_target.is_none()
+            && (self.relational.contains_key(name)
+                || self.retaining.contains_key(name)
+                || self.guarded_retaining.contains_key(name)
+                || self.owned_unless.contains_key(name)
+                || self.pending_review.contains_key(name)
+                || self.inferred_lifetimes.contains_key(name))
+    }
+
+    /// Take the declaration of `name` out of every table that puts one in
+    /// force or records its hold; its scoped declarations stay recorded.
+    fn remove_declaration(&mut self, name: &str) {
+        self.functions.remove(name);
+        self.pin_mismatch.remove(name);
+        self.relational.remove(name);
+        self.retaining.remove(name);
+        self.guarded_retaining.remove(name);
+        self.declared_guarded.remove(name);
+        self.written_on_return.remove(name);
+    }
+
     /// Card MEASURE-LOOKUP-RECORD-REUSE: a copy of this environment with a
     /// fresh lookup recorder, which records every read of the copy and of
     /// its clones; the copy answers every read exactly as this one does.
@@ -2454,6 +2548,7 @@ impl ResourceContracts {
             || self.keep_or_deliver.contains_key(name)
             || self.owned_unless.contains_key(name)
             || self.written_on_return.contains_key(name)
+            || self.platform_functions.contains_key(name)
     }
 
     #[must_use]
@@ -2766,13 +2861,21 @@ impl ResourceContracts {
     ///
     /// If any function name conflicts, `self` is left completely unmodified
     /// and the conflicting `(function_name, conflict)` is returned.
+    ///
+    /// Card PLATFORM-ONLY-DECLARATION-SCOPE: the result states no target, so a
+    /// name either side has a platform-scoped declaration of is carried as its
+    /// scoped declarations and as nothing else: no entry of the function map,
+    /// not even a default one, stands for every target.
     pub fn union_functions_from(
         &mut self,
         other: &Self,
     ) -> Result<(), (String, ContractUnionConflict)> {
         let mut staged = Vec::with_capacity(other.functions.len());
         for (name, incoming) in &other.functions {
-            if self.has_guarded_interface(name) {
+            if self.has_guarded_interface(name)
+                || self.platform_functions.contains_key(name)
+                || other.platform_functions.contains_key(name)
+            {
                 continue;
             }
             let merged = if let Some(existing) = self.functions.get(name) {
@@ -2786,6 +2889,15 @@ impl ResourceContracts {
         }
         for (name, merged) in staged {
             self.functions.insert(name, merged);
+        }
+        for (name, variants) in &other.platform_functions {
+            self.functions.remove(name);
+            let known = self.platform_functions.entry(name.clone()).or_default();
+            for variant in variants {
+                if !known.contains(variant) {
+                    known.push(variant.clone());
+                }
+            }
         }
         Ok(())
     }
@@ -2961,6 +3073,13 @@ impl ResourceContracts {
         self.cross_unit_import_obligations = from.cross_unit_import_obligations.clone();
         self.cross_unit_relational_imports = from.cross_unit_relational_imports.clone();
         self.link_resolution_sha256 = from.link_resolution_sha256.clone();
+    }
+
+    /// Card PLATFORM-ONLY-DECLARATION-SCOPE: record that this environment,
+    /// rebuilt from entries of `from`, holds what applies under `from`'s
+    /// target, so facts reread from the declared texts are read under it too.
+    pub fn carry_active_target(&mut self, from: &Self) {
+        self.active_target.clone_from(&from.active_target);
     }
 
     /// Exact source inputs, declared as assumptions rather than verified facts.
@@ -3596,6 +3715,9 @@ impl ResourceContracts {
         self.guarded_retaining.remove(name);
         self.owned_unless.remove(name);
         self.written_on_return.remove(name);
+        // Card PLATFORM-ONLY-DECLARATION-SCOPE: nor does a target bring a
+        // scoped declaration of the name back.
+        self.platform_functions.remove(name);
     }
 
     /// Install a retaining declaration for `name`. The name leaves the

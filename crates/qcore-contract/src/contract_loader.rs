@@ -1196,7 +1196,6 @@ pub fn load_resource_contract_sources_unioned(
     let mut revisions = BTreeMap::new();
     let mut library_versions = BTreeMap::new();
     let mut contract_dependencies: BTreeMap<String, Vec<_>> = BTreeMap::new();
-    let mut function_scopes = BTreeMap::<String, qcore_schemas::contract::PlatformScope>::new();
     let mut written_on_return: BTreeMap<String, Vec<_>> = BTreeMap::new();
 
     for (path, source) in sources {
@@ -1234,82 +1233,94 @@ pub fn load_resource_contract_sources_unioned(
                 ));
             }
             let loaded = load_function_in(decl, &aliases).map_err(|e| format!("{context}: {e}"))?;
-            if contracts.functions().contains_key(&decl.name) {
-                let is_plain = loaded.ffi.is_none()
-                    && loaded.relational.is_none()
-                    && loaded.owned_unless.is_none()
-                    && loaded.retaining.is_none()
-                    && loaded.review.is_empty();
-                if !is_plain {
+            if !scope.is_unrestricted() {
+                // Card PLATFORM-ONLY-DECLARATION-SCOPE: never an entry of a
+                // table every target reads.
+                let declaration = platform_declaration(loaded, scope, &context)?;
+                let siblings = contracts.platform_functions().get(&decl.name);
+                let siblings = siblings.map_or(&[][..], Vec::as_slice);
+                let plain = declaration.is_plain() && siblings.iter().all(|v| v.is_plain());
+                let beside = contracts.functions().contains_key(&decl.name) || !siblings.is_empty();
+                if beside && !plain {
                     return Err(format!(
                         "{context}: cannot union `{}` with non-plain custody declaration",
                         decl.name
                     ));
                 }
-                let existing_scope = function_scopes.get(&decl.name).cloned().unwrap_or_default();
-                if existing_scope == scope {
+                let same = declaration.scope.canonical();
+                if let Some(sibling) = siblings.iter().find(|v| v.scope.canonical() == same) {
+                    if sibling.revision != declaration.revision
+                        || sibling.written != declaration.written
+                    {
+                        return Err(format!(
+                            "{context}: cannot union `{}`: its declarations for one platform \
+                             differ in revision mode or return-correlated writes",
+                            decl.name
+                        ));
+                    }
                     contracts
-                        .union_contract(&decl.name, loaded.contract)
+                        .union_platform_contract(&decl.name, &same, &declaration.contract)
                         .map_err(|conflict| {
                             format!(
                                 "{context}: cannot union function contract `{}`: {conflict}",
                                 decl.name
                             )
                         })?;
-                    if !loaded.written.is_empty() {
-                        let entry = written_on_return.entry(decl.name.clone()).or_default();
-                        for w in loaded.written {
-                            if !entry.contains(&w) {
-                                entry.push(w);
-                            }
-                        }
-                    }
-                    if !loaded.contract_dependencies.is_empty() {
-                        let entry = contract_dependencies.entry(decl.name.clone()).or_default();
-                        for written in &loaded.contract_dependencies {
-                            let dep = written.of("", &decl.name, path);
-                            if !entry.contains(&dep) {
-                                entry.push(dep);
-                            }
-                        }
-                    }
                     continue;
                 }
-                if scope.is_unrestricted() {
-                    if let Some(prev) = contracts.remove_contract(&decl.name) {
-                        let markers = revisions.remove(&decl.name);
-                        contracts.insert_platform_contract(
-                            &decl.name,
-                            existing_scope,
-                            prev,
-                            markers,
-                        );
-                    }
-                    if let Some(revision) = loaded.revision {
-                        revisions.insert(decl.name.clone(), revision);
-                    }
-                    contracts.insert_contract(&decl.name, loaded.contract);
-                    function_scopes.insert(decl.name.clone(), scope);
-                    continue;
-                }
-                let overlaps_existing_override = contracts
-                    .platform_functions()
-                    .get(&decl.name)
-                    .is_some_and(|variants| variants.iter().any(|v| v.scope.overlaps(&scope)));
-                let overlaps_base =
-                    !existing_scope.is_unrestricted() && existing_scope.overlaps(&scope);
-                if overlaps_existing_override || overlaps_base {
+                if siblings.iter().any(|v| v.scope.overlaps(&same)) {
                     return Err(format!(
                         "{context}: overlapping platform scopes for `{}` cannot union",
                         decl.name
                     ));
                 }
-                contracts.insert_platform_contract(
-                    &decl.name,
-                    scope,
-                    loaded.contract,
-                    loaded.revision,
-                );
+                contracts.insert_platform_contract(&decl.name, declaration);
+                continue;
+            }
+            let is_plain = loaded.ffi.is_none()
+                && loaded.relational.is_none()
+                && loaded.owned_unless.is_none()
+                && loaded.retaining.is_none()
+                && loaded.review.is_empty();
+            if !is_plain
+                && (contracts.functions().contains_key(&decl.name)
+                    || contracts.platform_functions().contains_key(&decl.name))
+                || contracts
+                    .platform_functions()
+                    .get(&decl.name)
+                    .is_some_and(|siblings| siblings.iter().any(|v| !v.is_plain()))
+            {
+                return Err(format!(
+                    "{context}: cannot union `{}` with non-plain custody declaration",
+                    decl.name
+                ));
+            }
+            if contracts.functions().contains_key(&decl.name) {
+                contracts
+                    .union_contract(&decl.name, loaded.contract)
+                    .map_err(|conflict| {
+                        format!(
+                            "{context}: cannot union function contract `{}`: {conflict}",
+                            decl.name
+                        )
+                    })?;
+                if !loaded.written.is_empty() {
+                    let entry = written_on_return.entry(decl.name.clone()).or_default();
+                    for w in loaded.written {
+                        if !entry.contains(&w) {
+                            entry.push(w);
+                        }
+                    }
+                }
+                if !loaded.contract_dependencies.is_empty() {
+                    let entry = contract_dependencies.entry(decl.name.clone()).or_default();
+                    for written in &loaded.contract_dependencies {
+                        let dep = written.of("", &decl.name, path);
+                        if !entry.contains(&dep) {
+                            entry.push(dep);
+                        }
+                    }
+                }
                 continue;
             }
             if let Some(revision) = loaded.revision {
@@ -1344,7 +1355,6 @@ pub fn load_resource_contract_sources_unioned(
                 }
             } else if loaded.review.is_empty() {
                 contracts.insert_contract(&decl.name, loaded.contract);
-                function_scopes.insert(decl.name.clone(), scope);
                 if !loaded.written.is_empty() {
                     written_on_return.insert(decl.name.clone(), loaded.written);
                 }
@@ -1393,11 +1403,6 @@ fn load_resource_contract_sources_strict(
     // Card QUIRIN-AUDIT-CONNECT: the declared contract dependencies of every
     // declaration that states one, pending declarations included.
     let mut contract_dependencies: BTreeMap<String, Vec<_>> = BTreeMap::new();
-    // Track the platform scope of the first declaration inserted into
-    // `contracts.functions()` so disjoint `[[quant #platform ...]]` overrides
-    // (e.g. Winsock2 on Windows beside POSIX `libc/socket.qv`) can coexist
-    // commutatively while overlapping scopes still refuse fail-closed.
-    let mut function_scopes = BTreeMap::<String, qcore_schemas::contract::PlatformScope>::new();
     for (path, source) in sources {
         reject_retired_premise_directive(path, source)?;
         reject_unresolved_inclusion(path, source)?;
@@ -1431,78 +1436,52 @@ fn load_resource_contract_sources_strict(
             {
                 return Ok(Err(context));
             }
-            if contracts.functions().contains_key(&decl.name) {
-                let existing_scope = function_scopes.get(&decl.name).cloned().unwrap_or_default();
-                let loaded =
-                    load_function_in(decl, &aliases).map_err(|e| format!("{context}: {e}"))?;
+            if contracts.functions().contains_key(&decl.name) && scope.is_unrestricted() {
+                return Ok(Err(context));
+            }
+            let loaded = load_function_in(decl, &aliases).map_err(|e| format!("{context}: {e}"))?;
+            let siblings = contracts.platform_functions().get(&decl.name);
+            let siblings = siblings.map_or(&[][..], Vec::as_slice);
+            let siblings_plain = siblings.iter().all(|sibling| sibling.is_plain());
+            if !scope.is_unrestricted() {
+                // Card PLATFORM-ONLY-DECLARATION-SCOPE: a scoped declaration
+                // is recorded with its scope whether or not the function has
+                // a default one, and stands in no table until a target its
+                // scope admits is known. Disjoint scopes coexist in either
+                // loading order; overlapping ones are duplicates.
+                let declaration = platform_declaration(loaded, scope, &context)?;
+                let beside = contracts.functions().contains_key(&decl.name) || !siblings.is_empty();
+                if beside && !declaration.written.is_empty() {
+                    return Err(sibling_statement_refused(&context));
+                }
+                if beside && !(declaration.is_plain() && siblings_plain)
+                    || siblings
+                        .iter()
+                        .any(|sibling| sibling.scope.overlaps(&declaration.scope))
+                {
+                    return Ok(Err(context));
+                }
+                contracts.insert_platform_contract(&decl.name, declaration);
+                continue;
+            }
+            if !siblings.is_empty() {
                 // Card CONTRACT-PIN-PER-PLATFORM: these three tables hold one
-                // entry per name and are read whatever the target, so a
-                // platform pair stating one would lend it to its sibling.
+                // entry per name and are read whatever the target.
                 if loaded.library_version.is_some()
                     || !loaded.contract_dependencies.is_empty()
                     || !loaded.written.is_empty()
-                    || (scope.is_unrestricted()
-                        && (library_versions.contains_key(&decl.name)
-                            || contract_dependencies.contains_key(&decl.name)))
                 {
-                    return Err(format!(
-                        "{context}: a function with `[[quant #platform ...]]` declarations may \
-                         state a library version range, a linkage dependency or a \
-                         return-correlated write only in a default declaration loaded first"
-                    ));
+                    return Err(sibling_statement_refused(&context));
                 }
                 let is_plain = loaded.ffi.is_none()
                     && loaded.relational.is_none()
                     && loaded.owned_unless.is_none()
                     && loaded.retaining.is_none()
                     && loaded.review.is_empty();
-                if !is_plain {
+                if !is_plain || !siblings_plain {
                     return Ok(Err(context));
                 }
-                if scope.is_unrestricted() {
-                    if existing_scope.is_unrestricted() {
-                        return Ok(Err(context));
-                    }
-                    // Promote the earlier platform-scoped declaration into
-                    // `platform_functions` and install this unrestricted
-                    // declaration as the default.
-                    if let Some(prev) = contracts.remove_contract(&decl.name) {
-                        // Each declaration keeps its own markers.
-                        let markers = revisions.remove(&decl.name);
-                        contracts.insert_platform_contract(
-                            &decl.name,
-                            existing_scope,
-                            prev,
-                            markers,
-                        );
-                    }
-                    if let Some(revision) = loaded.revision {
-                        revisions.insert(decl.name.clone(), revision);
-                    }
-                    contracts.insert_contract(&decl.name, loaded.contract);
-                    function_scopes.insert(decl.name.clone(), scope);
-                    continue;
-                }
-                // Incoming declaration is platform-scoped: refuse if its scope
-                // overlaps any existing platform override or a non-default base.
-                let overlaps_existing_override = contracts
-                    .platform_functions()
-                    .get(&decl.name)
-                    .is_some_and(|variants| variants.iter().any(|v| v.scope.overlaps(&scope)));
-                let overlaps_base =
-                    !existing_scope.is_unrestricted() && existing_scope.overlaps(&scope);
-                if overlaps_existing_override || overlaps_base {
-                    return Ok(Err(context));
-                }
-                contracts.insert_platform_contract(
-                    &decl.name,
-                    scope,
-                    loaded.contract,
-                    loaded.revision,
-                );
-                continue;
             }
-            let loaded = load_function_in(decl, &aliases).map_err(|e| format!("{context}: {e}"))?;
             if let Some(revision) = loaded.revision {
                 revisions.insert(decl.name.clone(), revision);
             }
@@ -1551,7 +1530,6 @@ fn load_resource_contract_sources_strict(
                 contracts.insert_written_on_return(&decl.name, loaded.written);
             } else if loaded.review.is_empty() {
                 contracts.insert_contract(&decl.name, loaded.contract);
-                function_scopes.insert(decl.name.clone(), scope);
                 // Card OUT-PARAM-ON-RETURN-INIT: beside its custody entry.
                 contracts.insert_written_on_return(&decl.name, loaded.written);
             } else {
@@ -1573,6 +1551,54 @@ fn load_resource_contract_sources_strict(
     contracts.set_library_versions(library_versions);
     contracts.set_contract_dependencies(contract_dependencies);
     Ok(Ok(contracts))
+}
+
+fn sibling_statement_refused(context: &str) -> String {
+    format!(
+        "{context}: a function with `[[quant #platform ...]]` declarations may state a library \
+         version range, a linkage dependency or a return-correlated write only in a default \
+         declaration loaded first"
+    )
+}
+
+/// Card PLATFORM-ONLY-DECLARATION-SCOPE: `loaded`, stated under `scope`, as
+/// the platform-scoped declaration the environment records.
+///
+/// # Errors
+///
+/// Refuses a declaration stating what is read whatever the target: a library
+/// version range, a linkage dependency, a review marker, an owned-unless
+/// result or a `#c_ffi` import. Recording one would put it in force where its
+/// scope does not apply.
+fn platform_declaration(
+    loaded: LoadedDeclaration,
+    scope: qcore_schemas::contract::PlatformScope,
+    context: &str,
+) -> Result<qcore_schemas::contract::PlatformScopedContract, String> {
+    if loaded.library_version.is_some() || !loaded.contract_dependencies.is_empty() {
+        return Err(sibling_statement_refused(context));
+    }
+    if !loaded.review.is_empty() || loaded.owned_unless.is_some() || loaded.ffi.is_some() {
+        return Err(format!(
+            "{context}: a `[[quant #platform ...]]` declaration may not carry a review marker, \
+             an owned-unless result or a `#c_ffi` marker: their tables hold no platform scope"
+        ));
+    }
+    let contract = if let Some(relational) = &loaded.relational {
+        (relational.classes.first())
+            .map(|class| class.contract.clone())
+            .ok_or_else(|| format!("{context}: no return-code class"))?
+    } else if let Some(retaining) = &loaded.retaining {
+        retaining.contract.clone()
+    } else {
+        loaded.contract
+    };
+    let mut declaration =
+        qcore_schemas::contract::PlatformScopedContract::plain(scope, contract, loaded.revision);
+    declaration.relational = loaded.relational;
+    declaration.retaining = loaded.retaining;
+    declaration.written = loaded.written;
+    Ok(declaration)
 }
 
 /// Card **GATEWAY-ANALYSIS-PATH-OPTIMIZATION**: one declared module text as
@@ -1686,24 +1712,125 @@ fn module_reading(path: &str, source: &str) -> std::sync::Arc<Result<ModuleReadi
     reading
 }
 
+/// Card PLATFORM-ONLY-DECLARATION-SCOPE: declared module texts and the target
+/// they are read under. An environment brings the target it is specialised to,
+/// and one that has none reads no platform-scoped declaration. Texts alone are
+/// read whole: that is an inventory of what they declare, whatever the target,
+/// and no statement of what is in force.
+#[derive(Clone, Copy, Debug)]
+pub struct DeclaredSources<'a> {
+    sources: &'a BTreeMap<String, String>,
+    reading: Reading<'a>,
+}
+
+#[derive(Clone, Copy, Debug)]
+enum Reading<'a> {
+    Inventory,
+    InForce(Option<&'a str>),
+}
+
+impl<'a> From<&'a BTreeMap<String, String>> for DeclaredSources<'a> {
+    fn from(sources: &'a BTreeMap<String, String>) -> Self {
+        Self {
+            sources,
+            reading: Reading::Inventory,
+        }
+    }
+}
+
+impl<'a> From<&'a ResourceContracts> for DeclaredSources<'a> {
+    fn from(contracts: &'a ResourceContracts) -> Self {
+        Self {
+            sources: contracts.source_assumptions(),
+            reading: Reading::InForce(contracts.active_target()),
+        }
+    }
+}
+
+/// The platform scopes `sources` state, by function. A module that does not
+/// read states none here: every reader refuses it.
+fn platform_scopes(
+    sources: &BTreeMap<String, String>,
+) -> BTreeMap<String, Vec<qcore_schemas::contract::PlatformScope>> {
+    let mut scopes = BTreeMap::<String, Vec<_>>::new();
+    for (path, source) in sources {
+        if let Ok(reading) = module_reading(path, source).as_ref() {
+            for declaration in &reading.declarations {
+                if !declaration.scope.is_unrestricted() {
+                    scopes
+                        .entry(declaration.name.clone())
+                        .or_default()
+                        .push(declaration.scope.clone());
+                }
+            }
+        }
+    }
+    scopes
+}
+
+/// Whether the declaration of `name` stated under `scope` is the one that
+/// applies under `target`: the unique scoped one matching it, else the
+/// default; none where several match or the target is unknown. Without a
+/// target a scoped declaration applies nowhere.
+fn applies(
+    scopes: &BTreeMap<String, Vec<qcore_schemas::contract::PlatformScope>>,
+    name: &str,
+    scope: &qcore_schemas::contract::PlatformScope,
+    target: Option<&str>,
+) -> bool {
+    let Some(siblings) = scopes.get(name) else {
+        return true;
+    };
+    let Some(triple) = target else {
+        return scope.is_unrestricted();
+    };
+    if triple == ResourceContracts::UNKNOWN_TARGET {
+        return false;
+    }
+    match siblings
+        .iter()
+        .filter(|sibling| sibling.matches_target_triple(triple))
+        .count()
+    {
+        0 => scope.is_unrestricted(),
+        1 => !scope.is_unrestricted() && scope.matches_target_triple(triple),
+        _ => false,
+    }
+}
+
 /// Visit every declaration of `sources` as the readers below did: module by
 /// module in path order, a module's rejection first, then each declaration
 /// in source order, a load failure ending the walk with `CONTEXT: ERROR`.
 /// `visit` gets the name, the context and the loaded declaration, and may end
 /// the walk with its own error.
+///
+/// Card PLATFORM-ONLY-DECLARATION-SCOPE: for an environment only the
+/// declaration of a name that applies under its target is visited, as
+/// [`ResourceContracts::specialize_for_target`] selects it. Without a target a
+/// platform-scoped declaration applies nowhere. Every module is still read
+/// whole, so a rejected one refuses as before.
 fn each_loaded_declaration(
-    sources: &BTreeMap<String, String>,
+    DeclaredSources { sources, reading }: DeclaredSources<'_>,
     mut visit: impl FnMut(&str, &str, &LoadedDeclaration) -> Result<(), String>,
 ) -> Result<(), String> {
+    let scopes = platform_scopes(sources);
     for (path, source) in sources {
-        let reading = module_reading(path, source);
-        let reading = reading.as_ref().as_ref().map_err(Clone::clone)?;
-        for declaration in &reading.declarations {
+        let module = module_reading(path, source);
+        let module = module.as_ref().as_ref().map_err(Clone::clone)?;
+        for declaration in &module.declarations {
             let loaded = declaration
                 .loaded
                 .as_ref()
                 .map_err(|e| format!("{}: {e}", declaration.context))?;
-            visit(&declaration.name, &declaration.context, loaded)?;
+            let visited = match reading {
+                Reading::Inventory => true,
+                Reading::InForce(target) => {
+                    applies(&scopes, &declaration.name, &declaration.scope, target)
+                }
+            };
+            if visited {
+                visit(&declaration.name, &declaration.context, loaded)?;
+            }
         }
     }
     Ok(())
@@ -1714,9 +1841,11 @@ fn each_loaded_declaration(
 /// Derived from the same trusted texts [`load_resource_contract_sources`]
 /// reads, and total-or-reject in the same way: a source set this loader would
 /// reject yields an error here too, never a partial set.
-pub fn variadic_data_tails(sources: &BTreeMap<String, String>) -> Result<BTreeSet<String>, String> {
+pub fn variadic_data_tails<'a>(
+    sources: impl Into<DeclaredSources<'a>>,
+) -> Result<BTreeSet<String>, String> {
     let mut tails = BTreeSet::new();
-    each_loaded_declaration(sources, |name, _, loaded| {
+    each_loaded_declaration(sources.into(), |name, _, loaded| {
         if loaded.variadic_data_tail {
             tails.insert(name.to_owned());
         }
@@ -1728,11 +1857,11 @@ pub fn variadic_data_tails(sources: &BTreeMap<String, String>) -> Result<BTreeSe
 /// The names declaring a `resource_variadic_borrowed_tail()` in `sources`
 /// (card **CG26-VARIADICS**): a subset of [`variadic_data_tails`], derived and
 /// total-or-reject in the same way.
-pub fn variadic_borrowed_tails(
-    sources: &BTreeMap<String, String>,
+pub fn variadic_borrowed_tails<'a>(
+    sources: impl Into<DeclaredSources<'a>>,
 ) -> Result<BTreeSet<String>, String> {
     let mut tails = BTreeSet::new();
-    each_loaded_declaration(sources, |name, _, loaded| {
+    each_loaded_declaration(sources.into(), |name, _, loaded| {
         if loaded.variadic_borrowed_tail {
             tails.insert(name.to_owned());
         }
@@ -1746,9 +1875,11 @@ pub fn variadic_borrowed_tails(
 ///
 /// Derived from the same trusted texts [`load_resource_contract_sources`]
 /// reads, and total-or-reject in the same way as [`variadic_data_tails`].
-pub fn no_return_callees(sources: &BTreeMap<String, String>) -> Result<BTreeSet<String>, String> {
+pub fn no_return_callees<'a>(
+    sources: impl Into<DeclaredSources<'a>>,
+) -> Result<BTreeSet<String>, String> {
     let mut callees = BTreeSet::new();
-    each_loaded_declaration(sources, |name, _, loaded| {
+    each_loaded_declaration(sources.into(), |name, _, loaded| {
         if loaded.no_return {
             callees.insert(name.to_owned());
         }
@@ -1761,11 +1892,11 @@ pub fn no_return_callees(sources: &BTreeMap<String, String>) -> Result<BTreeSet<
 ///
 /// Derived from the same trusted texts [`load_resource_contract_sources`]
 /// reads, and total-or-reject in the same way as [`no_return_callees`].
-pub fn non_local_exit_callees(
-    sources: &BTreeMap<String, String>,
+pub fn non_local_exit_callees<'a>(
+    sources: impl Into<DeclaredSources<'a>>,
 ) -> Result<BTreeSet<String>, String> {
     let mut callees = BTreeSet::new();
-    each_loaded_declaration(sources, |name, _, loaded| {
+    each_loaded_declaration(sources.into(), |name, _, loaded| {
         if loaded.non_local_exit {
             callees.insert(name.to_owned());
         }
@@ -1786,20 +1917,36 @@ pub fn non_local_exit_callees(
 pub fn declared_abi_signatures(
     sources: &BTreeMap<String, String>,
 ) -> Result<BTreeMap<String, DeclaredAbiSignature>, String> {
-    declared_abi_signatures_for_target(sources, None)
+    // Card PLATFORM-ONLY-DECLARATION-SCOPE: an inventory of the texts, not of
+    // what is in force: every function is listed, by its default declaration
+    // or, where it has none, its first platform-scoped one.
+    let mut signatures = declared_abi_signatures_for_target(sources, None)?;
+    for (path, source) in sources {
+        if let Ok(module) = module_reading(path, source).as_ref() {
+            for declaration in &module.declarations {
+                if let Ok(loaded) = &declaration.loaded {
+                    signatures
+                        .entry(declaration.name.clone())
+                        .or_insert_with(|| loaded.abi.clone());
+                }
+            }
+        }
+    }
+    Ok(signatures)
 }
 
-/// Target-aware variant of [`declared_abi_signatures`]: when a function has a
-/// platform-scoped override (`[[quant #platform ...]]`) matching `target`,
-/// returns that override's declared ABI signature; overlapping scopes still
-/// fail closed as duplicates.
+/// Target-aware variant of [`declared_abi_signatures`]: the declared ABI
+/// signature of the declaration that applies under `target` (as
+/// [`ResourceContracts::specialize_for_target`] selects it); without a target
+/// a platform-scoped declaration states none. Overlapping scopes and two
+/// default declarations still fail closed as duplicates.
 pub fn declared_abi_signatures_for_target(
     sources: &BTreeMap<String, String>,
     target: Option<&str>,
 ) -> Result<BTreeMap<String, DeclaredAbiSignature>, String> {
-    use qcore_schemas::contract::PlatformScope;
-    let mut default_abis = BTreeMap::<String, (PlatformScope, DeclaredAbiSignature)>::new();
-    let mut platform_abis = BTreeMap::<String, Vec<(PlatformScope, DeclaredAbiSignature)>>::new();
+    let scopes = platform_scopes(sources);
+    let mut seen = DeclaredScopes::default();
+    let mut signatures = BTreeMap::new();
     for (path, source) in sources {
         let reading = module_reading(path, source);
         let reading = reading.as_ref().as_ref().map_err(Clone::clone)?;
@@ -1808,67 +1955,41 @@ pub fn declared_abi_signatures_for_target(
                 .loaded
                 .as_ref()
                 .map_err(|e| format!("{}: {e}", declaration.context))?;
-            let name = &declaration.name;
-            let scope = &declaration.scope;
-            if let Some((existing_scope, _)) = default_abis.get(name) {
-                if scope.is_unrestricted() {
-                    if existing_scope.is_unrestricted() {
-                        return Err(format!(
-                            "{}: duplicate function contract",
-                            declaration.context
-                        ));
-                    }
-                    let (prev_scope, prev_abi) = default_abis.remove(name).unwrap();
-                    platform_abis
-                        .entry(name.clone())
-                        .or_default()
-                        .push((prev_scope, prev_abi));
-                    default_abis.insert(name.clone(), (scope.clone(), loaded.abi.clone()));
-                } else {
-                    let overlaps_override = platform_abis
-                        .get(name)
-                        .is_some_and(|vs| vs.iter().any(|(s, _)| s.overlaps(scope)));
-                    let overlaps_base =
-                        !existing_scope.is_unrestricted() && existing_scope.overlaps(scope);
-                    if overlaps_override || overlaps_base {
-                        return Err(format!(
-                            "{}: duplicate function contract",
-                            declaration.context
-                        ));
-                    }
-                    platform_abis
-                        .entry(name.clone())
-                        .or_default()
-                        .push((scope.clone(), loaded.abi.clone()));
-                }
-            } else {
-                default_abis.insert(name.clone(), (scope.clone(), loaded.abi.clone()));
+            let (name, scope) = (&declaration.name, &declaration.scope);
+            if !seen.admit(name, scope) {
+                return Err(format!(
+                    "{}: duplicate function contract",
+                    declaration.context
+                ));
             }
-        }
-    }
-    let mut signatures: BTreeMap<String, DeclaredAbiSignature> = default_abis
-        .into_iter()
-        .map(|(name, (_, abi))| (name, abi))
-        .collect();
-    if let Some(triple) = target {
-        for (name, variants) in platform_abis {
-            let matching: Vec<&DeclaredAbiSignature> = variants
-                .iter()
-                .filter(|(scope, _)| scope.matches_target_triple(triple))
-                .map(|(_, abi)| abi)
-                .collect();
-            match matching.as_slice() {
-                [only] => {
-                    signatures.insert(name, (*only).clone());
-                }
-                [] => {}
-                _ => {
-                    signatures.remove(&name);
-                }
+            if applies(&scopes, name, scope, target) {
+                signatures.insert(name.clone(), loaded.abi.clone());
             }
         }
     }
     Ok(signatures)
+}
+
+/// The declarations met so far, by name: one default at most, and scoped ones
+/// no target admits two of.
+#[derive(Default)]
+struct DeclaredScopes(BTreeMap<String, Vec<qcore_schemas::contract::PlatformScope>>);
+
+impl DeclaredScopes {
+    /// Record `name` under `scope`; `false` when it repeats a declaration.
+    fn admit(&mut self, name: &str, scope: &qcore_schemas::contract::PlatformScope) -> bool {
+        let known = self.0.entry(name.to_owned()).or_default();
+        let repeats =
+            known.iter().any(
+                |other| match (other.is_unrestricted(), scope.is_unrestricted()) {
+                    (true, true) => true,
+                    (false, false) => other.overlaps(scope),
+                    _ => false,
+                },
+            );
+        known.push(scope.clone());
+        !repeats
+    }
 }
 
 /// The declared C ABI projections of an environment, rederived from its
@@ -1943,11 +2064,11 @@ pub fn declared_abi_signatures_of_cached(
 /// yields an error here too, never a partial set. A function with no premise is
 /// absent from the map, which is *unrestricted* — so a consumer must treat an
 /// error as a refusal rather than as an empty map.
-pub fn literal_argument_premises(
-    sources: &BTreeMap<String, String>,
+pub fn literal_argument_premises<'a>(
+    sources: impl Into<DeclaredSources<'a>>,
 ) -> Result<BTreeMap<String, Vec<DeclaredLiteralArgument>>, String> {
     let mut premises = BTreeMap::new();
-    each_loaded_declaration(sources, |name, context, loaded| {
+    each_loaded_declaration(sources.into(), |name, context, loaded| {
         if !loaded.literal_arguments.is_empty() {
             // Function names are unique across a selection, so a name that
             // is already present is a duplicate declaration, which
@@ -1978,7 +2099,7 @@ pub fn declared_literal_argument_premises(
     if contracts.source_assumptions().is_empty() {
         return Ok(BTreeMap::new());
     }
-    literal_argument_premises(contracts.source_assumptions())
+    literal_argument_premises(contracts)
 }
 
 /// The declarations of `sources` that carry `requires resource_body_checked;`
@@ -1989,11 +2110,11 @@ pub fn declared_literal_argument_premises(
 /// as a refusal of every declaration it cannot classify, never as an empty
 /// set: an empty set would trust a specification as a declaration, which is
 /// the fail-open direction.
-pub fn checked_specifications(
-    sources: &BTreeMap<String, String>,
+pub fn checked_specifications<'a>(
+    sources: impl Into<DeclaredSources<'a>>,
 ) -> Result<BTreeSet<String>, String> {
     let mut checked = BTreeSet::new();
-    each_loaded_declaration(sources, |name, _, loaded| {
+    each_loaded_declaration(sources.into(), |name, _, loaded| {
         if loaded.body_checked {
             checked.insert(name.to_owned());
         }
@@ -2011,7 +2132,7 @@ pub fn declared_checked_specifications(
     if contracts.source_assumptions().is_empty() {
         return Ok(BTreeSet::new());
     }
-    checked_specifications(contracts.source_assumptions())
+    checked_specifications(contracts)
 }
 
 /// The variadic data tails of an environment, rederived from its **retained
@@ -2026,7 +2147,7 @@ pub fn declared_variadic_data_tails(
     if contracts.source_assumptions().is_empty() {
         return Ok(BTreeSet::new());
     }
-    variadic_data_tails(contracts.source_assumptions())
+    variadic_data_tails(contracts)
 }
 
 /// The borrowed variadic tails of an environment (card **CG26-VARIADICS**),
@@ -2038,7 +2159,7 @@ pub fn declared_variadic_borrowed_tails(
     if contracts.source_assumptions().is_empty() {
         return Ok(BTreeSet::new());
     }
-    variadic_borrowed_tails(contracts.source_assumptions())
+    variadic_borrowed_tails(contracts)
 }
 
 /// The no-return callees of an environment, rederived from its **retained
@@ -2051,7 +2172,7 @@ pub fn declared_no_return_callees(
     if contracts.source_assumptions().is_empty() {
         return Ok(BTreeSet::new());
     }
-    no_return_callees(contracts.source_assumptions())
+    no_return_callees(contracts)
 }
 
 /// The non-local-exit callees of an environment, rederived from its **retained
@@ -2062,7 +2183,7 @@ pub fn declared_non_local_exit_callees(
     if contracts.source_assumptions().is_empty() {
         return Ok(BTreeSet::new());
     }
-    non_local_exit_callees(contracts.source_assumptions())
+    non_local_exit_callees(contracts)
 }
 
 /// Recheck a declarative environment against its declared trusted sources
@@ -2157,7 +2278,9 @@ fn declared_platform_functions(
     for (name, variants) in &mut declared {
         for variant in variants {
             if let Some(withheld) = variant.withheld.take()
-                && withheld.contract != variant.contract
+                && (withheld.contract != variant.contract
+                    || withheld.relational != variant.relational
+                    || withheld.retaining != variant.retaining)
             {
                 return Err(format!(
                     "`{name}` is withheld for a platform with a contract it does not declare"
@@ -6040,11 +6163,11 @@ pub(crate) fn premise_clause(source: &str) -> Result<Option<DeclaredPremise>, St
 /// literal-argument premises. A declaration with none is absent.
 /// Total-or-reject exactly as [`literal_argument_premises`]; read by the
 /// audit's dependency report only, never by a verdict.
-pub fn declaration_premises(
-    sources: &BTreeMap<String, String>,
+pub fn declaration_premises<'a>(
+    sources: impl Into<DeclaredSources<'a>>,
 ) -> Result<BTreeMap<String, Vec<DeclaredPremise>>, String> {
     let mut premises = BTreeMap::new();
-    each_loaded_declaration(sources, |name, context, loaded| {
+    each_loaded_declaration(sources.into(), |name, context, loaded| {
         if !loaded.premises.is_empty()
             && premises
                 .insert(name.to_owned(), loaded.premises.clone())
@@ -6119,18 +6242,18 @@ pub fn declared_premises(
     if contracts.source_assumptions().is_empty() {
         return Ok(BTreeMap::new());
     }
-    declaration_premises(contracts.source_assumptions())
+    declaration_premises(contracts)
 }
 
 /// The loop-owner obligations `sources` declares, keyed by function name
 /// (card W47-LOOP-OWNER-CONTRACTS). Total-or-reject exactly as
 /// [`literal_argument_premises`]: a consumer must treat an error as a refusal
 /// of every call it cannot classify, never as an empty map.
-pub fn loop_owner_obligations(
-    sources: &BTreeMap<String, String>,
+pub fn loop_owner_obligations<'a>(
+    sources: impl Into<DeclaredSources<'a>>,
 ) -> Result<BTreeMap<String, DeclaredLoopOwner>, String> {
     let mut obligations = BTreeMap::new();
-    each_loaded_declaration(sources, |name, context, loaded| {
+    each_loaded_declaration(sources.into(), |name, context, loaded| {
         if let Some(obligation) = loaded.loop_owner
             && obligations.insert(name.to_owned(), obligation).is_some()
         {
@@ -6149,7 +6272,7 @@ pub fn declared_loop_owner_obligations(
     if contracts.source_assumptions().is_empty() {
         return Ok(BTreeMap::new());
     }
-    loop_owner_obligations(contracts.source_assumptions())
+    loop_owner_obligations(contracts)
 }
 
 /// `resource_thread_sync(OBJECT[, MUTEX], OPERATION)`, exactly (card
@@ -6252,11 +6375,11 @@ fn thread_sync_declaration(
 /// The thread-synchronization obligations `sources` declares, keyed by
 /// function name (card W47-CONDVAR-JOIN-PUBLICATION). Total-or-reject exactly
 /// as [`loop_owner_obligations`].
-pub fn thread_sync_obligations(
-    sources: &BTreeMap<String, String>,
+pub fn thread_sync_obligations<'a>(
+    sources: impl Into<DeclaredSources<'a>>,
 ) -> Result<BTreeMap<String, DeclaredThreadSync>, String> {
     let mut obligations = BTreeMap::new();
-    each_loaded_declaration(sources, |name, context, loaded| {
+    each_loaded_declaration(sources.into(), |name, context, loaded| {
         if let Some(obligation) = loaded.thread_sync
             && obligations.insert(name.to_owned(), obligation).is_some()
         {
@@ -6275,7 +6398,7 @@ pub fn declared_thread_sync_obligations(
     if contracts.source_assumptions().is_empty() {
         return Ok(BTreeMap::new());
     }
-    thread_sync_obligations(contracts.source_assumptions())
+    thread_sync_obligations(contracts)
 }
 
 /// `resource_lifecycle(PARAM, start|stop|destroy)`, exactly (card
@@ -6313,11 +6436,11 @@ fn lifecycle_clause(source: &str) -> Result<Option<(String, LifecycleOperation)>
 /// The lifecycle obligations `sources` declares, keyed by function name (card
 /// W47-FLB-LIB-LIFECYCLE). Total-or-reject exactly as
 /// [`loop_owner_obligations`].
-pub fn lifecycle_obligations(
-    sources: &BTreeMap<String, String>,
+pub fn lifecycle_obligations<'a>(
+    sources: impl Into<DeclaredSources<'a>>,
 ) -> Result<BTreeMap<String, DeclaredLifecycle>, String> {
     let mut obligations = BTreeMap::new();
-    each_loaded_declaration(sources, |name, context, loaded| {
+    each_loaded_declaration(sources.into(), |name, context, loaded| {
         if let Some(obligation) = loaded.lifecycle
             && obligations.insert(name.to_owned(), obligation).is_some()
         {
@@ -6336,7 +6459,7 @@ pub fn declared_lifecycle_obligations(
     if contracts.source_assumptions().is_empty() {
         return Ok(BTreeMap::new());
     }
-    lifecycle_obligations(contracts.source_assumptions())
+    lifecycle_obligations(contracts)
 }
 
 /// `resource_literal_argument(PARAM, LITERAL)`, exactly (card HASH-CLAUSE).

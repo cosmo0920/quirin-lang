@@ -94,6 +94,11 @@ by `crates/qcore-audit/tests/contract_pin_per_platform.rs`, which reads
 #print axioms QCore.ContractRevisionMode.two_matching_overrides_admit_nothing
 #print axioms QCore.ContractRevisionMode.a_pin_kept_by_name_admits_an_unreviewed_declaration
 #print axioms QCore.ContractRevisionMode.platform_vectors_hold
+#print axioms QCore.ContractRevisionMode.a_platform_only_function_is_admitted_only_in_scope
+#print axioms QCore.ContractRevisionMode.a_platform_only_function_has_no_contract_elsewhere
+#print axioms QCore.ContractRevisionMode.an_unknown_target_admits_no_scoped_function
+#print axioms QCore.ContractRevisionMode.an_override_taken_for_the_base_is_admitted_elsewhere
+#print axioms QCore.ContractRevisionMode.platform_only_vectors_hold
 
 -- The unit reason names the pin.
 #print axioms QCore.ContractRevisionMode.a_pin_held_summary_is_never_a_source_statement
