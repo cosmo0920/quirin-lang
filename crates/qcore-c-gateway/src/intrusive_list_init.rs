@@ -15,9 +15,10 @@
 //! Card U10 (`INTRUSIVE-LIST-HEAD-INIT`): `mk_list_init(&obj->head)`
 //! self-initialising embedded `struct mk_list` head with zero custody transfer.
 //!
-//! The decision table [`decide_list_head_init`], [`decision_verdict`], and
-//! [`DECISION_VECTORS`] mirror `QCore.IntrusiveListHeadInit`
-//! (`proof/QCore/IntrusiveListHeadInit.lean`).
+//! The decision table [`decide_list_head_init`] and [`decision_verdict`] mirror
+//! `QCore.IntrusiveListHeadInit` (`proof/QCore/IntrusiveListHeadInit.lean`);
+//! their vectors are single-source in
+//! `tests/vectors/intrusive_list_head_init.vectors.json`.
 
 /// Lifecycle state of the containing object `obj` in `&obj->head`,
 /// mirroring `QCore.IntrusiveListHeadInit.ObjState`.
@@ -168,135 +169,88 @@ impl InitCheckState {
     }
 }
 
-/// Exhaustive 14-entry decision table pinned against
-/// `QCore.IntrusiveListHeadInit.decisionVectors`.
-pub const DECISION_VECTORS: &[(ListHeadTarget, InitDecision, Verdict)] = &[
-    (
-        ListHeadTarget::LocalHead,
-        InitDecision::AdmitSelfInit,
-        Verdict::Safe,
-    ),
-    (
-        ListHeadTarget::ArbitraryPtr,
-        InitDecision::RefuseUnknown,
-        Verdict::Unknown,
-    ),
-    (
-        ListHeadTarget::EmbeddedMember {
-            obj_state: ObjState::Live,
-            head_state: HeadState::Uninit,
-        },
-        InitDecision::AdmitSelfInit,
-        Verdict::Safe,
-    ),
-    (
-        ListHeadTarget::EmbeddedMember {
-            obj_state: ObjState::Live,
-            head_state: HeadState::Empty,
-        },
-        InitDecision::AdmitSelfInit,
-        Verdict::Safe,
-    ),
-    (
-        ListHeadTarget::EmbeddedMember {
-            obj_state: ObjState::Live,
-            head_state: HeadState::NonEmpty,
-        },
-        InitDecision::RefuseUnsafeOrphanLeak,
-        Verdict::Unsafe,
-    ),
-    (
-        ListHeadTarget::EmbeddedMember {
-            obj_state: ObjState::Live,
-            head_state: HeadState::Unknown,
-        },
-        InitDecision::RefuseUnknown,
-        Verdict::Unknown,
-    ),
-    (
-        ListHeadTarget::EmbeddedMember {
-            obj_state: ObjState::Released,
-            head_state: HeadState::Uninit,
-        },
-        InitDecision::RefuseUnsafeUseAfterRelease,
-        Verdict::Unsafe,
-    ),
-    (
-        ListHeadTarget::EmbeddedMember {
-            obj_state: ObjState::Released,
-            head_state: HeadState::Empty,
-        },
-        InitDecision::RefuseUnsafeUseAfterRelease,
-        Verdict::Unsafe,
-    ),
-    (
-        ListHeadTarget::EmbeddedMember {
-            obj_state: ObjState::Released,
-            head_state: HeadState::NonEmpty,
-        },
-        InitDecision::RefuseUnsafeUseAfterRelease,
-        Verdict::Unsafe,
-    ),
-    (
-        ListHeadTarget::EmbeddedMember {
-            obj_state: ObjState::Released,
-            head_state: HeadState::Unknown,
-        },
-        InitDecision::RefuseUnsafeUseAfterRelease,
-        Verdict::Unsafe,
-    ),
-    (
-        ListHeadTarget::EmbeddedMember {
-            obj_state: ObjState::Unknown,
-            head_state: HeadState::Uninit,
-        },
-        InitDecision::RefuseUnknown,
-        Verdict::Unknown,
-    ),
-    (
-        ListHeadTarget::EmbeddedMember {
-            obj_state: ObjState::Unknown,
-            head_state: HeadState::Empty,
-        },
-        InitDecision::RefuseUnknown,
-        Verdict::Unknown,
-    ),
-    (
-        ListHeadTarget::EmbeddedMember {
-            obj_state: ObjState::Unknown,
-            head_state: HeadState::NonEmpty,
-        },
-        InitDecision::RefuseUnknown,
-        Verdict::Unknown,
-    ),
-    (
-        ListHeadTarget::EmbeddedMember {
-            obj_state: ObjState::Unknown,
-            head_state: HeadState::Unknown,
-        },
-        InitDecision::RefuseUnknown,
-        Verdict::Unknown,
-    ),
-];
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    /// Single-source decision vectors
+    /// (`tests/vectors/intrusive_list_head_init.vectors.json`), bound to
+    /// `QCore.Vectors.IntrusiveListHeadInitVectors`.
     #[test]
-    fn decision_vectors_match_lean_proof() {
-        assert_eq!(DECISION_VECTORS.len(), 14);
-        for &(target, expected_decision, expected_verdict) in DECISION_VECTORS {
-            let decision = decide_list_head_init(target);
-            assert_eq!(
-                decision, expected_decision,
-                "decision mismatch for {target:?}"
-            );
-            assert_eq!(
-                decision_verdict(decision),
-                expected_verdict,
-                "verdict mismatch for {target:?}"
-            );
+    fn decision_vectors_hold() {
+        let vf = crate::decision_vectors::VectorFile::from_json(include_str!(
+            "../tests/vectors/intrusive_list_head_init.vectors.json"
+        ));
+        let mut harness = vf.harness();
+        let targets = harness.assert_table(
+            "decision",
+            |row| {
+                let target = row.ctor("target");
+                let parsed = match target.ctor {
+                    "localHead" => ListHeadTarget::LocalHead,
+                    "arbitraryPtr" => ListHeadTarget::ArbitraryPtr,
+                    "embeddedMember" => ListHeadTarget::EmbeddedMember {
+                        obj_state: obj_of(target.arg_str(0, &row.id)),
+                        head_state: head_of(target.arg_str(1, &row.id)),
+                    },
+                    other => panic!("unknown ListHeadTarget `{other}`"),
+                };
+                decision_spelling(decide_list_head_init(parsed))
+            },
+            |row| row.expected_str(),
+        );
+        assert_eq!(targets.len(), 14);
+        let decisions = harness.assert_table(
+            "verdict",
+            |row| {
+                let decision = DECISIONS
+                    .into_iter()
+                    .find(|d| decision_spelling(*d) == row.str("decision"))
+                    .expect("a known decision");
+                match decision_verdict(decision) {
+                    Verdict::Safe => "safe",
+                    Verdict::Unknown => "unknown",
+                    Verdict::Unsafe => "unsafe_",
+                }
+            },
+            |row| row.expected_str(),
+        );
+        assert_eq!(decisions.len(), DECISIONS.len());
+        harness.finish();
+    }
+
+    const DECISIONS: [InitDecision; 4] = [
+        InitDecision::AdmitSelfInit,
+        InitDecision::RefuseUnknown,
+        InitDecision::RefuseUnsafeOrphanLeak,
+        InitDecision::RefuseUnsafeUseAfterRelease,
+    ];
+
+    fn decision_spelling(decision: InitDecision) -> &'static str {
+        match decision {
+            InitDecision::AdmitSelfInit => "admitSelfInit",
+            InitDecision::RefuseUnknown => "refuseUnknown",
+            InitDecision::RefuseUnsafeOrphanLeak => "refuseUnsafeOrphanLeak",
+            InitDecision::RefuseUnsafeUseAfterRelease => "refuseUnsafeUseAfterRelease",
+        }
+    }
+
+    fn obj_of(spelling: &str) -> ObjState {
+        match spelling {
+            "live" => ObjState::Live,
+            "released" => ObjState::Released,
+            "unknown" => ObjState::Unknown,
+            other => panic!("unknown ObjState `{other}`"),
+        }
+    }
+
+    fn head_of(spelling: &str) -> HeadState {
+        match spelling {
+            "uninit" => HeadState::Uninit,
+            "empty" => HeadState::Empty,
+            "nonEmpty" => HeadState::NonEmpty,
+            "unknown" => HeadState::Unknown,
+            other => panic!("unknown HeadState `{other}`"),
         }
     }
 

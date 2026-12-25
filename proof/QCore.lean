@@ -802,6 +802,7 @@ import QCore.Vectors.DuplicateTypedefReadingVectors
 import QCore.Vectors.FunctionLinkerParityVectors
 import QCore.Vectors.FunctionTypedefAbiVectors
 import QCore.Vectors.IndexTraversalVectors
+import QCore.Vectors.IntrusiveListHeadInitVectors
 import QCore.Vectors.LedgerSignednessVectors
 import QCore.Vectors.MemberPrepassSourceLocationVectors
 import QCore.Vectors.MemberSlotOutParamVectors

@@ -13,6 +13,7 @@
 -- limitations under the License.
 
 import QCore.IntrusiveListHeadInit
+import QCore.Vectors.IntrusiveListHeadInitVectors
 
 -- Card U10 (`INTRUSIVE-LIST-HEAD-INIT`): `mk_list_init(&obj->head)`.
 
@@ -45,7 +46,9 @@ import QCore.IntrusiveListHeadInit
 #print axioms QCore.IntrusiveListHeadInit.unknown_target_never_safe_under_continuation
 #print axioms QCore.IntrusiveListHeadInit.unsafe_target_stays_unsafe_under_continuation
 
--- Exhaustive shared decision vectors (pinned with Rust)
+-- Exhaustive decision table, and the generated vectors Rust reads
 #print axioms QCore.IntrusiveListHeadInit.all_targets_complete
 #print axioms QCore.IntrusiveListHeadInit.decision_vectors_cover_all_targets
 #print axioms QCore.IntrusiveListHeadInit.decision_vectors_hold
+#print axioms QCore.Vectors.IntrusiveListHeadInitVectors.decision_vectors_hold
+#print axioms QCore.Vectors.IntrusiveListHeadInitVectors.verdict_vectors_hold

@@ -1,0 +1,137 @@
+{
+  "cases": {
+    "address_of_local_arena_with_destroy_is_unsafe_invalid_release#01": {
+      "contracts": "arena_conditional_return",
+      "contracts_sha256": "6807e5f11feb60e6867dcc881b2768ae5d73e652ec708cb21faccaa2c7e1b802",
+      "diagnostics": [
+        "InvalidRelease { acquisition_line: 13 }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "a5813b1e7f64c8765c10e381adc9e783792806da5c2d1d7891ed3525aadc26be",
+      "verdict": "Unsafe"
+    },
+    "address_of_local_arena_without_destroy_is_safe#01": {
+      "contracts": "arena_conditional_return",
+      "contracts_sha256": "6807e5f11feb60e6867dcc881b2768ae5d73e652ec708cb21faccaa2c7e1b802",
+      "diagnostics": [],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "3b7a6deaff5b190f28ae93722bf43b9229fff5b47af05d5a7811b41e99ffb202",
+      "verdict": "Safe"
+    },
+    "guarded_nonnull_formal_arena_with_destroy_is_unsafe#01": {
+      "contracts": "arena_conditional_return",
+      "contracts_sha256": "6807e5f11feb60e6867dcc881b2768ae5d73e652ec708cb21faccaa2c7e1b802",
+      "diagnostics": [
+        "InvalidRelease { acquisition_line: 13 }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "d4197b6801ae17bfb332029b5580ea2210c3881a611d06d0b6a2af383941a345",
+      "verdict": "Unsafe"
+    },
+    "guarded_nonnull_formal_arena_without_destroy_is_safe#01": {
+      "contracts": "arena_conditional_return",
+      "contracts_sha256": "6807e5f11feb60e6867dcc881b2768ae5d73e652ec708cb21faccaa2c7e1b802",
+      "diagnostics": [],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "e5430e79033c833e528637decef3bc509ee3276b5a8d9b2b57707b3ffb5190e2",
+      "verdict": "Safe"
+    },
+    "known_null_variable_arena_with_destroy_is_safe#01": {
+      "contracts": "arena_conditional_return",
+      "contracts_sha256": "6807e5f11feb60e6867dcc881b2768ae5d73e652ec708cb21faccaa2c7e1b802",
+      "diagnostics": [],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "723beeec7bcaf9ee06726f7ce57bfcf78f3753fdc67b37e11f4ef583033e55e9",
+      "verdict": "Safe"
+    },
+    "literal_zero_arena_with_destroy_is_safe#01": {
+      "contracts": "arena_conditional_return",
+      "contracts_sha256": "6807e5f11feb60e6867dcc881b2768ae5d73e652ec708cb21faccaa2c7e1b802",
+      "diagnostics": [],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "d0a626dfcc3c9720e26370119d0b65109da148d75979743dad7ed967679011af",
+      "verdict": "Safe"
+    },
+    "null_arena_with_destroy_is_safe#01": {
+      "contracts": "arena_conditional_return",
+      "contracts_sha256": "6807e5f11feb60e6867dcc881b2768ae5d73e652ec708cb21faccaa2c7e1b802",
+      "diagnostics": [],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "e052820968cf2247226d505c45d8f2310822fef57f19a20a305ca8be329e77b3",
+      "verdict": "Safe"
+    },
+    "null_arena_without_destroy_is_unsafe_leak#01": {
+      "contracts": "arena_conditional_return",
+      "contracts_sha256": "6807e5f11feb60e6867dcc881b2768ae5d73e652ec708cb21faccaa2c7e1b802",
+      "diagnostics": [
+        "Leak { acquisition_line: 12 }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "964c6dde8c00fca3455ff673aad7cb30efa017962bd02a6a1f4120fffbb046f3",
+      "verdict": "Unsafe"
+    },
+    "tracked_arena_use_after_arena_destroy_is_unsafe#01": {
+      "contracts": "arena_conditional_return",
+      "contracts_sha256": "6807e5f11feb60e6867dcc881b2768ae5d73e652ec708cb21faccaa2c7e1b802",
+      "diagnostics": [
+        "UseAfterRelease { acquisition_line: 12 }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "a81c2e431faf5e984729f5e7b3de7daa252072ceaebc9be8888285298fa5d45f",
+      "verdict": "Unsafe"
+    },
+    "tracked_nonnull_arena_with_destroy_is_unsafe_invalid_release#01": {
+      "contracts": "arena_conditional_return",
+      "contracts_sha256": "6807e5f11feb60e6867dcc881b2768ae5d73e652ec708cb21faccaa2c7e1b802",
+      "diagnostics": [
+        "InvalidRelease { acquisition_line: 16 }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "29dafed89f3f07e2d76ac3cb979bfcd5bd35a27e871717b9f0b08b24ffd0ac11",
+      "verdict": "Unsafe"
+    },
+    "tracked_nonnull_arena_without_destroy_is_safe#01": {
+      "contracts": "arena_conditional_return",
+      "contracts_sha256": "6807e5f11feb60e6867dcc881b2768ae5d73e652ec708cb21faccaa2c7e1b802",
+      "diagnostics": [],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "3f274ac9e625e4f081f7cdf110781bbf8721cc88ad88bc7807e1b7a90b8574cf",
+      "verdict": "Safe"
+    },
+    "unguarded_formal_arena_refuses_fail_closed_unknown#01": {
+      "contracts": "arena_conditional_return",
+      "contracts_sha256": "6807e5f11feb60e6867dcc881b2768ae5d73e652ec708cb21faccaa2c7e1b802",
+      "diagnostics": [
+        "Unsupported { description: \"arena-nullness-undecided: nullness of arena argument to `create_in` is unknown\" }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "9a38b20da3c2a03666ed213f395ddb25719419d31fc12d7ab877e495ffe81a7e",
+      "verdict": "Unknown"
+    },
+    "unguarded_nullable_tracked_arena_refuses_fail_closed_unknown#01": {
+      "contracts": "arena_conditional_return",
+      "contracts_sha256": "6807e5f11feb60e6867dcc881b2768ae5d73e652ec708cb21faccaa2c7e1b802",
+      "diagnostics": [
+        "Unsupported { description: \"arena-nullness-undecided: nullness of arena argument to `create_in` is unknown\" }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "44a2c74bd4999d7e91f1255a2aac67f9932fdfaf94eb62cb428819cde4917fd3",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "arena_conditional_return"
+}

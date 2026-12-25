@@ -19,6 +19,8 @@
 
 #[path = "support/clang_gap.rs"]
 mod clang_gap;
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -68,8 +70,14 @@ fn extract_observations(
         .expect("read manifest");
     let _ = fs::remove_dir_all(&root);
     let mut out = BTreeMap::new();
+    let mut rows = Vec::new();
     for leaf in manifest.functions {
-        if !leaf.source_observations.is_empty() {
+        if leaf.source_observations.is_empty() {
+            rows.push(format!("{}: clear", leaf.function));
+        } else {
+            for observation in &leaf.source_observations {
+                rows.push(format!("{}: {}", leaf.function, observation.message));
+            }
             out.insert(
                 leaf.function,
                 leaf.source_observations
@@ -79,6 +87,9 @@ fn extract_observations(
             );
         }
     }
+    // One case per unit: `Safe` when the review clears every function.
+    let verdict = if out.is_empty() { "Safe" } else { "Unknown" };
+    verdict_lock::record_running_case(source, verdict, rows);
     out
 }
 
@@ -761,4 +772,53 @@ int s1_site10_mpack_no_break_unknown(unsigned int entry_count, struct cb_entry *
         obs.contains_key("s1_site10_mpack_no_break_unknown"),
         "cmt_mpack_unpack_map without break after handler must stay Unknown"
     );
+}
+
+/// Every analysed case's verdict and diagnostics, pinned by
+/// `locks/source_review_unknown_sweep.verdicts.lock`.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_gap::clang_available()) {
+        return;
+    }
+    let contracts_sha = verdict_lock::canonical_contracts_sha256(&[
+        ("fluent_bit/flb_mp.qv", FLB_MP),
+        ("wamr/memory.qv", WAMR_MEMORY),
+    ]);
+    let session = verdict_lock::replay_suite(
+        "source_review_unknown_sweep",
+        "unit",
+        "fluent_bit/flb_mp+wamr/memory",
+        &contracts_sha,
+        &[
+            (
+                "s1_site1_flb_input_chunk_map_sentinel_and_controls",
+                s1_site1_flb_input_chunk_map_sentinel_and_controls as fn(),
+            ),
+            (
+                "s1_site3_byte_accum_read_loop_and_controls",
+                s1_site3_byte_accum_read_loop_and_controls as fn(),
+            ),
+            (
+                "s1_site4_wasm_copy_value_narrowed_ne_zero_and_controls",
+                s1_site4_wasm_copy_value_narrowed_ne_zero_and_controls as fn(),
+            ),
+            (
+                "s1_site7_while_sentinel_invariant_and_genuine_bug_control",
+                s1_site7_while_sentinel_invariant_and_genuine_bug_control as fn(),
+            ),
+            (
+                "s1_sites9_and_11_bounds_contracts_out_range_and_ret_range_with_controls",
+                s1_sites9_and_11_bounds_contracts_out_range_and_ret_range_with_controls as fn(),
+            ),
+            (
+                "s1_preserved_fail_closed_sites_stay_unknown",
+                s1_preserved_fail_closed_sites_stay_unknown as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!(
+        "locks/source_review_unknown_sweep.verdicts.lock"
+    ));
 }

@@ -28,7 +28,9 @@ ListHeadTarget :=
 
 Matching `crates/qcore-c-gateway/src/intrusive_list_init.rs` (`ObjState`,
 `HeadState`, `ListHeadTarget`, `InitDecision`, `Verdict`,
-`decide_list_head_init`, `decision_verdict`, `DECISION_VECTORS`).
+`decide_list_head_init`, `decision_verdict`); the vectors Rust reads are
+single-source in `intrusive_list_head_init.vectors.json`, generated as
+`QCore.Vectors.IntrusiveListHeadInitVectors`.
 
 ## Semantics
 
@@ -339,7 +341,7 @@ theorem all_targets_complete (t : ListHeadTarget) : t ∈ allTargets := by
   | embeddedMember os hs =>
       cases os <;> cases hs <;> decide
 
-/-- Exhaustive 14-entry decision table pinned against Rust `DECISION_VECTORS`. -/
+/-- Exhaustive 14-entry decision table over `allTargets`. -/
 def decisionVectors : List (ListHeadTarget × InitDecision × Verdict) :=
   [ (.localHead, .admitSelfInit, .safe)
   , (.arbitraryPtr, .refuseUnknown, .unknown)

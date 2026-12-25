@@ -26,6 +26,11 @@
 //!    arena without null check): refuses fail-closed as `Unknown`
 //!    (`arena-nullness-undecided`).
 
+#[path = "support/clang_gap.rs"]
+mod clang_gap;
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -115,11 +120,21 @@ fn analyze(body: &str) -> LegacyFunctionSummary {
             panic!("expected partial summary for test fixture")
         }
     };
-    program
+    let summary = program
         .functions
         .get("test")
         .cloned()
-        .expect("function `test` present")
+        .expect("function `test` present");
+    verdict_lock::record_running_case(
+        &source,
+        &format!("{:?}", summary.status),
+        summary
+            .diagnostics
+            .iter()
+            .map(|d| format!("{:?}", d.kind))
+            .collect(),
+    );
+    summary
 }
 
 #[test]
@@ -436,4 +451,77 @@ void test(void) {
         "expected arena-nullness-undecided diagnostic, got: {:?}",
         summary.diagnostics
     );
+}
+
+/// Every analysed case's verdict and diagnostics, pinned by
+/// `locks/arena_conditional_return.verdicts.lock`.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_gap::clang_available()) {
+        return;
+    }
+    let contracts_sha =
+        verdict_lock::canonical_contracts_sha256(&[("arena_conditional_return.qv", CONTRACTS_QV)]);
+    let session = verdict_lock::replay_suite(
+        "arena_conditional_return",
+        "test",
+        "arena_conditional_return",
+        &contracts_sha,
+        &[
+            (
+                "null_arena_with_destroy_is_safe",
+                null_arena_with_destroy_is_safe as fn(),
+            ),
+            (
+                "literal_zero_arena_with_destroy_is_safe",
+                literal_zero_arena_with_destroy_is_safe as fn(),
+            ),
+            (
+                "known_null_variable_arena_with_destroy_is_safe",
+                known_null_variable_arena_with_destroy_is_safe as fn(),
+            ),
+            (
+                "null_arena_without_destroy_is_unsafe_leak",
+                null_arena_without_destroy_is_unsafe_leak as fn(),
+            ),
+            (
+                "address_of_local_arena_without_destroy_is_safe",
+                address_of_local_arena_without_destroy_is_safe as fn(),
+            ),
+            (
+                "address_of_local_arena_with_destroy_is_unsafe_invalid_release",
+                address_of_local_arena_with_destroy_is_unsafe_invalid_release as fn(),
+            ),
+            (
+                "tracked_nonnull_arena_without_destroy_is_safe",
+                tracked_nonnull_arena_without_destroy_is_safe as fn(),
+            ),
+            (
+                "tracked_nonnull_arena_with_destroy_is_unsafe_invalid_release",
+                tracked_nonnull_arena_with_destroy_is_unsafe_invalid_release as fn(),
+            ),
+            (
+                "tracked_arena_use_after_arena_destroy_is_unsafe",
+                tracked_arena_use_after_arena_destroy_is_unsafe as fn(),
+            ),
+            (
+                "guarded_nonnull_formal_arena_without_destroy_is_safe",
+                guarded_nonnull_formal_arena_without_destroy_is_safe as fn(),
+            ),
+            (
+                "guarded_nonnull_formal_arena_with_destroy_is_unsafe",
+                guarded_nonnull_formal_arena_with_destroy_is_unsafe as fn(),
+            ),
+            (
+                "unguarded_formal_arena_refuses_fail_closed_unknown",
+                unguarded_formal_arena_refuses_fail_closed_unknown as fn(),
+            ),
+            (
+                "unguarded_nullable_tracked_arena_refuses_fail_closed_unknown",
+                unguarded_nullable_tracked_arena_refuses_fail_closed_unknown as fn(),
+            ),
+        ],
+    );
+    assert!(session.len() > 0, "the replay recorded no case");
+    session.verify_or_emit(include_str!("locks/arena_conditional_return.verdicts.lock"));
 }
