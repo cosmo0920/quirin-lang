@@ -591,7 +591,11 @@ fn drop_loop_written_statuses(
     if parts.iter().any(|p| may_write_memory(p, witnesses)) {
         state.invalidate_all_pointer_guards();
     }
-    state.known_bool.retain(|id, _| !assigned.contains(id));
+    state
+        .known_bool
+        .retain(|key, _| !assigned.contains(&key.base_id));
+    state.pending_const_outs.clear();
+    state.possible_values.retain(|id, _| !assigned.contains(id));
     for id in &assigned {
         if !witnesses.contains(id) {
             state.address_taken_so_far.insert(id.clone());
@@ -691,6 +695,7 @@ struct GuardKey {
 type GuardConj = Vec<(GuardKey, bool)>;
 
 const MAX_GUARD_CONJ_ATOMS: usize = 4;
+const MAX_FINITE_CONST_VALUES: usize = 8;
 
 fn canonical_conj(atoms: impl IntoIterator<Item = (GuardKey, bool)>) -> Option<GuardConj> {
     let set: BTreeSet<(GuardKey, bool)> = atoms.into_iter().collect();
@@ -713,9 +718,19 @@ struct State {
     /// Automatic variables definitely initialized whenever a conjunction of
     /// pure guard predicates (`x`, `p->f`, `flags & M`, `a && b`) holds.
     guarded_init: BTreeMap<GuardConj, BTreeSet<String>>,
-    /// Non-address-taken automatic scalar flags whose exact truth value is known
-    /// along the current path (e.g. `drop = FLB_FALSE` / `drop = FLB_TRUE`).
-    known_bool: BTreeMap<String, bool>,
+    /// Non-address-taken automatic scalar flags and non-pointer local struct/union
+    /// member paths (`x`, `u.f`) whose exact truth value is known along the
+    /// current path (e.g. `drop = FLB_FALSE`, `plugin_instance.generic = NULL`).
+    known_bool: BTreeMap<GuardKey, bool>,
+    /// Pending return-correlated finite constant-value sets for out-params:
+    /// `guard_key -> Vec<(var_id, ReturnRelation, BTreeSet<i64>)>`. Promoted
+    /// into `possible_values` when `guard_key` is tested with a relation
+    /// implying `ReturnRelation`; cleared on any call/asm/atomic/memory write.
+    pending_const_outs: BTreeMap<GuardKey, Vec<(String, ReturnRelation, BTreeSet<i64>)>>,
+    /// Automatic locals whose current integer value is proven to lie in a small
+    /// finite set of constants (prunes unreachable `else` branches in exhaustive
+    /// `if/else if` chains). Cleared for address-taken locals on any call/write.
+    possible_values: BTreeMap<String, BTreeSet<i64>>,
     /// Decidable linear-difference index refinements per automatic scalar local
     /// (`qcore_core::array_refinement::IndexRefinement`).
     refinements: BTreeMap<String, IndexRefinement>,
@@ -853,13 +868,17 @@ impl State {
             // `flag == truth`), then after the join `flag == truth` guarantees `v`
             // is initialized. If both branches are reachable when `flag == truth`,
             // `v` is guaranteed iff BOTH branches guarantee `v` under `flag == truth`.
-            let mut flag_candidates: BTreeSet<String> = self.known_bool.keys().cloned().collect();
+            let mut flag_candidates: BTreeSet<GuardKey> = self.known_bool.keys().cloned().collect();
             flag_candidates.extend(other.known_bool.keys().cloned());
             for conj in self.guarded_init.keys().chain(other.guarded_init.keys()) {
                 if let [(key, _)] = conj.as_slice()
-                    && key.fields.is_empty()
+                    && (!key.through_pointer || key.fields.is_empty())
                 {
-                    flag_candidates.insert(key.base_id.clone());
+                    flag_candidates.insert(GuardKey {
+                        base_id: key.base_id.clone(),
+                        fields: key.fields.clone(),
+                        through_pointer: false,
+                    });
                 }
             }
             let all_missing: BTreeSet<String> = self
@@ -870,28 +889,28 @@ impl State {
                 .collect();
             let mut extra_guarded: BTreeMap<GuardConj, BTreeSet<String>> = BTreeMap::new();
             for flag in flag_candidates {
-                let through_pointer = self.address_taken_so_far.contains(&flag);
+                let through_pointer = self.address_taken_so_far.contains(&flag.base_id);
                 let key = GuardKey {
-                    base_id: flag.clone(),
-                    fields: Vec::new(),
+                    base_id: flag.base_id.clone(),
+                    fields: flag.fields.clone(),
                     through_pointer,
                 };
                 let direct_key = GuardKey {
-                    base_id: flag.clone(),
-                    fields: Vec::new(),
+                    base_id: flag.base_id.clone(),
+                    fields: flag.fields.clone(),
                     through_pointer: false,
                 };
                 let ptr_key = GuardKey {
-                    base_id: flag.clone(),
-                    fields: Vec::new(),
+                    base_id: flag.base_id.clone(),
+                    fields: flag.fields.clone(),
                     through_pointer: true,
                 };
                 for truth in [true, false] {
                     let conj = vec![(key.clone(), truth)];
                     let direct_conj = vec![(direct_key.clone(), truth)];
                     let ptr_conj = vec![(ptr_key.clone(), truth)];
-                    let s_unreachable = self.known_bool.get(&flag).copied() == Some(!truth);
-                    let o_unreachable = other.known_bool.get(&flag).copied() == Some(!truth);
+                    let s_unreachable = self.known_bool.get(&direct_key).copied() == Some(!truth);
+                    let o_unreachable = other.known_bool.get(&direct_key).copied() == Some(!truth);
                     let branch_inited = |st: &State| -> BTreeSet<String> {
                         let g_direct = st.guarded_init.get(&direct_conj);
                         let g_ptr = st.guarded_init.get(&ptr_conj);
@@ -932,7 +951,19 @@ impl State {
                 self.guarded_init.entry(k).or_default().extend(vars);
             }
             self.known_bool
-                .retain(|id, val| other.known_bool.get(id) == Some(val));
+                .retain(|k, val| other.known_bool.get(k) == Some(val));
+            self.pending_const_outs
+                .retain(|k, v| other.pending_const_outs.get(k) == Some(v));
+            let mut merged_vals = BTreeMap::new();
+            for (id, vals) in &self.possible_values {
+                if let Some(other_vals) = other.possible_values.get(id) {
+                    let union: BTreeSet<i64> = vals.union(other_vals).copied().collect();
+                    if union.len() <= MAX_FINITE_CONST_VALUES {
+                        merged_vals.insert(id.clone(), union);
+                    }
+                }
+            }
+            self.possible_values = merged_vals;
             self.missing.extend(other.missing);
             let mut merged_refs = BTreeMap::new();
             for (id, r) in &self.refinements {
@@ -971,14 +1002,24 @@ impl State {
     fn invalidate_guard_base(&mut self, base_id: &str) {
         self.guarded_init
             .retain(|conj, _| conj.iter().all(|(key, _)| key.base_id != base_id));
-        self.known_bool.remove(base_id);
+        self.known_bool.retain(|key, _| key.base_id != base_id);
+        self.pending_const_outs
+            .retain(|key, _| key.base_id != base_id);
+        for entries in self.pending_const_outs.values_mut() {
+            entries.retain(|(var_id, _, _)| var_id != base_id);
+        }
+        self.pending_const_outs.retain(|_, v| !v.is_empty());
+        self.possible_values.remove(base_id);
     }
 
     fn invalidate_all_pointer_guards(&mut self) {
         self.guarded_init
             .retain(|conj, _| conj.iter().all(|(key, _)| !key.through_pointer));
         let taken = &self.address_taken_so_far;
-        self.known_bool.retain(|id, _| !taken.contains(id));
+        self.known_bool
+            .retain(|key, _| !taken.contains(&key.base_id));
+        self.pending_const_outs.clear();
+        self.possible_values.retain(|id, _| !taken.contains(id));
     }
 }
 
@@ -1446,10 +1487,15 @@ impl Review<'_> {
                             .is_some_and(|d| d.automatic && !d.volatile)
                             && !state.address_taken_so_far.contains(id));
                     if can_track_bool {
+                        let key = GuardKey {
+                            base_id: id.to_owned(),
+                            fields: Vec::new(),
+                            through_pointer: false,
+                        };
                         if let Some(val) = signed_int_literal(child) {
-                            state.known_bool.insert(id.to_owned(), val != 0);
+                            state.known_bool.insert(key, val != 0);
                         } else if is_null_expr(child) {
-                            state.known_bool.insert(id.to_owned(), false);
+                            state.known_bool.insert(key, false);
                         }
                     }
                     if is_const_int && let Some(val) = self.eval_refinement_bound(child) {
@@ -1501,12 +1547,18 @@ impl Review<'_> {
                             .is_some_and(|d| d.automatic && !d.volatile)
                             && !state.address_taken_so_far.contains(id));
                     if can_track_bool {
+                        let key = GuardKey {
+                            base_id: id.to_owned(),
+                            fields: Vec::new(),
+                            through_pointer: false,
+                        };
                         if let Some(val) = signed_int_literal(right) {
-                            state.known_bool.insert(id.to_owned(), val != 0);
+                            state.known_bool.insert(key, val != 0);
                         } else if is_null_expr(right) {
-                            state.known_bool.insert(id.to_owned(), false);
+                            state.known_bool.insert(key, false);
                         }
                     }
+                    self.record_pending_const_outs(left, right, state);
                     if let Some(mut r) = rhs_ref {
                         if self.unsigned_locals.contains(id) && r.lo.is_none() {
                             r = r.narrow_ge(0);
@@ -1529,6 +1581,24 @@ impl Review<'_> {
                             .refinements
                             .retain(|k, _| !k.starts_with(&member_prefix));
                     }
+                    if let Some(key) = guard_path(left)
+                        && !key.through_pointer
+                    {
+                        let can_track_bool = self.witnesses.contains(&key.base_id)
+                            || (self
+                                .guard_decls
+                                .get(&key.base_id)
+                                .is_some_and(|d| d.automatic && !d.volatile)
+                                && !state.address_taken_so_far.contains(&key.base_id));
+                        if can_track_bool {
+                            if let Some(val) = signed_int_literal(right) {
+                                state.known_bool.insert(key, val != 0);
+                            } else if is_null_expr(right) {
+                                state.known_bool.insert(key, false);
+                            }
+                        }
+                    }
+                    self.record_pending_const_outs(left, right, state);
                 }
                 if kind(lhs_stripped) == "ArraySubscriptExpr"
                     && let [base, index] = crate::typed_c_ast::children(lhs_stripped)
@@ -1749,7 +1819,7 @@ impl Review<'_> {
                 self.walk(inner, state);
                 if let Some(id) = direct_object_base_id(inner) {
                     state.address_taken_so_far.insert(id.to_owned());
-                    state.known_bool.remove(id);
+                    state.known_bool.retain(|k, _| k.base_id != id);
                 }
             }
             ("GCCAsmStmt" | "MSAsmStmt" | "AsmStmt", _) => {
@@ -3054,6 +3124,68 @@ impl Review<'_> {
         })
     }
 
+    fn record_pending_const_outs(&self, left: &Value, right: &Value, state: &mut State) {
+        let call = status_operand(right);
+        if kind(call) != "CallExpr" {
+            return;
+        }
+        let Some(callee) = callee_name(call) else {
+            return;
+        };
+        let Some(summary) = self.intra_tu_writes.get(&callee) else {
+            return;
+        };
+        if summary.return_correlated_const_writes.is_empty() {
+            return;
+        }
+        let arguments = &crate::typed_c_ast::children(call)[1..];
+        let arity_ok = if summary.variadic {
+            arguments.len() >= summary.arity
+        } else {
+            arguments.len() == summary.arity
+        };
+        if !arity_ok {
+            return;
+        }
+        let Some(lhs_key) = guard_path(left) else {
+            return;
+        };
+        if lhs_key.through_pointer || !self.guard_atom_admitted(&lhs_key) {
+            return;
+        }
+        for (param_idx, rel, vals) in &summary.return_correlated_const_writes {
+            let Some(arg) = arguments.get(*param_idx) else {
+                continue;
+            };
+            let mut arg_node = strip(arg);
+            while matches!(kind(arg_node), "ImplicitCastExpr" | "CStyleCastExpr") {
+                if arg_node["castKind"] != "NoOp" {
+                    break;
+                }
+                let Some(inner) = kids(arg_node).next() else {
+                    break;
+                };
+                arg_node = strip(inner);
+            }
+            if kind(arg_node) == "UnaryOperator"
+                && arg_node["opcode"] == "&"
+                && let Some(inner) = kids(arg_node).next()
+                && let Some((var_id, decl_kind, _)) = decl_ref(inner)
+                && matches!(decl_kind, "VarDecl" | "ParmVarDecl")
+                && self
+                    .guard_decls
+                    .get(var_id)
+                    .is_some_and(|d| d.automatic && !d.volatile)
+            {
+                state
+                    .pending_const_outs
+                    .entry(lhs_key.clone())
+                    .or_default()
+                    .push((var_id.to_owned(), *rel, vals.clone()));
+            }
+        }
+    }
+
     fn save_status(&self, id: &str, value: &Value, state: &mut State) {
         if let Some(outputs) = self.call_outputs(value) {
             state.statuses.insert(id.to_owned(), outputs);
@@ -3660,6 +3792,29 @@ impl Review<'_> {
         } else {
             status
         };
+        if let Some(gkey) = guard_path(status_node)
+            && !gkey.through_pointer
+            && let Some(entries) = state.pending_const_outs.get(&gkey).cloned()
+        {
+            for (var_id, req_rel, vals) in entries {
+                if edge.implies(req_rel) {
+                    state
+                        .possible_values
+                        .entry(var_id)
+                        .and_modify(|existing| existing.retain(|v| vals.contains(v)))
+                        .or_insert(vals);
+                }
+            }
+        }
+        if let Some((vid, _, _)) = decl_ref(status_node)
+            && let Some(domain) = state.possible_values.get_mut(vid)
+        {
+            domain.retain(|&v| edge.holds(i128::from(v)));
+            if domain.is_empty() {
+                state.returned = true;
+                return;
+            }
+        }
         // Card SOURCE-REVIEW-RELATIONAL-STATUS-WITNESS (rule 11rb): a call
         // tested where it stands is its own witness; a named status is read
         // only through a protected witness (loop entry already dropped one
@@ -3718,12 +3873,13 @@ impl Review<'_> {
     }
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct IntraTuWriteSummary {
     arity: usize,
     variadic: bool,
     unconditional_writes: BTreeSet<usize>,
     return_correlated_writes: Vec<(usize, ReturnRelation)>,
+    return_correlated_const_writes: Vec<(usize, ReturnRelation, BTreeSet<i64>)>,
     const_return: Option<i64>,
     possible_returns: Option<BTreeSet<i64>>,
 }
@@ -3732,6 +3888,8 @@ struct IntraTuWriteSummary {
 struct WritePathState {
     written: BTreeSet<usize>,
     var_guarded: BTreeMap<(String, ReturnRelation), BTreeSet<usize>>,
+    written_consts: BTreeMap<usize, BTreeSet<i64>>,
+    var_guarded_consts: BTreeMap<(String, ReturnRelation, usize), BTreeSet<i64>>,
     returned: bool,
 }
 
@@ -3750,23 +3908,45 @@ impl WritePathState {
                     vars.retain(|idx| other_vars.contains(idx));
                     !vars.is_empty()
                 });
+                let mut merged_consts = BTreeMap::new();
+                for (idx, vals) in &self.written_consts {
+                    if let Some(other_vals) = other.written_consts.get(idx) {
+                        let union: BTreeSet<i64> = vals.union(other_vals).copied().collect();
+                        if !union.is_empty() && union.len() <= MAX_FINITE_CONST_VALUES {
+                            merged_consts.insert(*idx, union);
+                        }
+                    }
+                }
+                self.written_consts = merged_consts;
+                let mut merged_guarded_consts = BTreeMap::new();
+                for (k, vals) in &self.var_guarded_consts {
+                    if let Some(other_vals) = other.var_guarded_consts.get(k) {
+                        let union: BTreeSet<i64> = vals.union(other_vals).copied().collect();
+                        if !union.is_empty() && union.len() <= MAX_FINITE_CONST_VALUES {
+                            merged_guarded_consts.insert(k.clone(), union);
+                        }
+                    }
+                }
+                self.var_guarded_consts = merged_guarded_consts;
             }
         }
     }
 }
 
-type IntraTuReturn = (
-    BTreeSet<usize>,
-    Option<i64>,
-    Vec<(ReturnRelation, BTreeSet<usize>)>,
-);
+struct IntraTuReturn {
+    written: BTreeSet<usize>,
+    ret_val: Option<i64>,
+    guarded: Vec<(ReturnRelation, BTreeSet<usize>)>,
+    written_consts: BTreeMap<usize, BTreeSet<i64>>,
+    guarded_consts: Vec<(ReturnRelation, usize, BTreeSet<i64>)>,
+}
 
 fn infer_intra_tu_write_summaries(
     functions: &BTreeMap<String, &Value>,
     contracts: &ResourceContracts,
 ) -> BTreeMap<String, IntraTuWriteSummary> {
     let mut summaries = BTreeMap::new();
-    for _pass in 0..2 {
+    for _pass in 0..6 {
         let prev = summaries.clone();
         for (name, decl) in functions {
             let name = name.as_str();
@@ -3813,6 +3993,7 @@ fn infer_intra_tu_write_summaries(
                             variadic,
                             unconditional_writes: unconditional,
                             return_correlated_writes: Vec::new(),
+                            return_correlated_const_writes: Vec::new(),
                             const_return: None,
                             possible_returns: None,
                         },
@@ -3824,13 +4005,19 @@ fn infer_intra_tu_write_summaries(
             let mut end = WritePathState::default();
             walk_intra_tu_writes(body, &ptr_params, &prev, contracts, &mut end, &mut returns);
             if !end.returned {
-                returns.push((end.written.clone(), None, Vec::new()));
+                returns.push(IntraTuReturn {
+                    written: end.written.clone(),
+                    ret_val: None,
+                    guarded: Vec::new(),
+                    written_consts: end.written_consts.clone(),
+                    guarded_consts: Vec::new(),
+                });
             }
             if returns.is_empty() {
                 continue;
             }
-            let possible_returns = if returns.iter().all(|(_, rv, _)| rv.is_some()) {
-                let set: BTreeSet<i64> = returns.iter().filter_map(|(_, rv, _)| *rv).collect();
+            let possible_returns = if returns.iter().all(|r| r.ret_val.is_some()) {
+                let set: BTreeSet<i64> = returns.iter().filter_map(|r| r.ret_val).collect();
                 if set.is_empty() { None } else { Some(set) }
             } else {
                 None
@@ -3844,13 +4031,61 @@ fn infer_intra_tu_write_summaries(
                 variadic,
                 unconditional_writes: BTreeSet::new(),
                 return_correlated_writes: Vec::new(),
+                return_correlated_const_writes: Vec::new(),
                 const_return,
                 possible_returns,
             };
             for &idx in ptr_params.values() {
-                if returns.iter().all(|(w, _, _)| w.contains(&idx)) {
+                if returns.iter().all(|r| r.written.contains(&idx)) {
                     summary.unconditional_writes.insert(idx);
-                    continue;
+                } else {
+                    for relation in [
+                        ReturnRelation::new(RelationOp::Eq, 0),
+                        ReturnRelation::new(RelationOp::Eq, 1),
+                        ReturnRelation::new(RelationOp::Ne, 0),
+                        ReturnRelation::new(RelationOp::Ne, -1),
+                        ReturnRelation::new(RelationOp::Ge, 0),
+                    ] {
+                        let mut matched_known = false;
+                        let mut matched_unknown_write = false;
+                        let mut matched_guarded = false;
+                        let mut saw_excluded_constant = false;
+                        let mut all_satisfying_write = true;
+                        for r in &returns {
+                            match r.ret_val {
+                                Some(v) => {
+                                    if relation.holds(v.into()) {
+                                        matched_known = true;
+                                        if !r.written.contains(&idx) {
+                                            all_satisfying_write = false;
+                                            break;
+                                        }
+                                    } else {
+                                        saw_excluded_constant = true;
+                                    }
+                                }
+                                None => {
+                                    if r.written.contains(&idx) {
+                                        matched_unknown_write = true;
+                                    } else if r.guarded.iter().any(|(guard_rel, params)| {
+                                        params.contains(&idx) && relation.implies(*guard_rel)
+                                    }) {
+                                        matched_guarded = true;
+                                    } else {
+                                        all_satisfying_write = false;
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                        if all_satisfying_write
+                            && (matched_known
+                                || matched_guarded
+                                || (matched_unknown_write && saw_excluded_constant))
+                        {
+                            summary.return_correlated_writes.push((idx, relation));
+                        }
+                    }
                 }
                 for relation in [
                     ReturnRelation::new(RelationOp::Eq, 0),
@@ -3863,14 +4098,17 @@ fn infer_intra_tu_write_summaries(
                     let mut matched_unknown_write = false;
                     let mut matched_guarded = false;
                     let mut saw_excluded_constant = false;
-                    let mut all_satisfying_write = true;
-                    for (w, ret_val, guarded) in &returns {
-                        match ret_val {
+                    let mut all_satisfying_const = true;
+                    let mut acc: BTreeSet<i64> = BTreeSet::new();
+                    for r in &returns {
+                        match r.ret_val {
                             Some(v) => {
-                                if relation.holds((*v).into()) {
+                                if relation.holds(v.into()) {
                                     matched_known = true;
-                                    if !w.contains(&idx) {
-                                        all_satisfying_write = false;
+                                    if let Some(vals) = r.written_consts.get(&idx) {
+                                        acc.extend(vals.iter().copied());
+                                    } else {
+                                        all_satisfying_const = false;
                                         break;
                                     }
                                 } else {
@@ -3878,34 +4116,46 @@ fn infer_intra_tu_write_summaries(
                                 }
                             }
                             None => {
-                                if w.contains(&idx) {
+                                if let Some(vals) = r.written_consts.get(&idx) {
                                     matched_unknown_write = true;
-                                } else if guarded.iter().any(|(guard_rel, params)| {
-                                    params.contains(&idx) && relation.implies(*guard_rel)
-                                }) {
+                                    acc.extend(vals.iter().copied());
+                                } else if let Some((_, _, vals)) =
+                                    r.guarded_consts.iter().find(|(guard_rel, p, _)| {
+                                        *p == idx && relation.implies(*guard_rel)
+                                    })
+                                {
                                     matched_guarded = true;
+                                    acc.extend(vals.iter().copied());
                                 } else {
-                                    all_satisfying_write = false;
+                                    all_satisfying_const = false;
                                     break;
                                 }
                             }
                         }
                     }
-                    if all_satisfying_write
+                    if all_satisfying_const
+                        && !acc.is_empty()
+                        && acc.len() <= MAX_FINITE_CONST_VALUES
                         && (matched_known
                             || matched_guarded
                             || (matched_unknown_write && saw_excluded_constant))
                     {
-                        summary.return_correlated_writes.push((idx, relation));
+                        summary
+                            .return_correlated_const_writes
+                            .push((idx, relation, acc));
                     }
                 }
             }
             if !summary.unconditional_writes.is_empty()
                 || !summary.return_correlated_writes.is_empty()
+                || !summary.return_correlated_const_writes.is_empty()
                 || summary.const_return.is_some()
             {
                 summaries.insert(name.to_owned(), summary);
             }
+        }
+        if summaries == prev {
+            break;
         }
     }
     summaries
@@ -4109,12 +4359,12 @@ fn var_relation_cond(cond: &Value) -> Option<(String, ReturnRelation)> {
         && let [left, right] = crate::typed_c_ast::children(value)
         && let Some(op) = value["opcode"].as_str().and_then(RelationOp::from_c)
     {
-        if let Some(c) = signed_int_literal(right)
+        if let Some(c) = signed_int_literal(right).or_else(|| is_null_expr(right).then_some(0))
             && let Some((id, _, _)) = decl_ref(status_operand(left))
         {
             return Some((id.to_owned(), ReturnRelation::new(op, c)));
         }
-        if let Some(c) = signed_int_literal(left)
+        if let Some(c) = signed_int_literal(left).or_else(|| is_null_expr(left).then_some(0))
             && let Some((id, _, _)) = decl_ref(status_operand(right))
         {
             return Some((id.to_owned(), ReturnRelation::new(flip_relation(op), c)));
@@ -4297,6 +4547,15 @@ fn record_intra_tu_call_var_guard(
                     .insert(pidx);
             }
         }
+        for (p, rel, vals) in &summary.return_correlated_const_writes {
+            if let Some(arg) = arguments.get(*p)
+                && let Some(pidx) = direct_param_arg(arg, ptr_params)
+            {
+                state
+                    .var_guarded_consts
+                    .insert((id.to_owned(), *rel, pidx), vals.clone());
+            }
+        }
     }
 }
 
@@ -4318,6 +4577,7 @@ fn walk_intra_tu_writes(
             walk_intra_tu_writes(init, ptr_params, prev_summaries, contracts, state, returns);
             if let Some(id) = node["id"].as_str() {
                 state.var_guarded.retain(|(v, _), _| v != id);
+                state.var_guarded_consts.retain(|(v, _, _), _| v != id);
                 record_intra_tu_call_var_guard(
                     id,
                     init,
@@ -4330,17 +4590,6 @@ fn walk_intra_tu_writes(
         }
         ("BinaryOperator", [left, right]) if node["opcode"] == "=" => {
             walk_intra_tu_writes(right, ptr_params, prev_summaries, contracts, state, returns);
-            if let Some((id, _, _)) = decl_ref(operand(left)) {
-                state.var_guarded.retain(|(v, _), _| v != id);
-                record_intra_tu_call_var_guard(
-                    id,
-                    right,
-                    ptr_params,
-                    prev_summaries,
-                    contracts,
-                    state,
-                );
-            }
             let lhs = strip(left);
             if kind(lhs) == "UnaryOperator"
                 && lhs["opcode"] == "*"
@@ -4349,12 +4598,35 @@ fn walk_intra_tu_writes(
                 && let Some(&idx) = ptr_params.get(id)
             {
                 state.written.insert(idx);
+                if let Some(c) = signed_int_literal(right) {
+                    state.written_consts.insert(idx, BTreeSet::from([c]));
+                } else {
+                    state.written_consts.remove(&idx);
+                }
+            } else if let Some((id, _, _)) = decl_ref(operand(left)) {
+                state.var_guarded.retain(|(v, _), _| v != id);
+                state.var_guarded_consts.retain(|(v, _, _), _| v != id);
+                record_intra_tu_call_var_guard(
+                    id,
+                    right,
+                    ptr_params,
+                    prev_summaries,
+                    contracts,
+                    state,
+                );
+            } else {
+                // Non-local memory write could alias `*param`.
+                state.written_consts.clear();
+                state.var_guarded_consts.clear();
             }
         }
         ("CallExpr", [_, arguments @ ..]) => {
             for arg in arguments {
                 walk_intra_tu_writes(arg, ptr_params, prev_summaries, contracts, state, returns);
             }
+            // Any call may overwrite `*param` through an alias.
+            state.written_consts.clear();
+            state.var_guarded_consts.clear();
             if let Some(callee) = callee_name(node)
                 && let Some(summary) = prev_summaries.get(&callee)
                 && (if summary.variadic {
@@ -4373,7 +4645,13 @@ fn walk_intra_tu_writes(
             }
         }
         ("ReturnStmt", []) => {
-            returns.push((state.written.clone(), None, Vec::new()));
+            returns.push(IntraTuReturn {
+                written: state.written.clone(),
+                ret_val: None,
+                guarded: Vec::new(),
+                written_consts: state.written_consts.clone(),
+                guarded_consts: Vec::new(),
+            });
             state.returned = true;
         }
         ("ReturnStmt", [expr]) => {
@@ -4388,7 +4666,24 @@ fn walk_intra_tu_writes(
                         .collect()
                 })
                 .unwrap_or_default();
-            returns.push((state.written.clone(), signed_int_literal(expr), guarded));
+            let guarded_consts = decl_ref(status_operand(expr))
+                .map(|(ret_id, _, _)| {
+                    state
+                        .var_guarded_consts
+                        .iter()
+                        .filter(|((v, _, _), _)| v == ret_id)
+                        .map(|((_, rel, pidx), vals)| (*rel, *pidx, vals.clone()))
+                        .collect()
+                })
+                .unwrap_or_default();
+            let ret_val = signed_int_literal(expr).or_else(|| is_null_expr(expr).then_some(0));
+            returns.push(IntraTuReturn {
+                written: state.written.clone(),
+                ret_val,
+                guarded,
+                written_consts: state.written_consts.clone(),
+                guarded_consts,
+            });
             state.returned = true;
         }
         ("IfStmt", [cond, then_branch]) => {
@@ -4423,6 +4718,11 @@ fn walk_intra_tu_writes(
                                 then_state.written.extend(params.iter().copied());
                             }
                         }
+                        for ((v, grel, pidx), vals) in &state.var_guarded_consts {
+                            if v == &var_id && rel.implies(*grel) {
+                                then_state.written_consts.insert(*pidx, vals.clone());
+                            }
+                        }
                     }
                     walk_intra_tu_writes(
                         then_branch,
@@ -4447,6 +4747,11 @@ fn walk_intra_tu_writes(
                         for ((v, grel), params) in &state.var_guarded {
                             if v == &var_id && neg.implies(*grel) {
                                 else_state.written.extend(params.iter().copied());
+                            }
+                        }
+                        for ((v, grel, pidx), vals) in &state.var_guarded_consts {
+                            if v == &var_id && neg.implies(*grel) {
+                                else_state.written_consts.insert(*pidx, vals.clone());
                             }
                         }
                     }
@@ -4515,6 +4820,11 @@ fn walk_intra_tu_writes(
                                 then_state.written.extend(params.iter().copied());
                             }
                         }
+                        for ((v, grel, pidx), vals) in &state.var_guarded_consts {
+                            if v == &var_id && rel.implies(*grel) {
+                                then_state.written_consts.insert(*pidx, vals.clone());
+                            }
+                        }
                     }
                     walk_intra_tu_writes(
                         then_branch,
@@ -4541,6 +4851,11 @@ fn walk_intra_tu_writes(
                                 else_state.written.extend(params.iter().copied());
                             }
                         }
+                        for ((v, grel, pidx), vals) in &state.var_guarded_consts {
+                            if v == &var_id && neg.implies(*grel) {
+                                else_state.written_consts.insert(*pidx, vals.clone());
+                            }
+                        }
                     }
                     walk_intra_tu_writes(
                         else_branch,
@@ -4559,6 +4874,8 @@ fn walk_intra_tu_writes(
             let always_true =
                 signed_int_literal(cond).is_some_and(|v| v != 0) && !contains_break_stmt(body);
             let mut inner = state.clone();
+            inner.written_consts.clear();
+            inner.var_guarded_consts.clear();
             walk_intra_tu_writes(
                 cond,
                 ptr_params,
@@ -4575,6 +4892,8 @@ fn walk_intra_tu_writes(
                 &mut inner,
                 returns,
             );
+            state.written_consts.clear();
+            state.var_guarded_consts.clear();
             if always_true {
                 state.returned = true;
             }
@@ -4583,6 +4902,8 @@ fn walk_intra_tu_writes(
             // Conservative: do not credit writes that only happen inside loops or switches,
             // but still record any returns inside them with the pre-loop written set.
             let mut inner = state.clone();
+            inner.written_consts.clear();
+            inner.var_guarded_consts.clear();
             for child in children {
                 walk_intra_tu_writes(
                     child,
@@ -4593,6 +4914,8 @@ fn walk_intra_tu_writes(
                     returns,
                 );
             }
+            state.written_consts.clear();
+            state.var_guarded_consts.clear();
         }
         _ => {
             for child in children {

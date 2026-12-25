@@ -29,3 +29,18 @@ contract {
     ensures normal resource_borrowed(key_alias);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card Q1-FB-StreamProc):
+// - `flb_sp_cmd_create` (`src/stream_processor/parser/flb_sp_parser.c:360-407`,
+//   `include/fluent-bit/stream_processor/flb_sp_parser.h:237`, single external
+//   definition): allocates `struct flb_sp_cmd` via `flb_calloc` (`:368`),
+//   parses `sql` via flex/bison without retaining `sql`, destroys `cmd` via
+//   `flb_sp_cmd_destroy(cmd)` on parse failure (`:402`), and returns fresh
+//   heap-owned `cmd` (released by `flb_sp_cmd_destroy`) or `NULL`. Borrows
+//   `sql`.
+extern fn flb_sp_cmd_create(sql: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(sql);
+    ensures normal resource_return_owned(nullable);
+};

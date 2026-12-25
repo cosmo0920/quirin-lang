@@ -80,3 +80,160 @@ contract {
     ensures normal resource_on_return(ne, -1, resource_written(result));
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (Card U3-Harvest-FB, `src/opentelemetry/flb_opentelemetry_logs_json.c`):
+// - `json_arena_create` (`:78-89`, `static`, unique): allocates a fresh
+//   `struct cfl_arena *` via `cfl_arena_create_with_options(&options)`
+//   (released by `cfl_arena_destroy`); returns nullable owned pointer.
+// - `json_cfl_account` (`:91-98`), `json_cfl_uint_size` (`:100-115`),
+//   `json_cfl_int_size` (`:117-132`), `json_cfl_string_header_size` (`:134-146`),
+//   `json_cfl_binary_header_size` (`:148-157`), `json_cfl_array_header_size`
+//   (`:159-168`), `json_cfl_account_sized` (`:170-177`): pure arithmetic /
+//   budget accounting helpers; borrow all arguments.
+// - `json_cfl_insert_kvlist` (`:260-276`, `static`, unique): wraps `value` in
+//   a variant via `cfl_variant_create_from_kvlist_in(builder->arena, value)`
+//   and inserts via `json_cfl_insert`, destroying `value` on failure. Borrows
+//   `builder`, `target`, `key`, `key_length`; consumes nullable `value`.
+// - `json_cfl_object` (`:278-299`, `static`, unique): allocates a fresh
+//   heap-owned `struct cfl_object *` via `cfl_object_create()`, consumes
+//   nullable `kvlist` on all paths (destroying on failure), and returns the
+//   owned `object` (retaining `builder` for `builder->arena`).
+// - `json_cfl_record_add` (`:301-317`, `static`, unique): accounts record size,
+//   allocates a record from `builder->chunk->record_pool`, links it into
+//   `builder->chunk->records`, and returns a nullable pointer borrowed from
+//   `builder`.
+// - `flb_opentelemetry_logs_json_to_cfl` (`:1341-1478`): on `0` return, writes
+//   a fresh heap-owned `struct flb_opentelemetry_logs_json_cfl *` (released by
+//   `flb_opentelemetry_logs_json_cfl_destroy`) into `*out_result`; on nonzero
+//   return, destroys partial state and leaves `*out_result = NULL`.
+// - `flb_opentelemetry_logs_json_cfl_get_encoded_size` (`:1493-1497`): returns
+//   `result != NULL ? result->encoded_size : 0`; borrows `result`.
+//
+// STILL OMITTED, fail-closed:
+// - `json_cfl_kvlist_create` (`:235-241`), `json_cfl_string` (`:179-187`),
+//   `json_cfl_uint` (`:189-196`), `json_cfl_int` (`:198-208`), `json_cfl_double`
+//   (`:210-217`), `json_cfl_bool` (`:219-225`), `json_cfl_null` (`:227-233`),
+//   and `json_unwrapped_value` (`:638-714`): allocate via
+//   `cfl_*_create_*_in(builder->arena, ...)`. §C04.24
+//   `resource_return_arena_or_owned(arena, ...)` requires a direct nullable
+//   arena parameter, whereas these read `builder->arena` from a non-null
+//   `builder` struct and callers invoke `cfl_*_destroy` on error cleanup.
+
+extern fn json_arena_create() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn json_cfl_account(builder: ptr<mut, u8>,
+                           bytes: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(builder);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_return_none();
+};
+
+extern fn json_cfl_uint_size(value: u64) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};
+
+extern fn json_cfl_int_size(value: i64) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};
+
+extern fn json_cfl_string_header_size(length: usize) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(length);
+    ensures normal resource_return_none();
+};
+
+extern fn json_cfl_binary_header_size(length: usize) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(length);
+    ensures normal resource_return_none();
+};
+
+extern fn json_cfl_array_header_size(entries: usize) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(entries);
+    ensures normal resource_return_none();
+};
+
+extern fn json_cfl_account_sized(builder: ptr<mut, u8>,
+                                 header: usize,
+                                 value: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(builder);
+    ensures normal resource_borrowed(header);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};
+
+extern fn json_cfl_insert_kvlist(builder: ptr<mut, u8>,
+                                 target: ptr<mut, u8>,
+                                 key: ptr<const, u8>,
+                                 key_length: usize,
+                                 value: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(builder);
+    ensures normal resource_borrowed(target);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(key_length);
+    ensures normal resource_consumed(value, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn json_cfl_object(builder: ptr<mut, u8>,
+                          kvlist: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(builder);
+    ensures normal resource_consumed(kvlist, nullable);
+    ensures normal resource_retained_by(builder, result, nullable);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn json_cfl_record_add(builder: ptr<mut, u8>,
+                              timestamp: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(builder);
+    ensures normal resource_borrowed(timestamp);
+    ensures normal resource_return_borrowed_from(builder, nullable);
+};
+
+extern fn flb_opentelemetry_logs_json_to_cfl(body: ptr<const, u8>,
+                                             length: usize,
+                                             options: ptr<const, u8>,
+                                             out_result: ptr<mut, ptr<mut, u8>>,
+                                             error_status: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(body);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_borrowed(options);
+    ensures normal resource_on_return(eq, 0, resource_out(out_result, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_result));
+    ensures normal resource_borrowed(error_status);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_opentelemetry_logs_json_cfl_get_encoded_size(result: ptr<mut, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(result);
+    ensures normal resource_return_none();
+};

@@ -198,6 +198,13 @@
     },
     {
       "functions": [
+        "EVP_PKEY_sign"
+      ],
+      "module": "openssl/evp.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
         "EVP_DigestFinal_ex"
       ],
       "module": "openssl/evp_digest.qv",
@@ -255,6 +262,27 @@
     {
       "functions": [
         "EVP_sha512"
+      ],
+      "module": "openssl/evp_digest.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "EVP_DigestFinalXOF"
+      ],
+      "module": "openssl/evp_digest.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "EVP_DigestSqueeze"
+      ],
+      "module": "openssl/evp_digest.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "EVP_MD_get_size"
       ],
       "module": "openssl/evp_digest.qv",
       "package": "checkers/openssl-check"
@@ -1157,6 +1185,20 @@
     },
     {
       "functions": [
+        "X509_get_subject_name"
+      ],
+      "module": "openssl/x509_store.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
+        "X509_verify_cert_error_string"
+      ],
+      "module": "openssl/x509_store.qv",
+      "package": "checkers/openssl-check"
+    },
+    {
+      "functions": [
         "X509_STORE_set_verify_cb"
       ],
       "module": "openssl/x509_store_slots.qv",
@@ -1691,12 +1733,36 @@
     },
     {
       "arity": 3,
+      "function": "EVP_DigestFinalXOF",
+      "module": "openssl/evp_digest.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "usize"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
       "function": "EVP_DigestFinal_ex",
       "module": "openssl/evp_digest.qv",
       "parameters": [
         "ptr<mut, u8>",
         "ptr<mut, u8>",
         "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "EVP_DigestSqueeze",
+      "module": "openssl/evp_digest.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "usize"
       ],
       "result": "i32",
       "variadic": false
@@ -1756,6 +1822,16 @@
       "variadic": false
     },
     {
+      "arity": 1,
+      "function": "EVP_MD_get_size",
+      "module": "openssl/evp_digest.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
       "arity": 2,
       "function": "EVP_MD_meth_set_cleanup",
       "module": "openssl/teardown_slots.qv",
@@ -1796,6 +1872,20 @@
         "fnptr"
       ],
       "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 5,
+      "function": "EVP_PKEY_sign",
+      "module": "openssl/evp.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "usize"
+      ],
+      "result": "i32",
       "variadic": false
     },
     {
@@ -3219,11 +3309,31 @@
       "variadic": false
     },
     {
+      "arity": 1,
+      "function": "X509_get_subject_name",
+      "module": "openssl/x509_store.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
       "arity": 0,
       "function": "X509_new",
       "module": "openssl/x509_store.qv",
       "parameters": [],
       "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "X509_verify_cert_error_string",
+      "module": "openssl/x509_store.qv",
+      "parameters": [
+        "i64"
+      ],
+      "result": "ptr<const, u8>",
       "variadic": false
     },
     {

@@ -57,3 +57,55 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`src/tls/flb_tls.c:232-242`): calls `load_system_certificates(tls->ctx)`,
+// sets `tls->system_certificates_loaded` on `0`, and returns scalar status.
+// Borrows `tls`.
+extern fn flb_tls_load_system_certificates(tls: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tls);
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`src/tls/flb_tls.c:498-518`, `tls_store_string` at `:356-378`,
+// `tls_set_minmax_proto` at `src/tls/openssl.c:1358-1409`): configures
+// OpenSSL min/max protocol options and duplicates `min_version`/`max_version`
+// via `flb_strdup`. Borrows `tls`, `min_version`, and `max_version`.
+extern fn flb_tls_set_minmax_proto(tls: ptr<mut, u8>,
+                                   min_version: ptr<const, u8>,
+                                   max_version: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tls);
+    ensures normal resource_borrowed(min_version);
+    ensures normal resource_borrowed(max_version);
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`src/tls/flb_tls.c:520-538`, `tls_store_string` at `:356-378`,
+// `tls_set_ciphers` at `src/tls/openssl.c:1411-1427`): sets OpenSSL cipher
+// list and duplicates `ciphers` via `flb_strdup`. Borrows `tls` and `ciphers`.
+extern fn flb_tls_set_ciphers(tls: ptr<mut, u8>,
+                              ciphers: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tls);
+    ensures normal resource_borrowed(ciphers);
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`src/tls/flb_tls.c:1594-1605`, `tls_session_invalidate` at
+// `src/tls/openssl.c:1852-1876`): null-safe on `session`; invokes backend
+// `session_invalidate` (which runs `SSL_shutdown` and marks `fd = -1` without
+// freeing `session` or `session->ptr`), returning `0` or `-1`. Borrows `session`.
+extern fn flb_tls_session_invalidate(session: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(session);
+    ensures normal resource_return_none();
+};

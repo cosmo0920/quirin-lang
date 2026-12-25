@@ -1,0 +1,26 @@
+// Contracts for src/flb_kafka.c.
+
+module contract;
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card Q4-FB-Core-B):
+// - `flb_kafka_opaque_create` (`src/flb_kafka.c:217-228`,
+//   `include/fluent-bit/flb_kafka.h:51`): allocates a fresh
+//   `struct flb_kafka_opaque` via `flb_calloc(1, sizeof(struct flb_kafka_opaque))`
+//   and returns the owned handle or `NULL` on allocation failure.
+// - `flb_kafka_opaque_destroy` (`src/flb_kafka.c:231-238`,
+//   `include/fluent-bit/flb_kafka.h:52`): NULL-guarded (`if (!opaque) return;`),
+//   frees `opaque` via `flb_free(opaque)` without freeing interior borrowed
+//   pointers. Releases nullable `opaque`.
+
+extern fn flb_kafka_opaque_create() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_kafka_opaque_destroy(opaque: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(opaque, nullable);
+    ensures normal resource_return_none();
+};

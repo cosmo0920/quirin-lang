@@ -14,3 +14,16 @@ contract {
     ensures normal resource_released(o, nullable);
     ensures normal resource_return_none();
 };
+
+// Card U3-Harvest-CFL, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `cfl_object_print` (`lib/cfl/src/cfl_object.c:131-153`,
+//   `lib/cfl/include/cfl/cfl_object.h:43`): returns -1 if `stream == NULL`,
+//   `o == NULL`, or `o->variant == NULL`; otherwise formats `o->variant` via
+//   `cfl_variant_print` and `fputc('\n', stream)`. Borrows both arguments.
+extern fn cfl_object_print(stream: ptr<mut, u8>, o: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_borrowed(o);
+    ensures normal resource_return_none();
+};

@@ -206,3 +206,14 @@ contract {
     ensures normal resource_borrowed(interval_seconds);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card Q4-FB-Core-B):
+// - `flb_log_record_destroy` (`src/flb_log.c:284-289`,
+//   `include/fluent-bit/flb_log.h:185`): NULL-guarded (`if (record != NULL)`),
+//   frees `record` via `flb_free(record)`. Releases nullable `record`.
+extern fn flb_log_record_destroy(record: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(record, nullable);
+    ensures normal resource_return_none();
+};

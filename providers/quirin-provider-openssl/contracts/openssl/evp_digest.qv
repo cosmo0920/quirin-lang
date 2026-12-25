@@ -221,3 +221,65 @@ contract {
     ensures normal resource_borrowed(s);
     ensures normal resource_return_none();
 };
+
+// Card Q6-OpenSSL-EVP-X509. EVP_DigestFinalXOF:
+// https://docs.openssl.org/1.1.1/man3/EVP_DigestInit/ (also 3.5; in
+// `doc-snapshots.json`). DESCRIPTION (3.5): retrieves `outlen` bytes of XOF
+// digest output from `ctx` into `out` without resetting `ctx`; RETURN VALUES:
+// 1 for success, 0 for failure. All parameters are borrowed and no custody is
+// transferred or returned. Dispatches through the context's EVP_MD provider /
+// legacy method final callback (`openssl_evp_dispatch_callbacks`).
+// Pinned prototype: `int EVP_DigestFinalXOF(EVP_MD_CTX *ctx, unsigned char
+// *out, size_t outlen)` (openssl/evp.h).
+extern fn EVP_DigestFinalXOF(ctx: ptr<mut, u8>, out: ptr<mut, u8>, outlen: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    requires resource_premise(openssl_evp_dispatch_callbacks,
+        quant all #f in #slots(#args): #f |-> #inert);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(out);
+    ensures normal resource_borrowed(outlen);
+    ensures normal resource_return_none();
+};
+
+// Card Q6-OpenSSL-EVP-X509. EVP_DigestSqueeze:
+// https://docs.openssl.org/3.5/man3/EVP_DigestInit/ (in `doc-snapshots.json`).
+// HISTORY (3.5): "The EVP_DigestSqueeze() function was added in OpenSSL 3.3."
+// DESCRIPTION (3.5): squeezes `outlen` bytes of XOF digest output from `ctx`
+// into `out` without resetting `ctx`; RETURN VALUES: 1 for success, 0 for
+// failure. All parameters are borrowed and no custody is transferred or
+// returned. Dispatches through the context's EVP_MD provider squeeze callback
+// (`openssl_evp_dispatch_callbacks`).
+// Pinned prototype: `int EVP_DigestSqueeze(EVP_MD_CTX *ctx, unsigned char
+// *out, size_t outlen)` (openssl/evp.h).
+extern fn EVP_DigestSqueeze(ctx: ptr<mut, u8>, out: ptr<mut, u8>, outlen: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "3.3.0");
+    requires resource_premise(openssl_evp_dispatch_callbacks,
+        quant all #f in #slots(#args): #f |-> #inert);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(out);
+    ensures normal resource_borrowed(outlen);
+    ensures normal resource_return_none();
+};
+
+// Card Q6-OpenSSL-EVP-X509. EVP_MD_get_size:
+// https://docs.openssl.org/3.5/man3/EVP_DigestInit/ (in `doc-snapshots.json`).
+// HISTORY (3.5): "The ... EVP_MD_size() ... functions were renamed to include
+// get or get0 in their names in OpenSSL 3.0" (with `EVP_MD_size` kept as an
+// alias macro). DESCRIPTION (3.5): returns the size of the message digest `md`
+// in bytes (or -1 if `md` is NULL). Pure scalar getter; `md` is borrowed and
+// no custody is transferred or returned.
+// Pinned prototype: `int EVP_MD_get_size(const EVP_MD *md)` (openssl/evp.h).
+extern fn EVP_MD_get_size(md: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "3.0.0");
+    ensures normal resource_borrowed(md);
+    ensures normal resource_return_none();
+};

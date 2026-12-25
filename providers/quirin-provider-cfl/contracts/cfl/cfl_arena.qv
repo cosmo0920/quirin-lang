@@ -24,3 +24,92 @@ contract {
     ensures normal resource_borrowed(length);
     ensures normal resource_return_borrowed_from(arena, nullable);
 };
+
+// Card U3-Harvest-CFL, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `cfl_arena_create` (`lib/cfl/src/cfl_arena.c:209-212`,
+//   `lib/cfl/include/cfl/cfl_arena.h:33`): delegates to `cfl_arena_create_ex`,
+//   returning a heap-owned `struct cfl_arena *` released by `cfl_arena_destroy`.
+extern fn cfl_arena_create(chunk_size: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(chunk_size);
+    ensures normal resource_return_owned(nullable);
+};
+
+// - `cfl_arena_create_ex` (`lib/cfl/src/cfl_arena.c:214-224`,
+//   `lib/cfl/include/cfl/cfl_arena.h:34-35`): initializes default options and
+//   calls `cfl_arena_create_with_options`, returning a heap-owned arena.
+extern fn cfl_arena_create_ex(chunk_size: usize, large_object_threshold: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(chunk_size);
+    ensures normal resource_borrowed(large_object_threshold);
+    ensures normal resource_return_owned(nullable);
+};
+
+// - `cfl_arena_alloc` (`lib/cfl/src/cfl_arena.c:472-475`): delegates to
+//   `cfl_arena_malloc(arena, size)`, returning an arena-borrowed pointer.
+extern fn cfl_arena_alloc(arena: ptr<mut, u8>, size: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(arena);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_borrowed_from(arena, nullable);
+};
+
+// - `cfl_arena_memdup` (`lib/cfl/src/cfl_arena.c:496-511`,
+//   `lib/cfl/include/cfl/cfl_arena.h:51-52`): allocates `size` bytes from
+//   `arena` and copies `source[0..size)`, returning an arena-borrowed pointer.
+extern fn cfl_arena_memdup(arena: ptr<mut, u8>, source: ptr<const, u8>, size: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(arena);
+    ensures normal resource_borrowed(source);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_borrowed_from(arena, nullable);
+};
+
+// - `cfl_arena_bytes_reserved` (`lib/cfl/src/cfl_arena.c:531-534`,
+//   `lib/cfl/include/cfl/cfl_arena.h:56`): read-only query.
+extern fn cfl_arena_bytes_reserved(arena: ptr<mut, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(arena);
+    ensures normal resource_return_none();
+};
+
+// - `cfl_arena_bytes_used` (`lib/cfl/src/cfl_arena.c:536-539`,
+//   `lib/cfl/include/cfl/cfl_arena.h:57`): read-only query.
+extern fn cfl_arena_bytes_used(arena: ptr<mut, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(arena);
+    ensures normal resource_return_none();
+};
+
+// - `cfl_arena_large_object_threshold` (`lib/cfl/src/cfl_arena.c:541-544`,
+//   `lib/cfl/include/cfl/cfl_arena.h:58`): read-only query.
+extern fn cfl_arena_large_object_threshold(arena: ptr<mut, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(arena);
+    ensures normal resource_return_none();
+};
+
+// - `cfl_arena_external_cache_limit_get` (`lib/cfl/src/cfl_arena.c:583-586`,
+//   `lib/cfl/include/cfl/cfl_arena.h:61`): read-only query.
+extern fn cfl_arena_external_cache_limit_get(arena: ptr<mut, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(arena);
+    ensures normal resource_return_none();
+};
+
+// - `cfl_arena_external_cache_bytes` (`lib/cfl/src/cfl_arena.c:588-591`,
+//   `lib/cfl/include/cfl/cfl_arena.h:62`): read-only query.
+extern fn cfl_arena_external_cache_bytes(arena: ptr<mut, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(arena);
+    ensures normal resource_return_none();
+};

@@ -33,3 +33,109 @@ contract {
     ensures normal resource_released(task, nonnull);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card Q1-FB-StreamProc):
+// - `flb_sp_create` (`src/stream_processor/flb_sp.c:685-762`,
+//   `include/fluent-bit/stream_processor/flb_sp.h:160`, single external
+//   definition): allocates `struct flb_sp` via `flb_malloc` (`:700`), stores
+//   non-owning `sp->config = config` (`:705`), initializes tasks from `config`,
+//   destroys `sp` via `flb_sp_destroy(sp)` on `sp_config_file` error (`:753`),
+//   and returns fresh heap-owned `sp` (released by `flb_sp_destroy`) or `NULL`.
+//   Borrows `config`.
+extern fn flb_sp_create(config: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_owned(nullable);
+};
+
+// - `flb_sp_do` (`src/stream_processor/flb_sp.c:2078-2170`,
+//   `include/fluent-bit/stream_processor/flb_sp.h:163-165`, single external
+//   definition): iterates `&sp->tasks`, reads `in`, `tag[0..tag_len]`, and
+//   `buf_data[0..buf_size]`, runs `sp_process_data_aggr` / `sp_process_data`,
+//   hands off or frees its own `out_buf`, and returns `-1`. Borrows all six
+//   arguments; never frees or retains any argument.
+extern fn flb_sp_do(sp: ptr<mut, u8>,
+                    ins: ptr<mut, u8>,
+                    tag: ptr<const, u8>,
+                    tag_len: i32,
+                    buf_data: ptr<const, u8>,
+                    buf_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(sp);
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_borrowed(buf_data);
+    ensures normal resource_borrowed(buf_size);
+    ensures normal resource_return_none();
+};
+
+// - `flb_sp_fd_event` (`src/stream_processor/flb_sp.c:2172-2259`,
+//   `include/fluent-bit/stream_processor/flb_sp.h:184`, single external
+//   definition): iterates `&sp->tasks`, handles window / hop timer events for
+//   `fd`, packages and appends/frees its own `out_buf`, prunes the window, and
+//   returns `0` or `-1`. Borrows `fd` and `sp`.
+extern fn flb_sp_fd_event(fd: i32, sp: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_borrowed(sp);
+    ensures normal resource_return_none();
+};
+
+// - `sp_process_data_aggr` (`src/stream_processor/flb_sp.c:1441-1616`,
+//   `include/fluent-bit/stream_processor/flb_sp.h:171-174`, single external
+//   definition): unpacks msgpack records from `buf_data[0..buf_size]`, updates
+//   `task`'s aggregation window state, destroys its own `msgpack_unpacked` and
+//   temporary expression/key-value allocations, and returns
+//   `task->window.records`. Borrows all seven arguments.
+extern fn sp_process_data_aggr(buf_data: ptr<const, u8>,
+                               buf_size: usize,
+                               tag: ptr<const, u8>,
+                               tag_len: i32,
+                               task: ptr<mut, u8>,
+                               sp: ptr<mut, u8>,
+                               convert_str_to_num: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf_data);
+    ensures normal resource_borrowed(buf_size);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_borrowed(task);
+    ensures normal resource_borrowed(sp);
+    ensures normal resource_borrowed(convert_str_to_num);
+    ensures normal resource_return_none();
+};
+
+// - `sp_process_hopping_slot` (`src/stream_processor/flb_sp.c:1929-2075`,
+//   `include/fluent-bit/stream_processor/flb_sp.h:178-179`, single external
+//   definition): allocates a `struct flb_sp_hopping_slot`, links it onto
+//   `&task->window.hopping_slot` (`:2072`, destroyed via `hopping_slot_destroy`
+//   on every error path), and returns `0` or `-1`. Borrows `tag`, `tag_len`,
+//   and `task`.
+extern fn sp_process_hopping_slot(tag: ptr<const, u8>,
+                                  tag_len: i32,
+                                  task: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_borrowed(task);
+    ensures normal resource_return_none();
+};
+
+// - `flb_sp_snapshot_create` (`src/stream_processor/flb_sp.c:392-421`,
+//   `include/fluent-bit/stream_processor/flb_sp.h:181`, single external
+//   definition): allocates a `struct flb_sp_snapshot` (`flb_calloc`, `:399`),
+//   destroys it via `flb_sp_snapshot_destroy` on validation failure (`:415`),
+//   otherwise stores it in `task->snapshot` (`:419`, freed by
+//   `flb_sp_task_destroy`) and returns `0` (or `-1`). Borrows `task`.
+extern fn flb_sp_snapshot_create(task: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(task);
+    ensures normal resource_return_none();
+};

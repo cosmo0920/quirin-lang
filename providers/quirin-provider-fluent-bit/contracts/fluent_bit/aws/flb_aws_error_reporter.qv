@@ -7,3 +7,47 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`src/aws/flb_aws_error_reporter.c:49-109`): allocates `error_reporter` with
+// `flb_calloc` and `file_path` with `flb_sds_create`, frees all allocations on
+// every error path (`:66,:73,:84-85`), and returns an owned handle or `NULL`.
+extern fn flb_aws_error_reporter_create() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_owned(nullable);
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`src/aws/flb_aws_error_reporter.c:277-302`): null-safe (`:283-285`); frees
+// `file_path`, all queued message entries, and `error_reporter` (`:301`).
+extern fn flb_aws_error_reporter_destroy(error_reporter: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(error_reporter, nullable);
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`src/aws/flb_aws_error_reporter.c:112-234`): copies `msg` via
+// `flb_sds_create` (`:128`), writes/rotates internal message entries, and
+// returns `0` or `-1`. Borrows `error_reporter` and `msg`.
+extern fn flb_aws_error_reporter_write(error_reporter: ptr<mut, u8>,
+                                       msg: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(error_reporter);
+    ensures normal resource_borrowed(msg);
+    ensures normal resource_return_none();
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`src/aws/flb_aws_error_reporter.c:237-274`): null-safe (`:245-247`);
+// removes expired internal message entries and rewrites the report file.
+// Borrows `error_reporter`.
+extern fn flb_aws_error_reporter_clean(error_reporter: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(error_reporter);
+    ensures normal resource_return_none();
+};

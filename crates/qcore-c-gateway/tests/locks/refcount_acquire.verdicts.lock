@@ -1,0 +1,186 @@
+{
+  "cases": {
+    "acquire_on_released_handle_is_unsafe#01": {
+      "contracts": "refcount_acquire",
+      "contracts_sha256": "c13949d07bb0bf03eb6ccd9acb89294ce28e541d4c4568d5063804a950ade175",
+      "diagnostics": [
+        "UseAfterRelease { acquisition_line: 14 }"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "68efe9cbf5a3c76b0f46ee2153c8265f6360d2e4b0a1bc9108b4ef7dc033927d",
+      "verdict": "Unsafe"
+    },
+    "acquire_on_released_handle_is_unsafe#02": {
+      "contracts": "refcount_acquire",
+      "contracts_sha256": "c13949d07bb0bf03eb6ccd9acb89294ce28e541d4c4568d5063804a950ade175",
+      "diagnostics": [
+        "UseAfterRelease { acquisition_line: 14 }",
+        "call to `ra_drop` with `p`: a drop past the last drop of a reference this function acquired (reference-dropped)"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "c24aef33ebb950220ec4f397f3b8e8efdc5890de76084842f852736a6a57872a",
+      "verdict": "Unsafe"
+    },
+    "acquire_on_unknown_or_unproved_target_is_fail_closed_unknown#01": {
+      "contracts": "refcount_acquire",
+      "contracts_sha256": "c13949d07bb0bf03eb6ccd9acb89294ce28e541d4c4568d5063804a950ade175",
+      "diagnostics": [
+        "call to `ra_acquire` with `p`: the acquired object is not a proven live reference-counted handle, or its count is undecided (reference-undecided)",
+        "call to `ra_drop` with `p`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "d2d4930ca4ca857a52eb2dadcaae3167a66f9f94a5550f43be8fee04a1e20c99",
+      "verdict": "Unknown"
+    },
+    "acquire_on_unknown_or_unproved_target_is_fail_closed_unknown#02": {
+      "contracts": "refcount_acquire",
+      "contracts_sha256": "c13949d07bb0bf03eb6ccd9acb89294ce28e541d4c4568d5063804a950ade175",
+      "diagnostics": [
+        "call to `ra_acquire` with `p`: the acquired object is not a proven live reference-counted handle, or its count is undecided (reference-undecided)"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "ddcb21e104084d1f7887029368ded06d1203a2698a96bcd67358d2d539a41d48",
+      "verdict": "Unknown"
+    },
+    "acquire_on_unknown_or_unproved_target_is_fail_closed_unknown#03": {
+      "contracts": "refcount_acquire",
+      "contracts_sha256": "c13949d07bb0bf03eb6ccd9acb89294ce28e541d4c4568d5063804a950ade175",
+      "diagnostics": [
+        "call to `ra_acquire` with `p`: the acquired object is not a proven live reference-counted handle, or its count is undecided (reference-undecided)"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "0e5c3c9718b1148cc7bae2216148169aafbdaf01ef4b62901c3f919694354799",
+      "verdict": "Unknown"
+    },
+    "acquire_on_unknown_or_unproved_target_is_fail_closed_unknown#04": {
+      "contracts": "refcount_acquire",
+      "contracts_sha256": "c13949d07bb0bf03eb6ccd9acb89294ce28e541d4c4568d5063804a950ade175",
+      "diagnostics": [
+        "call to `ra_acquire` with `p`: the acquired object is not a proven live reference-counted handle, or its count is undecided (reference-undecided)"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "11acecdef21ed6fcdd5f955e58fea894242373f09b29aa90bb5ba4c42b8834ce",
+      "verdict": "Unknown"
+    },
+    "acquire_on_unknown_or_unproved_target_is_fail_closed_unknown#05": {
+      "contracts": "refcount_acquire",
+      "contracts_sha256": "c13949d07bb0bf03eb6ccd9acb89294ce28e541d4c4568d5063804a950ade175",
+      "diagnostics": [
+        "call to `ra_drop` with `p`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)",
+        "call to `ra_drop` with `p`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)",
+        "call to uncontracted function `ra_unknown_op`"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "d29cbedb81f4d61a5978f7609146f5fda0859b3603a258650f473ef0fadd6182",
+      "verdict": "Unknown"
+    },
+    "control_kept_still_mints_from_formal_and_body_validation_applies_to_acquire#01": {
+      "contracts": "refcount_acquire",
+      "contracts_sha256": "c13949d07bb0bf03eb6ccd9acb89294ce28e541d4c4568d5063804a950ade175",
+      "diagnostics": [],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "a7d847265b80caa06b58ec1f443051a81e373c7e77a6f40f5f697548ab82b8d2",
+      "verdict": "Safe"
+    },
+    "control_kept_still_mints_from_formal_and_body_validation_applies_to_acquire#02": {
+      "contracts": "refcount_acquire",
+      "contracts_sha256": "c13949d07bb0bf03eb6ccd9acb89294ce28e541d4c4568d5063804a950ade175",
+      "diagnostics": [],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "13ea764413f1bc9debce2d6c5a1c6bb0ee260d1426b4a4f616f303ad9bcf871a",
+      "verdict": "Safe"
+    },
+    "control_kept_still_mints_from_formal_and_body_validation_applies_to_acquire#03": {
+      "contracts": "refcount_acquire",
+      "contracts_sha256": "c13949d07bb0bf03eb6ccd9acb89294ce28e541d4c4568d5063804a950ade175",
+      "diagnostics": [
+        "call to `ra_acquire` with `?`: its body in this unit does not validate the declared reference clause (reference-withdrawn)",
+        "call to `ra_drop` with `p`: a drop of a reference this function does not hold, or whose count is undecided (reference-drop-unheld)"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "73d439496aa008a501cfb53a4fb754b84526fdd46caeb2d7a4f84303544fc3bd",
+      "verdict": "Unknown"
+    },
+    "double_drop_after_acquire_is_unsafe#01": {
+      "contracts": "refcount_acquire",
+      "contracts_sha256": "c13949d07bb0bf03eb6ccd9acb89294ce28e541d4c4568d5063804a950ade175",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 14 }"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "043bf7fdabdfb46d34a8e9fa5e76ac212f97eb9d4349601a0a98aa7db64a76b5",
+      "verdict": "Unsafe"
+    },
+    "missing_drop_after_acquire_is_unsafe_leak#01": {
+      "contracts": "refcount_acquire",
+      "contracts_sha256": "c13949d07bb0bf03eb6ccd9acb89294ce28e541d4c4568d5063804a950ade175",
+      "diagnostics": [
+        "Leak { acquisition_line: 14 }"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "032af9087b90369c37a311874ead47b858c871d8c097ca75f41d379e21c9a24f",
+      "verdict": "Unsafe"
+    },
+    "missing_drop_after_acquire_is_unsafe_leak#02": {
+      "contracts": "refcount_acquire",
+      "contracts_sha256": "c13949d07bb0bf03eb6ccd9acb89294ce28e541d4c4568d5063804a950ade175",
+      "diagnostics": [
+        "Leak { acquisition_line: 14 }"
+      ],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "839b29057416e2048298cad50d932be2177c1f024cc3db3cd42acd0192e26efb",
+      "verdict": "Unsafe"
+    },
+    "valid_acquire_and_matching_drops_is_safe#01": {
+      "contracts": "refcount_acquire",
+      "contracts_sha256": "c13949d07bb0bf03eb6ccd9acb89294ce28e541d4c4568d5063804a950ade175",
+      "diagnostics": [],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "daaef3f2fe2a7d016f018ef5cf6fed39f2a1e0db82af971e287c01badce248c9",
+      "verdict": "Safe"
+    },
+    "valid_acquire_and_matching_drops_is_safe#02": {
+      "contracts": "refcount_acquire",
+      "contracts_sha256": "c13949d07bb0bf03eb6ccd9acb89294ce28e541d4c4568d5063804a950ade175",
+      "diagnostics": [],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "ec04400898ebdb4d791271a6a238b229f2aaf303be06f59e0b0973e96f3b16a0",
+      "verdict": "Safe"
+    },
+    "valid_acquire_and_matching_drops_is_safe#03": {
+      "contracts": "refcount_acquire",
+      "contracts_sha256": "c13949d07bb0bf03eb6ccd9acb89294ce28e541d4c4568d5063804a950ade175",
+      "diagnostics": [],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "4eae8eb11da20552883600918f43095d8943755f8905b53e91096180b4e0fb0d",
+      "verdict": "Safe"
+    },
+    "valid_acquire_and_matching_drops_is_safe#04": {
+      "contracts": "refcount_acquire",
+      "contracts_sha256": "c13949d07bb0bf03eb6ccd9acb89294ce28e541d4c4568d5063804a950ade175",
+      "diagnostics": [],
+      "entry": "unit",
+      "rule_citation": null,
+      "source_sha256": "abda37c4e1d095ac324e1d2b736a5c5a433d695ec9e462ef7ea0c20519974c57",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "refcount_acquire"
+}

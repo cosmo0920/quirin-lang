@@ -130,3 +130,28 @@ contract {
     ensures normal resource_borrowed(match_r);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card Q4-FB-Core-B):
+// - `flb_router_create` (`src/flb_router.c:364-390`,
+//   `include/fluent-bit/flb_router.h:230`): ignores `config` (`(void) config;`),
+//   allocates `struct flb_router` via `flb_calloc`, creates owned `router->cmt`
+//   and metrics (`router_metrics_create`), destroys `router` on failure, and
+//   returns the owned handle or `NULL`.
+// - `flb_router_destroy` (`src/flb_router.c:392-405`,
+//   `include/fluent-bit/flb_router.h:231`): NULL-guarded (`if (!router) return;`),
+//   frees owned `router->route_empty_mask` (`flb_routes_empty_mask_destroy`,
+//   `src/flb_routes_mask.c:205-216`), destroys `router->cmt` when non-NULL, and
+//   calls `flb_free(router)`. Invokes no callbacks; releases nullable `router`.
+extern fn flb_router_create(config: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_router_destroy(router: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(router, nullable);
+    ensures normal resource_return_none();
+};

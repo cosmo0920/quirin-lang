@@ -44,6 +44,16 @@
     },
     {
       "functions": [
+        "ctr_decode_opentelemetry_create",
+        "ctr_decode_opentelemetry_destroy"
+      ],
+      "module": "ctraces/ctr_decode_opentelemetry.qv",
+      "package": "checkers/ctraces-check"
+    },
+    {
+      "functions": [
+        "ctr_encode_msgpack_create",
+        "ctr_encode_msgpack_destroy",
         "pack_id",
         "pack_instrumentation_scope",
         "pack_kvlist",
@@ -67,6 +77,14 @@
         "set_resource_spans"
       ],
       "module": "ctraces/ctr_encode_opentelemetry.qv",
+      "package": "checkers/ctraces-check"
+    },
+    {
+      "functions": [
+        "ctr_encode_text_create",
+        "ctr_encode_text_destroy"
+      ],
+      "module": "ctraces/ctr_encode_text.qv",
       "package": "checkers/ctraces-check"
     },
     {
@@ -150,8 +168,10 @@
     "modules": [
       "ctraces/builders_otel.qv",
       "ctraces/context_lifetime.qv",
+      "ctraces/ctr_decode_opentelemetry.qv",
       "ctraces/ctr_encode_msgpack.qv",
       "ctraces/ctr_encode_opentelemetry.qv",
+      "ctraces/ctr_encode_text.qv",
       "ctraces/ctr_id.qv",
       "ctraces/ctr_random.qv",
       "ctraces/ctr_resource.qv",
@@ -165,8 +185,10 @@
     "resource_view": [
       "ctraces/builders_otel.qv",
       "ctraces/context_lifetime.qv",
+      "ctraces/ctr_decode_opentelemetry.qv",
       "ctraces/ctr_encode_msgpack.qv",
       "ctraces/ctr_encode_opentelemetry.qv",
+      "ctraces/ctr_encode_text.qv",
       "ctraces/ctr_id.qv",
       "ctraces/ctr_random.qv",
       "ctraces/ctr_resource.qv",
@@ -322,9 +344,54 @@
       "variadic": false
     },
     {
+      "arity": 4,
+      "function": "ctr_decode_opentelemetry_create",
+      "module": "ctraces/ctr_decode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, ptr<mut, u8>>",
+        "ptr<mut, u8>",
+        "usize",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ctr_decode_opentelemetry_destroy",
+      "module": "ctraces/ctr_decode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
       "arity": 1,
       "function": "ctr_destroy",
       "module": "ctraces/context_lifetime.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ctr_encode_msgpack_create",
+      "module": "ctraces/ctr_encode_msgpack.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, ptr<mut, u8>>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ctr_encode_msgpack_destroy",
+      "module": "ctraces/ctr_encode_msgpack.qv",
       "parameters": [
         "ptr<mut, u8>"
       ],
@@ -345,6 +412,26 @@
       "arity": 1,
       "function": "ctr_encode_opentelemetry_destroy",
       "module": "ctraces/builders_otel.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ctr_encode_text_create",
+      "module": "ctraces/ctr_encode_text.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ctr_encode_text_destroy",
+      "module": "ctraces/ctr_encode_text.qv",
       "parameters": [
         "ptr<mut, u8>"
       ],

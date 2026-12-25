@@ -46,9 +46,9 @@ use super::{
     LegacyInstruction, Parser, Token,
 };
 use crate::reference_count::{
-    Binding, DROPPED, DropActual, DropDecision, ExitOutcome, Family, Held, KeepDecision,
-    NullableDrop, UNBALANCED, UNDECIDED, WITHDRAWN, decide_drop_actual, decide_exit, decide_keep,
-    owed,
+    AcquireDecision, Binding, DROPPED, DropActual, DropDecision, ExitOutcome, Family, Held,
+    KeepDecision, NullableDrop, UNBALANCED, UNDECIDED, WITHDRAWN, decide_acquire,
+    decide_drop_actual, decide_exit, decide_keep, owed,
 };
 
 /// The largest count a family is tracked to; one more keep makes it
@@ -77,11 +77,12 @@ pub struct ReferenceOperand {
 /// keep's cast actual. Everything else is the declaration's.
 pub(super) fn custody_contract(declaration: &RetainingContract) -> ResourceFunctionContract {
     let mut contract = declaration.contract.clone();
-    if declaration
-        .references
-        .iter()
-        .any(|clause| clause.operation == ReferenceOperation::Kept)
-    {
+    if declaration.references.iter().any(|clause| {
+        matches!(
+            clause.operation,
+            ReferenceOperation::Kept | ReferenceOperation::Acquired
+        )
+    }) {
         contract.result = ResourceReturnMode::None;
     }
     contract
@@ -373,7 +374,10 @@ pub(super) fn decides_read(instruction: &LegacyInstruction, name: &str) -> bool 
         return false;
     };
     operands.references.iter().any(|operand| {
-        operand.operation == ReferenceOperation::Dropped && operand.name.as_deref() == Some(name)
+        matches!(
+            operand.operation,
+            ReferenceOperation::Dropped | ReferenceOperation::Acquired
+        ) && operand.name.as_deref() == Some(name)
     })
 }
 
@@ -494,6 +498,89 @@ pub(super) fn apply(
                 };
                 if let Some(destination) = destination {
                     bind(state, destination, family);
+                }
+            }
+            ReferenceOperation::Acquired => {
+                if let Some(destination) = destination.filter(|place| !is_plain(place)) {
+                    refuse(
+                        function,
+                        line,
+                        called,
+                        &operand.text,
+                        &format!(
+                            "the reference is acquired into `{destination}`, a place this route does not track"
+                        ),
+                        UNDECIDED,
+                        state,
+                        diagnostics,
+                    );
+                    continue;
+                }
+                match decide_acquire(found) {
+                    AcquireDecision::Add => {
+                        let Some(site) = site else {
+                            continue;
+                        };
+                        if let Some(family) = state.references.get_mut(&site) {
+                            family.held = match family.held {
+                                Held::Known(held) if held < HELD_BOUND => Held::Known(held + 1),
+                                _ => Held::Undecided,
+                            };
+                        }
+                        if let Some(destination) = destination {
+                            bind(state, destination, site);
+                        }
+                    }
+                    AcquireDecision::InvalidAcquire => {
+                        if state.unmodeled {
+                            refuse(
+                                function,
+                                line,
+                                called,
+                                &operand.text,
+                                "an acquire past the last drop of a reference this function acquired",
+                                DROPPED,
+                                state,
+                                diagnostics,
+                            );
+                        } else if let Some(site) = site {
+                            diagnostics.insert(LegacyDiagnostic {
+                                function: function.to_owned(),
+                                line,
+                                kind: LegacyDiagnosticKind::UseAfterRelease {
+                                    acquisition_line: super::acquisition_line(
+                                        acquisition_lines,
+                                        site,
+                                    ),
+                                },
+                            });
+                        } else {
+                            refuse(
+                                function,
+                                line,
+                                called,
+                                &operand.text,
+                                "the acquired object is not a proven live reference-counted handle",
+                                UNDECIDED,
+                                state,
+                                diagnostics,
+                            );
+                        }
+                    }
+                    AcquireDecision::Refuse(reason) => {
+                        if !invalid {
+                            refuse(
+                                function,
+                                line,
+                                called,
+                                &operand.text,
+                                "the acquired object is not a proven live reference-counted handle, or its count is undecided",
+                                reason,
+                                state,
+                                diagnostics,
+                            );
+                        }
+                    }
                 }
             }
             ReferenceOperation::Dropped => {
@@ -746,7 +833,11 @@ pub(super) fn validated(
             while returned.len() >= 2 && returned[0] == "(" && returned[returned.len() - 1] == ")" {
                 returned = &returned[1..returned.len() - 1];
             }
-            let admitted = if operation == ReferenceOperation::Kept && alias {
+            let admitted = if matches!(
+                operation,
+                ReferenceOperation::Kept | ReferenceOperation::Acquired
+            ) && alias
+            {
                 returned == [name]
             } else {
                 returned.is_empty()

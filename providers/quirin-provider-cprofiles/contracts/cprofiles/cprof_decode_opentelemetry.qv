@@ -1,0 +1,35 @@
+// Contracts for lib/cprofiles/src/cprof_decode_opentelemetry.c.
+
+module contract;
+
+// `cprof_decode_opentelemetry_create`
+// (`lib/cprofiles/src/cprof_decode_opentelemetry.c:774-829`):
+// initializes `*result_context = NULL` (if non-NULL), unpacks and decodes an
+// OpenTelemetry `ExportProfilesServiceRequest` from `in_buf[*offset..in_size)`,
+// and on `0` (`CPROF_DECODE_OPENTELEMETRY_SUCCESS`) writes a fresh non-NULL
+// owned `struct cprof *` into `*result_context` and sets `*offset = in_size`;
+// on nonzero destroys any intermediate `context` and leaves `*result_context`
+// NULL.
+extern fn cprof_decode_opentelemetry_create(result_context: ptr<mut, ptr<mut, u8>>,
+                                            in_buf: ptr<mut, u8>,
+                                            in_size: usize,
+                                            offset: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_on_return(eq, 0, resource_out(result_context, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(result_context));
+    ensures normal resource_borrowed(in_buf);
+    ensures normal resource_borrowed(in_size);
+    ensures normal resource_borrowed(offset);
+    ensures normal resource_return_none();
+};
+
+// `cprof_decode_opentelemetry_destroy`
+// (`lib/cprofiles/src/cprof_decode_opentelemetry.c:831-836`):
+// NULL-guarded wrapper around `cprof_destroy(context)`.
+extern fn cprof_decode_opentelemetry_destroy(context: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(context, nullable);
+    ensures normal resource_return_none();
+};

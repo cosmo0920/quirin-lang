@@ -8,3 +8,16 @@ contract {
     ensures normal resource_released(ctx, nonnull);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card Q3-FB-Core-A):
+// - `flb_callback_create` (`src/flb_callback.c:25-45`,
+//   `include/fluent-bit/flb_callback.h:40`): allocates `struct flb_callback`
+//   via `flb_malloc` (`:30`), creates `ctx->ht` via `flb_hash_table_create`
+//   (`:36`, freeing `ctx` on failure at `:39`), initializes `ctx->entries`,
+//   and returns the owned handle or `NULL`. `name` is unused and not retained.
+extern fn flb_callback_create(name: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_owned(nullable);
+};

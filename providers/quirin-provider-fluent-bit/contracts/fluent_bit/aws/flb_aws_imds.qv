@@ -2,6 +2,32 @@
 
 module contract;
 
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`src/aws/flb_aws_imds.c:55-98`): allocates `struct flb_aws_imds` with
+// `flb_calloc`, reads `imds_config`, stores a non-owning pointer to
+// `ec2_imds_client` (`flb_aws_imds_destroy` at `:101-108` frees only
+// `imds_v2_token` and `ctx`), destroys `ctx` on every error path
+// (`:80,:86,:91`), and returns an owned handle or `NULL`.
+extern fn flb_aws_imds_create(imds_config: ptr<const, u8>,
+                              ec2_imds_client: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(imds_config);
+    ensures normal resource_borrowed(ec2_imds_client);
+    ensures normal resource_return_owned(nullable);
+};
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`src/aws/flb_aws_imds.c:216-246`): queries MAC and VPC ID via
+// `flb_aws_imds_request`, frees temporary `mac_id` and `vpc_path`, and returns
+// an owned `flb_sds_t` (`vpc_id`) or `NULL` on failure. Borrows `ctx`.
+extern fn flb_aws_imds_get_vpc_id(ctx: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_owned(nullable);
+};
+
 extern fn flb_aws_imds_destroy(ctx: ptr<mut, u8>) -> unit
 contract {
     requires resource_contract_v1;

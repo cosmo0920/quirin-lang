@@ -1,0 +1,28 @@
+// Contracts for lib/cprofiles/src/cprof_resource_profiles.c.
+
+module contract;
+
+// `cprof_resource_profiles_create`
+// (`lib/cprofiles/src/cprof_resource_profiles.c:23-42`):
+// allocates a `struct cprof_resource_profiles` via `calloc`, duplicates
+// `schema_url` via `cfl_sds_create` when non-NULL (freeing `instance` and
+// returning `NULL` if `schema_url == NULL`), and returns the owned pointer or
+// `NULL`. `schema_url` is borrowed.
+extern fn cprof_resource_profiles_create(schema_url: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(schema_url);
+    ensures normal resource_return_owned(nullable);
+};
+
+// `cprof_resource_profiles_destroy`
+// (`lib/cprofiles/src/cprof_resource_profiles.c:45-76`):
+// NULL-guarded destructor (`if (instance != NULL)`), unlinks `_head` if not
+// orphan, destroys `schema_url`, `resource`, and all `scope_profiles`, and
+// frees `instance`.
+extern fn cprof_resource_profiles_destroy(instance: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(instance, nullable);
+    ensures normal resource_return_none();
+};

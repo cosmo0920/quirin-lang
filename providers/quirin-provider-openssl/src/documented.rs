@@ -4166,12 +4166,30 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         "resource_library_version(openssl, since \"0.9.7\")",
         Plain,
     ),
+    // Card Q6-OpenSSL-EVP-X509.
+    with(
+        "EVP_DigestFinalXOF",
+        "EVP_DigestInit",
+        "1.1.1",
+        DOC_1_1_1,
+        Plain,
+        EVP_DISPATCH_ONLY,
+    ),
     // Card U8.
     with(
         "EVP_DigestFinal_ex",
         "EVP_DigestInit",
         "1.0.2",
         DOC_1_0_2,
+        Plain,
+        EVP_DISPATCH_ONLY,
+    ),
+    // Card Q6-OpenSSL-EVP-X509.
+    with(
+        "EVP_DigestSqueeze",
+        "EVP_DigestInit",
+        "3.5",
+        "resource_library_version(openssl, since \"3.3.0\")",
         Plain,
         EVP_DISPATCH_ONLY,
     ),
@@ -4214,6 +4232,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         CountedConstructor,
         EX_DATA_ONLY,
     ),
+    // Card Q6-OpenSSL-EVP-X509.
+    entry(
+        "EVP_MD_get_size",
+        "EVP_DigestInit",
+        "3.5",
+        SINCE_3_0_0,
+        Plain,
+    ),
     with(
         "EVP_PKEY_free",
         "EVP_PKEY_new",
@@ -4224,6 +4250,15 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
             sentence: "If key is NULL, nothing is done.",
         },
         PKEY_FREED,
+    ),
+    // Card Q6-OpenSSL-EVP-X509.
+    with(
+        "EVP_PKEY_sign",
+        "EVP_PKEY_sign",
+        "1.0.2",
+        DOC_1_0_2,
+        Plain,
+        EVP_DISPATCH_ONLY,
     ),
     // Card U8.
     with(
@@ -5100,6 +5135,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         DOC_1_1_1,
         BorrowedResult(0, Nullable),
     ),
+    // Card Q6-OpenSSL-EVP-X509.
+    entry(
+        "X509_get_subject_name",
+        "X509_get_subject_name",
+        "1.1.1",
+        DOC_1_1_1,
+        BorrowedResult(0, Nullable),
+    ),
     with(
         "X509_new",
         "X509_new",
@@ -5107,6 +5150,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         DOC_1_0_2,
         CountedConstructor,
         EX_DATA_ONLY,
+    ),
+    // Card Q6-OpenSSL-EVP-X509.
+    entry(
+        "X509_verify_cert_error_string",
+        "X509_STORE_CTX_get_error",
+        "1.0.2",
+        DOC_1_0_2,
+        Plain,
     ),
     with(
         "d2i_PKCS12_bio",

@@ -198,6 +198,13 @@
       "package": "checkers/openssl-check"
     },
     {
+      "module": "openssl/evp.qv",
+      "functions": [
+        "EVP_PKEY_sign"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
       "module": "openssl/evp_digest.qv",
       "functions": [
         "EVP_DigestFinal_ex"
@@ -257,6 +264,27 @@
       "module": "openssl/evp_digest.qv",
       "functions": [
         "EVP_sha512"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/evp_digest.qv",
+      "functions": [
+        "EVP_DigestFinalXOF"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/evp_digest.qv",
+      "functions": [
+        "EVP_DigestSqueeze"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/evp_digest.qv",
+      "functions": [
+        "EVP_MD_get_size"
       ],
       "package": "checkers/openssl-check"
     },
@@ -1153,6 +1181,20 @@
       "module": "openssl/x509_store.qv",
       "functions": [
         "X509_new"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/x509_store.qv",
+      "functions": [
+        "X509_get_subject_name"
+      ],
+      "package": "checkers/openssl-check"
+    },
+    {
+      "module": "openssl/x509_store.qv",
+      "functions": [
+        "X509_verify_cert_error_string"
       ],
       "package": "checkers/openssl-check"
     },

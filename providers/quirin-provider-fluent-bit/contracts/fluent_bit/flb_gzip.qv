@@ -148,3 +148,63 @@ contract {
     ensures normal resource_borrowed(context);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card Q3-FB-Core-A):
+// - `flb_gzip_decompression_context_destroy` (`src/flb_gzip.c:1056-1072`,
+//   `include/fluent-bit/flb_gzip.h:44`): leading `if (context == NULL) return;`
+//   (`:1060-1062`), terminates active `miniz_stream` via `mz_inflateEnd`
+//   (`:1066-1069`), and frees `inner_context` via `flb_free` (`:1071`).
+//   Nullable destructor pairing with `flb_gzip_decompression_context_create`.
+// - `flb_gzip_uncompress` (`src/flb_gzip.c:262-432`,
+//   `include/fluent-bit/flb_gzip.h:33`): validates gzip header, allocates
+//   `out_buf = flb_malloc(dlen)` (`:373`, returning `-1` on NULL at `:374-377`),
+//   inflates and verifies CRC32 (freeing `out_buf` and returning `-1` on every
+//   error without touching `*out_data` or `*out_len`), and on success writes
+//   `*out_len = dlen` (`:428`), `*out_data = out_buf` (`:429`, non-NULL,
+//   caller-owned via `flb_free`), and returns `0` (`:431`).
+// - `flb_gzip_uncompress_multi` (`src/flb_gzip.c:434-687`,
+//   `include/fluent-bit/flb_gzip.h:40`): inflates one member from concatenated
+//   gzip data into chunked scratch buffers (all freed on every error path or
+//   after copying into `out_buf` at `:664-668`), allocates non-NULL `out_buf`
+//   (`:654-661`), verifies CRC32 (freeing `out_buf` on mismatch at `:672-676`),
+//   and only on success writes `*out_len = dlen` (`:679`), `*out_data = out_buf`
+//   (`:680`), optionally `*in_remaining` when non-NULL (`:682-684`), and
+//   returns `0` (`:686`). Every error returns `-1` leaving out-params unwritten.
+extern fn flb_gzip_decompression_context_destroy(context: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(context, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_gzip_uncompress(in_data: ptr<mut, u8>,
+                              in_len: usize,
+                              out_data: ptr<mut, ptr<mut, u8>>,
+                              out_len: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(in_data);
+    ensures normal resource_borrowed(in_len);
+    ensures normal resource_on_return(ne, -1, resource_out(out_data, nonnull));
+    ensures normal resource_on_return(eq, -1, resource_borrowed(out_data));
+    ensures normal resource_borrowed(out_len);
+    ensures normal resource_on_return(ne, -1, resource_written(out_len));
+    ensures normal resource_return_none();
+};
+
+extern fn flb_gzip_uncompress_multi(in_data: ptr<mut, u8>,
+                                    in_len: usize,
+                                    out_data: ptr<mut, ptr<mut, u8>>,
+                                    out_len: ptr<mut, u8>,
+                                    in_remaining: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(in_data);
+    ensures normal resource_borrowed(in_len);
+    ensures normal resource_on_return(ne, -1, resource_out(out_data, nonnull));
+    ensures normal resource_on_return(eq, -1, resource_borrowed(out_data));
+    ensures normal resource_borrowed(out_len);
+    ensures normal resource_on_return(ne, -1, resource_written(out_len));
+    ensures normal resource_borrowed(in_remaining);
+    ensures normal resource_return_none();
+};

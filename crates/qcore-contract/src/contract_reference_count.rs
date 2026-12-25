@@ -18,6 +18,7 @@
 //!
 //! ```text
 //! ensures normal resource_reference_kept(p);      // +1 (rule 13b)
+//! ensures normal resource_reference_acquired(p);  // +1 on live handle (Card U4, §C04.17.2)
 //! ensures normal resource_reference_dropped(p);   // -1, possibly the last
 //! ensures normal resource_reference_dropped(p, nullable); // NULL: a no-op
 //! ```
@@ -49,6 +50,9 @@ use qcore_schemas::reference_count::{ReferenceClause, ReferenceOperation};
 /// `resource_reference_kept(p)`.
 pub(super) const KEPT: &str = "resource_reference_kept";
 
+/// Card U4 (§C04.17.2): `resource_reference_acquired(p)`.
+pub(super) const ACQUIRED: &str = crate::refcount_acquire::REFCOUNT_ACQUIRE_PREDICATE;
+
 /// `resource_reference_dropped(p)`.
 pub(super) const DROPPED: &str = "resource_reference_dropped";
 
@@ -70,8 +74,10 @@ pub(super) struct WrittenReference {
 pub(super) fn clause(words: &[&str]) -> Option<WrittenReference> {
     let (operation, parameter, null) = match words {
         [KEPT, parameter] => (ReferenceOperation::Kept, parameter, None),
+        [ACQUIRED, parameter] => (ReferenceOperation::Acquired, parameter, None),
         [DROPPED, parameter] => (ReferenceOperation::Dropped, parameter, None),
         [KEPT, parameter, null] => (ReferenceOperation::Kept, parameter, Some(null)),
+        [ACQUIRED, parameter, null] => (ReferenceOperation::Acquired, parameter, Some(null)),
         [DROPPED, parameter, null] => (ReferenceOperation::Dropped, parameter, Some(null)),
         _ => return None,
     };
@@ -107,16 +113,38 @@ pub(super) fn declaration(
                 "a keep names only its parameter, `resource_reference_kept({name})`"
             ));
         }
+        (ReferenceOperation::Acquired, Some(_)) => {
+            return Err(format!(
+                "an intrusive refcount acquire names only its parameter, `{ACQUIRED}({name})`"
+            ));
+        }
         (ReferenceOperation::Dropped, Some(other)) => {
             return Err(format!(
                 "a drop takes `nullable` or nothing after its parameter, not `{other}`"
             ));
         }
     };
-    let parameter = names
-        .get(name)
-        .copied()
-        .ok_or_else(|| format!("unknown parameter {name}"))?;
+    let parameter = if clause.operation == ReferenceOperation::Acquired {
+        let mut ordered_names = vec![""; parameter_types.len()];
+        for (&param_name, &idx) in names {
+            if let Some(slot) = ordered_names.get_mut(idx) {
+                *slot = param_name;
+            }
+        }
+        let ordered_types: Vec<&str> = parameter_types.iter().map(String::as_str).collect();
+        let clause_text = format!("{ACQUIRED}({name})");
+        let parsed = crate::refcount_acquire::parse_refcount_acquire_clause(
+            &clause_text,
+            &ordered_names,
+            &ordered_types,
+        )?;
+        parsed.param_index
+    } else {
+        names
+            .get(name)
+            .copied()
+            .ok_or_else(|| format!("unknown parameter {name}"))?
+    };
     if !DEPTH_ONE.contains(&parameter_types[parameter].as_str()) {
         return Err(format!(
             "a referenced object is named by a depth-one pointer parameter, not `{name}`"
@@ -133,7 +161,7 @@ pub(super) fn declaration(
     let result_admitted = match (clause.operation, contract.result) {
         (_, ResourceReturnMode::None) => true,
         (
-            ReferenceOperation::Kept,
+            ReferenceOperation::Kept | ReferenceOperation::Acquired,
             ResourceReturnMode::Derived {
                 parameter: base,
                 extent: DerivedExtent::Exact,
@@ -147,6 +175,9 @@ pub(super) fn declaration(
         return Err(match clause.operation {
             ReferenceOperation::Kept => format!(
                 "a keep returns `resource_return_alias({name}, nonnull)` or `resource_return_none()`"
+            ),
+            ReferenceOperation::Acquired => format!(
+                "an intrusive refcount acquire returns `resource_return_alias({name}, nonnull)` or `resource_return_none()`"
             ),
             ReferenceOperation::Dropped => "a drop returns `resource_return_none()`".to_owned(),
         });

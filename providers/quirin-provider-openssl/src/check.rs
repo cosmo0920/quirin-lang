@@ -1828,8 +1828,9 @@ mod tests {
         // ex_data premise (125). Card U7: BIO_new_mem_buf names the ex_data
         // premise (126). Card U8: EVP_PKEY_sign_init names EvpDispatch +
         // ExDataCallbacks (+2), EVP_DigestUpdate and EVP_DigestFinal_ex name
-        // EvpDispatch (+2) (130).
-        assert_eq!(refused, 130);
+        // EvpDispatch (+2) (130). Card Q6-OpenSSL-EVP-X509: EVP_PKEY_sign,
+        // EVP_DigestFinalXOF, and EVP_DigestSqueeze name EvpDispatch (+3) (133).
+        assert_eq!(refused, 133);
     }
 
     #[test]
@@ -4721,8 +4722,11 @@ mod tests {
         let evp_clause = premise_text(EVP_DISPATCH, EVP_DISPATCH_STATEMENT);
         for function in [
             "EVP_PKEY_sign_init",
+            "EVP_PKEY_sign",
             "EVP_DigestUpdate",
             "EVP_DigestFinal_ex",
+            "EVP_DigestFinalXOF",
+            "EVP_DigestSqueeze",
         ] {
             let (path, text) = module_of(function);
             check_function(path, text, function).expect("the declaration is documented");

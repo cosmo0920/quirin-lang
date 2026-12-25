@@ -193,12 +193,13 @@ pub enum ResourceKind {
     /// returned pointer. Its failure value is a nonzero status from the
     /// initialising call. See [`ResourceKind::is_in_place`].
     Regex,
-    /// Card **REFCOUNT-RESOURCE-KIND** (§C04.17, gateway rule 13b): one
-    /// reference a function holds on a reference-counted object. Pointer-
-    /// carried. Created only by `resource_reference_kept` and discharged only
-    /// by `resource_reference_dropped`, never by a heap release; no
-    /// `resource_kind` clause spells it, because its obligation is counted per
-    /// object rather than owned per pointer.
+    /// Card **REFCOUNT-RESOURCE-KIND** (§C04.17, gateway rule 13b) and Card U4
+    /// (§C04.17.2): one reference a function holds on a reference-counted
+    /// object. Pointer-carried. Created by `resource_reference_kept`,
+    /// `resource_reference_acquired`, or `resource_return_kind(reference)` and
+    /// discharged only by `resource_reference_dropped`, never by a heap
+    /// release; no `resource_kind` clause spells it, because its obligation is
+    /// counted per object rather than owned per pointer.
     Reference,
     /// Card **CURRENT-CONTEXT-NEW-TRIAGE** (D3, gateway rule 11v): a POSIX
     /// thread-specific data key (`pthread_key_create`; `pthread_key_delete`).

@@ -145,6 +145,19 @@ pub enum KeepDecision {
     Refuse(&'static str),
 }
 
+/// Card U4 (§C04.17.2): what an intrusive refcount acquire
+/// (`resource_reference_acquired(p)`) does, mirroring
+/// `QCore.IntrusiveRefcountAcquire.step _ .acquire`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AcquireDecision {
+    /// One more reference on an already-live family (`n -> n + 1`, `n >= 1`).
+    Add,
+    /// Acquire on a released (`count == 0`) acquired handle: violation candidate.
+    InvalidAcquire,
+    /// Fail-closed refusal (`Unknown`) on unproved, unknown, or undecided targets.
+    Refuse(&'static str),
+}
+
 /// What a drop does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DropDecision {
@@ -168,6 +181,32 @@ pub const fn decide_keep(binding: Binding) -> KeepDecision {
         } => KeepDecision::Add,
         Binding::Invalid | Binding::Freed => KeepDecision::Refuse(DROPPED),
         Binding::Family { .. } | Binding::Other => KeepDecision::Refuse(UNDECIDED),
+    }
+}
+
+/// Card U4 (§C04.17.2): intrusive refcount acquire table.
+///
+/// Mirrors `QCore.IntrusiveRefcountAcquire`:
+/// * Live tracked family (`count >= 1`, not handed off) -> [`AcquireDecision::Add`].
+/// * Released acquired handle (`Binding::Freed` or `count == 0`) ->
+///   [`AcquireDecision::InvalidAcquire`] (`Unsafe` on refusal-free paths).
+/// * Invalidated borrowed handle (`Binding::Invalid`) -> `Refuse(DROPPED)` (`Unknown`).
+/// * Unbound / unknown / handed-off / undecided -> `Refuse(UNDECIDED)` (`Unknown`).
+#[must_use]
+pub const fn decide_acquire(binding: Binding) -> AcquireDecision {
+    match binding {
+        Binding::Family {
+            held: Held::Known(held),
+            handed: false,
+        } => match held {
+            0 => AcquireDecision::InvalidAcquire,
+            _ => AcquireDecision::Add,
+        },
+        Binding::Freed => AcquireDecision::InvalidAcquire,
+        Binding::Invalid => AcquireDecision::Refuse(DROPPED),
+        Binding::Unbound | Binding::Family { .. } | Binding::Other => {
+            AcquireDecision::Refuse(UNDECIDED)
+        }
     }
 }
 
@@ -830,5 +869,60 @@ mod tests {
         );
         assert_eq!(Held::Known(1).join(Held::Known(1)), Held::Known(1));
         assert_eq!(Held::Known(1).join(Held::Known(2)), Held::Undecided);
+    }
+
+    #[test]
+    fn intrusive_acquire_table() {
+        assert_eq!(
+            decide_acquire(Binding::Family {
+                held: Held::Known(1),
+                handed: false,
+            }),
+            AcquireDecision::Add
+        );
+        assert_eq!(
+            decide_acquire(Binding::Family {
+                held: Held::Known(2),
+                handed: false,
+            }),
+            AcquireDecision::Add
+        );
+        assert_eq!(
+            decide_acquire(Binding::Family {
+                held: Held::Known(0),
+                handed: false,
+            }),
+            AcquireDecision::InvalidAcquire
+        );
+        assert_eq!(
+            decide_acquire(Binding::Freed),
+            AcquireDecision::InvalidAcquire
+        );
+        assert_eq!(
+            decide_acquire(Binding::Invalid),
+            AcquireDecision::Refuse(DROPPED)
+        );
+        assert_eq!(
+            decide_acquire(Binding::Unbound),
+            AcquireDecision::Refuse(UNDECIDED)
+        );
+        assert_eq!(
+            decide_acquire(Binding::Other),
+            AcquireDecision::Refuse(UNDECIDED)
+        );
+        assert_eq!(
+            decide_acquire(Binding::Family {
+                held: Held::Undecided,
+                handed: false,
+            }),
+            AcquireDecision::Refuse(UNDECIDED)
+        );
+        assert_eq!(
+            decide_acquire(Binding::Family {
+                held: Held::Known(1),
+                handed: true,
+            }),
+            AcquireDecision::Refuse(UNDECIDED)
+        );
     }
 }

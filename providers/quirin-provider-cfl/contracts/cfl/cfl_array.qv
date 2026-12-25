@@ -7,7 +7,7 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(arena);
     ensures normal resource_borrowed(slot_count);
-    ensures normal resource_return_owned_unless(arena, nullable);
+    ensures normal resource_return_arena_or_owned(arena, nullable);
 };
 
 // CFL array, variant, SDS and object constructors and helpers —
@@ -89,5 +89,77 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(array);
     ensures normal resource_borrowed(v);
+    ensures normal resource_return_none();
+};
+
+// Card U3-Harvest-CFL, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `cfl_array_remove_by_index` (`lib/cfl/src/cfl_array.c:136-160`,
+//   `lib/cfl/include/cfl/cfl_array.h:94`): returns -1 if `array == NULL` or
+//   `position >= array->entry_count`; otherwise destroys `array->entries[position]`
+//   and compacts the entries table in place without freeing `array`.
+extern fn cfl_array_remove_by_index(array: ptr<mut, u8>, position: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(array);
+    ensures normal resource_borrowed(position);
+    ensures normal resource_return_none();
+};
+
+// - `cfl_array_append_string_s` (`lib/cfl/src/cfl_array.c:277-296`,
+//   `lib/cfl/include/cfl/cfl_array.h:81`): copying arm (`referenced == 0`)
+//   copies `str[0..str_len)` via `cfl_variant_create_from_string_s_in` and
+//   appends the fresh variant to `array` (destroying it on append failure).
+extern fn cfl_array_append_string_s(array: ptr<mut, u8>, str: ptr<mut, u8>, str_len: usize, referenced: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_literal_argument(referenced, 0);
+    ensures normal resource_borrowed(array);
+    ensures normal resource_borrowed(str);
+    ensures normal resource_borrowed(str_len);
+    ensures normal resource_borrowed(referenced);
+    ensures normal resource_return_none();
+};
+
+// - `cfl_array_append_uint64` (`lib/cfl/src/cfl_array.c:392-412`,
+//   `lib/cfl/include/cfl/cfl_array.h:86`): wraps `value` in a variant allocated
+//   in `array->arena` and appends it, destroying the variant on failure.
+extern fn cfl_array_append_uint64(array: ptr<mut, u8>, value: u64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(array);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};
+
+// - `cfl_array_append_null` (`lib/cfl/src/cfl_array.c:438-456`,
+//   `lib/cfl/include/cfl/cfl_array.h:88`): allocates a NULL variant in
+//   `array->arena` and appends it, destroying the variant on failure.
+extern fn cfl_array_append_null(array: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(array);
+    ensures normal resource_return_none();
+};
+
+// - `cfl_array_append_new_array` (`lib/cfl/src/cfl_array.c:489-510`,
+//   `lib/cfl/include/cfl/cfl_array.h:90`): allocates a child array in
+//   `array->arena` and appends it via `cfl_array_append_array`, destroying the
+//   child on failure.
+extern fn cfl_array_append_new_array(array: ptr<mut, u8>, size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(array);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_none();
+};
+
+// - `cfl_array_print` (`lib/cfl/src/cfl_array.c:539-583`,
+//   `lib/cfl/include/cfl/cfl_array.h:97`): formats `array` as JSON to `fp`;
+//   allocates, frees, and retains nothing.
+extern fn cfl_array_print(fp: ptr<mut, u8>, array: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fp);
+    ensures normal resource_borrowed(array);
     ensures normal resource_return_none();
 };

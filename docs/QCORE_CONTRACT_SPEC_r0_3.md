@@ -1237,12 +1237,13 @@ contract {
 
 ##### Placement, kind isolation, and withholding
 
-1. **Three admitted surface forms (`G05`, total-or-reject):**
+1. **Four admitted surface forms (`G05`, total-or-reject):**
    - **Keep (`+1`):** `ensures normal resource_reference_kept(p);` on a depth-1 `resource_borrowed` unkinded pointer `p`, paired with `resource_return_alias(p, nonnull)` or `resource_return_none()`.
+   - **Intrusive acquire (`+1` on live handle, [C04.17.2](#c04172-intrusive-refcount-acquire-resource_reference_acquired)):** `ensures normal resource_reference_acquired(p);` on a depth-1 `resource_borrowed` unkinded pointer `p`, paired with `resource_return_alias(p, nonnull)` or `resource_return_none()`.
    - **Drop (`-1`):** `ensures normal resource_reference_dropped(p);` or `ensures normal resource_reference_dropped(p, nullable);` on a depth-1 `resource_borrowed` unkinded pointer `p`, paired with `resource_return_none()`.
    - **Returned reference (`+1` fresh/looked-up):** `ensures normal resource_return_owned(n);` paired with `ensures normal resource_return_kind(reference);` (`rd_kafka_q_new0`, `rd_kafka_toppar_get2`).
    - Writing `resource_kind(p, reference)` on a parameter rejects the module, and passing a `reference` family to a heap `free()` triggers a kind-mismatch candidate/refusal (`C04.6` rule 1). A declaration carries at most one reference clause; `p` cannot simultaneously be retained, a slot, or a derived-out base.
-2. **Withholding:** Any declaration carrying `resource_reference_kept` or `resource_reference_dropped` (or a returned reference paired with a retention) is **withheld from the function map** so unaware consumers see an uncontracted callee, never falling back to a custody-neutral `resource_borrowed` reading.
+2. **Withholding:** Any declaration carrying `resource_reference_kept`, `resource_reference_acquired`, or `resource_reference_dropped` (or a returned reference paired with a retention) is **withheld from the function map** so unaware consumers see an uncontracted callee, never falling back to a custody-neutral `resource_borrowed` reading.
 
 ##### Per-object family semantics (gateway rule 13b)
 
@@ -1264,6 +1265,30 @@ Route G tracks references in **per-object families** (`count = keeps - drops` al
 
 - **Keep and drop bodies (rule 13c):** In any unit defining a keep or drop body (including header `static inline` definitions), the declaration stands only if `p` is never reassigned or `&`-taken, is mentioned solely in member accesses, whole call actuals, or `NULL` tests, is never stored or returned except `return p;` in an alias-returning keep, has no `goto`, and touches `p` (via member access or forwarding to an identical reference position, e.g. `rd_kafka_q_destroy_owner` → `rd_kafka_q_destroy0`). For `nullable` drops, the body must also open with `if (!p) return;` or `if (p == NULL) return;` (`NULL`, `0`, `((void *) 0)`) or forward `p` whole to another `nullable` drop without member access. Failure marks the declaration **`reference-withdrawn`** in the retaining table (preventing W4 inference from replacing it!).
 - **Returned-reference bodies (rule 13d):** In a defining unit, a `resource_return_kind(reference)` declaration stands only if the body has no `goto`, has at least one `return`, and every `return` yields a `NULL` constant (when `nullable`), a call to a declared alias-keep or returned-reference function (casts erased), or a non-address-taken, unescaped local assigned solely from `NULL`, such calls, or fresh heap allocations. Failure marks **`reference-withdrawn`**.
+
+<a id="c04172-intrusive-refcount-acquire-resource_reference_acquired"></a>
+##### C04.17.2. Intrusive refcount acquire (`resource_reference_acquired`)
+
+Functions that increment an intrusive reference counter on an **already-live** reference-counted handle (such as Fluent Bit's pool-backed record/block sharing helpers) are declared with `resource_reference_acquired(p)`:
+
+```qv
+extern fn acquire_ref(p: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(p);
+    ensures normal resource_reference_acquired(p);
+    ensures normal resource_return_none();
+};
+```
+
+- **Grammar (`G05`, total-or-reject):** `ensures normal resource_reference_acquired(p);` takes exactly one parameter name `p` (no `nullable`/`nonnull` qualifier). `p` MUST be a depth-1 pointer parameter (`ptr<mut, u8>` or `ptr<const, u8>`) with mode `resource_borrowed` and no `resource_kind`, paired with `resource_return_none()` or `resource_return_alias(p, nonnull)`. As with all reference clauses, the declaration is withheld from the plain function map and validated in defining units by rule 13c.
+- **State-machine semantics (fail-closed, `QCore.IntrusiveRefcountAcquire`):**
+  1. **Live handle (`count >= 1`, not handed off):** `acquire` increments the caller-held reference count by 1 (`n ↦ n + 1`), requiring a matching `resource_reference_dropped(p)` (or exit hand-off) before function exit; any positive remaining count at exit on a refusal-free path is a provisional `Unsafe` **leak** candidate (`Unknown` on paths with an earlier refusal).
+  2. **Released acquired handle (`count == 0` after final drop):** Calling `acquire` on a handle whose acquired reference family has already been dropped to `0` (`Binding::Freed`) is an **`InvalidAcquire`** — emitted as a provisional `Unsafe` **`use_after_release`** candidate on refusal-free paths (`Unknown` if an earlier refusal is present).
+  3. **Unproved, unknown, or borrowed-dropped target:** Unlike `resource_reference_kept(p)` (which mints a borrowed family on an unbound formal), `resource_reference_acquired(p)` NEVER mints from an untracked pointer. Passing an unannotated formal, `NULL`, an untested nullable lookup, a heap-kind pointer, an invalidated borrowed family, a handed-off family, or a family with undecided count refuses fail-closed (`Unknown`, `reference-undecided` or `reference-dropped`).
+  4. **Double-drop and stickiness:** Dropping past `0` on an acquired family remains a provisional `Unsafe` **double-release** candidate, and any non-active/unmodeled status is sticky across subsequent operations.
+
+> **Implementation & Provenance.** `ReferenceOperation::Acquired` (`crates/qcore-schemas/src/reference_count.rs`), `crates/qcore-contract/src/refcount_acquire.rs`, `crates/qcore-contract/src/contract_reference_count.rs`, `crates/qcore-c-gateway/src/reference_count.rs`, `crates/qcore-c-gateway/src/legacy_reference_count.rs`. Lean model: `QCore.IntrusiveRefcountAcquire` (`proof/QCore/IntrusiveRefcountAcquire.lean`, 16 theorems, 0 project axioms). Card: `U4`.
 
 > **Implementation & Provenance.** `ReferenceClause::nullable` (`qcore-schemas`); gateway rules 13b, 13c, 13d. Lean models: `QCore.ReferenceCount`, `QCore.NullableReferenceDrop`, `QCore.ReferenceResult`, `QCore.LibraryVersionRange`. Cards: `REFCOUNT-RESOURCE-KIND`, `REFERENCE-DROP-NULL-ACCEPTING`, `REFCOUNT-REFERENCE-RETURNING-DECLARATIONS`.
 
