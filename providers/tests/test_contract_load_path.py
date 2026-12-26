@@ -877,7 +877,9 @@ class LoadPathManifest(unittest.TestCase):
         self.assertEqual(len(names), 10)
         self.assertEqual(sum(name.startswith("qcore-provider-") for name in names), 3)
         rows, records = contracts.maintain_user_load_path()
-        self.assertEqual(len(rows), 12)
+        # 12 -> 23 by Waves AK to AR: cares, nghttp2, zstd, flb-libco, snappy,
+        # jansson, lwrb, rbtree, tutf8e, libbacktrace and avro.
+        self.assertEqual(len(rows), 23)
         self.assertTrue(set(names).isdisjoint(r["name"] for r in records))
         catalog = json.loads((HERE / contracts.USER_LOAD_PATH).read_text())
         self.assertEqual(catalog["includes"], [
