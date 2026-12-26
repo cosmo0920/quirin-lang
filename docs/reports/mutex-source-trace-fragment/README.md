@@ -79,7 +79,9 @@ exits numbered in trace order.
 ### Mutations
 
 `scripts/mutations.py` applies one change at a time, restores the bytes and ends
-with a green baseline. The log is [mutations.log](mutations.log).
+with a green baseline. The log is [mutations.log](mutations.log). A time limit
+stopped the first run after its last mutant, so the two baseline lines come from
+a second run with no mutant selected.
 
 | Mutation | What failed |
 | --- | --- |
@@ -156,11 +158,28 @@ list. It is left alone here because sibling cards amend it too.
   generated
 - `crates/qcore-core/tests/vectors/source_mutex_trace.vectors.json`
 - `compiler/tests/source_mutex_trace_vectors.rs`
-- `docs/reports/mutex-source-trace-fragment/`, `docs/reports/INDEX.md`
+- `docs/reports/mutex-source-trace-fragment/`, `docs/reports/INDEX.md`,
+  `docs/reports/README.md`
 
-Likely to conflict: `proof/QCore.lean` and `docs/reports/INDEX.md`, both
-generated. Rerun their generators.
+Likely to conflict: `proof/QCore.lean`, `docs/reports/INDEX.md` and
+`docs/reports/README.md`, all generated. Rerun their generators.
 
 ## Gate
 
-GATE_TABLE
+Scoped gate at `f2084fef6` against base `376d81b6d`. The commit after it changes
+only this report, its log and the amendments. Logs are private, under
+`private/gate/` and `private/logs/`.
+
+| Step | Exit | Result |
+| --- | --- | --- |
+| submodules | 0 | 1 checked out |
+| `cargo fmt --all -- --check` | 0 | |
+| `cargo clippy --all-targets -- -D warnings` | 0 | |
+| Lean audits | 0 | 745 audits; this card adds 1 file |
+| Python suite | 0 | 939 tests, 0 skipped |
+| Rust suite | 0 | 12768 passed, 0 failed, 28 ignored |
+| two reevaluation probes | 0, 0 | |
+| Windows-target Clippy (`x86_64-pc-windows-msvc`, the new test) | 0 | |
+| LLP64 fixture scan | 0 | 0 counted |
+
+Not run: the native C of any vector program, and the full or landing gate.

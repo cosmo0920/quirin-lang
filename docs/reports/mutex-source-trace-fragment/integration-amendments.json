@@ -2,7 +2,7 @@
   "schema": "quirin-amendments/2",
   "card": "MUTEX-SOURCE-TRACE-FRAGMENT",
   "base": "376d81b6d",
-  "measured_tip": "376d81b6d",
+  "measured_tip": "f2084fef6",
   "increment_paragraph": "**A source-to-trace theorem for a mutex fragment (MUTEX-SOURCE-TRACE-FRAGMENT).** [The report](../../reports/mutex-source-trace-fragment/README.md) covers row R03. For every program of a one-payload, one-mutex straight-line fragment of `source.mutex.guard.v1`, Lean proves that the checked mutex model runs the lowered trace exactly when the program is accepted, and that an accepted trace ends with nothing outstanding. The compiled route agrees with the Lean lowering on 553 generated programs. This is not a refinement of the Rust code or of the C. No compiler behaviour, verdict or row changed.",
   "status_edits": [],
   "ledger": [
