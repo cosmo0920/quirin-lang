@@ -798,6 +798,7 @@ import QCore.UnmapWrapper
 import QCore.UnsanctionedStoreSink
 import QCore.UnsupportedClose
 import QCore.UntrackedMemberStore
+import QCore.UntrackedNullTest
 import QCore.UsableRecords
 import QCore.Usage
 import QCore.UsageDemand
@@ -899,6 +900,7 @@ import QCore.Vectors.TypedefAliasMemberAddressVectors
 import QCore.Vectors.UncastLaterLoweringsVectors
 import QCore.Vectors.UnsanctionedStoreSinkVectors
 import QCore.Vectors.UntrackedMemberStoreVectors
+import QCore.Vectors.UntrackedNullTestVectors
 import QCore.Vectors.ValueConnectivesVectors
 import QCore.Vectors.VariadicNestedSiblingsVectors
 import QCore.VerdictSemigroup

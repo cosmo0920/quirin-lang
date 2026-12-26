@@ -1,0 +1,48 @@
+# scripts/moved_rows.py on the base and after reports of the 47 audited units
+before {'Unknown': 991, 'Safe': 355, 'Pending': 7, 'Unsafe': 8} leaves 9330
+after {'Unknown': 989, 'Safe': 357, 'Pending': 7, 'Unsafe': 8} leaves 9304
+lib/cmetrics/src/cmt_filter.c metrics_check_label_value_existence Unknown -> Safe leaves 1 -> 0
+   - lib/cmetrics/src/cmt_filter.c:223 unresolved resource identity `label`
+lib/cmetrics/src/cmt_filter.c metrics_map_drop_label_value_pairs Unknown -> Unknown leaves 2 -> 1
+   - lib/cmetrics/src/cmt_filter.c:253 call to uncontracted function `metrics_check_label_value_existence`
+lib/librdkafka-2.15.0/src/rdbuf.c rd_buf_write_ensure_contig Unknown -> Unknown leaves 3 -> 2
+   - lib/librdkafka-2.15.0/src/rdbuf.c:178 unresolved resource identity `seg`
+lib/librdkafka-2.15.0/src/rdkafka.c rd_kafka_committed Unknown -> Unknown leaves 17 -> 16
+   - lib/librdkafka-2.15.0/src/rdkafka.c:5387 unresolved resource identity `rkcg`
+lib/librdkafka-2.15.0/src/rdkafka.c rd_kafka_consumer_close_q Unknown -> Unknown leaves 13 -> 12
+   - lib/librdkafka-2.15.0/src/rdkafka.c:5161 unresolved resource identity `rkcg`
+lib/librdkafka-2.15.0/src/rdkafka.c rd_kafka_consumer_poll Unknown -> Unknown leaves 4 -> 3
+   - lib/librdkafka-2.15.0/src/rdkafka.c:5137 unresolved resource identity `rkcg`
+lib/librdkafka-2.15.0/src/rdkafka.c rd_kafka_memberid Unknown -> Unknown leaves 6 -> 5
+   - lib/librdkafka-2.15.0/src/rdkafka.c:6305 unresolved resource identity `rkcg`
+lib/librdkafka-2.15.0/src/rdkafka.c rd_kafka_poll_set_consumer Unknown -> Unknown leaves 2 -> 1
+   - lib/librdkafka-2.15.0/src/rdkafka.c:5126 unresolved resource identity `rkcg`
+lib/librdkafka-2.15.0/src/rdkafka_offset.c rd_kafka_commit0 Unknown -> Unknown leaves 7 -> 6
+   - lib/librdkafka-2.15.0/src/rdkafka_offset.c:363 unresolved resource identity `rkcg`
+lib/librdkafka-2.15.0/src/rdkafka_partition.c rd_kafka_toppar_broker Unknown -> Unknown leaves 4 -> 2
+   - lib/librdkafka-2.15.0/src/rdkafka_partition.c:2721 unresolved resource identity `rkb`
+   - lib/librdkafka-2.15.0/src/rdkafka_partition.c:2722 unresolved resource identity `rkb`
+lib/librdkafka-2.15.0/src/rdkafka_partition.c rd_kafka_toppar_op_serve Unknown -> Unknown leaves 39 -> 36
+   - lib/librdkafka-2.15.0/src/rdkafka_partition.c:2172 unresolved resource identity `rktp`
+   - lib/librdkafka-2.15.0/src/rdkafka_partition.c:2173 unresolved resource identity `rktp`
+   - lib/librdkafka-2.15.0/src/rdkafka_partition.c:2176 unresolved resource identity `rktp`
+lib/librdkafka-2.15.0/src/rdkafka_sasl_oauthbearer.c rd_kafka_sasl_oauthbearer_term Unknown -> Unknown leaves 12 -> 10
+   - lib/librdkafka-2.15.0/src/rdkafka_sasl_oauthbearer.c:1359 unresolved resource identity `handle`
+   - lib/librdkafka-2.15.0/src/rdkafka_sasl_oauthbearer.c:1366 unresolved resource identity `handle`
+lib/librdkafka-2.15.0/src/rdkafka_timer.c rd_kafka_timer_schedule_next Unknown -> Unknown leaves 7 -> 6
+   - lib/librdkafka-2.15.0/src/rdkafka_timer.c:82 unresolved resource identity `first`
+lib/librdkafka-2.15.0/src/rdkafka_timer.c rd_kafka_timers_destroy Unknown -> Unknown leaves 3 -> 2
+   - lib/librdkafka-2.15.0/src/rdkafka_timer.c:388 unresolved resource identity `rtmr`
+lib/librdkafka-2.15.0/src/rdkafka_timer.c rd_kafka_timers_next Unknown -> Safe leaves 2 -> 0
+   - lib/librdkafka-2.15.0/src/rdkafka_timer.c:297 unresolved resource identity `rtmr`
+   - lib/librdkafka-2.15.0/src/rdkafka_timer.c:298 unresolved resource identity `rtmr`
+lib/librdkafka-2.15.0/src/rdkafka_timer.c rd_kafka_timers_run Unknown -> Unknown leaves 13 -> 12
+   - lib/librdkafka-2.15.0/src/rdkafka_timer.c:328 call to uncontracted function `rd_kafka_timers_next`
+lib/monkey/mk_core/mk_string.c mk_string_trim Unknown -> Unknown leaves 6 -> 4
+   - lib/monkey/mk_core/mk_string.c:531 unresolved resource identity `buf`
+   - lib/monkey/mk_core/mk_string.c:543 unresolved resource identity `left`
+lib/monkey/mk_server/mk_stream.c mk_channel_write Unknown -> Unknown leaves 12 -> 11
+   - lib/monkey/mk_server/mk_stream.c:244 unresolved resource identity `iov`
+lib/monkey/tls/tls_openssl.c context_get_head Unknown -> Unknown leaves 3 -> 1
+   - lib/monkey/tls/tls_openssl.c:486 unresolved resource identity `cur`
+   - lib/monkey/tls/tls_openssl.c:490 unresolved resource identity `cur`

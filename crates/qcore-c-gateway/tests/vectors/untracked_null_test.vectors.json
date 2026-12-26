@@ -1,0 +1,397 @@
+{
+  "lean_audit": "AuditUntrackedNullTest.lean",
+  "lean_module": "QCore.UntrackedNullTest",
+  "module": "untracked_null_test",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "struct",
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "eligible"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "targetFree"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "rooted"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "pathRefused"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "tracks"
+        }
+      ],
+      "lean_fn": "decide",
+      "lean_input_type": "Facts",
+      "lean_output_type": "Decision",
+      "name": "decision",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "rootedPlace",
+          "id": "eligible_targetfree_rooted_pathrefused_tracks",
+          "input": {
+            "eligible": true,
+            "pathRefused": true,
+            "rooted": true,
+            "targetFree": true,
+            "tracks": true
+          }
+        },
+        {
+          "expected": "rootedPlace",
+          "id": "eligible_targetfree_rooted_pathrefused_no_tracks",
+          "input": {
+            "eligible": true,
+            "pathRefused": true,
+            "rooted": true,
+            "targetFree": true,
+            "tracks": false
+          }
+        },
+        {
+          "expected": "rootedPlace",
+          "id": "eligible_targetfree_rooted_no_pathrefused_tracks",
+          "input": {
+            "eligible": true,
+            "pathRefused": false,
+            "rooted": true,
+            "targetFree": true,
+            "tracks": true
+          }
+        },
+        {
+          "expected": "rootedPlace",
+          "id": "eligible_targetfree_rooted_no_pathrefused_no_tracks",
+          "input": {
+            "eligible": true,
+            "pathRefused": false,
+            "rooted": true,
+            "targetFree": true,
+            "tracks": false
+          }
+        },
+        {
+          "expected": "pathRefused",
+          "id": "eligible_targetfree_no_rooted_pathrefused_tracks",
+          "input": {
+            "eligible": true,
+            "pathRefused": true,
+            "rooted": false,
+            "targetFree": true,
+            "tracks": true
+          }
+        },
+        {
+          "expected": "pathRefused",
+          "id": "eligible_targetfree_no_rooted_pathrefused_no_tracks",
+          "input": {
+            "eligible": true,
+            "pathRefused": true,
+            "rooted": false,
+            "targetFree": true,
+            "tracks": false
+          }
+        },
+        {
+          "expected": "tracks",
+          "id": "eligible_targetfree_no_rooted_no_pathrefused_tracks",
+          "input": {
+            "eligible": true,
+            "pathRefused": false,
+            "rooted": false,
+            "targetFree": true,
+            "tracks": true
+          }
+        },
+        {
+          "expected": "decided",
+          "id": "eligible_targetfree_no_rooted_no_pathrefused_no_tracks",
+          "input": {
+            "eligible": true,
+            "pathRefused": false,
+            "rooted": false,
+            "targetFree": true,
+            "tracks": false
+          }
+        },
+        {
+          "expected": "bound",
+          "id": "eligible_no_targetfree_rooted_pathrefused_tracks",
+          "input": {
+            "eligible": true,
+            "pathRefused": true,
+            "rooted": true,
+            "targetFree": false,
+            "tracks": true
+          }
+        },
+        {
+          "expected": "bound",
+          "id": "eligible_no_targetfree_rooted_pathrefused_no_tracks",
+          "input": {
+            "eligible": true,
+            "pathRefused": true,
+            "rooted": true,
+            "targetFree": false,
+            "tracks": false
+          }
+        },
+        {
+          "expected": "bound",
+          "id": "eligible_no_targetfree_rooted_no_pathrefused_tracks",
+          "input": {
+            "eligible": true,
+            "pathRefused": false,
+            "rooted": true,
+            "targetFree": false,
+            "tracks": true
+          }
+        },
+        {
+          "expected": "bound",
+          "id": "eligible_no_targetfree_rooted_no_pathrefused_no_tracks",
+          "input": {
+            "eligible": true,
+            "pathRefused": false,
+            "rooted": true,
+            "targetFree": false,
+            "tracks": false
+          }
+        },
+        {
+          "expected": "bound",
+          "id": "eligible_no_targetfree_no_rooted_pathrefused_tracks",
+          "input": {
+            "eligible": true,
+            "pathRefused": true,
+            "rooted": false,
+            "targetFree": false,
+            "tracks": true
+          }
+        },
+        {
+          "expected": "bound",
+          "id": "eligible_no_targetfree_no_rooted_pathrefused_no_tracks",
+          "input": {
+            "eligible": true,
+            "pathRefused": true,
+            "rooted": false,
+            "targetFree": false,
+            "tracks": false
+          }
+        },
+        {
+          "expected": "bound",
+          "id": "eligible_no_targetfree_no_rooted_no_pathrefused_tracks",
+          "input": {
+            "eligible": true,
+            "pathRefused": false,
+            "rooted": false,
+            "targetFree": false,
+            "tracks": true
+          }
+        },
+        {
+          "expected": "bound",
+          "id": "eligible_no_targetfree_no_rooted_no_pathrefused_no_tracks",
+          "input": {
+            "eligible": true,
+            "pathRefused": false,
+            "rooted": false,
+            "targetFree": false,
+            "tracks": false
+          }
+        },
+        {
+          "expected": "ineligible",
+          "id": "no_eligible_targetfree_rooted_pathrefused_tracks",
+          "input": {
+            "eligible": false,
+            "pathRefused": true,
+            "rooted": true,
+            "targetFree": true,
+            "tracks": true
+          }
+        },
+        {
+          "expected": "ineligible",
+          "id": "no_eligible_targetfree_rooted_pathrefused_no_tracks",
+          "input": {
+            "eligible": false,
+            "pathRefused": true,
+            "rooted": true,
+            "targetFree": true,
+            "tracks": false
+          }
+        },
+        {
+          "expected": "ineligible",
+          "id": "no_eligible_targetfree_rooted_no_pathrefused_tracks",
+          "input": {
+            "eligible": false,
+            "pathRefused": false,
+            "rooted": true,
+            "targetFree": true,
+            "tracks": true
+          }
+        },
+        {
+          "expected": "ineligible",
+          "id": "no_eligible_targetfree_rooted_no_pathrefused_no_tracks",
+          "input": {
+            "eligible": false,
+            "pathRefused": false,
+            "rooted": true,
+            "targetFree": true,
+            "tracks": false
+          }
+        },
+        {
+          "expected": "ineligible",
+          "id": "no_eligible_targetfree_no_rooted_pathrefused_tracks",
+          "input": {
+            "eligible": false,
+            "pathRefused": true,
+            "rooted": false,
+            "targetFree": true,
+            "tracks": true
+          }
+        },
+        {
+          "expected": "ineligible",
+          "id": "no_eligible_targetfree_no_rooted_pathrefused_no_tracks",
+          "input": {
+            "eligible": false,
+            "pathRefused": true,
+            "rooted": false,
+            "targetFree": true,
+            "tracks": false
+          }
+        },
+        {
+          "expected": "ineligible",
+          "id": "no_eligible_targetfree_no_rooted_no_pathrefused_tracks",
+          "input": {
+            "eligible": false,
+            "pathRefused": false,
+            "rooted": false,
+            "targetFree": true,
+            "tracks": true
+          }
+        },
+        {
+          "expected": "ineligible",
+          "id": "no_eligible_targetfree_no_rooted_no_pathrefused_no_tracks",
+          "input": {
+            "eligible": false,
+            "pathRefused": false,
+            "rooted": false,
+            "targetFree": true,
+            "tracks": false
+          }
+        },
+        {
+          "expected": "ineligible",
+          "id": "no_eligible_no_targetfree_rooted_pathrefused_tracks",
+          "input": {
+            "eligible": false,
+            "pathRefused": true,
+            "rooted": true,
+            "targetFree": false,
+            "tracks": true
+          }
+        },
+        {
+          "expected": "ineligible",
+          "id": "no_eligible_no_targetfree_rooted_pathrefused_no_tracks",
+          "input": {
+            "eligible": false,
+            "pathRefused": true,
+            "rooted": true,
+            "targetFree": false,
+            "tracks": false
+          }
+        },
+        {
+          "expected": "ineligible",
+          "id": "no_eligible_no_targetfree_rooted_no_pathrefused_tracks",
+          "input": {
+            "eligible": false,
+            "pathRefused": false,
+            "rooted": true,
+            "targetFree": false,
+            "tracks": true
+          }
+        },
+        {
+          "expected": "ineligible",
+          "id": "no_eligible_no_targetfree_rooted_no_pathrefused_no_tracks",
+          "input": {
+            "eligible": false,
+            "pathRefused": false,
+            "rooted": true,
+            "targetFree": false,
+            "tracks": false
+          }
+        },
+        {
+          "expected": "ineligible",
+          "id": "no_eligible_no_targetfree_no_rooted_pathrefused_tracks",
+          "input": {
+            "eligible": false,
+            "pathRefused": true,
+            "rooted": false,
+            "targetFree": false,
+            "tracks": true
+          }
+        },
+        {
+          "expected": "ineligible",
+          "id": "no_eligible_no_targetfree_no_rooted_pathrefused_no_tracks",
+          "input": {
+            "eligible": false,
+            "pathRefused": true,
+            "rooted": false,
+            "targetFree": false,
+            "tracks": false
+          }
+        },
+        {
+          "expected": "ineligible",
+          "id": "no_eligible_no_targetfree_no_rooted_no_pathrefused_tracks",
+          "input": {
+            "eligible": false,
+            "pathRefused": false,
+            "rooted": false,
+            "targetFree": false,
+            "tracks": true
+          }
+        },
+        {
+          "expected": "ineligible",
+          "id": "no_eligible_no_targetfree_no_rooted_no_pathrefused_no_tracks",
+          "input": {
+            "eligible": false,
+            "pathRefused": false,
+            "rooted": false,
+            "targetFree": false,
+            "tracks": false
+          }
+        }
+      ]
+    }
+  ]
+}

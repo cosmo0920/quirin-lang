@@ -270,6 +270,10 @@ mod custody_free_copy_route;
 mod borrowed_path_local_route;
 // K5-LOCAL-ORIGIN-ALIASES hook (rule 77): end
 
+// Card CG10-BOUND-ROOT-NULLABLE-OR-TRACKED (rule 77a): the flow adapter.
+#[path = "legacy_untracked_null_test.rs"]
+mod untracked_null_test_route;
+
 // Card CG02-ELABORATION-CORE (rule 10s): the elaborator's route-G adapter, a
 // fallback after every existing route of a statement, a `return` and a
 // call-free controlling expression. The hooks below naming the card are thin.
@@ -1275,6 +1279,10 @@ pub struct TraversalNames {
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub borrowed_path: BTreeSet<String>,
     // K5-LOCAL-ORIGIN-ALIASES hook (rule 77): end
+    /// Card CG10-BOUND-ROOT-NULLABLE-OR-TRACKED (rule 77a): the null-tested
+    /// automatic pointer locals rule 11d calls eligible roots.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub null_tested: BTreeSet<String>,
 }
 
 /// Card **AOM-BINDING-POISON**. What a refused statement may do to the binding
@@ -5186,11 +5194,14 @@ fn build_function_cfg_unscoped(
     // K5-LOCAL-ORIGIN-ALIASES hook (rule 77): begin
     let borrowed_path = parser.borrowed_path_locals(&cfg, &scalars);
     // K5-LOCAL-ORIGIN-ALIASES hook (rule 77): end
+    // Card CG10-BOUND-ROOT-NULLABLE-OR-TRACKED (rule 77a).
+    let null_tested = parser.null_tested_locals(&cfg, &scalars);
     cfg.traversal = TraversalNames {
         scalars,
         pointers,
         custody_free,
         borrowed_path,
+        null_tested,
     };
     // Card THREAD-LOCAL-CUSTODY-FREE-READ (rule 54). Asked only where the
     // unit spells a thread-local storage class before the body's end, so a

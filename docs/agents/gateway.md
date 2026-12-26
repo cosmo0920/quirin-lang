@@ -1601,6 +1601,8 @@ refusal stays.
 Rule 10b is amended by [rule 77](#constraint-77): a null test of a local
 holding only loads from untracked objects, whose binding has no target, is
 decided with no identity refusal; every other unknown binding keeps it.
+[Rule 77a](#constraint-77a) decides the test of an eligible automatic local on
+a path that tracks no custody and refused nothing.
 
 <a id="constraint-10c"></a>
 
@@ -17830,7 +17832,9 @@ through `ampersand_runs`.
     statement writes, rebinds, copies or hands to a position the closure
     binds, or a tested binding with a target, a mixed or derived derivation
     or a widened state; and do not widen (3) to rule 10b's arm in general: a
-    lookup's result is no load. Premises stated, not proved: faithful Clang
+    lookup's result is no load. (Rule [77a](#constraint-77a)
+    decides a test by the state entering it instead: nothing tracked, nothing
+    refused on any reaching path.) Premises stated, not proved: faithful Clang
     extraction of declarations, storage, types, casts and parent nodes, route
     G's lowering of the tested and returned names (trust boundary 28), the
     closure and `may_bind` of rules 5b and 10l, and P2's premise (with the
@@ -17845,6 +17849,56 @@ through `ampersand_runs`.
     `a_release_of_an_untracked_local_still_refuses`), bound to
     `DECISION_VECTORS`, `VALUE_VECTORS` and `BINDING_VECTORS` by shared-vector
     unit tests.
+
+<a id="constraint-77a"></a>
+
+77a. **A null test of a local that can denote no tracked identity is
+    decided.** Card CG10-BOUND-ROOT-NULLABLE-OR-TRACKED
+    (`untracked_null_test.rs`: `decide`; the adapter
+    `legacy_untracked_null_test.rs`; the field `TraversalNames::null_tested`;
+    consulted by `legacy_borrowed_path_local::guard_refinement`, so the work
+    list and both leak-witness replays read one answer). Rule
+    [77](#constraint-77) decides the test only for a local whose every value is
+    a load from a formal rule 5b's return premise answers for. An alias read
+    from any other untracked object (a formal also handed to a contracted
+    `Borrowed` position, a call's result, an interior address of rule
+    [14b](#constraint-14b)) took rule [10b](#constraint-10b)'s arm: narrowed,
+    but refused at the test, both edges unmodelled, so rule
+    [11d](#constraint-11d) refused every access behind it. The test of `r` is
+    decided only when, in the state entering it, (1) `r` is an **automatic
+    object-pointer local** rule 11d calls eligible (declared once, every
+    reference naming it, never address-taken); (2) its binding has **no
+    target**, is `unknown`, of the identity derivation, in an unwidened state;
+    (3) no place **rooted** at `r` is bound; (4) **no reaching path was
+    refused** (`unmodeled`); and (5) **no reaching path tracks custody**: no
+    resource site of any status, frame-interior member, retention, callback
+    registration, declared borrow or invalidated value. Condition (5) answers
+    rule 10b's concern: a target-free binding may have forgotten an identity (a
+    read back through a tracked owner), and where nothing was ever tracked there
+    is none to forget; an object acquired later is distinct from every value `r`
+    already holds. Then rule 10b's narrowing stands with no report and no
+    unmodelled edge, and nothing else moves. **It is no null-safety proof.** An
+    access the test does not dominate (a test on one arm, a `goto` around it,
+    `r` rebound since, a loop's back edge) meets a possibly-null binding again
+    and is read, if at all, under rule [14n](#constraint-14n)'s recorded
+    premise; `r || k` leaves a known null and refuses; and the null-dereference
+    property reads none of this. **Do not** decide the test of a formal, a
+    static or address-taken name, or of any name once something is tracked or
+    refused on a reaching path; do not discharge a release, a transfer or a
+    `return` of `r` from it. Premises stated, not proved: an acquisition is
+    distinct from every pointer value the frame holds; a statement the
+    projection refuses is recorded on its path; faithful Clang extraction (trust
+    boundary 28). Parity runs record every settled test of an unknown binding
+    (`position: "untracked-null-test"`). `QCore.UntrackedNullTest`
+    (`the_test_is_decided_exactly_under_its_premises`,
+    `a_decided_test_reports_nothing_and_leaves_the_old_state`,
+    `a_refused_test_is_the_old_guard`, `the_test_moves_no_obligation`,
+    `a_value_held_before_any_acquisition_is_never_tracked`,
+    `a_tracked_start_admits_an_alias`,
+    `a_join_with_an_untested_path_may_be_null`), bound by
+    `tests/vectors/untracked_null_test.vectors.json`; controls in
+    `tests/untracked_null_test.rs`;
+    [report](../reports/cg10-bound-root-nullable/README.md).
 
 <a id="constraint-78"></a>
 

@@ -124,7 +124,6 @@
       "contracts": "descriptor_generic",
       "contracts_sha256": "2b9554546597683a1de808b79a10ab13fad27dddb51fbf8eaefb710e94d7e29b",
       "diagnostics": [
-        "unknown_alias:n",
         "unknown_alias:n/r",
         "unknown_alias:r"
       ],

@@ -523,6 +523,16 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
         entry_point: "publication::indirect_publications",
         adversarial_case_ids: &["unbraced-nested-publication-then-release"],
     },
+    // --- Card CG10-BOUND-ROOT-NULLABLE-OR-TRACKED (rule 77a) ---
+    RuleEntryPoint {
+        rule_id: "77a",
+        entry_point: "untracked_null_test::decide",
+        adversarial_case_ids: &[
+            "untracked-null-test-linked-child-released",
+            "untracked-null-test-address-taken",
+            "untracked-null-test-released-alias",
+        ],
+    },
 ];
 
 /// Assert that every rule in `qcore_c_gateway::gateway_rules::REGISTRY` is

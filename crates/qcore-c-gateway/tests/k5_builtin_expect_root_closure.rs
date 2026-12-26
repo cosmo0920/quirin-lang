@@ -255,7 +255,9 @@ const CASES: &[(&str, &str, &str, &[&str])] = &[
         "int w(struct s *r) { struct s *n; if (__builtin_expect(((n = r->next) != 0), 1)) \
          { k_free(r); return n->n; } return -1; }",
         "Unknown",
-        &["unknown_alias:n", "unknown_alias:n/r", "unknown_alias:r"],
+        // Rule 77a decides the null test of `n`, which precedes the release;
+        // the release and the read behind it refuse as before.
+        &["unknown_alias:n/r", "unknown_alias:r"],
     ),
     (
         "keep_08_root_handed_on_before",

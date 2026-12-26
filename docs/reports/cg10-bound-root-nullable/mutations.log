@@ -1,0 +1,12 @@
+# scripts/mutations.py, one --only N job per mutation; restored source passes the same tests
+CAUGHT - decide: eligibility - an_ineligible_refused_or_possibly_tracked_alias_keeps_its_refusal, untracked_null_test::tests::the_shared_vectors_hold, verdict_lock_matches
+CAUGHT - decide: target-free - untracked_null_test::tests::the_shared_vectors_hold
+CAUGHT - decide: rooted place - untracked_null_test::tests::the_shared_vectors_hold
+CAUGHT - decide: path refused - an_ineligible_refused_or_possibly_tracked_alias_keeps_its_refusal, untracked_null_test::tests::the_shared_vectors_hold, verdict_lock_matches
+CAUGHT - decide: tracks - an_ineligible_refused_or_possibly_tracked_alias_keeps_its_refusal, untracked_null_test::tests::the_shared_vectors_hold, verdict_lock_matches
+CAUGHT - facts: eligibility - an_ineligible_refused_or_possibly_tracked_alias_keeps_its_refusal, verdict_lock_matches
+CAUGHT - facts: rule 11d root - an_ineligible_refused_or_possibly_tracked_alias_keeps_its_refusal, verdict_lock_matches
+CAUGHT - facts: a formal - an_ineligible_refused_or_possibly_tracked_alias_keeps_its_refusal, verdict_lock_matches
+CAUGHT - facts: path refused - an_ineligible_refused_or_possibly_tracked_alias_keeps_its_refusal, verdict_lock_matches
+CAUGHT - facts: tracks - an_ineligible_refused_or_possibly_tracked_alias_keeps_its_refusal, verdict_lock_matches
+CAUGHT - hook: off - a_dominating_null_test_reads_the_alias_non_null, an_undominated_access_is_never_read_as_proved_non_null, verdict_lock_matches

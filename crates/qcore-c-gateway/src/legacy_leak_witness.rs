@@ -630,7 +630,7 @@ fn settle(
                             refinement,
                             &node.instruction,
                             &output,
-                            &context.traversal.borrowed_path,
+                            &context.traversal,
                         )
                     });
                     // K5-LOCAL-ORIGIN-ALIASES hook (rule 77): end

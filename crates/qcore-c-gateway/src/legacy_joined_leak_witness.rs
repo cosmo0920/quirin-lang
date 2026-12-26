@@ -229,7 +229,7 @@ impl Replay<'_, '_> {
                         refinement,
                         &node.instruction,
                         &output,
-                        &context.traversal.borrowed_path,
+                        &context.traversal,
                     );
                     match refinement {
                         PointerRefinement::Infeasible if node.loop_exit_edge == Some(edge) => {
