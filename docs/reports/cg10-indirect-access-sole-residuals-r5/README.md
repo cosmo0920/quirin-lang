@@ -75,7 +75,32 @@ reading the access alone would hide a custody question. Union members are rule 1
 deliberate refusal. Pairs are a smaller class by functions freed, but the refused
 expression makes no pointer, so the access is the whole question.
 
-OWN PENDING
+**The `errno` rows are a contract question.** `ctr_errno_print` has a contract, yet its
+rows are blocked: the opt-in run selects neither `quirin-provider-ctraces` nor
+`quirin-provider-cmetrics`. The base binary was run again on the 16 ctraces and
+cmetrics units with both packages selected:
+
+| 46 functions blocked by the refusal alone | with both packages |
+|---|---:|
+| Pending, refusal gone (18 ctraces, 6 cmetrics) | 24 |
+| Unknown for another reason (`otel_span_set_events`) | 1 |
+| still blocked by the refusal alone | 21 |
+
+The 12 functions whose only blocked line is `ctr_errno()` are all among the 24. The analysis
+itself says Safe for all 24; they are Pending because the packages' checker answers
+without a certificate (`QP016`). The selection is not free: over the 572 functions of those
+units, 36 go from Safe to Pending and 7 from Safe to Unknown. `cmt_errno_print` has no
+contract at all (`cmt_labels_create`, `cmt_labels_add_kv`).
+
+## What stays open
+
+- `CG10-R5-OPT-IN-PROVIDER-SELECTION`: decide whether the opt-in run selects the two packages.
+- `CG10-R5-CMT-ERRNO-PRINT`: declare it, on the model of its ctraces twin.
+- `CG10-R5-CAST-OF-ELEMENT-ADDRESS`: `buffer = (uint8_t *) &map[offset];` into a pointer
+  local keeps the refusal (`get_header_u32`, `set_header_u32` in `cio_file.c`).
+- `CG10-INDIRECT-ACCESS-SOLE-RESIDUALS` stays open with the ranking above.
+- Not rerun: 16 Monkey functions, and units that held no such function in the saved audit.
+- `(off_t)(p->data + p->len)` and `P - (char *)0` make an address an integer: refused on purpose.
 
 ## The rule
 
@@ -154,3 +179,23 @@ mapping. Faithful Clang extraction and the Rust-Lean correspondence stay premise
 Generated, so regenerate on a conflict: `proof/QCore.lean`, `docs/agents/gateway.md`,
 `docs/agents/README.md`, `docs/reports/INDEX.md`. The three sibling cards may touch
 `typed_access_path.rs` and `lib.rs`.
+
+## Gate
+
+Scoped card gate, `scripts/gate_scope.py --base 68ec4a45e`, at `f62f79633`:
+
+| Step | Exit | Count |
+|---|---:|---|
+| submodules | 0 | 1 |
+| fmt | 0 | |
+| clippy, all targets | 0 | |
+| lean | 0 | 737 audits |
+| python | 0 | 939 tests |
+| rust suite | 0 | 12,509 passed, 0 failed, 27 ignored, 859 units |
+| both reevaluation probes | 0 | |
+
+An earlier attempt failed two Python tests (rule 78a was not enrolled in the
+adversarial corpus) and was stopped before its rust suite. Also run: Clippy for
+`x86_64-pc-windows-msvc` on the gateway and audit crates, exit 0, before the enrolment
+commit; the LLP64 fixture scan, 0 counted. The report and amendments were committed
+after the gate.

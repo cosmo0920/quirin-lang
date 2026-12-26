@@ -1,0 +1,47 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "CG10-INDIRECT-ACCESS-SOLE-RESIDUALS",
+  "base": "68ec4a45e",
+  "measured_tip": "f62f79633",
+  "profiles": [],
+  "increment_paragraph": "**CG10-INDIRECT-ACCESS-SOLE-RESIDUALS round 5 (gateway rule 78a, amending 78)** ([report](../../reports/cg10-indirect-access-sole-residuals-r5/README.md)). At a statement and at a call actual, `P - Q`, comparisons and `!P` over object pointers are read as integers whose operands are pointer loads with the loads' own obligations; a difference with a null constant and a pointer variable stay refused. Lean: `QCore.PointerPairScalar`, bound by shared decision vectors. On the 69 Fluent Bit 1a9b0d532 units rerun on the opt-in selection, `cio_file_resize` and `LZ4HC_init_internal` go from Unknown to Safe (809 -> 811 Safe) and no other verdict moves; 228 functions blocked by the access refusal alone become 226. The ranking shows that most of the rest are contract or custody questions: the opt-in run selects neither the ctraces nor the cmetrics package, and with both selected the refusal leaves 25 of 46 such functions, 24 of them Pending.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "K6-POINTER-DIFFERENCE-SCALAR",
+      "operation": "retire",
+      "why": "DISCHARGED by CG10-INDIRECT-ACCESS-SOLE-RESIDUALS round 5: rule 78a reads `P - Q` over two loads as a scalar with each load's per-hop obligation, with Lean parity (QCore.PointerPairScalar). The integer carries no identity: the difference is the same wherever the one array lies. LZ4HC_init_internal (lz4hc.c:102) is Safe.",
+      "source": "docs/reports/cg10-indirect-access-sole-residuals-r5/README.md"
+    },
+    {
+      "id": "CG10-INDIRECT-ACCESS-SOLE-RESIDUALS",
+      "operation": "amend",
+      "text": "AMENDED (round 5, base 68ec4a45e): 244 functions in the saved opt-in audit private/two-cards-audit/after, 228 on the base in the 69 non-Monkey units rerun, 226 after rule 78a. Freed alone by class: several 60; callee with no contract in force 32; errno log helper 17 (contract); pointer member handed to a call 17; formal array element released 12 (by design); owned result into a formal's member 10, into a local's member 9; union member 9; indirect call 9; rd_kafka_op_err_destroy 8; log macro 8; member released with parent kept 7; sub-object address 7; pointer name into a member 6; other pointer store 5; pointer arithmetic store 4; union member pointer store 4; others 20. Counts are the classifier's reading, not measured moves.",
+      "source": "docs/reports/cg10-indirect-access-sole-residuals-r5/README.md"
+    },
+    {
+      "id": "CG10-R5-OPT-IN-PROVIDER-SELECTION",
+      "operation": "register",
+      "title": "The opt-in run selects neither the ctraces nor the cmetrics provider package",
+      "text": "cycle19-resource-contracts.json names no module of quirin-provider-ctraces or quirin-provider-cmetrics, so their contracts are not in force in the opt-in run and calls such as ctr_errno_print hide behind the access refusal. With both packages selected on the base binary (16 units, 572 functions), 25 of the 46 functions blocked by that refusal alone lose it (24 Pending, 1 Unknown), 123 functions go Unknown to Pending, 36 Safe to Pending (the host still says Safe; the package checker's answer is uncertified, QP016) and 7 Safe to Unknown. DISCHARGE: a recorded decision to select them, with the 43 Safe rows that leave explained, or to keep them out.",
+      "source": "docs/reports/cg10-indirect-access-sole-residuals-r5/README.md",
+      "recorded_by": "CG10-INDIRECT-ACCESS-SOLE-RESIDUALS"
+    },
+    {
+      "id": "CG10-R5-CMT-ERRNO-PRINT",
+      "operation": "register",
+      "title": "cmt_errno_print has no contract",
+      "text": "cmt_labels_create and cmt_labels_add_kv are blocked only by cmt_errno(), a call of the undeclared cmt_errno_print. Its ctraces twin ctr_errno_print is declared in ctraces/context_lifetime.qv. DISCHARGE: read the body at the pinned revision and declare it, all formals borrowed, in quirin-provider-cmetrics. The rows also need that package selected (CG10-R5-OPT-IN-PROVIDER-SELECTION).",
+      "source": "docs/reports/cg10-indirect-access-sole-residuals-r5/README.md",
+      "recorded_by": "CG10-INDIRECT-ACCESS-SOLE-RESIDUALS"
+    },
+    {
+      "id": "CG10-R5-CAST-OF-ELEMENT-ADDRESS",
+      "operation": "register",
+      "title": "A cast address of an element stored in a pointer local keeps the access refusal",
+      "text": "`buffer = (uint8_t *) &map[offset];` in get_header_u32 and set_header_u32 (chunkio cio_file.c): rule 14b refuses a cast around the address. DISCHARGE: read the cast as the same object's address where the callee mode and the local's custody are decided, with Lean parity, or record why it stays refused.",
+      "source": "docs/reports/cg10-indirect-access-sole-residuals-r5/README.md",
+      "recorded_by": "CG10-INDIRECT-ACCESS-SOLE-RESIDUALS"
+    }
+  ]
+}
