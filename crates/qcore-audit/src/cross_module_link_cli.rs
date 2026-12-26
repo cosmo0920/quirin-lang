@@ -653,6 +653,7 @@ mod tests {
                 ))
                 .expect("valid sha256 object id"),
                 has_cfg: true,
+                symbols: Default::default(),
             })
             .collect();
 
@@ -673,6 +674,8 @@ mod tests {
             sync_facts: None,
             link_exports: BTreeMap::new(),
             caller_expectations: BTreeMap::new(),
+            link_unit: Default::default(),
+            unit_symbols: Default::default(),
         }
     }
 

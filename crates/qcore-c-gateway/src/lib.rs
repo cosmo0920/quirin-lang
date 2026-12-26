@@ -46,7 +46,10 @@ pub mod fragment_link_facts;
 pub mod fragment_link_standing;
 pub mod fragment_link_target;
 pub mod fragment_partial_link;
-pub mod fragment_symbol_table;
+// Card FRAGMENT-SYMBOL-TABLE: what each `.qc` fragment defines and uses.
+pub mod fragment_symbol_link;
+mod fragment_symbol_reader;
+pub mod fragment_symbols;
 pub mod function_fragment;
 pub mod function_linker;
 pub mod function_linker_target;

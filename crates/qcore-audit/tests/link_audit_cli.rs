@@ -152,6 +152,11 @@ fn extract_and_link_audit_cli_round_trip_with_binary_qc() {
     assert_eq!(report.stats.function_count, 3);
     assert_eq!(report.stats.peak_loaded_fragments, 1);
     assert_eq!(report.stats.relinked_functions, 0);
+    // Card FRAGMENT-SYMBOL-TABLE: the two units use nothing they do not define.
+    let symbols = report.undefined_symbols.expect("link-audit lists symbols");
+    assert!(symbols.undefined.is_empty(), "{symbols:?}");
+    assert!(symbols.complete.values().all(|complete| *complete));
+    assert!(link_stderr.contains("[link-audit] 0 symbol(s) stay undefined"));
 }
 
 #[test]
@@ -278,6 +283,10 @@ fn source_diagnostic_survives_extraction_and_cached_publication() {
             .find(|leaf| leaf.function == "sample")
             .unwrap();
         assert_eq!(result.stats.cached_components > 0, cached);
+        let undefined = &result.undefined_symbols.as_ref().unwrap().undefined;
+        assert_eq!(undefined.len(), 1, "{undefined:?}");
+        assert_eq!(undefined[0].symbol, "acquire");
+        assert!(undefined[0].declared_contract);
         assert_eq!(leaf.verdict, Verdict::Unsafe, "{stdout}\n{stderr}");
         let d = leaf
             .diagnostics

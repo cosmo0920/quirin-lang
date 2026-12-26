@@ -1,0 +1,21 @@
+{
+  "cases": {
+    "no_verdict_or_report_field_depends_on_the_tables#01": {
+      "contracts": "none",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "cached: 0",
+        "caller.c::caller_fn: Safe",
+        "caller.c::reader: Safe",
+        "helper.c::helper_ok: Safe",
+        "typed.c::waits: Unknown"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "5bf2ea8f23c5670aa0415acc1fb122f5e46bb3ec528ce409dddad925fddd2578",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "fragment_symbol_table"
+}

@@ -1,0 +1,33 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FRAGMENT-SYMBOL-TABLE",
+ "base": "6812d2c8d",
+ "measured_tip": "8df9175ba",
+ "increment_paragraph": "**FRAGMENT-SYMBOL-TABLE** (fragment schema 16, no Lean change; [report](../../reports/fragment-symbol-table/README.md)). Every `.qc` fragment and unit manifest lists its defined symbols, its undefined symbols (function, global, record-field place, callback slot) and each use site with its source position, operand and the obligation that waits there, or a mark that none could be named. A field names a place in a type, never one object. What Clang's AST does not show, or the reader cannot name, is marked open for the kinds it affects, so an incomplete table is never read as complete. `link-audit` reports what stays undefined in `undefined_symbols`; an equal name alone links nothing. No verdict reads the tables: on eight Fluent Bit units (162 fragments of `1a9b0d532`) the reports of the base and card binaries are equal without the new field. There 529 symbols stay undefined over 4,843 use sites, 144 with a named obligation, and the record-field list is complete for 41 of 162 fragments.",
+ "status_edits": [],
+ "profiles": [],
+ "ledger": [
+  {
+   "id": "FRAGMENT-SYMBOL-TABLE",
+   "operation": "retire",
+   "source": "docs/reports/fragment-symbol-table/README.md",
+   "why": "DISCHARGE (FRAGMENT-SYMBOL-TABLE): every fragment and manifest lists its defined and undefined symbols (function, global, record-field place, callback slot) and each use site with the obligation that waits, nothing, or an unattributed mark; what cannot be read is marked open per kind. link-audit reports undefined_symbols after the verdicts. Controls: fragment_symbol_table.rs has a positive and a negative case per symbol kind and open cause, digest and cache-key coverage, and a test that the whole link report is equal with and without the tables; 43 mutations are caught. Eight Fluent Bit units give equal base and card reports without the new field."
+  },
+  {
+   "id": "FRAGMENT-SITE-OBLIGATION-ATTRIBUTION",
+   "operation": "register",
+   "source": "docs/reports/fragment-symbol-table/README.md",
+   "recorded_by": "FRAGMENT-SYMBOL-TABLE",
+   "title": "Most use sites of a fragment name no waiting obligation",
+   "text": "Reported by FRAGMENT-SYMBOL-TABLE (base 6812d2c8d). A use site names its obligation only when a diagnostic of the typed audit quotes the symbol and one site can be meant. On eight Fluent Bit units 144 of 4,843 sites do, 298 wait for nothing, and 4,401 are unattributed. FRAGMENT-PARTIAL-LINK can decide again only a named obligation. DISCHARGE: the typed audit records with each refusal the symbol and source position it waits for, the table reads that record instead of diagnostic text, and a control per refusal family shows it; a refusal without a symbol stays unattributed."
+  },
+  {
+   "id": "LINKER-EXPORT-LINKAGE-FROM-ALL-DECLARATIONS",
+   "operation": "register",
+   "source": "docs/reports/fragment-symbol-table/README.md",
+   "recorded_by": "FRAGMENT-SYMBOL-TABLE",
+   "title": "The function linker reads a function's linkage from its definition only",
+   "text": "Reported by FRAGMENT-SYMBOL-TABLE (base 6812d2c8d), not introduced by it: detect_linkage in function_fragment.rs reads the definition's own header. A function first declared static and then defined without the word has internal linkage in C, but the manifest exports it as External. The new symbol table reads every declaration and says internal. DISCHARGE: the export's linkage comes from all declarations of the unit, or a difference between the two readings refuses the link, with a control for this shape."
+  }
+ ]
+}

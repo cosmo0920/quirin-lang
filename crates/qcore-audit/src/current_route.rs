@@ -1501,6 +1501,7 @@ fn run_function_linker_route(
     verbose: bool,
 ) -> Result<bool, String> {
     use qcore_c_gateway::audit_ir_store::MAX_OBJECT_BYTES;
+    use qcore_c_gateway::fragment_symbols::UnitSymbols;
     use qcore_c_gateway::function_fragment::{
         BinaryFragmentStore, UnitFragmentManifest, UnitIdentity,
     };
@@ -1687,6 +1688,7 @@ fn run_function_linker_route(
                                     link_exports: BTreeMap::new(),
                                     caller_expectations: BTreeMap::new(),
                                     link_unit: Default::default(),
+                                    unit_symbols: UnitSymbols::default(),
                                 };
                                 let id = store.write_manifest(&manifest)?;
                                 let manifest = store.read_manifest(&id)?;
@@ -1727,6 +1729,7 @@ fn run_function_linker_route(
                                     link_exports: BTreeMap::new(),
                                     caller_expectations: BTreeMap::new(),
                                     link_unit: Default::default(),
+                                    unit_symbols: UnitSymbols::default(),
                                 };
                                 let id = store.write_manifest(&manifest)?;
                                 let manifest = store.read_manifest(&id)?;
@@ -1832,6 +1835,7 @@ fn run_function_linker_route(
                                     link_exports: BTreeMap::new(),
                                     caller_expectations: BTreeMap::new(),
                                     link_unit: Default::default(),
+                                    unit_symbols: UnitSymbols::default(),
                                 };
                                 let id = store.write_manifest(&manifest)?;
                                 let manifest = store.read_manifest(&id)?;
@@ -1922,6 +1926,7 @@ fn run_function_linker_route(
                             link_exports: BTreeMap::new(),
                             caller_expectations: BTreeMap::new(),
                             link_unit: Default::default(),
+                            unit_symbols: UnitSymbols::default(),
                         };
                         let id = store.write_manifest(&manifest)?;
                         let manifest = store.read_manifest(&id)?;
@@ -1953,6 +1958,7 @@ fn run_function_linker_route(
                             link_exports: BTreeMap::new(),
                             caller_expectations: BTreeMap::new(),
                             link_unit: Default::default(),
+                            unit_symbols: UnitSymbols::default(),
                         };
                         let id = store.write_manifest(&manifest)?;
                         let manifest = store.read_manifest(&id)?;

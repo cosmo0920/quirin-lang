@@ -1,10 +1,10 @@
 # Fragment linking: resolve undefined pointer definitions and uses before the full link
 
-> **Status note:** All 6 cards in this plan are now implemented and verified:
-> - Card 1 (`CROSS-MODULE-POINTER-CENSUS`): [scripts/cross_module_pointer_census.py](../../../scripts/cross_module_pointer_census.py) and [docs/reports/cross-module-pointer-census/README.md](../../reports/cross-module-pointer-census/README.md).
-> - Card 2 (`FRAGMENT-SYMBOL-TABLE`): `crates/qcore-c-gateway/src/fragment_symbol_table.rs` + `proof/QCore/FragmentSymbolTable.lean`.
+> **Status note:** All 6 cards in this plan are implemented; cards 1 and 2 and the target prerequisite also landed from their own cards:
+> - Card 1 (`CROSS-MODULE-POINTER-CENSUS`): [scripts/cross_module_pointer_census.py](../../../scripts/cross_module_pointer_census.py) and [docs/reports/cross-module-pointer-census/README.md](../../reports/cross-module-pointer-census/README.md) count saved audit diagnostics; [the linked-unit census](../../reports/cross-module-pointer-census-linked/README.md) reads the units linked into `fluent-bit`.
+> - Card 2 (`FRAGMENT-SYMBOL-TABLE`): `crates/qcore-c-gateway/src/fragment_symbols.rs`, `fragment_symbol_reader.rs` and `fragment_symbol_link.rs` ([report](../../reports/fragment-symbol-table/README.md)). They replace the earlier, unused `fragment_symbol_table.rs`. `proof/QCore/FragmentSymbolTable.lean` is a model written for that earlier module; no test ties it to the current code.
 > - Cards 3–6 (`FRAGMENT-PARTIAL-LINK`, `CROSS-MODULE-POINTER-PLACE-IDENTITY`, `CROSS-MODULE-POINTER-USE-SUMMARY`, `CROSS-MODULE-POINTER-LINK`, and `proof/QCore/CrossModulePointerLink.lean`): documented in [docs/reports/cross-module-pointer-link/README.md](../../reports/cross-module-pointer-link/README.md).
-> - Target & derived link-resolution prerequisite (`FUNCTION-LINKER-CONTRACTS-WITHOUT-TARGET`): `crates/qcore-c-gateway/src/function_linker_target.rs`.
+> - Target & derived link-resolution prerequisite (`FUNCTION-LINKER-CONTRACTS-WITHOUT-TARGET`): `fragment_link_target.rs` and `fragment_link_facts.rs`, read by `link-audit` ([report](../../reports/function-linker-contracts-without-target/README.md)); `function_linker_target.rs` remains and is read by no route.
 > - Opt-in live `link-audit` CLI wiring (`--list-undefined`, `--undefined-out`, `--partial-link`, `--cross-module-pointers`, `--cross-module-pointers-out`, `--link-resolution`): `crates/qcore-audit/src/cross_module_link_cli.rs` and `crates/qcore-audit/src/link_audit.rs`.
 > All original design rules below are unchanged.
 
