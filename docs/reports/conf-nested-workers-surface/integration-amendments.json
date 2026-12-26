@@ -1,0 +1,40 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "CONF-NESTED-WORKERS-SURFACE",
+  "base": "68ec4a45e",
+  "measured_tip": "@TIP@",
+  "increment_paragraph": "**CONF-NESTED-WORKERS-SURFACE, first slice** (base `68ec4a45e`; [report](../../reports/conf-nested-workers-surface/README.md)). A module with nested workers (`ScopedNestedTasksV1`) may now use every copy scalar of §G02t (floats included), value statements, typed `Buffer` payloads with their loans and leases, and records. The nested rewrite of the task runtime applies last, to whichever runtime the module's values chose, and the typed Buffer event joins the same per-task queue. `nested_surface_admitted` still refuses stack cells and raw pointers at Q600. Five programs run natively and match their reference byte for byte, plain, under UBSan and under ASan with UBSan, with every nested creation failing as well; all five are clean under an unforced ThreadSanitizer run. The nested join discipline is unchanged; `QCore.NestedTaskWorkers` gains `queue_map` (the replay never depends on the values carried) and `queue_within_bound` (the queue never outgrows its emitted capacity), and two decision-vector tables. One defect of CONF-15 is fixed: the reference run put a nested worker's failed creation ahead of that worker's queued events. No pinned verdict, digest, lock or CT stage moves.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "CONF-NESTED-WORKERS-SURFACE",
+      "operation": "amend",
+      "source": "docs/reports/conf-nested-workers-surface/README.md",
+      "text": "AMENDED by CONF-NESTED-WORKERS-SURFACE (base 68ec4a45e): the value half is discharged. Fixed-width scalars, floats, value statements, typed Buffer payloads and records are admitted in a module with nested workers, each with native byte-identical, UBSan, ASan and ThreadSanitizer runs (compiler/tests/nested_task_workers.rs), Lean QCore.NestedTaskWorkers.surfaceAdmitted, queue_map and queue_within_bound. What remains is split. To lift: CONF-NESTED-WORKERS-STACK-CELLS, CONF-NESTED-WORKERS-CLOSURE-SPAWN and CONF-NESTED-WORKERS-STD-IO. This entry keeps only the items proposed as the profile's boundary in spec L16.4.1, which need a user decision: raw pointers, a closure that itself spawns, the composed-epoch route, SpawnError propagation out of a worker, and a join failure scripted inside a nested worker. DISCHARGE: the user accepts or rejects each as a boundary; an accepted one is stated as such in L16.4.1, a rejected one gets its own entry."
+    },
+    {
+      "id": "CONF-NESTED-WORKERS-STACK-CELLS",
+      "operation": "register",
+      "recorded_by": "CONF-NESTED-WORKERS-SURFACE",
+      "source": "docs/reports/conf-nested-workers-surface/README.md",
+      "title": "A stack cell refuses a module with nested workers",
+      "text": "Split from CONF-NESTED-WORKERS-SURFACE. A module with nested workers that names stack<T> or borrow<stack<T>> anywhere is refused at Q600 (task_execution::nested_surface_admitted). A cell crosses a creation as an address into the creator's frame. The completion guard already keeps a creator's frame alive until its children are joined, but no nested control has measured it. DISCHARGE: admit cells lent by, and moved out of, a nested worker, with a native byte-identical run, ASan with stack-use-after-return detection, a control that refuses a frame exit before the join, and the surfaceAdmitted vectors changed in the same commit."
+    },
+    {
+      "id": "CONF-NESTED-WORKERS-CLOSURE-SPAWN",
+      "operation": "register",
+      "recorded_by": "CONF-NESTED-WORKERS-SURFACE",
+      "source": "docs/reports/conf-nested-workers-surface/README.md",
+      "title": "A closure spawned from inside a worker is refused",
+      "text": "Split from CONF-NESTED-WORKERS-SURFACE. source_tasks.rs refuses at Q600 a leaf closure spawned from inside a worker, because its hidden worker's parameter types are decided at the spawn site and no card has measured that discovery at a nested site. DISCHARGE: lower a leaf closure spawned by a named nested worker, with its captures decided at that site, a native byte-identical run, and controls for a closure whose site is never lowered and for one that itself spawns (which stays refused)."
+    },
+    {
+      "id": "CONF-NESTED-WORKERS-STD-IO",
+      "operation": "register",
+      "recorded_by": "CONF-NESTED-WORKERS-SURFACE",
+      "source": "docs/reports/conf-nested-workers-surface/README.md",
+      "title": "Nested workers are refused on the composed std-io route",
+      "text": "Split from CONF-NESTED-WORKERS-SURFACE. The composed std-io route keeps the leaf rule (Q600): OBS-REORDERING's emitter windows are derived for workers the entry spawned and joined, and the collect points of nested joins are not recorded. DISCHARGE: derive a line's window for an emitter at any depth from its chain of creators, record nested collect points, prove the reordering relation for non-root creators in Lean, and compare native streams under that relation with a control that a line outside its window is caught."
+    }
+  ]
+}

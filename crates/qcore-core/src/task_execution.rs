@@ -3255,8 +3255,9 @@ fn spawn_order(module: &TaskModule) -> Vec<FunctionId> {
 /// CONF-NESTED-WORKERS-SURFACE): every value the nested runtime renders is
 /// admitted — `i32`, `unit`, fixed-width scalars and value statements, Buffers
 /// of any payload, records — and a module naming a stack cell or a raw pointer
-/// is not. Both of those cross a creation as an address into the creator's own
-/// frame, which no nested control has measured. Bound to
+/// is not. A lent stack cell crosses a creation as an address into the
+/// creator's own frame, and no nested control has measured either shape. (A
+/// raw pointer itself never crosses: every capture mode refuses it.) Bound to
 /// `QCore.NestedTaskWorkers.surfaceAdmitted` by
 /// `nested_task_workers.vectors.json`.
 pub fn nested_surface_admitted(stack_cells: bool, raw_pointers: bool) -> bool {
