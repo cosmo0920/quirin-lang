@@ -34,10 +34,14 @@
 //! controls each differ from the case by one statement and are refused by the
 //! party that decides them.
 //!
+//! Card `MUTEX-SHARE-CROSS-TASK-BUFFER-ROUTE` makes the case a compile route,
+//! `source.task-mutex.v1`; its native and sanitized runs are
+//! `compiler/tests/task_mutex_route.rs`. Here the two failure edges are bound
+//! to Lean as the normal path is, and CT46's record is required to name this
+//! leg and its proof leg.
+//!
 //! What this leg is **not**: a remapping of CT46's pinned case or stages,
-//! which are untouched; a C emission or a native run (this lowering is
-//! check-only and the driver does not select it, successor
-//! `MUTEX-SHARE-CROSS-TASK-BUFFER-ROUTE`).
+//! which are untouched and stay on `source.mutex.guard.v1`.
 
 use qcore_core::mutex_invariant::InvariantWitness;
 use qcore_core::task_mutex_share::{BufferAccess, ComposedEvent};
@@ -127,15 +131,15 @@ fn lean(event: &ComposedEvent) -> String {
     }
 }
 
-/// The literal between the proof file's markers, one event per line.
-fn lean_literal() -> Vec<String> {
-    let start = PROOF
-        .find("-- BEGIN ct46TaskBufferTrace")
-        .expect("the proof file carries the CT46 trace literal");
-    let end = PROOF
-        .find("-- END ct46TaskBufferTrace")
+/// The literal `name` between a proof file's markers, one event per line.
+fn lean_literal(proof: &str, name: &str) -> Vec<String> {
+    let start = proof
+        .find(&format!("-- BEGIN {name}"))
+        .expect("the proof file carries the trace literal");
+    let end = proof
+        .find(&format!("-- END {name}"))
         .expect("the literal is closed");
-    PROOF[start..end]
+    proof[start..end]
         .lines()
         .skip(1)
         .map(|line| line.trim().trim_end_matches(','))
@@ -193,7 +197,7 @@ fn ct46s_task_buffer_crosses_only_through_the_verified_protocol() {
         .find(|path| path.exit == PathExit::Normal && path.schedule == ChildSchedule::AfterSpawn)
         .expect("the normal path");
     let rendered: Vec<String> = normal.events.iter().map(lean).collect();
-    assert_eq!(rendered, lean_literal());
+    assert_eq!(rendered, lean_literal(PROOF, "ct46TaskBufferTrace"));
 
     // The proof leg is audited.
     for theorem in [
@@ -242,26 +246,71 @@ fn ct46s_task_buffer_release_before_join_is_refused() {
     );
 }
 
-/// The boundary this leg does **not** cross, pinned so it cannot be quietly
-/// assumed closed: `compile_files` still routes the case to
-/// `source.mutex.guard.v1`, which refuses the task route's `spawn` by name and
-/// publishes nothing (`MUTEX-SHARE-CROSS-TASK-BUFFER-ROUTE`).
+/// The emission model's failure traces are this lowering's: the allocation's
+/// failure edge performs nothing, and the spawn's is the Lean literal
+/// `QCore.TaskMutexEmission.ct46SpawnFailsTrace`, over which Lean decides that
+/// every execution of the emitted program is kernel-admitted.
 #[test]
-fn ct46s_task_buffer_is_not_yet_a_compile_route() {
-    let diagnostics = qcore_compiler::compile_files(
+fn ct46s_failure_edges_are_the_traces_the_emission_model_decides() {
+    const EMISSION: &str = include_str!("../../proof/QCore/TaskMutexEmission.lean");
+    const EMISSION_AUDIT: &str = include_str!("../../proof/AuditTaskMutexEmission.lean");
+    let program = check(CASE).expect("admitted").program().expect("a program");
+    let failures: Vec<Vec<String>> = program
+        .failures
+        .iter()
+        .map(|trace| trace.events.iter().map(lean).collect())
+        .collect();
+    assert_eq!(
+        failures,
+        [vec![], lean_literal(EMISSION, "ct46SpawnFailsTrace")]
+    );
+    for theorem in [
+        "QCore.TaskMutexEmission.ct46HasTheRenderedShape",
+        "QCore.TaskMutexEmission.ct46EveryExecutionIsKernelAdmitted",
+        "QCore.TaskMutexEmission.everyExecutionIsACheckedTrace",
+    ] {
+        assert!(EMISSION_AUDIT.contains(&format!("#print axioms {theorem}")));
+    }
+}
+
+/// The case is a compile route: `compile_files` selects the task-mutex
+/// lowering, publishes the certificates and emits C.
+#[test]
+fn ct46s_task_buffer_is_a_compile_route() {
+    let module = qcore_compiler::compile_files(
         &[qcore_compiler::SourceFile {
             path: "ct46_task_buffer.qr".into(),
             source: CASE.into(),
         }],
         &qcore_compiler::CompileOptions::default(),
     )
-    .expect_err("the driver does not select the task-mutex lowering");
-    assert_eq!(diagnostics[0].code, "Q600");
-    assert!(
-        diagnostics[0]
-            .message
-            .contains("outside source.mutex.guard.v1"),
-        "{}",
-        diagnostics[0].message
+    .expect("the driver selects the task-mutex lowering");
+    assert_eq!(
+        module.execution_profile,
+        qcore_compiler::SourceExecutionProfile::TaskMutexShareV1
     );
+    assert_eq!(
+        module.checked.as_task_mutex_share().unwrap().recheck(),
+        Ok(())
+    );
+    assert!(module.c_source.is_some());
+}
+
+/// CT46's record names the composed leg and its proof leg, in the fixture's
+/// notes and in the manifest's profile. It cites them and moves no stage.
+#[test]
+fn ct46s_record_names_the_composed_leg_and_its_proof_leg() {
+    for record in [
+        include_str!("fixtures/ct/CT46/expected.json"),
+        include_str!("../../docs/reevaluation/ct_manifest.json"),
+    ] {
+        for named in [
+            "source.task-mutex.v1",
+            "compiler/tests/ct46_task_buffer_composed_leg.rs",
+            "compiler/tests/task_mutex_route.rs",
+            "QCore.TaskMutexShareSource.aTaskBufferShareIsReachableOnlyThroughTheProtocol",
+        ] {
+            assert!(record.contains(named), "{named}");
+        }
+    }
 }

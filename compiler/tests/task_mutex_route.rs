@@ -335,8 +335,28 @@ fn every_logged_mutex_event_follows_its_operation() {
     assert!(logged > 20, "{logged}");
 }
 
+/// ThreadSanitizer's runtime intercepts `pthread_mutex_lock` and has no
+/// `mtx_lock` interceptor, as `tests/support/thread_sanitizer.rs` records for
+/// `thrd_create`. Unbound, it sees no C11 lock and reports every locked access
+/// of this program, so the row binds the C11 mutex to the pthread one. The
+/// emitted text is unchanged below the binding.
+#[cfg(target_os = "linux")]
+const MUTEX_BINDING: &str = r#"
+#include <pthread.h>
+#include <threads.h>
+_Static_assert(sizeof(mtx_t) >= sizeof(pthread_mutex_t), "mtx_t holds a pthread mutex");
+_Static_assert(_Alignof(mtx_t) >= _Alignof(pthread_mutex_t), "mtx_t aligns a pthread mutex");
+#define mtx_init(m, kind) \
+    ((void)(kind), pthread_mutex_init((pthread_mutex_t *)(void *)(m), NULL) ? thrd_error : thrd_success)
+#define mtx_lock(m) (pthread_mutex_lock((pthread_mutex_t *)(void *)(m)) ? thrd_error : thrd_success)
+#define mtx_unlock(m) (pthread_mutex_unlock((pthread_mutex_t *)(void *)(m)) ? thrd_error : thrd_success)
+#define mtx_destroy(m) ((void)pthread_mutex_destroy((pthread_mutex_t *)(void *)(m)))
+"#;
+
 /// The turn protocol is this backend's own synchronisation, so ThreadSanitizer
 /// reads it. One serial order: a clean run is not evidence about contention.
+/// The control removes the turn lock and nothing else, and the race it leaves
+/// must be reported.
 #[cfg(target_os = "linux")]
 #[test]
 fn the_turn_protocol_runs_clean_under_thread_sanitizer() {
@@ -347,11 +367,23 @@ fn the_turn_protocol_runs_clean_under_thread_sanitizer() {
         .iter()
         .map(|line| format!("{line}\n"))
         .collect::<String>();
-    let program = task_mutex_observation::instrument(module.c_source.as_deref().unwrap());
+    let instrumented = task_mutex_observation::instrument(module.c_source.as_deref().unwrap());
+    let program = format!("{MUTEX_BINDING}{instrumented}");
     let run = thread_sanitizer::run("task-mutex-wide", &program, true).unwrap();
     assert_eq!(run.races, 0, "{}", run.stderr);
     assert!(run.clean, "{:?}\n{}", run.signal, run.stderr);
     assert_eq!(run.stdout, reference);
+
+    let mut unlocked = program.clone();
+    for operation in ["mtx_lock", "mtx_unlock"] {
+        unlocked = unlocked.replace(
+            &format!("if ({operation}(&qcore_turn_lock) != thrd_success)"),
+            "if (0)",
+        );
+    }
+    assert_ne!(unlocked, program);
+    let race = thread_sanitizer::run("task-mutex-unlocked-turn", &unlocked, true).unwrap();
+    assert!(race.races > 0, "the removed lock was not reported");
 }
 
 /// Inside the grammar, a checker's refusal is published at that checker's own

@@ -145,12 +145,12 @@ fn the_reference_execution_of_every_path() {
             "spawn 0 1",
             "lock 1 1",
             "open 1",
-            "write 1 1 7",
+            "write 1 1 1006",
             "close 1",
             "unlock 1",
             "result 1 unit",
             "lock 1 2",
-            "read 0 1 7",
+            "read 0 1 1006",
             "unlock 2",
             "join 0 1",
             "destroy-mutex 1",
@@ -344,4 +344,49 @@ fn the_recheck_kernel_refuses_on_its_own() {
             crate::task_mutex_share::TaskMutexShareRefusal::Ledger { .. }
         ))
     ));
+}
+
+/// The emitter keeps one file-scope object per identity. Whether an identity
+/// may return after its release is the checkers' decision; the plan refuses it
+/// either way.
+#[test]
+fn a_reused_identity_is_never_rendered() {
+    let again = |events: Vec<ComposedEvent>, failures: Vec<CertifiedTrace>| {
+        check_task_mutex_share(&events).map(|certificate| {
+            plan(&TaskMutexProgram {
+                normal: CertifiedTrace {
+                    events,
+                    certificate,
+                },
+                failures,
+                initial: BTreeMap::from([(1, 7)]),
+                result: None,
+            })
+        })
+    };
+    let protect = prefix()[1].clone();
+    let [unprotect, drop] = [exit()[1].clone(), exit()[2].clone()];
+    let acquire = prefix()[0].clone();
+    let buffer = again(
+        vec![acquire.clone(), drop.clone(), acquire.clone(), drop.clone()],
+        vec![
+            certified(vec![]),
+            certified(vec![acquire.clone(), drop.clone()]),
+        ],
+    );
+    let mutex = again(
+        vec![
+            acquire,
+            protect.clone(),
+            unprotect.clone(),
+            protect,
+            unprotect,
+            drop,
+        ],
+        vec![certified(vec![])],
+    );
+    for (what, outcome) in [("buffer", buffer), ("mutex", mutex)] {
+        println!("{what}: {outcome:?}");
+        assert!(!matches!(outcome, Ok(Ok(_))), "{what}");
+    }
 }

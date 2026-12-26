@@ -1,0 +1,31 @@
+// CT46, the task route's composed shape (card CONF-12): a payload that is
+// sendable and not freely shareable -- the task route's own<Buffer> --
+// crossing a task boundary only through a verified mutex protocol. The
+// Buffer is protected by `m`, shared with the worker under `m`, written by
+// the worker inside its own critical section and read by the creator inside
+// its own; the creator joins before it releases.
+#import std.concurrency;
+concurrency checked;
+
+fn painter(cell: shared<Buffer>) -> unit {
+    with lock cell as g {
+        open g;
+        write cell with g;
+        close g;
+    }
+    return;
+}
+
+fn main() -> i32 effects { alloc, throws<AllocError>, throws<SpawnError>, spawn, join, may_block } {
+    let buffer = qcore_buffer_new(7)?;
+    let m = mutex guards buffer;
+    thread scope s {
+        let h = spawn s painter(share buffer under m)?;
+        with lock m as g {
+            read buffer with g;
+        }
+        drop buffer;
+        join move h;
+    }
+    return 0;
+}

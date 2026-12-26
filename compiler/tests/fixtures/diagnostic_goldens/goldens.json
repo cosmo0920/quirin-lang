@@ -3732,6 +3732,54 @@
      "message": "verify scope is unverified: one or more core-derived obligations were not discharged by core-checked evidence [QP011: a required plugin result is unknown; QP010: unverified provider allegation: evidence v2 has no counterexample checker]"
     }
    ]
+  },
+  {
+   "id": "Q611-task-mutex-unguarded-worker-write",
+   "code": "Q611",
+   "files": [
+    {
+     "path": "task_mutex.qr",
+     "fixture": "Q611-task-mutex-unguarded-worker-write/task_mutex.qr.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "card MUTEX-SHARE-CROSS-TASK-BUFFER-ROUTE: an unguarded worker write",
+   "route": "source.task-mutex.v1",
+   "expected": [
+    {
+     "code": "Q611",
+     "path": "task_mutex.qr",
+     "line": 13,
+     "column": 9,
+     "message": "the checked mutex model refuses this on the Normal path, children AfterSpawn: [UnguardedProtectedAccess { event: 4, mutex: 1 }]"
+    }
+   ]
+  },
+  {
+   "id": "Q600-task-mutex-release-before-join",
+   "code": "Q600",
+   "files": [
+    {
+     "path": "task_mutex.qr",
+     "fixture": "Q600-task-mutex-release-before-join/task_mutex.qr.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "card MUTEX-SHARE-CROSS-TASK-BUFFER-ROUTE: a Buffer dropped while its share is outstanding",
+   "route": "source.task-mutex.v1",
+   "expected": [
+    {
+     "code": "Q600",
+     "path": "task_mutex.qr",
+     "line": 27,
+     "column": 9,
+     "message": "the task/mutex composition refuses this on the Normal path, children AfterSpawn: UnprotectWhileShared { mutex: 1 }"
+    }
+   ]
   }
  ],
  "not_golden": {
@@ -4422,6 +4470,8 @@
   "source.string.v1 :: Q077",
   "source.string.v1 :: Q078",
   "source.string.v1 :: Q079",
+  "source.task-mutex.v1 :: Q600",
+  "source.task-mutex.v1 :: Q611",
   "the scoped-task route :: Q011",
   "the scoped-task route :: Q500",
   "the scoped-task route :: Q600",

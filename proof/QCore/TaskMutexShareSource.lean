@@ -45,8 +45,8 @@ This module states what the source half adds.
 The Rust lowering's correspondence to `Step`/`release` (which source
 statement becomes which step, and the span of each event) is maintained by
 review and by the controls of `crates/qcore-frontend/tests/source_task_mutex.rs`
-(constraint 28). The ledger's own rules are the unedited Rust ledger's. No C
-is emitted and nothing is claimed about contention, data races in C, deadlock
+(constraint 28). The ledger's own rules are the unedited Rust ledger's. The C
+rendering is `QCore.TaskMutexEmission`'s subject. Nothing is claimed about contention, data races in C, deadlock
 or the C memory model. -/
 
 namespace QCore.TaskMutexShareSource

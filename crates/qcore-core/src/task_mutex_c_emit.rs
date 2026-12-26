@@ -139,11 +139,12 @@ pub struct TaskMutexPlan {
     pub children: Vec<ChildSegment>,
 }
 
-/// The value a write at `index` of the normal trace stores. Positive, never
-/// zero, and identical in both executions.
+/// The value a write at `index` of the normal trace stores, identical in both
+/// executions. Based at 1000 so that a small allocation literal (CT46's is 7)
+/// is not also a fill, which would hide a dropped store.
 #[must_use]
 pub const fn fill_value(index: usize) -> i32 {
-    (index % 251) as i32 + 1
+    1000 + (index % 251) as i32
 }
 
 /// A child's own event: a critical section's or a reach.
