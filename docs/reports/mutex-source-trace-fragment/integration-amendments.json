@@ -1,0 +1,32 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "MUTEX-SOURCE-TRACE-FRAGMENT",
+  "base": "376d81b6d",
+  "measured_tip": "376d81b6d",
+  "increment_paragraph": "**A source-to-trace theorem for a mutex fragment (MUTEX-SOURCE-TRACE-FRAGMENT).** [The report](../../reports/mutex-source-trace-fragment/README.md) covers row R03. For every program of a one-payload, one-mutex straight-line fragment of `source.mutex.guard.v1`, Lean proves that the checked mutex model runs the lowered trace exactly when the program is accepted, and that an accepted trace ends with nothing outstanding. The compiled route agrees with the Lean lowering on 553 generated programs. This is not a refinement of the Rust code or of the C. No compiler behaviour, verdict or row changed.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "MUTEX-SOURCE-TRACE-FRAGMENT",
+      "operation": "retire",
+      "source": "docs/reports/mutex-source-trace-fragment/README.md",
+      "why": "DISCHARGED: QCore.SourceMutexTrace defines the fragment (one payload, one mutex, any number of critical sections in the entry and in leaf workers) and its lowering to QCore.Concurrency.MutexInvariant events; accepted_program_trace_runs and refused_program_trace_is_refused are proved for every program; compiler/tests/source_mutex_trace_vectors.rs compares the compiled lowering, check and route on 553 vectors; the mutations in the report's log are caught."
+    },
+    {
+      "id": "MUTEX-SOURCE-TRACE-WIDER-FRAGMENT",
+      "operation": "register",
+      "title": "The mutex source-to-trace theorem covers one payload, one mutex and flat sections only",
+      "text": "Row R03. QCore.SourceMutexTrace leaves out a second payload or mutex, protected TYPE, facts, wait, grow, ranks, nested sections, nested workers and guard-local children. DISCHARGE: extend Program and lower by at least several payloads and mutexes and by guard-scoped facts, keep lowered_trace_runs_exactly_when_accepted for the larger fragment (against stepRanked, stepGrowProtection and stepGuardLocalJoin where those forms are added), and extend the vectors against source.mutex.guard.v1 with a mutation caught.",
+      "source": "docs/reports/mutex-source-trace-fragment/README.md",
+      "recorded_by": "MUTEX-SOURCE-TRACE-FRAGMENT"
+    },
+    {
+      "id": "MUTEX-RAISE-CONTINUES-THE-TRACE",
+      "operation": "register",
+      "title": "On the mutex route, statements after a section that raises still run",
+      "text": "source.mutex.guard.v1 lowers `raise E::V;` to an ErrorExit of its section and then lowers the statements after that section, and mutex_c_emit::emit_single_task renders them in the same order, so the emitted C continues after the raise and a later raise replaces the recorded exit. Read from source_mutex.rs and mutex_c_emit.rs and pinned as a trace by vector raise_then_another_section; not run natively. DISCHARGE: decide the meaning in spec G02c, then either end the trace at the raise (scope cleanup only) or refuse statements after a raising section, with Lean parity and controls; or record the section-local reading in G02c.",
+      "source": "docs/reports/mutex-source-trace-fragment/README.md",
+      "recorded_by": "MUTEX-SOURCE-TRACE-FRAGMENT"
+    }
+  ]
+}
