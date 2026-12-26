@@ -1,0 +1,80 @@
+-- SPDX-License-Identifier: Apache-2.0
+--
+-- Licensed under the Apache License, Version 2.0 (the "License");
+-- you may not use this file except in compliance with the License.
+-- You may obtain a copy of the License at
+--
+--     http://www.apache.org/licenses/LICENSE-2.0
+--
+-- Unless required by applicable law or agreed to in writing, software
+-- distributed under the License is distributed on an "AS IS" BASIS,
+-- WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+-- See the License for the specific language governing permissions and
+-- limitations under the License.
+
+import QCore.SourceMutexTrace
+import QCore.Vectors.SourceMutexTraceVectors
+
+-- Card MUTEX-SOURCE-TRACE-FRAGMENT: theorems over every program of a mutex-route
+-- source fragment, not over one fixture's digest. They are about the Lean
+-- lowering and the Lean checker model; the Rust route is bound to that lowering
+-- by `source_mutex_trace.vectors.json`, and nothing here is about the emitted C.
+
+-- Every program the lowering states a trace for: the checker model runs the
+-- trace exactly when the fragment accepts the program, and ends quiescent.
+#print axioms QCore.SourceMutexTrace.accepted_program_trace_runs
+#print axioms QCore.SourceMutexTrace.refused_program_trace_is_refused
+#print axioms QCore.SourceMutexTrace.lowered_trace_runs_exactly_when_accepted
+#print axioms QCore.SourceMutexTrace.accepted_program_is_certified
+
+-- Two recorded traces, and one-defect programs of both refusal kinds.
+#print axioms QCore.SourceMutexTrace.guarded_program_lowers_to_the_recorded_trace
+#print axioms QCore.SourceMutexTrace.worker_program_lowers_to_its_own_task
+#print axioms QCore.SourceMutexTrace.defective_programs_are_not_accepted
+#print axioms QCore.SourceMutexTrace.unstatable_programs_are_refused
+
+-- Decision vectors, shared with the compiled route.
+#print axioms QCore.Vectors.SourceMutexTraceVectors.short_0_vectors_hold
+#print axioms QCore.Vectors.SourceMutexTraceVectors.short_0_vectors_count
+#print axioms QCore.Vectors.SourceMutexTraceVectors.short_1_vectors_hold
+#print axioms QCore.Vectors.SourceMutexTraceVectors.short_1_vectors_count
+#print axioms QCore.Vectors.SourceMutexTraceVectors.short_2_vectors_hold
+#print axioms QCore.Vectors.SourceMutexTraceVectors.short_2_vectors_count
+#print axioms QCore.Vectors.SourceMutexTraceVectors.short_3_vectors_hold
+#print axioms QCore.Vectors.SourceMutexTraceVectors.short_3_vectors_count
+#print axioms QCore.Vectors.SourceMutexTraceVectors.short_4_vectors_hold
+#print axioms QCore.Vectors.SourceMutexTraceVectors.short_4_vectors_count
+#print axioms QCore.Vectors.SourceMutexTraceVectors.short_5_vectors_hold
+#print axioms QCore.Vectors.SourceMutexTraceVectors.short_5_vectors_count
+#print axioms QCore.Vectors.SourceMutexTraceVectors.short_6_vectors_hold
+#print axioms QCore.Vectors.SourceMutexTraceVectors.short_6_vectors_count
+#print axioms QCore.Vectors.SourceMutexTraceVectors.short_7_vectors_hold
+#print axioms QCore.Vectors.SourceMutexTraceVectors.short_7_vectors_count
+#print axioms QCore.Vectors.SourceMutexTraceVectors.short_8_vectors_hold
+#print axioms QCore.Vectors.SourceMutexTraceVectors.short_8_vectors_count
+#print axioms QCore.Vectors.SourceMutexTraceVectors.short_9_vectors_hold
+#print axioms QCore.Vectors.SourceMutexTraceVectors.short_9_vectors_count
+#print axioms QCore.Vectors.SourceMutexTraceVectors.short_10_vectors_hold
+#print axioms QCore.Vectors.SourceMutexTraceVectors.short_10_vectors_count
+#print axioms QCore.Vectors.SourceMutexTraceVectors.short_11_vectors_hold
+#print axioms QCore.Vectors.SourceMutexTraceVectors.short_11_vectors_count
+#print axioms QCore.Vectors.SourceMutexTraceVectors.short_12_vectors_hold
+#print axioms QCore.Vectors.SourceMutexTraceVectors.short_12_vectors_count
+#print axioms QCore.Vectors.SourceMutexTraceVectors.short_13_vectors_hold
+#print axioms QCore.Vectors.SourceMutexTraceVectors.short_13_vectors_count
+#print axioms QCore.Vectors.SourceMutexTraceVectors.short_14_vectors_hold
+#print axioms QCore.Vectors.SourceMutexTraceVectors.short_14_vectors_count
+#print axioms QCore.Vectors.SourceMutexTraceVectors.short_15_vectors_hold
+#print axioms QCore.Vectors.SourceMutexTraceVectors.short_15_vectors_count
+#print axioms QCore.Vectors.SourceMutexTraceVectors.accepted_0_vectors_hold
+#print axioms QCore.Vectors.SourceMutexTraceVectors.accepted_0_vectors_count
+#print axioms QCore.Vectors.SourceMutexTraceVectors.accepted_1_vectors_hold
+#print axioms QCore.Vectors.SourceMutexTraceVectors.accepted_1_vectors_count
+#print axioms QCore.Vectors.SourceMutexTraceVectors.edited_0_vectors_hold
+#print axioms QCore.Vectors.SourceMutexTraceVectors.edited_0_vectors_count
+#print axioms QCore.Vectors.SourceMutexTraceVectors.edited_1_vectors_hold
+#print axioms QCore.Vectors.SourceMutexTraceVectors.edited_1_vectors_count
+#print axioms QCore.Vectors.SourceMutexTraceVectors.edited_2_vectors_hold
+#print axioms QCore.Vectors.SourceMutexTraceVectors.edited_2_vectors_count
+#print axioms QCore.Vectors.SourceMutexTraceVectors.named_vectors_hold
+#print axioms QCore.Vectors.SourceMutexTraceVectors.named_vectors_count

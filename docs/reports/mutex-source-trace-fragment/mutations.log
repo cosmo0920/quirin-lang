@@ -1,0 +1,12 @@
+caught   lowering_a_write_keeps_the_region_read_only: exit 101; 1 of 553 rows differ from the Lean lowering; first: short_37
+caught   lowering_unchanged_becomes_declared: exit 101; 60 of 553 rows differ from the Lean lowering; first: short_5
+caught   lowering_a_child_acts_as_its_parent: exit 101; 154 of 553 rows differ from the Lean lowering; first: short_1
+caught   lowering_a_raise_is_a_normal_exit: exit 101; 130 of 553 rows differ from the Lean lowering; first: short_2
+caught   checker_writes_under_a_closed_invariant: exit 101; 19 of 553 rows differ from the Lean lowering; first: short_15
+caught   checker_unlocks_with_a_live_borrow: exit 101; 21 of 553 rows differ from the Lean lowering; first: short_16
+caught   lean_rule_admits_a_closed_write: exit 1; proof exit 1; 9 vector theorems false
+caught   lean_rule_ignores_a_live_borrow: exit 1; proof exit 1; 9 vector theorems false
+caught   lean_write_keeps_the_region_read_only: exit 1; proof exit 1; 1 vector theorems false
+caught   lean_worker_acts_as_the_entry: exit 1; proof exit 1; 19 vector theorems false
+baseline rust: exit 0; 
+baseline lean: exit 0; proof exit 0; 0 vector theorems false

@@ -1420,6 +1420,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [mutex-share-cross-task-buffer-route](mutex-share-cross-task-buffer-route/README.md) | MUTEX-SHARE-CROSS-TASK-BUFFER-ROUTE: the task route's mutex-shared Buffer is a compile route |
 
+| [mutex-source-trace-fragment](mutex-source-trace-fragment/README.md) | MUTEX-SOURCE-TRACE-FRAGMENT: a source-to-trace theorem on the mutex route |
+
 ## N
 
 | Card directory | Original report title |

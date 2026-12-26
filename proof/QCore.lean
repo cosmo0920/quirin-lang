@@ -707,6 +707,7 @@ import QCore.SourceLocationBuiltins
 import QCore.SourceLoop
 import QCore.SourceLoopEmission
 import QCore.SourceLoopSummary
+import QCore.SourceMutexTrace
 import QCore.SourceProfileWitness
 import QCore.SourceRecord
 import QCore.SourceReviewForIncrementOrder
@@ -885,6 +886,7 @@ import QCore.Vectors.SourceContractGateVectors
 import QCore.Vectors.SourceLocationBuiltinsVectors
 import QCore.Vectors.SourceLoopEmissionVectors
 import QCore.Vectors.SourceLoopSummaryVectors
+import QCore.Vectors.SourceMutexTraceVectors
 import QCore.Vectors.SourceReviewForIncrementOrderVectors
 import QCore.Vectors.SourceReviewObservationsVectors
 import QCore.Vectors.SourceReviewStatusWitnessVectors
