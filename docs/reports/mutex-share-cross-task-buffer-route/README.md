@@ -31,8 +31,10 @@ These are separate, and none stands in for another.
   the driver's selector; `CheckedTaskMutexModule::recheck` (the path plan is
   complete and every certificate rechecks) and `::program` (the paths the
   emitter renders). The lowering records Buffer initial values, the entry's
-  result and the functions its paths contain. **Narrowing:** a literal outside
-  `i32` is refused; nothing published it before.
+  result and the functions its paths contain. **Narrowing:** the lowering now
+  also refuses a literal outside `i32`, a function no path spawns, any number
+  of `concurrency checked;` markers but one, and a function header that is not
+  `fn NAME(…)`. Nothing published such a module before.
 - `crates/qcore-core/src/task_mutex_share.rs`:
   `recheck_task_mutex_share_certificate`. It derives custody, live generations,
   outstanding shares and every count with its own kernel, reruns the mutex
@@ -119,6 +121,13 @@ so the selector adds that some function lowers in the grammar.
 
 ## Findings
 
+- **The lowering ignored what it did not lower.** Six modules were admitted on
+  the first version of this route: one with an unspawned worker, one with an
+  unspawned function of another type, one with no `concurrency checked;`
+  marker, one with two, and ones with a generic worker or entry. CONF-12
+  published nothing, so this was harmless there. They are now outside the
+  grammar and keep the mutex route's `Q600`
+  (`an_unchecked_part_of_a_module_keeps_the_mutex_route`).
 - **ThreadSanitizer does not see C11 mutexes.** Its runtime intercepts
   `pthread_mutex_lock` and has no `mtx_lock` interceptor (`nm` on the LLVM 21
   runtime), as `tests/support/thread_sanitizer.rs` already records for
@@ -128,5 +137,64 @@ so the selector adds that some function lowers in the grammar.
   reported.
 - **A fill equal to the initial value hid a dropped store.** CT46 allocates 7
   and the first draft's fill at that event was also 7. Fills now start at 1000.
+
+## Proposed row text
+
+Neither row's status changes, and `full_conformance` stays false. Evidence for
+both: this report. In `remaining_boundary`:
+
+- **R02**, replace "check-only and not yet selected by compile_files
+  (MUTEX-SHARE-CROSS-TASK-BUFFER-ROUTE)." with:
+
+  > and since card MUTEX-SHARE-CROSS-TASK-BUFFER-ROUTE compiled on its own route, source.task-mutex.v1 (one rechecked certificate per CFG path and child placement; C11 whose plain, sanitized and failure-injected runs equal the reference execution of the checked path), in one serial order only (MUTEX-SHARE-CROSS-TASK-BUFFER-CONCURRENT-EMISSION).
+
+- **R03**, replace "Still open: composition with the scoped-task ledger reached
+  from task-route source by a check-only frontend lowering (CONF-10, CONF-12),
+  not yet a compile route (MUTEX-SHARE-CROSS-TASK-BUFFER-ROUTE), no contention
+  evidence (the checked trace is a total order)," with:
+
+  > Still open: the composition with the scoped-task ledger is a compile route (CONF-10, CONF-12, source.task-mutex.v1) whose native program realises one serial order (MUTEX-SHARE-CROSS-TASK-BUFFER-CONCURRENT-EMISSION), no contention evidence (the checked trace is a total order),
+
+## Files likely to conflict
+
+`crates/qcore-verification/src/driver.rs`, `driver/source_routes.rs`,
+`proof/QCore/RouteSelection.lean` (row numbers after 5 shift by one),
+`compiler/tests/fixtures/diagnostic_goldens/goldens.json`,
+`docs/reevaluation/ct_manifest.json`, `docs/agents/rules/15o.md`, and the
+generated `proof/QCore.lean` and `docs/agents/concurrency.md`.
+
+## Mutation log
+
+Each mutation was applied alone, tested and reverted. All 25 were caught.
+K is the recheck kernel, P the plan, E the emitted text, F and G the frontend,
+D the route table.
+
+| Mutation | Failing test |
+|---|---|
+| K1 kernel share gate | `the_recheck_kernel_refuses_on_its_own` |
+| K2 kernel undeclared reach | `the_recheck_kernel_refuses_on_its_own` |
+| K3 kernel release gate of the generation | `the_recheck_kernel_refuses_on_its_own` |
+| K4 kernel final state | `the_recheck_kernel_refuses_on_its_own` |
+| K5 certificate fields | `an_edited_certificate_is_refused_field_by_field` |
+| K6 mutex recheck | `an_edited_certificate_is_refused_field_by_field` |
+| K7 composed rerun | `the_recheck_kernel_refuses_on_its_own` |
+| P1 plan rechecks failure paths | `an_edited_certificate_is_refused_field_by_field` |
+| P2 contiguous child | `an_interleaved_child_is_refused` |
+| P3 one failure path per site | `a_missing_failure_path_is_refused` |
+| P4 failure edge releases only | `a_failure_path_that_does_more_than_release_is_refused` |
+| P5 failure edge prefix | `a_failure_path_that_does_more_than_release_is_refused` |
+| P6 initial value | `a_buffer_without_an_initial_value_is_refused` |
+| E2 creator does not wait | `the_child_runs_its_own_section_on_its_own_thread` |
+| E1 emitted store dropped | `every_path_of_a_wider_module_runs_as_its_reference` and 2 more |
+| E3 failure edge skips its first release | `every_path_of_a_wider_module_runs_as_its_reference` and 1 more |
+| F1 path plan | `every_logged_mutex_event_follows_its_operation` and 5 more |
+| F2 path plan ignored | `incomplete_or_edited_evidence_does_not_recheck` |
+| F3 selector without the grammar | `a_shape_outside_the_grammar_keeps_the_mutex_route_and_its_refusal` |
+| F4 selector without the spawn | `a_module_without_a_spawn_keeps_the_mutex_route` |
+| F5 wide literal wraps | `a_shape_outside_the_grammar_keeps_the_mutex_route_and_its_refusal` |
+| D1 route not selected | `a_checkers_refusal_is_published_on_this_route` and 6 more |
+| G1 unspawned function ignored | `an_unchecked_part_of_a_module_keeps_the_mutex_route` |
+| G2 marker count ignored | `an_unchecked_part_of_a_module_keeps_the_mutex_route` |
+| G3 header shape ignored | `an_unchecked_part_of_a_module_keeps_the_mutex_route` |
 
 @@GATE@@
