@@ -91,6 +91,18 @@ than this base) has 122 formal-mutation leaves in 74 functions. Five are `for`
 headers, in `cJSON.c` (145, 2864, 2877, 2893) and `rdstring.c` (229), and each
 steps a pointer.
 
+`scripts/unit-route.sh` ran the opt-in route over those two units at the base
+and at `e2e14a711` (both exit 0). The route also audits Monkey, so each report
+has 32 units and 500 functions: 187 `Safe`, 4 `Pending`, 303 `Unknown`, 6
+provisional `Unsafe`. Every verdict and diagnostic is the same in both,
+including the gate's eight leaves (the five above and three `mk_event_foreach`
+loops, `mk_server.c` 362, 455 and 506). Only identity stamps and digests
+differ. The base report is stamped `23ab665d9` because the build script reads
+the enclosing worktree's `HEAD`; its crates equal `68ec4a45e` and lack this
+card's module. No full Fluent Bit audit was run.
+
+Gate: [gate.md](gate.md).
+
 ## 4. Controls
 
 | Control | Result |

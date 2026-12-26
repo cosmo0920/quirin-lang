@@ -2,7 +2,7 @@
  "schema": "quirin-amendments/2",
  "card": "W43-INDIRECT-PROTECTED-FORMAL-INCREMENT",
  "base": "68ec4a45e",
- "measured_tip": "23ab665d9",
+ "measured_tip": "e2e14a711bb28b3935ad14a5590cbf1b956768c0",
  "increment_paragraph": "**W43-INDIRECT-PROTECTED-FORMAL-INCREMENT** (2026-12-26; base `68ec4a45e`, discharges the follow-up of the same name; gateway rule 41 amended; [report](../../reports/w43-indirect-protected-formal-increment/README.md)). `(*n)++` and `p->count++` on a protected name are now read in a `for` clause too, the one position that still refused them: rule 10s has read them in statements, conditions, returns and values since CG02. The clause is read only if every operand names no protected name or is a step of exactly `*P` or `P->F`, decided on Clang's node; `*n++`, `(n)++`, `(p) = q`, `p->next++`, a pointer-to-pointer pointee and a macro-hidden step keep the refusal, and a released base is the flow's. `QCore.ProtectedPointeeStep` (14 audited theorems) is bound by `protected_pointee_step.vectors.json`. No corpus row holds the form, so no corpus verdict moves.",
  "status_edits": [],
  "ledger": [
