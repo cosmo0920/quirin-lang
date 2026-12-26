@@ -2,7 +2,7 @@
  "schema": "quirin-amendments/2",
  "card": "LITERAL-READER-THEOREM",
  "base": "376d81b6d",
- "measured_tip": "TIP",
+ "measured_tip": "fb269bc29",
  "increment_paragraph": "**Integer literals from spelling to C (LITERAL-READER-THEOREM).** [The report](../../reports/literal-reader-theorem/README.md) discharges LITERAL-READER-THEOREM and LITERAL-C-RENDERING for row R07. QCore.LiteralReader reads a decimal spelling digit by digit and proves that it is accepted exactly when the number it spells is in range, at i8 to i64, u8 to u64, and isize/usize at recorded widths 32 and 64, the signed minimum included. QCore.LiteralRendering proves that the C constant written for the value denotes it, under a declared reading of C constant expressions. The twelve integer positions CONF-19 pinned are compared with the Lean reader on 3380 site rows, and the rendered text on 213 rows; correspondence with Rust stays a comparison, not a proof. No compiler source changed. Three findings are registered: extern arguments stop at the largest i64, and two emitters write a minimum in a form C gives no signed reading.",
  "status_edits": [],
  "ledger": [

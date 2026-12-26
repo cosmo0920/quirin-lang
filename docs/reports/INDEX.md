@@ -1253,6 +1253,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [list-entry-release-identity](archive/language-and-tooling/list-entry-release-identity/README.md) | LIST-ENTRY-RELEASE-IDENTITY: the released list element and its summary |
 
+| [literal-reader-theorem](literal-reader-theorem/README.md) | LITERAL-READER-THEOREM: integer literals from spelling to C |
+
 | [live-routes-rebaseline](live-routes-rebaseline/README.md) | LIVE-ROUTES-REBASELINE: live-route inputs on the landing host and the new landing chain |
 
 | [log-print-body-contracts](archive/language-and-tooling/log-print-body-contracts/README.md) | LOG-PRINT-BODY-CONTRACTS |
