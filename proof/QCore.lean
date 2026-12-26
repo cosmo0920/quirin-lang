@@ -287,12 +287,13 @@ import QCore.ForgetMarkedUse
 import QCore.ForgetPublishedJoin
 import QCore.FormalBindingEnvironments
 import QCore.FormalCallbackRegistryDelegation
+import QCore.FragmentCacheSoundness
+import QCore.FragmentFunctionLink
+import QCore.FragmentSymbolTable
 import QCore.FrameEffectBinding
 import QCore.FrameHelperTask
 import QCore.FrameHolderOneDeclaration
 import QCore.FrameInteriorCustody
-import QCore.FragmentCacheSoundness
-import QCore.FragmentFunctionLink
 import QCore.Frontend
 import QCore.FunctionLinkerParity
 import QCore.FunctionPointerDeclarators

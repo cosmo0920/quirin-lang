@@ -49,7 +49,7 @@ use serde::{Deserialize, Serialize};
 use crate::compile_db::{CompileEntry, compile_entries, compiler_options};
 
 pub const EXTRACT_USAGE: &str = "quirin-audit extract --out-dir DIR [--compile-db PATH] [--unit-request PATH] [--contracts MANIFEST] [--jobs N] [--verbose] [FILE.c...]";
-pub const LINK_AUDIT_USAGE: &str = "quirin-audit link-audit --fragments-dir DIR [--contracts MANIFEST] [--link-map PATH] [--report PATH] [--enforce-link-standing] [--verbose]";
+pub const LINK_AUDIT_USAGE: &str = "quirin-audit link-audit --fragments-dir DIR [--contracts MANIFEST] [--link-map PATH | --link-resolution PATH] [--report PATH] [--enforce-link-standing] [--list-undefined] [--undefined-out PATH] [--partial-link PATH] [--cross-module-pointers] [--cross-module-pointers-out PATH] [--verbose]";
 pub const CLEAR_CACHE_USAGE: &str =
     "quirin-audit clear-cache (--fragments-dir DIR | --output DIR) [--verdicts-only]";
 
@@ -381,8 +381,14 @@ pub fn run_link_audit(args: &[String]) -> Result<LinkAuditReport, String> {
     let mut fragments_dir: Option<PathBuf> = None;
     let mut contracts_path: Option<PathBuf> = None;
     let mut link_map_path: Option<PathBuf> = None;
+    let mut link_resolution_path: Option<PathBuf> = None;
     let mut report_path: Option<PathBuf> = None;
     let mut enforce_link_standing_flag = false;
+    let mut list_undefined = false;
+    let mut undefined_out_path: Option<PathBuf> = None;
+    let mut partial_link_path: Option<PathBuf> = None;
+    let mut cross_module_pointers = false;
+    let mut cross_module_pointers_out_path: Option<PathBuf> = None;
     let mut verbose = false;
 
     let mut i = 0;
@@ -406,6 +412,12 @@ pub fn run_link_audit(args: &[String]) -> Result<LinkAuditReport, String> {
                     args.get(i).ok_or("--link-map requires a path")?,
                 ));
             }
+            "--link-resolution" => {
+                i += 1;
+                link_resolution_path = Some(PathBuf::from(
+                    args.get(i).ok_or("--link-resolution requires a path")?,
+                ));
+            }
             "--report" => {
                 i += 1;
                 report_path = Some(PathBuf::from(
@@ -414,6 +426,31 @@ pub fn run_link_audit(args: &[String]) -> Result<LinkAuditReport, String> {
             }
             "--enforce-link-standing" => {
                 enforce_link_standing_flag = true;
+            }
+            "--list-undefined" => {
+                list_undefined = true;
+            }
+            "--undefined-out" => {
+                i += 1;
+                undefined_out_path = Some(PathBuf::from(
+                    args.get(i).ok_or("--undefined-out requires a path")?,
+                ));
+            }
+            "--partial-link" => {
+                i += 1;
+                partial_link_path = Some(PathBuf::from(
+                    args.get(i).ok_or("--partial-link requires a path")?,
+                ));
+            }
+            "--cross-module-pointers" => {
+                cross_module_pointers = true;
+            }
+            "--cross-module-pointers-out" => {
+                i += 1;
+                cross_module_pointers_out_path = Some(PathBuf::from(
+                    args.get(i)
+                        .ok_or("--cross-module-pointers-out requires a path")?,
+                ));
             }
             "--verbose" | "-v" => {
                 verbose = true;
@@ -425,6 +462,12 @@ pub fn run_link_audit(args: &[String]) -> Result<LinkAuditReport, String> {
             }
         }
         i += 1;
+    }
+
+    if link_map_path.is_some() && link_resolution_path.is_some() {
+        return Err(format!(
+            "specify either --link-map or --link-resolution, not both\nusage: {LINK_AUDIT_USAGE}"
+        ));
     }
 
     let fragments_dir = fragments_dir
@@ -444,7 +487,11 @@ pub fn run_link_audit(args: &[String]) -> Result<LinkAuditReport, String> {
     }
 
     let contracts = load_contracts(contracts_path.as_deref())?;
-    let premise = load_link_premise(link_map_path.as_deref())?;
+    let premise = if let Some(ref res_path) = link_resolution_path {
+        crate::cross_module_link_cli::load_link_resolution_premise(res_path)?
+    } else {
+        load_link_premise(link_map_path.as_deref())?
+    };
     let enforce_link_standing = enforce_link_standing_flag || !premise.homes.is_empty();
     let ctx = link_context_from_manifests(&manifests, enforce_link_standing);
     if verbose {
@@ -478,6 +525,46 @@ pub fn run_link_audit(args: &[String]) -> Result<LinkAuditReport, String> {
 
     let report_path = report_path.unwrap_or_else(|| fragments_dir.join("audit-result.json"));
     crate::function_audit::publish_step(&report, &report_path, None, None, verbose)?;
+
+    if list_undefined || undefined_out_path.is_some() {
+        let undefined_report = crate::cross_module_link_cli::collect_undefined_symbols(&manifests);
+        if list_undefined {
+            print!(
+                "{}",
+                crate::cross_module_link_cli::format_undefined_symbols_summary(&undefined_report)
+            );
+        }
+        if let Some(ref out_path) = undefined_out_path {
+            crate::cross_module_link_cli::write_undefined_symbols_report(
+                out_path,
+                &undefined_report,
+            )?;
+        }
+    }
+
+    if let Some(ref partial_path) = partial_link_path {
+        let base_verdicts: BTreeMap<String, Verdict> = report
+            .functions
+            .iter()
+            .map(|(name, fv)| (name.clone(), fv.verdict))
+            .collect();
+        let partial_obj =
+            crate::cross_module_link_cli::partial_link_manifests(&manifests, &base_verdicts);
+        crate::cross_module_link_cli::write_partial_link_object(partial_path, &partial_obj)?;
+    }
+
+    let ptr_opts = crate::cross_module_link_cli::CrossModulePointerLinkOptions {
+        enabled: cross_module_pointers,
+        runtime_plugins_present: false,
+    };
+    if let Some(ptr_report) =
+        crate::cross_module_link_cli::run_cross_module_pointer_link(&ptr_opts, &manifests, None)
+    {
+        let out_path = cross_module_pointers_out_path
+            .unwrap_or_else(|| fragments_dir.join("cross-module-pointers.json"));
+        crate::cross_module_link_cli::write_cross_module_pointers_report(&out_path, &ptr_report)?;
+    }
+
     Ok(report)
 }
 

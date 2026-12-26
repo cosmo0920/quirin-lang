@@ -31,6 +31,7 @@ pub mod checkpoint_cli;
 pub mod checkpoint_run;
 pub mod compile_db;
 pub mod compose;
+pub mod cross_module_link_cli;
 pub mod current;
 pub mod current_cli;
 pub mod current_route;
