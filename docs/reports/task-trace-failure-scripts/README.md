@@ -7,7 +7,7 @@ of the straight-line owned-transfer fragment, with its failure arms written out,
 and for every script of refused allocations and creations, Lean proves that the
 run's trace passes the order check. It also proves that an accepted program has a
 run under every script. Workers may raise typed errors, with or without their
-Buffer. The compiled route is compared with the Lean lowering on @ROWS@ programs
+Buffer. The compiled route is compared with the Lean lowering on 505 programs
 with scripts. This is a theorem about Lean definitions plus a measured
 comparison. It is not a refinement of the Rust code, and it says nothing about
 the C.
@@ -73,10 +73,11 @@ not refuse such a program; its reference run does.
 
 ## How it is bound to Rust
 
-`crates/qcore-core/tests/vectors/source_task_failure.vectors.json` holds @ROWS@
-rows: @COUNTS@. It has every worker shape under both forms of join, every short
-body in each failure arm, random programs with random scripts, one-edit variants
-and named cases. The generator `scripts/make_vectors.py` is deterministic.
+`crates/qcore-core/tests/vectors/source_task_failure.vectors.json` holds 505
+rows: 247 traced (169 of them with a failure), 27 accepted with a leftover
+decision, 231 refused. It has every worker shape under both forms of join, every
+short body in each failure arm, random programs with random scripts, one-edit
+variants and named cases. The generator `scripts/make_vectors.py` is deterministic.
 
 - Lean decides every row as a theorem in
   `proof/QCore/Vectors/SourceTaskFailuresVectors.lean`.
@@ -84,8 +85,8 @@ and named cases. The generator `scripts/make_vectors.py` is deterministic.
   text, compiles it, and runs the reference execution under the row's script. It
   compares the decision, the whole trace and the trace class with Lean's. A
   leftover decision must be refused as unused; any other failure of a run stops
-  the test.
-- @SUGAR@ rows are compiled a second time with `?` in place of each allocation
+  the test. The refusal codes seen are pinned as Q013, Q020, Q300, Q500 and Q600.
+- 400 rows are compiled a second time with `?` in place of each allocation
   or creation arm that only raises its error again.
 
 The renderer is part of the comparison and is not proved.
@@ -95,7 +96,24 @@ The renderer is part of the comparison and is not proved.
 `scripts/mutations.py` applies one change at a time, restores the bytes, and
 ends with a green baseline. The log is [mutations.log](mutations.log).
 
-@MUTATIONS@
+| Mutation | Side | What failed |
+| --- | --- | --- |
+| a refused allocation binds the creation error | frontend | 30 of 505 rows differ |
+| exits are not checked | checker | on row `arms_14` the reference run refuses the exit the checker let through |
+| a refused allocation leaves no event | reference run | 91 of 505 rows differ |
+| a refused creation leaves no event | reference run | 27 of 505 rows differ |
+| a refused allocation uses up a Buffer number | reference run | 7 of 505 rows differ |
+| a refused creation uses up a child number | reference run | 1 of 505 rows differ |
+| a worker's allocation is never refused | reference run | 49 of 505 rows differ |
+| a leftover creation decision is accepted | reference run | 10 of 505 rows differ |
+| the allocation's failure arm is not checked | Lean | 4 vector theorems are false |
+| an unreachable `Err` arm is accepted | Lean | 2 vector theorems are false |
+| an error may be left with its Buffer | Lean | 1 vector theorem is false |
+| a refused creation leaves no event | Lean | 12 vector theorems are false |
+| a worker's allocation is never refused | Lean | 13 vector theorems are false |
+| a leftover decision is accepted | Lean | 7 vector theorems are false |
+
+All 14 were caught.
 
 The first Lean run let `lean_payload_may_be_forgotten` survive: no row left a
 Buffer inside an error. The rows for that arm were added because of it.
@@ -116,7 +134,7 @@ Buffer inside an error. The rows for that arm were added because of it.
 
 ## What stays a premise
 
-- **Rust and Lean correspond.** The vectors measure this on @ROWS@ programs with
+- **Rust and Lean correspond.** The vectors measure this on 505 programs with
   scripts. It is not proved, for the frontend, the checker or the reference run.
 - **The emitted C.** Nothing here is about it. No native run was made, so
   whether a native allocation or creation failure follows the scripted trace is
@@ -137,7 +155,7 @@ is compared with the Lean lowering on 430 vectors, not proved equal to it)":
 > program's trace is proved to pass the order check, in the all-success run and
 > under every script of refused allocations and creations, typed worker errors
 > included; the compiled route is compared with the Lean lowerings on 430 and
-> @ROWS@ vectors, not proved equal to them; backend join failures are outside)
+> 505 vectors, not proved equal to them; backend join failures are outside)
 
 The status and `full_conformance` do not move.
 
