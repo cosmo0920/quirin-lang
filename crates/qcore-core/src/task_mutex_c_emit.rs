@@ -585,7 +585,9 @@ pub fn emit_task_mutex_c11(program: &TaskMutexProgram) -> Result<String, TaskMut
         );
     }
     for ChildSegment { child, .. } in &plan.children {
-        writeln!(main, "    thrd_t qcore_thread_{child};").unwrap();
+        // Initialised for MSVC, which cannot see that every joined child was
+        // created (C4701, C4703).
+        writeln!(main, "    thrd_t qcore_thread_{child} = {{0}};").unwrap();
     }
     let edge = |main: &mut String, at: usize, error: &str| {
         let site = plan
