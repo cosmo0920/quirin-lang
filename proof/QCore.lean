@@ -173,6 +173,7 @@ import QCore.CountedUsers
 import QCore.CountedUsersConditioned
 import QCore.CounterSource
 import QCore.CrossFunctionDependsOn
+import QCore.CrossModulePointerLink
 import QCore.CrossUnitElementRelease
 import QCore.CrossUnitObligationCarry
 import QCore.CrossUnitRelationalImport

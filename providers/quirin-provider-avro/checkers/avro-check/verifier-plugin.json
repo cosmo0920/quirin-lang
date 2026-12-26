@@ -11,7 +11,7 @@
     "kind": "executable",
     "path": "quirin-avro-check"
   },
-  "package_digest": "a783f1ae3f03eb1b8190a827be8781a5ae44efa77ada9b60d8711226bfd5bf3f",
+  "package_digest": "3e0ed1739896909677106d4b48affe514d297a6b45ae80964cb5882a63eca5de",
   "targets": [
     {
       "library": "avro",

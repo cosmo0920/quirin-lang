@@ -11,7 +11,7 @@
     "kind": "executable",
     "path": "quirin-nghttp2-check"
   },
-  "package_digest": "e28c1bf41a4fd996d32e3900bb3ad09757f1697d33435e5690328937e38f6741",
+  "package_digest": "b48f73b0dd9e99de4b44e90e66109486b786787e50b8a1631c7f5e9aa39da51d",
   "targets": [
     {
       "library": "nghttp2",
