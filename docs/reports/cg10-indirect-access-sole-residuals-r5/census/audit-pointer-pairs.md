@@ -1,0 +1,22 @@
+| `COND/cond/pair:null/pure` | 75 | 42 |
+| `IND/cond/pair:null/pure` | 65 | 52 |
+| `COND/cond/pair:null/mixed` | 62 | 57 |
+| `IND/statement/pair:diff/pure` | 36 | 27 |
+| `COND/cond/pair:cmp/pure` | 27 | 22 |
+| `IND/cond/pair:null/mixed` | 14 | 11 |
+| `IND/statement/pair:null/mixed` | 11 | 11 |
+| `COND/cond/pair:diff/pure` | 10 | 5 |
+| `IND/statement/pair:diff/mixed` | 9 | 4 |
+| `COND/cond/pair:cmp/mixed` | 7 | 6 |
+| `IND/cond/pair:cmp/pure` | 7 | 4 |
+| `IND/statement/pair:null/pure` | 6 | 6 |
+| `IND/cond/pair:diff/pure` | 6 | 3 |
+| `COND/statement/pair:null/mixed` | 5 | 4 |
+| `IND/statement/pair:cmp/mixed` | 3 | 3 |
+| `IND/statement/pair:cmp/pure` | 3 | 3 |
+| `COND/cond/pair:diff/mixed` | 2 | 2 |
+| `COND/statement/pair:cmp/mixed` | 2 | 2 |
+| `COND/cond/pair:cmp+pair:null/pure` | 1 | 1 |
+| `COND/cond/pair:cmp+pair:diff+pair:null/pure` | 1 | 1 |
+| `IND/cond/pair:cmp/mixed` | 1 | 1 |
+all leaves pure: [('lib/chunkio/src/cio_file.c', 'cio_file_resize'), ('lib/cmetrics/src/cmt_cat.c', 'sample_labels_match'), ('lib/cmetrics/src/cmt_map.c', 'metric_labels_match'), ('lib/librdkafka-2.15.0/src/lz4hc.c', 'LZ4HC_init_internal'), ('lib/librdkafka-2.15.0/src/rdkafka_timer.c', 'rd_kafka_timer_unschedule')]
