@@ -1601,6 +1601,8 @@ refusal stays.
 Rule 10b is amended by [rule 77](#constraint-77): a null test of a local
 holding only loads from untracked objects, whose binding has no target, is
 decided with no identity refusal; every other unknown binding keeps it.
+[Rule 77a](#constraint-77a) decides the test of an eligible automatic local on
+a path that tracks no custody and refused nothing.
 
 <a id="constraint-10c"></a>
 
@@ -17806,7 +17808,9 @@ through `ampersand_runs`.
     statement writes, rebinds, copies or hands to a position the closure
     binds, or a tested binding with a target, a mixed or derived derivation
     or a widened state; and do not widen (3) to rule 10b's arm in general: a
-    lookup's result is no load. Premises stated, not proved: faithful Clang
+    lookup's result is no load. (Rule [77a](#constraint-77a)
+    decides a test by the state entering it instead: nothing tracked, nothing
+    refused on any reaching path.) Premises stated, not proved: faithful Clang
     extraction of declarations, storage, types, casts and parent nodes, route
     G's lowering of the tested and returned names (trust boundary 28), the
     closure and `may_bind` of rules 5b and 10l, and P2's premise (with the

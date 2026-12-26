@@ -294,10 +294,19 @@ fn a_root_that_is_released_rebound_or_handed_on_is_no_root() {
         "Unknown",
         &["unknown_alias:n", "unknown_alias:n/r", "unknown_alias:r"],
     );
+    // Rule 77 reads no local here; rule 77a decides the test, because no path
+    // reaching it tracks custody or was refused.
     expect(
         "the root rebound",
         "int w(struct x_rec *r) { struct x_rec *n; r = r->next; n = r->next; \
          if (n) return n->count; return 0; }",
+        "Safe",
+        &[],
+    );
+    expect(
+        "the root rebound, custody tracked beside it",
+        "int w(struct x_rec *r) { struct x_rec *n; char *x = x_fresh(1); r = r->next; \
+         n = r->next; if (n) { x_free(x); return n->count; } x_free(x); return 0; }",
         "Unknown",
         &["unknown_alias:n"],
     );
@@ -343,9 +352,17 @@ fn a_local_written_or_used_otherwise_is_not_read() {
             "unsupported:call to uncontracted function `x_out`",
         ],
     );
+    // Rule 77a, as for a rebound root.
     expect(
         "stepped",
         "int w(struct x_rec *r) { char *n = r->name; if (!n) return 0; n++; return n[0]; }",
+        "Safe",
+        &[],
+    );
+    expect(
+        "stepped, custody tracked beside it",
+        "int w(struct x_rec *r) { char *n = r->name; char *x = x_fresh(1); int v = 0; \
+         if (n) { n++; v = n[0]; } x_free(x); return v; }",
         "Unknown",
         &["unknown_alias:n"],
     );

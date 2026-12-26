@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Remove each check of rule 77a in turn; its control or vector must fail.
 
-usage: mutations.py [--check]   (run through scripts/gate_slot.py build)
+usage: mutations.py [--check | --count | --only N]
+
+Run each `--only N` through its own `scripts/gate_slot.py build` job: the source
+is changed only while that job holds its slot, and no job is long.
 """
 import subprocess
 import sys
@@ -22,6 +25,11 @@ MUTATIONS = [
     ("facts: tracks", A, "tracks: tracks(state),", "tracks: tracks(state) && false,"),
     ("hook: off", G, "|| super::untracked_null_test_route::decides(", "|| false && super::untracked_null_test_route::decides("),
 ]
+if "--count" in sys.argv:
+    print(len(MUTATIONS))
+    sys.exit(0)
+if "--only" in sys.argv:
+    MUTATIONS = [MUTATIONS[int(sys.argv[sys.argv.index("--only") + 1])]]
 missed = 0
 for name, path, old, new in MUTATIONS:
     with open(path, encoding="utf-8") as handle:

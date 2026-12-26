@@ -335,11 +335,9 @@ fn guards_and_null_free_bindings_keep_their_verdicts() {
     ] {
         rows.expect(label, body, "Safe", &[], &["p"]);
     }
+    // Rule 77a: no path reaching the test tracks custody or was refused, so
+    // the test decides and the read needs no null premise.
     for (label, body) in [
-        (
-            "the null constant alone",
-            "long w(void) { const struct s *p = 0; return p->n + 1; }",
-        ),
         (
             "a dominating test of the joined binding",
             "long w(const struct s *f) { const struct s *p = 0; if (f) p = f; if (p) return p->n + 1; return 0; }",
@@ -351,6 +349,18 @@ fn guards_and_null_free_bindings_keep_their_verdicts() {
         (
             "an early test of the joined binding",
             "long w(const struct s *f) { const struct s *p = 0; if (f) p = f; if (!p) return 0; return p->n + 1; }",
+        ),
+    ] {
+        rows.expect(label, body, "Safe", &[], &[]);
+    }
+    for (label, body) in [
+        (
+            "the null constant alone",
+            "long w(void) { const struct s *p = 0; return p->n + 1; }",
+        ),
+        (
+            "a dominating test of the joined binding, custody tracked beside it",
+            "long w(const struct s *f) { const struct s *p = 0; struct s *q = k_make(); long r = 0; if (f) p = f; if (p) r = p->n; k_free(q); return r; }",
         ),
     ] {
         rows.expect(label, body, "Unknown", &["unknown_alias:p"], &[]);
