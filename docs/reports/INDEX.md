@@ -1265,6 +1265,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [loop-summary-emission](loop-summary-emission/README.md) | LOOP-SUMMARY-EMISSION: a parameter-bounded loop is called, emitted and run |
 
+| [loop-summary-iteration-identity](loop-summary-iteration-identity/README.md) | LOOP-SUMMARY-ITERATION-IDENTITY: an exact loop whose body acquires runs more than once |
+
 | [loop-unroll-budget](archive/language-and-tooling/loop-unroll-budget/README.md) | LOOP-UNROLL-BUDGET — the three-layer unrolling budget (wave 26) |
 
 | [loop-v1](archive/language-and-tooling/loop-v1/README.md) | LOOP-V1 — the first checked source loop (wave 25) |

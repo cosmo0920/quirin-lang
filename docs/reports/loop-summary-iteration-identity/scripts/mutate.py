@@ -45,7 +45,8 @@ MUTATIONS = [
     ("lowering-leak", LOWER, "SourceOp::Return(_) => {\n                    if !custody.live.is_empty() {", "SourceOp::Return(_) => {\n                    if custody.live.len() > 9 {"),
     ("ownership-name", OWNERSHIP, "let owner = Place::name(owner);\n        if self.bindings.contains_key(&owner) {", "let owner = Place::name(owner);\n        if self.bindings.contains_key(&owner) && id == u64::MAX {"),
 ]
-GATE = ["python3", "scripts/gate_slot.py", "build", "--"]
+# The limit is inside the slot, so waiting for one is never read as a timeout.
+GATE = ["python3", "scripts/gate_slot.py", "build", "--", "timeout", "-k", "5", "900"]
 SUITES = [
     [*GATE, "cargo", "test", "-p", "qcore-core", "--lib", "iteration_identity", "--", "--test-threads", "2"],
     [*GATE, "cargo", "test", "-p", "qcore-compiler", "--test", "source_loop_emission", "--", "--test-threads", "2"],
@@ -58,8 +59,7 @@ def run(tree: Path, log: Path) -> str:
     text, failed, verdict = "", set(), "pass"
     for suite in SUITES:
         try:
-            # `timeout` signals its whole group, so a looping child ends too.
-            done = subprocess.run(["timeout", "-k", "5", "900", *suite], cwd=tree,
+            done = subprocess.run(suite, cwd=tree,
                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         except OSError as error:
             return f"INVALID {error}"
