@@ -4,11 +4,11 @@
  * while a use of the reused address is not. */
 #include <stddef.h>
 #include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
+#include <stdio.h> /* llp64-scan: allow, native harness */
+#include <stdlib.h> /* llp64-scan: allow, native harness */
 #if defined(__has_feature)
 #if __has_feature(address_sanitizer)
-#include <sanitizer/asan_interface.h>
+#include <sanitizer/asan_interface.h> /* llp64-scan: allow, native harness */
 #define REUSE_POISON(cell, size) __asan_poison_memory_region((cell), (size))
 #define REUSE_UNPOISON(cell, size) __asan_unpoison_memory_region((cell), (size))
 #endif

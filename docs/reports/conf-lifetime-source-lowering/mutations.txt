@@ -1,0 +1,23 @@
+unmutated: pass
+identity-created-twice: caught: liveness_vectors_match_lean, native::the_native_run_is_a_checked_path_over_a_reused_address
+use-before-creation: caught: liveness_vectors_match_lean
+lend-to-unspawned: caught: liveness_vectors_match_lean
+lend-after-join: caught: liveness_vectors_match_lean
+lend-after-act: caught: liveness_vectors_match_lean
+return-before-join: caught: liveness_vectors_match_lean
+return-never-lent: caught: liveness_vectors_match_lean
+undestroyed-generation: caught: liveness_vectors_match_lean
+identity-truncated: caught: generation_liveness::tests::an_identity_the_checker_cannot_name_is_refused_not_truncated
+zero-share: caught: generation_liveness::tests::an_identity_the_checker_cannot_name_is_refused_not_truncated
+lend-and-return-are-not-uses: caught: generation_liveness::tests::the_lowering_splits_one_authority_and_keeps_every_use
+borrowers-hold-nothing: caught: generation_liveness::tests::an_identity_the_checker_cannot_name_is_refused_not_truncated, generation_liveness::tests::the_lowering_splits_one_authority_and_keeps_every_use
+destroy-is-not-lowered: caught: generation_liveness::tests::the_lowering_splits_one_authority_and_keeps_every_use, task_execution::tests::the_generation_liveness_obligation_refuses_a_stale_read_by_itself
+allocation-failure-path-skipped: caught: every_path_of_the_source_program_is_checked
+creation-failure-path-skipped: caught: every_path_of_the_source_program_is_checked, native::native_creation_failures_take_the_other_checked_paths
+worker-reads-dropped: caught: every_path_of_the_source_program_is_checked, native::native_creation_failures_take_the_other_checked_paths, native::the_native_run_is_a_checked_path_over_a_reused_address, native::threads::the_readers_and_the_destruction_do_not_race
+path-bound: caught: the_path_bound_gives_up_the_claim
+observed-write-skipped: caught: generation_liveness::tests::a_trace_event_outside_the_alphabet_refuses_the_trace_at_its_position
+observed-run-on-any-path: caught: native::a_native_access_after_destroy_is_refused, native::a_native_destroy_without_quiescence_is_refused, native::a_native_stale_handle_after_address_reuse_is_refused, native::native_creation_failures_take_the_other_checked_paths
+obligation-not-run: caught: task_execution::tests::the_generation_liveness_obligation_refuses_a_stale_read_by_itself
+obligation-swallows-a-refusal: caught: task_execution::tests::the_generation_liveness_obligation_refuses_a_stale_read_by_itself
+unmutated: pass

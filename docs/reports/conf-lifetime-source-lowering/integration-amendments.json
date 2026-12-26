@@ -1,0 +1,32 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "CONF-LIFETIME-SOURCE-LOWERING",
+ "base": "68ec4a45e",
+ "measured_tip": "68ec4a45e",
+ "increment_paragraph": "**CONF-LIFETIME-SOURCE-LOWERING** ([report](../../reports/conf-lifetime-source-lowering/README.md)). Source programs of one shape on the scoped-task route now reach the generation-liveness checker `check_concurrent` (row R01). `qcore_core::generation_liveness` lowers every path of a module whose creator allocates i32 Buffers, lends them to read-only leaf workers, joins them and drops the Buffers; `check_task_module` runs the check after its own, as an additional obligation. A native sanitized run with two generations at one address is read into the same facts, passes the same check and is one of the checked paths. Access after destroy, destroy without quiescence and a stale generation after address reuse are refused at source and natively. `QCore.GenerationLiveness` proves the three refusals for every fact list and is bound to Rust by decision vectors. No refinement theorem is claimed, no program's verdict changes and no emitted byte moves. Lean audits +1 (AuditGenerationLiveness.lean).",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "CONF-LIFETIME-SOURCE-LOWERING",
+   "operation": "retire",
+   "source": "docs/reports/conf-lifetime-source-lowering/README.md",
+   "why": "DISCHARGE (docs/reports/conf-lifetime-source-lowering/README.md): the scoped-task route lowers create, lend, read, join and destroy events of one admitted shape onto check_concurrent on every path (qcore_core::generation_liveness::check_module, run by check_task_module), and a native sanitized run over a reused address has its observed generation events decided by the same check (compiler/tests/generation_liveness_source.rs). Lean: QCore.GenerationLiveness, bound by generation_liveness.vectors.json. Remaining shapes are CONF-LIFETIME-SOURCE-SHAPES; the stale-handle log is CONF-LIFETIME-NATIVE-HANDLE-IDENTITY; refinement stays CONF-SOURCE-TRACE-REFINEMENT."
+  },
+  {
+   "id": "CONF-LIFETIME-SOURCE-SHAPES",
+   "operation": "register",
+   "recorded_by": "CONF-LIFETIME-SOURCE-LOWERING",
+   "source": "docs/reports/conf-lifetime-source-lowering/README.md",
+   "title": "Generation liveness is claimed for read-only lends of creator-owned i32 Buffers only",
+   "text": "Card CONF-LIFETIME-SOURCE-LOWERING lowers one scoped-task shape onto check_concurrent. A module with a payload write, a Buffer moved into or out of a worker, a worker allocation, a typed payload, an error-raising or multi-block worker, records, a range write lease, a nested worker or composed std-io is admitted as before with GenerationLiveness::NotClaimed. DISCHARGE: extend the fact alphabet by custody transfer at spawn and join (check_concurrent's TransferCustody with a derived synchronization edge) and by writes under reconstructed authority, each with its own native observation, negative controls and Lean step in QCore.GenerationLiveness; or record a form as the profile's boundary in spec L16.2."
+  },
+  {
+   "id": "CONF-LIFETIME-NATIVE-HANDLE-IDENTITY",
+   "operation": "register",
+   "recorded_by": "CONF-LIFETIME-SOURCE-LOWERING",
+   "source": "docs/reports/conf-lifetime-source-lowering/README.md",
+   "title": "The emitted event log names a read by the generation in memory, not by the generation the handle was given",
+   "text": "Measured by card CONF-LIFETIME-SOURCE-LOWERING (compiler/tests/generation_liveness_source.rs::native::a_native_stale_handle_after_address_reuse_is_refused): qcore_buffer_read logs buffer->generation, so after address reuse a stale handle is logged under its successor's generation, the observed facts pass check_facts, and AddressSanitizer has nothing to report. Only the comparison with the module's checked paths refuses the run. No admitted source produces such a handle; the gap is in what a native observation can show about a miscompilation. DISCHARGE: carry the expected generation in the emitted slot and log or assert it at each use, with the emission pins moved deliberately, or record the path comparison as the required native check for every liveness observation."
+  }
+ ]
+}
