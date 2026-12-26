@@ -30,7 +30,9 @@
 //!   (cleanup lowering, ownership, typed errors, usage) is checked on the
 //!   unrolled body, and the flow model is given the summary
 //!   `summarize_general_loop(body, Exact(count))`, which is compared with the
-//!   unrolled flow and must agree.
+//!   unrolled flow and must agree. Iteration `k` acquires its own identity
+//!   ([`qcore_core::iteration_identity`]). A body that acquires and runs more
+//!   than once must be the identity on custody, as under a maximum.
 //! * a **parameter** of a fixed-width integer type is `AtMost(TYPE::MAX)`.
 //!   The count is not known, so the body is not unrolled: the model must admit
 //!   the maximum (a nonzero-net body is refused, `Q200`, exactly as
@@ -58,6 +60,8 @@
 
 use super::loop_call::MaximumLoop;
 use super::*;
+use qcore_core::iteration_identity::{ITERATION_IDENTITY_STRIDE, iteration_identity};
+use qcore_core::ownership::OwnershipError;
 use qcore_core::resource_accounting::{LoopBoundEvidence, LoopSummaryError};
 use qcore_core::scalar_types::ScalarType;
 use qcore_core::source_loop::{ITERATION_SCOPE_SEPARATOR, iteration_is_custody_identity};
@@ -464,10 +468,13 @@ impl FunctionLowering<'_> {
     }
 
     /// Record one iteration's operations in every identity model, with the
-    /// body's bindings scoped to `iteration`.
+    /// body's bindings and identities scoped to `iteration`. When the body
+    /// `repeats`, an identity this function already acquired is refused here,
+    /// at the acquisition; the models refuse it in any case.
     fn record_iteration(
         &mut self,
         iteration: u64,
+        repeats: bool,
         operations: &[BodyOp],
         output: &mut SequenceLowering,
     ) -> Result<(), SourceDiagnostic> {
@@ -478,14 +485,33 @@ impl FunctionLowering<'_> {
                     binding,
                     resource,
                     error,
-                } => self.record_acquisition(
-                    *span,
-                    &scoped(binding, iteration),
-                    *resource,
-                    true,
-                    error.clone(),
-                    output,
-                )?,
+                } => {
+                    let identity = match iteration_identity(*resource, iteration) {
+                        Some(identity) if !repeats || !self.resources.contains(&identity) => {
+                            Ok(identity)
+                        }
+                        Some(identity) => Err(format!(
+                            "iteration {iteration} would acquire resource identity {identity}, \
+                             which this function already acquired; each identity is acquired at \
+                             most once per function"
+                        )),
+                        None => Err(format!(
+                            "resource identity {resource} has no fresh identity past the loop's \
+                             first iteration; a body that runs more than once writes identities \
+                             below {ITERATION_IDENTITY_STRIDE}"
+                        )),
+                    };
+                    let identity =
+                        identity.map_err(|message| loop_refusal("Q099", *span, message))?;
+                    self.record_acquisition(
+                        *span,
+                        &scoped(binding, iteration),
+                        identity,
+                        true,
+                        error.clone(),
+                        output,
+                    )?;
+                }
                 BodyOp::Drop { span, place, local } => {
                     let owner = if *local {
                         scoped(place, iteration)
@@ -530,28 +556,27 @@ impl FunctionLowering<'_> {
                 ),
             ));
         }
+        // Fresh identities make a later iteration checkable; they do not make
+        // a leaking body admissible.
         if count > 1
-            && let Some(BodyOp::Acquire {
-                span: acquisition,
-                resource,
-                ..
-            }) = operations
+            && operations
                 .iter()
-                .find(|operation| matches!(operation, BodyOp::Acquire { .. }))
+                .any(|operation| matches!(operation, BodyOp::Acquire { .. }))
+            && let Err(detail) = one_iteration_is_identity(operations, output)
+                .unwrap_or_else(|error| Err(error.to_string()))
         {
             return Err(loop_refusal(
                 "Q099",
-                *acquisition,
+                span,
                 format!(
-                    "every iteration of `for {variable} in 0..{count}` would acquire resource \
-                     identity {resource}, and this route's identities are literals, each \
-                     acquired at most once per function; a body that acquires runs exactly once \
-                     (follow-on `LOOP-SUMMARY-ITERATION-IDENTITY`)"
+                    "one iteration of `for {variable} in 0..{count}` does not leave the custody \
+                     state it found: {detail}. A body that acquires and runs more than once must \
+                     release what it acquires, and nothing else, in the same iteration"
                 ),
             ));
         }
         for iteration in 0..count {
-            self.record_iteration(iteration, operations, output)?;
+            self.record_iteration(iteration, count > 1, operations, output)?;
         }
         Ok(())
     }
@@ -565,44 +590,10 @@ impl FunctionLowering<'_> {
         operations: &[BodyOp],
         output: &mut SequenceLowering,
     ) -> Result<(), SourceDiagnostic> {
-        let body_ownership = operations
-            .iter()
-            .map(|operation| match operation {
-                BodyOp::Acquire {
-                    binding, resource, ..
-                } => OwnershipOp::Acquire {
-                    id: *resource,
-                    owner: scoped(binding, 0),
-                    resource_type: "Resource".into(),
-                    footprint: Footprint::single("resources", 1),
-                },
-                BodyOp::Drop { place, local, .. } => OwnershipOp::Drop(if *local {
-                    scoped(place, 0)
-                } else {
-                    place.clone()
-                }),
-            })
-            .collect::<Vec<_>>();
-        let outer_drop = operations.iter().find_map(|operation| match operation {
-            BodyOp::Drop {
-                place,
-                local: false,
-                ..
-            } => Some(place.clone()),
-            _ => None,
-        });
         // An ownership refusal is the inherited checker's, at its own code;
         // this gate neither silences nor re-labels it.
-        let identity = match iteration_is_custody_identity(&output.ownership, &body_ownership)
-            .map_err(|error| diagnostic(SemanticPass::Ownership, span, error.to_string()))?
-        {
-            Ok(()) if outer_drop.is_none() => Ok(()),
-            Ok(()) => Err(format!(
-                "it releases `{}`, which it did not acquire",
-                outer_drop.unwrap_or_default()
-            )),
-            Err(detail) => Err(detail),
-        };
+        let identity = one_iteration_is_identity(operations, output)
+            .map_err(|error| diagnostic(SemanticPass::Ownership, span, error.to_string()))?;
         if let Err(detail) = identity {
             return Err(loop_refusal(
                 "Q099",
@@ -614,6 +605,49 @@ impl FunctionLowering<'_> {
                 ),
             ));
         }
-        self.record_iteration(0, operations, output)
+        self.record_iteration(0, false, operations, output)
     }
+}
+
+/// Whether one iteration, run from the state `output` reaches, is the identity
+/// on custody and releases only what it acquired. The outer error is the
+/// ownership model's own refusal of the operations.
+fn one_iteration_is_identity(
+    operations: &[BodyOp],
+    output: &SequenceLowering,
+) -> Result<Result<(), String>, OwnershipError> {
+    let body_ownership = operations
+        .iter()
+        .map(|operation| match operation {
+            BodyOp::Acquire {
+                binding, resource, ..
+            } => OwnershipOp::Acquire {
+                id: *resource,
+                owner: scoped(binding, 0),
+                resource_type: "Resource".into(),
+                footprint: Footprint::single("resources", 1),
+            },
+            BodyOp::Drop { place, local, .. } => OwnershipOp::Drop(if *local {
+                scoped(place, 0)
+            } else {
+                place.clone()
+            }),
+        })
+        .collect::<Vec<_>>();
+    let outer_drop = operations.iter().find_map(|operation| match operation {
+        BodyOp::Drop {
+            place,
+            local: false,
+            ..
+        } => Some(place.clone()),
+        _ => None,
+    });
+    Ok(
+        match iteration_is_custody_identity(&output.ownership, &body_ownership)? {
+            Ok(()) => outer_drop.map_or(Ok(()), |place| {
+                Err(format!("it releases `{place}`, which it did not acquire"))
+            }),
+            detail => detail,
+        },
+    )
 }

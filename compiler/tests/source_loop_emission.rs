@@ -20,6 +20,11 @@
 //! The decision and the counter are bound to `QCore.SourceLoopEmission` by
 //! `crates/qcore-core/tests/vectors/source_loop_emission.vectors.json`. The
 //! native runs are observations of the emitted C, not a refinement proof.
+//!
+//! Card `LOOP-SUMMARY-ITERATION-IDENTITY` adds the exact loop whose body
+//! acquires: each iteration has its own identity, the loop is its unrolled twin,
+//! and the decision is bound to `QCore.SourceLoopIteration` by
+//! `crates/qcore-core/tests/vectors/source_loop_iteration.vectors.json`.
 
 #[path = "../../crates/qcore-c-gateway/tests/support/decision_vectors.rs"]
 mod decision_vectors;
@@ -31,6 +36,7 @@ mod windows_c;
 
 use qcore_compiler::{CheckedSourceModule, CompileOptions, CompiledModule, SourceFile, TraceEvent};
 use qcore_core::bounded_call::{MAX_CALL_EVENTS, argument_admitted, iterations};
+use qcore_core::iteration_identity::{ITERATION_IDENTITY_STRIDE, iteration_identity};
 use qcore_core::scalar_types::ScalarType;
 
 fn compile(source: &str) -> Result<CompiledModule, Vec<qcore_compiler::FileDiagnostic>> {
@@ -562,4 +568,272 @@ fn an_intermediate_caller_that_acquires_is_not_erased() {
         let (code, message) = refusal(&through(argument));
         assert_eq!(code, "Q200", "helper({argument}): {message}");
     }
+}
+
+// --- Exact loops whose body acquires. -------------------------------------
+
+/// An entry whose body is `body`.
+fn entry(body: &str) -> String {
+    format!("error Failure {{ Failed; }}\n\nfn main() -> i32 {{\n{body}    return 0;\n}}\n")
+}
+
+fn exact(count: u64, body: &str) -> String {
+    format!("    [| #summarize |]\n    for i in 0..{count} {{\n{body}    }}\n")
+}
+
+/// `let NAME = qcore_acquire(ID, true, Failure);`
+fn take(name: &str, identity: u64) -> String {
+    format!("    let {name} = qcore_acquire({identity}, true, Failure);\n")
+}
+
+fn identity(site: u64, iteration: u64) -> u64 {
+    iteration_identity(site, iteration).unwrap()
+}
+
+#[test]
+fn the_iteration_identity_and_the_exact_loop_match_lean() {
+    let file = decision_vectors::VectorFile::from_json(include_str!(
+        "../../crates/qcore-core/tests/vectors/source_loop_iteration.vectors.json"
+    ));
+    assert_eq!(file.lean_module, "QCore.SourceLoopIteration");
+    let mut harness = file.harness();
+    let identities = harness.assert_table(
+        "identity_value",
+        |row| iteration_identity(row.nat("site"), row.nat("iteration")).map_or(-1, i128::from),
+        |row| row.expected_int(),
+    );
+    assert_eq!(identities.len(), 9);
+    let loops = harness.assert_table(
+        "exact_loop_admitted",
+        |row| {
+            let statements = row.str_list("body");
+            let body = statements
+                .iter()
+                .map(|statement| match *statement {
+                    "acquireFirst" => take("y", 2),
+                    "dropFirst" => "    drop y;\n".to_owned(),
+                    "acquireSecond" => take("z", 3),
+                    "dropSecond" => "    drop z;\n".to_owned(),
+                    "dropOuter" => "    drop x;\n".to_owned(),
+                    other => panic!("no statement {other}"),
+                })
+                .collect::<String>();
+            let after = if statements.contains(&"dropOuter") {
+                ""
+            } else {
+                "    drop x;\n"
+            };
+            compile(&entry(&format!(
+                "{}{}{after}",
+                take("x", 1),
+                exact(row.nat("count"), &body)
+            )))
+            .is_ok()
+        },
+        |row| row.expected_bool(),
+    );
+    assert_eq!(loops.len(), 36);
+    harness.finish();
+}
+
+/// The loop is the program that writes each iteration's identities by hand:
+/// one observation, one C text, and one native run of it.
+#[test]
+fn an_exact_acquiring_loop_is_its_unrolled_twin_and_runs() {
+    let body = format!("{}{}    drop y;\n    drop z;\n", take("y", 2), take("z", 3));
+    for count in [2_u64, 3, 40] {
+        let looped = compile(&entry(&format!(
+            "{}{}    drop x;\n",
+            take("x", 1),
+            exact(count, &body)
+        )))
+        .unwrap_or_else(|error| panic!("{count}: {error:?}"));
+        let unrolled = (0..count)
+            .map(|k| {
+                format!(
+                    "{}{}    drop y{k};\n    drop z{k};\n",
+                    take(&format!("y{k}"), identity(2, k)),
+                    take(&format!("z{k}"), identity(3, k))
+                )
+            })
+            .collect::<String>();
+        let twin = compile(&entry(&format!("{}{unrolled}    drop x;\n", take("x", 1)))).unwrap();
+        let reference = looped.reference_observation.as_ref().unwrap();
+        assert_eq!(acquisitions(&reference.trace), 2 * count + 1);
+        assert_eq!(Some(reference), twin.reference_observation.as_ref());
+        assert_eq!(looped.c_source, twin.c_source);
+        assert_eq!(&native(looped.c_source.as_deref().unwrap()), reference);
+    }
+}
+
+/// The largest exact count, checked and observed but not compiled as C.
+#[test]
+fn the_largest_exact_count_acquires_a_fresh_identity_every_time() {
+    let module = compile(&entry(&exact(
+        4096,
+        &format!("{}    drop y;\n", take("y", 2)),
+    )))
+    .unwrap();
+    let trace = module.reference_observation.unwrap().trace;
+    let expected = (0..4096)
+        .flat_map(|k| {
+            [
+                TraceEvent::Acquire(identity(2, k)),
+                TraceEvent::Release(identity(2, k)),
+            ]
+        })
+        .collect::<Vec<_>>();
+    assert!(trace == expected);
+}
+
+/// An allocator that refuses in the second iteration: only what that iteration
+/// and the entry hold is released, under their own identities.
+#[test]
+fn an_allocation_refused_in_an_exact_iteration_releases_that_iteration() {
+    let body = format!("{}{}    drop z;\n    drop y;\n", take("y", 2), take("z", 3));
+    let module = compile(&entry(&format!(
+        "{}{}    drop x;\n",
+        take("x", 1),
+        exact(3, &body)
+    )))
+    .unwrap();
+    let c = module.c_source.as_deref().unwrap();
+    let marker = "static bool q_acquire(";
+    assert_eq!(c.matches("malloc(1)").count(), 1);
+    assert_eq!(c.matches(marker).count(), 1);
+    let refused = c
+        .replace("malloc(1)", "(q_attempts++ < 4 ? malloc(1) : NULL)")
+        .replace(marker, &format!("static int q_attempts;\n\n{marker}"));
+    let run = run(&sequential_observation::instrument(&refused));
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    let stdout = String::from_utf8(run.stdout).unwrap();
+    let events = stdout
+        .lines()
+        .filter(|line| line.starts_with("A ") || line.starts_with("R "))
+        .collect::<Vec<_>>();
+    let second = identity(2, 1);
+    assert_eq!(
+        events,
+        [
+            "A 1".to_owned(),
+            "A 2".to_owned(),
+            "A 3".to_owned(),
+            "R 3".to_owned(),
+            "R 2".to_owned(),
+            format!("A {second}"),
+            format!("R {second}"),
+            "R 1".to_owned(),
+        ],
+        "{stdout}"
+    );
+    assert_eq!(stdout.lines().last(), Some("ERR 1"), "{stdout}");
+}
+
+/// An exact loop in a called function: its iterations' identities are the
+/// callee's, so the caller may not write one of them.
+#[test]
+fn an_exact_acquiring_loop_runs_inside_a_called_function() {
+    let body = format!(
+        "{}{CHURN}",
+        exact(2, &format!("{}    drop w;\n", take("w", 7)))
+    );
+    let calls = |x: u64| format!("{}    helper(1);\n    drop x;\n", take("x", x));
+    let module = compile(&program("n: u8", &body, &calls(1))).unwrap();
+    let reference = module.reference_observation.as_ref().unwrap();
+    use TraceEvent::{Acquire as A, Release as R};
+    let second = identity(7, 1);
+    assert_eq!(
+        reference.trace,
+        [A(1), A(7), R(7), A(second), R(second), A(2), R(2), R(1)]
+    );
+    assert_eq!(&native(module.c_source.as_deref().unwrap()), reference);
+    assert_eq!(refusal(&program("n: u8", &body, &calls(second))).0, "Q202");
+}
+
+/// A body that is not the identity on custody keeps the `Q099` it had.
+#[test]
+fn an_exact_body_that_leaks_is_refused() {
+    for (body, why) in [
+        (take("y", 2), "a leak"),
+        (
+            format!("{}{}    drop z;\n", take("y", 2), take("z", 3)),
+            "a leak beside a release",
+        ),
+        (
+            format!("{}    drop y;\n    drop y;\n", take("y", 2)),
+            "a second release",
+        ),
+    ] {
+        let (code, message) = refusal(&entry(&exact(2, &body)));
+        assert_eq!(code, "Q099", "{why}: {message}");
+    }
+    let (_, message) = refusal(&entry(&exact(2, &take("y", 2))));
+    assert!(message.contains("custody state"), "{message}");
+}
+
+#[test]
+fn a_duplicate_identity_is_refused_wherever_it_is_written() {
+    let churn = |site: u64| format!("{}    drop y;\n", take("y", site));
+    let outer = |site: u64| format!("{}    drop x;\n", take("x", site));
+    let code = |body: String| refusal(&entry(&body)).0;
+    // The literal the second iteration takes, written before the loop, and
+    // after it, where the lowering's own gate refuses it.
+    let second = identity(2, 1);
+    let before = entry(&format!("{}{}", outer(second), exact(2, &churn(2))));
+    let (at_loop, message) = refusal(&before);
+    assert_eq!(at_loop, "Q099");
+    assert!(message.contains(&second.to_string()), "{message}");
+    assert_eq!(
+        code(format!("{}{}", exact(2, &churn(2)), outer(second))),
+        "Q202"
+    );
+    // One site in two loops, and one literal twice in one body.
+    let again = format!("{}    drop w;\n", take("w", 2));
+    assert_eq!(
+        code(format!("{}{}", exact(2, &churn(2)), exact(2, &again))),
+        "Q099"
+    );
+    assert_eq!(code(exact(2, &format!("{}{again}", churn(2)))), "Q099");
+    // A body that runs once keeps the lowering's refusal.
+    assert_eq!(code(exact(1, &format!("{}{again}", churn(2)))), "Q202");
+    // The literal of an iteration that does not run is free.
+    compile(&entry(&format!(
+        "{}{}",
+        outer(identity(2, 2)),
+        exact(2, &churn(2))
+    )))
+    .unwrap();
+}
+
+/// `BindingAlreadyExists` is untouched: the names of two loops' bodies are
+/// scoped by iteration and not by loop, so a second loop may not reuse one.
+#[test]
+fn a_binding_name_two_loops_share_is_refused_with_any_identities() {
+    let churn = |name: &str, site: u64| format!("{}    drop {name};\n", take(name, site));
+    for (count, expected) in [(1, "Q103"), (2, "Q099")] {
+        let loops = |second: &str| {
+            entry(&format!(
+                "{}{}",
+                exact(count, &churn("y", 2)),
+                exact(count, &churn(second, 3))
+            ))
+        };
+        compile(&loops("w")).unwrap();
+        let (code, message) = refusal(&loops("y"));
+        assert_eq!(code, expected, "{count}: {message}");
+        assert!(message.contains("y#0"), "{count}: {message}");
+    }
+}
+
+#[test]
+fn a_literal_with_no_second_identity_runs_once_only() {
+    let churn = format!("{}    drop y;\n", take("y", ITERATION_IDENTITY_STRIDE));
+    compile(&entry(&exact(1, &churn))).unwrap();
+    let (code, message) = refusal(&entry(&exact(2, &churn)));
+    assert_eq!(code, "Q099");
+    assert!(message.contains("no fresh identity"), "{message}");
 }
