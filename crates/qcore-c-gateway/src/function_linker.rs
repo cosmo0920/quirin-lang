@@ -32,6 +32,7 @@
 //!   corpus.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::sync::Arc;
 
 use qcore_schemas::contract::{ResourceContracts, ResourceFunctionContract};
 use qcore_schemas::contract_refutation::{ContractRefutation, RefutationTable, insert_refutation};
@@ -41,6 +42,10 @@ use serde::{Deserialize, Serialize};
 use crate::audit_ir::{AuditPlan, FunctionId};
 use crate::audit_ir_store::ObjectId;
 use crate::diagnostic_presentation::{DiagnosticPresentation, LineSpace, diagnostic_description};
+use crate::fragment_link_standing::{
+    CalleeExportStanding, CallerLinkExpectation, LinkStandingVerdict,
+    check_cross_unit_link_standing,
+};
 use crate::function_fragment::{
     BinaryFragmentStore, FragmentToken, FunctionFragment, FunctionLinkage, UnitFragmentManifest,
     UnitIdentity,
@@ -365,6 +370,22 @@ pub struct VerdictBuckets {
     pub unsafe_functions: Vec<String>,
 }
 
+/// Run-wide facts and Rule 40 link-standing metadata supplied to
+/// [`link_audit_with_context`] (`LINKER-RUN-MEMBER-FACTS`, `LINKER-SYNC-CENSUS`,
+/// `LINKER-LINK-STANDING`).
+#[derive(Clone, Debug, Default)]
+pub struct LinkContext {
+    pub member_facts: Option<Arc<crate::member_run_facts::RunMemberFacts>>,
+    pub sync_facts: Option<Arc<crate::sync_run_facts::RunSyncFacts>>,
+    /// Per-`(unit_label, symbol)` exported standing metadata for Rule 40.
+    pub link_exports: BTreeMap<(String, String), CalleeExportStanding>,
+    /// Per-`(caller_unit, callee_symbol)` declared expectation metadata for Rule 40.
+    pub caller_expectations: BTreeMap<(String, String), CallerLinkExpectation>,
+    /// When `true`, every cross-unit summary import must pass
+    /// [`check_cross_unit_link_standing`] or be refused fail-closed.
+    pub enforce_link_standing: bool,
+}
+
 /// Complete output of a linker-like function-by-function audit.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LinkAuditReport {
@@ -381,6 +402,10 @@ pub struct LinkAuditReport {
     /// Per-function consulted symbol set (own name + direct callees) used for
     /// symbol-level restricted contract invalidation.
     pub symbol_dependencies: BTreeMap<String, Vec<String>>,
+    /// Card LINKER-LINK-STANDING (rule 40): cross-unit imports refused by
+    /// per-caller link-standing verification, keyed by caller qualified name.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub cross_unit_link_refusals: BTreeMap<String, Vec<LinkStandingVerdict>>,
 }
 
 /// Execute the SCC-ordered function-by-function linker audit over binary `.qc`
@@ -402,6 +427,26 @@ pub fn link_audit_verbose(
     manifests: &[UnitFragmentManifest],
     base_contracts: &ResourceContracts,
     premise: &ExternalLinkPremise,
+    verbose: bool,
+) -> Result<LinkAuditReport, String> {
+    link_audit_with_context(
+        store,
+        manifests,
+        base_contracts,
+        premise,
+        &LinkContext::default(),
+        verbose,
+    )
+}
+
+/// Execute the SCC-ordered function-by-function linker audit with explicit
+/// run-wide member/sync facts and Rule 40 per-caller link-standing context.
+pub fn link_audit_with_context(
+    store: &BinaryFragmentStore,
+    manifests: &[UnitFragmentManifest],
+    base_contracts: &ResourceContracts,
+    premise: &ExternalLinkPremise,
+    ctx: &LinkContext,
     verbose: bool,
 ) -> Result<LinkAuditReport, String> {
     let plan_started = std::time::Instant::now();
@@ -426,6 +471,7 @@ pub fn link_audit_verbose(
     let mut inferred_summaries: BTreeMap<String, ResourceFunctionContract> = BTreeMap::new();
     let mut refutation_table = RefutationTable::new();
     let mut newly_refuted_symbols: Vec<String> = Vec::new();
+    let mut cross_unit_link_refusals: BTreeMap<String, Vec<LinkStandingVerdict>> = BTreeMap::new();
 
     // Pass 1: Callee-before-caller SCC order, loading ONLY one SCC's `.qc`
     // fragments at a time and dropping them immediately after auditing.
@@ -437,9 +483,12 @@ pub fn link_audit_verbose(
             &link_plan,
             comp_idx,
             base_contracts,
+            premise,
+            ctx,
             &refutation_table,
             &inferred_summaries,
             &mut results,
+            &mut cross_unit_link_refusals,
             &mut stats,
         )?;
         if verbose {
@@ -512,9 +561,12 @@ pub fn link_audit_verbose(
                 &link_plan,
                 comp_idx,
                 base_contracts,
+                premise,
+                ctx,
                 &refutation_table,
                 &inferred_summaries,
                 &mut results,
+                &mut cross_unit_link_refusals,
                 &mut stats,
             )?;
             if verbose {
@@ -638,6 +690,7 @@ pub fn link_audit_verbose(
         refuted_contracts: refutation_table.keys().cloned().collect(),
         refutation_table,
         symbol_dependencies,
+        cross_unit_link_refusals,
     })
 }
 
@@ -659,9 +712,12 @@ fn audit_single_component(
     link_plan: &LinkPlan,
     comp_idx: usize,
     base_contracts: &ResourceContracts,
+    premise: &ExternalLinkPremise,
+    ctx: &LinkContext,
     refutation_table: &RefutationTable,
     inferred_summaries: &BTreeMap<String, ResourceFunctionContract>,
     results: &mut BTreeMap<String, LinkedFunctionVerdict>,
+    cross_unit_link_refusals: &mut BTreeMap<String, Vec<LinkStandingVerdict>>,
     stats: &mut LinkAuditStats,
 ) -> Result<ComponentAuditOutcome, String> {
     let component = &link_plan.audit_plan().components()[comp_idx];
@@ -689,9 +745,8 @@ fn audit_single_component(
     let mut callee_imports = BTreeMap::new();
     let mut has_cross_unit_import = false;
     for &member in members {
-        let member_unit = link_plan
-            .audit_plan()
-            .name(member)
+        let member_qname = link_plan.audit_plan().name(member);
+        let member_unit = member_qname
             .and_then(|q| link_plan.functions.get(q))
             .map(|p| p.unit_label.as_str());
         if let Some(callees) = link_plan.audit_plan().callees(member) {
@@ -704,6 +759,37 @@ fn audit_single_component(
                         .contains_key(&planned_callee.function)
                 {
                     if member_unit != Some(planned_callee.unit_label.as_str()) {
+                        if ctx.enforce_link_standing {
+                            let caller_unit = member_unit.unwrap_or_default();
+                            let default_exp = CallerLinkExpectation {
+                                callee: planned_callee.function.clone(),
+                                declared_signature: None,
+                                config_id: String::new(),
+                            };
+                            let expectation = ctx
+                                .caller_expectations
+                                .get(&(caller_unit.to_owned(), planned_callee.function.clone()))
+                                .unwrap_or(&default_exp);
+                            let export = ctx.link_exports.get(&(
+                                planned_callee.unit_label.clone(),
+                                planned_callee.function.clone(),
+                            ));
+                            let standing = check_cross_unit_link_standing(
+                                caller_unit,
+                                expectation,
+                                premise.home_for(&planned_callee.function),
+                                export,
+                            );
+                            if !standing.is_admitted() {
+                                if let Some(qname) = member_qname {
+                                    cross_unit_link_refusals
+                                        .entry(qname.to_owned())
+                                        .or_default()
+                                        .push(standing);
+                                }
+                                continue;
+                            }
+                        }
                         has_cross_unit_import = true;
                     }
                     callee_imports.insert(planned_callee.function.clone(), summary.clone());
@@ -716,6 +802,7 @@ fn audit_single_component(
     // defines or directly calls: an unrelated contract edit leaves this key
     // unchanged and reuses the binary `.qc` component verdict without loading
     // function bodies.
+    let has_run_facts = ctx.member_facts.is_some() || ctx.sync_facts.is_some();
     let cache_key = component_cache_key(
         &planned_members,
         &consulted_symbols,
@@ -723,7 +810,10 @@ fn audit_single_component(
         refutation_table,
         &callee_imports,
     )?;
-    if let Some(cached) = store.read_component_cache::<CachedComponentVerdict>(&cache_key) {
+    if !has_run_facts
+        && !ctx.enforce_link_standing
+        && let Some(cached) = store.read_component_cache::<CachedComponentVerdict>(&cache_key)
+    {
         for (qname, verdict) in cached.verdicts {
             results.insert(qname, verdict);
         }
@@ -763,6 +853,7 @@ fn audit_single_component(
         .iter()
         .any(|sym| refutation_table.contains_key(sym));
     if !has_cross_unit_import
+        && !has_run_facts
         && !any_consulted_refuted
         && loaded.iter().all(|(planned, fragment)| {
             let expected_digest = crate::function_fragment::function_contracts_digest(
@@ -848,13 +939,18 @@ fn audit_single_component(
     let mut validated_summaries = Vec::new();
     let mut refutations = Vec::new();
 
-    match analyze_legacy_c_translation_unit_selected_partial(
-        &scc_source,
-        &entry,
-        &local_contracts,
-        Some(&selected_names),
-        (CCompilerDialect::C11, None),
-    ) {
+    let partial_result = crate::member_run_facts::scoped(ctx.member_facts.clone(), || {
+        crate::sync_run_facts::scoped(ctx.sync_facts.clone(), || {
+            analyze_legacy_c_translation_unit_selected_partial(
+                &scc_source,
+                &entry,
+                &local_contracts,
+                Some(&selected_names),
+                (CCompilerDialect::C11, None),
+            )
+        })
+    });
+    match partial_result {
         Ok(partial) => {
             let inferred_by_name: BTreeMap<String, ResourceFunctionContract> = partial
                 .summaries
