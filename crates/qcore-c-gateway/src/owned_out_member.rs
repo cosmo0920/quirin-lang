@@ -354,10 +354,17 @@ fn from_roots(value: &[&str], roots: &BTreeSet<String>) -> bool {
 /// through such a name lies in memory the caller supplied (stated, not
 /// proved: a pointer read out of the caller's object designates an object a
 /// caller holds, never this frame's storage).
+///
+/// A name written in a parenthesised spelling (`( NAME ) = …`, `( NAME ) ++`,
+/// `& ( NAME )`) has a write [`writes`] does not see: it is no root (card
+/// FQ75-OTHER-ADJACENCY-WRITE-READERS, rule 10o amended).
 pub(crate) fn caller_roots(body: &[&str], formals: &BTreeSet<String>) -> BTreeSet<String> {
+    let parenthesised = crate::lexical_nested_assignment::written_in_parentheses(
+        &crate::lexical_nested_assignment::unfused(body),
+    );
     let mut roots = formals
         .iter()
-        .filter(|name| writes(body, name).is_empty())
+        .filter(|name| writes(body, name).is_empty() && !parenthesised.contains(*name))
         .cloned()
         .collect::<BTreeSet<_>>();
     let candidates = body
@@ -366,6 +373,7 @@ pub(crate) fn caller_roots(body: &[&str], formals: &BTreeSet<String>) -> BTreeSe
         .filter(|(index, token)| {
             is_identifier(token)
                 && !formals.contains(**token)
+                && !parenthesised.contains(**token)
                 && body.get(index + 1) == Some(&"=")
                 && !matches!(
                     index.checked_sub(1).and_then(|at| body.get(at)),

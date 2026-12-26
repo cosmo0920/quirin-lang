@@ -1,0 +1,503 @@
+{
+  "cases": {
+    "body_keep_01_direct": {
+      "contracts": "callbacks+mpack_string_out",
+      "contracts_sha256": "4046ac6898266b843d56b36e8429dfdc7232c1fda4959c4122eb21474a578ed6",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ff54c03c5bf62f5bbcd03db5d159d0578db5fd8085e2fd322655d7eb5e532789",
+      "verdict": "Safe"
+    },
+    "body_keep_02_parenthesised_read": {
+      "contracts": "callbacks+mpack_string_out",
+      "contracts_sha256": "4046ac6898266b843d56b36e8429dfdc7232c1fda4959c4122eb21474a578ed6",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d690b20474cf20fb88ab9da80b21fcf1a5b7f386319889b8e743a8f230f352cd",
+      "verdict": "Safe"
+    },
+    "body_keep_03_member_store_elsewhere": {
+      "contracts": "callbacks+mpack_string_out",
+      "contracts_sha256": "4046ac6898266b843d56b36e8429dfdc7232c1fda4959c4122eb21474a578ed6",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "8682cbb0b8b867974aded32c98ea4f7fc93c1e98128e1b8188e1e865610af68e",
+      "verdict": "Safe"
+    },
+    "body_neg_01_callback": {
+      "contracts": "callbacks+mpack_string_out",
+      "contracts_sha256": "4046ac6898266b843d56b36e8429dfdc7232c1fda4959c4122eb21474a578ed6",
+      "diagnostics": [
+        "unsupported:call to `c_each`: its body in this unit does not validate the declared callback clause (callback-withdrawn)"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "de61e44a57ab0fdf7f3cf579ae5a380bf089057e3dd1eed5fe09727d93a67043",
+      "verdict": "Unknown"
+    },
+    "body_neg_02_actual": {
+      "contracts": "callbacks+mpack_string_out",
+      "contracts_sha256": "4046ac6898266b843d56b36e8429dfdc7232c1fda4959c4122eb21474a578ed6",
+      "diagnostics": [
+        "unsupported:call to `c_each`: its body in this unit does not validate the declared callback clause (callback-withdrawn)"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9c65788e8c175e0c3a275ede1793c50efe82125a8c5d53bac7bc7af3a14556c1",
+      "verdict": "Unknown"
+    },
+    "body_neg_03_macro": {
+      "contracts": "callbacks+mpack_string_out",
+      "contracts_sha256": "4046ac6898266b843d56b36e8429dfdc7232c1fda4959c4122eb21474a578ed6",
+      "diagnostics": [
+        "unsupported:call to `c_each`: its body in this unit does not validate the declared callback clause (callback-withdrawn)"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "4eb0eee1a0209b14f44660bd800ddc463055493612e8a701dfdaf1d869492576",
+      "verdict": "Unknown"
+    },
+    "body_neg_04_double": {
+      "contracts": "callbacks+mpack_string_out",
+      "contracts_sha256": "4046ac6898266b843d56b36e8429dfdc7232c1fda4959c4122eb21474a578ed6",
+      "diagnostics": [
+        "unsupported:call to `c_each`: its body in this unit does not validate the declared callback clause (callback-withdrawn)"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d4061cea80c0e15d413992d2fc202cae36464b3b1458fc5066990786428bc38d",
+      "verdict": "Unknown"
+    },
+    "body_neg_05_compound": {
+      "contracts": "callbacks+mpack_string_out",
+      "contracts_sha256": "4046ac6898266b843d56b36e8429dfdc7232c1fda4959c4122eb21474a578ed6",
+      "diagnostics": [
+        "unsupported:call to `c_each`: its body in this unit does not validate the declared callback clause (callback-withdrawn)"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "49f073bea94ae06898d5e5c962069d4c3d6aa10ddaea00e044bcb42510a31eb9",
+      "verdict": "Unknown"
+    },
+    "body_neg_06_post_step": {
+      "contracts": "callbacks+mpack_string_out",
+      "contracts_sha256": "4046ac6898266b843d56b36e8429dfdc7232c1fda4959c4122eb21474a578ed6",
+      "diagnostics": [
+        "unsupported:call to `c_each`: its body in this unit does not validate the declared callback clause (callback-withdrawn)"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "cf534263ef00b68e384f267307fec05a82e2d5ea85f4efd4986de071038d55db",
+      "verdict": "Unknown"
+    },
+    "body_neg_07_pre_step": {
+      "contracts": "callbacks+mpack_string_out",
+      "contracts_sha256": "4046ac6898266b843d56b36e8429dfdc7232c1fda4959c4122eb21474a578ed6",
+      "diagnostics": [
+        "unsupported:call to `c_each`: its body in this unit does not validate the declared callback clause (callback-withdrawn)"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3dd5f0526294ec083929d783e392d9740bf8c1791dc62cc7db1975afb9839b73",
+      "verdict": "Unknown"
+    },
+    "body_neg_08_address": {
+      "contracts": "callbacks+mpack_string_out",
+      "contracts_sha256": "4046ac6898266b843d56b36e8429dfdc7232c1fda4959c4122eb21474a578ed6",
+      "diagnostics": [
+        "unsupported:call to `c_each`: its body in this unit does not validate the declared callback clause (callback-withdrawn)"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "89a5d332235a3adfbc1010d2fdde176ef9c91792fb5baf2dd6ea75b63b1530da",
+      "verdict": "Unknown"
+    },
+    "body_neg_09_step_after_condition": {
+      "contracts": "callbacks+mpack_string_out",
+      "contracts_sha256": "4046ac6898266b843d56b36e8429dfdc7232c1fda4959c4122eb21474a578ed6",
+      "diagnostics": [
+        "unsupported:call to `c_each`: its body in this unit does not validate the declared callback clause (callback-withdrawn)"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "00e52de66ed9727d56c93d406c22e657cba553b028704ed3a2fc7b57b08606a7",
+      "verdict": "Unknown"
+    },
+    "body_neg_10_step_after_else": {
+      "contracts": "callbacks+mpack_string_out",
+      "contracts_sha256": "4046ac6898266b843d56b36e8429dfdc7232c1fda4959c4122eb21474a578ed6",
+      "diagnostics": [
+        "unsupported:call to `c_each`: its body in this unit does not validate the declared callback clause (callback-withdrawn)"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "4decb2cc79e3479d77ae9f33230693874ddbc009a0bfedb2d879fcf050fbc192",
+      "verdict": "Unknown"
+    },
+    "body_neg_11_compound_after_condition": {
+      "contracts": "callbacks+mpack_string_out",
+      "contracts_sha256": "4046ac6898266b843d56b36e8429dfdc7232c1fda4959c4122eb21474a578ed6",
+      "diagnostics": [
+        "unsupported:call to `c_each`: its body in this unit does not validate the declared callback clause (callback-withdrawn)"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "760974bfa34235d00fedf3d2dc28ef15692c885d7049d43a8d9aaaa3dc1e199b",
+      "verdict": "Unknown"
+    },
+    "body_plain_01_callback": {
+      "contracts": "callbacks+mpack_string_out",
+      "contracts_sha256": "4046ac6898266b843d56b36e8429dfdc7232c1fda4959c4122eb21474a578ed6",
+      "diagnostics": [
+        "unsupported:call to `c_each`: its body in this unit does not validate the declared callback clause (callback-withdrawn)"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a94b7462beec2cb70b6812852cf08275e772a07d40ebda45988b89a2f367154e",
+      "verdict": "Unknown"
+    },
+    "body_plain_02_actual": {
+      "contracts": "callbacks+mpack_string_out",
+      "contracts_sha256": "4046ac6898266b843d56b36e8429dfdc7232c1fda4959c4122eb21474a578ed6",
+      "diagnostics": [
+        "unsupported:call to `c_each`: its body in this unit does not validate the declared callback clause (callback-withdrawn)"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "4355337bd060ce67c809881e6efd54844f4e2f309e7e99458dfccacd4dfcb24e",
+      "verdict": "Unknown"
+    },
+    "body_plain_03_compound": {
+      "contracts": "callbacks+mpack_string_out",
+      "contracts_sha256": "4046ac6898266b843d56b36e8429dfdc7232c1fda4959c4122eb21474a578ed6",
+      "diagnostics": [
+        "unsupported:call to `c_each`: its body in this unit does not validate the declared callback clause (callback-withdrawn)"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0e5c70529dcec4ec0a8a6afd49a7d96d7d81039b35b645e5667585438c9988a5",
+      "verdict": "Unknown"
+    },
+    "body_plain_04_post_step": {
+      "contracts": "callbacks+mpack_string_out",
+      "contracts_sha256": "4046ac6898266b843d56b36e8429dfdc7232c1fda4959c4122eb21474a578ed6",
+      "diagnostics": [
+        "unsupported:call to `c_each`: its body in this unit does not validate the declared callback clause (callback-withdrawn)"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b4216d7136c81be4a125166f679104baf448dfd76af54d2f13da8a4ed06af9a8",
+      "verdict": "Unknown"
+    },
+    "body_plain_05_pre_step": {
+      "contracts": "callbacks+mpack_string_out",
+      "contracts_sha256": "4046ac6898266b843d56b36e8429dfdc7232c1fda4959c4122eb21474a578ed6",
+      "diagnostics": [
+        "unsupported:call to `c_each`: its body in this unit does not validate the declared callback clause (callback-withdrawn)"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9d80515ca4c6045d7f317982d3197eb67a4281aabd0d5e8b216cf85ec9e014e6",
+      "verdict": "Unknown"
+    },
+    "body_plain_06_step_before_comparison": {
+      "contracts": "callbacks+mpack_string_out",
+      "contracts_sha256": "4046ac6898266b843d56b36e8429dfdc7232c1fda4959c4122eb21474a578ed6",
+      "diagnostics": [
+        "unsupported:call to `c_each`: its body in this unit does not validate the declared callback clause (callback-withdrawn)"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "5c14747438d4e9667155a735d5d3c2111bd7c2e75737dd8edf537022fbd62085",
+      "verdict": "Unknown"
+    },
+    "reg_keep_01_store": {
+      "contracts": "callbacks+mpack_string_out",
+      "contracts_sha256": "4046ac6898266b843d56b36e8429dfdc7232c1fda4959c4122eb21474a578ed6",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c18ad1a80e38b62fb71cd78fec7ecc86ff11431eafca44dd037118d798a3a7a8",
+      "verdict": "Safe"
+    },
+    "reg_neg_01_holder": {
+      "contracts": "callbacks+mpack_string_out",
+      "contracts_sha256": "4046ac6898266b843d56b36e8429dfdc7232c1fda4959c4122eb21474a578ed6",
+      "diagnostics": [
+        "unsupported:call to `c_list_add`: no registration is in force at `& l` on every path (callback-registry-undecided)",
+        "unsupported:call to `c_list_destroy`: no registration is in force at `& l` on every path (callback-registry-undecided)",
+        "unsupported:call to `c_list_init`: its body in this unit does not validate the declared callback clause (callback-withdrawn)"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "3060b27ba7e850e31bc8282fb452288e6d24b3e9738f19a8eccd3590a88cce72",
+      "verdict": "Unknown"
+    },
+    "reg_neg_02_holder_step": {
+      "contracts": "callbacks+mpack_string_out",
+      "contracts_sha256": "4046ac6898266b843d56b36e8429dfdc7232c1fda4959c4122eb21474a578ed6",
+      "diagnostics": [
+        "unsupported:call to `c_list_add`: no registration is in force at `& l` on every path (callback-registry-undecided)",
+        "unsupported:call to `c_list_destroy`: no registration is in force at `& l` on every path (callback-registry-undecided)",
+        "unsupported:call to `c_list_init`: its body in this unit does not validate the declared callback clause (callback-withdrawn)"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "671e1a804a6b398c59a5cd49da57a9e07cb0bed61b65b07cebbdd01fa8200b60",
+      "verdict": "Unknown"
+    },
+    "reg_plain_01_holder": {
+      "contracts": "callbacks+mpack_string_out",
+      "contracts_sha256": "4046ac6898266b843d56b36e8429dfdc7232c1fda4959c4122eb21474a578ed6",
+      "diagnostics": [
+        "unsupported:call to `c_list_add`: no registration is in force at `& l` on every path (callback-registry-undecided)",
+        "unsupported:call to `c_list_destroy`: no registration is in force at `& l` on every path (callback-registry-undecided)",
+        "unsupported:call to `c_list_init`: its body in this unit does not validate the declared callback clause (callback-withdrawn)"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "d36df7f87d3030924d6468520f1f55bb2705803940a096cae2f9141913db8b73",
+      "verdict": "Unknown"
+    },
+    "reg_plain_02_holder_step": {
+      "contracts": "callbacks+mpack_string_out",
+      "contracts_sha256": "4046ac6898266b843d56b36e8429dfdc7232c1fda4959c4122eb21474a578ed6",
+      "diagnostics": [
+        "unsupported:call to `c_list_add`: no registration is in force at `& l` on every path (callback-registry-undecided)",
+        "unsupported:call to `c_list_destroy`: no registration is in force at `& l` on every path (callback-registry-undecided)",
+        "unsupported:call to `c_list_init`: its body in this unit does not validate the declared callback clause (callback-withdrawn)"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "28394a3bfaf7d88205178e16198b99fc03ccb6c3566fb1d5c4d1698b36847505",
+      "verdict": "Unknown"
+    },
+    "slot_keep_01_formal": {
+      "contracts": "callbacks+mpack_string_out",
+      "contracts_sha256": "4046ac6898266b843d56b36e8429dfdc7232c1fda4959c4122eb21474a578ed6",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6138f83fbfe6993273905273934e3d31ccd29d7358d2fa5db415fc6dde360f0c",
+      "verdict": "Safe"
+    },
+    "slot_keep_02_derived": {
+      "contracts": "callbacks+mpack_string_out",
+      "contracts_sha256": "4046ac6898266b843d56b36e8429dfdc7232c1fda4959c4122eb21474a578ed6",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9d3fa00b0ace6b2f576f5f885f086f7735d6a27c58f2e2030ee11376f2492d8f",
+      "verdict": "Safe"
+    },
+    "slot_keep_03_read_out": {
+      "contracts": "callbacks+mpack_string_out",
+      "contracts_sha256": "4046ac6898266b843d56b36e8429dfdc7232c1fda4959c4122eb21474a578ed6",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "5b5b6ee38d13d694f977df23d5f8ee2ba4f08a1d11500b94b4a0a8021958a1b0",
+      "verdict": "Safe"
+    },
+    "slot_keep_04_second_root": {
+      "contracts": "callbacks+mpack_string_out",
+      "contracts_sha256": "4046ac6898266b843d56b36e8429dfdc7232c1fda4959c4122eb21474a578ed6",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c00d34e4f4bf4e0324acf795f102b4bde3d54741bd3d12b58df4907cd8ea56fd",
+      "verdict": "Safe"
+    },
+    "slot_lost_01_second_root_parenthesised": {
+      "contracts": "callbacks+mpack_string_out",
+      "contracts_sha256": "4046ac6898266b843d56b36e8429dfdc7232c1fda4959c4122eb21474a578ed6",
+      "diagnostics": [
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "96bb3e15642dd35cd5e104048889e82eae4324e8d517f40362aacbf6dec5c19c",
+      "verdict": "Unknown"
+    },
+    "slot_neg_01_formal": {
+      "contracts": "callbacks+mpack_string_out",
+      "contracts_sha256": "4046ac6898266b843d56b36e8429dfdc7232c1fda4959c4122eb21474a578ed6",
+      "diagnostics": [
+        "unsupported:indirect memory access is outside the resource projection",
+        "unsupported:unsupported assignment expression"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e176d6d2187254f85fce8c2c99463e5d91e780a7adea99d837f4a0af151be6fb",
+      "verdict": "Unknown"
+    },
+    "slot_neg_02_macro_global": {
+      "contracts": "callbacks+mpack_string_out",
+      "contracts_sha256": "4046ac6898266b843d56b36e8429dfdc7232c1fda4959c4122eb21474a578ed6",
+      "diagnostics": [
+        "UnknownAlias { variable: \"other_opts\" }",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "23a9adcc4caefb1c426dffce83603a230224695bf2894bed3668d3c5ba3e0134",
+      "verdict": "Unknown"
+    },
+    "slot_neg_03_post_step": {
+      "contracts": "callbacks+mpack_string_out",
+      "contracts_sha256": "4046ac6898266b843d56b36e8429dfdc7232c1fda4959c4122eb21474a578ed6",
+      "diagnostics": [
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "78e5a16105111899b8bce3b17f64e794fbc338ed72055b1211bbb5cd724a6cf6",
+      "verdict": "Unknown"
+    },
+    "slot_neg_04_compound": {
+      "contracts": "callbacks+mpack_string_out",
+      "contracts_sha256": "4046ac6898266b843d56b36e8429dfdc7232c1fda4959c4122eb21474a578ed6",
+      "diagnostics": [
+        "unsupported:indirect memory access is outside the resource projection",
+        "unsupported:unrecognized assignment destination"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f0b22fd8fb2d586d0f999dc61acb042295b4fbae4f173799ab16965100e355df",
+      "verdict": "Unknown"
+    },
+    "slot_neg_05_derived": {
+      "contracts": "callbacks+mpack_string_out",
+      "contracts_sha256": "4046ac6898266b843d56b36e8429dfdc7232c1fda4959c4122eb21474a578ed6",
+      "diagnostics": [
+        "UnknownAlias { variable: \"context\" }",
+        "unsupported:indirect memory access is outside the resource projection",
+        "unsupported:unsupported assignment expression"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "917182e8d1c88ab20af84095febceb860a293f4bccd4c69e2505c245303931f2",
+      "verdict": "Unknown"
+    },
+    "slot_neg_06_condition": {
+      "contracts": "callbacks+mpack_string_out",
+      "contracts_sha256": "4046ac6898266b843d56b36e8429dfdc7232c1fda4959c4122eb21474a578ed6",
+      "diagnostics": [
+        "unsupported:indirect memory access is outside the resource projection",
+        "unsupported:unmodeled call, aggregate or indirect access in branch condition"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "68abef509ef05defb23ccb18f65e7a5dffaf67817801a3d77de407af88a38d46",
+      "verdict": "Unknown"
+    },
+    "slot_neg_07_derived_from_global": {
+      "contracts": "callbacks+mpack_string_out",
+      "contracts_sha256": "4046ac6898266b843d56b36e8429dfdc7232c1fda4959c4122eb21474a578ed6",
+      "diagnostics": [
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "ca5705f0cfb2895689de7c22481efaf55085e3261a1f8cc001826016eb46431c",
+      "verdict": "Unknown"
+    },
+    "slot_neg_08_for": {
+      "contracts": "callbacks+mpack_string_out",
+      "contracts_sha256": "4046ac6898266b843d56b36e8429dfdc7232c1fda4959c4122eb21474a578ed6",
+      "diagnostics": [
+        "unsupported:indirect memory access is outside the resource projection",
+        "unsupported:unsupported assignment expression"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b5bfb71522aef0326c4d1c40b3c50fe66c2889ca0955e2ca915a05969154d570",
+      "verdict": "Unknown"
+    },
+    "slot_neg_09_comma": {
+      "contracts": "callbacks+mpack_string_out",
+      "contracts_sha256": "4046ac6898266b843d56b36e8429dfdc7232c1fda4959c4122eb21474a578ed6",
+      "diagnostics": [
+        "unsupported:indirect memory access is outside the resource projection",
+        "unsupported:unsupported assignment expression"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "87998a112a9155a4982fb3d20d84b1a99923cf266e244ab4487ed857dac397df",
+      "verdict": "Unknown"
+    },
+    "slot_neg_10_derived_step": {
+      "contracts": "callbacks+mpack_string_out",
+      "contracts_sha256": "4046ac6898266b843d56b36e8429dfdc7232c1fda4959c4122eb21474a578ed6",
+      "diagnostics": [
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "86ebe2b11439104f34bf6360e5ce06b77b8f2576d4563cf8636188f9d8d443be",
+      "verdict": "Unknown"
+    },
+    "slot_plain_01_formal": {
+      "contracts": "callbacks+mpack_string_out",
+      "contracts_sha256": "4046ac6898266b843d56b36e8429dfdc7232c1fda4959c4122eb21474a578ed6",
+      "diagnostics": [
+        "unsupported:indirect memory access is outside the resource projection",
+        "unsupported:unsupported assignment expression"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c26238a239f8cc5fb1bf1ccf034307880c703d68827eb1915b86b5612a115297",
+      "verdict": "Unknown"
+    },
+    "slot_plain_02_global": {
+      "contracts": "callbacks+mpack_string_out",
+      "contracts_sha256": "4046ac6898266b843d56b36e8429dfdc7232c1fda4959c4122eb21474a578ed6",
+      "diagnostics": [
+        "UnknownAlias { variable: \"other_opts\" }",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "eed20960b4d5ca35e08a262062e2185869d146f1271e557612326c65a140754e",
+      "verdict": "Unknown"
+    },
+    "slot_plain_03_post_step": {
+      "contracts": "callbacks+mpack_string_out",
+      "contracts_sha256": "4046ac6898266b843d56b36e8429dfdc7232c1fda4959c4122eb21474a578ed6",
+      "diagnostics": [
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f1989b5cce4e5010599b215cbcac1bfbc2a3c8c315bd0f9567c0005fd86c30fa",
+      "verdict": "Unknown"
+    },
+    "slot_plain_04_derived_from_global": {
+      "contracts": "callbacks+mpack_string_out",
+      "contracts_sha256": "4046ac6898266b843d56b36e8429dfdc7232c1fda4959c4122eb21474a578ed6",
+      "diagnostics": [
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "4caf676fd44650227300ba4aac93acd76d6185e2f3cf10716b38a32fb76bd1cf",
+      "verdict": "Unknown"
+    },
+    "slot_plain_05_derived_step": {
+      "contracts": "callbacks+mpack_string_out",
+      "contracts_sha256": "4046ac6898266b843d56b36e8429dfdc7232c1fda4959c4122eb21474a578ed6",
+      "diagnostics": [
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "12f0d04834a57dde11675a98b8a1a9e26cc57da4f6270624928139afc05eff77",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "fq75_other_adjacency_write_readers"
+}

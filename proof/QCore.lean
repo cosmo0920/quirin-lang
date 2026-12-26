@@ -484,6 +484,7 @@ import QCore.OriginDispatchedRelease
 import QCore.OsEndpointPostState
 import QCore.OtelEncodeFailureWitness
 import QCore.OtelProtoObligations
+import QCore.OtherAdjacencyWriteReaders
 import QCore.OutParameterBodySummary
 import QCore.OutParameterScalarFramePremise
 import QCore.OutSlotCallGlobalReach
@@ -831,6 +832,7 @@ import QCore.Vectors.NullConfigurationTravelVectors
 import QCore.Vectors.NullMemberCopyVectors
 import QCore.Vectors.NullMemberWholeObjectVectors
 import QCore.Vectors.OtelEncodeFailureWitnessVectors
+import QCore.Vectors.OtherAdjacencyWriteReadersVectors
 import QCore.Vectors.OutSlotCallGlobalReachVectors
 import QCore.Vectors.OutlivingStoreRefusalVectors
 import QCore.Vectors.OwnedNullableNullConstantVectors

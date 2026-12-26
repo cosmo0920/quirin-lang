@@ -1,0 +1,485 @@
+{
+  "lean_audit": "AuditOtherAdjacencyWriteReaders.lean",
+  "lean_module": "QCore.OtherAdjacencyWriteReaders",
+  "module": "other_adjacency_write_readers",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "WriteForm",
+          "name": "form"
+        }
+      ],
+      "lean_fn": "reboundSees",
+      "lean_output_type": "Bool",
+      "name": "rebound_form",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "plain_assign",
+          "input": {
+            "form": "plainAssign"
+          }
+        },
+        {
+          "expected": true,
+          "id": "plain_compound",
+          "input": {
+            "form": "plainCompound"
+          }
+        },
+        {
+          "expected": true,
+          "id": "plain_step",
+          "input": {
+            "form": "plainStep"
+          }
+        },
+        {
+          "expected": true,
+          "id": "plain_address",
+          "input": {
+            "form": "plainAddress"
+          }
+        },
+        {
+          "expected": true,
+          "id": "paren_assign",
+          "input": {
+            "form": "parenAssign"
+          }
+        },
+        {
+          "expected": true,
+          "id": "paren_compound",
+          "input": {
+            "form": "parenCompound"
+          }
+        },
+        {
+          "expected": true,
+          "id": "paren_step",
+          "input": {
+            "form": "parenStep"
+          }
+        },
+        {
+          "expected": true,
+          "id": "paren_address",
+          "input": {
+            "form": "parenAddress"
+          }
+        },
+        {
+          "expected": false,
+          "id": "member_store",
+          "input": {
+            "form": "memberStore"
+          }
+        },
+        {
+          "expected": true,
+          "id": "comparison",
+          "input": {
+            "form": "comparison"
+          }
+        },
+        {
+          "expected": false,
+          "id": "plain_read",
+          "input": {
+            "form": "plainRead"
+          }
+        },
+        {
+          "expected": false,
+          "id": "paren_read",
+          "input": {
+            "form": "parenRead"
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "Head",
+          "name": "head"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "Suffix",
+          "name": "suffix"
+        }
+      ],
+      "lean_fn": "groupWrites",
+      "lean_output_type": "Bool",
+      "name": "group_operand",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "plain_compound",
+          "input": {
+            "head": "plain",
+            "suffix": "compound"
+          }
+        },
+        {
+          "expected": true,
+          "id": "plain_greater_equal",
+          "input": {
+            "head": "plain",
+            "suffix": "greaterEqual"
+          }
+        },
+        {
+          "expected": true,
+          "id": "plain_step",
+          "input": {
+            "head": "plain",
+            "suffix": "step"
+          }
+        },
+        {
+          "expected": true,
+          "id": "plain_signs",
+          "input": {
+            "head": "plain",
+            "suffix": "signs"
+          }
+        },
+        {
+          "expected": true,
+          "id": "control_compound",
+          "input": {
+            "head": "control",
+            "suffix": "compound"
+          }
+        },
+        {
+          "expected": true,
+          "id": "control_greater_equal",
+          "input": {
+            "head": "control",
+            "suffix": "greaterEqual"
+          }
+        },
+        {
+          "expected": true,
+          "id": "control_step",
+          "input": {
+            "head": "control",
+            "suffix": "step"
+          }
+        },
+        {
+          "expected": true,
+          "id": "control_signs",
+          "input": {
+            "head": "control",
+            "suffix": "signs"
+          }
+        },
+        {
+          "expected": false,
+          "id": "applied_compound",
+          "input": {
+            "head": "applied",
+            "suffix": "compound"
+          }
+        },
+        {
+          "expected": false,
+          "id": "applied_greater_equal",
+          "input": {
+            "head": "applied",
+            "suffix": "greaterEqual"
+          }
+        },
+        {
+          "expected": false,
+          "id": "applied_step",
+          "input": {
+            "head": "applied",
+            "suffix": "step"
+          }
+        },
+        {
+          "expected": false,
+          "id": "applied_signs",
+          "input": {
+            "head": "applied",
+            "suffix": "signs"
+          }
+        },
+        {
+          "expected": true,
+          "id": "closed_compound",
+          "input": {
+            "head": "closed",
+            "suffix": "compound"
+          }
+        },
+        {
+          "expected": false,
+          "id": "closed_greater_equal",
+          "input": {
+            "head": "closed",
+            "suffix": "greaterEqual"
+          }
+        },
+        {
+          "expected": true,
+          "id": "closed_step",
+          "input": {
+            "head": "closed",
+            "suffix": "step"
+          }
+        },
+        {
+          "expected": false,
+          "id": "closed_signs",
+          "input": {
+            "head": "closed",
+            "suffix": "signs"
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "Head",
+          "name": "head"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "Suffix",
+          "name": "suffix"
+        }
+      ],
+      "lean_fn": "strictGroupWrites",
+      "lean_output_type": "Bool",
+      "name": "strict_group_operand",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "plain_compound",
+          "input": {
+            "head": "plain",
+            "suffix": "compound"
+          }
+        },
+        {
+          "expected": true,
+          "id": "plain_greater_equal",
+          "input": {
+            "head": "plain",
+            "suffix": "greaterEqual"
+          }
+        },
+        {
+          "expected": true,
+          "id": "plain_step",
+          "input": {
+            "head": "plain",
+            "suffix": "step"
+          }
+        },
+        {
+          "expected": true,
+          "id": "plain_signs",
+          "input": {
+            "head": "plain",
+            "suffix": "signs"
+          }
+        },
+        {
+          "expected": false,
+          "id": "control_compound",
+          "input": {
+            "head": "control",
+            "suffix": "compound"
+          }
+        },
+        {
+          "expected": false,
+          "id": "control_greater_equal",
+          "input": {
+            "head": "control",
+            "suffix": "greaterEqual"
+          }
+        },
+        {
+          "expected": false,
+          "id": "control_step",
+          "input": {
+            "head": "control",
+            "suffix": "step"
+          }
+        },
+        {
+          "expected": false,
+          "id": "control_signs",
+          "input": {
+            "head": "control",
+            "suffix": "signs"
+          }
+        },
+        {
+          "expected": false,
+          "id": "applied_compound",
+          "input": {
+            "head": "applied",
+            "suffix": "compound"
+          }
+        },
+        {
+          "expected": false,
+          "id": "applied_greater_equal",
+          "input": {
+            "head": "applied",
+            "suffix": "greaterEqual"
+          }
+        },
+        {
+          "expected": false,
+          "id": "applied_step",
+          "input": {
+            "head": "applied",
+            "suffix": "step"
+          }
+        },
+        {
+          "expected": false,
+          "id": "applied_signs",
+          "input": {
+            "head": "applied",
+            "suffix": "signs"
+          }
+        },
+        {
+          "expected": true,
+          "id": "closed_compound",
+          "input": {
+            "head": "closed",
+            "suffix": "compound"
+          }
+        },
+        {
+          "expected": false,
+          "id": "closed_greater_equal",
+          "input": {
+            "head": "closed",
+            "suffix": "greaterEqual"
+          }
+        },
+        {
+          "expected": true,
+          "id": "closed_step",
+          "input": {
+            "head": "closed",
+            "suffix": "step"
+          }
+        },
+        {
+          "expected": false,
+          "id": "closed_signs",
+          "input": {
+            "head": "closed",
+            "suffix": "signs"
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "MemberForm",
+          "name": "form"
+        }
+      ],
+      "lean_fn": "aroundSees",
+      "lean_output_type": "Bool",
+      "name": "member_form",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": false,
+          "id": "store",
+          "input": {
+            "form": "store"
+          }
+        },
+        {
+          "expected": true,
+          "id": "prefix_step",
+          "input": {
+            "form": "prefixStep"
+          }
+        },
+        {
+          "expected": true,
+          "id": "group_assign",
+          "input": {
+            "form": "groupAssign"
+          }
+        },
+        {
+          "expected": true,
+          "id": "group_compound",
+          "input": {
+            "form": "groupCompound"
+          }
+        },
+        {
+          "expected": true,
+          "id": "group_step",
+          "input": {
+            "form": "groupStep"
+          }
+        },
+        {
+          "expected": true,
+          "id": "group_prefix_step",
+          "input": {
+            "form": "groupPrefixStep"
+          }
+        },
+        {
+          "expected": false,
+          "id": "read",
+          "input": {
+            "form": "read"
+          }
+        },
+        {
+          "expected": false,
+          "id": "comparison",
+          "input": {
+            "form": "comparison"
+          }
+        },
+        {
+          "expected": false,
+          "id": "condition",
+          "input": {
+            "form": "condition"
+          }
+        }
+      ]
+    }
+  ]
+}
