@@ -1465,6 +1465,70 @@
         "124",
         "QCore.OffsetReturnRefusal"
       ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct pp_r { char *start; char *end; }; __INT64_TYPE__ subject(void) { struct pp_r *r = q_alloc(); q_free(r); __INT64_TYPE__ d = r->end - r->start; return d; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "pointer-pair-released-base",
+      "origin": "CG10-INDIRECT-ACCESS-SOLE-RESIDUALS round 5 (rule 78a)",
+      "reason": "Both operands are loads through a released base: a use after release.",
+      "rule_refs": [
+        "78a",
+        "QCore.PointerPairScalar"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct pp_r { char *start; char *end; }; int subject(void) { struct pp_r *r = q_alloc(); struct pp_r *t = r; q_free(t); int d = r->end == r->start; return d; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "pointer-pair-released-alias-base",
+      "origin": "CG10-INDIRECT-ACCESS-SOLE-RESIDUALS round 5 (rule 78a)",
+      "reason": "The base is released through an alias before the loads.",
+      "rule_refs": [
+        "78a",
+        "QCore.PointerPairScalar"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct pp_r { char *start; char *end; }; __INT64_TYPE__ subject(struct pp_r *r) { __INT64_TYPE__ d = r->end - (char *)0; return d; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "pointer-pair-null-subtrahend",
+      "origin": "CG10-INDIRECT-ACCESS-SOLE-RESIDUALS round 5 (rule 78a)",
+      "reason": "An address made an integer: the difference with a null constant keeps the refusal.",
+      "rule_refs": [
+        "78a",
+        "QCore.PointerPairScalar"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct pp_r { char *start; char *end; }; int subject(struct pp_r *r) { char *p = q_alloc(); q_free(p); int d = r->end == p; return d; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "pointer-pair-released-name",
+      "origin": "CG10-INDIRECT-ACCESS-SOLE-RESIDUALS round 5 (rule 78a)",
+      "reason": "A pointer variable is no load; its value is a released pointer's.",
+      "rule_refs": [
+        "78a",
+        "QCore.PointerPairScalar"
+      ]
     }
   ],
   "description": "Shared adversarial C11/C99 corpus of must-never-be-Safe cases (plan direction B, card TA-1).",

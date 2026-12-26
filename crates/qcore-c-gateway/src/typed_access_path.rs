@@ -1294,6 +1294,7 @@ impl StatementIndex {
         let mut reader = self.reader(&never_bound).recording(decisions);
         // Card CG11 (rule 10v): only the statement route reads a pointer store.
         reader.pointer_stores = true;
+        reader.pointer_pairs = true;
         reader.statement(node)?;
         Some(reader.plan)
     }
@@ -1351,6 +1352,7 @@ impl StatementIndex {
             aggregate_target: false,
             opaque_calls: Vec::new(),
             unevaluated_queries: false,
+            pointer_pairs: false,
             plan: StatementPlan {
                 scalar: TypedScalarPlan::default(),
                 chains: Vec::new(),
@@ -1647,6 +1649,11 @@ pub(crate) struct Reader<'a> {
     /// scalar operand that reads nothing. Off everywhere but rule 41's route,
     /// so every other reading keeps its refusal.
     pub(crate) unevaluated_queries: bool,
+    /// Card CG10-INDIRECT-ACCESS-SOLE-RESIDUALS round 5 (rule 78a): an
+    /// operator over two object pointers that yields an integer is read
+    /// ([`crate::pointer_pair_scalar`]). On at the statement route and at a
+    /// call actual only.
+    pub(crate) pointer_pairs: bool,
     fields: &'a BTreeMap<String, Option<FieldFacts>>,
     enums: &'a EnumFacts,
     /// Card CG13 (rule 10w): union and bit-field record facts.
@@ -1814,6 +1821,12 @@ impl<'a> Reader<'a> {
     }
 
     pub(crate) fn expression(&mut self, node: &Value) -> Option<()> {
+        // Rule 78a hook: `P - Q`, `P == Q`, `!P` over object pointers.
+        if self.pointer_pairs
+            && let Some(answer) = crate::pointer_pair_scalar::read(self, node)
+        {
+            return answer;
+        }
         match kind(node) {
             "ParenExpr" | "ImplicitCastExpr" => {
                 let inner = children(node).first()?;

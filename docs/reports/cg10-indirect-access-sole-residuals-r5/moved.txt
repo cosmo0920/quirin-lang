@@ -1,0 +1,52 @@
+base 3604 {'Unknown': 2744, 'Safe': 809, 'Pending': 38, 'Unsafe': 13} sole 228
+tip 3604 {'Unknown': 2742, 'Safe': 811, 'Pending': 38, 'Unsafe': 13} sole 226
+only one side: []
+Unknown -> Safe lib/chunkio/src/cio_file.c cio_file_resize
+    - indirect memory access is outside the resource projection lib/chunkio/src/cio_file.c:1593
+Unknown -> Unknown lib/librdkafka-2.15.0/src/lz4frame.c LZ4F_decompress
+    - indirect memory access is outside the resource projection lib/librdkafka-2.15.0/src/lz4frame.c:2032
+    + unresolved resource identity `dctx` lib/librdkafka-2.15.0/src/lz4frame.c:2032
+Unknown -> Unknown lib/librdkafka-2.15.0/src/lz4frame.c LZ4F_updateDict
+    - indirect memory access is outside the resource projection lib/librdkafka-2.15.0/src/lz4frame.c:1503
+Unknown -> Unknown lib/librdkafka-2.15.0/src/lz4hc.c LZ4HC_InsertAndGetWiderMatch
+    - indirect memory access is outside the resource projection lib/librdkafka-2.15.0/src/lz4hc.c:420
+    + unresolved resource identity `dictCtx` lib/librdkafka-2.15.0/src/lz4hc.c:420
+Unknown -> Unknown lib/librdkafka-2.15.0/src/lz4hc.c LZ4HC_compress_generic_dictCtx
+    - indirect memory access is outside the resource projection lib/librdkafka-2.15.0/src/lz4hc.c:891
+    + unresolved resource identity `ctx` lib/librdkafka-2.15.0/src/lz4hc.c:891
+Unknown -> Unknown lib/librdkafka-2.15.0/src/lz4hc.c LZ4HC_encodeSequence
+    - indirect memory access is outside the resource projection lib/librdkafka-2.15.0/src/lz4hc.c:501
+    + unresolved resource identity `_anchor` lib/librdkafka-2.15.0/src/lz4hc.c:501
+    + unresolved resource identity `_ip` lib/librdkafka-2.15.0/src/lz4hc.c:501
+Unknown -> Safe lib/librdkafka-2.15.0/src/lz4hc.c LZ4HC_init_internal
+    - indirect memory access is outside the resource projection lib/librdkafka-2.15.0/src/lz4hc.c:102
+Unknown -> Unknown lib/librdkafka-2.15.0/src/lz4hc.c LZ4_compressHC_continue_generic
+    - call to uncontracted function `LZ4HC_init_internal` lib/librdkafka-2.15.0/src/lz4hc.c:1122
+    - indirect memory access is outside the resource projection lib/librdkafka-2.15.0/src/lz4hc.c:1126
+    + call to `LZ4HC_init_internal` retains `( const BYTE * ) src` in `ctxPtr->dictStart`, whose lifetime this body  lib/librdkafka-2.15.0/src/lz4hc.c:1122
+    + unresolved resource identity `ctxPtr` lib/librdkafka-2.15.0/src/lz4hc.c:1126
+Unknown -> Unknown lib/librdkafka-2.15.0/src/lz4hc.c LZ4_compress_HC_extStateHC_fastReset
+    - call to uncontracted function `LZ4HC_init_internal` lib/librdkafka-2.15.0/src/lz4hc.c:944
+    + call to `LZ4HC_init_internal` retains `( const BYTE * ) src` in `ctx->dictStart`, whose lifetime this body doe lib/librdkafka-2.15.0/src/lz4hc.c:944
+Unknown -> Unknown lib/librdkafka-2.15.0/src/lz4hc.c LZ4_loadDictHC
+    - call to uncontracted function `LZ4HC_init_internal` lib/librdkafka-2.15.0/src/lz4hc.c:1081
+    + call to `LZ4HC_init_internal` retains `( const BYTE * ) dictionary` in `ctxPtr->dictStart`, whose lifetime thi lib/librdkafka-2.15.0/src/lz4hc.c:1081
+Unknown -> Unknown lib/librdkafka-2.15.0/src/lz4hc.c LZ4_saveDictHC
+    - indirect memory access is outside the resource projection lib/librdkafka-2.15.0/src/lz4hc.c:1174
+    - indirect memory access is outside the resource projection lib/librdkafka-2.15.0/src/lz4hc.c:1183
+    + unresolved resource identity `streamPtr` lib/librdkafka-2.15.0/src/lz4hc.c:1174
+    + unresolved resource identity `streamPtr` lib/librdkafka-2.15.0/src/lz4hc.c:1183
+Unknown -> Unknown lib/librdkafka-2.15.0/src/rdkafka.c rd_kafka_share_segregate_and_dispatch_acks
+    - indirect memory access is outside the resource projection lib/librdkafka-2.15.0/src/rdkafka.c:3710
+    + unresolved resource identity `rkb` lib/librdkafka-2.15.0/src/rdkafka.c:3710
+Unknown -> Unknown lib/librdkafka-2.15.0/src/rdkafka_metadata_cache.c rd_kafka_metadata_cache_purge
+    - indirect memory access is outside the resource projection lib/librdkafka-2.15.0/src/rdkafka_metadata_cache.c:446
+Unknown -> Unknown lib/librdkafka-2.15.0/src/rdkafka_mock_cgrp.c rd_kafka_mock_cgrp_consumer_member_leave
+    - indirect memory access is outside the resource projection lib/librdkafka-2.15.0/src/rdkafka_mock_cgrp.c:1659
+    - unresolved resource identity `mcgrp` lib/librdkafka-2.15.0/src/rdkafka_mock_cgrp.c:1661
+Unknown -> Unknown lib/librdkafka-2.15.0/src/rdkafka_sasl_oauthbearer.c rd_kafka_oauthbearer_has_token
+    - indirect memory access is outside the resource projection lib/librdkafka-2.15.0/src/rdkafka_sasl_oauthbearer.c:242
+diagnostics gone 18 added 12
+saved sole 228 base sole 228 left 1 entered 1
+  left chunkio lib/chunkio/src/cio_chunk.c cio_chunk_get_content_end_pos Unknown
+  entered librdkafka lib/librdkafka-2.15.0/src/rdkafka_msg.c rd_kafka_message_set_headers

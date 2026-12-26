@@ -93,7 +93,7 @@ struct Run {
 /// Card FL-05: the analysis helper every case of this suite goes through; it
 /// reports each case to `verdict_lock_matches`'s replay (a no-op elsewhere).
 fn run(source: &str) -> Run {
-    let measured = run_unrecorded(source);
+    let measured = run_unrecorded(source, &contracts());
     let verdict = match measured.status {
         AnalysisStatus::Safe => "Safe",
         AnalysisStatus::Unsafe => "Unsafe",
@@ -108,7 +108,7 @@ fn run(source: &str) -> Run {
     measured
 }
 
-fn run_unrecorded(source: &str) -> Run {
+fn run_unrecorded(source: &str, contracts: &ResourceContracts) -> Run {
     let text = format!("{DECLARATIONS}\n{source}\n");
     let outcome = analyze_unrestricted_c11(
         &C11TranslationUnit {
@@ -116,7 +116,7 @@ fn run_unrecorded(source: &str) -> Run {
             ..Default::default()
         },
         "subject",
-        &contracts(),
+        contracts,
     )
     .unwrap_or_else(|error| panic!("fixture rejected by Clang: {error:?}\n{text}"));
     let summary = match &outcome {
@@ -280,6 +280,133 @@ fn rule_12h_round_3_keeps_every_other_cast_refused() {
     assert_not_safe("void subject(struct S *a) { q_free((void *)a->name); }");
 }
 
+/// Rule 78a's record: two pointers into one buffer, and an integer member.
+const SPAN: &str = "void q_transfer(void *p); struct R { char *start; char *end; __INT64_TYPE__ n; struct R *next; char buf[8]; }; void is_unknown2(struct R **p);";
+
+fn span(body: &str) -> String {
+    format!("{SPAN} {body}")
+}
+
+#[test]
+fn rule_78a_reads_an_integer_of_two_pointer_loads() {
+    if !clang_available() {
+        return;
+    }
+    for body in [
+        // `LZ4HC_init_internal` (lz4hc.c:102).
+        "__INT64_TYPE__ subject(struct R *r) { __SIZE_TYPE__ const d = (__SIZE_TYPE__)(r->end - r->start); return (__INT64_TYPE__)d; }",
+        // `cio_file_resize` (cio_file.c:1593).
+        "int subject(struct R *r) { int d = (r->end != ((void *)0)); return d; }",
+        "int subject(struct R *r) { int d; d = r->end == r->start; return d; }",
+        "int subject(struct R *r) { int d = r->end > r->start; return d; }",
+        "int subject(struct R *r) { int d = !r->end; return d; }",
+        "void subject(struct R *r) { r->n = r->end - r->start; }",
+        "void subject(struct R *r) { r->n = (r->start + r->n) - r->end; }",
+        // A live tracked base, read before its release.
+        "int subject(void) { struct R *r = q_alloc(); int d = r->end != 0; q_free(r); return d; }",
+        // An escaping base still live: the integer member's read of the same
+        // object (older rules) and the pair's.
+        "__INT64_TYPE__ subject(struct R **o) { struct R *r = q_alloc(); *o = r; __INT64_TYPE__ d = r->n; return d; }",
+        "__INT64_TYPE__ subject(struct R **o) { struct R *r = q_alloc(); *o = r; __INT64_TYPE__ d = r->end - r->start; return d; }",
+    ] {
+        assert_safe(&span(body));
+    }
+}
+
+#[test]
+fn rule_78a_decides_a_released_aliased_escaping_or_address_taken_base() {
+    if !clang_available() {
+        return;
+    }
+    for body in [
+        // Released, and released through an alias.
+        "__INT64_TYPE__ subject(void) { struct R *r = q_alloc(); q_free(r); __INT64_TYPE__ d = r->end - r->start; return d; }",
+        "int subject(void) { struct R *r = q_alloc(); q_free(r); int d = r->end != 0; return d; }",
+        "__INT64_TYPE__ subject(void) { struct R *r = q_alloc(); struct R *t = r; q_free(t); __INT64_TYPE__ d = r->end - r->start; return d; }",
+        "__INT64_TYPE__ subject(struct R *r) { q_free(r); __INT64_TYPE__ d = r->end - r->start; return d; }",
+        // Custody handed away.
+        "void subject(void) { struct R *r = q_alloc(); q_transfer(r); __INT64_TYPE__ d = r->end - r->start; (void)d; }",
+        // The base's address taken: a callee or an alias may rebind it.
+        "__INT64_TYPE__ subject(struct R *r) { is_unknown2(&r); __INT64_TYPE__ d = r->end - r->start; return d; }",
+        "__INT64_TYPE__ subject(struct R *r) { struct R **a = &r; q_free(*a); __INT64_TYPE__ d = r->end - r->start; return d; }",
+        // The read neither releases nor keeps the base: the leak stands.
+        "void subject(void) { struct R *r = q_alloc(); __INT64_TYPE__ d = r->end - r->start; (void)d; }",
+        // Escaped, then released here, through the place it escaped to, or
+        // maybe by an unread callee.
+        "__INT64_TYPE__ subject(struct R **o) { struct R *r = q_alloc(); *o = r; q_free(r); __INT64_TYPE__ d = r->end - r->start; return d; }",
+        "__INT64_TYPE__ subject(struct R **o) { struct R *r = q_alloc(); *o = r; q_free(*o); __INT64_TYPE__ d = r->end - r->start; return d; }",
+        "__INT64_TYPE__ subject(struct R **o) { struct R *r = q_alloc(); *o = r; is_unknown2(o); __INT64_TYPE__ d = r->end - r->start; return d; }",
+    ] {
+        assert_not_safe(&span(body));
+    }
+}
+
+#[test]
+fn rule_78a_keeps_every_other_operand_refused() {
+    if !clang_available() {
+        return;
+    }
+    for body in [
+        // An address made an integer.
+        "__INT64_TYPE__ subject(struct R *r) { __INT64_TYPE__ d = r->end - (char *)0; return d; }",
+        "__INT64_TYPE__ subject(struct R *r) { __INT64_TYPE__ d = (__INT64_TYPE__)r->end; return d; }",
+        // A pointer variable: no load states its custody, and its value may
+        // be a released pointer's, or an owned one's.
+        "__INT64_TYPE__ subject(struct R *r, char *p) { __INT64_TYPE__ d = r->end - p; return d; }",
+        "int subject(struct R *r, char *p) { q_free(p); int d = r->end == p; return d; }",
+        "__INT64_TYPE__ subject(struct R *r) { char *p = q_alloc(); q_free(p); __INT64_TYPE__ d = r->end - p; return d; }",
+        "int subject(struct R *r) { char *p = q_alloc(); q_free(p); int d = r->end == p; return d; }",
+        "void subject(struct R *r) { char *p = q_alloc(); __INT64_TYPE__ d = p - r->start; q_free(r->start + d); }",
+        // An address and a decayed array are no loads.
+        "__INT64_TYPE__ subject(struct R *r) { __INT64_TYPE__ d = r->end - r->buf; return d; }",
+        "__INT64_TYPE__ subject(struct R *r) { __INT64_TYPE__ d = r->end - &r->start[1]; return d; }",
+    ] {
+        assert_keeps_the_gate(&span(body));
+    }
+}
+
+/// The call-actual position needs a callee with an integer formal, so it runs
+/// under one more contract and outside the suite's lock.
+#[test]
+fn rule_78a_reads_a_pair_at_a_call_actual() {
+    if !clang_available() {
+        return;
+    }
+    let contracts = load_resource_contract_sources(&BTreeMap::from([
+        (
+            "q_base.qcore".to_owned(),
+            include_str!("fixtures/contracts/q_base.qv").to_owned(),
+        ),
+        (
+            "span.qcore".to_owned(),
+            "module contract;\nextern fn is_span(a: ptr<const, u8>, n: i64) -> i32\ncontract { requires resource_contract_v1; ensures normal resource_borrowed(a); ensures normal resource_borrowed(n); ensures normal resource_return_none(); };\n".to_owned(),
+        ),
+    ]))
+    .expect("the fixture contracts load");
+    let status = |body: &str| {
+        run_unrecorded(
+            &span(&format!(
+                "int is_span(const char *a, __INT64_TYPE__ n); {body}"
+            )),
+            &contracts,
+        )
+        .status
+    };
+    for body in [
+        "int subject(struct R *r) { return is_span(r->start, r->end - r->start); }",
+        "void subject(struct R *r) { is_span(r->start, r->end - r->start); }",
+        "int subject(struct R *r) { int d = is_span(r->start, r->end == r->start); return d; }",
+    ] {
+        assert_eq!(status(body), AnalysisStatus::Safe, "{body}");
+    }
+    for body in [
+        "void subject(void) { struct R *r = q_alloc(); q_free(r); is_span(0, r->end - r->start); }",
+        "void subject(struct R *r) { is_span(r->start, r->end - (char *)0); }",
+    ] {
+        assert_ne!(status(body), AnalysisStatus::Safe, "{body}");
+    }
+}
+
 /// Card FL-05: every case above, replayed through `run` and pinned by
 /// `locks/indirect_access_sole_residuals_r3.verdicts.lock` (verdict, complete diagnostic vector, source
 /// and contract digests). The inline assertions stay as written.
@@ -328,6 +455,18 @@ fn verdict_lock_matches() {
             (
                 "rule_12h_round_3_keeps_every_other_cast_refused",
                 rule_12h_round_3_keeps_every_other_cast_refused as fn(),
+            ),
+            (
+                "rule_78a_reads_an_integer_of_two_pointer_loads",
+                rule_78a_reads_an_integer_of_two_pointer_loads as fn(),
+            ),
+            (
+                "rule_78a_decides_a_released_aliased_escaping_or_address_taken_base",
+                rule_78a_decides_a_released_aliased_escaping_or_address_taken_base as fn(),
+            ),
+            (
+                "rule_78a_keeps_every_other_operand_refused",
+                rule_78a_keeps_every_other_operand_refused as fn(),
             ),
         ],
     );
