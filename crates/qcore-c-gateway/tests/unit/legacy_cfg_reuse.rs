@@ -517,6 +517,7 @@ const STATE: &[(&str, &str, Class)] = &[
     ("function_fragment.rs", "NEXT", Class::Apart),
     ("arm_obligations.rs", "INJECTED", Class::Test),
     ("arm_obligations.rs", "INJECTED_DECLARATIONS", Class::Test),
+    ("function_fragment.rs", "NEXT_DIR", Class::Test),
     ("gateway_rules.rs", "OFF", Class::Test),
     ("legacy_cfg_reuse.rs", "LAST", Class::Test),
     ("legacy_cfg_reuse.rs", "DROPPED", Class::Test),
