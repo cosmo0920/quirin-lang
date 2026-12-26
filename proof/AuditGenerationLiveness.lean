@@ -1,0 +1,39 @@
+-- SPDX-License-Identifier: Apache-2.0
+--
+-- Licensed under the Apache License, Version 2.0 (the "License");
+-- you may not use this file except in compliance with the License.
+-- You may obtain a copy of the License at
+--
+--     http://www.apache.org/licenses/LICENSE-2.0
+--
+-- Unless required by applicable law or agreed to in writing, software
+-- distributed under the License is distributed on an "AS IS" BASIS,
+-- WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+-- See the License for the specific language governing permissions and
+-- limitations under the License.
+
+import QCore.GenerationLiveness
+import QCore.Vectors.GenerationLivenessVectors
+
+-- Card CONF-LIFETIME-SOURCE-LOWERING (R01): the scoped-task route's Buffer
+-- generations on the event checker's lifetime projection.
+
+-- What admission means, clause by clause.
+#print axioms QCore.GenerationLiveness.scan_error_is_not_admitted
+#print axioms QCore.GenerationLiveness.admitted_facts
+
+-- Access after destroy, for every fact list and every kind of use, and the
+-- same after a successor generation is live; an address is not an identity.
+#print axioms QCore.GenerationLiveness.dead_generation_use_is_refused
+#print axioms QCore.GenerationLiveness.use_after_destroy_is_never_admitted
+#print axioms QCore.GenerationLiveness.stale_use_after_successor_is_never_admitted
+#print axioms QCore.GenerationLiveness.reused_identity_is_never_admitted
+#print axioms QCore.GenerationLiveness.address_as_identity_is_never_admitted
+
+-- Destroy without quiescence, and no generation left alive.
+#print axioms QCore.GenerationLiveness.destroy_waits_for_every_borrower
+#print axioms QCore.GenerationLiveness.admitted_generations_are_destroyed
+
+-- The single-source decision vectors shared with Rust.
+#print axioms QCore.Vectors.GenerationLivenessVectors.decide_symbols_vectors_hold
+#print axioms QCore.Vectors.GenerationLivenessVectors.decide_symbols_vectors_count

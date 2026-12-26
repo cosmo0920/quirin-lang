@@ -659,13 +659,15 @@ fn every_tracked_selector_word_stands_where_pinned() {
     // control): 161 -> 162 for both words. Card CONF-12 adds one more, the
     // CT46 task-buffer composed leg's fixture
     // (`compiler/tests/fixtures/task_mutex_share/ct46_task_buffer.qr`): 162 ->
-    // 163 for both words.
+    // 163 for both words. Card CONF-LIFETIME-SOURCE-LOWERING adds its case and
+    // three negative controls (`compiler/tests/fixtures/generation_liveness/`):
+    // 163 -> 167 for both words.
     assert_eq!(
         header,
         [
-            ("join", 163),
+            ("join", 167),
             ("mutex <", 1),
-            ("spawn", 163),
+            ("spawn", 167),
             ("task <", 1),
             ("throws < ArithmeticError", 4)
         ]
