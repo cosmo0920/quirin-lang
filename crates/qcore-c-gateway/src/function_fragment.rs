@@ -43,17 +43,23 @@ use serde::{Deserialize, Serialize};
 
 use crate::audit_ir_store::{MAX_OBJECT_BYTES, ObjectId, check_instruction_depth};
 use crate::diagnostic_presentation::{DiagnosticPresentation, DiagnosticSources};
+use crate::fragment_link_standing::{CalleeExportStanding, CallerLinkExpectation};
 use crate::index_extent::source_observations::{self, ObservationKind, SourceObservation};
 use crate::legacy_c::{
     AnalysisStatus, CCompilerDialect, CSourceInput, LegacyCfg, PreparedTranslationUnit,
     ResourceContracts, Token, UnrestrictedLegacyResult, analyze_prepared_translation_unit,
     build_function_cfg, function_names, matching, tokenize_with_conditionals,
 };
+use crate::member_run_facts::RunMemberFacts;
+use crate::sync_run_facts::RunSyncFacts;
 
 /// Binary `.qc` container magic bytes.
 pub const BINARY_MAGIC: [u8; 2] = *b"QC";
 /// Binary `.qc` container format version (big-endian `u16`).
-pub const BINARY_FORMAT_VERSION: u16 = 1;
+/// Version 2 (card FLW1) shifts the container format version alongside
+/// schema v15 so previously extracted v1 `.qc` containers can never be
+/// confused with v2/v15 fragments at the frame header level.
+pub const BINARY_FORMAT_VERSION: u16 = 2;
 /// Guard bytes that text-mode transfers corrupt (matches `.qo` checkpoints).
 pub const BINARY_GUARD: [u8; 4] = *b"\r\n\x1a\n";
 /// Schema version for `FunctionFragment` and `UnitFragmentManifest` payloads.
@@ -65,7 +71,10 @@ pub const BINARY_GUARD: [u8; 4] = *b"\r\n\x1a\n";
 /// Version 12 (fix-main-tests-4, rule 124) appends `LegacyInstruction::OffsetReturn`
 /// and narrows the plain-destructor withdrawal and the offset and typedef-cast
 /// return refusals, so no version-11 or older object is reused.
-pub const FRAGMENT_SCHEMA_VERSION: u32 = 14;
+/// Version 15 (card FLW1) adds per-TU `member_facts`, `sync_facts`,
+/// `link_exports`, and `caller_expectations` to `UnitFragmentManifest`; every
+/// version-14 or older object is refused fail-closed, never reused.
+pub const FRAGMENT_SCHEMA_VERSION: u32 = 15;
 /// Header length in bytes: magic(2) + version(2) + guard(4) + kind(1) + schema(4).
 const PRELUDE_LEN: usize = 13;
 
@@ -194,6 +203,46 @@ pub struct UnitFragmentManifest {
     /// unit's linked verdict, the unit verdict the standard per-unit route
     /// publishes for it; `None` when the extraction ran without a gate.
     pub unit_gate: Option<UnitGateRecord>,
+    /// Card FLW1 (schema v15): optional `postcard`-encoded per-TU
+    /// [`RunMemberFacts`] payload (`Option<Vec<u8>>` because `RunMemberFacts`
+    /// holds `OnceLock`/`Mutex` caches and does not derive `Clone`/`PartialEq`/`Eq`).
+    #[serde(default)]
+    pub member_facts: Option<Vec<u8>>,
+    /// Card FLW1 (schema v15): optional per-TU `10p`/`10q` [`RunSyncFacts`].
+    #[serde(default)]
+    pub sync_facts: Option<RunSyncFacts>,
+    /// Card FLW1 (schema v15): per-TU home-unit export standing indexed by
+    /// unqualified C symbol name for rule 40 cross-unit link-standing checks.
+    #[serde(default)]
+    pub link_exports: BTreeMap<String, CalleeExportStanding>,
+    /// Card FLW1 (schema v15): per-caller cross-unit link expectations indexed
+    /// by caller function name.
+    #[serde(default)]
+    pub caller_expectations: BTreeMap<String, Vec<CallerLinkExpectation>>,
+}
+
+impl UnitFragmentManifest {
+    /// Encode a [`RunMemberFacts`] value into the canonical `postcard` bytes
+    /// carried by [`Self::member_facts`].
+    pub fn encode_member_facts(facts: &RunMemberFacts) -> Result<Vec<u8>, String> {
+        postcard::to_allocvec(facts).map_err(|e| format!("member_facts encode: {e}"))
+    }
+
+    /// Decode [`Self::member_facts`] back into a [`RunMemberFacts`] value.
+    pub fn decode_member_facts(&self) -> Result<Option<RunMemberFacts>, String> {
+        let Some(bytes) = self.member_facts.as_deref() else {
+            return Ok(None);
+        };
+        let (facts, trailing): (RunMemberFacts, &[u8]) =
+            postcard::take_from_bytes(bytes).map_err(|e| format!("member_facts decode: {e}"))?;
+        if !trailing.is_empty() {
+            return Err(format!(
+                "member_facts payload has {} trailing byte(s)",
+                trailing.len()
+            ));
+        }
+        Ok(Some(facts))
+    }
 }
 
 /// Card **FB-PLUGIN-CHUNK-LIFECYCLE-AUDIT** (rule 110): the unit verdict the
@@ -899,6 +948,10 @@ pub fn extract_prepared_unit_gated(
                 unit_contracts_digest: String::new(),
                 functions: Vec::new(),
                 unit_gate: gate.and_then(|gate| gate.unit),
+                member_facts: None,
+                sync_facts: None,
+                link_exports: BTreeMap::new(),
+                caller_expectations: BTreeMap::new(),
             };
             let manifest_id = store.write_manifest(&manifest)?;
             ExtractionReceipt {
@@ -999,15 +1052,25 @@ pub fn contracts_digest(contracts: &ResourceContracts) -> String {
     .unwrap_or_default()
 }
 
-/// Symbol-scoped SHA-256 over ONLY the contracts for `symbols`.
+/// Symbol-scoped SHA-256 over ONLY the contracts for `symbols`, covering
+/// every contract table consulted for a symbol.
 fn symbols_contracts_digest(symbols: &BTreeSet<&str>, contracts: &ResourceContracts) -> String {
-    let slice: Vec<(&str, Option<&ResourceFunctionContract>)> = symbols
+    let slice: Vec<_> = symbols
         .iter()
-        .map(|&sym| (sym, contracts.functions().get(sym)))
+        .map(|&sym| {
+            (
+                sym,
+                contracts.functions().get(sym),
+                contracts.relational_contract(sym),
+                contracts.quant_variant_contract(sym),
+                contracts.retaining().get(sym),
+                contracts.owned_unless(sym),
+                contracts.written_on_return(sym),
+            )
+        })
         .collect();
-    with_platform_declarations(serde_json::to_vec(&slice), symbols, contracts)
-        .map(|bytes| qcore_schemas::sha256_hex(&bytes))
-        .unwrap_or_default()
+    let bytes = with_platform_declarations(serde_json::to_vec(&slice), symbols, contracts);
+    qcore_schemas::sha256_hex(&bytes.expect("serializable contracts"))
 }
 
 /// Symbol-scoped SHA-256 over ONLY the contracts for `function` and its
@@ -1039,20 +1102,7 @@ pub fn unit_contracts_digest(
             symbols.insert(callee.as_str());
         }
     }
-    // Stage 1's initialization observations consult both the ordinary and the
-    // return-code-specific out modes. Neither kind may survive a changed callee.
-    let selected: Vec<_> = symbols
-        .iter()
-        .map(|&symbol| {
-            (
-                symbol,
-                contracts.functions().get(symbol),
-                contracts.relational_contract(symbol),
-            )
-        })
-        .collect();
-    let selected = with_platform_declarations(serde_json::to_vec(&selected), &symbols, contracts);
-    qcore_schemas::sha256_hex(&selected.expect("serializable contracts"))
+    symbols_contracts_digest(&symbols, contracts)
 }
 
 /// Card PLATFORM-ONLY-DECLARATION-SCOPE: `selected` followed by the
@@ -1276,12 +1326,31 @@ fn extract_source_with_identity(
     let function_count = entries.len();
     let unit_label = unit_identity.unit_label.clone();
     let unit_contracts_digest = unit_contracts_digest(&entries, contracts);
+    let link_exports: BTreeMap<String, CalleeExportStanding> = entries
+        .iter()
+        .map(|entry| {
+            (
+                entry.function.clone(),
+                CalleeExportStanding {
+                    symbol: entry.function.clone(),
+                    unit_label: unit_identity.unit_label.clone(),
+                    config_id: unit_identity.compile_task_sha256.clone(),
+                    external_linkage: entry.linkage == FunctionLinkage::External,
+                    defined_signature: None,
+                },
+            )
+        })
+        .collect();
     let manifest = UnitFragmentManifest {
         unit_identity,
         preprocessing_error: None,
         unit_contracts_digest,
         functions: entries,
         unit_gate,
+        member_facts: None,
+        sync_facts: None,
+        link_exports,
+        caller_expectations: BTreeMap::new(),
     };
     let manifest_id = store.write_manifest(&manifest)?;
     Ok(ExtractionReceipt {
@@ -1457,5 +1526,434 @@ mod gate_tests {
         assert_eq!(gated["worse"].verdict, Verdict::Unsafe);
         assert_eq!(gated["unlisted"].verdict, Verdict::Unknown);
         assert_eq!(gated["untyped"].verdict, Verdict::Unknown);
+    }
+
+    fn temp_store(label: &str) -> (PathBuf, BinaryFragmentStore) {
+        static NEXT_DIR: AtomicU64 = AtomicU64::new(0);
+        let dir = std::env::temp_dir().join(format!(
+            "qcore-flw1-{label}-{}-{}",
+            std::process::id(),
+            NEXT_DIR.fetch_add(1, Ordering::Relaxed),
+        ));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).expect("create temp fragment store dir");
+        let store =
+            BinaryFragmentStore::new(&dir, MAX_OBJECT_BYTES).expect("create fragment store");
+        (dir, store)
+    }
+
+    #[test]
+    fn schema_v15_manifest_round_trip_preserves_link_standing_and_facts() {
+        use crate::fragment_link_standing::FragmentCallSignature;
+        use crate::sync_run_facts::SiteDecision;
+
+        let (dir, store) = temp_store("v15-roundtrip");
+        let identity = UnitIdentity {
+            unit_label: "src/worker.c".to_owned(),
+            source_path: "src/worker.c".to_owned(),
+            raw_source_sha256: "a".repeat(64),
+            preprocessed_sha256: Some("b".repeat(64)),
+            compile_task_sha256: "cfg-01".to_owned(),
+            dialect: "C11".to_owned(),
+        };
+
+        let member_facts = RunMemberFacts::new(
+            Vec::new(),
+            BTreeMap::from([("src/extra.cpp".to_owned(), "non-C unit".to_owned())]),
+        );
+        let encoded_member_facts =
+            UnitFragmentManifest::encode_member_facts(&member_facts).expect("encode member_facts");
+
+        let sync_facts = RunSyncFacts::from_verdicts(
+            [("worker_run", "loop_close", SiteDecision::Discharged)],
+            [("worker_run", "cond_wait", SiteDecision::Discharged)],
+            ["10p".to_owned()],
+        );
+
+        let link_exports = BTreeMap::from([
+            (
+                "worker_run".to_owned(),
+                CalleeExportStanding {
+                    symbol: "worker_run".to_owned(),
+                    unit_label: "src/worker.c".to_owned(),
+                    config_id: "cfg-01".to_owned(),
+                    external_linkage: true,
+                    defined_signature: Some(FragmentCallSignature::canonical(
+                        "int",
+                        ["void *"],
+                        false,
+                    )),
+                },
+            ),
+            (
+                "worker_helper".to_owned(),
+                CalleeExportStanding {
+                    symbol: "worker_helper".to_owned(),
+                    unit_label: "src/worker.c".to_owned(),
+                    config_id: "cfg-01".to_owned(),
+                    external_linkage: false,
+                    defined_signature: None,
+                },
+            ),
+        ]);
+
+        let caller_expectations = BTreeMap::from([(
+            "worker_run".to_owned(),
+            vec![CallerLinkExpectation {
+                callee: "external_sink".to_owned(),
+                declared_signature: Some(FragmentCallSignature::canonical(
+                    "void",
+                    ["const char *"],
+                    false,
+                )),
+                config_id: "cfg-01".to_owned(),
+            }],
+        )]);
+
+        let manifest = UnitFragmentManifest {
+            unit_identity: identity,
+            preprocessing_error: None,
+            unit_contracts_digest: "c".repeat(64),
+            functions: Vec::new(),
+            unit_gate: None,
+            member_facts: Some(encoded_member_facts),
+            sync_facts: Some(sync_facts),
+            link_exports,
+            caller_expectations,
+        };
+
+        let manifest_id = store.write_manifest(&manifest).expect("write v15 manifest");
+        let loaded = store
+            .read_manifest(&manifest_id)
+            .expect("read v15 manifest");
+        assert_eq!(loaded, manifest);
+
+        let decoded_member = loaded
+            .decode_member_facts()
+            .expect("decode member_facts")
+            .expect("member_facts present");
+        assert_eq!(decoded_member.unread, member_facts.unread);
+        assert!(decoded_member.units.is_empty());
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn schema_v14_frame_is_refused_fail_closed() {
+        let (dir, store) = temp_store("v14-refused");
+        let identity = UnitIdentity {
+            unit_label: "src/legacy.c".to_owned(),
+            source_path: "src/legacy.c".to_owned(),
+            raw_source_sha256: "1".repeat(64),
+            preprocessed_sha256: None,
+            compile_task_sha256: "cfg-legacy".to_owned(),
+            dialect: "C11".to_owned(),
+        };
+        let manifest = UnitFragmentManifest {
+            unit_identity: identity,
+            preprocessing_error: None,
+            unit_contracts_digest: String::new(),
+            functions: Vec::new(),
+            unit_gate: None,
+            member_facts: None,
+            sync_facts: None,
+            link_exports: BTreeMap::new(),
+            caller_expectations: BTreeMap::new(),
+        };
+
+        let mut frame = store
+            .encode_frame(BinaryObjectKind::UnitManifest, &manifest)
+            .expect("encode v15 frame");
+        assert_eq!(
+            u32::from_le_bytes([frame[9], frame[10], frame[11], frame[12]]),
+            15
+        );
+        // Downgrade the schema header to v14 and verify fail-closed refusal.
+        frame[9..13].copy_from_slice(&14u32.to_le_bytes());
+
+        let err = store
+            .decode_frame::<UnitFragmentManifest>(&frame, BinaryObjectKind::UnitManifest)
+            .expect_err("v14 frame must be refused fail-closed");
+        assert!(
+            err.contains("unsupported binary .qc schema version: 14"),
+            "unexpected error: {err}"
+        );
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn format_v1_frame_header_is_refused_fail_closed() {
+        let (dir, store) = temp_store("fmt-v1-refused");
+        let identity = UnitIdentity {
+            unit_label: "src/legacy_fmt.c".to_owned(),
+            source_path: "src/legacy_fmt.c".to_owned(),
+            raw_source_sha256: "2".repeat(64),
+            preprocessed_sha256: None,
+            compile_task_sha256: "cfg-legacy-fmt".to_owned(),
+            dialect: "C11".to_owned(),
+        };
+        let manifest = UnitFragmentManifest {
+            unit_identity: identity,
+            preprocessing_error: None,
+            unit_contracts_digest: String::new(),
+            functions: Vec::new(),
+            unit_gate: None,
+            member_facts: None,
+            sync_facts: None,
+            link_exports: BTreeMap::new(),
+            caller_expectations: BTreeMap::new(),
+        };
+
+        let mut frame = store
+            .encode_frame(BinaryObjectKind::UnitManifest, &manifest)
+            .expect("encode v2/v15 frame");
+        assert_eq!(u16::from_be_bytes([frame[2], frame[3]]), 2);
+        // Downgrade the container format version header to v1 and verify fail-closed refusal.
+        frame[2..4].copy_from_slice(&1u16.to_be_bytes());
+
+        let err = store
+            .decode_frame::<UnitFragmentManifest>(&frame, BinaryObjectKind::UnitManifest)
+            .expect_err("v1 format header must be refused fail-closed");
+        assert!(
+            err.contains("unsupported binary .qc format version: 1"),
+            "unexpected error: {err}"
+        );
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn extract_source_unit_populates_link_exports_from_extracted_functions() {
+        let (dir, store) = temp_store("extract-link-exports");
+        let source = r#"
+static int helper(void) { return 0; }
+int public_api(void) { return helper(); }
+"#;
+        let contracts = ResourceContracts::default();
+        let receipt = extract_source_unit(
+            &store,
+            "src/sample.c",
+            "src/sample.c",
+            source,
+            CCompilerDialect::C11,
+            &contracts,
+        )
+        .expect("extract source unit");
+
+        let manifest = store
+            .read_manifest(&receipt.manifest_id)
+            .expect("read extracted manifest");
+        assert_eq!(manifest.link_exports.len(), 2);
+
+        let helper = manifest
+            .link_exports
+            .get("helper")
+            .expect("helper export standing");
+        assert_eq!(helper.symbol, "helper");
+        assert_eq!(helper.unit_label, "src/sample.c");
+        assert_eq!(helper.config_id, manifest.unit_identity.compile_task_sha256);
+        assert!(!helper.external_linkage);
+        assert_eq!(helper.defined_signature, None);
+
+        let public_api = manifest
+            .link_exports
+            .get("public_api")
+            .expect("public_api export standing");
+        assert_eq!(public_api.symbol, "public_api");
+        assert_eq!(public_api.unit_label, "src/sample.c");
+        assert_eq!(
+            public_api.config_id,
+            manifest.unit_identity.compile_task_sha256
+        );
+        assert!(public_api.external_linkage);
+        assert_eq!(public_api.defined_signature, None);
+
+        assert!(manifest.member_facts.is_none());
+        assert!(manifest.sync_facts.is_none());
+        assert!(manifest.caller_expectations.is_empty());
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    fn sample_manifest_entry(function: &str, direct_callees: &[&str]) -> FunctionManifestEntry {
+        FunctionManifestEntry {
+            source_observations: Vec::new(),
+            function: function.to_owned(),
+            linkage: FunctionLinkage::External,
+            definition_line: 1,
+            direct_callees: direct_callees.iter().map(|s| (*s).to_owned()).collect(),
+            fragment_id: ObjectId::try_from("a".repeat(64)).expect("valid object id"),
+            has_cfg: true,
+        }
+    }
+
+    #[test]
+    fn quant_variants_contract_changes_both_function_and_unit_digests() {
+        use qcore_schemas::quant_variant_contract::{
+            QuantVariantArm, QuantVariantContract, QuantVariantFragment,
+        };
+        use qcore_schemas::relational_post::{RelationOp, ReturnRelation};
+
+        let callees = vec!["callee_qv".to_owned()];
+        let manifest_entries = vec![sample_manifest_entry("caller", &["callee_qv"])];
+
+        let mut contracts = ResourceContracts::default();
+        let fn_before = function_contracts_digest("caller", &callees, &contracts);
+        let unit_before = unit_contracts_digest(&manifest_entries, &contracts);
+
+        // Adding a quant_variant contract on a consulted callee must invalidate both digests.
+        let qv_v1 = QuantVariantContract {
+            subject_param: Some(0),
+            arms: vec![
+                QuantVariantArm {
+                    relation: ReturnRelation {
+                        op: RelationOp::Eq,
+                        constant: 0,
+                    },
+                    fragment: QuantVariantFragment::Out {
+                        param: 0,
+                        nullable: false,
+                    },
+                },
+                QuantVariantArm {
+                    relation: ReturnRelation {
+                        op: RelationOp::Ne,
+                        constant: 0,
+                    },
+                    fragment: QuantVariantFragment::None,
+                },
+            ],
+            base_contract: ResourceFunctionContract::default(),
+        };
+        contracts.insert_quant_variant("callee_qv", qv_v1);
+        let fn_after_add = function_contracts_digest("caller", &callees, &contracts);
+        let unit_after_add = unit_contracts_digest(&manifest_entries, &contracts);
+        assert_ne!(fn_before, fn_after_add);
+        assert_ne!(unit_before, unit_after_add);
+
+        // Mutating the quant_variant contract on the consulted callee must invalidate both again.
+        let qv_v2 = QuantVariantContract {
+            subject_param: Some(0),
+            arms: vec![
+                QuantVariantArm {
+                    relation: ReturnRelation {
+                        op: RelationOp::Eq,
+                        constant: 0,
+                    },
+                    fragment: QuantVariantFragment::Written { param: 0 },
+                },
+                QuantVariantArm {
+                    relation: ReturnRelation {
+                        op: RelationOp::Ne,
+                        constant: 0,
+                    },
+                    fragment: QuantVariantFragment::None,
+                },
+            ],
+            base_contract: ResourceFunctionContract::default(),
+        };
+        contracts.insert_quant_variant("callee_qv", qv_v2);
+        let fn_after_mutate = function_contracts_digest("caller", &callees, &contracts);
+        let unit_after_mutate = unit_contracts_digest(&manifest_entries, &contracts);
+        assert_ne!(fn_after_add, fn_after_mutate);
+        assert_ne!(unit_after_add, unit_after_mutate);
+
+        // Adding a quant_variant contract on an unrelated symbol must not change either digest.
+        contracts.insert_quant_variant(
+            "unrelated_callee",
+            QuantVariantContract {
+                subject_param: Some(0),
+                arms: vec![
+                    QuantVariantArm {
+                        relation: ReturnRelation {
+                            op: RelationOp::Eq,
+                            constant: 0,
+                        },
+                        fragment: QuantVariantFragment::Custody { param: 0 },
+                    },
+                    QuantVariantArm {
+                        relation: ReturnRelation {
+                            op: RelationOp::Ne,
+                            constant: 0,
+                        },
+                        fragment: QuantVariantFragment::None,
+                    },
+                ],
+                base_contract: ResourceFunctionContract::default(),
+            },
+        );
+        assert_eq!(
+            fn_after_mutate,
+            function_contracts_digest("caller", &callees, &contracts)
+        );
+        assert_eq!(
+            unit_after_mutate,
+            unit_contracts_digest(&manifest_entries, &contracts)
+        );
+    }
+
+    #[test]
+    fn written_on_return_contract_changes_both_function_and_unit_digests() {
+        use qcore_schemas::relational_post::{RelationOp, ReturnRelation, WrittenOnReturn};
+
+        let callees = vec!["callee_wor".to_owned()];
+        let manifest_entries = vec![sample_manifest_entry("caller", &["callee_wor"])];
+
+        let mut contracts = ResourceContracts::default();
+        let fn_before = function_contracts_digest("caller", &callees, &contracts);
+        let unit_before = unit_contracts_digest(&manifest_entries, &contracts);
+
+        // Adding a written_on_return contract on a consulted callee must invalidate both digests.
+        contracts.insert_written_on_return(
+            "callee_wor",
+            vec![WrittenOnReturn {
+                parameter: 0,
+                relation: ReturnRelation {
+                    op: RelationOp::Eq,
+                    constant: 0,
+                },
+            }],
+        );
+        let fn_after_add = function_contracts_digest("caller", &callees, &contracts);
+        let unit_after_add = unit_contracts_digest(&manifest_entries, &contracts);
+        assert_ne!(fn_before, fn_after_add);
+        assert_ne!(unit_before, unit_after_add);
+
+        // Mutating the written_on_return contract on the consulted callee must invalidate both again.
+        contracts.insert_written_on_return(
+            "callee_wor",
+            vec![WrittenOnReturn {
+                parameter: 1,
+                relation: ReturnRelation {
+                    op: RelationOp::Ge,
+                    constant: 0,
+                },
+            }],
+        );
+        let fn_after_mutate = function_contracts_digest("caller", &callees, &contracts);
+        let unit_after_mutate = unit_contracts_digest(&manifest_entries, &contracts);
+        assert_ne!(fn_after_add, fn_after_mutate);
+        assert_ne!(unit_after_add, unit_after_mutate);
+
+        // Adding a written_on_return contract on an unrelated symbol must not change either digest.
+        contracts.insert_written_on_return(
+            "unrelated_callee",
+            vec![WrittenOnReturn {
+                parameter: 0,
+                relation: ReturnRelation {
+                    op: RelationOp::Eq,
+                    constant: 0,
+                },
+            }],
+        );
+        assert_eq!(
+            fn_after_mutate,
+            function_contracts_digest("caller", &callees, &contracts)
+        );
+        assert_eq!(
+            unit_after_mutate,
+            unit_contracts_digest(&manifest_entries, &contracts)
+        );
     }
 }

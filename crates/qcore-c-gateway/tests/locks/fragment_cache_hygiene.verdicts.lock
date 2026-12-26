@@ -1,0 +1,149 @@
+{
+  "cases": {
+    "quant_variant_contract_edit_invalidates_component_cache#01": {
+      "contracts": "inline",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "cached: 0",
+        "caller.c::caller_qv: Safe"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "db903464ee2e371282ac74b9e81ba367d6ffcd71063ca97ed5a7ab0be4c62ea6",
+      "verdict": "Safe"
+    },
+    "quant_variant_contract_edit_invalidates_component_cache#02": {
+      "contracts": "inline",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "cached: 0",
+        "caller.c::caller_qv: Leak { acquisition_line: 7 }",
+        "caller.c::caller_qv: ReleaseAfterEscape { acquisition_line: 7 }",
+        "caller.c::caller_qv: Unsafe"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "db903464ee2e371282ac74b9e81ba367d6ffcd71063ca97ed5a7ab0be4c62ea6",
+      "verdict": "Unsafe"
+    },
+    "run_facts_do_not_poison_unscoped_component_cache#01": {
+      "contracts": "inline",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "cached: 0",
+        "caller.c::caller_fn: Safe",
+        "helper.c::helper_ok: Safe"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "e4d20f7dfe370705ca2f84dbf5d514aeffd6792f64505f54f4f094ec26117fd5",
+      "verdict": "Safe"
+    },
+    "run_facts_do_not_poison_unscoped_component_cache#02": {
+      "contracts": "inline",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "cached: 0",
+        "caller.c::caller_fn: Safe",
+        "helper.c::helper_ok: Safe"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "e4d20f7dfe370705ca2f84dbf5d514aeffd6792f64505f54f4f094ec26117fd5",
+      "verdict": "Safe"
+    },
+    "run_facts_do_not_poison_unscoped_component_cache#03": {
+      "contracts": "inline",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "cached: 2",
+        "caller.c::caller_fn: Safe",
+        "helper.c::helper_ok: Safe"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "e4d20f7dfe370705ca2f84dbf5d514aeffd6792f64505f54f4f094ec26117fd5",
+      "verdict": "Safe"
+    },
+    "run_facts_do_not_poison_unscoped_component_cache#04": {
+      "contracts": "inline",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "cached: 0",
+        "caller.c::caller_fn: Safe",
+        "helper.c::helper_ok: Safe"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "e4d20f7dfe370705ca2f84dbf5d514aeffd6792f64505f54f4f094ec26117fd5",
+      "verdict": "Safe"
+    },
+    "run_facts_do_not_poison_unscoped_component_cache#05": {
+      "contracts": "inline",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "cached: 0",
+        "caller.c::caller_fn: Safe",
+        "helper.c::helper_ok: Safe"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "e4d20f7dfe370705ca2f84dbf5d514aeffd6792f64505f54f4f094ec26117fd5",
+      "verdict": "Safe"
+    },
+    "run_facts_do_not_poison_unscoped_component_cache#06": {
+      "contracts": "inline",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "cached: 2",
+        "caller.c::caller_fn: Safe",
+        "helper.c::helper_ok: Safe"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "e4d20f7dfe370705ca2f84dbf5d514aeffd6792f64505f54f4f094ec26117fd5",
+      "verdict": "Safe"
+    },
+    "run_facts_do_not_poison_unscoped_component_cache#07": {
+      "contracts": "inline",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "cached: 0",
+        "caller.c::caller_fn: Safe",
+        "helper.c::helper_ok: Safe"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "e4d20f7dfe370705ca2f84dbf5d514aeffd6792f64505f54f4f094ec26117fd5",
+      "verdict": "Safe"
+    },
+    "run_facts_do_not_poison_unscoped_component_cache#08": {
+      "contracts": "inline",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "cached: 0",
+        "caller.c::caller_fn: Safe",
+        "helper.c::helper_ok: Safe"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "e4d20f7dfe370705ca2f84dbf5d514aeffd6792f64505f54f4f094ec26117fd5",
+      "verdict": "Safe"
+    },
+    "run_facts_do_not_poison_unscoped_component_cache#09": {
+      "contracts": "inline",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "cached: 2",
+        "caller.c::caller_fn: Safe",
+        "helper.c::helper_ok: Safe"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "e4d20f7dfe370705ca2f84dbf5d514aeffd6792f64505f54f4f094ec26117fd5",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "fragment_cache_hygiene"
+}

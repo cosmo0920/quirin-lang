@@ -155,7 +155,14 @@ fn recompose_command(arguments: &[String]) -> Result<bool, String> {
     let text = fs::read_to_string(&path).map_err(|error| format!("{}: {error}", path.display()))?;
     let checkpoint =
         parse_text(&text, format).map_err(|error| format!("{}: {error}", path.display()))?;
-    write(Path::new(output), &checkpoint.to_bytes()?)?;
+    let output = Path::new(output);
+    if let Some(parent) = output
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+    {
+        fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+    }
+    crate::checkpoint_run::write_atomically(output, &checkpoint.to_bytes()?)?;
     Ok(true)
 }
 

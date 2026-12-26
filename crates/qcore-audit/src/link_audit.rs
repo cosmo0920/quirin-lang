@@ -34,7 +34,9 @@ use qcore_c_gateway::audit_ir_store::MAX_OBJECT_BYTES;
 use qcore_c_gateway::function_fragment::{
     BinaryFragmentStore, extract_prepared_unit, extract_source_unit,
 };
-use qcore_c_gateway::function_linker::{ExternalLinkPremise, LinkAuditReport, link_audit_verbose};
+use qcore_c_gateway::function_linker::{
+    ExternalLinkPremise, LinkAuditReport, link_audit_with_context, link_context_from_manifests,
+};
 use qcore_c_gateway::legacy_c::{
     C11TranslationUnit, CCompilerDialect, CSourceInput, LegacyFunctionScope,
     prepare_translation_unit,
@@ -47,7 +49,7 @@ use serde::{Deserialize, Serialize};
 use crate::compile_db::{CompileEntry, compile_entries, compiler_options};
 
 pub const EXTRACT_USAGE: &str = "quirin-audit extract --out-dir DIR [--compile-db PATH] [--unit-request PATH] [--contracts MANIFEST] [--jobs N] [--verbose] [FILE.c...]";
-pub const LINK_AUDIT_USAGE: &str = "quirin-audit link-audit --fragments-dir DIR [--contracts MANIFEST] [--link-map PATH] [--report PATH] [--verbose]";
+pub const LINK_AUDIT_USAGE: &str = "quirin-audit link-audit --fragments-dir DIR [--contracts MANIFEST] [--link-map PATH] [--report PATH] [--enforce-link-standing] [--verbose]";
 pub const CLEAR_CACHE_USAGE: &str =
     "quirin-audit clear-cache (--fragments-dir DIR | --output DIR) [--verdicts-only]";
 
@@ -380,6 +382,7 @@ pub fn run_link_audit(args: &[String]) -> Result<LinkAuditReport, String> {
     let mut contracts_path: Option<PathBuf> = None;
     let mut link_map_path: Option<PathBuf> = None;
     let mut report_path: Option<PathBuf> = None;
+    let mut enforce_link_standing_flag = false;
     let mut verbose = false;
 
     let mut i = 0;
@@ -408,6 +411,9 @@ pub fn run_link_audit(args: &[String]) -> Result<LinkAuditReport, String> {
                 report_path = Some(PathBuf::from(
                     args.get(i).ok_or("--report requires a path")?,
                 ));
+            }
+            "--enforce-link-standing" => {
+                enforce_link_standing_flag = true;
             }
             "--verbose" | "-v" => {
                 verbose = true;
@@ -439,6 +445,8 @@ pub fn run_link_audit(args: &[String]) -> Result<LinkAuditReport, String> {
 
     let contracts = load_contracts(contracts_path.as_deref())?;
     let premise = load_link_premise(link_map_path.as_deref())?;
+    let enforce_link_standing = enforce_link_standing_flag || !premise.homes.is_empty();
+    let ctx = link_context_from_manifests(&manifests, enforce_link_standing);
     if verbose {
         eprintln!(
             "[link-audit] loaded {} binary manifest(s) from {}",
@@ -446,7 +454,7 @@ pub fn run_link_audit(args: &[String]) -> Result<LinkAuditReport, String> {
             fragments_dir.display()
         );
     }
-    let report = link_audit_verbose(&store, &manifests, &contracts, &premise, verbose)?;
+    let report = link_audit_with_context(&store, &manifests, &contracts, &premise, &ctx, verbose)?;
     if verbose {
         eprintln!(
             "[link-audit] audited {} function(s) across {} SCC(s) (peak_loaded_fragments={}, total_loads={}, relinked_components={}, relinked_functions={}, refuted={})",
@@ -458,6 +466,14 @@ pub fn run_link_audit(args: &[String]) -> Result<LinkAuditReport, String> {
             report.stats.relinked_functions,
             report.refuted_contracts.len(),
         );
+        if !report.cross_unit_link_refusals.is_empty() {
+            let refusal_count: usize = report.cross_unit_link_refusals.values().map(Vec::len).sum();
+            eprintln!(
+                "[link-audit] cross-unit link standing refusals: {} refusal(s) across {} caller(s)",
+                refusal_count,
+                report.cross_unit_link_refusals.len(),
+            );
+        }
     }
 
     let report_path = report_path.unwrap_or_else(|| fragments_dir.join("audit-result.json"));

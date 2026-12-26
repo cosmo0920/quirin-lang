@@ -123,6 +123,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [c-identity-sites-after-unbalanced-body](c-identity-sites-after-unbalanced-body/README.md) | C-IDENTITY-SITES-AFTER-UNBALANCED-BODY |
 
+| [cache-hygiene-audit](cache-hygiene-audit/README.md) | Cache Hygiene Audit (Card CF3) |
+
 | [call-boundary-acceptance-harness](call-boundary-acceptance-harness/README.md) | CALL-BOUNDARY-ACCEPTANCE-HARNESS: fixtures and a recorded run |
 
 | [call-boundary-relation-design](call-boundary-relation-design/README.md) | CALL-BOUNDARY-RELATION-DESIGN: specification and gap map |

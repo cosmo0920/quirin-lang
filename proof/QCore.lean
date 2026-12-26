@@ -287,6 +287,7 @@ import QCore.ForgetMarkedUse
 import QCore.ForgetPublishedJoin
 import QCore.FormalBindingEnvironments
 import QCore.FormalCallbackRegistryDelegation
+import QCore.FragmentCacheSoundness
 import QCore.FragmentFunctionLink
 import QCore.FrameEffectBinding
 import QCore.FrameHelperTask
