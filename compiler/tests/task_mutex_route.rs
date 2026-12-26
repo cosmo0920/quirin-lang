@@ -31,7 +31,6 @@ mod windows_c;
 
 #[cfg(target_os = "linux")]
 #[path = "../../tests/support/thread_sanitizer.rs"]
-#[allow(dead_code)]
 mod thread_sanitizer;
 
 #[path = "../../tests/support/task_mutex_observation.rs"]
