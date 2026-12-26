@@ -53,6 +53,7 @@ still refuses. All flow premises are O04-B08's, unchanged.
 | `crates/qcore-c-gateway/src/lib.rs` | `mod` line |
 | `proof/QCore/DefinedAliasMember.lean`, `proof/AuditDefinedAliasMember.lean` | Lean parity, 9 theorems |
 | `crates/qcore-c-gateway/tests/call_result_indirect_destination.rs` and its lock | New suite, 16 locked rows |
+| `docs/reports/libc-reading-site-evidence/bindings.json` | Re-pin: the whole-file digest of `typed_field_access.rs`. The edit only adds lines and leaves the pinned `fn scalar_pointer_result` unchanged; a sibling card editing that file needs the merged file's digest |
 | `tests/fixtures/adversarial_never_safe.json`, `tests/support/rule_entry_points.rs` | Rule enrolled with two never-`Safe` cases |
 
 ## 3. Controls
@@ -137,3 +138,5 @@ The entry is amended, not retired. Still refused:
 
 The scoped card gate receipt is [gate/gate.json](gate/gate.json). The suite, the
 full Lean audits and Windows-target Clippy of the gateway also ran on their own.
+A first gate run failed four reading-site tests on the digest re-pinned above; every
+other step passed.
