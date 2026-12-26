@@ -289,9 +289,9 @@ fn a_program_outside_the_shape_keeps_its_verdict_and_makes_no_claim() {
         "#import std.concurrency; concurrency checked;
 fn worker(n: i32) -> i32 { return n; }
 fn main() -> i32 effects { spawn, join, may_block } {
-    let one = 1;
+    let x = 1;
     thread scope s {
-        match spawn s worker(copy one) {
+        match spawn s worker(copy x) {
             Result::Ok { value: child } => { let a = join move child?; return a; }
             Result::Err { error: refused } => { return 0; }
         }
