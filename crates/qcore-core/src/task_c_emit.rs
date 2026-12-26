@@ -21,6 +21,7 @@ use std::fmt::Write;
 
 use crate::c_program::{self, Fragment, Section};
 use crate::diagnostic_log_c_emit;
+use crate::generation_liveness::GenerationLiveness;
 use crate::io_emit;
 use crate::scalar_calls_c_emit::{Helper, scalar_helper_definition};
 use crate::scalar_types::{self as st, ArithmeticError};
@@ -237,7 +238,11 @@ fn self_value(operand: &ScalarOperand, types: &SlotTypes, tail: &str) -> String 
         // the base is exactly the fact the holder must not be able to choose
         // (card `WRITE-LEND-TASKS-EXERCISE`).
         ScalarOperand::Lease { slot, low, .. } => {
-            format!("(struct qcore_task_value){{INT32_C({low}), s_{slot}.value.buffer{tail}}}")
+            // A handle's generation travels with its pointer.
+            format!(
+                "(struct qcore_task_value){{INT32_C({low}), s_{slot}.value.buffer{}}}",
+                tail.replacen("UINT64_C(0)", &format!("s_{slot}.value.generation"), 1)
+            )
         }
         ScalarOperand::Move(slot) | ScalarOperand::Loan { slot, .. } => {
             format!("s_{slot}.value")
@@ -389,9 +394,32 @@ fn source_lines(
 /// The **empty** site list is [`emit_task_c11`] above, so a task-route module
 /// travels this identical code path and its emitted C is byte-identical: there
 /// is no second backend to drift.
+///
+/// A module that carries generation-liveness evidence names every Buffer use
+/// by its handle (card `CONF-LIFETIME-NATIVE-HANDLE-IDENTITY`,
+/// [`handle_runtime`]); every other module keeps every byte it had.
 pub fn emit_task_c11_with_source_lines(
     checked: &CheckedTaskModule,
     sites: &[crate::composed_tasks::TaskIoSite],
+) -> TaskCEmission {
+    let handles = matches!(
+        checked.generation_liveness(),
+        GenerationLiveness::Checked(_)
+    );
+    emit(checked, sites, handles)
+}
+
+/// [`emit_task_c11`] with every Buffer use named by its handle, whether or not
+/// the module carries generation-liveness evidence. The trace a checked
+/// module prints is the same either way.
+pub fn emit_task_c11_naming_handles(checked: &CheckedTaskModule) -> TaskCEmission {
+    emit(checked, &[], true)
+}
+
+fn emit(
+    checked: &CheckedTaskModule,
+    sites: &[crate::composed_tasks::TaskIoSite],
+    handles: bool,
 ) -> TaskCEmission {
     let module = checked.module();
     let errors: BTreeMap<_, _> = module
@@ -437,7 +465,22 @@ pub fn emit_task_c11_with_source_lines(
     // A module whose task value carries the fixed-width union initializes it
     // explicitly in every positional initializer (`-Wmissing-field-initializers`);
     // every other module keeps its historical bytes.
-    let tail = if fixed.is_empty() { "" } else { ", {0}" };
+    let typed_tail = if fixed.is_empty() { "" } else { ", {0}" };
+    // A handle's generation stands between the pointer and that union.
+    let tail = if handles {
+        format!(", UINT64_C(0){typed_tail}")
+    } else {
+        typed_tail.to_owned()
+    };
+    let tail = tail.as_str();
+    // The Buffer a slot names, as the runtime's operations take it.
+    let object = |slot: &usize| {
+        if handles {
+            format!("s_{slot}.value.buffer, s_{slot}.value.generation")
+        } else {
+            format!("s_{slot}.value.buffer")
+        }
+    };
     let target = checked.target_assumption().or(module.target.as_ref());
     let fixed_results = module
         .functions
@@ -496,6 +539,10 @@ pub fn emit_task_c11_with_source_lines(
         }
         if !record_results.is_empty() && fragment.key == "task.runtime" {
             fragment.text = record_runtime(&fragment.text, &record_results);
+        }
+        // Before the nested rewrite, which renames the log calls.
+        if handles && fragment.key == "task.runtime" {
+            fragment.text = handle_runtime(&fragment.text);
         }
         // Card CONF-NESTED-WORKERS-SURFACE: the nested rewrite applies last,
         // to whichever runtime the module's values chose, so every log call
@@ -804,26 +851,34 @@ pub fn emit_task_c11_with_source_lines(
                         if let Some(payload) = typed_payload(*buffer) {
                             writeln!(
                                 source,
-                                "    {} = qcore_buffer_read_{payload}(s_{buffer}.value.buffer, context);",
-                                slot_expression(*value_slot, &types)
+                                "    {} = qcore_buffer_read_{payload}({}, context);",
+                                slot_expression(*value_slot, &types),
+                                object(buffer)
                             )
                             .unwrap();
                         } else {
-                            writeln!(source, "    s_{value_slot}.value.scalar = qcore_buffer_read(s_{buffer}.value.buffer, context);").unwrap();
+                            writeln!(
+                                source,
+                                "    s_{value_slot}.value.scalar = qcore_buffer_read({}, context);",
+                                object(buffer)
+                            )
+                            .unwrap();
                         }
                     }
                     InstructionKind::WriteBuffer { buffer, value } => {
                         if let Some(payload) = typed_payload(*buffer) {
                             writeln!(
                                 source,
-                                "    qcore_buffer_write_{payload}(s_{buffer}.value.buffer, {}, context);",
+                                "    qcore_buffer_write_{payload}({}, {}, context);",
+                                object(buffer),
                                 typed_operand(value, &types)
                             )
                             .unwrap();
                         } else {
                             writeln!(
                                 source,
-                                "    qcore_buffer_write(s_{buffer}.value.buffer, {}, context);",
+                                "    qcore_buffer_write({}, {}, context);",
+                                object(buffer),
                                 scalar(value)
                             )
                             .unwrap();
@@ -836,9 +891,10 @@ pub fn emit_task_c11_with_source_lines(
                     } => {
                         writeln!(
                             source,
-                            "    qcore_buffer_byte_write{}(s_{authority}.value.buffer, \
+                            "    qcore_buffer_byte_write{}({}, \
                              {} + UINT64_C({}), {}, context);",
                             typed_suffix(*authority),
+                            object(authority),
                             base(authority),
                             byte_index(index),
                             scalar(value)
@@ -853,16 +909,22 @@ pub fn emit_task_c11_with_source_lines(
                         writeln!(
                             source,
                             "    s_{value_slot}.value.scalar = \
-                             qcore_buffer_byte_read{}(s_{authority}.value.buffer, \
+                             qcore_buffer_byte_read{}({}, \
                              {} + UINT64_C({}), context);",
                             typed_suffix(*authority),
+                            object(authority),
                             base(authority),
                             byte_index(index)
                         )
                         .unwrap();
                     }
                     InstructionKind::DropBuffer { buffer } => {
-                        writeln!(source, "    qcore_buffer_drop(s_{buffer}.value.buffer, context); s_{buffer}.value.buffer = NULL;").unwrap();
+                        writeln!(
+                            source,
+                            "    qcore_buffer_drop({}, context); s_{buffer}.value.buffer = NULL;",
+                            object(buffer)
+                        )
+                        .unwrap();
                     }
                     InstructionKind::InitStackLocal {
                         value_slot,
@@ -991,20 +1053,24 @@ pub fn emit_task_c11_with_source_lines(
                             if stack_local_slots.contains(&lent_slot) {
                                 continue;
                             }
-                            let generation = format!("s_{lent_slot}.value.buffer->generation");
-                            writeln!(
-                                source,
-                                "        qcore_diagnostic_log(QCORE_LOG_TRACE, QCORE_DIAG_TASK_RETURN, borrower, {generation}, INT64_C(0), (const char *)0);"
-                            )
-                            .unwrap();
+                            lending_log(
+                                &mut source,
+                                handles,
+                                "QCORE_DIAG_TASK_RETURN",
+                                "borrower",
+                                lent_slot,
+                                0,
+                            );
                         }
                         for leased_slot in leased {
-                            let generation = format!("s_{leased_slot}.value.buffer->generation");
-                            writeln!(
-                                source,
-                                "        qcore_diagnostic_log(QCORE_LOG_TRACE, QCORE_DIAG_TASK_LEASE_RETURN, borrower, {generation}, INT64_C(0), (const char *)0);"
-                            )
-                            .unwrap();
+                            lending_log(
+                                &mut source,
+                                handles,
+                                "QCORE_DIAG_TASK_LEASE_RETURN",
+                                "borrower",
+                                leased_slot,
+                                0,
+                            );
                         }
                         source.push_str("    }\n");
                     }
@@ -1060,13 +1126,14 @@ pub fn emit_task_c11_with_source_lines(
                         if let ScalarOperand::Loan { slot, .. } = argument
                             && !stack_local_slots.contains(slot)
                         {
-                            let borrower = format!("s_{handle_slot}.handle->identity");
-                            let generation = format!("s_{slot}.value.buffer->generation");
-                            writeln!(
-                                source,
-                                "        qcore_diagnostic_log(QCORE_LOG_TRACE, QCORE_DIAG_TASK_LOAN, {borrower}, {generation}, INT64_C(0), (const char *)0);"
-                            )
-                            .unwrap();
+                            lending_log(
+                                &mut source,
+                                handles,
+                                "QCORE_DIAG_TASK_LOAN",
+                                &format!("s_{handle_slot}.handle->identity"),
+                                *slot,
+                                0,
+                            );
                         }
                         // A lease line carries its byte range packed into the
                         // event's value field: `low` in the high 32 bits,
@@ -1075,14 +1142,14 @@ pub fn emit_task_c11_with_source_lines(
                         // the packing is exact and the adapter unpacks it for
                         // the `QCORE_BUFFER_LEASE` rendering.
                         if let ScalarOperand::Lease { slot, low, high } = argument {
-                            let borrower = format!("s_{handle_slot}.handle->identity");
-                            let generation = format!("s_{slot}.value.buffer->generation");
-                            let packed = (low << 32) | high;
-                            writeln!(
-                                source,
-                                "        qcore_diagnostic_log(QCORE_LOG_TRACE, QCORE_DIAG_TASK_LEASE, {borrower}, {generation}, INT64_C({packed}), (const char *)0);"
-                            )
-                            .unwrap();
+                            lending_log(
+                                &mut source,
+                                handles,
+                                "QCORE_DIAG_TASK_LEASE",
+                                &format!("s_{handle_slot}.handle->identity"),
+                                *slot,
+                                (low << 32) | high,
+                            );
                         }
                     }
                     writeln!(source, "        goto qcore_block_{success};\n    }}").unwrap();
@@ -1097,7 +1164,13 @@ pub fn emit_task_c11_with_source_lines(
                         Some(payload) => (format!("_{payload}"), typed_operand(initial, &types)),
                         None => (String::new(), scalar(initial)),
                     };
-                    writeln!(source, "    s_{value_slot}.value.buffer = qcore_buffer_new{suffix}({operand}, context);\n    if (s_{value_slot}.value.buffer == NULL) goto qcore_block_{allocation_error};\n    goto qcore_block_{success};").unwrap();
+                    writeln!(source, "    s_{value_slot}.value.buffer = qcore_buffer_new{suffix}({operand}, context);\n    if (s_{value_slot}.value.buffer == NULL) goto qcore_block_{allocation_error};").unwrap();
+                    // The one place a handle's generation is read from memory:
+                    // the object was created by this thread in the line above.
+                    if handles {
+                        writeln!(source, "    s_{value_slot}.value.generation = s_{value_slot}.value.buffer->generation;").unwrap();
+                    }
+                    writeln!(source, "    goto qcore_block_{success};").unwrap();
                 }
                 TerminatorKind::TryOutcome {
                     result_slot,
@@ -1758,14 +1831,83 @@ static struct qcore_buffer *qcore_buffer_acquire(struct qcore_task_context *cont
 }
 "#;
 
+/// One lend or return line of the creator. Under `handles` it names the
+/// generation the lent slot was given, and a second line names the object's
+/// own generation if that is another one ([`handle_runtime`]).
+fn lending_log(
+    source: &mut String,
+    handles: bool,
+    kind: &str,
+    borrower: &str,
+    slot: usize,
+    value: u64,
+) {
+    let line = |generation: &str| {
+        format!(
+            "qcore_diagnostic_log(QCORE_LOG_TRACE, {kind}, {borrower}, {generation}, INT64_C({value}), (const char *)0);"
+        )
+    };
+    let object = format!("s_{slot}.value.buffer->generation");
+    if handles {
+        let given = format!("s_{slot}.value.generation");
+        writeln!(source, "        {}", line(&given)).unwrap();
+        writeln!(source, "        if ({object} != {given}) {}", line(&object)).unwrap();
+    } else {
+        writeln!(source, "        {}", line(&object)).unwrap();
+    }
+}
+
+/// The task runtime of a module whose Buffer uses are named by their handles
+/// (card `CONF-LIFETIME-NATIVE-HANDLE-IDENTITY`).
+///
+/// A task value carries, beside the pointer, the generation the handle was
+/// given when the Buffer was created; copying the value into a capture, an
+/// argument or a result copies both. Every operation on an existing Buffer
+/// takes that generation and logs its event under it. If the object holds
+/// another generation, the operation logs a **second** event under that one:
+/// after address reuse the first event names the dead generation, and a
+/// pointer that reached the wrong live object is still visible in the second.
+/// A result line names its Buffer by the handle alone; whatever the collector
+/// then does with the Buffer logs both.
+///
+/// A program without a stale or misdirected handle never logs a second event,
+/// so its trace is the one the plain runtime prints. Nothing here reads
+/// memory the plain runtime did not read.
+fn handle_runtime(runtime: &str) -> String {
+    const PARAMETER: &str = "struct qcore_buffer *buffer, ";
+    const OBJECT: &str = "buffer->generation";
+    let mut text = String::new();
+    let mut operation = false;
+    for line in runtime.split_inclusive('\n') {
+        if line.starts_with("static ") && line.contains(PARAMETER) {
+            operation = true;
+            text.push_str(&line.replacen(PARAMETER, &format!("{PARAMETER}uint64_t given, "), 1));
+        } else if operation && line.contains("_event(context, ") {
+            assert!(line.contains(OBJECT), "a Buffer event names its object");
+            text.push_str(&line.replacen(OBJECT, "given", 1));
+            write!(text, "    if ({OBJECT} != given) {}", line.trim_start()).unwrap();
+        } else {
+            operation &= line != "}\n";
+            text.push_str(line);
+        }
+    }
+    let text = replace_once(
+        &text,
+        "struct qcore_task_value { int32_t scalar; struct qcore_buffer *buffer; ",
+        "struct qcore_task_value { int32_t scalar; struct qcore_buffer *buffer; uint64_t generation; ",
+    );
+    text.replace("result.value.buffer->generation", "result.value.generation")
+        .replace("].buffer->generation", "].generation")
+}
+
 /// Replace `old` by `new` in `text`, which must hold `old` exactly once: a
-/// nested-runtime rewrite that misses its anchor is a backend defect, never a
+/// runtime rewrite that misses its anchor is a backend defect, never a
 /// silently different program.
 fn replace_once(text: &str, old: &str, new: &str) -> String {
     assert_eq!(
         text.matches(old).count(),
         1,
-        "nested runtime anchor must occur once: {old}"
+        "runtime anchor must occur once: {old}"
     );
     text.replacen(old, new, 1)
 }

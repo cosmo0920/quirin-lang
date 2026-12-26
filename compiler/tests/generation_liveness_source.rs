@@ -435,23 +435,25 @@ mod native {
     /// The emitted release of generation 1 on the success path, and the
     /// creation of generation 2 that follows it.
     const RELEASE_THEN_CREATE: &str =
-        "    qcore_buffer_drop(s_4.value.buffer, context); s_4.value.buffer = NULL;
+        "    qcore_buffer_drop(s_4.value.buffer, s_4.value.generation, context); s_4.value.buffer = NULL;
     s_11.value.buffer = qcore_buffer_new(INT32_C(42), context);
 ";
 
     /// Generation 1 destroyed before the second reader is joined. The return's
-    /// own log line is given the generation as a literal, so the only use of
-    /// the dead object left is the reader's.
+    /// log line names the handle, and its look at the object is left out, so
+    /// the only use of the dead object left is the reader's.
     fn with_early_destroy(emitted: &str) -> String {
         const COLLECT: &str = "        s_19.result = qcore_task_collect(s_7.handle);
         s_7.handle = NULL;
-        qcore_diagnostic_log(QCORE_LOG_TRACE, QCORE_DIAG_TASK_RETURN, borrower, s_4.value.buffer->generation,";
+        qcore_diagnostic_log(QCORE_LOG_TRACE, QCORE_DIAG_TASK_RETURN, borrower, s_4.value.generation, INT64_C(0), (const char *)0);
+";
+        const LOOK: &str = "        if (s_4.value.buffer->generation != s_4.value.generation) qcore_diagnostic_log(QCORE_LOG_TRACE, QCORE_DIAG_TASK_RETURN, borrower, s_4.value.buffer->generation, INT64_C(0), (const char *)0);
+";
         let early = replaced(
             emitted,
-            COLLECT,
+            &format!("{COLLECT}{LOOK}"),
             &format!(
-                "        qcore_buffer_drop(s_4.value.buffer, context);\n{}",
-                COLLECT.replace("s_4.value.buffer->generation", "UINT64_C(1)")
+                "        qcore_buffer_drop(s_4.value.buffer, s_4.value.generation, context);\n{COLLECT}"
             ),
         );
         replaced(
@@ -584,8 +586,8 @@ static int refuse_one_create(thrd_t *thread, thrd_start_t worker, void *argument
         let mutant = replaced(
             module.c_source.as_ref().unwrap(),
             RELEASE_THEN_CREATE,
-            "    qcore_buffer_drop(s_4.value.buffer, context);
-    (void)qcore_buffer_read(s_4.value.buffer, context);
+            "    qcore_buffer_drop(s_4.value.buffer, s_4.value.generation, context);
+    (void)qcore_buffer_read(s_4.value.buffer, s_4.value.generation, context);
     s_4.value.buffer = NULL;
     s_11.value.buffer = qcore_buffer_new(INT32_C(42), context);
 ",
@@ -627,49 +629,120 @@ static int refuse_one_create(thrd_t *thread, thrd_start_t worker, void *argument
     }
 
     /// Native use of a stale handle after its address was reused, sanitized.
-    /// AddressSanitizer has nothing to report: the address is live again.
+    /// AddressSanitizer has nothing to report: the address is live again. The
+    /// event names the generation the handle was given (card
+    /// `CONF-LIFETIME-NATIVE-HANDLE-IDENTITY`), so the check itself refuses.
     #[test]
     fn a_native_stale_handle_after_address_reuse_is_refused() {
         let module = compile(CASE).unwrap();
-        let emitted = module.c_source.as_ref().unwrap();
-        // The emitted read takes the generation from memory, which now holds
-        // the successor's. The events pass the checker; the run is still not
-        // one of the program's checked paths.
-        let through_memory = replaced(
-            emitted,
-            RELEASE_THEN_CREATE,
-            "    struct qcore_buffer *stale = s_4.value.buffer;
-    qcore_buffer_drop(s_4.value.buffer, context); s_4.value.buffer = NULL;
+        // Generation 1's slot keeps its handle past the drop.
+        const KEPT: &str = "    qcore_buffer_drop(s_4.value.buffer, s_4.value.generation, context);
     s_11.value.buffer = qcore_buffer_new(INT32_C(42), context);
-    (void)qcore_buffer_read(stale, context);
-",
-        );
-        let output = run(&through_memory, "", true);
-        assert!(output.status.success(), "{output:?}");
-        let facts = observed(&output);
-        assert!(check_facts(&facts).is_ok());
-        assert!(evidence(&module).path_of(&facts).is_none());
+";
+        let kept = replaced(module.c_source.as_ref().unwrap(), RELEASE_THEN_CREATE, KEPT);
+        // Each emitted use of generation 2, made through the kept slot.
+        let through_kept = |line: &str| {
+            assert!(kept.contains(line), "mutation anchor {line:?}");
+            kept.split_inclusive('\n')
+                .map(|text| {
+                    if text.contains(line) {
+                        text.replace("s_11.value", "s_4.value")
+                    } else {
+                        text.to_owned()
+                    }
+                })
+                .collect::<String>()
+        };
+        let read = LivenessFact::Access {
+            task: 0,
+            generation: 1,
+        };
+        for (stale, mutant) in [
+            (
+                read,
+                replaced(
+                    &kept,
+                    KEPT,
+                    &format!(
+                        "{KEPT}    (void)qcore_buffer_read(s_4.value.buffer, s_4.value.generation, context);\n"
+                    ),
+                ),
+            ),
+            (
+                fact("lend3g1"),
+                through_kept("QCORE_DIAG_TASK_LOAN, s_12.handle->identity, s_11"),
+            ),
+            (fact("read3g1"), through_kept("captures[0] = s_11.value")),
+            (
+                fact("return3g1"),
+                through_kept("QCORE_DIAG_TASK_RETURN, borrower, s_11"),
+            ),
+            (
+                fact("destroy0g1"),
+                through_kept("qcore_buffer_drop(s_11.value.buffer"),
+            ),
+        ] {
+            let output = run(&mutant, "", true);
+            assert!(output.status.success(), "{stale:?}: {output:?}");
+            let facts = observed(&output);
+            let successor = facts.iter().position(|fact| *fact == self::fact("create2"));
+            let late = &facts[successor.expect("generation 2 is created")..];
+            assert!(late.contains(&stale), "{stale:?}: {late:?}");
+            let refusal = check_facts(&facts).expect_err("the check refuses");
+            let named = match (stale, &refusal) {
+                // A lend gives the new borrower authority over generation 1,
+                // which makes its earlier destruction the first violation.
+                (LivenessFact::Lend { .. }, LivenessRefusal::Concurrency(found)) => {
+                    matches!(
+                        found[..],
+                        [Diagnostic::NonquiescentDestruction { resource: 1, .. }]
+                    )
+                }
+                // The third reader was never lent generation 1.
+                (LivenessFact::Return { .. }, refusal) => {
+                    *refusal
+                        == LivenessRefusal::LendOutsideWindow {
+                            borrower: 3,
+                            generation: 1,
+                        }
+                }
+                (_, LivenessRefusal::Concurrency(found)) => {
+                    matches!(found[..], [Diagnostic::DeadResource { resource: 1, .. }])
+                }
+                _ => false,
+            };
+            assert!(named, "{stale:?}: {refusal:?}");
+            assert!(evidence(&module).path_of(&facts).is_none());
+            if stale == read {
+                // Named by the object alone, as the log was before, the same
+                // read passes the check.
+                let mut by_object = facts.clone();
+                by_object.remove(facts.iter().rposition(|fact| *fact == stale).unwrap());
+                assert!(by_object.contains(&self::fact("read0g2")));
+                assert!(check_facts(&by_object).is_ok());
+            }
+        }
+    }
 
-        // The same read, logged under the generation the handle was given.
-        let through_handle = replaced(
-            emitted,
-            RELEASE_THEN_CREATE,
-            "    struct qcore_buffer *stale = s_4.value.buffer;
-    uint64_t stale_generation = stale->generation;
-    qcore_buffer_drop(s_4.value.buffer, context); s_4.value.buffer = NULL;
-    s_11.value.buffer = qcore_buffer_new(INT32_C(42), context);
-    qcore_buffer_event(context, 2, stale_generation, stale->payload);
-",
+    /// The other half: the right generation beside a pointer to another
+    /// object. The object's own generation is logged as well.
+    #[test]
+    fn a_native_misdirected_pointer_is_refused() {
+        let module = compile(CASE).unwrap();
+        let mutant = replaced(
+            module.c_source.as_ref().unwrap(),
+            "s_8.value.scalar = qcore_buffer_read(s_4.value.buffer,",
+            "struct qcore_buffer other = {UINT64_C(9), INT32_C(7)};
+    s_8.value.scalar = qcore_buffer_read(&other,",
         );
-        let output = run(&through_handle, "", true);
+        let output = run(&mutant, "", true);
         assert!(output.status.success(), "{output:?}");
         let facts = observed(&output);
-        assert!(matches!(
+        assert!(facts.contains(&fact("read0g1")));
+        assert_eq!(
             check_facts(&facts),
-            Err(LivenessRefusal::Concurrency(diagnostics))
-                if matches!(diagnostics[..], [Diagnostic::DeadResource { resource: 1, .. }])
-        ));
-        assert!(evidence(&module).path_of(&facts).is_none());
+            Err(LivenessRefusal::UncreatedGeneration(9))
+        );
     }
 
     /// ThreadSanitizer over the unmodified emission, unforced and under both

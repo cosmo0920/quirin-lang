@@ -107,6 +107,18 @@ read. Rule numbers and anchors are stable; backticked paths are repository-relat
     comparison with the module's checked paths (`LivenessEvidence::path_of`)
     beside the check. A slot stays bound after its drop on purpose, so that a
     stale use reaches the checker. `conf-lifetime-source-lowering`.
+    **Amended, card `CONF-LIFETIME-NATIVE-HANDLE-IDENTITY`: the sentence on
+    the emitted read log no longer holds for a module that carries liveness
+    evidence.** Its task values carry the generation the handle was given
+    beside the pointer, every Buffer event names that one, and a second event
+    names the object's own generation if it is another
+    (`task_c_emit::handle_runtime`, `QCore.NativeHandleIdentity`). A stale
+    handle after address reuse is then refused by the facts alone. Keep both
+    events: the handle's catches the stale use, the object's a misdirected
+    pointer. Keep the path comparison too: a value copied whole from the wrong
+    live slot agrees with its object. A module without the evidence keeps the
+    plain runtime, whose bytes the two F02 digests pin.
+    `conf-lifetime-native-handle-identity`.
 <!-- preserved:constraint-15n:end -->
 
 <a id="constraint-15o"></a>

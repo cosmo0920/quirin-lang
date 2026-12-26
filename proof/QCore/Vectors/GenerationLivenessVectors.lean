@@ -34,6 +34,8 @@ def decideSymbolsVectors : List ((List Symbol) × Verdict) :=
   , ([.create1, .spawn1, .lend1g1, .spawn2, .lend2g1, .read0g1, .read1g1, .join1, .return1g1, .read2g1, .join2, .return2g1, .destroy0g1, .create2, .spawn3, .lend3g1, .lend3g2, .read3g2, .join3, .return3g2, .destroy0g2], .concurrencyRefused)
   , ([.create1, .spawn1, .lend1g1, .join1, .destroy0g1, .create2, .return1g1, .destroy0g2], .concurrencyRefused)
   , ([.create1, .spawn1, .lend1g1, .spawn2, .lend2g1, .read0g1, .read1g1, .join1, .return1g1, .read2g1, .join2, .return2g1, .destroy0g1, .create2, .destroy0g1, .spawn3, .lend3g2, .read3g2, .join3, .return3g2, .destroy0g2], .concurrencyRefused)
+  , ([.create1, .destroy0g1, .create2, .read0g1, .read0g2, .destroy0g2], .concurrencyRefused)
+  , ([.create1, .destroy0g1, .create2, .read0g2, .destroy0g2], .admitted)
   , ([.create1, .destroy0g1, .create1, .destroy0g1], .reusedGeneration)
   , ([.create1, .create1, .destroy0g1], .reusedGeneration)
   , ([.read0g1, .create1, .destroy0g1], .uncreatedGeneration)
@@ -63,6 +65,6 @@ theorem decide_symbols_vectors_hold :
     decideSymbolsVectors.all (fun (a0, expected) => decideSymbols a0 == expected) = true := by
   decide
 
-theorem decide_symbols_vectors_count : decideSymbolsVectors.length = 35 := by decide
+theorem decide_symbols_vectors_count : decideSymbolsVectors.length = 37 := by decide
 
 end QCore.Vectors.GenerationLivenessVectors

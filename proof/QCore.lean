@@ -425,6 +425,7 @@ import QCore.MutexShareCrossArms
 import QCore.MutexShareCrossEmission
 import QCore.MutexSyncKinds
 import QCore.NameKeyedHolderShadowing
+import QCore.NativeHandleIdentity
 import QCore.NativeLibrary
 import QCore.NativeLibraryContract
 import QCore.NativeLibraryHeader
