@@ -2,7 +2,7 @@
   "schema": "quirin-amendments/2",
   "card": "SCALAR-CALLS-TYPE-SOUNDNESS",
   "base": "376d81b6d",
-  "measured_tip": "TIP",
+  "measured_tip": "820bde1c5",
   "increment_paragraph": "**Type soundness for a scalar-calls fragment (SCALAR-CALLS-TYPE-SOUNDNESS).** [The report](../../reports/scalar-calls-type-soundness/README.md) covers row R04. Lean now has a checker, a typing relation and an evaluator for functions over the fixed-width integers, `bool` and `unit`, with `let`s, checked arithmetic, comparisons, conversions and direct acyclic calls. It proves that every call of an accepted program returns a value of its declared type, raises a named arithmetic error, or reaches the step or call bound; it is never stuck. The Rust checker and evaluator are compared with these definitions on 798 programs, 439 of them refused. That correspondence is tested, not proved. No compiler behaviour, verdict or row changed.",
   "status_edits": [],
   "ledger": [
