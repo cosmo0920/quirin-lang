@@ -445,6 +445,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [corpus-repin](corpus-repin/README.md) | CORPUS-REPIN — re-measurement and deliberate re-pin of the four 185-unit artifacts |
 
+| [cross-module-pointer-link](cross-module-pointer-link/README.md) | Cross-Module Fragment & Pointer Linking — Specification and Test Plan (`FPL-E2E`) |
+
 | [cross-unit-obligation-carry](cross-unit-obligation-carry/README.md) | CROSS-UNIT-OBLIGATION-CARRY: a home row's residual obligations cross one import |
 
 | [cross-unit-relational-import](cross-unit-relational-import/README.md) | CROSS-UNIT-RELATIONAL-IMPORT: a home's relational disposition crosses one import |

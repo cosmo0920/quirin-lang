@@ -11,7 +11,7 @@
     "kind": "executable",
     "path": "quirin-zstd-check"
   },
-  "package_digest": "3a4cd94171718d2839938f544c77564a1080e143c94b7fba715a84e0bb5064b9",
+  "package_digest": "ffd6fc5e7dfe4cd8ec680a0b014deb99dbdfd753446d4029e57c6175a5898bdc",
   "targets": [
     {
       "library": "zstd",

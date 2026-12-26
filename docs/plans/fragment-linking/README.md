@@ -1,5 +1,14 @@
 # Fragment linking: resolve undefined pointer definitions and uses before the full link
 
+> **Status note:** The core engines and Lean parity proof for cards 3–6
+> (`FRAGMENT-PARTIAL-LINK`, `CROSS-MODULE-POINTER-PLACE-IDENTITY`,
+> `CROSS-MODULE-POINTER-USE-SUMMARY`, `CROSS-MODULE-POINTER-LINK`, and
+> `proof/QCore/CrossModulePointerLink.lean`) are documented in
+> [docs/reports/cross-module-pointer-link/README.md](../../reports/cross-module-pointer-link/README.md).
+> Cards 1–2 (`CROSS-MODULE-POINTER-CENSUS`, `FRAGMENT-SYMBOL-TABLE`) and full
+> `link-audit` / corpus wiring remain queued below. All original design rules
+> below are unchanged.
+
 Plan, 2026-12-26. The cards are queued: nothing here is implemented, measured or launched.
 
 User requests of 2026-12-26: link pointer usages across modules, as queued cards; and extract

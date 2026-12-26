@@ -1,0 +1,77 @@
+{
+  "cases": {
+    "end_to_end_place_identity_use_summary_and_closed_world_pointer_link#01": {
+      "contracts": "none",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "place link: None"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "17eb3c0168d0d7b21ede5481150f17233427d89833ec121b4dbc4fb96cfab71e",
+      "verdict": "Unknown"
+    },
+    "end_to_end_place_identity_use_summary_and_closed_world_pointer_link#02": {
+      "contracts": "none",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "place link: Some(DischargedSingleOwnerSingleReleaser { place_key: \"record_field:x86_64-pc-linux-gnu:flb_holder:buf@0+8:void *#10df2828978df17f324caff6cca3512ce66fcf598ca2a70911375ae0c6716b0d\", owner_unit: \"owner.c\", releaser_unit: \"teardown.c\" })"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "c1b23520dd394788b3b64ce0700b8fafe29b85dd5f6d69bff1c9b0569c5cc24a",
+      "verdict": "Unknown"
+    },
+    "end_to_end_place_identity_use_summary_and_closed_world_pointer_link#03": {
+      "contracts": "none",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "place link: Some(Unknown { place_key: \"record_field:x86_64-pc-linux-gnu:flb_holder:buf@0+8:void *#10df2828978df17f324caff6cca3512ce66fcf598ca2a70911375ae0c6716b0d\", reason: RuntimePluginCanNamePlace })"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "a26ca225f3aeebb80350e538f45ad2d54b37bea397618dac24cbc08feb652d76",
+      "verdict": "Unknown"
+    },
+    "end_to_end_place_identity_use_summary_and_closed_world_pointer_link#04": {
+      "contracts": "none",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "place link: Some(Unknown { place_key: \"record_field:x86_64-pc-linux-gnu:flb_holder:buf@0+8:void *#10df2828978df17f324caff6cca3512ce66fcf598ca2a70911375ae0c6716b0d\", reason: OpenUnitSummary { unit: \"reader.c\", causes: [\"PointerCast\"] } })"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "60b9c100c619fe1a6b82079a147a93f1ace827706f803e287f44fb68ebdff9e1",
+      "verdict": "Unknown"
+    },
+    "partial_link_order_independent_across_all_three_unit_permutations#01": {
+      "contracts": "none",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "8364361b69effc8f3227dd752b6ba79658d60383555cd3cb3c064598298db778",
+      "verdict": "Unknown"
+    },
+    "partial_link_order_independent_across_all_three_unit_permutations#02": {
+      "contracts": "none",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "44dfdb35c05288b2709315d6398aed798a49af837af57fcaaaf334187368a83f",
+      "verdict": "Safe"
+    },
+    "partial_link_order_independent_across_all_three_unit_permutations#03": {
+      "contracts": "none",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "b42be088ba96672541b14571b1adfb27c296cf671cec35a11a9127caeda1bff9",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "cross_module_pointer_link_e2e"
+}
