@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1162
+  "named_followups": 1168
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -15898,6 +15898,48 @@
    "title": "Six Fluent Bit condvar uses are refused because their init is not derived",
    "why": "Precision, rule 10q. Found by CONDVAR-NEVER-INITIALISED (base 8d1b6b17a). On Fluent Bit 1a9b0d532 and 046accf6 (line in the second after a slash) six uses move from Discharged to Unresolved, and by reading each condvar is initialised: lib/monkey/mk_server/mk_scheduler.c:456 (another mk_server comes from mk_mem_alloc, which is not read); plugins/filter_kubernetes/kubernetes.c:917/913 (init and signal are under two flags that agree); src/flb_input_thread.c:717/693 and :734/710 (a test in another program declares an instance it never initialises); tests/internal/thread_storage.c:40/39 (a pointer to a local condvar, thread->cond); tests/internal/downstream_worker.c:160 (the declaring function has a goto, so its body is not read). DISCHARGE: recover them one cause at a time (raw objects separated by linked program, a read allocator wrapper, a pointer to a condvar followed, bodies with a forward goto read, correlated flags), each with a control where the object really is uninitialised.",
    "source": "docs/reports/condvar-never-initialised/README.md"
+  },
+  {
+   "id": "CROSS-MODULE-POINTER-CENSUS",
+   "title": "No census of the places through which a pointer crosses translation units",
+   "why": "USER REQUEST 2026-12-26: link pointer usages across modules, as queued cards. Rules 4c and 40 import a callee summary for one direct call; nothing follows a pointer stored in one unit and read or released in another. DISCHARGE: on Fluent Bit 1a9b0d532, count crossing places by kind (record field, external global, out parameter, callback user data), with their storing, reading and releasing units and the Unknown functions each blocks alone; no verdict changes. The ranking selects the first kind for the next three cards.",
+   "source": "docs/plans/fragment-linking/README.md",
+   "recorded_by": "CROSS-MODULE-POINTER-LINKS"
+  },
+  {
+   "id": "FRAGMENT-SYMBOL-TABLE",
+   "title": "A function fragment records its callees but no other undefined symbol, and not which obligation waits for it",
+   "why": "USER REQUEST 2026-12-26: fragments that link undefined definitions and usages before the complete link, as lld does. A .qc fragment lists direct_callees only and one typed verdict. DISCHARGE: every fragment and manifest lists its defined symbols, its undefined symbols (callee, global, record-field place, callback slot) and each use site with the obligation that waits for it; link-audit reports what stays undefined; no verdict changes; a control per symbol kind.",
+   "source": "docs/plans/fragment-linking/README.md",
+   "recorded_by": "CROSS-MODULE-POINTER-LINKS"
+  },
+  {
+   "id": "FRAGMENT-PARTIAL-LINK",
+   "title": "The function linker cannot discharge an obligation by resolving a symbol, and has no partial link",
+   "why": "Queued after FRAGMENT-SYMBOL-TABLE and FUNCTION-LINKER-CONTRACTS-WITHOUT-TARGET. A relinked verdict is joined with the fragment's typed verdict (QCore.FunctionLinkerParity.relink_never_promotes), so resolution cannot improve a row. DISCHARGE: for function symbols, named waiting obligations with the states undefined, resolved and discharged; a mergeable partial link whose result does not depend on order; Lean: a linked Safe needs every waiting obligation discharged and every other part of the row already Safe; all other rows keep the join; duplicate, weak or type-different definitions refuse. USER DECISION 2026-12-26: \"yes, extend the function linker and use the linked executable\": built in extract / link-audit, with link facts from prepare --link's quirin-link-resolution/1 artifact under rule 40's conditions, not a hand-written map.",
+   "source": "docs/plans/fragment-linking/README.md",
+   "recorded_by": "CROSS-MODULE-POINTER-LINKS"
+  },
+  {
+   "id": "CROSS-MODULE-POINTER-PLACE-IDENTITY",
+   "title": "A record field or global has no identity shared by the units of one linked program",
+   "why": "Queued after CROSS-MODULE-POINTER-CENSUS and FRAGMENT-SYMBOL-TABLE. DISCHARGE: a place identity (record tag, field path, Clang layout; the linked definition for a global) checked per unit on rule 40's link facts, refusing a layout difference, a tag compared by name only, unions, bit-fields, record casts, static or duplicate definitions and dynamic relocation, with Lean parity. It names a field of a type and never proves two objects equal. Uses LINK-STANDING-INDIRECT-RECORD-IDENTITY's transitive layout comparison.",
+   "source": "docs/plans/fragment-linking/README.md",
+   "recorded_by": "CROSS-MODULE-POINTER-LINKS"
+  },
+  {
+   "id": "CROSS-MODULE-POINTER-USE-SUMMARY",
+   "title": "A unit exports no summary of its uses of a shared pointer place",
+   "why": "Queued after CROSS-MODULE-POINTER-PLACE-IDENTITY. DISCHARGE: each unit exports per place every store, read, borrow, release and escape with guard and thread context, digest-bound and replayed as a rule 4c home is; any access it cannot read makes the summary open, with a control per open cause and Lean parity.",
+   "source": "docs/plans/fragment-linking/README.md",
+   "recorded_by": "CROSS-MODULE-POINTER-LINKS"
+  },
+  {
+   "id": "CROSS-MODULE-POINTER-LINK",
+   "title": "Uses of one pointer place in several units are never joined",
+   "why": "Queued after CROSS-MODULE-POINTER-USE-SUMMARY and FRAGMENT-PARTIAL-LINK. DISCHARGE: an opt-in join over the closed set of linked units that decides a place only when every unit able to name it has a complete summary; an open or missing unit, or a run-time loaded plugin able to name it, keeps Unknown. First slice: a field with one storing owner and one releasing unit. Cross-unit accusations stay Unknown until one path and one object are shown. Lean: adding a unit never turns Unknown into Safe. All routes byte-identical when off.",
+   "source": "docs/plans/fragment-linking/README.md",
+   "recorded_by": "CROSS-MODULE-POINTER-LINKS"
   }
  ],
  "updated": "Completed plugin premise integration; exact hand-maintained union retains810followups, borrowed measured-source8419Rust/354Lean/freshcard133provider, exact source equivalence checked; authoritative root committed-matrix Python confirmation in integration receipt. CMetrics map/opts API model specifications added at the explicit user request. Eight declared-model API contracts remain outside interpreted views, with CMT-MAP-OPTS-CONTRACT-ADOPTION and CMT-LABELED-HASH-ZERO-STATIC-STORAGE Open. No trusted API coverage is claimed; the source gate is recorded by this card alongside its separate initializer native checkpoint. W48-CMT-TRACKED-INTERIOR-SELF-INIT implements rule 36b's checked initializer effect transport for an exact live owned root or embedded record, retaining actual self writes, invalidating aliased member facts and preserving resource obligations; nondefault custody frames refuse and no ordinary summary is exported. The canonical CFL intrusive_list.qv declares matching audit preconditions/effects; two CMetrics .qv modules add six map and two opts lifecycle models, including transitive ownership, partial failure, borrowed results and uncleared cleanup fields. All remain outside interpreted views; checked API adoption and labeled zero-hash storage accounting have named Open follow-ups. Fresh BASE/planner precedes prediction f18d96065 and implementation; the later contract amendment 08da23123 precedes .qv edits. Native corpus BASE/TIP Safe/Unknown/Pending/provisional-Unsafe: 1009 / 3816 / 0 / 9 to 1011 / 3814 / 0 / 9; full system/slice, 5781 NULL dictionaries and runtime projections are compared, 241 semantic leaves accounted, zero unexplained leaves and no prior Safe loss. Gate 8654 Rust / 370 Lean / 374 Python, provider 133 Rust / 25 Python and all five package verifies pass. The actual deep source reader uses 328 KiB below 1 MiB. Full getter closure remains Open; W48-CMT-SELF-INIT-DISJOINT-FRAMES tracks the next bounded frame extension, and W48-EXACT-RETURN-WITNESS-PRECISION is unchanged. Native evidence is isolated to measured e92d8aef35a8bd14550e90219d19a56eb3b196e7; later source gate 2d0d85299b830aa24d7f200d63a308653582363f validates the added declared API models separately; see docs/reports/w48-cmt-tracked-interior-self-init/README.md."

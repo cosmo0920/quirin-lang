@@ -39,6 +39,7 @@ pub mod audit_ir;
 pub mod audit_ir_capture;
 pub mod audit_ir_store;
 pub mod diagnostic_presentation;
+pub mod fragment_link_standing;
 pub mod function_fragment;
 pub mod function_linker;
 pub mod intrusive_list_init;

@@ -47,14 +47,79 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
+use serde::{Deserialize, Serialize};
+
 use crate::callback_member_closure::{Closure, Flow, MemberFacts, Prepared, closure_prepared};
+
+mod units_serde {
+    use std::fmt;
+
+    use serde::de::{Error as DeError, SeqAccess, Visitor};
+    use serde::ser::Error as SerError;
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+    use crate::callback_member_closure::MemberFacts;
+
+    pub fn serialize<S: Serializer>(
+        units: &[MemberFacts],
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        if serializer.is_human_readable() {
+            units.serialize(serializer)
+        } else {
+            // `MemberFacts` uses `skip_serializing_if` and internally-tagged
+            // enums (`Flow`, `OpaqueTarget`) that non-self-describing binary
+            // formats such as `postcard` cannot deserialize directly; encode
+            // the unit vector as canonical JSON bytes inside binary frames.
+            let json = serde_json::to_vec(units).map_err(S::Error::custom)?;
+            serializer.serialize_bytes(&json)
+        }
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Vec<MemberFacts>, D::Error> {
+        if deserializer.is_human_readable() {
+            Vec::<MemberFacts>::deserialize(deserializer)
+        } else {
+            struct BytesVisitor;
+            impl<'de> Visitor<'de> for BytesVisitor {
+                type Value = Vec<u8>;
+
+                fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                    f.write_str("JSON-encoded MemberFacts byte buffer")
+                }
+
+                fn visit_bytes<E: DeError>(self, v: &[u8]) -> Result<Self::Value, E> {
+                    Ok(v.to_vec())
+                }
+
+                fn visit_byte_buf<E: DeError>(self, v: Vec<u8>) -> Result<Self::Value, E> {
+                    Ok(v)
+                }
+
+                fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
+                    let mut out = Vec::with_capacity(seq.size_hint().unwrap_or(0));
+                    while let Some(byte) = seq.next_element::<u8>()? {
+                        out.push(byte);
+                    }
+                    Ok(out)
+                }
+            }
+
+            let bytes = deserializer.deserialize_byte_buf(BytesVisitor)?;
+            serde_json::from_slice(&bytes).map_err(D::Error::custom)
+        }
+    }
+}
 
 /// What the pre-pass read: every read unit's facts, the declared
 /// registrations and stated defaults as one more unit, and the units it could
 /// not read although they may name a token of a member's closure.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Serialize, Deserialize)]
 pub struct RunMemberFacts {
     /// Every unit read for its facts, then the declarations' unit.
+    #[serde(with = "units_serde")]
     pub units: Vec<MemberFacts>,
     /// A unit that may name a token of a member's closure but whose facts
     /// were not read (a C++ or assembly unit, a failed preprocessing or
@@ -71,12 +136,15 @@ pub struct RunMemberFacts {
     /// final tokens.
     pub checked: BTreeSet<String>,
     /// The units' stores by normal key, built once.
+    #[serde(skip)]
     prepared: OnceLock<Prepared>,
     /// Every function the facts name as a value, built once.
+    #[serde(skip)]
     named_functions: OnceLock<BTreeSet<String>>,
     /// Card ADMIN-UNIT-SLOWDOWN: every member's closure already computed
     /// ([`Self::closure`]). Like `prepared`, it rests on the facts above not
     /// changing once one was asked for.
+    #[serde(skip)]
     closures: Mutex<BTreeMap<String, Closure>>,
 }
 
@@ -93,6 +161,95 @@ impl RunMemberFacts {
             named_functions: OnceLock::new(),
             closures: Mutex::default(),
         }
+    }
+
+    /// Card **LINKER-RUN-MEMBER-FACTS** (FFL1): monotonically combine `other`
+    /// into `self`, uniting unit facts and unread sets while preserving
+    /// fail-closed scoping and opening invariants:
+    ///
+    /// * every unit in `other.units` is appended to `self.units`, so all
+    ///   stores, calls, address-taken flags, opaque writes and open flows
+    ///   from both sides are retained;
+    /// * `unread` is the union of both sides' unread units;
+    /// * an unread unit remains in `scoped` only if every side that marks it
+    ///   unread also scopes it, with the union of its named tokens (if any
+    ///   side leaves it unscoped, it stays unscoped and opens every member);
+    /// * `checked` is intersected across sides that contribute a surviving
+    ///   scoped unit, so a token never checked against a scoped unit still
+    ///   opens that member;
+    /// * all derived caches (`prepared`, `named_functions`, `closures`) are
+    ///   invalidated.
+    pub fn merge(&mut self, other: Self) {
+        self.units.extend(other.units);
+
+        let self_unread = std::mem::take(&mut self.unread);
+        let self_scoped = std::mem::take(&mut self.scoped);
+        let self_checked = std::mem::take(&mut self.checked);
+
+        let mut merged_unread = self_unread.clone();
+        for (unit, why) in &other.unread {
+            merged_unread
+                .entry(unit.clone())
+                .and_modify(|existing| {
+                    if why < existing {
+                        existing.clone_from(why);
+                    }
+                })
+                .or_insert_with(|| why.clone());
+        }
+
+        let mut merged_scoped = BTreeMap::new();
+        let mut self_contributed_scoped = false;
+        let mut other_contributed_scoped = false;
+
+        for unit in merged_unread.keys() {
+            let in_self = self_unread.contains_key(unit);
+            let in_other = other.unread.contains_key(unit);
+            let self_tokens = in_self.then(|| self_scoped.get(unit)).flatten();
+            let other_tokens = in_other.then(|| other.scoped.get(unit)).flatten();
+
+            // Fail-closed: if a side lists `unit` as unread without scoping
+            // it, `unit` opens every member and must stay unscoped.
+            if (in_self && self_tokens.is_none()) || (in_other && other_tokens.is_none()) {
+                continue;
+            }
+
+            let mut combined = BTreeSet::new();
+            if let Some(tokens) = self_tokens {
+                self_contributed_scoped = true;
+                combined.extend(tokens.iter().cloned());
+            }
+            if let Some(tokens) = other_tokens {
+                other_contributed_scoped = true;
+                combined.extend(tokens.iter().cloned());
+            }
+            merged_scoped.insert(unit.clone(), combined);
+        }
+
+        let merged_checked = match (self_contributed_scoped, other_contributed_scoped) {
+            (true, true) => self_checked.intersection(&other.checked).cloned().collect(),
+            (true, false) => self_checked,
+            (false, true) => other.checked,
+            (false, false) => BTreeSet::new(),
+        };
+
+        self.unread = merged_unread;
+        self.scoped = merged_scoped;
+        self.checked = merged_checked;
+        self.prepared = OnceLock::new();
+        self.named_functions = OnceLock::new();
+        self.closures = Mutex::default();
+    }
+
+    /// Card **LINKER-RUN-MEMBER-FACTS** (FFL1): monotonically merge a sequence
+    /// of per-unit [`RunMemberFacts`] into one run-wide value.
+    #[must_use]
+    pub fn merge_all(iter: impl IntoIterator<Item = Self>) -> Self {
+        let mut merged = Self::default();
+        for facts in iter {
+            merged.merge(facts);
+        }
+        merged
     }
 
     /// Card **CURRENT-RUN-WORKER-SPIN** (rule 4c, amended): every function
@@ -333,7 +490,7 @@ impl RunMemberFacts {
 /// `member` at every call (`resource_callback_member_registered(P, TAG.FIELD,
 /// F)` with `P` a parameter), or `function`'s result holds `value` in
 /// `member` (a stated default, `quant live #result: TAG.FIELD |-> f;`).
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum DeclaredStore {
     /// A setter's parameter.
     Parameter {
@@ -631,5 +788,292 @@ mod tests {
             assert_eq!(decision == Decision::Identity, *admitted, "{closure:?}");
         }
         assert_eq!(RUN_DECISION_VECTORS.len(), 4);
+    }
+
+    #[test]
+    fn serde_json_and_postcard_round_trip() {
+        use crate::callback_member_closure::OpaqueTarget;
+
+        let mut unit_a = MemberFacts::default();
+        unit_a
+            .stores
+            .entry("T.f".into())
+            .or_default()
+            .insert(Flow::Function {
+                name: "cb_a".into(),
+            });
+        unit_a
+            .stores
+            .entry("U.g".into())
+            .or_default()
+            .insert(Flow::Open {
+                why: "computed pointer".into(),
+            });
+        unit_a.calls.entry("set_h".into()).or_default().insert(
+            1,
+            BTreeSet::from([Flow::Function {
+                name: "cb_h".into(),
+            }]),
+        );
+        unit_a.opened.insert("W".into(), "memcpy into W".into());
+        unit_a
+            .opened_targets
+            .entry("W".into())
+            .or_default()
+            .insert(OpaqueTarget::Untargeted);
+
+        let declared = declarations_unit(&[
+            DeclaredStore::Parameter {
+                member: "V.h".into(),
+                function: "set_h".into(),
+                index: 1,
+            },
+            DeclaredStore::Default {
+                member: "V.h".into(),
+                function: "cb_default".into(),
+            },
+        ]);
+
+        let unread = BTreeMap::from([(
+            "x.cpp".to_owned(),
+            "a unit that is not C (`cpp`)".to_owned(),
+        )]);
+        let mut checked = closure_tokens(&[&unit_a, &declared], "T.f");
+        checked.extend(closure_tokens(&[&unit_a, &declared], "V.h"));
+        checked.extend(closure_tokens(&[&unit_a, &declared], "U.g"));
+
+        let original = RunMemberFacts::new(vec![unit_a, declared], unread)
+            .with_scoped(checked, BTreeMap::from([("x.cpp".to_owned(), set(&["U"]))]));
+        // Warm every derived cache before serializing to prove caches are
+        // skipped and cleanly rebuilt on deserialize.
+        assert_eq!(original.closure("T.f"), Ok(set(&["cb_a"])));
+        assert_eq!(original.closure("V.h"), Ok(set(&["cb_default", "cb_h"])));
+        assert!(original.closure("U.g").is_err());
+        let expected_named = original.named_functions().clone();
+
+        let json = serde_json::to_string(&original).expect("serde_json encode");
+        let from_json: RunMemberFacts = serde_json::from_str(&json).expect("serde_json decode");
+
+        let bin = postcard::to_stdvec(&original).expect("postcard encode");
+        let from_postcard: RunMemberFacts = postcard::from_bytes(&bin).expect("postcard decode");
+
+        for (label, decoded) in [("serde_json", from_json), ("postcard", from_postcard)] {
+            assert_eq!(decoded.units, original.units, "{label} units");
+            assert_eq!(decoded.unread, original.unread, "{label} unread");
+            assert_eq!(decoded.scoped, original.scoped, "{label} scoped");
+            assert_eq!(decoded.checked, original.checked, "{label} checked");
+            assert_eq!(decoded.closure("T.f"), Ok(set(&["cb_a"])), "{label} T.f");
+            assert_eq!(
+                decoded.closure("V.h"),
+                Ok(set(&["cb_default", "cb_h"])),
+                "{label} V.h"
+            );
+            assert!(decoded.closure("U.g").is_err(), "{label} U.g");
+            assert_eq!(decoded.named_functions(), &expected_named, "{label} named");
+        }
+
+        // DeclaredStore round-trips in both formats.
+        let stores = vec![
+            DeclaredStore::Parameter {
+                member: "T.f".into(),
+                function: "set_f".into(),
+                index: 2,
+            },
+            DeclaredStore::Default {
+                member: "T.f".into(),
+                function: "def_f".into(),
+            },
+        ];
+        let ds_json = serde_json::to_string(&stores).expect("DeclaredStore json encode");
+        assert_eq!(
+            serde_json::from_str::<Vec<DeclaredStore>>(&ds_json)
+                .expect("DeclaredStore json decode"),
+            stores
+        );
+        let ds_bin = postcard::to_stdvec(&stores).expect("DeclaredStore postcard encode");
+        assert_eq!(
+            postcard::from_bytes::<Vec<DeclaredStore>>(&ds_bin)
+                .expect("DeclaredStore postcard decode"),
+            stores
+        );
+    }
+
+    #[test]
+    fn merge_is_commutative_and_associative_on_member_stores() {
+        let make_a = || {
+            let mut u = MemberFacts::default();
+            u.stores
+                .entry("T.f".into())
+                .or_default()
+                .insert(Flow::Function { name: "fa".into() });
+            RunMemberFacts::new(vec![u], BTreeMap::new())
+        };
+        let make_b = || {
+            let mut u = MemberFacts::default();
+            u.stores
+                .entry("T.f".into())
+                .or_default()
+                .insert(Flow::Function { name: "fb".into() });
+            u.stores
+                .entry("U.g".into())
+                .or_default()
+                .insert(Flow::Function { name: "gb".into() });
+            RunMemberFacts::new(vec![u], BTreeMap::new())
+        };
+        let make_c = || {
+            let mut u = MemberFacts::default();
+            u.stores
+                .entry("T.f".into())
+                .or_default()
+                .insert(Flow::Function { name: "fc".into() });
+            u.stores
+                .entry("U.g".into())
+                .or_default()
+                .insert(Flow::Function { name: "gc".into() });
+            RunMemberFacts::new(vec![u], BTreeMap::new())
+        };
+
+        // Commutativity: A ⊔ B == B ⊔ A
+        let mut ab = make_a();
+        ab.merge(make_b());
+        let mut ba = make_b();
+        ba.merge(make_a());
+        assert_eq!(ab.closure("T.f"), Ok(set(&["fa", "fb"])));
+        assert_eq!(ab.closure("T.f"), ba.closure("T.f"));
+        assert_eq!(ab.closure("U.g"), ba.closure("U.g"));
+        assert_eq!(ab.named_functions(), ba.named_functions());
+
+        // Associativity: (A ⊔ B) ⊔ C == A ⊔ (B ⊔ C) == merge_all([A, B, C])
+        let mut left = make_a();
+        left.merge(make_b());
+        left.merge(make_c());
+
+        let mut bc = make_b();
+        bc.merge(make_c());
+        let mut right = make_a();
+        right.merge(bc);
+
+        let all = RunMemberFacts::merge_all([make_a(), make_b(), make_c()]);
+        for member in ["T.f", "U.g", "V.empty"] {
+            assert_eq!(left.closure(member), right.closure(member), "{member}");
+            assert_eq!(left.closure(member), all.closure(member), "{member}");
+        }
+        assert_eq!(left.closure("T.f"), Ok(set(&["fa", "fb", "fc"])));
+        assert_eq!(left.closure("U.g"), Ok(set(&["gb", "gc"])));
+        assert_eq!(left.closure("V.empty"), Ok(set(&[])));
+        assert_eq!(left.named_functions(), right.named_functions());
+        assert_eq!(left.named_functions(), all.named_functions());
+
+        // Empty merge_all is the identity element.
+        let empty = RunMemberFacts::merge_all(std::iter::empty());
+        assert!(empty.units.is_empty());
+        assert!(empty.unread.is_empty());
+        assert!(empty.scoped.is_empty());
+        assert!(empty.checked.is_empty());
+    }
+
+    #[test]
+    fn merge_preserves_fail_closed_open_and_unread_flags() {
+        let make_closed = || {
+            let mut u = MemberFacts::default();
+            u.stores
+                .entry("T.f".into())
+                .or_default()
+                .insert(Flow::Function { name: "h".into() });
+            RunMemberFacts::new(vec![u], BTreeMap::new())
+        };
+        let make_open_store = || {
+            let mut u = MemberFacts::default();
+            u.stores
+                .entry("T.f".into())
+                .or_default()
+                .insert(Flow::Open {
+                    why: "unknown function pointer".into(),
+                });
+            RunMemberFacts::new(vec![u], BTreeMap::new())
+        };
+
+        // Closed + Open MUST remain Open in both orders, even when the closed
+        // side already cached its pre-merge closure.
+        let mut closed_then_open = make_closed();
+        assert_eq!(closed_then_open.closure("T.f"), Ok(set(&["h"])));
+        closed_then_open.merge(make_open_store());
+        assert!(closed_then_open.closure("T.f").is_err());
+
+        let mut open_then_closed = make_open_store();
+        open_then_closed.merge(make_closed());
+        assert!(open_then_closed.closure("T.f").is_err());
+
+        // Opaque record write in unit B opens T.f even when unit A is closed.
+        let make_opaque = || {
+            let mut u = MemberFacts::default();
+            u.opened.insert("T".into(), "memcpy into T".into());
+            RunMemberFacts::new(vec![u], BTreeMap::new())
+        };
+        assert!(
+            RunMemberFacts::merge_all([make_closed(), make_opaque()])
+                .closure("T.f")
+                .is_err()
+        );
+        assert!(
+            RunMemberFacts::merge_all([make_opaque(), make_closed()])
+                .closure("T.f")
+                .is_err()
+        );
+
+        // Unscoped unread unit in A + scoped unread entry for the same unit in
+        // B MUST remain unscoped (opens every member) in both orders.
+        let make_unscoped_unread = || {
+            RunMemberFacts::new(
+                Vec::new(),
+                BTreeMap::from([("x.cpp".to_owned(), "not C".to_owned())]),
+            )
+        };
+        let make_scoped_unread = || {
+            RunMemberFacts::new(
+                Vec::new(),
+                BTreeMap::from([("x.cpp".to_owned(), "not C".to_owned())]),
+            )
+            .with_scoped(
+                set(&["T", "f"]),
+                BTreeMap::from([("x.cpp".to_owned(), set(&[]))]),
+            )
+        };
+        let m1 = RunMemberFacts::merge_all([
+            make_closed(),
+            make_unscoped_unread(),
+            make_scoped_unread(),
+        ]);
+        let m2 = RunMemberFacts::merge_all([
+            make_closed(),
+            make_scoped_unread(),
+            make_unscoped_unread(),
+        ]);
+        assert!(!m1.scoped.contains_key("x.cpp"));
+        assert!(!m2.scoped.contains_key("x.cpp"));
+        assert!(m1.closure("T.f").is_err());
+        assert!(m2.closure("T.f").is_err());
+
+        // Disjoint checked sets on two scoped unread units MUST intersect so
+        // neither unit silently skips checking an unchecked token.
+        let scoped_a = RunMemberFacts::new(
+            Vec::new(),
+            BTreeMap::from([("a.cpp".to_owned(), "not C".to_owned())]),
+        )
+        .with_scoped(
+            set(&["T", "f"]),
+            BTreeMap::from([("a.cpp".to_owned(), set(&[]))]),
+        );
+        let scoped_b = RunMemberFacts::new(
+            Vec::new(),
+            BTreeMap::from([("b.cpp".to_owned(), "not C".to_owned())]),
+        )
+        .with_scoped(
+            set(&["U", "g"]),
+            BTreeMap::from([("b.cpp".to_owned(), set(&[]))]),
+        );
+        let merged_scoped = RunMemberFacts::merge_all([make_closed(), scoped_a, scoped_b]);
+        assert!(merged_scoped.checked.is_empty());
+        assert!(merged_scoped.closure("T.f").is_err());
     }
 }
