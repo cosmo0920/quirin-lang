@@ -3264,14 +3264,20 @@ fn spawn_order(module: &TaskModule) -> Vec<FunctionId> {
 /// The value surface of a module with nested workers (card
 /// CONF-NESTED-WORKERS-SURFACE): every value the nested runtime renders is
 /// admitted — `i32`, `unit`, fixed-width scalars and value statements, Buffers
-/// of any payload, records — and a module naming a stack cell or a raw pointer
-/// is not. A lent stack cell crosses a creation as an address into the
-/// creator's own frame, and no nested control has measured either shape. (A
-/// raw pointer itself never crosses: every capture mode refuses it.) Bound to
+/// of any payload, records and, since card CONF-NESTED-WORKERS-STACK-CELLS,
+/// stack cells — and a module naming a raw pointer is not. (A raw pointer
+/// itself never crosses: every capture mode refuses it.)
+///
+/// A cell never decides, whatever its module does with it. A **lent** cell
+/// crosses a creation as an address into the creator's own frame, and that
+/// frame cannot end while the borrower runs: [`check_function`] refuses a
+/// scope exit, return or raise over an outstanding share for a worker as for
+/// the entry (`QCore.NestedTaskWorkers.lender_frame_outlives_borrower`). A
+/// **moved** cell crosses by value, into the receiver's own frame. Bound to
 /// `QCore.NestedTaskWorkers.surfaceAdmitted` by
 /// `nested_task_workers.vectors.json`.
-pub fn nested_surface_admitted(stack_cells: bool, raw_pointers: bool) -> bool {
-    !stack_cells && !raw_pointers
+pub fn nested_surface_admitted(_stack_cells: bool, raw_pointers: bool) -> bool {
+    !raw_pointers
 }
 
 /// Whether the module names a stack cell (or a borrow of one), and whether it
@@ -3414,8 +3420,8 @@ fn nested_spawn_refusal(module: &TaskModule) -> Option<TaskDiagnostic> {
         return Some(problem(
             module.entry,
             function.span,
-            "nested workers are admitted over copy scalars, unit, Buffers and records with \
-             their loans and leases; stack cells and raw pointers stay leaf-only \
+            "nested workers are admitted over copy scalars, unit, Buffers, records and stack \
+             cells with their loans and leases; raw pointers stay leaf-only \
              (CONF-NESTED-WORKERS-SURFACE)",
         ));
     }

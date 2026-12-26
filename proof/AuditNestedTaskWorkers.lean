@@ -32,6 +32,11 @@ import QCore.Vectors.NestedTaskWorkersVectors
 #print axioms QCore.NestedTaskWorkers.joined_subtree_is_fully_joined
 #print axioms QCore.NestedTaskWorkers.completed_subtree_is_fully_joined
 
+-- Card CONF-NESTED-WORKERS-STACK-CELLS: a lent stack cell is an address into
+-- its creator's frame, and that frame is there while any borrower runs.
+#print axioms QCore.NestedTaskWorkers.lender_frame_outlives_borrower
+#print axioms QCore.NestedTaskWorkers.every_frame_above_a_running_task_is_active
+
 -- Hierarchical identities: injective on admitted ordinal paths, the root's
 -- children unchanged, and depth four inside the u32 range a Buffer
 -- generation needs; bound to Rust's `nested_child_identity`.
@@ -41,11 +46,11 @@ import QCore.Vectors.NestedTaskWorkersVectors
 #print axioms QCore.NestedTaskWorkers.encode_bound
 #print axioms QCore.NestedTaskWorkers.depth_four_fits_u32
 
--- Card CONF-NESTED-WORKERS-SURFACE: the value surface (a stack cell or raw
--- pointer refuses), and the ordered queue: its replay never depends on the
+-- Card CONF-NESTED-WORKERS-SURFACE: the value surface (a raw pointer
+-- refuses, a stack cell never decides), and the ordered queue: its replay never depends on the
 -- values carried, and it never outgrows the emitted capacity.
 #print axioms QCore.NestedTaskWorkers.surfaceAdmitted_iff
-#print axioms QCore.NestedTaskWorkers.stack_cell_is_refused
+#print axioms QCore.NestedTaskWorkers.stack_cell_never_decides
 #print axioms QCore.NestedTaskWorkers.raw_pointer_is_refused
 #print axioms QCore.NestedTaskWorkers.position_bound_covers_spawn_and_join
 #print axioms QCore.NestedTaskWorkers.queue_map

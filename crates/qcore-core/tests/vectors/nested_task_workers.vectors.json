@@ -309,7 +309,7 @@
           }
         },
         {
-          "expected": false,
+          "expected": true,
           "id": "stack_1_raw_0",
           "input": {
             "raw_pointers": false,

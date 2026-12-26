@@ -244,6 +244,19 @@ pub(super) fn buffer_identity(task: u64, ordinal: u64) -> Result<ResourceId, Str
     Ok(task * 4_294_967_296 + ordinal)
 }
 
+/// The identity of `task`'s `ordinal`-th stack cell (card
+/// CONF-NESTED-WORKERS-STACK-CELLS). A cell is not an allocation: the native
+/// runtime gives it no generation and logs nothing for it, so it must not
+/// take one from the task's Buffers. Cells count down from the top of the
+/// task's range; a collision with a Buffer's identity is the ledger's
+/// `DuplicateResource`, never a shared identity.
+fn cell_identity(task: u64, ordinal: u64) -> Result<ResourceId, String> {
+    let from_top = u64::from(u32::MAX)
+        .checked_sub(ordinal - 1)
+        .ok_or("task stack cell identity range exhausted")?;
+    buffer_identity(task, from_top)
+}
+
 struct Runtime<'a> {
     module: &'a TaskModule,
     script: &'a TaskExecutionScript,
@@ -254,6 +267,9 @@ struct Runtime<'a> {
     /// Each live Buffer's payload: its type and its value (card
     /// `W48-QR-SCALAR-TYPES-R6`; an `i32` for every Buffer before it).
     buffers: BTreeMap<ResourceId, (st::ScalarType, i128)>,
+    /// The identities in `buffers` that are frame-local stack cells: loans of
+    /// them are not Buffer events, and the owning frame's exit reclaims them.
+    cells: BTreeSet<ResourceId>,
     buffer_events: BTreeMap<u64, Vec<TaskEvent>>,
     /// The next child identity of each creating task (card CONF-15). The
     /// root's counter starts at 1 and counts up, which is every identity the
@@ -611,6 +627,30 @@ impl Runtime<'_> {
         }
     }
 
+    /// Reclaim every stack cell still bound in the exiting frame of `task`, as
+    /// the checker's own exit does. The ledger refuses it over an outstanding
+    /// share, so a frame cannot end under a borrower here either.
+    fn reclaim_cells(
+        &mut self,
+        task: u64,
+        slots: &mut BTreeMap<SlotId, Value>,
+    ) -> Result<(), String> {
+        for value in slots.values_mut() {
+            if let Value::Scalar(ScalarValue::OwnedBuffer(resource)) = value
+                && self.cells.contains(resource)
+            {
+                self.ledger
+                    .drop_resource(task, *resource)
+                    .map_err(|e| format!("{e:?}"))?;
+                self.buffers
+                    .remove(resource)
+                    .ok_or("reference stack local payload missing")?;
+                *value = Value::Consumed;
+            }
+        }
+        Ok(())
+    }
+
     fn execute(
         &mut self,
         id: FunctionId,
@@ -627,6 +667,7 @@ impl Runtime<'_> {
         let mut scopes = BTreeMap::<ScopeId, u64>::new();
         let mut block_id = function.entry;
         let mut next_buffer = 1u64;
+        let mut next_cell = 1u64;
         loop {
             let block = &function.blocks[&block_id];
             for (index, instruction) in block.instructions.iter().enumerate() {
@@ -844,12 +885,13 @@ impl Runtime<'_> {
                             else {
                                 return Err("reference stack local requires scalar".into());
                             };
-                            let resource = buffer_identity(task, next_buffer)?;
-                            next_buffer += 1;
+                            let resource = cell_identity(task, next_cell)?;
+                            next_cell += 1;
                             self.ledger
                                 .acquire(task, resource)
                                 .map_err(|e| format!("{e:?}"))?;
                             self.buffers.insert(resource, (*payload, init_val));
+                            self.cells.insert(resource);
                             slots.insert(
                                 *value_slot,
                                 Value::Scalar(ScalarValue::OwnedBuffer(resource)),
@@ -1019,7 +1061,8 @@ impl Runtime<'_> {
                                 .outstanding_loans()
                                 .into_iter()
                                 .filter(|&buffer| {
-                                    self.ledger.loan_borrowers(buffer).contains(&child)
+                                    !self.cells.contains(&buffer)
+                                        && self.ledger.loan_borrowers(buffer).contains(&child)
                                 })
                                 .collect::<Vec<_>>();
                             let returned_leases = self
@@ -1293,7 +1336,11 @@ impl Runtime<'_> {
                                     worker: *worker,
                                 },
                             );
+                            // A lent stack cell has no generation to log.
                             for &(buffer, _) in &lent_resources {
+                                if self.cells.contains(&buffer) {
+                                    continue;
+                                }
                                 self.buffer_event(
                                     task,
                                     TaskEvent::BufferLoaned {
@@ -1418,7 +1465,9 @@ impl Runtime<'_> {
                         }
                     }
                     TaskTerminatorKind::Return { value } => {
-                        return Ok(Some(take(&mut slots, value)?.outcome()?));
+                        let outcome = take(&mut slots, value)?.outcome()?;
+                        self.reclaim_cells(task, &mut slots)?;
+                        return Ok(Some(outcome));
                     }
                     TaskTerminatorKind::Raise { error, payload } => {
                         let tag = match error {
@@ -1436,7 +1485,7 @@ impl Runtime<'_> {
                                 _ => return Err("reference error slot unavailable".into()),
                             },
                         };
-                        return Ok(Some(match payload {
+                        let outcome = match payload {
                             None => TaskOutcome::Error(tag),
                             Some(operand) => {
                                 let ScalarValue::OwnedBuffer(buffer) = take(&mut slots, operand)?
@@ -1447,7 +1496,9 @@ impl Runtime<'_> {
                                 };
                                 TaskOutcome::ErrorWithBuffer { tag, buffer }
                             }
-                        }));
+                        };
+                        self.reclaim_cells(task, &mut slots)?;
+                        return Ok(Some(outcome));
                     }
                 }
                 Ok(None)
@@ -1508,6 +1559,7 @@ pub fn execute_with_source_lines(
         worker_allocations,
         allocation_decisions: BTreeMap::new(),
         buffers: BTreeMap::new(),
+        cells: BTreeSet::new(),
         buffer_events: BTreeMap::new(),
         next_child: BTreeMap::new(),
         nested: has_nested_workers(checked.module()),

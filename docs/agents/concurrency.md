@@ -107,6 +107,15 @@ read. Rule numbers and anchors are stable; backticked paths are repository-relat
     comparison with the module's checked paths (`LivenessEvidence::path_of`)
     beside the check. A slot stays bound after its drop on purpose, so that a
     stale use reaches the checker. `conf-lifetime-source-lowering`.
+    **Appended, card `CONF-NESTED-WORKERS-STACK-CELLS` (it amends nothing
+    above).** A stack cell has no generation, so no event of either run names
+    its loan or move, and the event-level refusal cannot see it.
+    `AdmittedCausalOrder::derive` therefore also reads the run's task table
+    and refuses (`UnallocatedUse`) a run that hands a child a resource the
+    trace never allocates
+    (`QCore.TaskTraceLeaseBoundary.an_unshown_crossing_is_refused`). Without
+    it the remaining events are an admitted order that omits the crossing.
+    `conf-nested-workers-stack-cells`.
 <!-- preserved:constraint-15n:end -->
 
 <a id="constraint-15o"></a>

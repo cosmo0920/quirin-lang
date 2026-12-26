@@ -1,0 +1,24 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "CONF-NESTED-WORKERS-STACK-CELLS",
+  "base": "376d81b6d",
+  "measured_tip": "TIP",
+  "increment_paragraph": "**CONF-NESTED-WORKERS-STACK-CELLS** (base `376d81b6d`; [report](../../reports/conf-nested-workers-stack-cells/README.md)). A module with nested workers (`ScopedNestedTasksV1`) may now use stack cells: lent by a nested worker to its children, or moved out of it. `nested_surface_admitted` refuses only raw pointers. No admission rule for cells is new: the existing checker already refuses every frame exit, move or drop over an outstanding cell loan, in a worker as in the entry, and `QCore.NestedTaskWorkers.lender_frame_outlives_borrower` states why that suffices at any depth. The reference run could not execute any stack-cell program, leaf-only ones included (`CompletionResourceMismatch`), and the emitted C of a cell loan did not build under `-Werror`; both are fixed, and the F02 relation refuses a run that hands a cell over, because no event names the crossing. Native runs match their reference byte for byte, plain and sanitized. Stack-use-after-return detection works only when the workers are pthreads: AddressSanitizer does not register a `thrd_create` thread, which a mutated program measured. No pinned verdict, digest, lock or CT stage moves.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "CONF-NESTED-WORKERS-STACK-CELLS",
+      "operation": "retire",
+      "source": "docs/reports/conf-nested-workers-stack-cells/README.md",
+      "why": "DISCHARGED (CONF-NESTED-WORKERS-STACK-CELLS, base 376d81b6d). Cells lent by, and moved out of, a nested worker are admitted (task_execution::nested_surface_admitted refuses raw pointers only; surfaceAdmitted vectors and QCore.NestedTaskWorkers.surfaceAdmitted changed in the same commit). compiler/tests/nested_task_workers.rs: CELL_LENT, CELL_DEEP and CELL_MOVED run natively byte-identical to their reference, plain, under UBSan, ASan with UBSan and ThreadSanitizer, with every nested creation failing too; stack_cell_programs_run_clean_under_stack_use_after_return_detection runs them with the detection on over pthread workers, and a_frame_that_ends_before_the_join_is_reported_by_the_sanitizer shows the same build reports a frame that ends first; a_nested_frame_exit_or_cell_loss_before_the_join_is_refused refuses a return, an error edge, a drop and a move before the join at Q600. Lean: lender_frame_outlives_borrower, every_frame_above_a_running_task_is_active, stack_cell_never_decides (AuditNestedTaskWorkers.lean). Raw pointers stay with CONF-NESTED-WORKERS-SURFACE."
+    },
+    {
+      "id": "ASAN-TASK-WORKERS-UNREGISTERED",
+      "operation": "register",
+      "recorded_by": "CONF-NESTED-WORKERS-STACK-CELLS",
+      "source": "docs/reports/conf-nested-workers-stack-cells/README.md",
+      "title": "AddressSanitizer does not register the task route's worker threads",
+      "text": "Measured on Linux with Clang 21: AddressSanitizer intercepts pthread_create and not thrd_create, so a worker created by the emitted runtime has no fake stack and a stack-use-after-return in it is silent (a program that reads a dead frame exits 0 under thrd_create and is reported under pthread_create). Every ASan row that runs the emitted C with its own thrd_create (CONF-02's runners, compiler/tests/nested_task_workers.rs BUILDS) therefore says nothing about use after return in a worker; what else those rows miss in a worker (stack-buffer bounds, leak roots) has not been measured. DISCHARGE: measure which AddressSanitizer checks an unregistered worker loses, then run the task route's ASan rows through thread_sanitizer::PTHREAD_BINDING where a lost check matters, each with a planted defect the row reports."
+    }
+  ]
+}
