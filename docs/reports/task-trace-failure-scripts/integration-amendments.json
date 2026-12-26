@@ -2,7 +2,7 @@
   "schema": "quirin-amendments/2",
   "card": "TASK-TRACE-FAILURE-SCRIPTS",
   "base": "376d81b6d",
-  "measured_tip": "5933d03ec",
+  "measured_tip": "a60e8b796",
   "increment_paragraph": "**The source-to-trace theorem covers failing runs (TASK-TRACE-FAILURE-SCRIPTS).** [The report](../../reports/task-trace-failure-scripts/README.md) extends the task-route theorem of row R02 to scripted failures. For every program of the straight-line owned-transfer fragment, with its failure arms, and every script of refused allocations and creations, Lean proves that the run's trace passes the order check, typed worker errors included, and that an accepted program has a run under every script. The compiled route is compared with the Lean lowering on 505 programs with scripts. This is not a refinement of the Rust code or of the C, and backend join failures stay outside (TASK-TRACE-ABORTED-JOIN). No compiler behaviour, verdict or row changed.",
   "status_edits": [],
   "ledger": [

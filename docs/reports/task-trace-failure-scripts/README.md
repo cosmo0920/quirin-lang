@@ -180,4 +180,26 @@ The status and `full_conformance` do not move.
 Likely to conflict: `proof/QCore.lean` and `proof/AuditAll.lean` with any card
 adding a Lean module. Regenerate them.
 
-@GATE@
+## Gate
+
+Scoped gate at `a60e8b796` against base `376d81b6d`. The commit after it changes
+only this section, the amendments' `measured_tip` and the generated index. Logs
+are private, under `private/gate/` and `private/logs/`.
+
+| Step | Exit | Result |
+| --- | --- | --- |
+| submodules | 0 | 1 checked out |
+| `cargo fmt --check` | 0 | |
+| `cargo clippy --all-targets -- -D warnings` | 0 | |
+| Lean audits | 0 | 745 audits; this card adds 1 |
+| Python suite | 0 | 939 tests |
+| Rust suite | 0 | 12768 passed, 0 failed, 28 ignored |
+| two reevaluation probes | 0, 0 | |
+| Windows-target Clippy (`x86_64-pc-windows-msvc`, the new test) | 0 | |
+| LLP64 fixture scan | 0 | 0 counted |
+
+An earlier attempt at the commit before failed one Python test: the audit file
+lacked the two theorems of the last vector table. They were added, and that
+attempt was stopped before its Rust suite.
+
+Not run: the native C of any vector program, and the full or landing gate.
