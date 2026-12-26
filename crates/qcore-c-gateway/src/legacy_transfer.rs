@@ -2929,7 +2929,7 @@ fn analyze_cfg_with_entry_collected(
                     refinement,
                     &node.instruction,
                     &output,
-                    &context.traversal.borrowed_path,
+                    &context.traversal,
                 );
                 // K5-LOCAL-ORIGIN-ALIASES hook (rule 77): end
                 match refinement {
@@ -3104,6 +3104,8 @@ fn analyze_cfg_with_entry_collected(
     // Card CG10-BOUND-UNTRACKED-ROOTS: every chain root the never-bound
     // premise does not cover, from the settled states (parity only).
     bound_untracked_route::record_census(&cfg, &incoming);
+    // Card CG10-BOUND-ROOT-NULLABLE-OR-TRACKED (rule 77a): parity only.
+    untracked_null_test_route::record_census(&cfg, &incoming);
     // Card W43-DESCRIPTOR-RESOURCE-TRACKING: the kind-mismatched release and the
     // use-after-close candidates, from the same settled states.
     report_kind_violations(

@@ -304,6 +304,9 @@ pub mod derived_null_premise_literal;
 // from untracked objects is decided at a null test and a return as the load.
 pub mod borrowed_path_local;
 // K5-LOCAL-ORIGIN-ALIASES hook (rule 77): end
+// Card CG10-BOUND-ROOT-NULLABLE-OR-TRACKED (rule 77a): the null test of a
+// local whose value can denote no tracked identity.
+mod untracked_null_test;
 // FQ-24 hook (K5-BUILTIN-EXPECT-ROOT-CLOSURE, rule 5b): begin. The custody
 // closures read `__builtin_expect(E, K)` with a literal hint as `E`.
 mod builtin_expect_root;

@@ -70,21 +70,27 @@ fn untracked_binding(state: &AbstractState, name: &str) -> bool {
 /// could not decide (rule 10b's identity refusal) a test of an admitted local
 /// whose incoming binding is untracked, the narrowing it already applied
 /// stands and the test is decided (`Refined`): no identity refusal, no
-/// unmodelled edge. Every other refinement is returned unchanged.
+/// unmodelled edge. Rule 77a (`untracked_null_test_route::decides`) answers
+/// the same way for an eligible local where no reaching path tracks a resource
+/// or was refused. Every other refinement is returned unchanged.
 pub(super) fn guard_refinement(
     refinement: PointerRefinement,
     instruction: &LegacyInstruction,
     before: &AbstractState,
-    admitted: &BorrowedPathLocals,
+    names: &super::TraversalNames,
 ) -> PointerRefinement {
     match (&refinement, instruction) {
         (PointerRefinement::Unknown, LegacyInstruction::BranchOnNull { source, .. })
             if !before.status_witnesses.contains_key(source)
                 && !before.cell_witnesses.contains_key(source)
-                && guard_reads_untracked(
-                    admitted.contains(source),
+                && (guard_reads_untracked(
+                    names.borrowed_path.contains(source),
                     untracked_binding(before, source),
-                ) =>
+                ) || super::untracked_null_test_route::decides(
+                    before,
+                    source,
+                    &names.null_tested,
+                )) =>
         {
             PointerRefinement::Refined
         }

@@ -1465,6 +1465,54 @@
         "124",
         "QCore.OffsetReturnRefusal"
       ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct N { int a; struct N *next; }; int subject(void) { struct N *t = (struct N *)q_alloc(); struct N *c = (struct N *)q_alloc(); struct N *r; int x; t->next = c; r = t->next; q_free(c); if (!r) return 0; x = r->a; q_free(t); return x; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "untracked-null-test-linked-child-released",
+      "origin": "rule 77a",
+      "reason": "r reads back the tracked child c, released before the test: the null test must not decide a value that may denote a tracked identity.",
+      "rule_refs": [
+        "77a",
+        "QCore.UntrackedNullTest"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct N { int a; struct N *next; }; int subject(struct N *o) { struct N *r = o->next; struct N **s = &r; q_observe(o); if (!r) return 0; *s = 0; return r->a; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "untracked-null-test-address-taken",
+      "origin": "rule 77a",
+      "reason": "r is address-taken, so *s rebinds it between the test and the access.",
+      "rule_refs": [
+        "77a",
+        "QCore.UntrackedNullTest"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "struct N { int a; struct N *next; }; int subject(struct N *o) { struct N *r = o->next; q_observe(o); if (!r) return 0; q_free(r); return r->a; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "untracked-null-test-released-alias",
+      "origin": "rule 77a",
+      "reason": "A decided null test discharges no custody: a release of the untracked alias still refuses.",
+      "rule_refs": [
+        "77a",
+        "QCore.UntrackedNullTest"
+      ]
     }
   ],
   "description": "Shared adversarial C11/C99 corpus of must-never-be-Safe cases (plan direction B, card TA-1).",
