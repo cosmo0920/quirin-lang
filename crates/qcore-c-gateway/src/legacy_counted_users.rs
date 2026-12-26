@@ -359,6 +359,16 @@ type Evaluated = (
     BTreeMap<String, Vec<ClauseRecord>>,
 );
 
+/// Every member a contract declares as a user counter.
+pub(super) fn declared_counters(contracts: &ResourceContracts) -> BTreeSet<String> {
+    contracts
+        .functions()
+        .values()
+        .flat_map(|contract| contract.counted_users.effects.values())
+        .map(|operation| operation.counter.clone())
+        .collect()
+}
+
 /// The shared body of [`check`] and [`refuted_own_clauses`]: the function's
 /// own records, its diagnostics and the records of every declared callee a
 /// verification consulted, or `None` when the pass leaves it alone.
@@ -367,12 +377,7 @@ fn evaluate_function(
     function: &str,
     contracts: &ResourceContracts,
 ) -> Option<Evaluated> {
-    let counters = contracts
-        .functions()
-        .values()
-        .flat_map(|contract| contract.counted_users.effects.values())
-        .map(|operation| operation.counter.clone())
-        .collect::<BTreeSet<_>>();
+    let counters = declared_counters(contracts);
     let any_exit_or_neutral = contracts
         .functions()
         .values()

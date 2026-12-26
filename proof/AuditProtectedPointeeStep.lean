@@ -43,3 +43,15 @@ are trust boundary 28's. -/
 -- A whole clause.
 #print axioms QCore.ProtectedPointeeStep.a_reconsidered_clause_keeps_identities
 #print axioms QCore.ProtectedPointeeStep.an_admitted_clause_keeps_identities
+
+-- A parenthesised member write (card FORMAL-MUTATION-PARENTHESISED-MEMBER-WRITE).
+#print axioms QCore.Vectors.ProtectedPointeeStepVectors.statement_vectors_hold
+#print axioms QCore.ProtectedPointeeStep.a_reconsidered_statement_is_a_member_assignment
+#print axioms QCore.ProtectedPointeeStep.a_name_assignment_keeps_the_refusal
+#print axioms QCore.ProtectedPointeeStep.a_pointer_member_keeps_the_refusal
+#print axioms QCore.ProtectedPointeeStep.a_writing_value_keeps_the_refusal
+#print axioms QCore.ProtectedPointeeStep.parentheses_change_nothing
+#print axioms QCore.ProtectedPointeeStep.a_member_write_refines_the_path_write
+#print axioms QCore.ProtectedPointeeStep.a_reconsidered_member_write_keeps_identities
+#print axioms QCore.ProtectedPointeeStep.a_released_base_has_no_member_write
+#print axioms QCore.ProtectedPointeeStep.a_name_assignment_rebinds_the_name

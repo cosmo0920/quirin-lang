@@ -656,6 +656,10 @@ mod scalar_accessor_return_route;
 #[path = "legacy_scalar_statement_forms.rs"]
 mod scalar_statement_forms;
 
+// Card FORMAL-MUTATION-PARENTHESISED-MEMBER-WRITE (rule 41 amended).
+#[path = "legacy_parenthesised_member_write.rs"]
+mod parenthesised_member_write;
+
 // Card GATEWAY-ANALYSIS-PATH-OPTIMIZATION: the statement and return fallback
 // orders as explicit tables, asked by one dispatcher each.
 #[path = "legacy_route_table.rs"]
@@ -7805,6 +7809,12 @@ impl Parser<'_> {
         let form = self.scalar_statement_form(tokens, line, &instruction);
         if let Some(statement) =
             self.unless_a_hidden_place("scalar_statement_form", tokens, line, &before, form)
+        {
+            return statement;
+        }
+        // Card FORMAL-MUTATION-PARENTHESISED-MEMBER-WRITE (rule 41), only for
+        // the gate's refusal: `(P->F = E);` is the statement `P->F = E;`.
+        if let Some(statement) = self.parenthesised_member_write(tokens, line, origin, &instruction)
         {
             return statement;
         }

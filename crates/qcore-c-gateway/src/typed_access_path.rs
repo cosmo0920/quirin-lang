@@ -312,6 +312,10 @@ pub(crate) struct StatementIndex {
     /// Card DEEP-AST-TRANSPORTS-AND-WALL-TIME (rules 13s, 13t): this
     /// function's readings computed once per index.
     reuse: Arc<crate::function_reading_reuse::FunctionReuse>,
+    /// Card FORMAL-MUTATION-PARENTHESISED-MEMBER-WRITE: raised only around
+    /// the lowering of a statement whose enclosing parentheses the parser
+    /// dropped.
+    pub(crate) in_parentheses: std::cell::Cell<bool>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1236,6 +1240,7 @@ impl StatementIndex {
                 line_starts: Arc::clone(&ast.line_starts),
                 line_tokens: Arc::clone(&ast.line_tokens),
                 reuse: Arc::clone(&function.reuse),
+                in_parentheses: std::cell::Cell::new(false),
             })
         })
     }
@@ -1339,8 +1344,25 @@ impl StatementIndex {
         match matched.as_slice() {
             [node] => Some(*node),
             [_, _, ..] => self.by_occurrence(&matched, line, &occurrence()?),
+            [] if self.in_parentheses.get() => self.parenthesised_statement(texts, line),
             [] => None,
         }
+    }
+
+    /// Card FORMAL-MUTATION-PARENTHESISED-MEMBER-WRITE (rule 41 amended): the
+    /// one plain assignment of `line` that is a whole statement in
+    /// parentheses and reads `texts` without them. Asked only while
+    /// [`Self::in_parentheses`] is raised.
+    fn parenthesised_statement(&self, texts: &[&str], line: usize) -> Option<&Value> {
+        let mut matched = self.by_line.get(&line)?.iter().filter_map(|path| {
+            let node = node_at_path(&self.function, path)?;
+            let (_, inner) = crate::protected_pointee_step::parenthesised_assignment(node)?;
+            self.node_tokens(inner)
+                .is_some_and(|found| found == texts)
+                .then_some(inner)
+        });
+        let node = matched.next()?;
+        matched.next().is_none().then_some(node)
     }
 
     /// A fresh reader over this function's field and enum facts.
