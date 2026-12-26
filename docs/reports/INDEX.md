@@ -387,6 +387,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [conf-lifetime-source-lowering](conf-lifetime-source-lowering/README.md) | CONF-LIFETIME-SOURCE-LOWERING: a source program on the generation-liveness checker |
 
+| [conf-lifetime-source-shapes](conf-lifetime-source-shapes/README.md) | CONF-LIFETIME-SOURCE-SHAPES: payload writes on the generation-liveness checker |
+
 | [conf-nested-workers-surface](conf-nested-workers-surface/README.md) | CONF-NESTED-WORKERS-SURFACE: wide values and records in nested workers |
 
 | [conf-source-trace-refinement](conf-source-trace-refinement/README.md) | CONF-SOURCE-TRACE-REFINEMENT: the task route, and a proved first slice |

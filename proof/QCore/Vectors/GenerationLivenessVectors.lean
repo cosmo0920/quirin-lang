@@ -57,12 +57,32 @@ def decideSymbolsVectors : List ((List Symbol) × Verdict) :=
   , ([.create1, .read0g1], .undestroyedGeneration)
   , ([.create1, .destroy0g1, .create2, .read0g2], .undestroyedGeneration)
   , ([.create1, .spawn1, .lend1g1, .join1, .return1g1, .destroy0g1], .admitted)
+  , ([.create1, .write1, .write1, .read0g1, .destroy0g1], .admitted)
+  , ([.create1, .write1, .spawn1, .lend1g1, .spawn2, .lend2g1, .read0g1, .read1g1, .join1, .return1g1, .read2g1, .join2, .return2g1, .write1, .read0g1, .destroy0g1], .admitted)
+  , ([.create1, .spawn1, .lend1g1, .read1g1, .join1, .return1g1, .write1, .spawn2, .lend2g1, .read2g1, .join2, .return2g1, .destroy0g1], .admitted)
+  , ([.create1, .write1, .spawn1, .lend1g1, .read1g1, .join1, .return1g1, .write1, .destroy0g1, .create2, .write2, .spawn3, .lend3g2, .read3g2, .join3, .return3g2, .write2, .destroy0g2], .admitted)
+  , ([.create1, .create2, .spawn1, .lend1g1, .write2, .read1g1, .join1, .return1g1, .destroy0g1, .destroy0g2], .admitted)
+  , ([.create1, .spawn1, .lend1g1, .read1g1, .join1, .write1, .return1g1, .destroy0g1], .admitted)
+  , ([.create1, .spawn1, .lend1g1, .write1, .read1g1, .join1, .return1g1, .destroy0g1], .concurrencyRefused)
+  , ([.create1, .spawn1, .lend1g1, .read1g1, .write1, .join1, .return1g1, .destroy0g1], .concurrencyRefused)
+  , ([.create1, .spawn1, .lend1g1, .spawn2, .lend2g1, .read1g1, .join1, .return1g1, .write1, .read2g1, .join2, .return2g1, .destroy0g1], .concurrencyRefused)
+  , ([.create1, .spawn1, .write1, .read1g1, .join1, .destroy0g1], .concurrencyRefused)
+  , ([.create1, .spawn1, .read1g1, .write1, .join1, .destroy0g1], .concurrencyRefused)
+  , ([.create1, .destroy0g1, .write1], .concurrencyRefused)
+  , ([.create1, .spawn1, .lend1g1, .read1g1, .join1, .return1g1, .destroy0g1, .write1], .concurrencyRefused)
+  , ([.create1, .destroy0g1, .create2, .write1, .destroy0g2], .concurrencyRefused)
+  , ([.create1, .write1, .destroy0g1, .spawn1, .lend1g1, .join1], .concurrencyRefused)
+  , ([.create1, .spawn1, .lend1g1, .join1, .write1, .read1g1, .destroy0g1], .concurrencyRefused)
+  , ([.write1, .create1, .destroy0g1], .uncreatedGeneration)
+  , ([.create1, .spawn1, .write1, .lend1g1, .read1g1, .join1, .return1g1, .destroy0g1], .lendOutsideWindow)
+  , ([.spawn1, .create1, .lend1g1, .read1g1, .join1, .return1g1, .destroy0g1], .lendOutsideWindow)
+  , ([.create1, .spawn1, .lend1g1, .join1, .write1], .undestroyedGeneration)
   ]
 
 theorem decide_symbols_vectors_hold :
     decideSymbolsVectors.all (fun (a0, expected) => decideSymbols a0 == expected) = true := by
   decide
 
-theorem decide_symbols_vectors_count : decideSymbolsVectors.length = 35 := by decide
+theorem decide_symbols_vectors_count : decideSymbolsVectors.length = 55 := by decide
 
 end QCore.Vectors.GenerationLivenessVectors

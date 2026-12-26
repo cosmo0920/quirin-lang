@@ -107,6 +107,16 @@ read. Rule numbers and anchors are stable; backticked paths are repository-relat
     comparison with the module's checked paths (`LivenessEvidence::path_of`)
     beside the check. A slot stays bound after its drop on purpose, so that a
     stale use reaches the checker. `conf-lifetime-source-lowering`.
+    **Appended, card `CONF-LIFETIME-SOURCE-SHAPES`: the root's write is now
+    a fact.** It replaces "a write" in the refusing list above with "a write by
+    a task other than the root". The checker's shares are fixed for a program,
+    so the lowering cuts a generation into authority phases, each its own
+    checker resource, and ends a lent phase with `Destroy` before the write.
+    Accesses in different phases are never compared by the checker. Two things
+    therefore carry the soundness and must stay together: that `Destroy`, and
+    the refusal of a borrower created before the payload was last set
+    (`check_windows`). `destroyed_resources` in such a certificate lists
+    phases; read it through `authority_phases`. `conf-lifetime-source-shapes`.
 <!-- preserved:constraint-15n:end -->
 
 <a id="constraint-15o"></a>

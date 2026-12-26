@@ -21,7 +21,11 @@
 //! same time, joins them and destroys the Buffer. `case.qr` lends generation 1
 //! to two readers, destroys it, creates generation 2 and lends that.
 //!
-//! The three negative sources are refused twice: by the task checker, whose
+//! Card `CONF-LIFETIME-SOURCE-SHAPES` adds the creator's payload writes.
+//! `write.qr` writes both generations before lending them and again after every
+//! borrower is joined, which is when write authority is whole again.
+//!
+//! The five negative sources are refused twice: by the task checker, whose
 //! diagnostics are unchanged, and by the liveness obligation run on the same
 //! unchecked module, which is what shows the obligation decides by itself.
 //!
@@ -34,7 +38,7 @@ use qcore_compiler::{CompileOptions, CompiledModule, SourceFile, compile_files};
 use qcore_core::concurrency::ConcurrencyDiagnostic as Diagnostic;
 use qcore_core::generation_liveness::{
     GenerationLiveness, LivenessEvidence, LivenessFact, LivenessRefusal, PathChoice,
-    RefusedLivenessPath, ShapeBoundary, check_facts, check_module,
+    RefusedLivenessPath, ShapeBoundary, authority_phases, check_facts, check_module,
 };
 use qcore_core::task_execution::TaskModule;
 
@@ -53,6 +57,10 @@ const ACCESS_AFTER_DESTROY: &str =
 const DESTROY_WITHOUT_QUIESCENCE: &str =
     include_str!("fixtures/generation_liveness/destroy_without_quiescence.qr");
 const STALE_GENERATION: &str = include_str!("fixtures/generation_liveness/stale_generation.qr");
+const WRITE: &str = include_str!("fixtures/generation_liveness/write.qr");
+const WRITE_WHILE_LENT: &str = include_str!("fixtures/generation_liveness/write_while_lent.qr");
+const WRITE_AFTER_DESTROY: &str =
+    include_str!("fixtures/generation_liveness/write_after_destroy.qr");
 
 fn compile(source: &str) -> Result<CompiledModule, Vec<(String, String)>> {
     compile_files(
@@ -102,6 +110,7 @@ fn fact(symbol: &str) -> LivenessFact {
     let word = name.split(|c: char| c.is_ascii_digit()).next().unwrap();
     match (word, digits.as_slice()) {
         ("create", &[generation]) => LivenessFact::Create { generation },
+        ("write", &[generation]) => LivenessFact::Write { generation },
         ("spawn", &[child]) => LivenessFact::Spawn { child },
         ("join", &[child]) => LivenessFact::Join { child },
         ("lend", &[borrower, generation]) => LivenessFact::Lend {
@@ -133,8 +142,16 @@ fn verdict(facts: &[LivenessFact]) -> &'static str {
 const FLAGSHIP: &str = "create1 spawn1 lend1g1 spawn2 lend2g1 read0g1 read1g1 join1 return1g1 \
      read2g1 join2 return2g1 destroy0g1 create2 spawn3 lend3g2 read3g2 join3 return3g2 destroy0g2";
 
+const WRITE_FLAGSHIP: &str = "create1 write1 spawn1 lend1g1 spawn2 lend2g1 read0g1 read1g1 join1 \
+     return1g1 read2g1 join2 return2g1 write1 read0g1 destroy0g1 create2 write2 spawn3 lend3g2 \
+     read3g2 join3 return3g2 write2 destroy0g2";
+
+fn facts_of(symbols: &str) -> Vec<LivenessFact> {
+    symbols.split_whitespace().map(fact).collect()
+}
+
 fn flagship() -> Vec<LivenessFact> {
-    FLAGSHIP.split_whitespace().map(fact).collect()
+    facts_of(FLAGSHIP)
 }
 
 #[test]
@@ -267,16 +284,84 @@ fn a_stale_generation_is_refused_by_both_checkers_while_its_successor_lives() {
     ));
 }
 
+/// The writing program: the same six paths, each checked, and every write is
+/// on the success path. Each generation has three authority phases.
+#[test]
+fn every_path_of_the_writing_program_is_checked() {
+    let module = compile(WRITE).unwrap();
+    let evidence = evidence(&module);
+    assert_eq!(evidence.paths().len(), 6);
+    let facts = facts_of(WRITE_FLAGSHIP);
+    let success = evidence.path_of(&facts).expect("the success path");
+    assert_eq!(success.path.facts, facts);
+    assert_eq!(success.certificate.completed_tasks, [1, 2, 3]);
+    assert_eq!(success.certificate.destroyed_resources, [1, 2, 3, 4, 5, 6]);
+    assert_eq!(
+        authority_phases(&facts)
+            .unwrap()
+            .into_values()
+            .collect::<Vec<_>>(),
+        [1, 2, 1, 1, 2, 2]
+    );
+    // CT03's case, whose creator writes too, is inside the shape.
+    let ct03 = compile(include_str!("fixtures/ct/CT03/case.qr")).unwrap();
+    assert!(matches!(
+        liveness(&ct03),
+        GenerationLiveness::Checked(evidence) if evidence.paths().len() == 4
+    ));
+}
+
+/// The generation the refused checker resource is a phase of.
+fn generation_of(refused: &RefusedLivenessPath, resource: u32) -> u64 {
+    authority_phases(&refused.path.facts).unwrap()[&resource]
+}
+
+#[test]
+fn a_write_while_lent_is_refused_by_both_checkers() {
+    assert_eq!(
+        compile(WRITE_WHILE_LENT).unwrap_err(),
+        [(
+            "Q600".to_owned(),
+            "LoanOutstanding { resource: 1, outstanding: 512, borrowers: [3] }".to_owned()
+        )]
+    );
+    let refused = refused(WRITE_WHILE_LENT);
+    match diagnostics(&refused) {
+        &[Diagnostic::NonquiescentDestruction { resource, .. }] => {
+            assert_eq!(generation_of(&refused, resource), 1);
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn a_write_after_destroy_is_refused_by_both_checkers() {
+    assert_eq!(
+        compile(WRITE_AFTER_DESTROY).unwrap_err(),
+        [(
+            "Q600".to_owned(),
+            "slot 4 is not an initialized owned buffer".to_owned()
+        )]
+    );
+    let refused = refused(WRITE_AFTER_DESTROY);
+    match diagnostics(&refused) {
+        &[Diagnostic::DeadResource { resource, .. }] => {
+            assert_eq!(generation_of(&refused, resource), 1);
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
 /// Outside the shape nothing changes: the module is admitted as before and
 /// says that no liveness claim is made.
 #[test]
 fn a_program_outside_the_shape_keeps_its_verdict_and_makes_no_claim() {
-    // A payload write.
-    let written = compile(include_str!("fixtures/ct/CT03/case.qr")).unwrap();
-    assert_eq!(
-        *liveness(&written),
-        GenerationLiveness::NotClaimed(ShapeBoundary::Entry("instruction"))
-    );
+    // A payload write by a worker, through a range write lease.
+    let leased = compile(include_str!("fixtures/ct/CT07/case.qr")).unwrap();
+    assert!(matches!(
+        liveness(&leased),
+        GenerationLiveness::NotClaimed(ShapeBoundary::Worker(_))
+    ));
     // A Buffer moved into a worker, not lent.
     let moved = compile(include_str!("fixtures/ct/CT01/case.qr")).unwrap();
     assert!(matches!(
@@ -518,6 +603,7 @@ mod native {
             .iter()
             .map(|fact| match *fact {
                 LivenessFact::Create { .. } => LivenessFact::Create { generation: 9 },
+                LivenessFact::Write { .. } => LivenessFact::Write { generation: 9 },
                 LivenessFact::Lend { borrower, .. } => LivenessFact::Lend {
                     borrower,
                     generation: 9,
@@ -547,12 +633,16 @@ mod native {
     /// the checked ones.
     #[test]
     fn native_creation_failures_take_the_other_checked_paths() {
-        let module = compile(CASE).unwrap();
-        for (failing, joined, destroyed) in [
-            (1usize, vec![], vec![1]),
-            (2, vec![1], vec![1]),
-            (3, vec![1, 2], vec![1, 2]),
+        for (source, failing, joined, destroyed) in [
+            (CASE, 1usize, vec![], vec![1]),
+            (CASE, 2, vec![1], vec![1]),
+            (CASE, 3, vec![1, 2], vec![1, 2]),
+            // Phases: 1, then 1's lent and rewritten ones, then 2.
+            (WRITE, 1, vec![], vec![1]),
+            (WRITE, 2, vec![1], vec![1, 2, 3]),
+            (WRITE, 3, vec![1, 2], vec![1, 2, 3, 4]),
         ] {
+            let module = compile(source).unwrap();
             let header = format!(
                 "#include <threads.h>
 static int attempts = 0;
@@ -672,6 +762,107 @@ static int refuse_one_create(thrd_t *thread, thrd_start_t worker, void *argument
         assert!(evidence(&module).path_of(&facts).is_none());
     }
 
+    /// The first generation's last write, after both joins.
+    const LAST_WRITE: &str = "    qcore_buffer_write(s_4.value.buffer, INT32_C(9), context);\n";
+
+    /// That write moved before the second reader is joined.
+    fn with_early_write(emitted: &str) -> String {
+        const COLLECT: &str = "        s_25.result = qcore_task_collect(s_8.handle);\n";
+        replaced(
+            &replaced(emitted, LAST_WRITE, ""),
+            COLLECT,
+            &format!("{LAST_WRITE}{COLLECT}"),
+        )
+    }
+
+    /// The writing program, sanitized: both generations at one address, each
+    /// written before it is lent and after its borrowers are joined. The
+    /// observed writes are part of the checked path the run took, and the F02
+    /// relation, which compares the payloads, holds beside it.
+    #[test]
+    fn the_native_writes_are_a_checked_path_over_a_reused_address() {
+        let module = compile(WRITE).unwrap();
+        let output = run(module.c_source.as_ref().unwrap(), "", true);
+        assert!(output.status.success(), "{output:?}");
+        let placed = placements(&output);
+        assert_eq!(placed.len(), 4);
+        assert!(placed.iter().all(|(_, _, address)| *address == placed[0].2));
+
+        let facts = observed(&output);
+        let certificate = check_facts(&facts).unwrap();
+        let path = evidence(&module).path_of(&facts).expect("a checked path");
+        assert_eq!(path.path.facts, facts_of(WRITE_FLAGSHIP));
+        assert_eq!(path.certificate, certificate);
+
+        let reference = execute_task_module(
+            module.checked.as_scoped_tasks().unwrap(),
+            &TaskExecutionScript::default(),
+        )
+        .unwrap();
+        let order = AdmittedCausalOrder::derive(&reference).unwrap();
+        let events = parse_observed_trace(std::str::from_utf8(&output.stdout).unwrap()).unwrap();
+        relate(&order, &events).unwrap();
+
+        // The write is what is compared: without its line the run is no path.
+        let without = replaced(module.c_source.as_ref().unwrap(), LAST_WRITE, "");
+        let facts = observed(&run(&without, "", true));
+        assert!(check_facts(&facts).is_ok());
+        assert!(evidence(&module).path_of(&facts).is_none());
+    }
+
+    /// A native write while the second reader is not joined. The run is
+    /// silent; the order of its events is what refuses it.
+    #[test]
+    fn a_native_write_while_lent_is_refused() {
+        let module = compile(WRITE).unwrap();
+        let mutant = with_early_write(module.c_source.as_ref().unwrap());
+        let output = run(&mutant, "", false);
+        assert!(output.status.success(), "{output:?}");
+        let facts = observed(&output);
+        assert!(matches!(
+            check_facts(&facts),
+            Err(LivenessRefusal::Concurrency(diagnostics))
+                if matches!(diagnostics[..], [Diagnostic::NonquiescentDestruction { .. }])
+        ));
+        assert!(evidence(&module).path_of(&facts).is_none());
+    }
+
+    /// A native write to the destroyed generation, refused by the observed
+    /// events and reported by AddressSanitizer while the cell is dead.
+    #[test]
+    fn a_native_write_after_destroy_is_refused() {
+        let module = compile(WRITE).unwrap();
+        const RELEASE: &str =
+            "    qcore_buffer_drop(s_4.value.buffer, context); s_4.value.buffer = NULL;
+    s_14.value.buffer = qcore_buffer_new(INT32_C(42), context);
+";
+        let mutant = replaced(
+            module.c_source.as_ref().unwrap(),
+            RELEASE,
+            &format!(
+                "    qcore_buffer_drop(s_4.value.buffer, context);
+{LAST_WRITE}    s_4.value.buffer = NULL;
+    s_14.value.buffer = qcore_buffer_new(INT32_C(42), context);
+"
+            ),
+        );
+        let output = run(&mutant, "", false);
+        assert!(output.status.success(), "{output:?}");
+        assert!(matches!(
+            check_facts(&observed(&output)),
+            Err(LivenessRefusal::Concurrency(diagnostics))
+                if matches!(diagnostics[..], [Diagnostic::DeadResource { .. }])
+        ));
+
+        let sanitized = run(&mutant, "", true);
+        assert!(!sanitized.status.success());
+        let report = String::from_utf8_lossy(&sanitized.stderr);
+        assert!(
+            report.contains("use-after-poison") && report.contains("qcore_buffer_write"),
+            "{sanitized:?}"
+        );
+    }
+
     /// ThreadSanitizer over the unmodified emission, unforced and under both
     /// forced schedules, and over the early destruction as its control. These
     /// rows use the ordinary allocator, so they are about the threads and not
@@ -714,6 +905,32 @@ static int refuse_one_create(thrd_t *thread, thrd_start_t worker, void *argument
             );
             assert!(!run.clean, "{}", run.stderr);
             assert!(run.stderr.contains("qcore_buffer_read"), "{}", run.stderr);
+        }
+
+        #[test]
+        fn the_readers_and_the_writes_do_not_race() {
+            let module = compile(WRITE).unwrap();
+            let emitted = module.c_source.as_ref().unwrap();
+            for schedule in Schedule::ALL {
+                let run = row("liveness-write", emitted, schedule);
+                assert_eq!((run.races, run.clean), (0, true), "{}", run.stderr);
+                let facts = facts_of_trace(&parse_observed_trace(&run.stdout).unwrap()).unwrap();
+                assert!(check_facts(&facts).is_ok());
+                assert!(evidence(&module).path_of(&facts).is_some());
+            }
+            // The control, unforced for the reason given above.
+            let run = row(
+                "liveness-early-write",
+                &with_early_write(emitted),
+                Schedule::Unforced,
+            );
+            assert!(!run.clean, "{}", run.stderr);
+            assert!(
+                run.stderr.contains("qcore_buffer_read")
+                    && run.stderr.contains("qcore_buffer_write"),
+                "{}",
+                run.stderr
+            );
         }
     }
 }

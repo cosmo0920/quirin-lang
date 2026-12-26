@@ -6,7 +6,7 @@
   "tables": [
     {
       "call_style": "args",
-      "expected_count": 35,
+      "expected_count": 55,
       "fields": [
         {
           "lean_kind": "list_enum",
@@ -565,6 +565,329 @@
               "join1",
               "return1g1",
               "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "admitted",
+          "id": "written_and_never_lent",
+          "input": {
+            "facts": [
+              "create1",
+              "write1",
+              "write1",
+              "read0g1",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "admitted",
+          "id": "write_lend_join_write",
+          "input": {
+            "facts": [
+              "create1",
+              "write1",
+              "spawn1",
+              "lend1g1",
+              "spawn2",
+              "lend2g1",
+              "read0g1",
+              "read1g1",
+              "join1",
+              "return1g1",
+              "read2g1",
+              "join2",
+              "return2g1",
+              "write1",
+              "read0g1",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "admitted",
+          "id": "write_between_two_lends",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "lend1g1",
+              "read1g1",
+              "join1",
+              "return1g1",
+              "write1",
+              "spawn2",
+              "lend2g1",
+              "read2g1",
+              "join2",
+              "return2g1",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "admitted",
+          "id": "write_both_generations",
+          "input": {
+            "facts": [
+              "create1",
+              "write1",
+              "spawn1",
+              "lend1g1",
+              "read1g1",
+              "join1",
+              "return1g1",
+              "write1",
+              "destroy0g1",
+              "create2",
+              "write2",
+              "spawn3",
+              "lend3g2",
+              "read3g2",
+              "join3",
+              "return3g2",
+              "write2",
+              "destroy0g2"
+            ]
+          }
+        },
+        {
+          "expected": "admitted",
+          "id": "write_one_generation_while_the_other_is_lent",
+          "input": {
+            "facts": [
+              "create1",
+              "create2",
+              "spawn1",
+              "lend1g1",
+              "write2",
+              "read1g1",
+              "join1",
+              "return1g1",
+              "destroy0g1",
+              "destroy0g2"
+            ]
+          }
+        },
+        {
+          "expected": "admitted",
+          "id": "write_between_join_and_return",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "lend1g1",
+              "read1g1",
+              "join1",
+              "write1",
+              "return1g1",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "concurrencyRefused",
+          "id": "write_while_lent",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "lend1g1",
+              "write1",
+              "read1g1",
+              "join1",
+              "return1g1",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "concurrencyRefused",
+          "id": "write_after_an_unjoined_read",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "lend1g1",
+              "read1g1",
+              "write1",
+              "join1",
+              "return1g1",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "concurrencyRefused",
+          "id": "write_before_the_second_join",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "lend1g1",
+              "spawn2",
+              "lend2g1",
+              "read1g1",
+              "join1",
+              "return1g1",
+              "write1",
+              "read2g1",
+              "join2",
+              "return2g1",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "concurrencyRefused",
+          "id": "write_before_an_unlent_read",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "write1",
+              "read1g1",
+              "join1",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "concurrencyRefused",
+          "id": "write_after_an_unlent_read",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "read1g1",
+              "write1",
+              "join1",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "concurrencyRefused",
+          "id": "write_after_destroy",
+          "input": {
+            "facts": [
+              "create1",
+              "destroy0g1",
+              "write1"
+            ]
+          }
+        },
+        {
+          "expected": "concurrencyRefused",
+          "id": "write_after_lend_and_destroy",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "lend1g1",
+              "read1g1",
+              "join1",
+              "return1g1",
+              "destroy0g1",
+              "write1"
+            ]
+          }
+        },
+        {
+          "expected": "concurrencyRefused",
+          "id": "stale_write_after_successor",
+          "input": {
+            "facts": [
+              "create1",
+              "destroy0g1",
+              "create2",
+              "write1",
+              "destroy0g2"
+            ]
+          }
+        },
+        {
+          "expected": "concurrencyRefused",
+          "id": "lend_after_write_and_destroy",
+          "input": {
+            "facts": [
+              "create1",
+              "write1",
+              "destroy0g1",
+              "spawn1",
+              "lend1g1",
+              "join1"
+            ]
+          }
+        },
+        {
+          "expected": "concurrencyRefused",
+          "id": "borrower_reads_the_phase_after_its_own",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "lend1g1",
+              "join1",
+              "write1",
+              "read1g1",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "uncreatedGeneration",
+          "id": "write_without_creation",
+          "input": {
+            "facts": [
+              "write1",
+              "create1",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "lendOutsideWindow",
+          "id": "borrower_created_before_the_write",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "write1",
+              "lend1g1",
+              "read1g1",
+              "join1",
+              "return1g1",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "lendOutsideWindow",
+          "id": "borrower_created_before_the_generation",
+          "input": {
+            "facts": [
+              "spawn1",
+              "create1",
+              "lend1g1",
+              "read1g1",
+              "join1",
+              "return1g1",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "undestroyedGeneration",
+          "id": "written_never_destroyed",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "lend1g1",
+              "join1",
+              "write1"
             ]
           }
         }
