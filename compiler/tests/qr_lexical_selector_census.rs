@@ -661,13 +661,14 @@ fn every_tracked_selector_word_stands_where_pinned() {
     // (`compiler/tests/fixtures/task_mutex_share/ct46_task_buffer.qr`): 162 ->
     // 163 for both words. Card CONF-LIFETIME-SOURCE-LOWERING adds its case and
     // three negative controls (`compiler/tests/fixtures/generation_liveness/`):
-    // 163 -> 167 for both words.
+    // 163 -> 167 for both words. Card CONF-LIFETIME-SOURCE-SHAPES adds a
+    // writing case and two negative controls there: 167 -> 170 for both words.
     assert_eq!(
         header,
         [
-            ("join", 167),
+            ("join", 170),
             ("mutex <", 1),
-            ("spawn", 167),
+            ("spawn", 170),
             ("task <", 1),
             ("throws < ArithmeticError", 4)
         ]

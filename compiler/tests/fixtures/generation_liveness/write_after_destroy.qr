@@ -1,0 +1,49 @@
+#import std.concurrency;
+concurrency checked;
+fn reader(payload: borrow<Buffer>) -> i32 {
+    let seen = qcore_buffer_read(payload);
+    return seen;
+}
+fn main() -> i32 effects { alloc, throws<AllocError>, spawn, join, may_block } {
+    let old = qcore_buffer_new(7)?;
+    let prepared = qcore_buffer_write(old, 8);
+    thread scope s {
+        match spawn s reader(read old share 512) {
+            Result::Ok { value: first } => {
+                match spawn s reader(read old share 512) {
+                    Result::Ok { value: second } => {
+                        let during = qcore_buffer_read(old);
+                        let a = join move first?;
+                        let b = join move second?;
+                        drop old;
+                        let rewritten = qcore_buffer_write(old, 9);
+                        let fresh = qcore_buffer_new(42)?;
+                        let refilled = qcore_buffer_write(fresh, 43);
+                        match spawn s reader(read fresh share 512) {
+                            Result::Ok { value: third } => {
+                                let c = join move third?;
+                                let last = qcore_buffer_write(fresh, 44);
+                                drop fresh;
+                                return c;
+                            }
+                            Result::Err { error: refused } => {
+                                drop fresh;
+                                return 3;
+                            }
+                        }
+                    }
+                    Result::Err { error: refused } => {
+                        let a = join move first?;
+                        let restored = qcore_buffer_write(old, 10);
+                        drop old;
+                        return 2;
+                    }
+                }
+            }
+            Result::Err { error: refused } => {
+                drop old;
+                return 1;
+            }
+        }
+    }
+}
