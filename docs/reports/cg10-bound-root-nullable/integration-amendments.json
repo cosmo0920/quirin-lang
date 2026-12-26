@@ -1,0 +1,24 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "CG10-BOUND-ROOT-NULLABLE-OR-TRACKED",
+ "base": "68ec4a45e",
+ "measured_tip": "6df65d930",
+ "profiles": [],
+ "increment_paragraph": "**CG10-BOUND-ROOT-NULLABLE-OR-TRACKED** (gateway rule 77a; [report](../../reports/cg10-bound-root-nullable/README.md)). A null test of an automatic pointer local that can denote no tracked identity is decided: its binding has no target, no place rooted at it is bound, and no path reaching the test was refused or tracks any custody. The accesses the test dominates are then read as non-null; every other access keeps the recorded null premise of rule 14n, and the null-dereference property reads none of this. Measured first: on the newest saved audit 41 Unknown functions have identity refusals only, and none is held by possibly-null roots alone. On 47 units of 1a9b0d532 (1,361 rows, those 41 included; not a full audit) Safe goes from 355 to 357 (`metrics_check_label_value_existence`, `rd_kafka_timers_next`), 26 leaves go and none is added; 15 functions with several blockers lose a leaf at the test, and two callers lose one through a callee. `QCore.UntrackedNullTest`, 32 decision vectors, one Lean audit; 11 of 11 mutations caught. Tracked roots stay refused.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "CG10-BOUND-ROOT-NULLABLE-OR-TRACKED",
+   "operation": "amend",
+   "source": "docs/reports/cg10-bound-root-nullable/README.md",
+   "text": "AMENDED by CG10-BOUND-ROOT-NULLABLE-OR-TRACKED (base 68ec4a45e, gateway rule 77a): the first half is delivered. Rules 14n and 77 had already read the possibly-null roots on unrefused paths; rule 77a decides the null test of an untracked automatic alias where nothing is tracked or refused on a reaching path. On 47 units of 1a9b0d532 (1,361 rows) 2 functions become Safe and 26 leaves go; the 343 nullable root leaves left there (96 functions) all lie on refused paths (CG10-BOUND-ROOT-PATH-REFUSED), and they hold no function alone. REMAINS: the tracked roots (field-link evidence, unchanged; alone they hold rd_kafka_topic_partition_new_with_topic_id, rdkafka_partition.c:2862), and the null test of an untracked alias while custody is tracked elsewhere in the frame (24 settled tests in those units), which needs evidence that the alias was not read out of a tracked object. Each with Lean parity."
+  },
+  {
+   "id": "CG10-UNTRACKED-ALIAS-RETURN",
+   "operation": "register",
+   "source": "docs/reports/cg10-bound-root-nullable/README.md",
+   "title": "A return of a null-tested untracked alias stays refused unless rule 77 admits the local",
+   "text": "Measured by CG10-BOUND-ROOT-NULLABLE-OR-TRACKED (base 68ec4a45e, rule 77a). Rule 77a decides the null test of an alias read from an untracked object that is no rule-5b formal, but not its return. context_get_head (lib/monkey/tls/tls_openssl.c:488, return cur) keeps that one leaf and no other; the control return-of-the-alias pins today's refusal. DISCHARGE: decide whether a returned alias with no target escapes nothing under rule 77a's conditions (nothing tracked, nothing refused on a reaching path), with controls for a value read out of a tracked owner and for a caller that takes the result as owned, Lean parity and every moved row listed."
+  }
+ ]
+}

@@ -219,6 +219,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [cg09-typed-source-control](archive/gateway-and-clang/cg09-typed-source-control/README.md) | CG09-TYPED-SOURCE-CONTROL: route T's control statements, admitted per consumer |
 
+| [cg10-bound-root-nullable](cg10-bound-root-nullable/README.md) | CG10-BOUND-ROOT-NULLABLE-OR-TRACKED: a null test of an untracked alias |
+
 | [cg10-bound-untracked-roots](archive/gateway-and-clang/cg10-bound-untracked-roots/README.md) | CG10-BOUND-UNTRACKED-ROOTS |
 
 | [cg10-common-typed-place](archive/gateway-and-clang/cg10-common-typed-place/README.md) | CG10-COMMON-TYPED-PLACE |
