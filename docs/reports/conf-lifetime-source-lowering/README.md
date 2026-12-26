@@ -126,6 +126,7 @@ one the liveness check refuses is refused earlier by the task checker.
   `compiler/tests/fixtures/generation_liveness/`,
   `crates/qcore-core/tests/unit/generation_liveness.rs`, one test in
   `task_execution/tests.rs`, and `generation_liveness.vectors.json`.
+- `qr_lexical_selector_census.rs`: the tracked-source count, 163 to 167.
 - Lean: the module, its audit, its generated vectors and `proof/QCore.lean`.
 - Text: spec §L16.2, and an appendix to constraint 15n.
 
@@ -161,9 +162,32 @@ The row's status word is the integrator's decision; this card does not propose
 ## Files likely to conflict
 
 `crates/qcore-core/src/task_execution.rs`, `crates/qcore-core/src/lib.rs`,
-`docs/QCORE_SPEC_r0_3.md` §L16.2, `docs/agents/rules/15n.md`, and the generated
+`docs/QCORE_SPEC_r0_3.md` §L16.2, `docs/agents/rules/15n.md`,
+`compiler/tests/qr_lexical_selector_census.rs` (any card adding a task fixture
+moves the same number; the merged value is the sum of the additions), and the generated
 `docs/agents/concurrency.md`, `proof/QCore.lean` and `docs/reports/INDEX.md`.
 
 ## Gate
 
-GATE_TABLE
+Scoped gate `scripts/gate_scope.py --base 68ec4a45e` at `9e6c70f50`, through
+`private/toolchain/env.sh`; logs in the card worktree's `private/gate/`. Gate
+exit 1, from one step.
+
+| Step | Exit | Counts |
+|---|---|---|
+| submodules, fmt, clippy | 0 | |
+| lean (`check_lean_audits.py`, all) | 0 | 737 audits |
+| python | 0 | 939 tests |
+| rust-suite | 101 | 860 units, 12,518 passed, 1 failed, 27 ignored |
+| probes (two) | 0 | |
+
+The failure was a pin this card had to move.
+`qr_lexical_selector_census::every_tracked_selector_word_stands_where_pinned`
+counts tracked sources whose effect row says `spawn, join`; the four new
+fixtures take it from 163 to 167. The pin now says so, and that test binary
+passes alone. The gate was not rerun after that one-file test change.
+
+Also run, all exit 0: Clippy for `x86_64-pc-windows-msvc` on `qcore-core` and
+`qcore-compiler` (lint only; no Windows run), the LLP64 fixture scan,
+`gen_decision_vectors.py --check`, `apply_amendments.py --check` and
+`check_report_hygiene.py`.

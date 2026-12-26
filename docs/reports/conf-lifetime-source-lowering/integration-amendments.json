@@ -2,7 +2,7 @@
  "schema": "quirin-amendments/2",
  "card": "CONF-LIFETIME-SOURCE-LOWERING",
  "base": "68ec4a45e",
- "measured_tip": "68ec4a45e",
+ "measured_tip": "9e6c70f50",
  "increment_paragraph": "**CONF-LIFETIME-SOURCE-LOWERING** ([report](../../reports/conf-lifetime-source-lowering/README.md)). Source programs of one shape on the scoped-task route now reach the generation-liveness checker `check_concurrent` (row R01). `qcore_core::generation_liveness` lowers every path of a module whose creator allocates i32 Buffers, lends them to read-only leaf workers, joins them and drops the Buffers; `check_task_module` runs the check after its own, as an additional obligation. A native sanitized run with two generations at one address is read into the same facts, passes the same check and is one of the checked paths. Access after destroy, destroy without quiescence and a stale generation after address reuse are refused at source and natively. `QCore.GenerationLiveness` proves the three refusals for every fact list and is bound to Rust by decision vectors. No refinement theorem is claimed, no program's verdict changes and no emitted byte moves. Lean audits +1 (AuditGenerationLiveness.lean).",
  "status_edits": [],
  "ledger": [
