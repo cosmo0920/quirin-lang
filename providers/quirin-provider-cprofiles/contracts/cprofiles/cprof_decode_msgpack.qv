@@ -146,3 +146,96 @@ contract {
     ensures normal resource_borrowed(user_data);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cprofiles/src/cprof_decode_msgpack.c`, static mpack callbacks with
+// unique definitions across the tree):
+// - `unpack_resource_profiles_entry_resource` (`:84-125`): NULL-guards `reader`
+//   and `user_data`, allocates `cprof_resource_create(NULL)`, unpacks map into
+//   it, replaces `profiles->resource` (destroying prior value) on success or
+//   destroys `resource` on error. Borrows `reader`, `index`, `user_data`;
+//   returns status `i32`.
+// - `unpack_scope_profiles_entry_instrumentation_scope` (`:208-255`): NULL-
+//   guards `reader` and `user_data`, allocates
+//   `cprof_instrumentation_scope_create(NULL, NULL, NULL, 0)`, unpacks map into
+//   it, replaces `scope_profiles->scope` (destroying prior value) on success or
+//   destroys `instrumentation_scope` on error. Borrows `reader`, `index`,
+//   `user_data`; returns status `i32`.
+// - `unpack_profile_attributes` (`:314-339`): NULL-guards `reader` and
+//   `user_data`, destroys prior `profile->attributes` if non-NULL, and unpacks
+//   kvlist into `&profile->attributes`. Borrows `reader`, `index`, `user_data`;
+//   returns status `i32`.
+// - `unpack_profile_dropped_attributes` (`:341-353`): NULL-guards `reader` and
+//   `user_data`, consumes uint32 tag into `&profile->dropped_attributes_count`.
+//   Borrows `reader`, `index`, `user_data`; returns status `i32`.
+// - `unpack_value_type_type` (`:355-367`): NULL-guards `reader` and
+//   `user_data`, consumes int64 tag into `&sample_type->type`. Borrows
+//   `reader`, `index`, `user_data`; returns status `i32`.
+// - `unpack_value_type_unit` (`:369-381`): NULL-guards `reader` and
+//   `user_data`, consumes int64 tag into `&sample_type->unit`. Borrows
+//   `reader`, `index`, `user_data`; returns status `i32`.
+extern fn unpack_resource_profiles_entry_resource(reader: ptr<mut, u8>,
+                                                  index: usize,
+                                                  user_data: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(index);
+    ensures normal resource_borrowed(user_data);
+    ensures normal resource_return_none();
+};
+
+extern fn unpack_scope_profiles_entry_instrumentation_scope(reader: ptr<mut, u8>,
+                                                            index: usize,
+                                                            user_data: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(index);
+    ensures normal resource_borrowed(user_data);
+    ensures normal resource_return_none();
+};
+
+extern fn unpack_profile_attributes(reader: ptr<mut, u8>,
+                                    index: usize,
+                                    user_data: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(index);
+    ensures normal resource_borrowed(user_data);
+    ensures normal resource_return_none();
+};
+
+extern fn unpack_profile_dropped_attributes(reader: ptr<mut, u8>,
+                                            index: usize,
+                                            user_data: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(index);
+    ensures normal resource_borrowed(user_data);
+    ensures normal resource_return_none();
+};
+
+extern fn unpack_value_type_type(reader: ptr<mut, u8>,
+                                 index: usize,
+                                 user_data: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(index);
+    ensures normal resource_borrowed(user_data);
+    ensures normal resource_return_none();
+};
+
+extern fn unpack_value_type_unit(reader: ptr<mut, u8>,
+                                 index: usize,
+                                 user_data: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(index);
+    ensures normal resource_borrowed(user_data);
+    ensures normal resource_return_none();
+};

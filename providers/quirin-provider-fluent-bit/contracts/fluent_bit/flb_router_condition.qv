@@ -261,3 +261,16 @@ contract {
     ensures normal resource_borrowed(ctx);
     ensures normal resource_return_borrowed_from(ctx, nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AM2):
+// - `route_condition_compile` (`src/flb_router_condition.c:501-579`, static,
+//   unique): allocates `compiled` via `flb_condition_create(condition->op)`,
+//   compiles each rule from `&condition->rules` via `flb_condition_add_rule`
+//   (destroying `compiled` and returning `NULL` on any error), and returns the
+//   fresh caller-owned `struct flb_condition *` or `NULL`. Borrows `condition`.
+extern fn route_condition_compile(condition: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(condition);
+    ensures normal resource_return_owned(nullable);
+};

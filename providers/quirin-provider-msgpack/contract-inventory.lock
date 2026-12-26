@@ -289,8 +289,8 @@
       "sha256": "37d94529fd91f76349516593126bb86a5cab3041bd2bc7ea59d325bcebfac7d6"
     },
     "msgpack/sbuffer.qv": {
-      "clause_count": 25,
-      "declaration_count": 7,
+      "clause_count": 40,
+      "declaration_count": 11,
       "declarations": [
         {
           "clauses": 4,
@@ -404,13 +404,68 @@
             }
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "msgpack_vrefbuffer_init",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "msgpack_vrefbuffer_destroy",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "msgpack_vrefbuffer_new",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "msgpack_vrefbuffer_free",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": true
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "dca42445a4aef614e727e7dbc2abf5038c6855f124ba2f831ebba802dcf8506f"
+      "sha256": "5d6f1cf3612cbe259b9f3c46224f74426657af30de9047ea9bbe8da891954244"
     },
     "msgpack/unpack.qv": {
       "clause_count": 102,

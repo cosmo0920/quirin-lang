@@ -482,3 +482,62 @@ contract {
     ensures normal resource_borrowed(utc);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AM2):
+// - `read_be32` (`src/flb_parser.c:287-293`, static, unique): reads 4 big-endian
+//   bytes from `buf` and returns `uint32_t`. Borrows `buf`.
+// - `read_be32s` (`src/flb_parser.c:295-298`, static, unique): casts
+//   `read_be32(buf)` to `int32_t`. Borrows `buf`.
+// - `read_be64s` (`src/flb_parser.c:300-314`, static, unique): reads 8 big-endian
+//   bytes from `buf` and returns `int64_t`. Borrows `buf`.
+// - `u64_to_str` (`src/flb_parser.c:718-743`, static, unique): formats `value`
+//   into caller-owned `dst` (unconditionally writing at least one digit) and
+//   returns the formatted length (`unsigned`). Borrows `value` and `dst`.
+// - `get_parser_key` (`src/flb_parser.c:1191-1217`, static, unique): reads a
+//   property string via `flb_cf_section_property_get_string`, expands env vars
+//   via `flb_env_var_translate`, destroys the temporary `flb_sds_t` on every
+//   path, and returns the fresh caller-owned `flb_sds_t` or `NULL`. Borrows
+//   `config`, `cf`, `s`, and `key`.
+extern fn read_be32(buf: ptr<const, u8>) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_return_none();
+};
+
+extern fn read_be32s(buf: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_return_none();
+};
+
+extern fn read_be64s(buf: ptr<const, u8>) -> i64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_return_none();
+};
+
+extern fn u64_to_str(value: u64,
+                     dst: ptr<mut, u8>) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(dst);
+    ensures normal resource_written(dst);
+    ensures normal resource_return_none();
+};
+
+extern fn get_parser_key(config: ptr<mut, u8>,
+                         cf: ptr<mut, u8>,
+                         s: ptr<mut, u8>,
+                         key: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(cf);
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_return_owned(nullable);
+};

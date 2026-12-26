@@ -404,10 +404,34 @@
       "pinned_at": "2026-11-21T03:22:32Z"
     },
     {
+      "function": "ENGINE_get_DH",
+      "module": "openssl/engine.qv",
+      "contract_sha256": "dc459ecd1d37c5d60fb885b7149c79a1047b9d41c03bcd8987b54bcd1f0c724c",
+      "pinned_at": "2026-12-26T04:04:26Z"
+    },
+    {
+      "function": "ENGINE_get_DSA",
+      "module": "openssl/engine.qv",
+      "contract_sha256": "35bd1d3c7f013a9a6ae208d02b962378c628121fe320703fa1f8ac5bda235f83",
+      "pinned_at": "2026-12-26T04:04:26Z"
+    },
+    {
+      "function": "ENGINE_get_RAND",
+      "module": "openssl/engine.qv",
+      "contract_sha256": "0f86785d5d5b8314a62399191d5abf552b88479085a2b1c28c4c782e5afc33f2",
+      "pinned_at": "2026-12-26T04:04:26Z"
+    },
+    {
       "function": "ENGINE_get_RSA",
       "module": "openssl/engine.qv",
       "contract_sha256": "d09cba778cf141f580799c238783061f75f55d125a51a83f3384e873c2614998",
       "pinned_at": "2026-12-26T03:50:32Z"
+    },
+    {
+      "function": "ENGINE_get_cmd_defns",
+      "module": "openssl/engine.qv",
+      "contract_sha256": "2e74445373ccaf510a1ae8dad14701fa3c1ff2f50d2c9f287debd1011b25a67d",
+      "pinned_at": "2026-12-26T04:04:26Z"
     },
     {
       "function": "ENGINE_get_destroy_function",
@@ -492,6 +516,18 @@
       "module": "openssl/engine.qv",
       "contract_sha256": "b291e6076f32ec4c0a3cae7f7dd1d58bf8ca3b846e8478080f3a144dea95ef3d",
       "pinned_at": "2026-12-26T03:50:32Z"
+    },
+    {
+      "function": "ENGINE_unregister_DSA",
+      "module": "openssl/engine.qv",
+      "contract_sha256": "465d642f790f16a5d89b64256812a5b83b23289b9db9633496e5908c5d3a1384",
+      "pinned_at": "2026-12-26T04:04:26Z"
+    },
+    {
+      "function": "ENGINE_unregister_RSA",
+      "module": "openssl/engine.qv",
+      "contract_sha256": "3b3a7cfab5ccc9e0ac25038df8de5ea3cf172a84594f0fafb34d502ba27cf719",
+      "pinned_at": "2026-12-26T04:04:26Z"
     },
     {
       "function": "ERR_clear_error",
@@ -1430,6 +1466,12 @@
       "pinned_at": "2026-11-20T01:27:45Z"
     },
     {
+      "function": "SSL_CTX_set_srp_strength",
+      "module": "openssl/ssl_ctx.qv",
+      "contract_sha256": "8c9d2cef9ea40068326e5009f5638119f85ffc625b80610a7b1a3cb7959e25d4",
+      "pinned_at": "2026-12-26T04:04:26Z"
+    },
+    {
       "function": "SSL_CTX_set_srp_username_callback",
       "module": "openssl/ssl_handshake_setters.qv",
       "contract_sha256": "314b146a433a648020de5eb53eeaab5904508ce258715b2bc58af2b1a4b8c3da",
@@ -1496,10 +1538,22 @@
       "pinned_at": "2026-12-26T00:52:31Z"
     },
     {
+      "function": "SSL_CTX_use_psk_identity_hint",
+      "module": "openssl/ssl_ctx.qv",
+      "contract_sha256": "afe0f2e2108f06ecbd666e292fd481c8651680df59b2caf203518a68e5eb7f45",
+      "pinned_at": "2026-12-26T04:04:26Z"
+    },
+    {
       "function": "SSL_SESSION_get_max_early_data",
       "module": "openssl/ssl.qv",
       "contract_sha256": "928cc8b30f4b0f77e515aa0b62d5cf9ecbeed899b414936265dfd21d20d51864",
       "pinned_at": "2026-12-26T00:52:31Z"
+    },
+    {
+      "function": "SSL_SESSION_set1_ticket_appdata",
+      "module": "openssl/ssl.qv",
+      "contract_sha256": "80eda038666f95d4e278c7a4f78f545f57b9a85ff297aae38537dbc56c63efbe",
+      "pinned_at": "2026-12-26T04:04:26Z"
     },
     {
       "function": "SSL_SESSION_set_max_early_data",
@@ -1802,6 +1856,12 @@
       "pinned_at": "2026-12-15T10:16:53Z"
     },
     {
+      "function": "SSL_set_default_passwd_cb_userdata",
+      "module": "openssl/ssl.qv",
+      "contract_sha256": "a4abc7d1a5f69d6a0c63700ba5aca29c0bbe55fae05827a0be8077b5f80c5031",
+      "pinned_at": "2026-12-26T04:04:26Z"
+    },
+    {
       "function": "SSL_set_fd",
       "module": "openssl/ssl_io.qv",
       "contract_sha256": "64eb6929fbecbe02535a9fbad670a25797a84de13458579425c4042395368659",
@@ -1938,6 +1998,18 @@
       "module": "openssl/ssl_io.qv",
       "contract_sha256": "50cfd16c511d7430c56e32a743927b1c7d3ee8ad5f732bdcf8e194d70dfabb03",
       "pinned_at": "2026-12-07T19:24:44Z"
+    },
+    {
+      "function": "SSL_use_psk_identity_hint",
+      "module": "openssl/ssl.qv",
+      "contract_sha256": "f000a9e9ce8fcff9a40d329c0317c1b5e26f20393fe5639242f528edbd366134",
+      "pinned_at": "2026-12-26T04:04:26Z"
+    },
+    {
+      "function": "SSL_verify_client_post_handshake",
+      "module": "openssl/ssl.qv",
+      "contract_sha256": "43871279c2870fd41c0fb0d64161127d0f8241b5d4b591dcdf18cd27e2b2069e",
+      "pinned_at": "2026-12-26T04:04:26Z"
     },
     {
       "function": "SSL_write",

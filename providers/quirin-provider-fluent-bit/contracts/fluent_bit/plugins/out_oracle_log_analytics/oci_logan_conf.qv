@@ -60,3 +60,21 @@ contract {
     ensures normal resource_released(ctx, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `create_pk_context`
+//   (`plugins/out_oracle_log_analytics/oci_logan_conf.c:39-95`): reads the PEM
+//   key file at `filepath` into a fresh `flb_sds_t` stored in
+//   `ctx->private_key`, closing `fp` on all paths and destroying `kbuffer` on
+//   read error; borrows all arguments.
+
+extern fn create_pk_context(filepath: ptr<mut, u8>,
+                            key_passphrase: ptr<const, u8>,
+                            ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(filepath);
+    ensures normal resource_borrowed(key_passphrase);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};

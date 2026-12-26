@@ -479,3 +479,35 @@ contract {
     ensures normal resource_borrowed(arr);
     ensures normal resource_return_interior(arr, nullable);
 };
+
+// `yyjson.h:5968-5970`: returns whether mutable value `val` is JSON null.
+extern fn yyjson_mut_is_null(val: ptr<const, u8>) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
+
+// `yyjson.h:5972-5974`: returns whether mutable value `val` is JSON `true`.
+extern fn yyjson_mut_is_true(val: ptr<const, u8>) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
+
+// `yyjson.h:5976-5978`: returns whether mutable value `val` is JSON `false`.
+extern fn yyjson_mut_is_false(val: ptr<const, u8>) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
+
+// `yyjson.h:5980-5982`: returns whether mutable value `val` is a JSON boolean.
+extern fn yyjson_mut_is_bool(val: ptr<const, u8>) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};

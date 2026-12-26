@@ -24,6 +24,40 @@
       ]
     },
     {
+      "function": "XXH_INLINE_XXH32_canonicalFromHash",
+      "module": "cfl/xxhash.qv",
+      "contract_sha256": "b308659f31d6a0a78d2338d8b0ff9fc4a37643e4622a87fc1a9563e8bb4363c7",
+      "pinned_at": "2026-12-26T04:04:13Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": []
+        }
+      ]
+    },
+    {
+      "function": "XXH_INLINE_XXH32_copyState",
+      "module": "cfl/xxhash.qv",
+      "contract_sha256": "e1bf19d5e184ed3c52201be09d736d519c304c88ee771e07d419c88f4a1828a7",
+      "pinned_at": "2026-12-26T04:04:13Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": []
+        }
+      ]
+    },
+    {
       "function": "XXH_INLINE_XXH32_createState",
       "module": "cfl/xxhash.qv",
       "contract_sha256": "d7548c99581f1ad38c71a84b579fad28960c58223e47b3e16d38d4fdc75809b2",
@@ -62,6 +96,40 @@
       "module": "cfl/xxhash.qv",
       "contract_sha256": "714cc7930bed75d3cd7950fcac80789db5e7e0c5716b0479a8f59e7b45250753",
       "pinned_at": "2026-12-26T03:50:19Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": []
+        }
+      ]
+    },
+    {
+      "function": "XXH_INLINE_XXH32_hashFromCanonical",
+      "module": "cfl/xxhash.qv",
+      "contract_sha256": "7994aa94ab85530e61dc5e7b9add14047843efcb69eac28b47edc2bcddcc975b",
+      "pinned_at": "2026-12-26T04:04:13Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": []
+        }
+      ]
+    },
+    {
+      "function": "XXH_INLINE_XXH32_reset",
+      "module": "cfl/xxhash.qv",
+      "contract_sha256": "5e9cededdb682f65e27a8335b0f7241445b53194064c4336983ce5966afa212f",
+      "pinned_at": "2026-12-26T04:04:13Z",
       "identities": [
         {
           "reviewed_at": [

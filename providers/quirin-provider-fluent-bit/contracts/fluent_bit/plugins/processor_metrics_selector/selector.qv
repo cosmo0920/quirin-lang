@@ -33,3 +33,31 @@ contract {
     ensures normal resource_borrowed(config);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `cmt_regex_match` (`plugins/processor_metrics_selector/selector.c:245-260`)
+//   and `cmt_regex_exclude` (`:262-277`): evaluate `flb_regex_match` on
+//   `(ctx, str, slen)` without allocating or freeing, returning `CMT_TRUE` or
+//   `CMT_FALSE`; borrow `ctx`, `str`, and `slen`.
+
+extern fn cmt_regex_match(ctx: ptr<mut, u8>,
+                          str: ptr<const, u8>,
+                          slen: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(str);
+    ensures normal resource_borrowed(slen);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_regex_exclude(ctx: ptr<mut, u8>,
+                            str: ptr<const, u8>,
+                            slen: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(str);
+    ensures normal resource_borrowed(slen);
+    ensures normal resource_return_none();
+};

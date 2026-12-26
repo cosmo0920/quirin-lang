@@ -212,3 +212,65 @@ contract {
     ensures normal resource_borrowed(len);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AM4,
+// `src/unicode/flb_wchar.c`, unique `static` definitions across the tree):
+// - `flb_latin12wchar_with_len` (`:134-138`): delegates to
+//   `flb_ascii2wchar_with_len(from, to, len)`, unconditionally writing `*to`
+//   and returning the converted count. Borrows `from`, `to`, and `len`; writes
+//   `to`.
+// - `flb_wchar2single_with_len` (`:148-160`): narrows up to `len` wide
+//   characters from `from` into `to`, unconditionally NUL-terminates `*to`,
+//   and returns the converted count. Borrows `from`, `to`, and `len`; writes
+//   `to`.
+// - `flb_latin1_mblen` (`:168-171`): returns constant `1`. Borrows `s`.
+// - `flb_latin1_dsplen` (`:179-183`): delegates to `flb_ascii_dsplen(s)`.
+//   Borrows `s`.
+// - `flb_2byte_verifychar` (`:365-380`): read-only validation of a 2-byte
+//   character in `s[0..len)`, returning `2` or `-1`. Borrows `s` and `len`.
+extern fn flb_latin12wchar_with_len(from: ptr<const, u8>,
+                                    to: ptr<mut, u8>,
+                                    len: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(from);
+    ensures normal resource_borrowed(to);
+    ensures normal resource_written(to);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_wchar2single_with_len(from: ptr<const, u8>,
+                                    to: ptr<mut, u8>,
+                                    len: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(from);
+    ensures normal resource_borrowed(to);
+    ensures normal resource_written(to);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_latin1_mblen(s: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(s);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_latin1_dsplen(s: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(s);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_2byte_verifychar(s: ptr<const, u8>,
+                               len: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};

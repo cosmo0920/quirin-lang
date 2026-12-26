@@ -642,3 +642,61 @@ contract {
     ensures normal resource_borrowed(maxsize);
     ensures normal resource_return_none();
 };
+
+// Card AM7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/mpack-amalgamation-1.1.1/src/mpack/mpack.c:4598-4620,4752-4774`,
+// `mpack.h:6398-6427`; identical in vendored `ctraces`, `cmetrics`, and
+// `cprofiles` copies):
+// - `mpack_expect_bin_size` (`mpack.h:6398-6401`, `MPACK_INLINE`): calls
+//   `mpack_expect_bin(reader)` and flags `mpack_error_type` if the length
+//   differs from `count`. Borrows `reader` and `count`; returns `unit`.
+// - `mpack_expect_bin_buf` (`mpack.c:4598-4613`, `mpack.h:6410`): reads a
+//   binary tag via `mpack_expect_bin(reader)`, checks `binsize <= bufsize`,
+//   copies bytes into `buf` via `mpack_read_bytes`, calls `mpack_done_bin`,
+//   and returns `binsize` (or `0` on error). Borrows `reader`, `buf`, and
+//   `bufsize`; returns `usize`.
+// - `mpack_expect_bin_size_buf` (`mpack.c:4615-4620`, `mpack.h:6422`): calls
+//   `mpack_expect_bin_size(reader, size)`, `mpack_read_bytes(reader, buf, size)`,
+//   and `mpack_done_bin(reader)`. Borrows `reader`, `buf`, and `size`; returns
+//   `unit`.
+// - `mpack_expect_bin_alloc` (`mpack.c:4752-4774`, `mpack.h:6427`): sets
+//   `*size = 0` (`size_t *`, spelled `ptr<mut, u8>`), reads length up to
+//   `maxsize` via `mpack_expect_bin_max`, allocates and populates a buffer via
+//   `mpack_read_bytes_alloc` (`MPACK_MALLOC`, returning `NULL` on error, zero
+//   length, or OOM), calls `mpack_done_bin`, and writes `*size = length` on
+//   success. Borrows `reader`, `maxsize`, and `size`; returns owned
+//   `ptr<mut, u8>` (`nullable`).
+extern fn mpack_expect_bin_size(reader: ptr<mut, u8>, count: u32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_return_none();
+};
+
+extern fn mpack_expect_bin_buf(reader: ptr<mut, u8>, buf: ptr<mut, u8>, bufsize: usize) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(bufsize);
+    ensures normal resource_return_none();
+};
+
+extern fn mpack_expect_bin_size_buf(reader: ptr<mut, u8>, buf: ptr<mut, u8>, size: u32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_none();
+};
+
+extern fn mpack_expect_bin_alloc(reader: ptr<mut, u8>, maxsize: usize, size: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(maxsize);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_owned(nullable);
+};

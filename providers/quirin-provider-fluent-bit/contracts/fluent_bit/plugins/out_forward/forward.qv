@@ -173,3 +173,73 @@ contract {
     ensures normal resource_borrowed(bytes);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `secure_forward_set_ping` (`plugins/out_forward/forward.c:331-379`):
+//   zeroes `ping` and stores borrowed slices from `map` (`nonce`, `auth`,
+//   `keepalive`); borrows `ping` and `map`.
+// - `secure_forward_hash_shared_key` (`plugins/out_forward/forward.c:429-438`):
+//   delegates directly to `secure_forward_hash_key_digest` without allocating
+//   or releasing; borrows all arguments.
+// - `secure_forward_hash_password` (`plugins/out_forward/forward.c:440-476`):
+//   computes SHA-512 over `ping->auth`, `fc->username`, and `fc->password`
+//   into a stack digest and hex-encodes into `buf`; borrows all arguments.
+// - `config_get_property` (`plugins/out_forward/forward.c:896-906`): looks up
+//   a borrowed configuration property string from `node` or `ctx->ins`;
+//   borrows all arguments.
+// - `forward_event_type_supports_fluentd_compat`
+//   (`plugins/out_forward/forward.c:1428-1432`): pure scalar event-type check;
+//   borrows `event_type`.
+
+extern fn secure_forward_set_ping(ping: ptr<mut, u8>,
+                                  map: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ping);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_return_none();
+};
+
+extern fn secure_forward_hash_shared_key(fc: ptr<mut, u8>,
+                                         ping: ptr<mut, u8>,
+                                         buf: ptr<mut, u8>,
+                                         buflen: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fc);
+    ensures normal resource_borrowed(ping);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(buflen);
+    ensures normal resource_return_none();
+};
+
+extern fn secure_forward_hash_password(fc: ptr<mut, u8>,
+                                       ping: ptr<mut, u8>,
+                                       buf: ptr<mut, u8>,
+                                       buflen: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fc);
+    ensures normal resource_borrowed(ping);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(buflen);
+    ensures normal resource_return_none();
+};
+
+extern fn config_get_property(prop: ptr<mut, u8>,
+                              node: ptr<mut, u8>,
+                              ctx: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(prop);
+    ensures normal resource_borrowed(node);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn forward_event_type_supports_fluentd_compat(event_type: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(event_type);
+    ensures normal resource_return_none();
+};

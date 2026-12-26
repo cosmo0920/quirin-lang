@@ -241,3 +241,111 @@ contract {
     ensures normal resource_borrowed(e);
     ensures normal resource_return_borrowed_from(e, nullable);
 };
+
+// Card AM10-OpenSSL-Wave-20. ENGINE_get_DH:
+// https://docs.openssl.org/1.1.1/man3/ENGINE_add/ (also 3.0, 3.5; in
+// `doc-snapshots.json`). No HISTORY version names its introduction (3.5 notes
+// deprecation in 3.0), so the bound is `documented "1.1.1"`. DESCRIPTION
+// (3.5): returns the `DH_METHOD` pointer registered on `e`, or NULL if unset.
+// Borrowed internal pointer owned by `e`; caller owes nothing and must not
+// free it. Invokes no callbacks.
+// Pinned prototype: `const DH_METHOD *ENGINE_get_DH(const ENGINE *e)`
+// (openssl/engine.h).
+extern fn ENGINE_get_DH(e: ptr<const, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(e);
+    ensures normal resource_return_borrowed_from(e, nullable);
+};
+
+// Card AM10-OpenSSL-Wave-20. ENGINE_get_DSA:
+// https://docs.openssl.org/1.1.1/man3/ENGINE_add/ (also 3.0, 3.5; in
+// `doc-snapshots.json`). No HISTORY version names its introduction (3.5 notes
+// deprecation in 3.0), so the bound is `documented "1.1.1"`. DESCRIPTION
+// (3.5): returns the `DSA_METHOD` pointer registered on `e`, or NULL if unset.
+// Borrowed internal pointer owned by `e`; caller owes nothing and must not
+// free it. Invokes no callbacks.
+// Pinned prototype: `const DSA_METHOD *ENGINE_get_DSA(const ENGINE *e)`
+// (openssl/engine.h).
+extern fn ENGINE_get_DSA(e: ptr<const, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(e);
+    ensures normal resource_return_borrowed_from(e, nullable);
+};
+
+// Card AM10-OpenSSL-Wave-20. ENGINE_get_RAND:
+// https://docs.openssl.org/1.1.1/man3/ENGINE_add/ (also 3.0, 3.5; in
+// `doc-snapshots.json`). No HISTORY version names its introduction (3.5 notes
+// deprecation in 3.0), so the bound is `documented "1.1.1"`. DESCRIPTION
+// (3.5): returns the `RAND_METHOD` pointer registered on `e`, or NULL if
+// unset. Borrowed internal pointer owned by `e`; caller owes nothing and must
+// not free it. Invokes no callbacks.
+// Pinned prototype: `const RAND_METHOD *ENGINE_get_RAND(const ENGINE *e)`
+// (openssl/engine.h).
+extern fn ENGINE_get_RAND(e: ptr<const, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(e);
+    ensures normal resource_return_borrowed_from(e, nullable);
+};
+
+// Card AM10-OpenSSL-Wave-20. ENGINE_get_cmd_defns:
+// https://docs.openssl.org/1.1.1/man3/ENGINE_add/ (also 3.0, 3.5; in
+// `doc-snapshots.json`). No HISTORY version names its introduction (3.5 notes
+// deprecation in 3.0), so the bound is `documented "1.1.1"`. DESCRIPTION
+// (3.5): returns the `ENGINE_CMD_DEFN` array pointer configured on `e`, or
+// NULL if unset. Borrowed internal pointer owned by `e`; caller owes nothing
+// and must not free it. Invokes no callbacks.
+// Pinned prototype: `const ENGINE_CMD_DEFN *ENGINE_get_cmd_defns(const ENGINE *e)`
+// (openssl/engine.h).
+extern fn ENGINE_get_cmd_defns(e: ptr<const, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(e);
+    ensures normal resource_return_borrowed_from(e, nullable);
+};
+
+// Card AM10-OpenSSL-Wave-20. ENGINE_unregister_DSA:
+// https://docs.openssl.org/1.1.1/man3/ENGINE_add/ (also 3.0, 3.5; in
+// `doc-snapshots.json`). No HISTORY version names its introduction (3.5 notes
+// deprecation in 3.0), so the bound is `documented "1.1.1"`. DESCRIPTION
+// (3.5): unregisters `e` from the global DSA engine table without dropping a
+// reference or freeing `e`. Borrows `e`, returns `unit`, transfers or returns
+// no custody, invokes no callbacks.
+// Pinned prototype: `void ENGINE_unregister_DSA(ENGINE *e)`
+// (openssl/engine.h).
+extern fn ENGINE_unregister_DSA(e: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(e);
+    ensures normal resource_return_none();
+};
+
+// Card AM10-OpenSSL-Wave-20. ENGINE_unregister_RSA:
+// https://docs.openssl.org/1.1.1/man3/ENGINE_add/ (also 3.0, 3.5; in
+// `doc-snapshots.json`). No HISTORY version names its introduction (3.5 notes
+// deprecation in 3.0), so the bound is `documented "1.1.1"`. DESCRIPTION
+// (3.5): unregisters `e` from the global RSA engine table without dropping a
+// reference or freeing `e`. Borrows `e`, returns `unit`, transfers or returns
+// no custody, invokes no callbacks.
+// Pinned prototype: `void ENGINE_unregister_RSA(ENGINE *e)`
+// (openssl/engine.h).
+extern fn ENGINE_unregister_RSA(e: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(e);
+    ensures normal resource_return_none();
+};

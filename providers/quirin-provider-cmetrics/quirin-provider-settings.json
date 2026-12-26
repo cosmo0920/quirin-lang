@@ -42,8 +42,14 @@
     {
       "functions": [
         "create_counter_instance",
+        "create_exp_histogram_instance",
+        "create_gauge_instance",
+        "create_histogram_instance",
         "create_metric_instance",
-        "unpack_label"
+        "create_summary_instance",
+        "create_untyped_instance",
+        "unpack_label",
+        "unpack_opts_ns"
       ],
       "module": "cmetrics/cmt_decode_msgpack.qv",
       "package": "checkers/cmetrics-check"
@@ -2699,6 +2705,36 @@
       "variadic": false
     },
     {
+      "arity": 1,
+      "function": "create_exp_histogram_instance",
+      "module": "cmetrics/cmt_decode_msgpack.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "create_gauge_instance",
+      "module": "cmetrics/cmt_decode_msgpack.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "create_histogram_instance",
+      "module": "cmetrics/cmt_decode_msgpack.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
       "arity": 2,
       "function": "create_map_label",
       "module": "cmetrics/cmt_decode_prometheus_remote_write.qv",
@@ -2712,6 +2748,26 @@
     {
       "arity": 1,
       "function": "create_metric_instance",
+      "module": "cmetrics/cmt_decode_msgpack.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "create_summary_instance",
+      "module": "cmetrics/cmt_decode_msgpack.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "create_untyped_instance",
       "module": "cmetrics/cmt_decode_msgpack.qv",
       "parameters": [
         "ptr<mut, u8>"
@@ -3659,6 +3715,18 @@
     {
       "arity": 3,
       "function": "unpack_label",
+      "module": "cmetrics/cmt_decode_msgpack.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "usize",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "unpack_opts_ns",
       "module": "cmetrics/cmt_decode_msgpack.qv",
       "parameters": [
         "ptr<mut, u8>",

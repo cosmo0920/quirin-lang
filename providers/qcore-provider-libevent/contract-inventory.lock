@@ -2295,8 +2295,8 @@
       "sha256": "ca68fd35d557accac10dfb043d60e57fa096aeb97c53de09a38416e1f8c25303"
     },
     "monkey/server_core.qv": {
-      "clause_count": 208,
-      "declaration_count": 49,
+      "clause_count": 219,
+      "declaration_count": 53,
       "declarations": [
         {
           "clauses": 3,
@@ -2909,13 +2909,55 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "mk_config_set_init_values",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "mk_sched_init",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "mk_sched_exit",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 2,
+          "name": "mk_http_thread_initialize_tls",
+          "resource_mode": {
+            "parameters": [],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "70efd6803db12758c82dac47d97a70402753986cdb892581bca38fab86e4f5cd"
+      "sha256": "4c5b062187e5331acba84674a324687d83be4c0afd6693ee9b5fa53772ead84e"
     },
     "monkey/string.qv": {
       "clause_count": 3,

@@ -221,3 +221,46 @@ contract {
     ensures normal resource_borrowed(ctx);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `stat_get_st_dev` (`plugins/in_tail/tail_file.c:291-299`): returns
+//   `st->st_dev` (or `0` on Windows) without allocating or freeing; borrows
+//   `st`.
+// - `stat_to_hash_bits` (`plugins/in_tail/tail_file.c:301-315`): formats
+//   `st_dev:st_ino` into a stack buffer, writes the 64-bit hash to `*out_hash`,
+//   and returns `0`; borrows `ctx`, `st`, and `out_hash`.
+// - `check_purge_deleted_file` (`plugins/in_tail/tail_file.c:2547-2599`):
+//   unconditionally dereferences `file->fd`, removes and frees `file` via
+//   `flb_tail_file_remove(file)` on every `FLB_TRUE` (`ne 0`) return path, and
+//   leaves `file` untouched on `FLB_FALSE` (`eq 0`); borrows `ctx` and `ts`,
+//   and conditionally releases non-NULL `file` when returning non-zero.
+
+extern fn stat_get_st_dev(st: ptr<mut, u8>) -> u64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(st);
+    ensures normal resource_return_none();
+};
+
+extern fn stat_to_hash_bits(ctx: ptr<mut, u8>,
+                            st: ptr<mut, u8>,
+                            out_hash: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(st);
+    ensures normal resource_borrowed(out_hash);
+    ensures normal resource_return_none();
+};
+
+extern fn check_purge_deleted_file(ctx: ptr<mut, u8>,
+                                   file: ptr<mut, u8>,
+                                   ts: i64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(file);
+    ensures normal resource_released_on_return(file, ne, 0, nonnull);
+    ensures normal resource_borrowed(ts);
+    ensures normal resource_return_none();
+};

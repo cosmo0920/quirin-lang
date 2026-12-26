@@ -514,6 +514,7 @@
         "lua_gc",
         "lua_getallocf",
         "lua_isyieldable",
+        "lua_newthread",
         "lua_setallocf",
         "lua_status",
         "lua_version"
@@ -531,6 +532,7 @@
         "lua_gc",
         "lua_getallocf",
         "lua_isyieldable",
+        "lua_newthread",
         "lua_setallocf",
         "lua_status",
         "lua_version"
@@ -548,6 +550,7 @@
         "lua_gc",
         "lua_getallocf",
         "lua_isyieldable",
+        "lua_newthread",
         "lua_setallocf",
         "lua_status",
         "lua_version"
@@ -565,6 +568,7 @@
         "lua_gc",
         "lua_getallocf",
         "lua_isyieldable",
+        "lua_newthread",
         "lua_setallocf",
         "lua_status",
         "lua_version"
@@ -582,6 +586,7 @@
         "lua_gc",
         "lua_getallocf",
         "lua_isyieldable",
+        "lua_newthread",
         "lua_setallocf",
         "lua_status",
         "lua_version"
@@ -599,6 +604,7 @@
         "lua_gc",
         "lua_getallocf",
         "lua_isyieldable",
+        "lua_newthread",
         "lua_setallocf",
         "lua_status",
         "lua_version"
@@ -616,6 +622,7 @@
         "lua_gc",
         "lua_getallocf",
         "lua_isyieldable",
+        "lua_newthread",
         "lua_setallocf",
         "lua_status",
         "lua_version"
@@ -1382,12 +1389,14 @@
     {
       "functions": [
         "luaL_callmeta",
+        "luaL_fileresult",
         "luaL_getmetafield",
         "luaL_loadbuffer",
         "luaL_loadbufferx",
         "luaL_loadfile",
         "luaL_loadfilex",
         "luaL_loadstring",
+        "luaL_traceback",
         "lua_call",
         "lua_gethook",
         "lua_gethookcount",
@@ -1402,7 +1411,8 @@
         "lua_setlocal",
         "lua_setupvalue",
         "lua_upvalueid",
-        "lua_upvaluejoin"
+        "lua_upvaluejoin",
+        "lua_yield"
       ],
       "module": "luajit/call_debug.qv",
       "package": "checkers/luajit-check"
@@ -1410,12 +1420,14 @@
     {
       "functions": [
         "luaL_callmeta",
+        "luaL_fileresult",
         "luaL_getmetafield",
         "luaL_loadbuffer",
         "luaL_loadbufferx",
         "luaL_loadfile",
         "luaL_loadfilex",
         "luaL_loadstring",
+        "luaL_traceback",
         "lua_call",
         "lua_gethook",
         "lua_gethookcount",
@@ -1430,7 +1442,8 @@
         "lua_setlocal",
         "lua_setupvalue",
         "lua_upvalueid",
-        "lua_upvaluejoin"
+        "lua_upvaluejoin",
+        "lua_yield"
       ],
       "module": "luajit/call_debug.qv",
       "package": "checkers/luajit-check"
@@ -1438,12 +1451,14 @@
     {
       "functions": [
         "luaL_callmeta",
+        "luaL_fileresult",
         "luaL_getmetafield",
         "luaL_loadbuffer",
         "luaL_loadbufferx",
         "luaL_loadfile",
         "luaL_loadfilex",
         "luaL_loadstring",
+        "luaL_traceback",
         "lua_call",
         "lua_gethook",
         "lua_gethookcount",
@@ -1458,7 +1473,8 @@
         "lua_setlocal",
         "lua_setupvalue",
         "lua_upvalueid",
-        "lua_upvaluejoin"
+        "lua_upvaluejoin",
+        "lua_yield"
       ],
       "module": "luajit/call_debug.qv",
       "package": "checkers/luajit-check"
@@ -1466,12 +1482,14 @@
     {
       "functions": [
         "luaL_callmeta",
+        "luaL_fileresult",
         "luaL_getmetafield",
         "luaL_loadbuffer",
         "luaL_loadbufferx",
         "luaL_loadfile",
         "luaL_loadfilex",
         "luaL_loadstring",
+        "luaL_traceback",
         "lua_call",
         "lua_gethook",
         "lua_gethookcount",
@@ -1486,7 +1504,8 @@
         "lua_setlocal",
         "lua_setupvalue",
         "lua_upvalueid",
-        "lua_upvaluejoin"
+        "lua_upvaluejoin",
+        "lua_yield"
       ],
       "module": "luajit/call_debug.qv",
       "package": "checkers/luajit-check"
@@ -1494,12 +1513,14 @@
     {
       "functions": [
         "luaL_callmeta",
+        "luaL_fileresult",
         "luaL_getmetafield",
         "luaL_loadbuffer",
         "luaL_loadbufferx",
         "luaL_loadfile",
         "luaL_loadfilex",
         "luaL_loadstring",
+        "luaL_traceback",
         "lua_call",
         "lua_gethook",
         "lua_gethookcount",
@@ -1514,7 +1535,8 @@
         "lua_setlocal",
         "lua_setupvalue",
         "lua_upvalueid",
-        "lua_upvaluejoin"
+        "lua_upvaluejoin",
+        "lua_yield"
       ],
       "module": "luajit/call_debug.qv",
       "package": "checkers/luajit-check"
@@ -1522,12 +1544,14 @@
     {
       "functions": [
         "luaL_callmeta",
+        "luaL_fileresult",
         "luaL_getmetafield",
         "luaL_loadbuffer",
         "luaL_loadbufferx",
         "luaL_loadfile",
         "luaL_loadfilex",
         "luaL_loadstring",
+        "luaL_traceback",
         "lua_call",
         "lua_gethook",
         "lua_gethookcount",
@@ -1542,7 +1566,8 @@
         "lua_setlocal",
         "lua_setupvalue",
         "lua_upvalueid",
-        "lua_upvaluejoin"
+        "lua_upvaluejoin",
+        "lua_yield"
       ],
       "module": "luajit/call_debug.qv",
       "package": "checkers/luajit-check"
@@ -1550,12 +1575,14 @@
     {
       "functions": [
         "luaL_callmeta",
+        "luaL_fileresult",
         "luaL_getmetafield",
         "luaL_loadbuffer",
         "luaL_loadbufferx",
         "luaL_loadfile",
         "luaL_loadfilex",
         "luaL_loadstring",
+        "luaL_traceback",
         "lua_call",
         "lua_gethook",
         "lua_gethookcount",
@@ -1570,7 +1597,8 @@
         "lua_setlocal",
         "lua_setupvalue",
         "lua_upvalueid",
-        "lua_upvaluejoin"
+        "lua_upvaluejoin",
+        "lua_yield"
       ],
       "module": "luajit/call_debug.qv",
       "package": "checkers/luajit-check"
@@ -1777,6 +1805,18 @@
     },
     {
       "arity": 3,
+      "function": "luaL_fileresult",
+      "module": "luajit/call_debug.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32",
+        "ptr<const, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
       "function": "luaL_getmetafield",
       "module": "luajit/call_debug.qv",
       "parameters": [
@@ -1956,6 +1996,19 @@
         "ptr<const, u8>"
       ],
       "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 4,
+      "function": "luaL_traceback",
+      "module": "luajit/call_debug.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "i32"
+      ],
+      "result": "unit",
       "variadic": false
     },
     {
@@ -2302,6 +2355,16 @@
         "i32"
       ],
       "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "lua_newthread",
+      "module": "luajit/state.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
       "variadic": false
     },
     {
@@ -2847,6 +2910,17 @@
         "i32"
       ],
       "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "lua_yield",
+      "module": "luajit/call_debug.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32"
+      ],
+      "result": "i32",
       "variadic": false
     }
   ],

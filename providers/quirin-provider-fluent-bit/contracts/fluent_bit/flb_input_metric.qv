@@ -72,3 +72,44 @@ contract {
     ensures normal resource_borrowed(cmt);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AM1):
+// - `flb_input_metrics_append_list` (`src/flb_input_metric.c:179-263`,
+//   `include/fluent-bit/flb_input_metric.h:35`): encodes each `struct cmt` in
+//   `contexts`, concatenates into a temporary payload buffer, appends via
+//   `input_metrics_append_encoded`, and frees all temporary buffers before
+//   returning; borrows all arguments.
+// - `input_metrics_append_encoded` (`src/flb_input_metric.c:110-143`, static,
+//   unique across tree): appends raw encoded metric bytes via
+//   `flb_input_chunk_append_raw` and evicts any stale tag-bound chunk entry;
+//   borrows all arguments.
+
+extern fn flb_input_metrics_append_list(ins: ptr<mut, u8>,
+                                        tag: ptr<const, u8>,
+                                        tag_len: usize,
+                                        contexts: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_borrowed(contexts);
+    ensures normal resource_return_none();
+};
+
+extern fn input_metrics_append_encoded(ins: ptr<mut, u8>,
+                                       tag: ptr<const, u8>,
+                                       tag_len: usize,
+                                       buf: ptr<const, u8>,
+                                       size: usize,
+                                       records: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_borrowed(records);
+    ensures normal resource_return_none();
+};

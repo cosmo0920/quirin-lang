@@ -535,3 +535,55 @@ contract {
     ensures normal resource_borrowed(chunk);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AM2):
+// - `append_raw_record_to_encoder` (`src/flb_processor.c:460-474`, static,
+//   unique): delegates to `flb_log_event_encoder_emit_raw_record` and returns
+//   `0` or `-1`. Borrows `encoder`, `record_base`, and `record_length`.
+// - `append_buffer_records_to_encoder` (`src/flb_processor.c:476-515`, static,
+//   unique): decodes records from `buf[0..size]` with a stack-local
+//   `flb_log_event_decoder` (destroyed on every exit path) and emits each raw
+//   record into `encoder`, returning `0` or `-1`. Borrows `encoder`, `buf`,
+//   and `size`.
+// - `chunk_codec_prepare` (`src/flb_processor.c:1742-1762`, static, unique):
+//   lazily initializes `codec->decoder` and `codec->encoder` (destroying
+//   `codec->decoder` if encoder init fails), returning `0` or `-1`. Borrows
+//   `codec`.
+// - `chunk_codec_destroy` (`src/flb_processor.c:1764-1773`, static, unique):
+//   when `codec->ready` is set, destroys `codec->decoder` and `codec->encoder`
+//   and clears `codec->ready`; does not free `codec` itself. Borrows `codec`.
+extern fn append_raw_record_to_encoder(encoder: ptr<mut, u8>,
+                                       record_base: ptr<mut, u8>,
+                                       record_length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(encoder);
+    ensures normal resource_borrowed(record_base);
+    ensures normal resource_borrowed(record_length);
+    ensures normal resource_return_none();
+};
+
+extern fn append_buffer_records_to_encoder(encoder: ptr<mut, u8>,
+                                           buf: ptr<mut, u8>,
+                                           size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(encoder);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_none();
+};
+
+extern fn chunk_codec_prepare(codec: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(codec);
+    ensures normal resource_return_none();
+};
+
+extern fn chunk_codec_destroy(codec: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(codec);
+    ensures normal resource_return_none();
+};

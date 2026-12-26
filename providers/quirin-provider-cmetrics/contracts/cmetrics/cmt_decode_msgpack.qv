@@ -48,3 +48,71 @@ contract {
     ensures normal resource_borrowed(map);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_decode_msgpack.c`, static helpers with unique
+// definitions across the tree):
+// - `create_gauge_instance` (`:60-79`): NULL-guards `map`, allocates
+//   `struct cmt_gauge` via `calloc`, links `gauge->map = map` and
+//   `map->parent = (void *) gauge`, returns status `i32`. Borrows `map`.
+// - `create_untyped_instance` (`:81-100`): NULL-guards `map`, allocates
+//   `struct cmt_untyped` via `calloc`, links `untyped->map = map` and
+//   `map->parent = (void *) untyped`, returns status `i32`. Borrows `map`.
+// - `create_summary_instance` (`:102-121`): NULL-guards `map`, allocates
+//   `struct cmt_summary` via `calloc`, links `summary->map = map` and
+//   `map->parent = (void *) summary`, returns status `i32`. Borrows `map`.
+// - `create_histogram_instance` (`:123-142`): NULL-guards `map`, allocates
+//   `struct cmt_histogram` via `calloc`, links `histogram->map = map` and
+//   `map->parent = (void *) histogram`, returns status `i32`. Borrows `map`.
+// - `create_exp_histogram_instance` (`:144-161`): NULL-guards `map`, allocates
+//   `struct cmt_exp_histogram` via `calloc`, links `exp_histogram->map = map`
+//   and `map->parent = (void *) exp_histogram`, returns status `i32`. Borrows
+//   `map`.
+// - `unpack_opts_ns` (`:184-193`): unpacks a string tag from `reader` into
+//   `&map->opts->ns` via `cmt_mpack_consume_string_tag`. Borrows `reader`,
+//   `index`, and `context`; returns status `i32`.
+extern fn create_gauge_instance(map: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_return_none();
+};
+
+extern fn create_untyped_instance(map: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_return_none();
+};
+
+extern fn create_summary_instance(map: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_return_none();
+};
+
+extern fn create_histogram_instance(map: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_return_none();
+};
+
+extern fn create_exp_histogram_instance(map: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_return_none();
+};
+
+extern fn unpack_opts_ns(reader: ptr<mut, u8>,
+                         index: usize,
+                         context: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(index);
+    ensures normal resource_borrowed(context);
+    ensures normal resource_return_none();
+};

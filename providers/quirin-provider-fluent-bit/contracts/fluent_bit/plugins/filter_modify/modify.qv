@@ -262,3 +262,51 @@ contract {
     ensures normal resource_borrowed(regex);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `kv_key_matches_wildcard_rule_key` (`plugins/filter_modify/modify.c:640-644`),
+//   `kv_key_does_not_match_wildcard_rule_key` (`:646-652`),
+//   `map_count_keys_matching_wildcard` (`:654-666`),
+//   `map_count_keys_matching_str` (`:720-732`):
+//   read-only prefix and exact-string matchers over msgpack objects/maps
+//   without allocating or freeing; borrow all arguments.
+
+extern fn kv_key_matches_wildcard_rule_key(kv: ptr<mut, u8>,
+                                           rule: ptr<mut, u8>) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(kv);
+    ensures normal resource_borrowed(rule);
+    ensures normal resource_return_none();
+};
+
+extern fn kv_key_does_not_match_wildcard_rule_key(kv: ptr<mut, u8>,
+                                                  rule: ptr<mut, u8>) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(kv);
+    ensures normal resource_borrowed(rule);
+    ensures normal resource_return_none();
+};
+
+extern fn map_count_keys_matching_wildcard(map: ptr<mut, u8>,
+                                           str: ptr<mut, u8>,
+                                           len: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(str);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+extern fn map_count_keys_matching_str(map: ptr<mut, u8>,
+                                      str: ptr<mut, u8>,
+                                      len: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(str);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};

@@ -197,3 +197,22 @@ contract {
     ensures normal resource_borrowed(generation);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `state_query` (`plugins/out_s3/s3_uploader.c:29-41`): prepares a
+//   `sqlite3_stmt *` on `ctx->uploader_db`, binds `kind` and `key` with
+//   `SQLITE_STATIC`, finalizes and returns `NULL` on error, or returns the
+//   owned statement handle; borrows all arguments.
+
+extern fn state_query(ctx: ptr<mut, u8>,
+                      sql: ptr<const, u8>,
+                      kind: ptr<const, u8>,
+                      key: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(sql);
+    ensures normal resource_borrowed(kind);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_return_owned(nullable);
+};

@@ -652,3 +652,82 @@ contract {
     ensures normal resource_borrowed(bytes_consumed);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AM1):
+// - `flb_http_dummy_client` (`src/flb_http_client.c:1102-1120`,
+//   `include/fluent-bit/flb_http_client.h:423`): delegates to
+//   `create_http_client`, returning an owned `struct flb_http_client *` (freed
+//   by `flb_http_client_destroy`) or `NULL`; borrows all arguments.
+// - `flb_http_do_with_oauth2` (`src/flb_http_client.c:2253-2324`,
+//   `include/fluent-bit/flb_http_client.h:435`): attaches bearer token from
+//   `oauth2`, executes `flb_http_do(c, bytes)`, and optionally refreshes token
+//   and retries once on HTTP 401; borrows `c`, `bytes` (`size_t *`), and
+//   `oauth2`.
+// - `flb_http_client_proxy_connect` (`src/flb_http_client.c:2330-2377`,
+//   `include/fluent-bit/flb_http_client.h:438`): creates a temporary HTTP
+//   CONNECT client on `u_conn`, executes `flb_http_do`, destroys the temporary
+//   client, and returns `0` or `-1`; borrows `u_conn`.
+// - `flb_http_client_request_execute_step` (`src/flb_http_client.c:2912-2991`,
+//   `include/fluent-bit/flb_http_client.h:501`): advances HTTP client request
+//   state machine and returns `&request->stream->response` or `NULL`; borrows
+//   `request` and returns a non-owned response pointer derived from `request`.
+// - `flb_http_client_request_execute` (`src/flb_http_client.c:2993-3004`,
+//   `include/fluent-bit/flb_http_client.h:504`): loops
+//   `flb_http_client_request_execute_step(request)` until ready/closed or
+//   `NULL`; borrows `request` and returns a non-owned response pointer derived
+//   from `request`.
+
+extern fn flb_http_dummy_client(u_conn: ptr<mut, u8>,
+                                method: i32,
+                                uri: ptr<const, u8>,
+                                body: ptr<const, u8>,
+                                body_len: usize,
+                                host: ptr<const, u8>,
+                                port: i32,
+                                proxy: ptr<const, u8>,
+                                flags: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(u_conn);
+    ensures normal resource_borrowed(method);
+    ensures normal resource_borrowed(uri);
+    ensures normal resource_borrowed(body);
+    ensures normal resource_borrowed(body_len);
+    ensures normal resource_borrowed(host);
+    ensures normal resource_borrowed(port);
+    ensures normal resource_borrowed(proxy);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_http_do_with_oauth2(c: ptr<mut, u8>,
+                                  bytes: ptr<mut, u8>,
+                                  oauth2: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_borrowed(oauth2);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_client_proxy_connect(u_conn: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(u_conn);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_client_request_execute_step(request: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(request);
+    ensures normal resource_return_borrowed_from(request, nullable);
+};
+
+extern fn flb_http_client_request_execute(request: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(request);
+    ensures normal resource_return_borrowed_from(request, nullable);
+};

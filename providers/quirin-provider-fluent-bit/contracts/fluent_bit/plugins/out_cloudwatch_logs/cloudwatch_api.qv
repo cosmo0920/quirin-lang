@@ -343,3 +343,19 @@ contract {
     ensures normal resource_borrowed(written);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `find_fallback_environment`
+//   (`plugins/out_cloudwatch_logs/cloudwatch_api.c:1163-1203`): allocates a
+//   formatted fallback environment string via `flb_malloc`, freeing it on
+//   `snprintf` error and returning owned `fallback_env` or `NULL`; borrows
+//   `ctx` and `entity`.
+
+extern fn find_fallback_environment(ctx: ptr<mut, u8>,
+                                    entity: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(entity);
+    ensures normal resource_return_owned(nullable);
+};

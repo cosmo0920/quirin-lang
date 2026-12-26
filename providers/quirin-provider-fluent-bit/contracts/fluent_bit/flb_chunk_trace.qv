@@ -160,3 +160,86 @@ contract {
     ensures normal resource_borrowed(input);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AM1):
+// - `flb_chunk_trace_new` (`src/flb_chunk_trace.c:446-479`,
+//   `include/fluent-bit/flb_chunk_trace.h:99`): allocates a fresh
+//   `struct flb_chunk_trace` via `flb_calloc`, formats `trace->trace_id`, stores
+//   non-owning `trace->ic = chunk`, and returns the owned trace (freed by
+//   `flb_chunk_trace_destroy`) or `NULL` on failure; borrows `chunk`.
+// - `flb_chunk_trace_do_input` (`src/flb_chunk_trace.c:572-591`,
+//   `include/fluent-bit/flb_chunk_trace.h:103`): lazily initializes `ic->trace`,
+//   records input trace data, and destroys the trace context if its limit is
+//   hit; borrows `ic`.
+// - `flb_chunk_trace_input` (`src/flb_chunk_trace.c:593-689`,
+//   `include/fluent-bit/flb_chunk_trace.h:104`): packs input chunk records into
+//   a temporary msgpack buffer, appends to `trace->ctxt->input`, and destroys
+//   all temporaries; borrows `trace`.
+// - `flb_chunk_trace_pre_output` (`src/flb_chunk_trace.c:691-786`,
+//   `include/fluent-bit/flb_chunk_trace.h:106`): packs pre-output chunk records
+//   into a temporary msgpack buffer, appends to `trace->ctxt->input`, and
+//   destroys all temporaries; borrows `trace`.
+// - `flb_chunk_trace_filter` (`src/flb_chunk_trace.c:788-894`,
+//   `include/fluent-bit/flb_chunk_trace.h:105`): packs filter stage records
+//   from `buf[0..buf_size]` with `tm_start`/`tm_end` and appends to
+//   `tracer->ctxt->input`, destroying all temporaries; borrows all arguments.
+// - `flb_chunk_trace_output` (`src/flb_chunk_trace.c:896-952`,
+//   `include/fluent-bit/flb_chunk_trace.h:107`): packs output return status
+//   metadata and appends to `trace->ctxt->input`, destroying all temporaries;
+//   borrows all arguments.
+
+extern fn flb_chunk_trace_new(chunk: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(chunk);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_chunk_trace_do_input(ic: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ic);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_chunk_trace_input(trace: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(trace);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_chunk_trace_pre_output(trace: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(trace);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_chunk_trace_filter(tracer: ptr<mut, u8>,
+                                 pfilter: ptr<mut, u8>,
+                                 tm_start: ptr<mut, u8>,
+                                 tm_end: ptr<mut, u8>,
+                                 buf: ptr<mut, u8>,
+                                 buf_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tracer);
+    ensures normal resource_borrowed(pfilter);
+    ensures normal resource_borrowed(tm_start);
+    ensures normal resource_borrowed(tm_end);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(buf_size);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_chunk_trace_output(trace: ptr<mut, u8>,
+                                 output: ptr<mut, u8>,
+                                 ret: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(trace);
+    ensures normal resource_borrowed(output);
+    ensures normal resource_borrowed(ret);
+    ensures normal resource_return_none();
+};

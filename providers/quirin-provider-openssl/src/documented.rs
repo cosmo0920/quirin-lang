@@ -4471,9 +4471,41 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         },
         ENGINE_FREED,
     ),
+    // Card AM10-OpenSSL-Wave-20.
+    entry(
+        "ENGINE_get_DH",
+        "ENGINE_add",
+        "1.1.1",
+        DOC_1_1_1,
+        BorrowedResult(0, Nullable),
+    ),
+    // Card AM10-OpenSSL-Wave-20.
+    entry(
+        "ENGINE_get_DSA",
+        "ENGINE_add",
+        "1.1.1",
+        DOC_1_1_1,
+        BorrowedResult(0, Nullable),
+    ),
+    // Card AM10-OpenSSL-Wave-20.
+    entry(
+        "ENGINE_get_RAND",
+        "ENGINE_add",
+        "1.1.1",
+        DOC_1_1_1,
+        BorrowedResult(0, Nullable),
+    ),
     // Card AL10-OpenSSL-Wave-19.
     entry(
         "ENGINE_get_RSA",
+        "ENGINE_add",
+        "1.1.1",
+        DOC_1_1_1,
+        BorrowedResult(0, Nullable),
+    ),
+    // Card AM10-OpenSSL-Wave-20.
+    entry(
+        "ENGINE_get_cmd_defns",
         "ENGINE_add",
         "1.1.1",
         DOC_1_1_1,
@@ -4534,6 +4566,22 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
     // Card AL10-OpenSSL-Wave-19.
     entry(
         "ENGINE_set_table_flags",
+        "ENGINE_add",
+        "1.1.1",
+        DOC_1_1_1,
+        Plain,
+    ),
+    // Card AM10-OpenSSL-Wave-20.
+    entry(
+        "ENGINE_unregister_DSA",
+        "ENGINE_add",
+        "1.1.1",
+        DOC_1_1_1,
+        Plain,
+    ),
+    // Card AM10-OpenSSL-Wave-20.
+    entry(
+        "ENGINE_unregister_RSA",
         "ENGINE_add",
         "1.1.1",
         DOC_1_1_1,
@@ -5640,6 +5688,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         SINCE_1_0_1,
         registers(1, "ssl_ctx_st.srp_client_pwd_callback"),
     ),
+    // Card AM10-OpenSSL-Wave-20.
+    entry(
+        "SSL_CTX_set_srp_strength",
+        "SSL_CTX_set_srp_password",
+        "3.5",
+        SINCE_1_0_1,
+        Plain,
+    ),
     entry(
         "SSL_CTX_set_srp_username_callback",
         "SSL_CTX_set_srp_password",
@@ -5768,10 +5824,26 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
             KEY_FREED[10],
         ],
     ),
+    // Card AM10-OpenSSL-Wave-20.
+    entry(
+        "SSL_CTX_use_psk_identity_hint",
+        "SSL_CTX_use_psk_identity_hint",
+        "1.0.2",
+        DOC_1_0_2,
+        Plain,
+    ),
     // Card AI10-OpenSSL-Wave-16.
     entry(
         "SSL_SESSION_get_max_early_data",
         "SSL_read_early_data",
+        "3.5",
+        SINCE_1_1_1,
+        Plain,
+    ),
+    // Card AM10-OpenSSL-Wave-20.
+    entry(
+        "SSL_SESSION_set1_ticket_appdata",
+        "SSL_CTX_set_session_ticket_cb",
         "3.5",
         SINCE_1_1_1,
         Plain,
@@ -6157,6 +6229,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         Plain,
         EX_DATA_ONLY,
     ),
+    // Card AM10-OpenSSL-Wave-20.
+    entry(
+        "SSL_set_default_passwd_cb_userdata",
+        "SSL_CTX_set_default_passwd_cb",
+        "3.5",
+        SINCE_1_1_0,
+        Retains { item: 1, holder: 0 },
+    ),
     // Card FQ-34 (OPENSSL-DESCRIPTOR-RETENTION): no HISTORY entry on any
     // series' page, so the bound is the oldest series checked.
     with(
@@ -6329,6 +6409,22 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         "SSL_state_string",
         "1.0.2",
         DOC_1_0_2,
+        Plain,
+    ),
+    // Card AM10-OpenSSL-Wave-20.
+    entry(
+        "SSL_use_psk_identity_hint",
+        "SSL_CTX_use_psk_identity_hint",
+        "1.0.2",
+        DOC_1_0_2,
+        Plain,
+    ),
+    // Card AM10-OpenSSL-Wave-20.
+    entry(
+        "SSL_verify_client_post_handshake",
+        "SSL_CTX_set_verify",
+        "3.5",
+        SINCE_1_1_1,
         Plain,
     ),
     with(

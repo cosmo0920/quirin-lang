@@ -703,3 +703,39 @@ contract {
     ensures normal resource_borrowed(pErr);
     ensures normal resource_return_none();
 };
+
+// `miniz_zip.c:4591-4594`: returns `pZip->m_zip_mode` (`mz_zip_mode` enum,
+// or `MZ_ZIP_MODE_INVALID` when `pZip` is NULL).
+extern fn mz_zip_get_mode(pZip: ptr<mut, u8>) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pZip);
+    ensures normal resource_return_none();
+};
+
+// `miniz_zip.c:4596-4599`: returns `pZip->m_zip_type` (`mz_zip_type` enum,
+// or `MZ_ZIP_TYPE_INVALID` when `pZip` is NULL).
+extern fn mz_zip_get_type(pZip: ptr<mut, u8>) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pZip);
+    ensures normal resource_return_none();
+};
+
+// `miniz_zip.c:4614-4620`: returns `pZip->m_last_error` (`mz_zip_error` enum)
+// without clearing it (or `MZ_ZIP_INVALID_PARAMETER` when `pZip` is NULL).
+extern fn mz_zip_peek_last_error(pZip: ptr<mut, u8>) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pZip);
+    ensures normal resource_return_none();
+};
+
+// `miniz_zip.c:4640-4716`: returns static error description string for
+// `mz_err` (or NULL for unknown codes; never freed by caller).
+extern fn mz_zip_get_error_string(mz_err: u32) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mz_err);
+    ensures normal resource_return_none();
+};

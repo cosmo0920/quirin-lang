@@ -91,3 +91,30 @@ contract {
     ensures normal resource_borrowed(limit);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AM2):
+// - `preflight_charge` (`src/flb_mp_preflight.c:39-46`, static, unique):
+//   checked addition of `bytes` to `budget->used` against `budget->limit`,
+//   returning `0` or `-1`. Borrows `budget` and `bytes`.
+// - `preflight_zone` (`src/flb_mp_preflight.c:52-92`, static, unique): pure
+//   arithmetic accounting mirroring msgpack zone growth on `budget`, returning
+//   `0` or `-1`. Borrows `budget`, `bytes`, and `allocate`.
+extern fn preflight_charge(budget: ptr<mut, u8>,
+                           bytes: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(budget);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_return_none();
+};
+
+extern fn preflight_zone(budget: ptr<mut, u8>,
+                         bytes: usize,
+                         allocate: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(budget);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_borrowed(allocate);
+    ensures normal resource_return_none();
+};

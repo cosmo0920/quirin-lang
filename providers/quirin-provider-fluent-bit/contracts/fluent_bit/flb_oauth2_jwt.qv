@@ -210,3 +210,15 @@ contract {
     ensures normal resource_borrowed(allowed_audience);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AM2):
+// - `oauth2_jwt_free_cfg` (`src/flb_oauth2_jwt.c:1288-1297`, static, unique):
+//   explicit no-op (`(void) cfg;`) because the configuration strings are owned
+//   by Fluent Bit's `flb_kv` configuration system; does not free `cfg`.
+//   Borrows `cfg`.
+extern fn oauth2_jwt_free_cfg(cfg: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cfg);
+    ensures normal resource_return_none();
+};

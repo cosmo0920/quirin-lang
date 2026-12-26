@@ -63,3 +63,61 @@ contract {
     ensures normal resource_borrowed(max_series);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `exp_hist_bucket_get_value`
+//   (`plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:757-774`):
+//   bounds-checked lookup into `buckets` returning `0` when out of range or
+//   NULL; borrows all arguments.
+// - `exp_hist_bucket_index_from_offset`
+//   (`plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:776-800`):
+//   overflow-checked addition writing `*bucket_index` and returning `0` or
+//   `-1`; borrows all arguments.
+// - `exp_hist_bucket_layout_destroy`
+//   (`plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:816-829`):
+//   returns immediately if `layout == NULL`, frees `layout->buckets` when
+//   owned, and zeroes `*layout` without freeing `layout` itself; borrows
+//   `layout`.
+// - `exp_hist_layout_destroy`
+//   (`plugins/processor_cumulative_to_delta/cumulative_to_delta_core.c:831-840`):
+//   returns immediately if `layout == NULL`, destroys `positive`/`negative`
+//   bucket layouts, and zeroes `*layout` without freeing `layout` itself;
+//   borrows `layout`.
+
+extern fn exp_hist_bucket_get_value(offset: i32,
+                                    bucket_count: usize,
+                                    buckets: ptr<mut, u8>,
+                                    target_index: i64) -> u64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(offset);
+    ensures normal resource_borrowed(bucket_count);
+    ensures normal resource_borrowed(buckets);
+    ensures normal resource_borrowed(target_index);
+    ensures normal resource_return_none();
+};
+
+extern fn exp_hist_bucket_index_from_offset(offset: i32,
+                                            position: usize,
+                                            bucket_index: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(offset);
+    ensures normal resource_borrowed(position);
+    ensures normal resource_borrowed(bucket_index);
+    ensures normal resource_return_none();
+};
+
+extern fn exp_hist_bucket_layout_destroy(layout: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(layout);
+    ensures normal resource_return_none();
+};
+
+extern fn exp_hist_layout_destroy(layout: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(layout);
+    ensures normal resource_return_none();
+};

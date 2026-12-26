@@ -4,8 +4,8 @@
   "crate": "quirin-provider-mpack",
   "files": {
     "mpack/reader.qv": {
-      "clause_count": 165,
-      "declaration_count": 43,
+      "clause_count": 184,
+      "declaration_count": 47,
       "declarations": [
         {
           "clauses": 6,
@@ -514,13 +514,68 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "mpack_expect_bin_size",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "mpack_expect_bin_buf",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "mpack_expect_bin_size_buf",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "mpack_expect_bin_alloc",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "01e212eedb6a1ec69185eb556411511c51ffce0392b00064411414a0fd174bed"
+      "sha256": "bded0b52bc06647829bbbed566f020a537bafe5a78c90e610172afeba540d83d"
     },
     "mpack/writer.qv": {
       "clause_count": 201,

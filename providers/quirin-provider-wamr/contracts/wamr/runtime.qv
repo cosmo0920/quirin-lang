@@ -344,3 +344,21 @@ contract {
     ensures normal resource_borrowed(running_mode);
     ensures normal resource_return_none();
 };
+
+// `wasm_runtime_common.c:4186-4210`: returns total import count of `module`
+// (or -1 on NULL/unsupported module type).
+extern fn wasm_runtime_get_import_count(module: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(module);
+    ensures normal resource_return_none();
+};
+
+// `wasm_runtime_common.c:4335-4356`: returns total export count of `module`
+// (or -1 on NULL/unsupported module type).
+extern fn wasm_runtime_get_export_count(module: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(module);
+    ensures normal resource_return_none();
+};

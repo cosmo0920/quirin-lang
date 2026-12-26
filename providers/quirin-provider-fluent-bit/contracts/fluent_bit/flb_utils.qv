@@ -734,3 +734,194 @@ contract {
     ensures normal resource_released(val, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AM3):
+// Top-level version, stacktrace, SIMD RVV, sosreport, and SigV4 helpers (all
+// unique across the tree; no external callbacks or vtable calls):
+// - `flb_version` (`include/fluent-bit/flb_version.h:44-55`, `static inline`):
+//   prints version/commit and exits. No parameters, allocations, or frees.
+// - `flb_stacktrace_error_callback` (`include/fluent-bit/flb_stacktrace.h:36-42`,
+//   `static`): prints error to `stderr` and sets `ctx->error = 1`. Borrows all
+//   parameters.
+// - `flb_stacktrace_print_callback` (`include/fluent-bit/flb_stacktrace.h:44-58`,
+//   `static`): prints stack frame to `stderr`, increments `p->line`, returns
+//   `0`. Borrows all parameters (`uintptr_t pc` as `usize`).
+// - `flb_rvv_get_vec8_vl` (`include/fluent-bit/flb_simd.h:109-115`,
+//   `static inline`): returns cached RVV 8-bit vector length (`size_t`).
+// - `flb_rvv_get_vec32_vl` (`include/fluent-bit/flb_simd.h:117-123`,
+//   `static inline`): returns cached RVV 32-bit vector length (`size_t`).
+// - `get_str` (`src/flb_sosreport.c:46-53`, `static`): returns `p` if non-null
+//   else static literal `"(not set)"` (non-owning). Borrows `p`.
+// - `log_level` (`src/flb_sosreport.c:57-68`, `static`): maps `x` to a static
+//   string literal. Borrows `x`.
+// - `win32_arch` (`src/flb_sosreport.c:116-134`, `static`): maps `archid` to a
+//   static string literal. Borrows `archid`.
+// - `win32_operating_system_info` (`src/flb_sosreport.c:136-152`, `static`):
+//   prints Windows OS version info to `stdout`. No allocations or parameters.
+// - `win32_hardware_info` (`src/flb_sosreport.c:154-163`, `static`): prints
+//   Windows hardware info to `stdout`. No allocations or parameters.
+// - `flb_signv4_uri_normalize_path` (`src/flb_signv4.c:137-208`): normalizes
+//   `uri[0..len]` into a fresh `flb_sds_t` (freed on internal split failure)
+//   and returns the caller-owned `flb_sds_t` or `NULL`. Borrows `uri` and
+//   `len`.
+// - `headers_sanitize` (`src/flb_signv4.c:469-558`): copies and normalizes
+//   header `flb_kv` entries from `in_list` onto caller-owned `out_list`.
+//   Borrows `in_list` and `out_list`.
+// - `flb_signv4_canonical_request` (`src/flb_signv4.c:575-963`, `static`):
+//   builds a fresh caller-owned `flb_sds_t` canonical request (or `NULL`,
+//   cleaning up all temporary buffers on error) and appends signed header
+//   names into `*signed_headers` via `flb_sds_printf` (slot-moved in place).
+// - `headers_sanitize_ng` (`src/flb_signv4_ng.c:393-491`, `static`): copies
+//   and normalizes header entries from `request->headers` onto caller-owned
+//   `out_list`. Borrows `request` and `out_list`.
+// - `flb_signv4_ng_canonical_request` (`src/flb_signv4_ng.c:508-897`,
+//   `static`): NG counterpart of `flb_signv4_canonical_request`; returns a
+//   fresh caller-owned `flb_sds_t` or `NULL` and updates `*signed_headers`
+//   via `flb_sds_printf` (slot-moved in place).
+extern fn flb_version() -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+extern fn flb_stacktrace_error_callback(data: ptr<mut, u8>,
+                                        msg: ptr<const, u8>,
+                                        errnum: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(msg);
+    ensures normal resource_borrowed(errnum);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_stacktrace_print_callback(data: ptr<mut, u8>,
+                                        pc: usize,
+                                        filename: ptr<const, u8>,
+                                        lineno: i32,
+                                        function: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(pc);
+    ensures normal resource_borrowed(filename);
+    ensures normal resource_borrowed(lineno);
+    ensures normal resource_borrowed(function);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_rvv_get_vec8_vl() -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+extern fn flb_rvv_get_vec32_vl() -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+extern fn get_str(p: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(p);
+    ensures normal resource_return_none();
+};
+
+extern fn log_level(x: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(x);
+    ensures normal resource_return_none();
+};
+
+extern fn win32_arch(archid: i32) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(archid);
+    ensures normal resource_return_none();
+};
+
+extern fn win32_operating_system_info() -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+extern fn win32_hardware_info() -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+extern fn flb_signv4_uri_normalize_path(uri: ptr<mut, u8>,
+                                        len: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(uri);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn headers_sanitize(in_list: ptr<mut, u8>,
+                           out_list: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(in_list);
+    ensures normal resource_borrowed(out_list);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_signv4_canonical_request(c: ptr<mut, u8>,
+                                       normalize_uri: i32,
+                                       amz_date_header: i32,
+                                       amzdate: ptr<mut, u8>,
+                                       security_token: ptr<mut, u8>,
+                                       s3_mode: i32,
+                                       excluded_headers: ptr<mut, u8>,
+                                       signed_headers: ptr<mut, ptr<mut, u8>>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_borrowed(normalize_uri);
+    ensures normal resource_borrowed(amz_date_header);
+    ensures normal resource_borrowed(amzdate);
+    ensures normal resource_borrowed(security_token);
+    ensures normal resource_borrowed(s3_mode);
+    ensures normal resource_borrowed(excluded_headers);
+    ensures normal resource_borrowed(signed_headers);
+    ensures normal resource_slot_moved(signed_headers, nonnull);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn headers_sanitize_ng(request: ptr<mut, u8>,
+                              out_list: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(request);
+    ensures normal resource_borrowed(out_list);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_signv4_ng_canonical_request(request: ptr<mut, u8>,
+                                          normalize_uri: i32,
+                                          amz_date_header: i32,
+                                          amzdate: ptr<mut, u8>,
+                                          security_token: ptr<mut, u8>,
+                                          s3_mode: i32,
+                                          excluded_headers: ptr<mut, u8>,
+                                          signed_headers: ptr<mut, ptr<mut, u8>>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(request);
+    ensures normal resource_borrowed(normalize_uri);
+    ensures normal resource_borrowed(amz_date_header);
+    ensures normal resource_borrowed(amzdate);
+    ensures normal resource_borrowed(security_token);
+    ensures normal resource_borrowed(s3_mode);
+    ensures normal resource_borrowed(excluded_headers);
+    ensures normal resource_borrowed(signed_headers);
+    ensures normal resource_slot_moved(signed_headers, nonnull);
+    ensures normal resource_return_owned(nullable);
+};

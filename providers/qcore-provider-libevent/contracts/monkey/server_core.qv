@@ -566,3 +566,50 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_return_none();
 };
+
+// Card AM7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/monkey/mk_server/mk_config.c:600-649`, `mk_scheduler.c:469-514,849-860`,
+// `mk_http_thread.c:78-82`, prototypes in `lib/monkey/include/monkey/mk_config.h:216`,
+// `mk_scheduler.h:225-226`, and `mk_http_thread.h:45`):
+// - `mk_config_set_init_values` (`mk_config.c:600-649`, `mk_config.h:216`):
+//   initializes scalar defaults and intrusive list heads (`&server->hosts`,
+//   `&server->plugins`, `&server->listeners`) in place on `server`; allocates,
+//   frees, and retains nothing. Borrows `server`; returns `unit`.
+// - `mk_sched_init` (`mk_scheduler.c:469-502`, `mk_scheduler.h:225`): allocates
+//   `server->sched_ctx` and `ctx->workers` owned by `server` (freeing `ctx` on
+//   partial allocation failure) and initializes `pth_mutex`/`pth_cond`. Borrows
+//   `server`; returns `i32` (`0` on success, `-1` on allocation failure).
+// - `mk_sched_exit` (`mk_scheduler.c:504-514`, `mk_scheduler.h:226`): calls
+//   `mk_sched_worker_cb_free(server)` and frees `ctx->workers` and `ctx`
+//   (`server->sched_ctx`) without freeing `server`. Borrows `server`; returns
+//   `i32` (`0`).
+// - `mk_http_thread_initialize_tls` (`mk_http_thread.c:78-82`,
+//   `mk_http_thread.h:45`): invokes `pthread_once` to initialize TLS keys
+//   (`mk_http_thread_libco_params`, `mk_thread`). Takes no arguments; returns
+//   `unit`.
+extern fn mk_config_set_init_values(server: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(server);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_sched_init(server: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(server);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_sched_exit(server: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(server);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_http_thread_initialize_tls() -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};

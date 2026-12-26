@@ -93,3 +93,22 @@ contract {
     ensures normal resource_released(data, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `tda_proc_init` (`plugins/processor_tda/tda.c:1038-1075`): allocates
+//   `struct tda_proc_ctx` via `flb_calloc`, loads the config map (freeing
+//   `ctx` on error), stores `ctx` in `ins->context`, and returns
+//   `FLB_PROCESSOR_SUCCESS` or `FLB_PROCESSOR_FAILURE`; borrows all arguments.
+
+extern fn tda_proc_init(ins: ptr<mut, u8>,
+                        source_plugin_instance: ptr<mut, u8>,
+                        source_plugin_type: i32,
+                        config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(source_plugin_instance);
+    ensures normal resource_borrowed(source_plugin_type);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

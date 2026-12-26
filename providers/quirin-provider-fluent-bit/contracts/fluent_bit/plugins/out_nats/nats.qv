@@ -39,3 +39,32 @@ contract {
     ensures normal resource_borrowed(config);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `msgpack_to_json` (`plugins/out_nats/nats.c:93-165`): decodes MsgPack log
+//   records into a temporary `msgpack_sbuffer`, destroys the decoder and
+//   sbuffer on all paths, and on `0` stores a freshly allocated nonnull
+//   `flb_sds_t` into `*out_json` and its length into `*out_size`; on `-1`
+//   leaves `*out_json` untouched.
+
+extern fn msgpack_to_json(ctx: ptr<mut, u8>,
+                          data: ptr<const, u8>,
+                          bytes: usize,
+                          tag: ptr<const, u8>,
+                          tag_len: i32,
+                          out_json: ptr<mut, ptr<mut, u8>>,
+                          out_size: ptr<mut, u8>,
+                          config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_on_return(eq, 0, resource_out(out_json, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_json));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

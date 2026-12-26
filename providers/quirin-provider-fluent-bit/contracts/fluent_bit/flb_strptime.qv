@@ -92,3 +92,13 @@ contract {
     ensures normal resource_borrowed(y);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AM3):
+// - `flb_timezone` (`src/flb_strptime.c:236-243`, FreeBSD helper, unique
+//   across the tree): calls `tzset()`/`localtime_r()` on a stack `struct tm`
+//   and returns `-(tm.tm_gmtoff)`. No allocations, frees, or parameters.
+extern fn flb_timezone() -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};

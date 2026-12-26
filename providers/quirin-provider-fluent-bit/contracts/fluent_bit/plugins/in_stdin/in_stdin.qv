@@ -32,3 +32,20 @@ contract {
     quant live #in_context: flb_in_stdin_config.log_encoder |-> #released;
     quant live #in_context: flb_in_stdin_config.buf |-> #released;
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `in_stdin_config_init` (`plugins/in_stdin/in_stdin.c:395-432`): loads the
+//   config map into `ctx`, resolves an optional parser via `flb_parser_get`,
+//   and validates `ctx->buf_size` without allocating or freeing; borrows
+//   `ctx`, `ins`, and `config`, returning `0` or `-1`.
+
+extern fn in_stdin_config_init(ctx: ptr<mut, u8>,
+                               ins: ptr<mut, u8>,
+                               config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

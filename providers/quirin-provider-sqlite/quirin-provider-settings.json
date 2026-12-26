@@ -570,8 +570,10 @@
         "sqlite3_changes",
         "sqlite3_changes64",
         "sqlite3_db_readonly",
+        "sqlite3_db_release_memory",
         "sqlite3_errcode",
         "sqlite3_errmsg",
+        "sqlite3_error_offset",
         "sqlite3_errstr",
         "sqlite3_extended_errcode",
         "sqlite3_extended_result_codes",
@@ -583,6 +585,8 @@
         "sqlite3_libversion_number",
         "sqlite3_limit",
         "sqlite3_sourceid",
+        "sqlite3_system_errno",
+        "sqlite3_threadsafe",
         "sqlite3_total_changes",
         "sqlite3_total_changes64",
         "sqlite3_vfs_find"
@@ -596,8 +600,10 @@
         "sqlite3_changes",
         "sqlite3_changes64",
         "sqlite3_db_readonly",
+        "sqlite3_db_release_memory",
         "sqlite3_errcode",
         "sqlite3_errmsg",
+        "sqlite3_error_offset",
         "sqlite3_errstr",
         "sqlite3_extended_errcode",
         "sqlite3_extended_result_codes",
@@ -609,6 +615,8 @@
         "sqlite3_libversion_number",
         "sqlite3_limit",
         "sqlite3_sourceid",
+        "sqlite3_system_errno",
+        "sqlite3_threadsafe",
         "sqlite3_total_changes",
         "sqlite3_total_changes64",
         "sqlite3_vfs_find"
@@ -622,8 +630,10 @@
         "sqlite3_changes",
         "sqlite3_changes64",
         "sqlite3_db_readonly",
+        "sqlite3_db_release_memory",
         "sqlite3_errcode",
         "sqlite3_errmsg",
+        "sqlite3_error_offset",
         "sqlite3_errstr",
         "sqlite3_extended_errcode",
         "sqlite3_extended_result_codes",
@@ -635,6 +645,8 @@
         "sqlite3_libversion_number",
         "sqlite3_limit",
         "sqlite3_sourceid",
+        "sqlite3_system_errno",
+        "sqlite3_threadsafe",
         "sqlite3_total_changes",
         "sqlite3_total_changes64",
         "sqlite3_vfs_find"
@@ -648,8 +660,10 @@
         "sqlite3_changes",
         "sqlite3_changes64",
         "sqlite3_db_readonly",
+        "sqlite3_db_release_memory",
         "sqlite3_errcode",
         "sqlite3_errmsg",
+        "sqlite3_error_offset",
         "sqlite3_errstr",
         "sqlite3_extended_errcode",
         "sqlite3_extended_result_codes",
@@ -661,6 +675,8 @@
         "sqlite3_libversion_number",
         "sqlite3_limit",
         "sqlite3_sourceid",
+        "sqlite3_system_errno",
+        "sqlite3_threadsafe",
         "sqlite3_total_changes",
         "sqlite3_total_changes64",
         "sqlite3_vfs_find"
@@ -674,8 +690,10 @@
         "sqlite3_changes",
         "sqlite3_changes64",
         "sqlite3_db_readonly",
+        "sqlite3_db_release_memory",
         "sqlite3_errcode",
         "sqlite3_errmsg",
+        "sqlite3_error_offset",
         "sqlite3_errstr",
         "sqlite3_extended_errcode",
         "sqlite3_extended_result_codes",
@@ -687,6 +705,8 @@
         "sqlite3_libversion_number",
         "sqlite3_limit",
         "sqlite3_sourceid",
+        "sqlite3_system_errno",
+        "sqlite3_threadsafe",
         "sqlite3_total_changes",
         "sqlite3_total_changes64",
         "sqlite3_vfs_find"
@@ -700,8 +720,10 @@
         "sqlite3_changes",
         "sqlite3_changes64",
         "sqlite3_db_readonly",
+        "sqlite3_db_release_memory",
         "sqlite3_errcode",
         "sqlite3_errmsg",
+        "sqlite3_error_offset",
         "sqlite3_errstr",
         "sqlite3_extended_errcode",
         "sqlite3_extended_result_codes",
@@ -713,6 +735,8 @@
         "sqlite3_libversion_number",
         "sqlite3_limit",
         "sqlite3_sourceid",
+        "sqlite3_system_errno",
+        "sqlite3_threadsafe",
         "sqlite3_total_changes",
         "sqlite3_total_changes64",
         "sqlite3_vfs_find"
@@ -726,8 +750,10 @@
         "sqlite3_changes",
         "sqlite3_changes64",
         "sqlite3_db_readonly",
+        "sqlite3_db_release_memory",
         "sqlite3_errcode",
         "sqlite3_errmsg",
+        "sqlite3_error_offset",
         "sqlite3_errstr",
         "sqlite3_extended_errcode",
         "sqlite3_extended_result_codes",
@@ -739,6 +765,8 @@
         "sqlite3_libversion_number",
         "sqlite3_limit",
         "sqlite3_sourceid",
+        "sqlite3_system_errno",
+        "sqlite3_threadsafe",
         "sqlite3_total_changes",
         "sqlite3_total_changes64",
         "sqlite3_vfs_find"
@@ -1098,6 +1126,16 @@
     },
     {
       "arity": 1,
+      "function": "sqlite3_db_release_memory",
+      "module": "sqlite/db.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
       "function": "sqlite3_errcode",
       "module": "sqlite/db.qv",
       "parameters": [
@@ -1114,6 +1152,16 @@
         "ptr<mut, u8>"
       ],
       "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "sqlite3_error_offset",
+      "module": "sqlite/db.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
       "variadic": false
     },
     {
@@ -1354,6 +1402,24 @@
         "i32",
         "i32"
       ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "sqlite3_system_errno",
+      "module": "sqlite/db.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 0,
+      "function": "sqlite3_threadsafe",
+      "module": "sqlite/db.qv",
+      "parameters": [],
       "result": "i32",
       "variadic": false
     },

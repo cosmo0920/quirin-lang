@@ -2764,8 +2764,8 @@
       "sha256": "e0ad87ddc2776df603fc49604bcc7a2c1b4896b4b275977a052f5a89bf8ea75e"
     },
     "cfl/xxhash.qv": {
-      "clause_count": 107,
-      "declaration_count": 27,
+      "clause_count": 122,
+      "declaration_count": 31,
       "declarations": [
         {
           "clauses": 4,
@@ -3110,13 +3110,60 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "XXH_INLINE_XXH32_copyState",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "XXH_INLINE_XXH32_reset",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "XXH_INLINE_XXH32_canonicalFromHash",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "XXH_INLINE_XXH32_hashFromCanonical",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "9d123636ecb1f1944fc08ebe08a9d0240df28fcaa16c526cc288d2714c0cd71e"
+      "sha256": "14d0f4c552f6522051578bec217ad77c77b27b0b42ff9158403a31c9ec4144c0"
     }
   },
   "outer_view": [],

@@ -465,3 +465,98 @@ contract {
     ensures normal resource_borrowed(ctx);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `get_upload` (`plugins/out_s3/s3.c:2712-2746`): scans `ctx->uploads` and
+//   returns a borrowed `struct multipart_upload *` or `NULL`; borrows all
+//   arguments.
+// - `upload_queue_tag_is_blocked` (`plugins/out_s3/s3.c:3080-3098`): scans
+//   `ctx->upload_queue` for an earlier entry with the same tag; borrows `ctx`
+//   and `entry`.
+// - `upload_queue_tag_is_held` (`plugins/out_s3/s3.c:3100-3115`): scans
+//   `ctx->upload_queue` for a held entry matching `tag`; borrows all
+//   arguments.
+// - `s3_blob_refund` (`plugins/out_s3/s3.c:4027-4082`): executes SQLite
+//   refund statements on `ctx->blob_db.db` under lock without allocating or
+//   releasing `ctx`; borrows `ctx`.
+// - `s3_uploader_part_pending` (`plugins/out_s3/s3.c:4815-4839`): read-only
+//   scan over `ctx->fs->streams` checking `chunk->part_upload_id`; borrows
+//   `ctx` and `upload_id`.
+// - `s3_file_ready` (`plugins/out_s3/s3.c:5066-5072`): pure readiness
+//   predicate over `ctx`, `chunk`, `now`, and `scan_id`; borrows all
+//   arguments.
+// - `s3_batch_blocked` (`plugins/out_s3/s3.c:5076-5089`): checks ordering
+//   against `global` and `tags` hash table; borrows all arguments.
+
+extern fn get_upload(ctx: ptr<mut, u8>,
+                     tag: ptr<const, u8>,
+                     tag_len: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_return_none();
+};
+
+extern fn upload_queue_tag_is_blocked(ctx: ptr<mut, u8>,
+                                      entry: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(entry);
+    ensures normal resource_return_none();
+};
+
+extern fn upload_queue_tag_is_held(ctx: ptr<mut, u8>,
+                                   tag: ptr<const, u8>,
+                                   tag_len: i32,
+                                   now: i64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_borrowed(now);
+    ensures normal resource_return_none();
+};
+
+extern fn s3_blob_refund(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn s3_uploader_part_pending(ctx: ptr<mut, u8>,
+                                   upload_id: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(upload_id);
+    ensures normal resource_return_none();
+};
+
+extern fn s3_file_ready(ctx: ptr<mut, u8>,
+                        chunk: ptr<mut, u8>,
+                        now: u64,
+                        scan_id: u64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(chunk);
+    ensures normal resource_borrowed(now);
+    ensures normal resource_borrowed(scan_id);
+    ensures normal resource_return_none();
+};
+
+extern fn s3_batch_blocked(tags: ptr<mut, u8>,
+                           global: ptr<mut, u8>,
+                           chunk: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tags);
+    ensures normal resource_borrowed(global);
+    ensures normal resource_borrowed(chunk);
+    ensures normal resource_return_none();
+};

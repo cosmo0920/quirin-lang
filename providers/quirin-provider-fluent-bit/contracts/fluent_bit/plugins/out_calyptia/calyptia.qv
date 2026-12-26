@@ -127,3 +127,16 @@ contract {
     ensures normal resource_borrowed(mp_pck);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `store_init` (`plugins/out_calyptia/calyptia.c:547-612`): initializes
+//   interior fstore, stream, file, and session fields owned by `ctx`,
+//   destroying temporary session `buf` and partial `agent_id`/`agent_token`
+//   when incomplete; borrows `ctx`.
+
+extern fn store_init(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};

@@ -456,3 +456,16 @@ contract {
     ensures normal resource_borrowed(u);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AM3):
+// - `cb_upstream_conn_ka_dropped` (`src/flb_upstream.c:982-993`, `static`,
+//   unique across the tree): logs keepalive disconnect and delegates to
+//   `prepare_destroy_conn_safe(conn)` (moves already-upstream-owned `conn`
+//   from `av_queue` to `destroy_queue` without freeing it directly), returning
+//   `0`. Borrows `data`.
+extern fn cb_upstream_conn_ka_dropped(data: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(data);
+    ensures normal resource_return_none();
+};

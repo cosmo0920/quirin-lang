@@ -76,3 +76,49 @@ contract {
     ensures normal resource_borrowed(path);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AM2):
+// - `is_input` (`src/flb_plugin.c:45-52`, static, unique), `is_filter`
+//   (`:54-61`, static, unique), `is_processor` (`:63-70`, static, unique),
+//   `is_output` (`:72-79`, static, unique): read-only `strncmp` prefix checks
+//   returning `FLB_TRUE` or `FLB_FALSE`. Borrow `name`.
+// - `load_symbol` (`src/flb_plugin.c:94-103`, static, unique): clears
+//   `dlerror()` and calls `dlsym(dso_handle, symbol)`, returning the symbol
+//   pointer borrowed from `dso_handle` or `NULL`. Borrows `dso_handle` and
+//   `symbol`.
+extern fn is_input(name: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_none();
+};
+
+extern fn is_filter(name: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_none();
+};
+
+extern fn is_processor(name: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_none();
+};
+
+extern fn is_output(name: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_none();
+};
+
+extern fn load_symbol(dso_handle: ptr<mut, u8>,
+                      symbol: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(dso_handle);
+    ensures normal resource_borrowed(symbol);
+    ensures normal resource_return_borrowed_from(dso_handle, nullable);
+};

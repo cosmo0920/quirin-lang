@@ -704,3 +704,39 @@ contract {
     ensures normal resource_return_owned(sentinel);
     ensures normal resource_return_kind(descriptor);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AM2):
+// - `flb_net_dns_ctx_init_private` (`src/flb_network.c:102-105`, static,
+//   unique): initializes the `flb_net_dns_ctx` TLS key via `FLB_TLS_INIT`.
+// - `set_ip_family` (`src/flb_network.c:1328-1347`, static, unique): tests
+//   `host` with `inet_pton` into a stack-local `struct in6_addr` and updates
+//   `hints->ai_family` and `hints->ai_flags` for numeric addresses. Borrows
+//   `host` and `hints`.
+// - `net_socket_get_peer_address` (`src/flb_network.c:2113-2127`, static,
+//   unique): calls `getpeername(fd, (struct sockaddr *) address, &buffer_size)`
+//   and returns `0` on success (having written `*address`) or `-1` on error.
+//   Borrows `fd` and `address`.
+extern fn flb_net_dns_ctx_init_private() -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+extern fn set_ip_family(host: ptr<const, u8>,
+                        hints: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(host);
+    ensures normal resource_borrowed(hints);
+    ensures normal resource_return_none();
+};
+
+extern fn net_socket_get_peer_address(fd: i32,
+                                      address: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_borrowed(address);
+    ensures normal resource_on_return(eq, 0, resource_written(address));
+    ensures normal resource_return_none();
+};

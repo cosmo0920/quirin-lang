@@ -110,3 +110,12 @@ contract {
     ensures normal resource_borrowed(panicf);
     ensures normal resource_return_none();
 };
+
+// `lj_api.c:738-746` (`[-0, +1, m]`): allocates a GC-managed coroutine thread
+// owned by `L`, pushes it onto `L`'s stack, and returns its `lua_State *`.
+extern fn lua_newthread(L: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_return_interior(L, nullable);
+};

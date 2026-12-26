@@ -363,3 +363,51 @@ contract {
     ensures normal resource_borrowed(state);
     ensures normal resource_return_none();
 };
+
+// Card AM7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cfl/lib/xxhash/xxhash.h:3237-3249,3319-3329` under `XXH_INLINE_ALL`,
+// which expands `XXH_NAMESPACE` to `XXH_INLINE_`; prototypes `:687,705,769,783`,
+// namespace defines `:467,470-472`):
+// - `XXH_INLINE_XXH32_copyState` (`xxhash.h:3237-3240`): copies `*srcState`
+//   into `*dstState` via `XXH_memcpy`; allocates, frees, and retains nothing.
+//   Borrows `dstState` and `srcState`; returns `unit`.
+// - `XXH_INLINE_XXH32_reset` (`xxhash.h:3243-3249`): zeroes `*statePtr` and
+//   initializes accumulators with `seed`, returning `XXH_OK` (`u32`). Borrows
+//   `statePtr` and `seed`.
+// - `XXH_INLINE_XXH32_canonicalFromHash` (`xxhash.h:3319-3324`): writes
+//   big-endian canonical 4-byte representation of `hash` into `*dst`;
+//   allocates, frees, and retains nothing. Borrows `dst` and `hash`; returns
+//   `unit`.
+// - `XXH_INLINE_XXH32_hashFromCanonical` (`xxhash.h:3326-3329`): pure read-only
+//   big-endian decode of `*src` via `XXH_readBE32(src)`. Borrows `src`; returns
+//   scalar `XXH32_hash_t` (`u32`).
+extern fn XXH_INLINE_XXH32_copyState(dstState: ptr<mut, u8>, srcState: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(dstState);
+    ensures normal resource_borrowed(srcState);
+    ensures normal resource_return_none();
+};
+
+extern fn XXH_INLINE_XXH32_reset(statePtr: ptr<mut, u8>, seed: u32) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(statePtr);
+    ensures normal resource_borrowed(seed);
+    ensures normal resource_return_none();
+};
+
+extern fn XXH_INLINE_XXH32_canonicalFromHash(dst: ptr<mut, u8>, hash: u32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(dst);
+    ensures normal resource_borrowed(hash);
+    ensures normal resource_return_none();
+};
+
+extern fn XXH_INLINE_XXH32_hashFromCanonical(src: ptr<const, u8>) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(src);
+    ensures normal resource_return_none();
+};

@@ -293,3 +293,26 @@ contract {
     ensures normal resource_borrowed(obj);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AM3):
+// Header helpers in `include/fluent-bit/flb_time_utils.h` (all unique across
+// the tree):
+// - `flb_time_thread_wakeup` (`:27-34`, `static`): resumes coroutine `data`
+//   via `flb_coro_resume`. Borrows `config` and `data`.
+// - `flb_time_sleep` (`:46-69`, `static FLB_INLINE`): schedules a oneshot
+//   wakeup timer on the active coroutine and yields. Borrows `ms`.
+extern fn flb_time_thread_wakeup(config: ptr<mut, u8>,
+                                 data: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_time_sleep(ms: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ms);
+    ensures normal resource_return_none();
+};

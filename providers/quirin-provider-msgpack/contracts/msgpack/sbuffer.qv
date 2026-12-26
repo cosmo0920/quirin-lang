@@ -91,3 +91,52 @@ contract {
     ensures normal resource_borrowed(sbuf);
     ensures normal resource_return_owned(nullable);
 };
+
+// Card AM7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/msgpack-c/src/vrefbuffer.c:21-87`, `include/msgpack/vrefbuffer.h:67-73,97-113`):
+// - `msgpack_vrefbuffer_init` (`vrefbuffer.c:21-72`, `vrefbuffer.h:67-68`):
+//   initializes caller-owned `*vbuf`, allocating internal `array` and initial
+//   `chunk` owned by `vbuf` (freeing `array` if `chunk` allocation fails).
+//   Borrows `vbuf`, `ref_size`, and `chunk_size`; returns `bool`.
+// - `msgpack_vrefbuffer_destroy` (`vrefbuffer.c:74-87`, `vrefbuffer.h:70`):
+//   frees the internal chunk list (`vbuf->inner_buffer.head`) and `vbuf->array`
+//   without freeing `vbuf` itself. Borrows `vbuf`; returns `unit`.
+// - `msgpack_vrefbuffer_new` (`vrefbuffer.h:97-106`, `static inline`):
+//   allocates `msgpack_vrefbuffer` via `malloc` and initializes it via
+//   `msgpack_vrefbuffer_init` (freeing `vbuf` and returning `NULL` on failure).
+//   Borrows `ref_size` and `chunk_size`; returns owned `ptr<mut, u8>`
+//   (`nullable`).
+// - `msgpack_vrefbuffer_free` (`vrefbuffer.h:108-113`, `static inline`):
+//   leading NULL guard `if (vbuf == NULL) { return; }`, calls
+//   `msgpack_vrefbuffer_destroy(vbuf)`, and frees `vbuf`. Releases `vbuf`
+//   (`nullable`); returns `unit`.
+extern fn msgpack_vrefbuffer_init(vbuf: ptr<mut, u8>, ref_size: usize, chunk_size: usize) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(vbuf);
+    ensures normal resource_borrowed(ref_size);
+    ensures normal resource_borrowed(chunk_size);
+    ensures normal resource_return_none();
+};
+
+extern fn msgpack_vrefbuffer_destroy(vbuf: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(vbuf);
+    ensures normal resource_return_none();
+};
+
+extern fn msgpack_vrefbuffer_new(ref_size: usize, chunk_size: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ref_size);
+    ensures normal resource_borrowed(chunk_size);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn msgpack_vrefbuffer_free(vbuf: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(vbuf, nullable);
+    ensures normal resource_return_none();
+};

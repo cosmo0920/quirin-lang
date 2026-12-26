@@ -145,3 +145,38 @@ contract {
     ensures normal resource_borrowed(val);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AM1):
+// - `flb_lib_config_file` (`src/flb_lib.c:710-772`,
+//   `include/fluent-bit/flb_lib.h:84`): resolves `path`, parses a `flb_cf`
+//   config format, loads it into `ctx->config`, destroys `cf` on error or
+//   replaces `ctx->config->cf_main` on success; borrows `ctx` and `path`.
+// - `flb_start_trace` (`src/flb_lib.c:1015-1018`,
+//   `include/fluent-bit/flb_lib.h:90`): delegates to `do_start(ctx)` without
+//   setting the global context; borrows `ctx` and returns `0` or `-1`.
+// - `flb_loop` (`src/flb_lib.c:1020-1026`,
+//   `include/fluent-bit/flb_lib.h:91`): polls `ctx->status == FLB_LIB_OK` with
+//   `sleep(1)` until stopped and returns `0`; borrows `ctx`.
+
+extern fn flb_lib_config_file(ctx: ptr<mut, u8>,
+                              path: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(path);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_start_trace(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_loop(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};

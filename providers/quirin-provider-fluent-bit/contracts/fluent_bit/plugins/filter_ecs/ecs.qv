@@ -94,3 +94,35 @@ contract {
     ensures normal resource_borrowed(meta);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `is_tag_marked_failed` (`plugins/filter_ecs/ecs.c:1376-1393`): looks up
+//   `(tag, tag_len)` in `ctx->failed_metadata_request_tags` and returns
+//   `FLB_TRUE` or `FLB_FALSE` without allocating or freeing; borrows `ctx`,
+//   `tag`, and `tag_len`.
+// - `mark_tag_failed` (`plugins/filter_ecs/ecs.c:1395-1445`): allocates a
+//   temporary `int` counter via `flb_malloc`, copies it into
+//   `ctx->failed_metadata_request_tags` via `flb_hash_table_add`, and frees
+//   the temporary buffer on every path; borrows `ctx`, `tag`, and `tag_len`.
+
+extern fn is_tag_marked_failed(ctx: ptr<mut, u8>,
+                               tag: ptr<const, u8>,
+                               tag_len: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_return_none();
+};
+
+extern fn mark_tag_failed(ctx: ptr<mut, u8>,
+                          tag: ptr<const, u8>,
+                          tag_len: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_return_none();
+};

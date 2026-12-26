@@ -204,3 +204,15 @@ contract {
     ensures normal resource_borrowed(connection);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AM1):
+// - `compose_user_friendly_remote_host` (`src/flb_connection.c:91-133`, static,
+//   unique across tree): formats `connection->remote_host`/`remote_port` into
+//   the inline buffer `connection->user_friendly_remote_host` via `snprintf`;
+//   borrows `connection`.
+extern fn compose_user_friendly_remote_host(connection: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(connection);
+    ensures normal resource_return_none();
+};

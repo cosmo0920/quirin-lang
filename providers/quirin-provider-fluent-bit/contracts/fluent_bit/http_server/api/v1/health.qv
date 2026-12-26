@@ -49,3 +49,16 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AM4,
+// `src/http_server/api/v1/health.c:184-188`, `src/http_server/api/v1/health.h`,
+// single external definition across the tree):
+// - `api_v1_health`: registers file-local static `cb_health` on `hs` at string
+//   literal `"/api/v1/health"` via `flb_hs_register_endpoint` and returns its
+//   `int` status. Borrows `hs`.
+extern fn api_v1_health(hs: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(hs);
+    ensures normal resource_return_none();
+};

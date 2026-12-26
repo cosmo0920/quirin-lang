@@ -91,3 +91,56 @@ contract {
     ensures normal resource_borrowed(props);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `prop_set_parser` (`plugins/filter_kubernetes/kube_property.c:51-111`):
+//   duplicates `val_buf` temporarily via `flb_strndup`, resolves the parser,
+//   updates `props->stdout_parser`/`props->stderr_parser` with freshly created
+//   SDS strings (destroying prior values), and frees the temporary copy on
+//   every exit path; borrows all arguments and returns `0` or `-1`.
+// - `prop_set_exclude` (`plugins/filter_kubernetes/kube_property.c:113-173`):
+//   duplicates `val_buf` temporarily via `flb_strndup`, parses the boolean,
+//   updates scalar exclude flags on `props`, and frees the temporary copy on
+//   every exit path; borrows all arguments and returns `0` or `-1`.
+
+extern fn prop_set_parser(ctx: ptr<mut, u8>,
+                          meta: ptr<mut, u8>,
+                          is_namespace: i32,
+                          is_container_specific: i32,
+                          stream: i32,
+                          val_buf: ptr<const, u8>,
+                          val_len: usize,
+                          props: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(meta);
+    ensures normal resource_borrowed(is_namespace);
+    ensures normal resource_borrowed(is_container_specific);
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_borrowed(val_buf);
+    ensures normal resource_borrowed(val_len);
+    ensures normal resource_borrowed(props);
+    ensures normal resource_return_none();
+};
+
+extern fn prop_set_exclude(ctx: ptr<mut, u8>,
+                           meta: ptr<mut, u8>,
+                           is_namespace: i32,
+                           is_container_specific: i32,
+                           stream: i32,
+                           val_buf: ptr<const, u8>,
+                           val_len: usize,
+                           props: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(meta);
+    ensures normal resource_borrowed(is_namespace);
+    ensures normal resource_borrowed(is_container_specific);
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_borrowed(val_buf);
+    ensures normal resource_borrowed(val_len);
+    ensures normal resource_borrowed(props);
+    ensures normal resource_return_none();
+};

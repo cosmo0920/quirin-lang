@@ -43,8 +43,14 @@
     {
       "functions": [
         "create_counter_instance",
+        "create_exp_histogram_instance",
+        "create_gauge_instance",
+        "create_histogram_instance",
         "create_metric_instance",
-        "unpack_label"
+        "create_summary_instance",
+        "create_untyped_instance",
+        "unpack_label",
+        "unpack_opts_ns"
       ],
       "module": "cmetrics/cmt_decode_msgpack.qv",
       "package": "checkers/cmetrics-check"

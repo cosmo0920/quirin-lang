@@ -32,3 +32,18 @@ contract {
     ensures normal resource_return_none();
     quant live #data: flb_in_random_config.log_encoder |-> #released;
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `in_random_config_read` (`plugins/in_random/random.c:107-129`): loads the
+//   config map into `ctx` and normalizes `interval_sec`/`interval_nsec`
+//   defaults without allocating or freeing; borrows `ctx` and `ins`, returning
+//   `0` or `-1`.
+
+extern fn in_random_config_read(ctx: ptr<mut, u8>,
+                                ins: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_none();
+};

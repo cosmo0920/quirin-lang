@@ -347,8 +347,24 @@
    "declaration": "int ENGINE_free(ENGINE *e)",
    "header": "/usr/include/openssl/engine.h"
   },
+  "ENGINE_get_DH": {
+   "declaration": "const DH_METHOD *ENGINE_get_DH(const ENGINE *e)",
+   "header": "/usr/include/openssl/engine.h"
+  },
+  "ENGINE_get_DSA": {
+   "declaration": "const DSA_METHOD *ENGINE_get_DSA(const ENGINE *e)",
+   "header": "/usr/include/openssl/engine.h"
+  },
+  "ENGINE_get_RAND": {
+   "declaration": "const RAND_METHOD *ENGINE_get_RAND(const ENGINE *e)",
+   "header": "/usr/include/openssl/engine.h"
+  },
   "ENGINE_get_RSA": {
    "declaration": "const RSA_METHOD *ENGINE_get_RSA(const ENGINE *e)",
+   "header": "/usr/include/openssl/engine.h"
+  },
+  "ENGINE_get_cmd_defns": {
+   "declaration": "const ENGINE_CMD_DEFN *ENGINE_get_cmd_defns(const ENGINE *e)",
    "header": "/usr/include/openssl/engine.h"
   },
   "ENGINE_get_destroy_function": {
@@ -405,6 +421,14 @@
   },
   "ENGINE_set_table_flags": {
    "declaration": "void ENGINE_set_table_flags(unsigned int flags)",
+   "header": "/usr/include/openssl/engine.h"
+  },
+  "ENGINE_unregister_DSA": {
+   "declaration": "void ENGINE_unregister_DSA(ENGINE *e)",
+   "header": "/usr/include/openssl/engine.h"
+  },
+  "ENGINE_unregister_RSA": {
+   "declaration": "void ENGINE_unregister_RSA(ENGINE *e)",
    "header": "/usr/include/openssl/engine.h"
   },
   "ERR_clear_error": {
@@ -1031,6 +1055,10 @@
    "declaration": "int SSL_CTX_set_srp_client_pwd_callback(SSL_CTX *ctx, char *(*cb)(SSL *, void *))",
    "header": "/usr/include/openssl/ssl.h"
   },
+  "SSL_CTX_set_srp_strength": {
+   "declaration": "int SSL_CTX_set_srp_strength(SSL_CTX *ctx, int strength)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
   "SSL_CTX_set_srp_username_callback": {
    "declaration": "int SSL_CTX_set_srp_username_callback(SSL_CTX *ctx, int (*cb)(SSL *, int *, void *))",
    "header": "/usr/include/openssl/ssl.h"
@@ -1075,8 +1103,16 @@
    "declaration": "int SSL_CTX_use_certificate_chain_file(SSL_CTX *ctx, const char *file)",
    "header": "/usr/include/openssl/ssl.h"
   },
+  "SSL_CTX_use_psk_identity_hint": {
+   "declaration": "int SSL_CTX_use_psk_identity_hint(SSL_CTX *ctx, const char *identity_hint)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
   "SSL_SESSION_get_max_early_data": {
    "declaration": "uint32_t SSL_SESSION_get_max_early_data(const SSL_SESSION *s)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
+  "SSL_SESSION_set1_ticket_appdata": {
+   "declaration": "int SSL_SESSION_set1_ticket_appdata(SSL_SESSION *ss, const void *data, size_t len)",
    "header": "/usr/include/openssl/ssl.h"
   },
   "SSL_SESSION_set_max_early_data": {
@@ -1279,6 +1315,10 @@
    "declaration": "int SSL_set_ct_validation_callback(SSL *s, ssl_ct_validation_cb callback, void *arg)",
    "header": "/usr/include/openssl/ssl.h"
   },
+  "SSL_set_default_passwd_cb_userdata": {
+   "declaration": "void SSL_set_default_passwd_cb_userdata(SSL *s, void *u)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
   "SSL_set_fd": {
    "declaration": "int SSL_set_fd(SSL *s, int fd)",
    "header": "/usr/include/openssl/ssl.h"
@@ -1369,6 +1409,14 @@
   },
   "SSL_state_string_long": {
    "declaration": "const char *SSL_state_string_long(const SSL *s)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
+  "SSL_use_psk_identity_hint": {
+   "declaration": "int SSL_use_psk_identity_hint(SSL *s, const char *identity_hint)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
+  "SSL_verify_client_post_handshake": {
+   "declaration": "int SSL_verify_client_post_handshake(SSL *s)",
    "header": "/usr/include/openssl/ssl.h"
   },
   "SSL_write": {

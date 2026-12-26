@@ -180,3 +180,26 @@ contract {
     ensures normal resource_borrowed(hostname);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AM2):
+// - `id_exists` (`src/flb_metrics.c:32-45`, static, unique): walks
+//   `&metrics->list` read-only looking for `metric->id == id`, returning
+//   `FLB_TRUE` or `FLB_FALSE`. Borrows `id` and `metrics`.
+// - `id_get` (`src/flb_metrics.c:47-60`, static, unique): reads
+//   `metrics->count` and increments until `id_exists` returns `FLB_FALSE`,
+//   returning the unused integer id. Borrows `metrics`.
+extern fn id_exists(id: i32,
+                    metrics: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(id);
+    ensures normal resource_borrowed(metrics);
+    ensures normal resource_return_none();
+};
+
+extern fn id_get(metrics: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(metrics);
+    ensures normal resource_return_none();
+};

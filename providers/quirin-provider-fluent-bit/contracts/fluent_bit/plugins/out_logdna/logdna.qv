@@ -79,3 +79,22 @@ contract {
     ensures normal resource_borrowed(config);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `record_append_primary_keys` (`plugins/out_logdna/logdna.c:66-199`):
+//   iterates `map->via.map`, packs primary keys into `mp_sbuf` and remaining
+//   keys into `line_pck`, and returns the packed primary key count; borrows
+//   all arguments.
+
+extern fn record_append_primary_keys(ctx: ptr<mut, u8>,
+                                     map: ptr<mut, u8>,
+                                     mp_sbuf: ptr<mut, u8>,
+                                     line_pck: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(mp_sbuf);
+    ensures normal resource_borrowed(line_pck);
+    ensures normal resource_return_none();
+};

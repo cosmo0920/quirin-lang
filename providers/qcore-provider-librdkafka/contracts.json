@@ -17,7 +17,7 @@
     "contracts/librdkafka/outer.qv": "f3ae5ffafc75fb9504227457cbc8652e6d7ec2c67aefcb062cf8ca0b49435c19",
     "contracts/librdkafka/queue_destructor.qv": "20a9084583c5a31503eb68a541df97fda2cd1259a12f78bebd13774541551adf",
     "contracts/librdkafka/refcount.qv": "a2d6ec77603e5bad6075ec38998384d536b15c944d40e37ca4d2e29a118a1105",
-    "contracts/librdkafka/topic_partition.qv": "7ccb4192a6b3bb3da8e91c81489a354f4d33b41c7c9c1e66950f8b1b45a92717",
+    "contracts/librdkafka/topic_partition.qv": "25b36448f12d2f68530d10011c196f30f94a81c724faa05e09e7837c73c7c129",
     "contracts/librdkafka/topic_partition_constructors.qv": "bfec9d5160c24670dfc01036b9bace268c5aa9101a7bfd466a244393597f120b",
     "contracts/librdkafka/typed_queue.qv": "2a1fd15a56841dbffffad271a90188aca77e25e59e4bfd767bc62ed555c344ea",
     "contracts/librdkafka/zero_filled.qv": "d08e71bd0979cbf883a0921b5d4e150568b6ea57f8f60feecf087bda951b747a"

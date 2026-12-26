@@ -69,3 +69,29 @@ contract {
     ensures normal resource_borrowed(data);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `time_is_valid` (`plugins/out_flowcounter/out_flowcounter.c:43-49`):
+//   compares `t` against `ctx->buf[ctx->index].until - ctx->tick`; borrows `t`
+//   and `ctx`.
+// - `seek_buffer` (`plugins/out_flowcounter/out_flowcounter.c:160-182`):
+//   scans `ctx->buf` ring buffer and returns a borrowed interior pointer
+//   `&ctx->buf[i]` or `NULL`; borrows `t` and `ctx`.
+
+extern fn time_is_valid(t: i64,
+                        ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(t);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn seek_buffer(t: i64,
+                      ctx: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(t);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};

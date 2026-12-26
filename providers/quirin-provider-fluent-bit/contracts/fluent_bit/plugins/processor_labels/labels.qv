@@ -243,3 +243,42 @@ contract {
     ensures normal resource_borrowed(label_name);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `metrics_map_get_label_index` (`plugins/processor_labels/labels.c:604-622`):
+//   scans `map->label_keys` for `label_name` and returns its index or `-1`
+//   without allocating or freeing; borrows `map` and `label_name`.
+// - `metrics_map_contains_label` (`plugins/processor_labels/labels.c:646-657`):
+//   delegates to `metrics_map_get_label_index` and returns `FLB_TRUE` or
+//   `FLB_FALSE`; borrows `map` and `label_name`.
+// - `metrics_map_remove_label_name` (`plugins/processor_labels/labels.c:659-679`):
+//   iterates `map->label_keys` and destroys the label at `label_index` without
+//   freeing `map`, returning `FLB_TRUE` or `FLB_FALSE`; borrows `map` and
+//   `label_index`.
+
+extern fn metrics_map_get_label_index(map: ptr<mut, u8>,
+                                      label_name: ptr<mut, u8>) -> isize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(label_name);
+    ensures normal resource_return_none();
+};
+
+extern fn metrics_map_contains_label(map: ptr<mut, u8>,
+                                     label_name: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(label_name);
+    ensures normal resource_return_none();
+};
+
+extern fn metrics_map_remove_label_name(map: ptr<mut, u8>,
+                                        label_index: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(label_index);
+    ensures normal resource_return_none();
+};

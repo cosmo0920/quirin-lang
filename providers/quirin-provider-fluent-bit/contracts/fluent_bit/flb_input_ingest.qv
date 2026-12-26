@@ -303,3 +303,46 @@ contract {
     ensures normal resource_borrowed(payload_size);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AM1):
+// - `flb_input_ingress_event_size` (`src/flb_input_ingest.c:114-121`, static,
+//   unique across tree): NULL-guarded read-only accessor returning
+//   `event->size` or `0`; borrows `event`.
+// - `flb_input_ingress_signal_size` (`src/flb_input_ingest.c:123-133`, static,
+//   unique across tree): pure scalar helper returning `payload_size` when
+//   nonzero or `65536`; borrows `payload_size`.
+// - `flb_input_ingress_signal` (`src/flb_input_ingest.c:135-144`, static,
+//   unique across tree): writes a 1-byte signal to
+//   `ins->ingress_queue_channels[1]` via `flb_pipe_w`; borrows `ins`.
+// - `flb_input_ingress_drain_signal` (`src/flb_input_ingest.c:436-447`, static,
+//   unique across tree): drains pending bytes from
+//   `ins->ingress_queue_channels[0]` into a stack buffer via `flb_pipe_r`;
+//   borrows `ins`.
+
+extern fn flb_input_ingress_event_size(event: ptr<mut, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(event);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_ingress_signal_size(payload_size: usize) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(payload_size);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_ingress_signal(ins: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_ingress_drain_signal(ins: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_none();
+};

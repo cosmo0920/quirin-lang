@@ -101,3 +101,18 @@ contract {
     ensures normal resource_on_return(eq, 0, resource_written(date_ms));
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AM1):
+// - `ascii_equal_ci` (`src/flb_http_retry_after.c:29-51`, static, unique across
+//   tree): pure ASCII case-insensitive comparison of `value[0..length]` against
+//   `expected[0..length]`; borrows all arguments and returns `FLB_TRUE`/`FLB_FALSE`.
+extern fn ascii_equal_ci(value: ptr<const, u8>,
+                         expected: ptr<const, u8>,
+                         length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(expected);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_return_none();
+};

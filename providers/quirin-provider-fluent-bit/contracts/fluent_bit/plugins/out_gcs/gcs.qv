@@ -297,3 +297,29 @@ contract {
     ensures normal resource_borrowed(ctx);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `upload_queue_contains` (`plugins/out_gcs/gcs.c:1149-1161`): scans
+//   `ctx->upload_queue` comparing `entry->upload_file == chunk`; borrows `ctx`
+//   and `chunk`.
+// - `gcs_init_identity_federation` (`plugins/out_gcs/gcs.c:1751-1838`):
+//   populates interior STS/IAM SDS, TLS, and upstream fields owned by `ctx`
+//   without leaking or freeing parameters; borrows `ctx` and `config`.
+
+extern fn upload_queue_contains(ctx: ptr<mut, u8>,
+                                chunk: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(chunk);
+    ensures normal resource_return_none();
+};
+
+extern fn gcs_init_identity_federation(ctx: ptr<mut, u8>,
+                                       config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

@@ -27,7 +27,11 @@
         "mz_zip_get_archive_size",
         "mz_zip_get_central_dir_size",
         "mz_zip_get_cfile",
+        "mz_zip_get_error_string",
+        "mz_zip_get_mode",
+        "mz_zip_get_type",
         "mz_zip_is_zip64",
+        "mz_zip_peek_last_error",
         "mz_zip_read_archive_data",
         "mz_zip_reader_extract_file_to_mem",
         "mz_zip_reader_extract_file_to_mem_no_alloc",
@@ -70,7 +74,7 @@
     "name": "quirin-provider-miniz",
     "namespace": "miniz",
     "published": {
-      "miniz/miniz.qv": "dcd8013c6ab68bd84c7bc4c098c80b73b15c202aeaca6f2d9fb497ee37aa7eed"
+      "miniz/miniz.qv": "32cf585a82a44a6ef3eeb64dbe2b231a9ad88450539ae7476ea452bd8a5a0bfc"
     },
     "resource_view": [
       "miniz/miniz.qv"
@@ -355,12 +359,52 @@
     },
     {
       "arity": 1,
+      "function": "mz_zip_get_error_string",
+      "module": "miniz/miniz.qv",
+      "parameters": [
+        "u32"
+      ],
+      "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "mz_zip_get_mode",
+      "module": "miniz/miniz.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "mz_zip_get_type",
+      "module": "miniz/miniz.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
       "function": "mz_zip_is_zip64",
       "module": "miniz/miniz.qv",
       "parameters": [
         "ptr<mut, u8>"
       ],
       "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "mz_zip_peek_last_error",
+      "module": "miniz/miniz.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "u32",
       "variadic": false
     },
     {

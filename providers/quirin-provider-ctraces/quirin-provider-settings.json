@@ -104,14 +104,18 @@
         "destroy_spans",
         "get_attributes_count",
         "initialize_export_service_request",
+        "initialize_instrumentation_scope",
         "initialize_resource_span",
         "initialize_scope_span",
         "initialize_span",
+        "initialize_spans",
         "otel_span_set_attributes",
         "otel_span_set_dropped_attributes_count",
         "otel_span_set_dropped_events_count",
         "otel_span_set_end_time",
+        "otel_span_set_events",
         "otel_span_set_kind",
+        "otel_span_set_links",
         "otel_span_set_name",
         "otel_span_set_parent_span_id",
         "otel_span_set_span_id",
@@ -120,8 +124,10 @@
         "otel_span_set_trace_state",
         "set_attributes_from_ctr",
         "set_event",
+        "set_events_from_ctr",
         "set_resource_spans",
-        "set_span"
+        "set_span",
+        "set_spans"
       ],
       "module": "ctraces/ctr_encode_opentelemetry.qv",
       "package": "checkers/ctraces-check"
@@ -2046,6 +2052,14 @@
     },
     {
       "arity": 0,
+      "function": "initialize_instrumentation_scope",
+      "module": "ctraces/ctr_encode_opentelemetry.qv",
+      "parameters": [],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 0,
       "function": "initialize_resource_span",
       "module": "ctraces/ctr_encode_opentelemetry.qv",
       "parameters": [],
@@ -2065,6 +2079,16 @@
       "function": "initialize_span",
       "module": "ctraces/ctr_encode_opentelemetry.qv",
       "parameters": [],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "initialize_spans",
+      "module": "ctraces/ctr_encode_opentelemetry.qv",
+      "parameters": [
+        "usize"
+      ],
       "result": "ptr<mut, u8>",
       "variadic": false
     },
@@ -2114,6 +2138,17 @@
     },
     {
       "arity": 2,
+      "function": "otel_span_set_events",
+      "module": "ctraces/ctr_encode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
       "function": "otel_span_set_kind",
       "module": "ctraces/ctr_encode_opentelemetry.qv",
       "parameters": [
@@ -2121,6 +2156,17 @@
         "i32"
       ],
       "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "otel_span_set_links",
+      "module": "ctraces/ctr_encode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
       "variadic": false
     },
     {
@@ -2343,6 +2389,16 @@
     },
     {
       "arity": 1,
+      "function": "set_events_from_ctr",
+      "module": "ctraces/ctr_encode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
       "function": "set_resource_spans",
       "module": "ctraces/ctr_encode_opentelemetry.qv",
       "parameters": [
@@ -2360,6 +2416,16 @@
         "ptr<mut, u8>"
       ],
       "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "set_spans",
+      "module": "ctraces/ctr_encode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
       "variadic": false
     },
     {

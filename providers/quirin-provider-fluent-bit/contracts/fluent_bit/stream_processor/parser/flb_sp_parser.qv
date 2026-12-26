@@ -222,3 +222,155 @@ contract {
     ensures normal resource_borrowed(seconds);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AM4,
+// `src/stream_processor/parser/flb_sp_parser.c`,
+// `include/fluent-bit/stream_processor/flb_sp_parser.h`, single external
+// definitions across the tree):
+// - `flb_sp_cmd_snapshot_flush_new` (`:442-454`): builds `cmd->stream_name`
+//   from `"__flush_"` + `snapshot_name` via `flb_sds_create`/`flb_sds_cat`,
+//   sets `cmd->type = FLB_SP_FLUSH_SNAPSHOT`, and returns `0` or `-1`. Borrows
+//   `cmd` and `snapshot_name`.
+// - `flb_sp_cmd_stream_prop_add` (`:456-481`): allocates `struct flb_sp_cmd_prop`,
+//   duplicates `key` and `val` via `flb_sds_create` (freeing partial allocations
+//   on error), links into `&cmd->stream_props`, and returns `0` or `-1`. Borrows
+//   `cmd`, `key`, and `val`.
+// - `flb_sp_cmd_operation` (`:562-581`): allocates `struct flb_exp_op`, records
+//   `e1`/`e2` (already owned by `cmd->cond_list`), links into `&cmd->cond_list`,
+//   and returns a nullable pointer borrowed from `cmd`. Borrows all arguments.
+// - `flb_sp_cmd_comparison` (`:583-602`): allocates `struct flb_exp_op`,
+//   records `key`/`val` (already owned by `cmd->cond_list`), links into
+//   `&cmd->cond_list`, and returns a nullable pointer borrowed from `cmd`.
+//   Borrows all arguments.
+// - `flb_sp_cmd_condition_key` (`:604-631`): allocates `struct flb_exp_key`,
+//   duplicates `identifier` via `flb_sds_create`, links into `&cmd->cond_list`,
+//   optionally swaps `cmd->tmp_subkeys` (cleaning up on error), and returns a
+//   nullable pointer borrowed from `cmd`. Borrows `cmd` and `identifier`.
+// - `flb_sp_cmd_condition_float` (`:651-666`): allocates `struct flb_exp_val`,
+//   stores `fval`, links into `&cmd->cond_list`, and returns a nullable pointer
+//   borrowed from `cmd`. Borrows `cmd` and `fval`.
+// - `flb_sp_cmd_condition_string` (`:668-684`): allocates `struct flb_exp_val`,
+//   duplicates `string` via `flb_sds_create`, links into `&cmd->cond_list`,
+//   and returns a nullable pointer borrowed from `cmd`. Borrows `cmd` and
+//   `string`.
+// - `flb_sp_cmd_condition_boolean` (`:686-702`): allocates `struct flb_exp_val`,
+//   stores `boolean`, links into `&cmd->cond_list`, and returns a nullable
+//   pointer borrowed from `cmd`. Borrows `cmd` and `boolean`.
+// - `flb_sp_cmd_condition_null` (`:704-718`): allocates `struct flb_exp_val`,
+//   links into `&cmd->cond_list`, and returns a nullable pointer borrowed from
+//   `cmd`. Borrows `cmd`.
+// - `flb_sp_record_function_add` (`:720-750`): matches `name` against
+//   `record_functions[]`, allocates `struct flb_exp_func`, duplicates `name`
+//   via `flb_sds_create`, stores `param` (owned by `cmd->cond_list`), links
+//   into `&cmd->cond_list`, and returns a nullable pointer borrowed from `cmd`.
+//   Borrows `cmd`, `name`, and `param`.
+// - `flb_sp_cmd_condition_add` (`:752-756`): sets `cmd->condition = e` (where
+//   `e` is already owned by `cmd->cond_list`). Borrows `cmd` and `e`.
+extern fn flb_sp_cmd_snapshot_flush_new(cmd: ptr<mut, u8>,
+                                        snapshot_name: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmd);
+    ensures normal resource_borrowed(snapshot_name);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_sp_cmd_stream_prop_add(cmd: ptr<mut, u8>,
+                                     key: ptr<const, u8>,
+                                     val: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmd);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_sp_cmd_operation(cmd: ptr<mut, u8>,
+                               e1: ptr<mut, u8>,
+                               e2: ptr<mut, u8>,
+                               operation: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmd);
+    ensures normal resource_borrowed(e1);
+    ensures normal resource_borrowed(e2);
+    ensures normal resource_borrowed(operation);
+    ensures normal resource_return_borrowed_from(cmd, nullable);
+};
+
+extern fn flb_sp_cmd_comparison(cmd: ptr<mut, u8>,
+                                key: ptr<mut, u8>,
+                                val: ptr<mut, u8>,
+                                operation: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmd);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_borrowed(operation);
+    ensures normal resource_return_borrowed_from(cmd, nullable);
+};
+
+extern fn flb_sp_cmd_condition_key(cmd: ptr<mut, u8>,
+                                   identifier: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmd);
+    ensures normal resource_borrowed(identifier);
+    ensures normal resource_return_borrowed_from(cmd, nullable);
+};
+
+extern fn flb_sp_cmd_condition_float(cmd: ptr<mut, u8>,
+                                     fval: f32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmd);
+    ensures normal resource_borrowed(fval);
+    ensures normal resource_return_borrowed_from(cmd, nullable);
+};
+
+extern fn flb_sp_cmd_condition_string(cmd: ptr<mut, u8>,
+                                      string: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmd);
+    ensures normal resource_borrowed(string);
+    ensures normal resource_return_borrowed_from(cmd, nullable);
+};
+
+extern fn flb_sp_cmd_condition_boolean(cmd: ptr<mut, u8>,
+                                       boolean: bool) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmd);
+    ensures normal resource_borrowed(boolean);
+    ensures normal resource_return_borrowed_from(cmd, nullable);
+};
+
+extern fn flb_sp_cmd_condition_null(cmd: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmd);
+    ensures normal resource_return_borrowed_from(cmd, nullable);
+};
+
+extern fn flb_sp_record_function_add(cmd: ptr<mut, u8>,
+                                     name: ptr<mut, u8>,
+                                     param: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmd);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(param);
+    ensures normal resource_return_borrowed_from(cmd, nullable);
+};
+
+extern fn flb_sp_cmd_condition_add(cmd: ptr<mut, u8>,
+                                   e: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmd);
+    ensures normal resource_borrowed(e);
+    ensures normal resource_return_none();
+};

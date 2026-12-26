@@ -263,3 +263,45 @@ contract {
     ensures normal resource_borrowed(field);
     ensures normal resource_return_none();
 };
+
+// `lj_api.c:1188-1220`: yields coroutine `L` with `nresults` stack results
+// (returns -1 on regular yield or 0 from a hook).
+extern fn lua_yield(L: ptr<mut, u8>, nresults: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(nresults);
+    ensures normal resource_return_none();
+};
+
+// `lj_debug.c:664-712`: formats a traceback of coroutine `L1` starting at
+// `level` with optional prefix `msg`, pushing the resulting string onto `L`.
+extern fn luaL_traceback(
+    L: ptr<mut, u8>,
+    L1: ptr<mut, u8>,
+    msg: ptr<const, u8>,
+    level: i32
+) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(L1);
+    ensures normal resource_borrowed(msg);
+    ensures normal resource_borrowed(level);
+    ensures normal resource_return_none();
+};
+
+// `lib_aux.c:32-48`: pushes standard I/O result (`true`, or `nil, msg, errno`)
+// onto `L`'s stack for status `stat` and optional filename `fname`.
+extern fn luaL_fileresult(
+    L: ptr<mut, u8>,
+    stat: i32,
+    fname: ptr<const, u8>
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(stat);
+    ensures normal resource_borrowed(fname);
+    ensures normal resource_return_none();
+};

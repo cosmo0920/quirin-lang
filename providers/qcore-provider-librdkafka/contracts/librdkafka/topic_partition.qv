@@ -221,3 +221,63 @@ contract {
     ensures normal resource_borrowed(stop);
     ensures normal resource_return_none();
 };
+
+// Card AM7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/librdkafka-2.15.0/src/rdkafka_partition.c:3512-3522,3594-3619,3689-3703`,
+// public prototypes in `lib/librdkafka-2.15.0/src/rdkafka.h:1094-1151`):
+// - `rd_kafka_topic_partition_list_del` (`rdkafka_partition.c:3609-3619`,
+//   `rdkafka.h:1094-1097`): finds `(topic, partition)` in `rktparlist` and
+//   delegates to `rd_kafka_topic_partition_list_del_by_idx` to destroy the
+//   element's internal fields and compact `elems[]` without freeing
+//   `rktparlist` or retaining `topic`. Borrows `rktparlist`, `topic`, and
+//   `partition`; returns `i32` (`1` if removed, `0` otherwise).
+// - `rd_kafka_topic_partition_list_del_by_idx` (`rdkafka_partition.c:3594-3606`,
+//   `rdkafka.h:1108-1110`): bounds-checks `idx`, destroys `elems[idx]` internal
+//   fields via `rd_kafka_topic_partition_destroy0(..., 0)`, compacts `elems[]`,
+//   and decrements `cnt` without freeing `rktparlist`. Borrows `rktparlist` and
+//   `idx`; returns `i32`.
+// - `rd_kafka_topic_partition_list_set_offset` (`rdkafka_partition.c:3689-3703`,
+//   `rdkafka.h:1134-1138`): looks up `(topic, partition)` via
+//   `rd_kafka_topic_partition_list_find` and updates `rktpar->offset` in place;
+//   allocates, frees, and retains nothing. Borrows `rktparlist`, `topic`,
+//   `partition`, and `offset`; returns `rd_kafka_resp_err_t` (`i32`).
+// - `rd_kafka_topic_partition_list_find` (`rdkafka_partition.c:3512-3522`,
+//   `rdkafka.h:1148-1151`): searches `rktparlist->elems` and returns
+//   `&rktparlist->elems[i]` or `NULL` without allocating, freeing, or retaining
+//   `topic`. Borrows `rktparlist`, `topic`, and `partition`; returned pointer
+//   is borrowed from `rktparlist` (`nullable`).
+extern fn rd_kafka_topic_partition_list_del(rktparlist: ptr<mut, u8>, topic: ptr<const, u8>, partition: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(rktparlist);
+    ensures normal resource_borrowed(topic);
+    ensures normal resource_borrowed(partition);
+    ensures normal resource_return_none();
+};
+
+extern fn rd_kafka_topic_partition_list_del_by_idx(rktparlist: ptr<mut, u8>, idx: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(rktparlist);
+    ensures normal resource_borrowed(idx);
+    ensures normal resource_return_none();
+};
+
+extern fn rd_kafka_topic_partition_list_set_offset(rktparlist: ptr<mut, u8>, topic: ptr<const, u8>, partition: i32, offset: i64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(rktparlist);
+    ensures normal resource_borrowed(topic);
+    ensures normal resource_borrowed(partition);
+    ensures normal resource_borrowed(offset);
+    ensures normal resource_return_none();
+};
+
+extern fn rd_kafka_topic_partition_list_find(rktparlist: ptr<const, u8>, topic: ptr<const, u8>, partition: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(rktparlist);
+    ensures normal resource_borrowed(topic);
+    ensures normal resource_borrowed(partition);
+    ensures normal resource_return_borrowed_from(rktparlist, nullable);
+};

@@ -134,3 +134,14 @@ contract {
     ensures normal resource_borrowed(mock_status);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `check_sw_under_test` (`plugins/out_skywalking/skywalking.c:303-309`):
+//   checks `getenv("FLB_SW_PLUGIN_UNDER_TEST") != NULL` and returns a boolean
+//   without allocating or releasing resources.
+
+extern fn check_sw_under_test() -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};

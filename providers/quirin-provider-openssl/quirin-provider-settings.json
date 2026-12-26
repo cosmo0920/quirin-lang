@@ -518,7 +518,11 @@
     {
       "functions": [
         "ENGINE_free",
+        "ENGINE_get_DH",
+        "ENGINE_get_DSA",
+        "ENGINE_get_RAND",
         "ENGINE_get_RSA",
+        "ENGINE_get_cmd_defns",
         "ENGINE_get_destroy_function",
         "ENGINE_get_finish_function",
         "ENGINE_get_flags",
@@ -527,7 +531,9 @@
         "ENGINE_get_name",
         "ENGINE_get_table_flags",
         "ENGINE_set_flags",
-        "ENGINE_set_table_flags"
+        "ENGINE_set_table_flags",
+        "ENGINE_unregister_DSA",
+        "ENGINE_unregister_RSA"
       ],
       "module": "openssl/engine.qv",
       "package": "checkers/openssl-check"
@@ -1989,6 +1995,7 @@
         "SSL_CTX_free",
         "SSL_CTX_new",
         "SSL_SESSION_get_max_early_data",
+        "SSL_SESSION_set1_ticket_appdata",
         "SSL_SESSION_set_max_early_data",
         "SSL_check_private_key",
         "SSL_clear_options",
@@ -2026,6 +2033,7 @@
         "SSL_set_async_callback_arg",
         "SSL_set_block_padding",
         "SSL_set_block_padding_ex",
+        "SSL_set_default_passwd_cb_userdata",
         "SSL_set_max_early_data",
         "SSL_set_options",
         "SSL_set_post_handshake_auth",
@@ -2035,6 +2043,8 @@
         "SSL_set_verify_depth",
         "SSL_shutdown",
         "SSL_state_string",
+        "SSL_use_psk_identity_hint",
+        "SSL_verify_client_post_handshake",
         "TLS_client_method",
         "TLS_method",
         "TLS_server_method"
@@ -2047,6 +2057,7 @@
         "SSL_CTX_free",
         "SSL_CTX_new",
         "SSL_SESSION_get_max_early_data",
+        "SSL_SESSION_set1_ticket_appdata",
         "SSL_SESSION_set_max_early_data",
         "SSL_check_private_key",
         "SSL_clear_options",
@@ -2084,6 +2095,7 @@
         "SSL_set_async_callback_arg",
         "SSL_set_block_padding",
         "SSL_set_block_padding_ex",
+        "SSL_set_default_passwd_cb_userdata",
         "SSL_set_max_early_data",
         "SSL_set_options",
         "SSL_set_post_handshake_auth",
@@ -2093,6 +2105,8 @@
         "SSL_set_verify_depth",
         "SSL_shutdown",
         "SSL_state_string",
+        "SSL_use_psk_identity_hint",
+        "SSL_verify_client_post_handshake",
         "TLS_client_method",
         "TLS_method",
         "TLS_server_method"
@@ -2105,6 +2119,7 @@
         "SSL_CTX_free",
         "SSL_CTX_new",
         "SSL_SESSION_get_max_early_data",
+        "SSL_SESSION_set1_ticket_appdata",
         "SSL_SESSION_set_max_early_data",
         "SSL_check_private_key",
         "SSL_clear_options",
@@ -2142,6 +2157,7 @@
         "SSL_set_async_callback_arg",
         "SSL_set_block_padding",
         "SSL_set_block_padding_ex",
+        "SSL_set_default_passwd_cb_userdata",
         "SSL_set_max_early_data",
         "SSL_set_options",
         "SSL_set_post_handshake_auth",
@@ -2151,6 +2167,8 @@
         "SSL_set_verify_depth",
         "SSL_shutdown",
         "SSL_state_string",
+        "SSL_use_psk_identity_hint",
+        "SSL_verify_client_post_handshake",
         "TLS_client_method",
         "TLS_method",
         "TLS_server_method"
@@ -2163,6 +2181,7 @@
         "SSL_CTX_free",
         "SSL_CTX_new",
         "SSL_SESSION_get_max_early_data",
+        "SSL_SESSION_set1_ticket_appdata",
         "SSL_SESSION_set_max_early_data",
         "SSL_check_private_key",
         "SSL_clear_options",
@@ -2200,6 +2219,7 @@
         "SSL_set_async_callback_arg",
         "SSL_set_block_padding",
         "SSL_set_block_padding_ex",
+        "SSL_set_default_passwd_cb_userdata",
         "SSL_set_max_early_data",
         "SSL_set_options",
         "SSL_set_post_handshake_auth",
@@ -2209,6 +2229,8 @@
         "SSL_set_verify_depth",
         "SSL_shutdown",
         "SSL_state_string",
+        "SSL_use_psk_identity_hint",
+        "SSL_verify_client_post_handshake",
         "TLS_client_method",
         "TLS_method",
         "TLS_server_method"
@@ -2221,6 +2243,7 @@
         "SSL_CTX_free",
         "SSL_CTX_new",
         "SSL_SESSION_get_max_early_data",
+        "SSL_SESSION_set1_ticket_appdata",
         "SSL_SESSION_set_max_early_data",
         "SSL_check_private_key",
         "SSL_clear_options",
@@ -2258,6 +2281,7 @@
         "SSL_set_async_callback_arg",
         "SSL_set_block_padding",
         "SSL_set_block_padding_ex",
+        "SSL_set_default_passwd_cb_userdata",
         "SSL_set_max_early_data",
         "SSL_set_options",
         "SSL_set_post_handshake_auth",
@@ -2267,6 +2291,8 @@
         "SSL_set_verify_depth",
         "SSL_shutdown",
         "SSL_state_string",
+        "SSL_use_psk_identity_hint",
+        "SSL_verify_client_post_handshake",
         "TLS_client_method",
         "TLS_method",
         "TLS_server_method"
@@ -2279,6 +2305,7 @@
         "SSL_CTX_free",
         "SSL_CTX_new",
         "SSL_SESSION_get_max_early_data",
+        "SSL_SESSION_set1_ticket_appdata",
         "SSL_SESSION_set_max_early_data",
         "SSL_check_private_key",
         "SSL_clear_options",
@@ -2316,6 +2343,7 @@
         "SSL_set_async_callback_arg",
         "SSL_set_block_padding",
         "SSL_set_block_padding_ex",
+        "SSL_set_default_passwd_cb_userdata",
         "SSL_set_max_early_data",
         "SSL_set_options",
         "SSL_set_post_handshake_auth",
@@ -2325,6 +2353,8 @@
         "SSL_set_verify_depth",
         "SSL_shutdown",
         "SSL_state_string",
+        "SSL_use_psk_identity_hint",
+        "SSL_verify_client_post_handshake",
         "TLS_client_method",
         "TLS_method",
         "TLS_server_method"
@@ -2337,6 +2367,7 @@
         "SSL_CTX_free",
         "SSL_CTX_new",
         "SSL_SESSION_get_max_early_data",
+        "SSL_SESSION_set1_ticket_appdata",
         "SSL_SESSION_set_max_early_data",
         "SSL_check_private_key",
         "SSL_clear_options",
@@ -2374,6 +2405,7 @@
         "SSL_set_async_callback_arg",
         "SSL_set_block_padding",
         "SSL_set_block_padding_ex",
+        "SSL_set_default_passwd_cb_userdata",
         "SSL_set_max_early_data",
         "SSL_set_options",
         "SSL_set_post_handshake_auth",
@@ -2383,6 +2415,8 @@
         "SSL_set_verify_depth",
         "SSL_shutdown",
         "SSL_state_string",
+        "SSL_use_psk_identity_hint",
+        "SSL_verify_client_post_handshake",
         "TLS_client_method",
         "TLS_method",
         "TLS_server_method"
@@ -2395,6 +2429,7 @@
         "SSL_CTX_free",
         "SSL_CTX_new",
         "SSL_SESSION_get_max_early_data",
+        "SSL_SESSION_set1_ticket_appdata",
         "SSL_SESSION_set_max_early_data",
         "SSL_check_private_key",
         "SSL_clear_options",
@@ -2432,6 +2467,7 @@
         "SSL_set_async_callback_arg",
         "SSL_set_block_padding",
         "SSL_set_block_padding_ex",
+        "SSL_set_default_passwd_cb_userdata",
         "SSL_set_max_early_data",
         "SSL_set_options",
         "SSL_set_post_handshake_auth",
@@ -2441,6 +2477,8 @@
         "SSL_set_verify_depth",
         "SSL_shutdown",
         "SSL_state_string",
+        "SSL_use_psk_identity_hint",
+        "SSL_verify_client_post_handshake",
         "TLS_client_method",
         "TLS_method",
         "TLS_server_method"
@@ -2453,6 +2491,7 @@
         "SSL_CTX_free",
         "SSL_CTX_new",
         "SSL_SESSION_get_max_early_data",
+        "SSL_SESSION_set1_ticket_appdata",
         "SSL_SESSION_set_max_early_data",
         "SSL_check_private_key",
         "SSL_clear_options",
@@ -2490,6 +2529,7 @@
         "SSL_set_async_callback_arg",
         "SSL_set_block_padding",
         "SSL_set_block_padding_ex",
+        "SSL_set_default_passwd_cb_userdata",
         "SSL_set_max_early_data",
         "SSL_set_options",
         "SSL_set_post_handshake_auth",
@@ -2499,6 +2539,8 @@
         "SSL_set_verify_depth",
         "SSL_shutdown",
         "SSL_state_string",
+        "SSL_use_psk_identity_hint",
+        "SSL_verify_client_post_handshake",
         "TLS_client_method",
         "TLS_method",
         "TLS_server_method"
@@ -2511,6 +2553,7 @@
         "SSL_CTX_free",
         "SSL_CTX_new",
         "SSL_SESSION_get_max_early_data",
+        "SSL_SESSION_set1_ticket_appdata",
         "SSL_SESSION_set_max_early_data",
         "SSL_check_private_key",
         "SSL_clear_options",
@@ -2548,6 +2591,7 @@
         "SSL_set_async_callback_arg",
         "SSL_set_block_padding",
         "SSL_set_block_padding_ex",
+        "SSL_set_default_passwd_cb_userdata",
         "SSL_set_max_early_data",
         "SSL_set_options",
         "SSL_set_post_handshake_auth",
@@ -2557,6 +2601,8 @@
         "SSL_set_verify_depth",
         "SSL_shutdown",
         "SSL_state_string",
+        "SSL_use_psk_identity_hint",
+        "SSL_verify_client_post_handshake",
         "TLS_client_method",
         "TLS_method",
         "TLS_server_method"
@@ -2569,6 +2615,7 @@
         "SSL_CTX_free",
         "SSL_CTX_new",
         "SSL_SESSION_get_max_early_data",
+        "SSL_SESSION_set1_ticket_appdata",
         "SSL_SESSION_set_max_early_data",
         "SSL_check_private_key",
         "SSL_clear_options",
@@ -2606,6 +2653,7 @@
         "SSL_set_async_callback_arg",
         "SSL_set_block_padding",
         "SSL_set_block_padding_ex",
+        "SSL_set_default_passwd_cb_userdata",
         "SSL_set_max_early_data",
         "SSL_set_options",
         "SSL_set_post_handshake_auth",
@@ -2615,6 +2663,8 @@
         "SSL_set_verify_depth",
         "SSL_shutdown",
         "SSL_state_string",
+        "SSL_use_psk_identity_hint",
+        "SSL_verify_client_post_handshake",
         "TLS_client_method",
         "TLS_method",
         "TLS_server_method"
@@ -2627,6 +2677,7 @@
         "SSL_CTX_free",
         "SSL_CTX_new",
         "SSL_SESSION_get_max_early_data",
+        "SSL_SESSION_set1_ticket_appdata",
         "SSL_SESSION_set_max_early_data",
         "SSL_check_private_key",
         "SSL_clear_options",
@@ -2664,6 +2715,7 @@
         "SSL_set_async_callback_arg",
         "SSL_set_block_padding",
         "SSL_set_block_padding_ex",
+        "SSL_set_default_passwd_cb_userdata",
         "SSL_set_max_early_data",
         "SSL_set_options",
         "SSL_set_post_handshake_auth",
@@ -2673,6 +2725,8 @@
         "SSL_set_verify_depth",
         "SSL_shutdown",
         "SSL_state_string",
+        "SSL_use_psk_identity_hint",
+        "SSL_verify_client_post_handshake",
         "TLS_client_method",
         "TLS_method",
         "TLS_server_method"
@@ -2685,6 +2739,7 @@
         "SSL_CTX_free",
         "SSL_CTX_new",
         "SSL_SESSION_get_max_early_data",
+        "SSL_SESSION_set1_ticket_appdata",
         "SSL_SESSION_set_max_early_data",
         "SSL_check_private_key",
         "SSL_clear_options",
@@ -2722,6 +2777,7 @@
         "SSL_set_async_callback_arg",
         "SSL_set_block_padding",
         "SSL_set_block_padding_ex",
+        "SSL_set_default_passwd_cb_userdata",
         "SSL_set_max_early_data",
         "SSL_set_options",
         "SSL_set_post_handshake_auth",
@@ -2731,6 +2787,8 @@
         "SSL_set_verify_depth",
         "SSL_shutdown",
         "SSL_state_string",
+        "SSL_use_psk_identity_hint",
+        "SSL_verify_client_post_handshake",
         "TLS_client_method",
         "TLS_method",
         "TLS_server_method"
@@ -2743,6 +2801,7 @@
         "SSL_CTX_free",
         "SSL_CTX_new",
         "SSL_SESSION_get_max_early_data",
+        "SSL_SESSION_set1_ticket_appdata",
         "SSL_SESSION_set_max_early_data",
         "SSL_check_private_key",
         "SSL_clear_options",
@@ -2780,6 +2839,7 @@
         "SSL_set_async_callback_arg",
         "SSL_set_block_padding",
         "SSL_set_block_padding_ex",
+        "SSL_set_default_passwd_cb_userdata",
         "SSL_set_max_early_data",
         "SSL_set_options",
         "SSL_set_post_handshake_auth",
@@ -2789,6 +2849,8 @@
         "SSL_set_verify_depth",
         "SSL_shutdown",
         "SSL_state_string",
+        "SSL_use_psk_identity_hint",
+        "SSL_verify_client_post_handshake",
         "TLS_client_method",
         "TLS_method",
         "TLS_server_method"
@@ -2801,6 +2863,7 @@
         "SSL_CTX_free",
         "SSL_CTX_new",
         "SSL_SESSION_get_max_early_data",
+        "SSL_SESSION_set1_ticket_appdata",
         "SSL_SESSION_set_max_early_data",
         "SSL_check_private_key",
         "SSL_clear_options",
@@ -2838,6 +2901,7 @@
         "SSL_set_async_callback_arg",
         "SSL_set_block_padding",
         "SSL_set_block_padding_ex",
+        "SSL_set_default_passwd_cb_userdata",
         "SSL_set_max_early_data",
         "SSL_set_options",
         "SSL_set_post_handshake_auth",
@@ -2847,6 +2911,8 @@
         "SSL_set_verify_depth",
         "SSL_shutdown",
         "SSL_state_string",
+        "SSL_use_psk_identity_hint",
+        "SSL_verify_client_post_handshake",
         "TLS_client_method",
         "TLS_method",
         "TLS_server_method"
@@ -2859,6 +2925,7 @@
         "SSL_CTX_free",
         "SSL_CTX_new",
         "SSL_SESSION_get_max_early_data",
+        "SSL_SESSION_set1_ticket_appdata",
         "SSL_SESSION_set_max_early_data",
         "SSL_check_private_key",
         "SSL_clear_options",
@@ -2896,6 +2963,7 @@
         "SSL_set_async_callback_arg",
         "SSL_set_block_padding",
         "SSL_set_block_padding_ex",
+        "SSL_set_default_passwd_cb_userdata",
         "SSL_set_max_early_data",
         "SSL_set_options",
         "SSL_set_post_handshake_auth",
@@ -2905,6 +2973,8 @@
         "SSL_set_verify_depth",
         "SSL_shutdown",
         "SSL_state_string",
+        "SSL_use_psk_identity_hint",
+        "SSL_verify_client_post_handshake",
         "TLS_client_method",
         "TLS_method",
         "TLS_server_method"
@@ -2917,6 +2987,7 @@
         "SSL_CTX_free",
         "SSL_CTX_new",
         "SSL_SESSION_get_max_early_data",
+        "SSL_SESSION_set1_ticket_appdata",
         "SSL_SESSION_set_max_early_data",
         "SSL_check_private_key",
         "SSL_clear_options",
@@ -2954,6 +3025,7 @@
         "SSL_set_async_callback_arg",
         "SSL_set_block_padding",
         "SSL_set_block_padding_ex",
+        "SSL_set_default_passwd_cb_userdata",
         "SSL_set_max_early_data",
         "SSL_set_options",
         "SSL_set_post_handshake_auth",
@@ -2963,6 +3035,8 @@
         "SSL_set_verify_depth",
         "SSL_shutdown",
         "SSL_state_string",
+        "SSL_use_psk_identity_hint",
+        "SSL_verify_client_post_handshake",
         "TLS_client_method",
         "TLS_method",
         "TLS_server_method"
@@ -3011,12 +3085,14 @@
         "SSL_CTX_set_recv_max_early_data",
         "SSL_CTX_set_security_callback",
         "SSL_CTX_set_security_level",
+        "SSL_CTX_set_srp_strength",
         "SSL_CTX_set_verify",
         "SSL_CTX_set_verify_depth",
         "SSL_CTX_use_PrivateKey",
         "SSL_CTX_use_PrivateKey_file",
         "SSL_CTX_use_certificate",
-        "SSL_CTX_use_certificate_chain_file"
+        "SSL_CTX_use_certificate_chain_file",
+        "SSL_CTX_use_psk_identity_hint"
       ],
       "module": "openssl/ssl_ctx.qv",
       "package": "checkers/openssl-check"
@@ -3062,12 +3138,14 @@
         "SSL_CTX_set_recv_max_early_data",
         "SSL_CTX_set_security_callback",
         "SSL_CTX_set_security_level",
+        "SSL_CTX_set_srp_strength",
         "SSL_CTX_set_verify",
         "SSL_CTX_set_verify_depth",
         "SSL_CTX_use_PrivateKey",
         "SSL_CTX_use_PrivateKey_file",
         "SSL_CTX_use_certificate",
-        "SSL_CTX_use_certificate_chain_file"
+        "SSL_CTX_use_certificate_chain_file",
+        "SSL_CTX_use_psk_identity_hint"
       ],
       "module": "openssl/ssl_ctx.qv",
       "package": "checkers/openssl-check"
@@ -3113,12 +3191,14 @@
         "SSL_CTX_set_recv_max_early_data",
         "SSL_CTX_set_security_callback",
         "SSL_CTX_set_security_level",
+        "SSL_CTX_set_srp_strength",
         "SSL_CTX_set_verify",
         "SSL_CTX_set_verify_depth",
         "SSL_CTX_use_PrivateKey",
         "SSL_CTX_use_PrivateKey_file",
         "SSL_CTX_use_certificate",
-        "SSL_CTX_use_certificate_chain_file"
+        "SSL_CTX_use_certificate_chain_file",
+        "SSL_CTX_use_psk_identity_hint"
       ],
       "module": "openssl/ssl_ctx.qv",
       "package": "checkers/openssl-check"
@@ -3164,12 +3244,14 @@
         "SSL_CTX_set_recv_max_early_data",
         "SSL_CTX_set_security_callback",
         "SSL_CTX_set_security_level",
+        "SSL_CTX_set_srp_strength",
         "SSL_CTX_set_verify",
         "SSL_CTX_set_verify_depth",
         "SSL_CTX_use_PrivateKey",
         "SSL_CTX_use_PrivateKey_file",
         "SSL_CTX_use_certificate",
-        "SSL_CTX_use_certificate_chain_file"
+        "SSL_CTX_use_certificate_chain_file",
+        "SSL_CTX_use_psk_identity_hint"
       ],
       "module": "openssl/ssl_ctx.qv",
       "package": "checkers/openssl-check"
@@ -3215,12 +3297,14 @@
         "SSL_CTX_set_recv_max_early_data",
         "SSL_CTX_set_security_callback",
         "SSL_CTX_set_security_level",
+        "SSL_CTX_set_srp_strength",
         "SSL_CTX_set_verify",
         "SSL_CTX_set_verify_depth",
         "SSL_CTX_use_PrivateKey",
         "SSL_CTX_use_PrivateKey_file",
         "SSL_CTX_use_certificate",
-        "SSL_CTX_use_certificate_chain_file"
+        "SSL_CTX_use_certificate_chain_file",
+        "SSL_CTX_use_psk_identity_hint"
       ],
       "module": "openssl/ssl_ctx.qv",
       "package": "checkers/openssl-check"
@@ -3266,12 +3350,14 @@
         "SSL_CTX_set_recv_max_early_data",
         "SSL_CTX_set_security_callback",
         "SSL_CTX_set_security_level",
+        "SSL_CTX_set_srp_strength",
         "SSL_CTX_set_verify",
         "SSL_CTX_set_verify_depth",
         "SSL_CTX_use_PrivateKey",
         "SSL_CTX_use_PrivateKey_file",
         "SSL_CTX_use_certificate",
-        "SSL_CTX_use_certificate_chain_file"
+        "SSL_CTX_use_certificate_chain_file",
+        "SSL_CTX_use_psk_identity_hint"
       ],
       "module": "openssl/ssl_ctx.qv",
       "package": "checkers/openssl-check"
@@ -3317,12 +3403,14 @@
         "SSL_CTX_set_recv_max_early_data",
         "SSL_CTX_set_security_callback",
         "SSL_CTX_set_security_level",
+        "SSL_CTX_set_srp_strength",
         "SSL_CTX_set_verify",
         "SSL_CTX_set_verify_depth",
         "SSL_CTX_use_PrivateKey",
         "SSL_CTX_use_PrivateKey_file",
         "SSL_CTX_use_certificate",
-        "SSL_CTX_use_certificate_chain_file"
+        "SSL_CTX_use_certificate_chain_file",
+        "SSL_CTX_use_psk_identity_hint"
       ],
       "module": "openssl/ssl_ctx.qv",
       "package": "checkers/openssl-check"
@@ -3368,12 +3456,14 @@
         "SSL_CTX_set_recv_max_early_data",
         "SSL_CTX_set_security_callback",
         "SSL_CTX_set_security_level",
+        "SSL_CTX_set_srp_strength",
         "SSL_CTX_set_verify",
         "SSL_CTX_set_verify_depth",
         "SSL_CTX_use_PrivateKey",
         "SSL_CTX_use_PrivateKey_file",
         "SSL_CTX_use_certificate",
-        "SSL_CTX_use_certificate_chain_file"
+        "SSL_CTX_use_certificate_chain_file",
+        "SSL_CTX_use_psk_identity_hint"
       ],
       "module": "openssl/ssl_ctx.qv",
       "package": "checkers/openssl-check"
@@ -3419,12 +3509,14 @@
         "SSL_CTX_set_recv_max_early_data",
         "SSL_CTX_set_security_callback",
         "SSL_CTX_set_security_level",
+        "SSL_CTX_set_srp_strength",
         "SSL_CTX_set_verify",
         "SSL_CTX_set_verify_depth",
         "SSL_CTX_use_PrivateKey",
         "SSL_CTX_use_PrivateKey_file",
         "SSL_CTX_use_certificate",
-        "SSL_CTX_use_certificate_chain_file"
+        "SSL_CTX_use_certificate_chain_file",
+        "SSL_CTX_use_psk_identity_hint"
       ],
       "module": "openssl/ssl_ctx.qv",
       "package": "checkers/openssl-check"
@@ -3470,12 +3562,14 @@
         "SSL_CTX_set_recv_max_early_data",
         "SSL_CTX_set_security_callback",
         "SSL_CTX_set_security_level",
+        "SSL_CTX_set_srp_strength",
         "SSL_CTX_set_verify",
         "SSL_CTX_set_verify_depth",
         "SSL_CTX_use_PrivateKey",
         "SSL_CTX_use_PrivateKey_file",
         "SSL_CTX_use_certificate",
-        "SSL_CTX_use_certificate_chain_file"
+        "SSL_CTX_use_certificate_chain_file",
+        "SSL_CTX_use_psk_identity_hint"
       ],
       "module": "openssl/ssl_ctx.qv",
       "package": "checkers/openssl-check"
@@ -3521,12 +3615,14 @@
         "SSL_CTX_set_recv_max_early_data",
         "SSL_CTX_set_security_callback",
         "SSL_CTX_set_security_level",
+        "SSL_CTX_set_srp_strength",
         "SSL_CTX_set_verify",
         "SSL_CTX_set_verify_depth",
         "SSL_CTX_use_PrivateKey",
         "SSL_CTX_use_PrivateKey_file",
         "SSL_CTX_use_certificate",
-        "SSL_CTX_use_certificate_chain_file"
+        "SSL_CTX_use_certificate_chain_file",
+        "SSL_CTX_use_psk_identity_hint"
       ],
       "module": "openssl/ssl_ctx.qv",
       "package": "checkers/openssl-check"
@@ -3572,12 +3668,14 @@
         "SSL_CTX_set_recv_max_early_data",
         "SSL_CTX_set_security_callback",
         "SSL_CTX_set_security_level",
+        "SSL_CTX_set_srp_strength",
         "SSL_CTX_set_verify",
         "SSL_CTX_set_verify_depth",
         "SSL_CTX_use_PrivateKey",
         "SSL_CTX_use_PrivateKey_file",
         "SSL_CTX_use_certificate",
-        "SSL_CTX_use_certificate_chain_file"
+        "SSL_CTX_use_certificate_chain_file",
+        "SSL_CTX_use_psk_identity_hint"
       ],
       "module": "openssl/ssl_ctx.qv",
       "package": "checkers/openssl-check"
@@ -3623,12 +3721,14 @@
         "SSL_CTX_set_recv_max_early_data",
         "SSL_CTX_set_security_callback",
         "SSL_CTX_set_security_level",
+        "SSL_CTX_set_srp_strength",
         "SSL_CTX_set_verify",
         "SSL_CTX_set_verify_depth",
         "SSL_CTX_use_PrivateKey",
         "SSL_CTX_use_PrivateKey_file",
         "SSL_CTX_use_certificate",
-        "SSL_CTX_use_certificate_chain_file"
+        "SSL_CTX_use_certificate_chain_file",
+        "SSL_CTX_use_psk_identity_hint"
       ],
       "module": "openssl/ssl_ctx.qv",
       "package": "checkers/openssl-check"
@@ -3674,12 +3774,14 @@
         "SSL_CTX_set_recv_max_early_data",
         "SSL_CTX_set_security_callback",
         "SSL_CTX_set_security_level",
+        "SSL_CTX_set_srp_strength",
         "SSL_CTX_set_verify",
         "SSL_CTX_set_verify_depth",
         "SSL_CTX_use_PrivateKey",
         "SSL_CTX_use_PrivateKey_file",
         "SSL_CTX_use_certificate",
-        "SSL_CTX_use_certificate_chain_file"
+        "SSL_CTX_use_certificate_chain_file",
+        "SSL_CTX_use_psk_identity_hint"
       ],
       "module": "openssl/ssl_ctx.qv",
       "package": "checkers/openssl-check"
@@ -3725,12 +3827,14 @@
         "SSL_CTX_set_recv_max_early_data",
         "SSL_CTX_set_security_callback",
         "SSL_CTX_set_security_level",
+        "SSL_CTX_set_srp_strength",
         "SSL_CTX_set_verify",
         "SSL_CTX_set_verify_depth",
         "SSL_CTX_use_PrivateKey",
         "SSL_CTX_use_PrivateKey_file",
         "SSL_CTX_use_certificate",
-        "SSL_CTX_use_certificate_chain_file"
+        "SSL_CTX_use_certificate_chain_file",
+        "SSL_CTX_use_psk_identity_hint"
       ],
       "module": "openssl/ssl_ctx.qv",
       "package": "checkers/openssl-check"
@@ -3776,12 +3880,14 @@
         "SSL_CTX_set_recv_max_early_data",
         "SSL_CTX_set_security_callback",
         "SSL_CTX_set_security_level",
+        "SSL_CTX_set_srp_strength",
         "SSL_CTX_set_verify",
         "SSL_CTX_set_verify_depth",
         "SSL_CTX_use_PrivateKey",
         "SSL_CTX_use_PrivateKey_file",
         "SSL_CTX_use_certificate",
-        "SSL_CTX_use_certificate_chain_file"
+        "SSL_CTX_use_certificate_chain_file",
+        "SSL_CTX_use_psk_identity_hint"
       ],
       "module": "openssl/ssl_ctx.qv",
       "package": "checkers/openssl-check"
@@ -3827,12 +3933,14 @@
         "SSL_CTX_set_recv_max_early_data",
         "SSL_CTX_set_security_callback",
         "SSL_CTX_set_security_level",
+        "SSL_CTX_set_srp_strength",
         "SSL_CTX_set_verify",
         "SSL_CTX_set_verify_depth",
         "SSL_CTX_use_PrivateKey",
         "SSL_CTX_use_PrivateKey_file",
         "SSL_CTX_use_certificate",
-        "SSL_CTX_use_certificate_chain_file"
+        "SSL_CTX_use_certificate_chain_file",
+        "SSL_CTX_use_psk_identity_hint"
       ],
       "module": "openssl/ssl_ctx.qv",
       "package": "checkers/openssl-check"
@@ -3878,12 +3986,14 @@
         "SSL_CTX_set_recv_max_early_data",
         "SSL_CTX_set_security_callback",
         "SSL_CTX_set_security_level",
+        "SSL_CTX_set_srp_strength",
         "SSL_CTX_set_verify",
         "SSL_CTX_set_verify_depth",
         "SSL_CTX_use_PrivateKey",
         "SSL_CTX_use_PrivateKey_file",
         "SSL_CTX_use_certificate",
-        "SSL_CTX_use_certificate_chain_file"
+        "SSL_CTX_use_certificate_chain_file",
+        "SSL_CTX_use_psk_identity_hint"
       ],
       "module": "openssl/ssl_ctx.qv",
       "package": "checkers/openssl-check"
@@ -3929,12 +4039,14 @@
         "SSL_CTX_set_recv_max_early_data",
         "SSL_CTX_set_security_callback",
         "SSL_CTX_set_security_level",
+        "SSL_CTX_set_srp_strength",
         "SSL_CTX_set_verify",
         "SSL_CTX_set_verify_depth",
         "SSL_CTX_use_PrivateKey",
         "SSL_CTX_use_PrivateKey_file",
         "SSL_CTX_use_certificate",
-        "SSL_CTX_use_certificate_chain_file"
+        "SSL_CTX_use_certificate_chain_file",
+        "SSL_CTX_use_psk_identity_hint"
       ],
       "module": "openssl/ssl_ctx.qv",
       "package": "checkers/openssl-check"
@@ -3980,12 +4092,14 @@
         "SSL_CTX_set_recv_max_early_data",
         "SSL_CTX_set_security_callback",
         "SSL_CTX_set_security_level",
+        "SSL_CTX_set_srp_strength",
         "SSL_CTX_set_verify",
         "SSL_CTX_set_verify_depth",
         "SSL_CTX_use_PrivateKey",
         "SSL_CTX_use_PrivateKey_file",
         "SSL_CTX_use_certificate",
-        "SSL_CTX_use_certificate_chain_file"
+        "SSL_CTX_use_certificate_chain_file",
+        "SSL_CTX_use_psk_identity_hint"
       ],
       "module": "openssl/ssl_ctx.qv",
       "package": "checkers/openssl-check"
@@ -4031,12 +4145,14 @@
         "SSL_CTX_set_recv_max_early_data",
         "SSL_CTX_set_security_callback",
         "SSL_CTX_set_security_level",
+        "SSL_CTX_set_srp_strength",
         "SSL_CTX_set_verify",
         "SSL_CTX_set_verify_depth",
         "SSL_CTX_use_PrivateKey",
         "SSL_CTX_use_PrivateKey_file",
         "SSL_CTX_use_certificate",
-        "SSL_CTX_use_certificate_chain_file"
+        "SSL_CTX_use_certificate_chain_file",
+        "SSL_CTX_use_psk_identity_hint"
       ],
       "module": "openssl/ssl_ctx.qv",
       "package": "checkers/openssl-check"
@@ -4082,12 +4198,14 @@
         "SSL_CTX_set_recv_max_early_data",
         "SSL_CTX_set_security_callback",
         "SSL_CTX_set_security_level",
+        "SSL_CTX_set_srp_strength",
         "SSL_CTX_set_verify",
         "SSL_CTX_set_verify_depth",
         "SSL_CTX_use_PrivateKey",
         "SSL_CTX_use_PrivateKey_file",
         "SSL_CTX_use_certificate",
-        "SSL_CTX_use_certificate_chain_file"
+        "SSL_CTX_use_certificate_chain_file",
+        "SSL_CTX_use_psk_identity_hint"
       ],
       "module": "openssl/ssl_ctx.qv",
       "package": "checkers/openssl-check"
@@ -4133,12 +4251,14 @@
         "SSL_CTX_set_recv_max_early_data",
         "SSL_CTX_set_security_callback",
         "SSL_CTX_set_security_level",
+        "SSL_CTX_set_srp_strength",
         "SSL_CTX_set_verify",
         "SSL_CTX_set_verify_depth",
         "SSL_CTX_use_PrivateKey",
         "SSL_CTX_use_PrivateKey_file",
         "SSL_CTX_use_certificate",
-        "SSL_CTX_use_certificate_chain_file"
+        "SSL_CTX_use_certificate_chain_file",
+        "SSL_CTX_use_psk_identity_hint"
       ],
       "module": "openssl/ssl_ctx.qv",
       "package": "checkers/openssl-check"
@@ -4184,12 +4304,14 @@
         "SSL_CTX_set_recv_max_early_data",
         "SSL_CTX_set_security_callback",
         "SSL_CTX_set_security_level",
+        "SSL_CTX_set_srp_strength",
         "SSL_CTX_set_verify",
         "SSL_CTX_set_verify_depth",
         "SSL_CTX_use_PrivateKey",
         "SSL_CTX_use_PrivateKey_file",
         "SSL_CTX_use_certificate",
-        "SSL_CTX_use_certificate_chain_file"
+        "SSL_CTX_use_certificate_chain_file",
+        "SSL_CTX_use_psk_identity_hint"
       ],
       "module": "openssl/ssl_ctx.qv",
       "package": "checkers/openssl-check"
@@ -4235,12 +4357,14 @@
         "SSL_CTX_set_recv_max_early_data",
         "SSL_CTX_set_security_callback",
         "SSL_CTX_set_security_level",
+        "SSL_CTX_set_srp_strength",
         "SSL_CTX_set_verify",
         "SSL_CTX_set_verify_depth",
         "SSL_CTX_use_PrivateKey",
         "SSL_CTX_use_PrivateKey_file",
         "SSL_CTX_use_certificate",
-        "SSL_CTX_use_certificate_chain_file"
+        "SSL_CTX_use_certificate_chain_file",
+        "SSL_CTX_use_psk_identity_hint"
       ],
       "module": "openssl/ssl_ctx.qv",
       "package": "checkers/openssl-check"
@@ -4286,12 +4410,14 @@
         "SSL_CTX_set_recv_max_early_data",
         "SSL_CTX_set_security_callback",
         "SSL_CTX_set_security_level",
+        "SSL_CTX_set_srp_strength",
         "SSL_CTX_set_verify",
         "SSL_CTX_set_verify_depth",
         "SSL_CTX_use_PrivateKey",
         "SSL_CTX_use_PrivateKey_file",
         "SSL_CTX_use_certificate",
-        "SSL_CTX_use_certificate_chain_file"
+        "SSL_CTX_use_certificate_chain_file",
+        "SSL_CTX_use_psk_identity_hint"
       ],
       "module": "openssl/ssl_ctx.qv",
       "package": "checkers/openssl-check"
@@ -8002,7 +8128,47 @@
     },
     {
       "arity": 1,
+      "function": "ENGINE_get_DH",
+      "module": "openssl/engine.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ENGINE_get_DSA",
+      "module": "openssl/engine.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ENGINE_get_RAND",
+      "module": "openssl/engine.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
       "function": "ENGINE_get_RSA",
+      "module": "openssl/engine.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ENGINE_get_cmd_defns",
       "module": "openssl/engine.qv",
       "parameters": [
         "ptr<const, u8>"
@@ -8150,6 +8316,26 @@
       "module": "openssl/engine.qv",
       "parameters": [
         "u32"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ENGINE_unregister_DSA",
+      "module": "openssl/engine.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ENGINE_unregister_RSA",
+      "module": "openssl/engine.qv",
+      "parameters": [
+        "ptr<mut, u8>"
       ],
       "result": "unit",
       "variadic": false
@@ -9823,6 +10009,17 @@
     },
     {
       "arity": 2,
+      "function": "SSL_CTX_set_srp_strength",
+      "module": "openssl/ssl_ctx.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
       "function": "SSL_CTX_set_srp_username_callback",
       "module": "openssl/ssl_handshake_setters.qv",
       "parameters": [
@@ -9945,6 +10142,17 @@
       "variadic": false
     },
     {
+      "arity": 2,
+      "function": "SSL_CTX_use_psk_identity_hint",
+      "module": "openssl/ssl_ctx.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
       "arity": 1,
       "function": "SSL_SESSION_get_max_early_data",
       "module": "openssl/ssl.qv",
@@ -9952,6 +10160,18 @@
         "ptr<const, u8>"
       ],
       "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "SSL_SESSION_set1_ticket_appdata",
+      "module": "openssl/ssl.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "usize"
+      ],
+      "result": "i32",
       "variadic": false
     },
     {
@@ -10476,6 +10696,17 @@
     },
     {
       "arity": 2,
+      "function": "SSL_set_default_passwd_cb_userdata",
+      "module": "openssl/ssl.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
       "function": "SSL_set_fd",
       "module": "openssl/ssl_io.qv",
       "parameters": [
@@ -10724,6 +10955,27 @@
         "ptr<const, u8>"
       ],
       "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "SSL_use_psk_identity_hint",
+      "module": "openssl/ssl.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "SSL_verify_client_post_handshake",
+      "module": "openssl/ssl.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
       "variadic": false
     },
     {
