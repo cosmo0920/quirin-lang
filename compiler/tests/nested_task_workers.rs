@@ -26,8 +26,9 @@
 //! and value statements, typed Buffer payloads and records cross nested
 //! creations and joins, each with its own native byte-identical run, the same
 //! run under ASan/UBSan and (Linux) ThreadSanitizer. Stack cells, raw
-//! pointers, closures, `SpawnError` propagation and the composed routes stay
-//! refused, each with a control.
+//! pointers, closures, `SpawnError` propagation and the composed-epoch route stay
+//! refused, each with a control. The composed std-io route admits nested workers
+//! since card `CONF-NESTED-WORKERS-STD-IO`.
 
 #[path = "../../crates/qcore-c-gateway/tests/support/decision_vectors.rs"]
 mod decision_vectors;
@@ -805,7 +806,22 @@ fn a_join_failure_scripted_inside_a_nested_worker_is_refused() {
 }
 
 #[test]
-fn the_composed_route_keeps_the_leaf_rule() {
+fn the_composed_std_io_route_admits_nested_workers() {
+    // Card CONF-NESTED-WORKERS-STD-IO; `obs_reordering/nested.rs` owns the lines
+    // nested workers write. Here only the entry writes.
+    let admitted = |text: &str| {
+        let module = compile_files(
+            &[SourceFile::new("nested-tasks.qr", text)],
+            &CompileOptions::default(),
+        )
+        .unwrap_or_else(|errors| panic!("{errors:?}"));
+        assert_eq!(
+            module.execution_profile,
+            SourceExecutionProfile::ComposedStdIoTasksV1
+        );
+        let certificate = module.checked.as_composed_tasks().unwrap().certificate();
+        assert!(!certificate.admits_reordering, "no worker writes");
+    };
     let printing = format!(
         "#import std.concurrency;\n#import std.io;\n#import std.fmt;\nconcurrency checked;\n{}",
         COPY_CHAIN.replace(
@@ -813,10 +829,7 @@ fn the_composed_route_keeps_the_leaf_rule() {
             "fn main() -> i32 effects { io, throws<SpawnError>, spawn, join, may_block } {\n    let x = 42;\n    x |> print dec;",
         )
     );
-    refused(
-        &printing,
-        "spawned workers must be first-order leaf functions",
-    );
+    admitted(&printing);
     let wide = format!(
         "#import std.concurrency;\n#import std.io;\n#import std.fmt;\nconcurrency checked;\n{}",
         FLOAT_CHAIN
@@ -826,7 +839,40 @@ fn the_composed_route_keeps_the_leaf_rule() {
             )
             .replace("return 0; }", "print dec r; return 0; }")
     );
-    refused(&wide, "spawned workers must be first-order leaf functions");
+    admitted(&wide);
+}
+
+/// `precedes`, the order a nested line's chain of creators gives it, is the Lean
+/// model's (card CONF-NESTED-WORKERS-STD-IO).
+#[test]
+fn nested_line_order_vectors_match_lean() {
+    use qcore_core::obs_reordering::{Address, CreatorInterval, precedes};
+    let file = decision_vectors::VectorFile::from_json(include_str!(
+        "../../crates/qcore-core/tests/vectors/nested_obs_reordering.vectors.json"
+    ));
+    assert_eq!(file.lean_module, "QCore.NestedObsReordering");
+    let mut harness = file.harness();
+    let rows = harness.assert_table(
+        "precedes",
+        |row| {
+            // Creator 0 marks an absent step: the root is never in an address.
+            let address = |side: &str| -> Address {
+                [1, 2]
+                    .map(|level| CreatorInterval {
+                        creator: row.nat(&format!("{side}_creator{level}")),
+                        opens: row.nat(&format!("{side}_opens{level}")),
+                        closes: row.nat(&format!("{side}_closes{level}")),
+                    })
+                    .into_iter()
+                    .filter(|step| step.creator != 0)
+                    .collect()
+            };
+            precedes(&address("x"), &address("y"))
+        },
+        |row| row.expected_bool(),
+    );
+    assert_eq!(rows.len(), 16);
+    harness.finish();
 }
 
 #[test]

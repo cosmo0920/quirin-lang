@@ -121,6 +121,30 @@ separates two `stderr` windows. Numbering per stream would have merged two
 concurrency regions separated by a quiescent point into one window and admitted
 reorderings the program does not perform.
 
+### 2.2a Nested creators (card CONF-NESTED-WORKERS-STD-IO)
+
+A worker may create workers. That changes no window: a task joins its whole
+subtree before it completes, so a line at any depth is written while its topmost
+creator, a child of the root, is live. The rule above therefore stays as it is,
+with "live" read as "a child of the **root** is live". A nested creation that
+the root replays from a worker's queue opens no window.
+
+Inside the window more is known. Every non-root task counts its own **steps**:
+each line it writes, each task it creates, each task it joins. A line's
+**address** is the point it was written at on its writer's steps, followed by one
+interval for each non-root creator above it, from the creation to the join of the
+child the line descends from. Line `x` **precedes** line `y` when, on some
+creator they share, `x`'s interval closed before `y`'s opened. Records commute
+only when neither precedes the other, in addition to the two conditions of §2.1.
+
+The order is sound for every schedule that respects program order, creation and
+join (`QCore.NestedObsReordering.precedes_is_performed_order`), so no performed
+stream is refused for it. It is not refined at the root: two lines under
+different root children, or a root line and a child's, keep the window rule only.
+A program whose workers create nothing has only one-point addresses of distinct
+writers, and its relation is exactly the one above
+(`without_nested_creators_is_v1`).
+
 ### 2.3 What derives it — the ingredients, and where each is read
 
 | Ingredient | Read from | Not read from |
@@ -128,7 +152,8 @@ reorderings the program does not perform.
 | the record sequence and its texts | the composed reference execution (`ComposedTaskObservation`) | any native run |
 | a trace record's emitter | the emitted runtime's own structure: every trace line is written by the parent's thread, immediately or at collect | the task id inside the line |
 | a source line's emitter | the task that was executing the line's function in the reference run | the line's text |
-| the live set | `TaskEvent::Spawn` (opens) and the recorded index at which each `qcore_task_collect` replay begins (closes) | timing |
+| the live set | `TaskEvent::Spawn` of a root child (opens) and the recorded index at which each `qcore_task_collect` replay begins (closes) | timing |
+| a nested line's address | the reference run's own step counts, and each nested join recorded when the model performs it (`nested_collects`) | the replayed trace, whose order is the collector's |
 
 The collect boundary is **recorded by the reference runtime** at the moment its
 model performs the join, rather than recovered afterwards by scanning the
@@ -187,6 +212,8 @@ window, byte-compare within an emitter" shape, stated as an equation.
 * **`WindowsNotMonotone`** — a declared record sequence whose windows do not
   increase along the stream is not a stream this derivation can produce; a
   hand-built one is refused.
+* **`CreatorOrder`** — an observed stream that writes a line before one that
+  precedes it (§2.2a); also a declaration whose own order breaks its addresses.
 * **`LengthMismatch`**, **`Residue`**, **`EmitterOrder`** — an observed stream of
   the wrong length, carrying a line no emitter of its window could write, or
   carrying one emitter's lines out of that emitter's order. Each refuses with
@@ -218,7 +245,9 @@ and boundaries, not proofs and not TODOs.
 5. **Premise `C11ThreadJoinSynchronizes`.** A window boundary is a happens-before
    edge because `thrd_join` synchronizes with the joined thread's completion
    (C11 7.26.5.6). Everything §2.2 says about quiescent points rests on that and
-   on the profile's leaf-worker rule, not on timing.
+   on the join discipline (every task joins its children before it completes),
+   not on timing. A nested interval rests on the same premise, and on
+   `thrd_create` synchronizing with the start of the thread.
 6. **An accepted run is one run.** Accepting a native run says that run's stream
    is in the admitted set. It says nothing about the *other* admitted orders being
    reachable, nothing about a run not performed, and nothing about the scheduler.

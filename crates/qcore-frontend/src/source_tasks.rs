@@ -1306,10 +1306,11 @@ pub fn lower_source_tasks_for_target(
 
 /// [`lower_source_tasks_for_target`] with **nested workers** admitted (card
 /// CONF-15): a named worker function may open its own thread scope and spawn
-/// and join there. Only the scoped-task route calls this. Every other caller —
-/// the composed std-io route, the composed-epoch route's task half, the
-/// frontend's own tests — keeps the leaf rule, because each of them reads the
-/// checked module under the premise that only the entry creates tasks. A
+/// and join there. The scoped-task route calls this, and the composed std-io
+/// route's lowering admits the same shape (card CONF-NESTED-WORKERS-STD-IO).
+/// Every other caller — the composed-epoch route's task half, the frontend's
+/// own tests — keeps the leaf rule, because each of them reads the checked
+/// module under the premise that only the entry creates tasks. A
 /// closure that spawns stays refused on every route: its hidden worker's
 /// parameter types are decided at the spawn site, and no card has measured a
 /// closure's own spawn site inside another closure.
@@ -1360,7 +1361,7 @@ pub fn lower_source_composed_tasks_for_target(
     entry: &str,
     target: Option<&RecordedTarget>,
 ) -> Result<LoweredComposedTaskModule, Vec<SourceDiagnostic>> {
-    lower(source, typed, entry, true, false, target).map_err(|error| vec![error])
+    lower(source, typed, entry, true, true, target).map_err(|error| vec![error])
 }
 
 fn lower(
@@ -1725,29 +1726,6 @@ fn lower(
             ));
         }
     }
-    // Card `OBS-REORDERING`. A line stands in the entry or in a function the
-    // entry spawns; a line anywhere else has no thread to attribute it to, so
-    // there is no emitter and no window and the comparison would have nothing to
-    // compare. The spawn set is only known here, after every terminator exists,
-    // which is why this is a pass rather than a guard inside the builder.
-    let admissible: BTreeSet<usize> = std::iter::once(entry.0 as usize)
-        .chain(workers.iter().copied())
-        .collect();
-    if let Some(site) = sites
-        .iter()
-        .find(|site| !admissible.contains(&site.function))
-    {
-        return Err(failure(
-            Span {
-                start: site.span.start,
-                end: site.span.end,
-            },
-            SemanticPass::ComposedTasks,
-            "`source.std-io-tasks.v1` writes a line from the parent's own body or from the body \
-             of a worker this entry spawns, and from nowhere else: a line in a function this \
-             program never runs has no thread to attribute it to and no window to place it in",
-        ));
-    }
     let module = TaskModule {
         entry: entry.0 as usize,
         functions,
@@ -1760,6 +1738,29 @@ fn lower(
             .map(|record| (record.key, record.core()))
             .collect(),
     };
+    // Card `OBS-REORDERING`. A line stands in the entry or in a function the
+    // entry creates, directly or through its workers (card
+    // CONF-NESTED-WORKERS-STD-IO); a line anywhere else has no thread to
+    // attribute it to, so there is no emitter and no window and the comparison
+    // would have nothing to compare. The spawn set is only known here, after every terminator exists,
+    // which is why this is a pass rather than a guard inside the builder.
+    let mut admissible = qcore_core::composed_tasks::spawned_workers(&module);
+    admissible.insert(module.entry);
+    if let Some(site) = sites
+        .iter()
+        .find(|site| !admissible.contains(&site.function))
+    {
+        return Err(failure(
+            Span {
+                start: site.span.start,
+                end: site.span.end,
+            },
+            SemanticPass::ComposedTasks,
+            "`source.std-io-tasks.v1` writes a line from the parent's own body or from the body \
+             of a worker this entry creates, and from nowhere else: a line in a function this \
+             program never runs has no thread to attribute it to and no window to place it in",
+        ));
+    }
     // Card `W48-QR-SCALAR-TYPES-R4`: `isize`/`usize` take their width from the
     // recorded target, and a function naming either with none is refused —
     // the width is never guessed.

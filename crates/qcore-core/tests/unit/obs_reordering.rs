@@ -466,3 +466,92 @@ fn a_refusal_renders_what_it_refused() {
     assert_eq!(Emitter::Worker(2).to_string(), "worker 2");
     assert_eq!(Emitter::Parent.to_string(), "parent");
 }
+
+// ---------------------------------------------------------------------------
+// Addresses (card CONF-NESTED-WORKERS-STD-IO)
+// ---------------------------------------------------------------------------
+
+fn at(creator: u64, opens: u64, closes: u64) -> CreatorInterval {
+    CreatorInterval {
+        creator,
+        opens,
+        closes,
+    }
+}
+
+/// Worker 1 writes `a`, creates worker 257 (which writes `g`), writes `b`, joins
+/// it and writes `c`; the parent writes `p` in the same window.
+fn nested_records() -> Vec<(DeclaredRecord, Address)> {
+    vec![
+        (worker(1, 1, "a"), vec![at(1, 1, 1)]),
+        (worker(257, 1, "g"), vec![at(257, 1, 1), at(1, 2, 4)]),
+        (worker(1, 1, "b"), vec![at(1, 3, 3)]),
+        (worker(1, 1, "c"), vec![at(1, 5, 5)]),
+        (parent(1, "p"), Vec::new()),
+    ]
+}
+
+#[test]
+fn an_address_admits_exactly_the_orders_its_creators_leave_open() {
+    let order = AdmittedReordering::declare_addressed(nested_records()).unwrap();
+    // `g` has two places (either side of `b`) and `p` five in each.
+    assert_eq!(order.admitted_streams(64).unwrap().len(), 10);
+    for stream in order.admitted_streams(64).unwrap() {
+        order.compare_text(&stream).unwrap();
+    }
+    order.compare(&["p", "a", "b", "g", "c"]).unwrap();
+    for early in [["g", "a", "b", "c", "p"], ["a", "b", "c", "g", "p"]] {
+        let refusal = order.compare(&early).unwrap_err();
+        assert!(matches!(
+            refusal,
+            ReorderingRefusal::CreatorOrder { window: 1, .. }
+        ));
+        assert_eq!(refusal.code(), 6);
+        assert!(refusal.to_string().contains("\"g\""), "{refusal}");
+    }
+    // The emitter's own order is still the first question.
+    assert_eq!(
+        order.compare(&["b", "a", "g", "c", "p"]).unwrap_err(),
+        ReorderingRefusal::EmitterOrder {
+            window: 1,
+            emitter: Emitter::Worker(1)
+        }
+    );
+}
+
+#[test]
+fn a_declaration_that_breaks_its_own_addresses_is_refused() {
+    let mut records = nested_records();
+    records.swap(0, 1);
+    assert_eq!(
+        AdmittedReordering::declare_addressed(records)
+            .unwrap_err()
+            .code(),
+        6
+    );
+    // Across windows as well: the windows and the addresses must agree.
+    let across = vec![
+        (worker(257, 1, "g"), vec![at(257, 1, 1), at(1, 2, 4)]),
+        (worker(1, 2, "a"), vec![at(1, 1, 1)]),
+    ];
+    assert_eq!(
+        AdmittedReordering::declare_addressed(across)
+            .unwrap_err()
+            .code(),
+        6
+    );
+}
+
+#[test]
+fn a_window_its_creators_order_fully_is_strict() {
+    let mut records = nested_records();
+    records.truncate(2);
+    let order = AdmittedReordering::declare_addressed(records.clone()).unwrap();
+    assert!(order.is_strict(), "two emitters, but only one order");
+    assert_eq!(order.admitted_streams(8).unwrap().len(), 1);
+    // The same records without addresses are not.
+    let v1 = AdmittedReordering::declare(records.into_iter().map(|(record, _)| record).collect());
+    assert!(!v1.unwrap().is_strict());
+    let order = AdmittedReordering::declare_addressed(nested_records()).unwrap();
+    assert!(!order.is_strict());
+}

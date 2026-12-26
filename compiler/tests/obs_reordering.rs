@@ -43,6 +43,13 @@
 
 #[path = "../../tests/support/diagnostic_sink.rs"]
 mod diagnostic_sink;
+/// Lines written by workers that other workers created (card
+/// `CONF-NESTED-WORKERS-STD-IO`).
+#[path = "obs_reordering/nested.rs"]
+mod nested;
+#[cfg(target_os = "linux")]
+#[path = "../../tests/support/thread_sanitizer.rs"]
+mod thread_sanitizer;
 
 use qcore_compiler::{CompileOptions, CompiledModule, SourceFile, compile_files};
 use qcore_core::composed_tasks::ComposedTaskObservation;
@@ -177,6 +184,20 @@ impl Drop for Built {
 /// Compile the emitted C once, under the same flags `examples/threads` uses,
 /// plus the sanitizers. The loop then runs the one executable many times.
 fn build_sanitized(name: &str, module: &CompiledModule) -> Built {
+    build_text(name, &native_text(module))
+}
+
+/// The emitted C with a trace sink installed.
+fn native_text(module: &CompiledModule) -> String {
+    let generated = module.c_source.as_deref().unwrap();
+    if generated.contains("#define QCORE_DIAGNOSTIC_THRESHOLD QCORE_LOG_TRACE") {
+        generated.to_owned()
+    } else {
+        diagnostic_sink::instrument(generated)
+    }
+}
+
+fn build_text(name: &str, generated: &str) -> Built {
     let directory = std::env::temp_dir().join(format!(
         "qcore-obs-reordering-{name}-{}-{}",
         std::process::id(),
@@ -185,12 +206,6 @@ fn build_sanitized(name: &str, module: &CompiledModule) -> Built {
     fs::create_dir(&directory).unwrap();
     let c = directory.join("fixture.c");
     let executable = directory.join("fixture");
-    let generated = module.c_source.as_deref().unwrap();
-    let generated = if generated.contains("#define QCORE_DIAGNOSTIC_THRESHOLD QCORE_LOG_TRACE") {
-        generated.to_owned()
-    } else {
-        diagnostic_sink::instrument(generated)
-    };
     fs::write(&c, generated).unwrap();
 
     let mut compiler =

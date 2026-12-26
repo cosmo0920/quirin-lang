@@ -599,3 +599,25 @@ fn the_spawned_worker_set_is_read_off_the_modules_own_terminators() {
     assert_eq!(spawned_workers(&spawning()), BTreeSet::from([1]));
     assert_eq!(spawned_workers(&tasks()), BTreeSet::new());
 }
+
+/// Card `CONF-NESTED-WORKERS-STD-IO`: the set follows creation from the entry. A
+/// function that only an unreached function spawns is not in it.
+#[test]
+fn a_worker_is_one_the_entry_reaches_by_creation() {
+    let mut module = spawning();
+    let spawner = module.functions[&0].clone();
+    let leaf = module.functions[&1].clone();
+    let retarget = |mut function: TaskFunction, target: FunctionId| {
+        for block in function.blocks.values_mut() {
+            if let TaskTerminatorKind::TrySpawn { worker, .. } = &mut block.terminator.kind {
+                *worker = target;
+            }
+        }
+        function
+    };
+    module.functions.insert(2, leaf.clone());
+    module.functions.insert(3, retarget(spawner.clone(), 2));
+    assert_eq!(spawned_workers(&module), BTreeSet::from([1]));
+    module.functions.insert(1, retarget(spawner, 2));
+    assert_eq!(spawned_workers(&module), BTreeSet::from([1, 2]));
+}
