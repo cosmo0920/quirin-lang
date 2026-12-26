@@ -589,25 +589,7 @@ pub fn emit_task_mutex_c11(program: &TaskMutexProgram) -> Result<String, TaskMut
 pub(crate) fn emit_without_turns(
     program: &TaskMutexProgram,
 ) -> Result<String, TaskMutexEmissionRefusal> {
-    Ok(start_handles(&emit_ordered(program, TaskOrder::Free)?))
-}
-
-/// Every thread handle declared with a value. MSVC at `/W4` reports a handle
-/// that only a call through its address sets (C4701, C4703). A declaration
-/// that already has an initializer is left as it is.
-fn start_handles(c_source: &str) -> String {
-    c_source
-        .split_inclusive('\n')
-        .map(|line| match line.strip_suffix(";\n") {
-            Some(declaration)
-                if declaration.starts_with("    thrd_t qcore_thread_")
-                    && !declaration.contains('=') =>
-            {
-                format!("{declaration} = {{0}};\n")
-            }
-            _ => line.to_owned(),
-        })
-        .collect()
+    emit_ordered(program, TaskOrder::Free)
 }
 
 fn emit_ordered(

@@ -391,6 +391,10 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [conf-lifetime-source-shapes](conf-lifetime-source-shapes/README.md) | CONF-LIFETIME-SOURCE-SHAPES: payload writes on the generation-liveness checker |
 
+| [conf-nested-workers-stack-cells](conf-nested-workers-stack-cells/README.md) | CONF-NESTED-WORKERS-STACK-CELLS: stack cells in nested workers |
+
+| [conf-nested-workers-std-io](conf-nested-workers-std-io/README.md) | CONF-NESTED-WORKERS-STD-IO: lines written by nested workers |
+
 | [conf-nested-workers-surface](conf-nested-workers-surface/README.md) | CONF-NESTED-WORKERS-SURFACE: wide values and records in nested workers |
 
 | [conf-source-trace-refinement](conf-source-trace-refinement/README.md) | CONF-SOURCE-TRACE-REFINEMENT: the task route, and a proved first slice |
@@ -1278,6 +1282,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | [loop-summary-emission](loop-summary-emission/README.md) | LOOP-SUMMARY-EMISSION: a parameter-bounded loop is called, emitted and run |
 
 | [loop-summary-iteration-identity](loop-summary-iteration-identity/README.md) | LOOP-SUMMARY-ITERATION-IDENTITY: an exact loop whose body acquires runs more than once |
+
+| [loop-summary-target-width](loop-summary-target-width/README.md) | LOOP-SUMMARY-TARGET-WIDTH: a summarized loop bounded by an `isize` or `usize` parameter |
 
 | [loop-unroll-budget](archive/language-and-tooling/loop-unroll-budget/README.md) | LOOP-UNROLL-BUDGET — the three-layer unrolling budget (wave 26) |
 

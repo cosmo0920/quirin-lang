@@ -1406,8 +1406,8 @@ static void buffer_free(void *p) { fprintf(stderr, "BUFFER_FREE %p\n", p); free(
     }
 
     /// Card `CONF-LIFETIME-NATIVE-HANDLE-IDENTITY`: the emission that names
-    /// Buffer uses by their handles prints the same trace. No module here
-    /// carries a liveness claim, so its own emission is the plain one.
+    /// Buffer uses by their handles prints the same trace. A module's own
+    /// emission is the plain one unless it carries a liveness claim.
     #[test]
     fn naming_uses_by_handle_changes_no_trace() {
         use qcore_core::task_c_emit::emit_task_c11_naming_handles;
@@ -1431,13 +1431,20 @@ static void buffer_free(void *p) { fprintf(stderr, "BUFFER_FREE %p\n", p); free(
             TYPED_BUFFERS,
             RECORD_CHAIN,
         ];
+        let mut plain = 0;
         for mut module in flat
             .into_iter()
             .map(compiled)
             .chain(nested.into_iter().map(compile))
         {
-            assert!(!module.c_source.as_ref().unwrap().contains("uint64_t given"));
             let tasks = module.checked.as_scoped_tasks().unwrap();
+            let claimed = matches!(
+                tasks.generation_liveness(),
+                qcore_core::generation_liveness::GenerationLiveness::Checked(_)
+            );
+            plain += usize::from(!claimed);
+            let own = module.c_source.as_ref().unwrap();
+            assert_eq!(own.contains("uint64_t given"), claimed);
             let named = emit_task_c11_naming_handles(tasks).source;
             assert!(named.contains("if (buffer->generation != given)"));
             module.c_source = Some(named);
@@ -1446,6 +1453,8 @@ static void buffer_free(void *p) { fprintf(stderr, "BUFFER_FREE %p\n", p); free(
                 matches(&module, &run_text(&text, None, flags), vec![]);
             }
         }
+        // Only CT03 carries the claim.
+        assert_eq!(plain, 8);
     }
 
     #[test]

@@ -836,7 +836,14 @@ static int refuse_one_create(thrd_t *thread, thrd_start_t worker, void *argument
     }
 
     /// The first generation's last write, after both joins.
-    const LAST_WRITE: &str = "    qcore_buffer_write(s_4.value.buffer, INT32_C(9), context);\n";
+    const LAST_WRITE: &str =
+        "    qcore_buffer_write(s_4.value.buffer, s_4.value.generation, INT32_C(9), context);\n";
+
+    /// The first generation's release and the second one's creation.
+    const WRITTEN_RELEASE: &str =
+        "    qcore_buffer_drop(s_4.value.buffer, s_4.value.generation, context); s_4.value.buffer = NULL;
+    s_14.value.buffer = qcore_buffer_new(INT32_C(42), context);
+";
 
     /// That write moved before the second reader is joined.
     fn with_early_write(emitted: &str) -> String {
@@ -905,15 +912,11 @@ static int refuse_one_create(thrd_t *thread, thrd_start_t worker, void *argument
     #[test]
     fn a_native_write_after_destroy_is_refused() {
         let module = compile(WRITE).unwrap();
-        const RELEASE: &str =
-            "    qcore_buffer_drop(s_4.value.buffer, context); s_4.value.buffer = NULL;
-    s_14.value.buffer = qcore_buffer_new(INT32_C(42), context);
-";
         let mutant = replaced(
             module.c_source.as_ref().unwrap(),
-            RELEASE,
+            WRITTEN_RELEASE,
             &format!(
-                "    qcore_buffer_drop(s_4.value.buffer, context);
+                "    qcore_buffer_drop(s_4.value.buffer, s_4.value.generation, context);
 {LAST_WRITE}    s_4.value.buffer = NULL;
     s_14.value.buffer = qcore_buffer_new(INT32_C(42), context);
 "
@@ -934,6 +937,32 @@ static int refuse_one_create(thrd_t *thread, thrd_start_t worker, void *argument
             report.contains("use-after-poison") && report.contains("qcore_buffer_write"),
             "{sanitized:?}"
         );
+    }
+
+    /// A native write through a stale handle whose address the next generation
+    /// took. No sanitizer can see it; the handle's own generation refuses it.
+    #[test]
+    fn a_native_write_through_a_stale_handle_is_refused() {
+        let module = compile(WRITE).unwrap();
+        let mutant = replaced(
+            module.c_source.as_ref().unwrap(),
+            WRITTEN_RELEASE,
+            &format!(
+                "    qcore_buffer_drop(s_4.value.buffer, s_4.value.generation, context);
+    s_14.value.buffer = qcore_buffer_new(INT32_C(42), context);
+{LAST_WRITE}    s_4.value.buffer = NULL;
+"
+            ),
+        );
+        let output = run(&mutant, "", true);
+        assert!(output.status.success(), "{output:?}");
+        let placed = placements(&output);
+        assert!(placed.iter().all(|(_, _, address)| *address == placed[0].2));
+        assert!(matches!(
+            check_facts(&observed(&output)),
+            Err(LivenessRefusal::Concurrency(diagnostics))
+                if matches!(diagnostics[0], Diagnostic::DeadResource { .. })
+        ));
     }
 
     /// ThreadSanitizer over the unmodified emission, unforced and under both
