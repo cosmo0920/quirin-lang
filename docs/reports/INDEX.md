@@ -235,6 +235,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [cg10-indirect-access-sole-residuals-r4](archive/gateway-and-clang/cg10-indirect-access-sole-residuals-r4/README.md) | CG10-INDIRECT-ACCESS-SOLE-RESIDUALS round 4: callee contracts and rule 66 |
 
+| [cg10-indirect-access-sole-residuals-r5](cg10-indirect-access-sole-residuals-r5/README.md) | CG10-INDIRECT-ACCESS-SOLE-RESIDUALS round 5: integers of two pointer loads |
+
 | [cg10-member-store-retained-by](archive/gateway-and-clang/cg10-member-store-retained-by/README.md) | CG10-MEMBER-STORE-RETAINED-BY: a formal's pointer stored into a member is `retained_by` (rule 70) |
 
 | [cg10-owned-out-parameter-member-slot](archive/gateway-and-clang/cg10-owned-out-parameter-member-slot/README.md) | CG10-OWNED-OUT-PARAMETER-MEMBER-SLOT: an owned value delivered into a member slot of a caller-supplied object |
