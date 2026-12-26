@@ -2,7 +2,7 @@
   "schema": "quirin-amendments/2",
   "card": "CONF-NESTED-WORKERS-STACK-CELLS",
   "base": "376d81b6d",
-  "measured_tip": "TIP",
+  "measured_tip": "7d52ef47b",
   "increment_paragraph": "**CONF-NESTED-WORKERS-STACK-CELLS** (base `376d81b6d`; [report](../../reports/conf-nested-workers-stack-cells/README.md)). A module with nested workers (`ScopedNestedTasksV1`) may now use stack cells: lent by a nested worker to its children, or moved out of it. `nested_surface_admitted` refuses only raw pointers. No admission rule for cells is new: the existing checker already refuses every frame exit, move or drop over an outstanding cell loan, in a worker as in the entry, and `QCore.NestedTaskWorkers.lender_frame_outlives_borrower` states why that suffices at any depth. The reference run could not execute any stack-cell program, leaf-only ones included (`CompletionResourceMismatch`), and the emitted C of a cell loan did not build under `-Werror`; both are fixed, and the F02 relation refuses a run that hands a cell over, because no event names the crossing. Native runs match their reference byte for byte, plain and sanitized. Stack-use-after-return detection works only when the workers are pthreads: AddressSanitizer does not register a `thrd_create` thread, which a mutated program measured. No pinned verdict, digest, lock or CT stage moves.",
   "status_edits": [],
   "ledger": [

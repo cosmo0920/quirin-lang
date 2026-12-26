@@ -84,7 +84,10 @@ statements, not refinement theorems about the emitted C, and no CT case is mappe
 changed (`stack_1_raw_0`, now admitted). The task-table check is bound by a Rust
 test only, not by vectors.
 
-**Mutations.** MUTATIONS_TEXT
+**Mutations.** [`scripts/mutate.py`](scripts/mutate.py) breaks each new check or
+rewrite in turn; all 11 are caught ([log](mutations.log)). Leaving a moved cell
+pointing at the sender's frame is caught by an assertion on the emitted text only:
+the sender outlives its receiver, so no run can tell the two apart.
 
 ## Verdict movement
 
@@ -114,4 +117,4 @@ The row's status does not change.
 
 ## Gate
 
-GATE_TEXT
+Pending.
