@@ -1,0 +1,16 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FORMAL-MUTATION-PARENTHESISED-MEMBER-WRITE",
+ "base": "376d81b6d",
+ "measured_tip": "de4334fba",
+ "increment_paragraph": "PENDING",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "FORMAL-MUTATION-PARENTHESISED-MEMBER-WRITE",
+   "operation": "retire",
+   "why": "PENDING",
+   "source": "docs/reports/formal-mutation-parenthesised-member-write/README.md"
+  }
+ ]
+}
