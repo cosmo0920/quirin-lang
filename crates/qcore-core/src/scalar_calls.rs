@@ -530,7 +530,10 @@ const UNREACHED_RECURSION: &str = "the closed entry run never invokes it, so no 
 fn unmeasured(rule: &str, why: &Unmeasured) -> Refusal {
     bad(
         why.function,
-        &format!("recursion bound of this function: {rule}; {}", why.reason),
+        &format!(
+            "recursive call depth of this function: {rule}; {}",
+            why.reason
+        ),
     )
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
