@@ -2,7 +2,7 @@
  "schema": "quirin-amendments/2",
  "card": "CONF-LIFETIME-NATIVE-HANDLE-IDENTITY",
  "base": "376d81b6d",
- "measured_tip": "376d81b6d",
+ "measured_tip": "0fb8c6e9f",
  "increment_paragraph": "**CONF-LIFETIME-NATIVE-HANDLE-IDENTITY** ([report](../../reports/conf-lifetime-native-handle-identity/README.md)). In a scoped-task module that carries generation-liveness evidence, the emitted task value holds the generation its handle was given, and every Buffer event names it; a second event names the object's own generation if it is another one. A stale handle whose address was reused is now refused by `check_facts` itself, for a read, a lend, a worker's read, a return and a drop (row R01). `QCore.NativeHandleIdentity` proves the refusal for every fact list. The emitted C of 11 tracked programs moves; no trace, verdict, F02 digest or CT trace digest does. Lean audits +1 (AuditNativeHandleIdentity.lean).",
  "status_edits": [],
  "ledger": [

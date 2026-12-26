@@ -136,4 +136,21 @@ generated `docs/agents/concurrency.md`, `proof/QCore.lean` and
 
 ## Gate
 
-Recorded after the run.
+Scoped gate `scripts/gate_scope.py --base 376d81b6d` at `0fb8c6e9f`, through
+`private/toolchain/env.sh`; logs in the card worktree's `private/gate/`. Gate
+exit 0.
+
+| Step | Exit | Counts |
+|---|---|---|
+| submodules, fmt, clippy | 0 | |
+| lean (`check_lean_audits.py`, all) | 0 | 745 audits |
+| python | 0 | 939 tests |
+| rust-suite | 0 | 870 units, 12,769 passed, 0 failed, 28 ignored |
+| probes (two) | 0 | |
+
+Also exit 0: Clippy for `x86_64-pc-windows-msvc` on `qcore-core` and
+`qcore-compiler` (lint only; no Windows run),
+`gen_decision_vectors.py --check`, `apply_amendments.py --check` and
+`check_report_hygiene.py`. The LLP64 fixture scan exits 1 on ten host-include
+lines in two edited test files; none is a line this card wrote. The commit
+after the gated tip changes this report and its amendments only.
