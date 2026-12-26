@@ -11,7 +11,8 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
-//! Card `CONF-LIFETIME-SOURCE-LOWERING` (requirement row R01): the scoped-task
+//! Cards `CONF-LIFETIME-SOURCE-LOWERING` and `CONF-LIFETIME-SOURCE-SHAPES`
+//! (requirement row R01): the scoped-task
 //! route's Buffer generations, lowered onto
 //! [`crate::concurrency::check_concurrent`].
 //!
@@ -39,10 +40,21 @@
 //!   refused ([`LivenessRefusal::ReusedGeneration`]). An address is never an
 //!   identity here; one address may carry many generations.
 //! * **Initial authority** is derived from the lends: every generation is the
-//!   creator's, and each task it is lent to holds one equal positive share.
-//!   Only reads are in the shape, so any positive share authorizes them. How
-//!   much authority may be outstanding at once is still
-//!   [`crate::scoped_tasks::ScopedTaskLedger`]'s decision, not this one's.
+//!   creator's, and each task it is lent to holds one equal positive share,
+//!   which authorizes reads. How much authority may be outstanding at once is
+//!   still [`crate::scoped_tasks::ScopedTaskLedger`]'s decision, not this
+//!   one's.
+//! * **Write authority** is reconstructed (card `CONF-LIFETIME-SOURCE-SHAPES`).
+//!   The checker's shares never change during a program, and a write needs the
+//!   whole of one. So a generation's life is cut into **authority phases**,
+//!   each its own checker resource: the root alone holds a phase it writes in,
+//!   and a phase that is lent is read-only. Going from one to the other ends
+//!   the old phase with the checker's own `Destroy`, which is refused unless
+//!   every task the phase was lent to is joined and every access to it is
+//!   ordered before. A generation never written has one phase, its own number.
+//!   Accesses in different phases are never compared by the checker, so
+//!   `check_windows` adds the one ordering this could hide: a borrower must
+//!   be created after the last write of what it is lent.
 //! * That the facts are what the source and the emitted C mean stays a
 //!   correspondence maintained by tests, not a refinement theorem.
 //!
@@ -67,6 +79,8 @@ use std::collections::{BTreeMap, BTreeSet};
 pub enum LivenessFact {
     /// The creator (always the root task) starts a new generation.
     Create { generation: ResourceId },
+    /// The root replaces the payload. No other task writes in this shape.
+    Write { generation: ResourceId },
     /// The root creates `child`.
     Spawn { child: TaskId },
     /// The root lends `generation` to `borrower` for spawn..join. The root
@@ -100,6 +114,7 @@ impl LivenessFact {
         match self {
             Self::Access { task, .. } | Self::Destroy { task, .. } => task,
             Self::Create { .. }
+            | Self::Write { .. }
             | Self::Spawn { .. }
             | Self::Lend { .. }
             | Self::Join { .. }
@@ -111,6 +126,7 @@ impl LivenessFact {
         match self {
             Self::Lend { generation, .. }
             | Self::Access { generation, .. }
+            | Self::Write { generation }
             | Self::Return { generation, .. }
             | Self::Destroy { generation, .. } => Some(generation),
             Self::Create { .. } | Self::Spawn { .. } | Self::Join { .. } => None,
@@ -126,13 +142,15 @@ pub enum LivenessRefusal {
     ReusedGeneration(ResourceId),
     /// A use with no earlier creation.
     UncreatedGeneration(ResourceId),
-    /// A lend to a task that is not running or has already acted, or a return
-    /// from one that is not joined or was never lent the generation.
+    /// A lend to a task that is not running, has already acted or was created
+    /// before the payload it is lent was last written; or a return from one
+    /// that is not joined or was never lent the generation.
     LendOutsideWindow {
         borrower: TaskId,
         generation: ResourceId,
     },
-    /// The concurrency checker's own refusal, unedited.
+    /// The concurrency checker's own refusal, unedited. Its resources are
+    /// authority phases ([`authority_phases`]).
     Concurrency(Vec<ConcurrencyDiagnostic>),
     /// A generation created and never destroyed.
     UndestroyedGeneration(ResourceId),
@@ -153,13 +171,17 @@ fn narrow(value: u64) -> Result<u32, LivenessRefusal> {
 }
 
 /// The structural half: identities are created once and before every use, and
-/// a lend lies in its borrower's spawn..join window.
+/// a lend lies in its borrower's spawn..join window, with no write of the
+/// generation (its creation included) since that spawn.
 fn check_windows(facts: &[LivenessFact]) -> Result<(), LivenessRefusal> {
     let mut created = BTreeSet::new();
     let mut spawned = BTreeSet::new();
     let mut joined = BTreeSet::new();
     let mut acted = BTreeSet::new();
     let mut lent = BTreeSet::new();
+    // (generation, task): the payload was set after the task was created, so
+    // the creation does not order the write before the task's reads.
+    let mut unordered = BTreeSet::new();
     for fact in facts {
         if let Some(generation) = fact.used_generation()
             && !created.contains(&generation)
@@ -171,6 +193,11 @@ fn check_windows(facts: &[LivenessFact]) -> Result<(), LivenessRefusal> {
                 if !created.insert(generation) {
                     return Err(LivenessRefusal::ReusedGeneration(generation));
                 }
+                unordered.extend(spawned.iter().map(|&task| (generation, task)));
+                true
+            }
+            LivenessFact::Write { generation } => {
+                unordered.extend(spawned.iter().map(|&task| (generation, task)));
                 true
             }
             LivenessFact::Spawn { child } => {
@@ -189,6 +216,7 @@ fn check_windows(facts: &[LivenessFact]) -> Result<(), LivenessRefusal> {
                 spawned.contains(&borrower)
                     && !joined.contains(&borrower)
                     && !acted.contains(&borrower)
+                    && !unordered.contains(&(generation, borrower))
             }
             LivenessFact::Return {
                 borrower,
@@ -215,34 +243,140 @@ fn check_windows(facts: &[LivenessFact]) -> Result<(), LivenessRefusal> {
     Ok(())
 }
 
-/// The lowering itself: one [`ConcurrentProgram`] per fact list.
-pub fn lower_facts(facts: &[LivenessFact]) -> Result<ConcurrentProgram, LivenessRefusal> {
+/// The authority phases of a fact list while it is lowered.
+#[derive(Default)]
+struct Phases {
+    /// Phase to the generation it belongs to.
+    generation_of: BTreeMap<u32, ResourceId>,
+    holders: BTreeMap<u32, BTreeSet<u32>>,
+    current: BTreeMap<ResourceId, Phase>,
+    /// The phase each borrower was lent. Its reads stay in that phase.
+    lent: BTreeMap<(TaskId, ResourceId), u32>,
+    /// The last identity given to a phase after a generation's first.
+    last: u32,
+}
+
+#[derive(Clone, Copy)]
+struct Phase {
+    id: u32,
+    written: bool,
+    lent: bool,
+}
+
+impl Phases {
+    fn open(&mut self, id: u32, generation: ResourceId) -> Phase {
+        let phase = Phase {
+            id,
+            written: false,
+            lent: false,
+        };
+        self.generation_of.insert(id, generation);
+        // The root task is 0 in both vocabularies.
+        self.holders.insert(id, BTreeSet::from([0]));
+        self.current.insert(generation, phase);
+        phase
+    }
+
+    fn current(&self, generation: ResourceId) -> Result<Phase, LivenessRefusal> {
+        self.current
+            .get(&generation)
+            .copied()
+            .ok_or(LivenessRefusal::UncreatedGeneration(generation))
+    }
+
+    /// End the current phase, which the checker decides, and open the next.
+    fn advance(
+        &mut self,
+        generation: ResourceId,
+        events: &mut Vec<ConcurrentEvent>,
+    ) -> Result<Phase, LivenessRefusal> {
+        events.push(ConcurrentEvent::Destroy {
+            task: 0,
+            resource: self.current(generation)?.id,
+        });
+        self.last = self
+            .last
+            .checked_add(1)
+            .ok_or(LivenessRefusal::IdentityOutOfRange)?;
+        Ok(self.open(self.last, generation))
+    }
+}
+
+fn lower(facts: &[LivenessFact]) -> Result<(ConcurrentProgram, Phases), LivenessRefusal> {
     check_windows(facts)?;
-    let mut holders = BTreeMap::<u32, BTreeSet<u32>>::new();
+    let mut phases = Phases::default();
     for fact in facts {
-        match *fact {
-            LivenessFact::Create { generation } => {
-                holders
-                    .entry(narrow(generation)?)
-                    .or_default()
-                    .insert(narrow(ROOT_TASK)?);
-            }
-            LivenessFact::Lend {
-                borrower,
-                generation,
-            } => {
-                holders
-                    .entry(narrow(generation)?)
-                    .or_default()
-                    .insert(narrow(borrower)?);
-            }
-            _ => {}
+        if let LivenessFact::Create { generation } = *fact {
+            phases.last = phases.last.max(narrow(generation)?);
         }
     }
     let end = narrow(BUFFER_PAYLOAD_BYTES)?;
     let whole = |resource| AccessFootprint::new(resource, 0, end);
+    let access = |task: u32, phase: u32, kind| ConcurrentEvent::Access {
+        task,
+        footprint: whole(phase),
+        kind,
+        guarded_by: None,
+    };
     let mut program = ConcurrentProgram::default();
-    for (&resource, tasks) in &holders {
+    let events = &mut program.events;
+    for fact in facts {
+        match *fact {
+            LivenessFact::Create { generation } => {
+                phases.open(narrow(generation)?, generation);
+            }
+            LivenessFact::Write { generation } => {
+                let mut phase = phases.current(generation)?;
+                if phase.lent {
+                    phase = phases.advance(generation, events)?;
+                }
+                phase.written = true;
+                phases.current.insert(generation, phase);
+                events.push(access(0, phase.id, AccessKind::Write));
+            }
+            LivenessFact::Spawn { child } => events.push(ConcurrentEvent::Spawn {
+                parent: 0,
+                child: narrow(child)?,
+            }),
+            LivenessFact::Join { child } => events.push(ConcurrentEvent::Join {
+                parent: 0,
+                child: narrow(child)?,
+            }),
+            LivenessFact::Lend {
+                borrower,
+                generation,
+            } => {
+                let mut phase = phases.current(generation)?;
+                if phase.written {
+                    phase = phases.advance(generation, events)?;
+                }
+                phase.lent = true;
+                phases.current.insert(generation, phase);
+                phases.lent.insert((borrower, generation), phase.id);
+                phases
+                    .holders
+                    .entry(phase.id)
+                    .or_default()
+                    .insert(narrow(borrower)?);
+                events.push(access(0, phase.id, AccessKind::Read));
+            }
+            LivenessFact::Return { generation, .. } => {
+                events.push(access(0, phases.current(generation)?.id, AccessKind::Read));
+            }
+            LivenessFact::Access { task, generation } => {
+                let phase = match phases.lent.get(&(task, generation)) {
+                    Some(&phase) => phase,
+                    None => phases.current(generation)?.id,
+                };
+                events.push(access(narrow(task)?, phase, AccessKind::Read));
+            }
+            LivenessFact::Destroy { task, generation } => events.push(ConcurrentEvent::Destroy {
+                task: narrow(task)?,
+                resource: phases.current(generation)?.id,
+            }),
+        }
+    }
+    for (&resource, tasks) in &phases.holders {
         let count = u16::try_from(tasks.len()).map_err(|_| LivenessRefusal::IdentityOutOfRange)?;
         let share = FULL_ACCESS / count;
         if share == 0 {
@@ -257,49 +391,35 @@ pub fn lower_facts(facts: &[LivenessFact]) -> Result<ConcurrentProgram, Liveness
                 share,
             }));
     }
-    let read = |task: u64, generation: u64| -> Result<ConcurrentEvent, LivenessRefusal> {
-        Ok(ConcurrentEvent::Access {
-            task: narrow(task)?,
-            footprint: whole(narrow(generation)?),
-            kind: AccessKind::Read,
-            guarded_by: None,
-        })
-    };
-    for fact in facts {
-        program.events.push(match *fact {
-            LivenessFact::Create { .. } => continue,
-            LivenessFact::Spawn { child } => ConcurrentEvent::Spawn {
-                parent: 0,
-                child: narrow(child)?,
-            },
-            LivenessFact::Join { child } => ConcurrentEvent::Join {
-                parent: 0,
-                child: narrow(child)?,
-            },
-            LivenessFact::Lend { generation, .. } | LivenessFact::Return { generation, .. } => {
-                read(ROOT_TASK, generation)?
-            }
-            LivenessFact::Access { task, generation } => read(task, generation)?,
-            LivenessFact::Destroy { task, generation } => ConcurrentEvent::Destroy {
-                task: narrow(task)?,
-                resource: narrow(generation)?,
-            },
-        });
-    }
-    Ok(program)
+    Ok((program, phases))
+}
+
+/// The lowering itself: one [`ConcurrentProgram`] per fact list.
+pub fn lower_facts(facts: &[LivenessFact]) -> Result<ConcurrentProgram, LivenessRefusal> {
+    lower(facts).map(|(program, _)| program)
+}
+
+/// The generation each checker resource of the lowered program is a phase of.
+/// A generation's first phase carries the generation's own number, and one
+/// that is never written has no other. A certificate's `destroyed_resources`
+/// are these phases: all but a generation's last ended without ending it.
+pub fn authority_phases(
+    facts: &[LivenessFact],
+) -> Result<BTreeMap<u32, ResourceId>, LivenessRefusal> {
+    lower(facts).map(|(_, phases)| phases.generation_of)
 }
 
 /// Decide one fact list: the structural half, then `check_concurrent`, then
 /// that every created generation was destroyed.
 pub fn check_facts(facts: &[LivenessFact]) -> Result<ConcurrencyCertificate, LivenessRefusal> {
-    let program = lower_facts(facts)?;
+    let (program, phases) = lower(facts)?;
     let certificate = check_concurrent(&program).map_err(LivenessRefusal::Concurrency)?;
-    match program
-        .initial_custody
-        .keys()
-        .find(|resource| !certificate.destroyed_resources.contains(resource))
+    match phases
+        .generation_of
+        .iter()
+        .find(|(resource, _)| !certificate.destroyed_resources.contains(resource))
     {
-        Some(&resource) => Err(LivenessRefusal::UndestroyedGeneration(resource.into())),
+        Some((_, &generation)) => Err(LivenessRefusal::UndestroyedGeneration(generation)),
         None => Ok(certificate),
     }
 }
@@ -616,6 +736,12 @@ impl Walk {
                     generation,
                 });
             }
+            TaskInstructionKind::WriteBuffer { buffer, value }
+                if copies_scalar(value, &|slot| self.buffers.get(&slot)) =>
+            {
+                let generation = bound(buffer)?;
+                self.path.facts.push(LivenessFact::Write { generation });
+            }
             TaskInstructionKind::DropBuffer { buffer } => {
                 let generation = bound(buffer)?;
                 self.path.facts.push(LivenessFact::Destroy {
@@ -677,6 +803,13 @@ pub fn facts_of_trace(events: &[ObservedEvent]) -> Result<Vec<LivenessFact>, Sha
             },
             ObservedEvent::Read { task, buffer, .. } => LivenessFact::Access {
                 task: *task,
+                generation: *buffer,
+            },
+            ObservedEvent::Written {
+                task: ROOT_TASK,
+                buffer,
+                ..
+            } => LivenessFact::Write {
                 generation: *buffer,
             },
             ObservedEvent::Joined { child } => LivenessFact::Join { child: *child },

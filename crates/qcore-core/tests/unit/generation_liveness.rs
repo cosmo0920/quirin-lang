@@ -97,7 +97,7 @@ fn a_trace_event_outside_the_alphabet_refuses_the_trace_at_its_position() {
     };
     for outside in [
         ObservedEvent::Written {
-            task: 0,
+            task: 1,
             buffer: 1,
             value: 2,
         },
@@ -128,6 +128,11 @@ fn a_trace_event_outside_the_alphabet_refuses_the_trace_at_its_position() {
     assert_eq!(
         facts_of_trace(&[
             allocated,
+            ObservedEvent::Written {
+                task: 0,
+                buffer: 1,
+                value: 2
+            },
             ObservedEvent::AllocationFailed { task: 0 },
             ObservedEvent::CreationFailed { worker: 0 },
             ObservedEvent::Completed {
@@ -135,6 +140,103 @@ fn a_trace_event_outside_the_alphabet_refuses_the_trace_at_its_position() {
                 outcome: ObservedOutcome::I32(1)
             },
         ]),
-        Ok(vec![F::Create { generation: 1 }])
+        Ok(vec![
+            F::Create { generation: 1 },
+            F::Write { generation: 1 }
+        ])
     );
+}
+
+/// Two writes around one lend. The checker sees three resources: the root's
+/// alone with the whole authority, one shared by equal parts, and the root's
+/// alone again.
+#[test]
+fn a_write_is_authorized_by_a_phase_the_root_holds_alone() {
+    let mut facts = lent_and_joined();
+    facts.insert(1, F::Write { generation: 1 });
+    facts.insert(7, F::Write { generation: 1 });
+    let program = lower_facts(&facts).unwrap();
+    assert_eq!(
+        program
+            .permissions
+            .iter()
+            .map(|permission| (
+                permission.footprint.resource,
+                permission.task,
+                permission.share
+            ))
+            .collect::<Vec<_>>(),
+        [
+            (1, 0, FULL_ACCESS),
+            (2, 0, FULL_ACCESS / 2),
+            (2, 1, FULL_ACCESS / 2),
+            (3, 0, FULL_ACCESS),
+        ]
+    );
+    assert_eq!(
+        authority_phases(&facts).unwrap(),
+        BTreeMap::from([(1, 1), (2, 1), (3, 1)])
+    );
+    assert_eq!(
+        check_facts(&facts).unwrap().destroyed_resources,
+        [1, 2, 3],
+        "phases, all of generation 1"
+    );
+    // The last phase is the generation: left alive, the generation is named.
+    facts.pop();
+    assert_eq!(
+        check_facts(&facts),
+        Err(LivenessRefusal::UndestroyedGeneration(1))
+    );
+}
+
+/// A phase never takes the number of another generation, created before or
+/// after it, and running out of numbers is a refusal.
+#[test]
+fn a_phase_has_an_identity_of_its_own() {
+    let mut facts = lent_and_joined();
+    facts.insert(6, F::Write { generation: 1 });
+    facts.extend([
+        F::Create { generation: 2 },
+        F::Destroy {
+            task: 0,
+            generation: 2,
+        },
+    ]);
+    assert_eq!(
+        authority_phases(&facts).unwrap(),
+        BTreeMap::from([(1, 1), (2, 2), (3, 1)])
+    );
+    assert!(check_facts(&facts).is_ok());
+
+    let last = u64::from(u32::MAX);
+    facts.extend([
+        F::Create { generation: last },
+        F::Destroy {
+            task: 0,
+            generation: last,
+        },
+    ]);
+    assert_eq!(
+        check_facts(&facts),
+        Err(LivenessRefusal::IdentityOutOfRange)
+    );
+}
+
+/// The ordering the phases would hide. The task was created before the write,
+/// so its read of the written payload is a race the checker cannot see: the
+/// two are accesses to different phases.
+#[test]
+fn a_borrower_created_before_the_write_is_refused() {
+    let mut facts = lent_and_joined();
+    facts.insert(2, F::Write { generation: 1 });
+    let refusal = LivenessRefusal::LendOutsideWindow {
+        borrower: 1,
+        generation: 1,
+    };
+    assert_eq!(check_facts(&facts), Err(refusal.clone()));
+    // Creation sets the payload too.
+    let mut late = lent_and_joined();
+    late.swap(0, 1);
+    assert_eq!(check_facts(&late), Err(refusal));
 }

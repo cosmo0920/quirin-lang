@@ -34,6 +34,13 @@ import QCore.Vectors.GenerationLivenessVectors
 #print axioms QCore.GenerationLiveness.destroy_waits_for_every_borrower
 #print axioms QCore.GenerationLiveness.admitted_generations_are_destroyed
 
+-- A payload write (card CONF-LIFETIME-SOURCE-SHAPES): it waits for every
+-- borrower, a later borrower is created after it, and so no read races it.
+#print axioms QCore.GenerationLiveness.write_waits_for_every_borrower
+#print axioms QCore.GenerationLiveness.lend_after_write_is_to_a_later_task
+#print axioms QCore.GenerationLiveness.read_after_own_join_is_never_admitted
+#print axioms QCore.GenerationLiveness.every_read_is_ordered_with_every_write
+
 -- The single-source decision vectors shared with Rust.
 #print axioms QCore.Vectors.GenerationLivenessVectors.decide_symbols_vectors_hold
 #print axioms QCore.Vectors.GenerationLivenessVectors.decide_symbols_vectors_count

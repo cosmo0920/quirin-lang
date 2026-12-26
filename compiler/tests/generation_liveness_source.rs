@@ -102,6 +102,7 @@ fn fact(symbol: &str) -> LivenessFact {
     let word = name.split(|c: char| c.is_ascii_digit()).next().unwrap();
     match (word, digits.as_slice()) {
         ("create", &[generation]) => LivenessFact::Create { generation },
+        ("write", &[generation]) => LivenessFact::Write { generation },
         ("spawn", &[child]) => LivenessFact::Spawn { child },
         ("join", &[child]) => LivenessFact::Join { child },
         ("lend", &[borrower, generation]) => LivenessFact::Lend {
@@ -518,6 +519,7 @@ mod native {
             .iter()
             .map(|fact| match *fact {
                 LivenessFact::Create { .. } => LivenessFact::Create { generation: 9 },
+                LivenessFact::Write { .. } => LivenessFact::Write { generation: 9 },
                 LivenessFact::Lend { borrower, .. } => LivenessFact::Lend {
                     borrower,
                     generation: 9,
