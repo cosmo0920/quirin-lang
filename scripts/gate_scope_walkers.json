@@ -77,6 +77,14 @@
    "why": "builds the fixture provider crate with cargo (its Cargo.toml is the literal), which reads its lock and sources too"
   },
   {
+   "source": "compiler/tests/w3_transport_audit.rs",
+   "literal": "*",
+   "reads": [
+    "compiler/tests/fixtures/w3/provider/**"
+   ],
+   "why": "builds the fixture provider crate with cargo (its Cargo.toml is the literal), which reads its lock and sources too"
+  },
+  {
    "source": "crates/qcore-audit/src/pin_window.rs",
    "literal": "providers",
    "reads": [],
@@ -1047,6 +1055,21 @@
     "providers/*/contract-inventory.lock"
    ],
    "why": "the load path lists each provider crate's contracts directory (modules and views under it); its readers in qcore-audit also check each listed crate's contracts.lock and inventory lock"
+  },
+  {
+   "file": "compiler/tests/fixtures/diagnostic_goldens/goldens.json",
+   "reads": [
+    "crates/qcore-core/tests/unit/**/*.rs",
+    "crates/qcore-frontend/tests/unit/**/*.rs"
+   ],
+   "why": "the golden corpus names model tests as PATH::FUNCTION; compiler/tests/diagnostic_goldens.rs opens each file to find the function"
+  },
+  {
+   "file": "docs/reports/conf-20-conf-o00-recensus/premises-recensus.json",
+   "reads": [
+    "providers/conformance/tests/file_close_composition_capability.rs"
+   ],
+   "why": "the re-census cites its evidence by path; o00_premise_recensus.rs opens every cited file (the others are attributed by literals)"
   }
  ]
 }
