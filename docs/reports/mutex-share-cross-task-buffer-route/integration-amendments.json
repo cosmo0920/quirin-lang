@@ -2,7 +2,7 @@
  "schema": "quirin-amendments/2",
  "card": "MUTEX-SHARE-CROSS-TASK-BUFFER-ROUTE",
  "base": "68ec4a45e",
- "measured_tip": "@@TIP@@",
+ "measured_tip": "c62eeaec5",
  "profiles": [],
  "increment_paragraph": "**MUTEX-SHARE-CROSS-TASK-BUFFER-ROUTE** ([report](../../reports/mutex-share-cross-task-buffer-route/README.md)). compile_files selects CONF-12's lowering of a task-route own<Buffer> shared with spawned workers under a checked mutex: route source.task-mutex.v1, one row ahead of source.mutex.guard.v1, profile TaskMutexShareV1, selected only for a module that spells a mutex generation beside a spawn and lowers in the grammar. It publishes one certificate per CFG path and child placement, each rechecked by a second kernel (recheck_task_mutex_share_certificate), and emits C11 (qcore_core::task_mutex_c_emit) whose plain, ASan/UBSan/LSan and failure-injected runs equal the reference execution of the checked path. The program realises one serial order by a turn protocol and is no evidence about contention. The lowering now refuses what it used to ignore: an unspawned function, a missing or repeated marker, a generic header and a literal outside i32. Lean: QCore.TaskMutexEmission models the emitter's control flow (everyExecutionIsACheckedTrace; not a refinement theorem about C), and QCore.RouteSelection proves that the new row takes modules from the mutex row only. In-grammar modules a checker refuses move from Q600 at the spawn to the checker's own code. CT46's record cites the composed leg and its proof leg; no stage moves. One Lean audit added (AuditTaskMutexEmission).",
  "status_edits": [],

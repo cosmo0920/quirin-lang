@@ -197,4 +197,27 @@ D the route table.
 | G2 marker count ignored | `an_unchecked_part_of_a_module_keeps_the_mutex_route` |
 | G3 header shape ignored | `an_unchecked_part_of_a_module_keeps_the_mutex_route` |
 
-@@GATE@@
+## Gate
+
+Scoped gate, `scripts/gate_scope.py --base 68ec4a45e` (full scope, because the
+diff reaches `qcore-core`). Private log: `private/gate.log`.
+
+| Step | Exit | Counts |
+|---|---|---|
+| submodules, fmt | 0 | |
+| Clippy | 101, then 0 | a duplicated lint attribute in the new test |
+| Rust suite | 0 | 12,524 passed, 0 failed, 27 ignored, 860 units |
+| Lean audits | 0 | 737 |
+| Python | 1, then 0 | 939 tests; a placeholder revision and a stale report index |
+| reevaluation probes | 0 | |
+
+The two failed steps were fixed and rerun alone, with the one test target whose
+source changed (`task_mutex_route`, one attribute removed). The Rust suite was
+not rerun after that edit. Windows-target Clippy was run on the same tree as
+the reruns.
+
+The LLP64 scan exits 1 with six `host-include` hits, in the new route test and
+its observation sink. They are harness text compiled and run natively and never
+analysed; `tests/support/mutex_observation.rs` reports the same hazard. There is
+no type-spelling hit.
+

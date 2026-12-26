@@ -1392,6 +1392,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [mutex-share-cross-emission](mutex-share-cross-emission/README.md) | MUTEX-SHARE-CROSS-EMISSION (wave 36) |
 
+| [mutex-share-cross-task-buffer-route](mutex-share-cross-task-buffer-route/README.md) | MUTEX-SHARE-CROSS-TASK-BUFFER-ROUTE: the task route's mutex-shared Buffer is a compile route |
+
 ## N
 
 | Card directory | Original report title |
