@@ -2201,6 +2201,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [task-route-tsan](task-route-tsan/README.md) | TASK-ROUTE-TSAN — ThreadSanitizer on the checked task route (wave 37) |
 
+| [task-trace-failure-scripts](task-trace-failure-scripts/README.md) | TASK-TRACE-FAILURE-SCRIPTS: the source-to-trace theorem with failing runs |
+
 | [test-arch-1-adversarial-corpus](test-arch-1-adversarial-corpus/README.md) | TA-1: Shared Adversarial "Must-Never-Be-Safe" Corpus |
 
 | [test-arch-2-verdict-locks](test-arch-2-verdict-locks/README.md) | TA-2: Gateway Verdict Locks and Rule-Citation Gate |

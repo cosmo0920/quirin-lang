@@ -712,6 +712,7 @@ import QCore.SourceReviewForIncrementOrder
 import QCore.SourceReviewObservations
 import QCore.SourceReviewStatusWitness
 import QCore.SourceRootAdmission
+import QCore.SourceTaskFailures
 import QCore.SourceTaskTrace
 import QCore.SourceValidation
 import QCore.Sr5Soundness
@@ -744,6 +745,7 @@ import QCore.TaskMutexEmission
 import QCore.TaskMutexShare
 import QCore.TaskMutexShareSource
 import QCore.TaskRecordCaptures
+import QCore.TaskTraceFailureMonitor
 import QCore.TaskTraceFailures
 import QCore.TaskTraceFixedOutcomes
 import QCore.TaskTraceJoinFailure
@@ -886,6 +888,7 @@ import QCore.Vectors.SourceLoopSummaryVectors
 import QCore.Vectors.SourceReviewForIncrementOrderVectors
 import QCore.Vectors.SourceReviewObservationsVectors
 import QCore.Vectors.SourceReviewStatusWitnessVectors
+import QCore.Vectors.SourceTaskFailuresVectors
 import QCore.Vectors.SourceTaskTraceVectors
 import QCore.Vectors.StatementExpressionsVectors
 import QCore.Vectors.StdBufferVectors

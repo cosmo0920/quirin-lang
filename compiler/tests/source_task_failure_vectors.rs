@@ -1,0 +1,472 @@
+//! Card TASK-TRACE-FAILURE-SCRIPTS: the scoped-task route's scripted runs bound
+//! to the Lean lowering `QCore.SourceTaskFailures.lower`.
+//!
+//! Each row of `source_task_failure.vectors.json` is a program with its failure
+//! arms written out and a script of refused allocations and creations. The Lean
+//! side decides every row in `QCore.Vectors.SourceTaskFailuresVectors`; this
+//! test renders the same row to source text, compiles it through
+//! `compile_files`, runs the reference execution under the same script, and
+//! requires
+//!
+//! * the same acceptance decision;
+//! * the same refusal of a script with a decision the run never asks for;
+//! * the same trace, event for event, failures included;
+//! * the class `scripted_trace_class` states: `declare` admits the trace unless
+//!   two of its events are equal.
+//!
+//! What this does **not** establish: that the Rust route computes `lower` on
+//! programs or scripts outside these rows (a sample, not a proof), or anything
+//! about the emitted C. The renderer is part of the comparison.
+
+#[path = "../../crates/qcore-c-gateway/tests/support/decision_vectors.rs"]
+mod decision_vectors;
+
+use decision_vectors::{CtorValue, VectorFile, VectorRow};
+use qcore_compiler::{CompileOptions, SourceFile, compile_files};
+use qcore_core::task_execution::{
+    TaskExecutionScript, execute_task_module_with_worker_allocations,
+};
+use qcore_core::task_trace_relation::{
+    AdmittedCausalOrder, ObservedEvent, ObservedOutcome, TraceDeriveError, reference_trace,
+};
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write;
+
+/// The cells of a `cons`/`nil` constructor list.
+fn cells<'a>(mut list: CtorValue<'a>, id: &str) -> Vec<CtorValue<'a>> {
+    let mut out = Vec::new();
+    while list.ctor == "cons" {
+        let tail = list.arg_ctor(1, id);
+        out.push(std::mem::replace(&mut list, tail));
+    }
+    assert_eq!(list.ctor, "nil", "{id}");
+    out
+}
+
+/// The elements of a list of constructors.
+fn elements<'a>(list: CtorValue<'a>, id: &str) -> Vec<CtorValue<'a>> {
+    cells(list, id)
+        .into_iter()
+        .map(|cell| cell.arg_ctor(0, id))
+        .collect()
+}
+
+/// `QCore.TaskTraceFailures`'s canonical tag numbers.
+fn tag(number: i128) -> &'static str {
+    match number {
+        1 => "AllocError",
+        2 => "SpawnError",
+        3 => "WorkerError::Failed",
+        4 => "Recovery::Failed",
+        other => panic!("unknown error tag {other}"),
+    }
+}
+
+fn worker_end(finish: &str) -> &'static str {
+    match finish {
+        "keep" => "return move buffer;",
+        "release" => "drop buffer; return;",
+        "yield" => "let last = qcore_buffer_read(buffer); drop buffer; return last;",
+        "raise" => "drop buffer; raise WorkerError::Failed;",
+        "surrender" => "raise Recovery::Failed(buffer);",
+        other => panic!("unknown finish {other}"),
+    }
+}
+
+fn render_worker(index: usize, worker: CtorValue<'_>, id: &str) -> String {
+    let attempts = match worker.ctor {
+        "leaf" => false,
+        "attempt" => true,
+        other => panic!("{id}: unknown worker {other}"),
+    };
+    let finishes = if attempts {
+        vec![worker.arg_str(2, id), worker.arg_str(3, id)]
+    } else {
+        vec![worker.arg_str(1, id)]
+    };
+    let result = if finishes.contains(&"keep") {
+        "own<Buffer>"
+    } else if finishes.contains(&"yield") {
+        "i32"
+    } else {
+        "unit"
+    };
+    let effects = [
+        (attempts, "alloc"),
+        (finishes.contains(&"raise"), "throws<WorkerError>"),
+        (finishes.contains(&"surrender"), "throws<Recovery>"),
+    ]
+    .into_iter()
+    .filter_map(|(present, effect)| present.then_some(effect))
+    .collect::<Vec<_>>();
+    let effects = if effects.is_empty() {
+        String::new()
+    } else {
+        format!(" effects {{ {} }}", effects.join(", "))
+    };
+    let mut text = format!("fn w{index}(buffer: own<Buffer> use one) -> {result}{effects} {{ ");
+    for read in 0..worker.arg_int(0, id) {
+        write!(text, "let v{read} = qcore_buffer_read(buffer); ").unwrap();
+    }
+    if attempts {
+        writeln!(
+            text,
+            "match qcore_buffer_new({}) {{ Result::Ok {{ value: scratch }} => {{ drop scratch; {} \
+             }} Result::Err {{ error: refused }} => {{ {} }} }} }}",
+            worker.arg_int(1, id),
+            worker_end(finishes[0]),
+            worker_end(finishes[1])
+        )
+        .unwrap();
+    } else {
+        writeln!(text, "{} }}", worker_end(finishes[0])).unwrap();
+    }
+    text
+}
+
+/// How a root failure arm is written.
+#[derive(Clone, Copy, PartialEq)]
+enum Spelling {
+    /// Always `match`.
+    Match,
+    /// `?` for an allocation or creation whose arm only raises the error again.
+    Propagate,
+}
+
+/// Whether the arm is exactly `raise e;` for its own binder.
+fn only_raises(arm: CtorValue<'_>, binder: i128, id: &str) -> bool {
+    arm.ctor == "ret" && {
+        let result = arm.arg_ctor(0, id);
+        result.ctor == "raise" && result.arg_int(0, id) == binder
+    }
+}
+
+fn render_code(text: &mut String, code: CtorValue<'_>, spelling: Spelling, id: &str) {
+    let arg = |index| code.arg_int(index, id);
+    let (scrutinee, ok, error, failed, rest) = match code.ctor {
+        "ret" => {
+            let result = code.arg_ctor(0, id);
+            let value = result.arg_int(0, id);
+            match result.ctor {
+                "lit" => writeln!(text, "return {value};"),
+                "var" => writeln!(text, "return n{value};"),
+                "raise" => writeln!(text, "raise n{value};"),
+                other => panic!("{id}: unknown result {other}"),
+            }
+            .unwrap();
+            return;
+        }
+        "read" => {
+            writeln!(text, "let n{} = qcore_buffer_read(n{});", arg(0), arg(1)).unwrap();
+            return render_code(text, code.arg_ctor(2, id), spelling, id);
+        }
+        "take" => {
+            writeln!(text, "let n{} = qcore_error_payload(n{});", arg(0), arg(1)).unwrap();
+            return render_code(text, code.arg_ctor(2, id), spelling, id);
+        }
+        "drop" => {
+            writeln!(text, "drop n{};", arg(0)).unwrap();
+            return render_code(text, code.arg_ctor(1, id), spelling, id);
+        }
+        "join" => {
+            writeln!(text, "let n{} = join move n{}?;", arg(0), arg(1)).unwrap();
+            return render_code(text, code.arg_ctor(2, id), spelling, id);
+        }
+        "alloc" => (
+            format!("qcore_buffer_new({})", arg(1)),
+            arg(0),
+            arg(2),
+            3,
+            4,
+        ),
+        "spawn" => (
+            format!("spawn s w{}(move n{})", arg(1), arg(2)),
+            arg(0),
+            arg(3),
+            4,
+            5,
+        ),
+        "collect" => (format!("join move n{}", arg(1)), arg(0), arg(2), 3, 4),
+        other => panic!("{id}: unknown statement {other}"),
+    };
+    let failed = code.arg_ctor(failed, id);
+    let rest = code.arg_ctor(rest, id);
+    if spelling == Spelling::Propagate && code.ctor != "collect" && only_raises(failed, error, id) {
+        writeln!(text, "let n{ok} = {scrutinee}?;").unwrap();
+        return render_code(text, rest, spelling, id);
+    }
+    writeln!(
+        text,
+        "match {scrutinee} {{ Result::Ok {{ value: n{ok} }} => {{"
+    )
+    .unwrap();
+    render_code(text, rest, spelling, id);
+    writeln!(text, "}} Result::Err {{ error: n{error} }} => {{").unwrap();
+    render_code(text, failed, spelling, id);
+    writeln!(text, "}} }}").unwrap();
+}
+
+fn render(row: &VectorRow, spelling: Spelling) -> String {
+    let id = row.id.as_str();
+    let mut text = String::from("#import std.concurrency;\nconcurrency checked;\n");
+    for (index, worker) in elements(row.ctor("workers"), id).into_iter().enumerate() {
+        text.push_str(&render_worker(index, worker, id));
+    }
+    // After the workers: a declaration takes an item number, and a worker's
+    // number is part of the trace.
+    text.push_str(
+        "error WorkerError { Failed; }\nerror Recovery { Failed(own<Buffer>); }\n\
+         fn main() -> i32 effects { alloc, throws<AllocError>, throws<SpawnError>, \
+         throws<WorkerError>, spawn, join, may_block } {\nthread scope s {\n",
+    );
+    render_code(&mut text, row.ctor("body"), spelling, id);
+    text.push_str("}\n}\n");
+    text
+}
+
+/// The row's script: the entry's decisions, and the children whose own
+/// allocation is refused.
+fn script(row: &VectorRow) -> (TaskExecutionScript, BTreeMap<u64, Vec<bool>>) {
+    let id = row.id.as_str();
+    let value = row.ctor("script");
+    let flags = |index| {
+        elements(value.arg_ctor(index, id), id)
+            .into_iter()
+            .map(|flag| match flag.ctor {
+                "true" => true,
+                "false" => false,
+                other => panic!("{id}: unknown decision {other}"),
+            })
+            .collect()
+    };
+    let script = TaskExecutionScript {
+        allocation_outcomes: flags(0),
+        spawn_outcomes: flags(1),
+        join_outcomes: Vec::new(),
+    };
+    let refused = cells(value.arg_ctor(2, id), id)
+        .into_iter()
+        .map(|cell| (natural(cell.arg_int(0, id)), vec![false]))
+        .collect();
+    (script, refused)
+}
+
+fn natural(value: i128) -> u64 {
+    u64::try_from(value).expect("the fragment's numbers are natural")
+}
+
+fn expected_event(event: CtorValue<'_>, id: &str) -> ObservedEvent {
+    let nat = |index| natural(event.arg_int(index, id));
+    let value = |index| i32::try_from(event.arg_int(index, id)).expect("an i32 payload");
+    match event.ctor {
+        "allocated" => ObservedEvent::Allocated {
+            task: nat(0),
+            buffer: nat(1),
+            payload: value(2),
+        },
+        "allocationFailed" => ObservedEvent::AllocationFailed { task: nat(0) },
+        "spawned" => ObservedEvent::Spawned {
+            child: nat(0),
+            worker: nat(1),
+        },
+        "creationFailed" => ObservedEvent::CreationFailed { worker: nat(0) },
+        "read" => ObservedEvent::Read {
+            task: nat(0),
+            buffer: nat(1),
+            value: value(2),
+        },
+        "dropped" => ObservedEvent::Dropped {
+            task: nat(0),
+            buffer: nat(1),
+        },
+        "joined" => ObservedEvent::Joined { child: nat(0) },
+        "completed" => {
+            let outcome = event.arg_ctor(1, id);
+            let number = |index| outcome.arg_int(index, id);
+            ObservedEvent::Completed {
+                task: nat(0),
+                outcome: match outcome.ctor {
+                    "unit" => ObservedOutcome::Unit,
+                    "i32" => {
+                        ObservedOutcome::I32(i32::try_from(number(0)).expect("an i32 outcome"))
+                    }
+                    "buffer" => ObservedOutcome::Buffer(natural(number(0))),
+                    "error" => ObservedOutcome::Error(tag(number(0)).to_owned()),
+                    "errorWithBuffer" => ObservedOutcome::ErrorWithBuffer {
+                        tag: tag(number(0)).to_owned(),
+                        buffer: natural(number(1)),
+                    },
+                    other => panic!("{id}: unknown outcome {other}"),
+                },
+            }
+        }
+        other => panic!("{id}: unknown event {other}"),
+    }
+}
+
+#[derive(Debug, PartialEq)]
+enum Decision {
+    Refused(BTreeSet<String>),
+    Unused,
+    Trace(Vec<ObservedEvent>),
+}
+
+impl Decision {
+    /// Lean's decision carries no refusal code.
+    fn agrees(&self, expected: &Self) -> bool {
+        match (self, expected) {
+            (Self::Refused(_), Self::Refused(_)) => true,
+            _ => self == expected,
+        }
+    }
+}
+
+fn expected_decision(row: &VectorRow) -> Decision {
+    let expected = row.expected_ctor();
+    match expected.ctor {
+        "refused" => Decision::Refused(BTreeSet::new()),
+        "unused" => Decision::Unused,
+        "trace" => Decision::Trace(
+            elements(expected.arg_ctor(0, &row.id), &row.id)
+                .into_iter()
+                .map(|event| expected_event(event, &row.id))
+                .collect(),
+        ),
+        other => panic!("{}: unknown decision {other}", row.id),
+    }
+}
+
+/// The compiled route's decision. A trace's class is checked on the way.
+fn compiled_decision(row: &VectorRow, source: &str) -> Decision {
+    let id = row.id.as_str();
+    let module = match compile_files(
+        &[SourceFile::new("fragment.qr", source)],
+        &CompileOptions::default(),
+    ) {
+        Ok(module) => module,
+        Err(errors) => {
+            return Decision::Refused(errors.iter().map(|error| error.code.to_string()).collect());
+        }
+    };
+    let checked = module
+        .checked
+        .as_scoped_tasks()
+        .unwrap_or_else(|| panic!("{id}: not the scoped-task route"));
+    let (script, refused) = script(row);
+    let run = match execute_task_module_with_worker_allocations(checked, &script, &refused) {
+        Ok(run) => run,
+        // The one refusal a script may meet. Any other means that an accepted
+        // program had no run, which `accepted_program_runs` excludes in Lean.
+        Err(error) => {
+            assert!(error.to_string().contains("unused"), "{id}: {error}");
+            return Decision::Unused;
+        }
+    };
+    let trace = reference_trace(&run).unwrap_or_else(|error| panic!("{id}: {error:?}"));
+    // `QCore.SourceTaskFailures.scripted_trace_class`.
+    let distinct = trace.iter().collect::<BTreeSet<_>>().len() == trace.len();
+    match AdmittedCausalOrder::derive(&run) {
+        Ok(order) => {
+            assert!(distinct, "{id}: an ambiguous trace was admitted");
+            assert_eq!(order.events(), trace, "{id}");
+        }
+        Err(TraceDeriveError::Violation(violation)) => {
+            assert_eq!(violation.code(), 2, "{id}: {violation}");
+            assert!(!distinct, "{id}: a distinct trace was refused");
+        }
+        Err(error) => panic!("{id}: {error:?}"),
+    }
+    Decision::Trace(trace)
+}
+
+/// The failures of one trace, so that a regenerated file cannot quietly stop
+/// covering one.
+fn kinds(trace: &[ObservedEvent]) -> impl Iterator<Item = &'static str> {
+    trace.iter().filter_map(|event| match event {
+        ObservedEvent::AllocationFailed { task: 0 } => Some("entry allocation refused"),
+        ObservedEvent::AllocationFailed { .. } => Some("worker allocation refused"),
+        ObservedEvent::CreationFailed { .. } => Some("creation refused"),
+        ObservedEvent::Completed { task, outcome } => match (task, outcome) {
+            (0, ObservedOutcome::Error(_)) => Some("entry raises"),
+            (_, ObservedOutcome::Error(_)) => Some("worker raises"),
+            (_, ObservedOutcome::ErrorWithBuffer { .. }) => Some("worker raises its Buffer"),
+            _ => None,
+        },
+        _ => None,
+    })
+}
+
+/// The failures the traced rows must exercise.
+const FAILURES: [&str; 6] = [
+    "creation refused",
+    "entry allocation refused",
+    "entry raises",
+    "worker allocation refused",
+    "worker raises",
+    "worker raises its Buffer",
+];
+
+/// The refusals the fragment's defects reach. A parse refusal (`Q000`) is not
+/// one of them: it would mean the renderer wrote a program outside the grammar.
+const REFUSALS: [&str; 5] = ["Q013", "Q020", "Q300", "Q500", "Q600"];
+
+#[test]
+fn compiled_scripted_runs_match_the_lean_lowering() {
+    let file = VectorFile::from_json(include_str!(
+        "../../crates/qcore-core/tests/vectors/source_task_failure.vectors.json"
+    ));
+    assert_eq!(file.lean_module, "QCore.SourceTaskFailures");
+    let (mut traced, mut unused, mut refused, mut ambiguous) = (0, 0, 0, 0);
+    let (mut codes, mut seen) = (BTreeSet::new(), BTreeSet::new());
+    let mut propagated = 0;
+    let mut mismatches = Vec::new();
+    for table in &file.tables {
+        for row in &table.vectors {
+            let source = render(row, Spelling::Match);
+            let compiled = compiled_decision(row, &source);
+            let expected = expected_decision(row);
+            if !compiled.agrees(&expected) {
+                mismatches.push(format!("{}: {compiled:?}\n{source}", row.id));
+                continue;
+            }
+            // `?` is the same program as the arm it stands for.
+            let short = render(row, Spelling::Propagate);
+            if short != source {
+                propagated += 1;
+                let compiled = compiled_decision(row, &short);
+                if !compiled.agrees(&expected) {
+                    mismatches.push(format!("{}: {compiled:?}\n{short}", row.id));
+                    continue;
+                }
+            }
+            match compiled {
+                Decision::Trace(trace) => {
+                    traced += 1;
+                    seen.extend(kinds(&trace));
+                    let distinct = trace.iter().collect::<BTreeSet<_>>().len();
+                    ambiguous += usize::from(distinct != trace.len());
+                }
+                Decision::Unused => unused += 1,
+                Decision::Refused(found) => {
+                    refused += 1;
+                    codes.extend(found);
+                }
+            }
+        }
+    }
+    assert!(
+        mismatches.is_empty(),
+        "{} of {} rows differ from the Lean lowering; first:\n{}",
+        mismatches.len(),
+        traced + unused + refused + mismatches.len(),
+        mismatches[0]
+    );
+    assert_eq!((traced, unused, refused), (247, 27, 231));
+    assert_eq!(propagated, 400, "rows with a `?` spelling");
+    assert!(
+        ambiguous > 0,
+        "no row exercises the single-event hypothesis"
+    );
+    assert_eq!(codes, REFUSALS.map(str::to_owned).into());
+    assert_eq!(seen, FAILURES.into());
+}
