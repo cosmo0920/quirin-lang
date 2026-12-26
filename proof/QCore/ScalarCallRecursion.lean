@@ -34,7 +34,14 @@ cycle:
 * **Effect closure over cycles** (`closedCheck`, the Rust `effects_closed`).
   The derived rows are checked closed under every call edge after
   propagation; closure then carries an effect along every call path, around
-  a cycle included, and the members of a cycle derive alike. -/
+  a cycle included, and the members of a cycle derive alike.
+* **The termination measure** (card SCALAR-CALL-RECURSION-TERMINATION-MEASURE;
+  `narrow`, `measuredFrames` and `measuredDecision`, the Rust functions of the
+  same names, bound by decision vectors; `sites` and `framesOf`, the Rust
+  `scalar_call_measure` walk, bound by review). A function no closed run bounds
+  is admitted when a parameter lowered by every self-call, and kept in an
+  interval by the guards that dominate it, bounds its nested frames for every
+  argument. -/
 namespace QCore.ScalarCallRecursion
 
 /-! ## The budget rule -/
@@ -345,5 +352,399 @@ theorem io_reaches_through_cycle (derives : Nat → Bool)
     (h : closedCheck derives [(1, 2), (2, 1)] = true) (hnoisy : derives 1 = true) :
     derives 2 = true :=
   closed_along_paths derives _ h (Path.step (by simp) (Path.refl 1)) hnoisy
+
+/-! ## The termination measure
+
+A function entered with unknown arguments. Its body is read through one integer
+parameter, the measure: where it calls itself, what it passes for the measure,
+and which guards completed before. -/
+
+/-- What a guard function computes from its one parameter `q`: `q + c`,
+`q - c`, or a quotient or remainder by `q`. -/
+inductive Guard where
+  | add (c : Int)
+  | sub (c : Int)
+  | divisor
+  deriving DecidableEq, Repr
+
+/-- The checked operation completes: its result is a value of the type
+`[tmin, tmax]`, and a divisor is not zero. -/
+def Guard.completes (tmin tmax n : Int) : Guard → Prop
+  | .add c => tmin ≤ n + c ∧ n + c ≤ tmax
+  | .sub c => tmin ≤ n - c ∧ n - c ≤ tmax
+  | .divisor => n ≠ 0
+
+/-- The part of `[low, high]` in which a guard completes. -/
+def narrow (g : Guard) (tmin tmax low high : Int) : Int × Int :=
+  match g with
+  | .add c => (max low (tmin - c), min high (tmax - c))
+  | .sub c => (max low (tmin + c), min high (tmax + c))
+  | .divisor => (if low = 0 then 1 else low, if high = 0 then -1 else high)
+
+/-- A completed guard's operand is in the narrowed interval. -/
+theorem narrow_sound (g : Guard) (tmin tmax low high n : Int)
+    (hl : low ≤ n) (hh : n ≤ high) (hg : g.completes tmin tmax n) :
+    (narrow g tmin tmax low high).1 ≤ n ∧ n ≤ (narrow g tmin tmax low high).2 := by
+  cases g with
+  | add c => simp only [Guard.completes] at hg; simp only [narrow]; omega
+  | sub c => simp only [Guard.completes] at hg; simp only [narrow]; omega
+  | divisor =>
+    simp only [Guard.completes] at hg
+    simp only [narrow]
+    constructor <;> split <;> omega
+
+/-- The nested frames a self-recursion makes at most when each self-call lowers
+the measure by at least `step` with the measure in `[low, high]`; `0` refuses a
+step that does not decrease, an empty interval, and a decrement that may leave
+the type below `tmin`. -/
+def measuredFrames (step low high tmin : Int) : Int :=
+  if step < 1 ∨ high < low ∨ low - step < tmin then 0
+  else (high - low) / step + 2
+
+/-- Fail-closed: a self-call that does not lower the measure has no bound. -/
+theorem non_decreasing_refused (step low high tmin : Int) (h : step < 1) :
+    measuredFrames step low high tmin = 0 := by
+  simp [measuredFrames, h]
+
+/-- Fail-closed: with no lower guard the interval starts at the type's least
+value, signed or unsigned, and no decrement is admitted. -/
+theorem unguarded_decrement_refused (step high tmin : Int) :
+    measuredFrames step tmin high tmin = 0 := by
+  unfold measuredFrames
+  split
+  · rfl
+  · omega
+
+/-- What a self-call passes for the measure: the parameter lowered by a
+constant, or anything else (a rebound value, another local, an increase). -/
+inductive Arg where
+  | lowered (step : Int)
+  | other
+  deriving DecidableEq, Repr
+
+/-- A body, by the events that matter to the measure. `guard g ok err` is a
+completed guard's continuation and a raising one's (`g(n)?` has `err = stop`).
+A call whose callee does not read the measure is no event. -/
+inductive Body where
+  | stop
+  | call (arg : Arg) (next : Body)
+  | guard (g : Guard) (ok err : Body)
+  | either (a b : Body)
+  deriving Repr
+
+/-- `Calls tmin tmax n b m`: entered with measure `n`, the body may call itself
+with measure `m`. An `other` argument may be any value. -/
+inductive Calls (tmin tmax n : Int) : Body → Int → Prop where
+  | lowered (k : Int) (next : Body) : Calls tmin tmax n (.call (.lowered k) next) (n - k)
+  | other (m : Int) (next : Body) : Calls tmin tmax n (.call .other next) m
+  | next {a : Arg} {b : Body} {m : Int} (h : Calls tmin tmax n b m) :
+      Calls tmin tmax n (.call a b) m
+  | ok {g : Guard} {a b : Body} {m : Int} (hg : g.completes tmin tmax n)
+      (h : Calls tmin tmax n a m) : Calls tmin tmax n (.guard g a b) m
+  | err {g : Guard} {a b : Body} {m : Int} (hg : ¬ g.completes tmin tmax n)
+      (h : Calls tmin tmax n b m) : Calls tmin tmax n (.guard g a b) m
+  | left {a b : Body} {m : Int} (h : Calls tmin tmax n a m) : Calls tmin tmax n (.either a b) m
+  | right {a b : Body} {m : Int} (h : Calls tmin tmax n b m) : Calls tmin tmax n (.either a b) m
+
+/-- One self-call: its decrement and the interval its guards leave the measure. -/
+structure Site where
+  step : Int
+  low : Int
+  high : Int
+  deriving DecidableEq, Repr
+
+/-- Every self-call with the interval on its path. An `other` argument is a
+step of zero, which `measuredFrames` refuses. A guard narrows its completed
+continuation only. -/
+def sites (tmin tmax : Int) : Body → Int → Int → List Site
+  | .stop, _, _ => []
+  | .call (.lowered k) next, low, high => ⟨k, low, high⟩ :: sites tmin tmax next low high
+  | .call .other next, low, high => ⟨0, low, high⟩ :: sites tmin tmax next low high
+  | .guard g ok err, low, high =>
+    let inside := narrow g tmin tmax low high
+    sites tmin tmax ok inside.1 inside.2 ++ sites tmin tmax err low high
+  | .either a b, low, high => sites tmin tmax a low high ++ sites tmin tmax b low high
+
+/-- The least step and the hull of the intervals. -/
+def hull : Site → List Site → Site
+  | s, [] => s
+  | s, t :: rest => hull ⟨min s.step t.step, min s.low t.low, max s.high t.high⟩ rest
+
+/-- The frames over every self-call: each must be sound alone, and the hull
+bounds them together. No self-call at all is not a recursion this measures. -/
+def framesOf (tmin : Int) : List Site → Int
+  | [] => 0
+  | s :: rest =>
+    if (s :: rest).all (fun t => measuredFrames t.step t.low t.high tmin != 0) then
+      let h := hull s rest
+      measuredFrames h.step h.low h.high tmin
+    else 0
+
+theorem framesOf_cons (tmin : Int) (s : Site) (rest : List Site) :
+    framesOf tmin (s :: rest) =
+      if (s :: rest).all (fun t => measuredFrames t.step t.low t.high tmin != 0) then
+        measuredFrames (hull s rest).step (hull s rest).low (hull s rest).high tmin
+      else 0 := rfl
+
+/-- The frames of a body whose measure has the type `[tmin, tmax]`. -/
+def bodyFrames (tmin tmax : Int) (b : Body) : Int := framesOf tmin (sites tmin tmax b tmin tmax)
+
+/-- A sound site: its step decreases and its decrement stays in the type. -/
+theorem measuredFrames_ne_zero {step low high tmin : Int}
+    (h : measuredFrames step low high tmin ≠ 0) :
+    1 ≤ step ∧ low ≤ high ∧ tmin ≤ low - step ∧
+      measuredFrames step low high tmin = (high - low) / step + 2 := by
+  unfold measuredFrames at h ⊢
+  split at h
+  · contradiction
+  · rename_i hn
+    simp only [hn, ↓reduceIte, and_true]
+    omega
+
+/-- Every self-call the body may make is a site whose interval holds the
+measure, unless some site passes something other than a lowered measure. -/
+theorem sites_cover (tmin tmax n : Int) (b : Body) (m : Int) (h : Calls tmin tmax n b m) :
+    ∀ low high, low ≤ n → n ≤ high →
+      ∃ s ∈ sites tmin tmax b low high, s.low ≤ n ∧ n ≤ s.high ∧ (s.step = 0 ∨ m = n - s.step) := by
+  induction h with
+  | lowered k next =>
+    intro low high hl hh
+    exact ⟨⟨k, low, high⟩, by simp [sites], hl, hh, Or.inr rfl⟩
+  | other m next =>
+    intro low high hl hh
+    exact ⟨⟨0, low, high⟩, by simp [sites], hl, hh, Or.inl rfl⟩
+  | @next a b m _ ih =>
+    intro low high hl hh
+    obtain ⟨s, hs, rest⟩ := ih low high hl hh
+    refine ⟨s, ?_, rest⟩
+    cases a <;> simp [sites, hs]
+  | @ok g a b m hg _ ih =>
+    intro low high hl hh
+    have hn := narrow_sound g tmin tmax low high n hl hh hg
+    obtain ⟨s, hs, rest⟩ := ih _ _ hn.1 hn.2
+    exact ⟨s, by simp [sites, hs], rest⟩
+  | @err g a b m _ _ ih =>
+    intro low high hl hh
+    obtain ⟨s, hs, rest⟩ := ih low high hl hh
+    exact ⟨s, by simp [sites, hs], rest⟩
+  | @left a b m _ ih =>
+    intro low high hl hh
+    obtain ⟨s, hs, rest⟩ := ih low high hl hh
+    exact ⟨s, by simp [sites, hs], rest⟩
+  | @right a b m _ ih =>
+    intro low high hl hh
+    obtain ⟨s, hs, rest⟩ := ih low high hl hh
+    exact ⟨s, by simp [sites, hs], rest⟩
+
+/-- The hull bounds every site it was built from. -/
+theorem hull_bounds : ∀ (rest : List Site) (s t : Site), t ∈ s :: rest →
+    (hull s rest).step ≤ t.step ∧ (hull s rest).low ≤ t.low ∧ t.high ≤ (hull s rest).high := by
+  intro rest
+  induction rest with
+  | nil => intro s t ht; simp at ht; subst ht; simp [hull]
+  | cons u rest ih =>
+    intro s t ht
+    simp only [hull]
+    have key := ih ⟨min s.step u.step, min s.low u.low, max s.high u.high⟩
+    simp only [List.mem_cons] at ht
+    rcases ht with ht | ht | ht
+    · subst ht
+      have := key _ (List.mem_cons_self ..)
+      simp only at this
+      omega
+    · subst ht
+      have := key _ (List.mem_cons_self ..)
+      simp only at this
+      omega
+    · exact key t (List.mem_cons_of_mem _ ht)
+
+/-- What a measured body guarantees of every self-call, for every argument of
+the type: the measure falls by the hull's step, inside its interval, and stays
+a value of the type, so the decrement neither wraps nor faults. -/
+theorem measured_call (tmin tmax : Int) (b : Body) (h : bodyFrames tmin tmax b ≠ 0) :
+    ∃ step low high : Int, 1 ≤ step ∧ low ≤ high ∧
+      bodyFrames tmin tmax b = (high - low) / step + 2 ∧
+      ∀ n m, tmin ≤ n → n ≤ tmax → Calls tmin tmax n b m →
+        low ≤ n ∧ n ≤ high ∧ m ≤ n - step ∧ tmin ≤ m := by
+  unfold bodyFrames at h ⊢
+  generalize hsites : sites tmin tmax b tmin tmax = l at h ⊢
+  cases l with
+  | nil => simp [framesOf] at h
+  | cons s rest =>
+    rw [framesOf_cons] at h ⊢
+    split at h
+    · rename_i hall
+      simp only [hall, ↓reduceIte]
+      have hf := measuredFrames_ne_zero h
+      refine ⟨(hull s rest).step, (hull s rest).low, (hull s rest).high,
+        hf.1, hf.2.1, hf.2.2.2, ?_⟩
+      intro n m hl hh hc
+      obtain ⟨t, ht, h1, h2, h3⟩ := sites_cover tmin tmax n b m hc tmin tmax hl hh
+      rw [hsites] at ht
+      have hb := hull_bounds rest s t ht
+      have hne : measuredFrames t.step t.low t.high tmin ≠ 0 := by
+        have := List.all_eq_true.mp hall t ht
+        simpa using this
+      have hs := measuredFrames_ne_zero hne
+      omega
+    · contradiction
+
+/-- `Nested tmin tmax b n r`: entered with measure `n`, the body may be inside
+`r` nested self-calls, that is `r + 1` frames. -/
+inductive Nested (tmin tmax : Int) (b : Body) : Int → Nat → Prop where
+  | here (n : Int) : Nested tmin tmax b n 0
+  | deeper {n m : Int} {r : Nat} (h : Calls tmin tmax n b m) (rest : Nested tmin tmax b m r) :
+      Nested tmin tmax b n (r + 1)
+
+/-- **The measure bounds the depth.** Entered with any value of the measure's
+type, a measured body never nests more frames than its bound. -/
+theorem measured_depth (tmin tmax : Int) (b : Body) (h : bodyFrames tmin tmax b ≠ 0)
+    (n : Int) (r : Nat) (hl : tmin ≤ n) (hh : n ≤ tmax) (hn : Nested tmin tmax b n r) :
+    (r : Int) + 1 ≤ bodyFrames tmin tmax b := by
+  obtain ⟨step, low, high, hstep, hlh, hframes, hcall⟩ := measured_call tmin tmax b h
+  have descent : ∀ (n : Int) (r : Nat), Nested tmin tmax b n r → tmin ≤ n → n ≤ tmax →
+      r = 0 ∨ (n ≤ high ∧ low + ((r : Int) - 1) * step ≤ n) := by
+    intro n r hn
+    induction hn with
+    | here => intro _ _; exact Or.inl rfl
+    | @deeper n m r hc _ ih =>
+      intro hl hh
+      right
+      have c := hcall n m hl hh hc
+      refine ⟨c.2.1, ?_⟩
+      have e : ((r + 1 : Nat) : Int) - 1 = (r : Int) := by omega
+      rw [e]
+      rcases ih c.2.2.2 (by omega) with hz | ⟨_, hd⟩
+      · subst hz; simp; exact c.1
+      · have : ((r : Int) - 1) * step = (r : Int) * step - step := by
+          rw [Int.sub_mul, Int.one_mul]
+        omega
+  rw [hframes]
+  have hq : 0 ≤ (high - low) / step := Int.ediv_nonneg (by omega) (by omega)
+  rcases descent n r hn hl hh with hz | ⟨h1, h2⟩
+  · omega
+  · have : (r : Int) - 1 ≤ (high - low) / step :=
+      (Int.le_ediv_iff_mul_le (by omega)).mpr (by omega)
+    omega
+
+/-- **Termination**: no argument of the type starts an endless chain of nested
+self-calls. -/
+theorem measured_terminates (tmin tmax : Int) (b : Body) (h : bodyFrames tmin tmax b ≠ 0)
+    (chain : Nat → Int) (hl : tmin ≤ chain 0) (hh : chain 0 ≤ tmax) :
+    ¬ ∀ i, Calls tmin tmax (chain i) b (chain (i + 1)) := by
+  intro hall
+  have nested : ∀ (r i : Nat), Nested tmin tmax b (chain i) r := by
+    intro r
+    induction r with
+    | zero => intro i; exact .here _
+    | succ r ih => intro i; exact .deeper (hall i) (ih (i + 1))
+  have := measured_depth tmin tmax b h (chain 0) (bodyFrames tmin tmax b).toNat hl hh (nested _ 0)
+  omega
+
+/-- Fail-closed: a self-call that passes anything but the lowered measure
+leaves the body unmeasured, whatever guards surround it. -/
+theorem other_argument_refused (tmin tmax : Int) (b : Body) (low high : Int)
+    (hs : (⟨0, low, high⟩ : Site) ∈ sites tmin tmax b tmin tmax) :
+    bodyFrames tmin tmax b = 0 := by
+  unfold bodyFrames
+  generalize sites tmin tmax b tmin tmax = l at hs
+  cases l with
+  | nil => rfl
+  | cons s rest =>
+    rw [framesOf_cons]
+    split
+    · rename_i hall
+      have := List.all_eq_true.mp hall _ hs
+      simp [measuredFrames] at this
+    · rfl
+
+/-- The controls' library `sum` on `u8`: a cap `n + 193` (raises above 62), the
+base case `n - 1` (raises at 0), then `sum(n - 1)`. -/
+def cappedSum : Body :=
+  .guard (.add 193) (.guard (.sub 1) (.call (.lowered 1) .stop) .stop) .stop
+
+/-- 63 frames of `sum`, its guard the 64th. -/
+theorem capped_sum_frames : bodyFrames 0 255 cappedSum = 63 := by decide
+
+/-- Without the cap `sum` terminates, 256 frames deep: the measure is found and
+the depth bound refuses it. -/
+theorem uncapped_sum_frames :
+    bodyFrames 0 255 (.guard (.sub 1) (.call (.lowered 1) .stop) .stop) = 256 := by decide
+
+/-- A guard after the self-call, or on the other arm, does not dominate it. -/
+theorem guard_after_call_refused :
+    bodyFrames 0 255 (.guard (.add 193) (.call (.lowered 1) (.guard (.sub 1) .stop .stop)) .stop)
+      = 0 := by decide
+
+theorem guard_on_other_arm_refused :
+    bodyFrames 0 255 (.guard (.add 193) (.guard (.sub 1) .stop (.call (.lowered 1) .stop)) .stop)
+      = 0 := by decide
+
+/-- A divisor guard is no base case for a signed measure: a negative one passes
+it all the way down. For an unsigned one it is. -/
+theorem signed_divisor_guard_refused :
+    bodyFrames (-128) 127 (.guard .divisor (.call (.lowered 1) .stop) .stop) = 0 := by decide
+
+theorem unsigned_divisor_guard_measured :
+    bodyFrames 0 255 (.guard .divisor (.call (.lowered 5) .stop) .stop) = 0 ∧
+    bodyFrames 0 255 (.guard .divisor (.call (.lowered 1) .stop) .stop) = 256 := by decide
+
+/-! ### The depth over the call graph -/
+
+/-- A stack: `k` consecutive frames of `f`, at most its own bound, then a call
+of another function. `Stack own edges f n` is a stack of `n` frames whose
+outermost is `f`'s. -/
+inductive Stack (own : Nat → Nat) (edges : List (Nat × Nat)) : Nat → Nat → Prop where
+  | run {f k : Nat} (h : k ≤ own f) : Stack own edges f k
+  | enter {f c k n : Nat} (h : k ≤ own f) (he : (f, c) ∈ edges) (hne : f ≠ c)
+      (rest : Stack own edges c n) : Stack own edges f (k + n)
+
+/-- A weight that covers a function's own frames above each callee's weight
+bounds every stack. The Rust `Depths::of` computes the least such weight and
+refuses one over the route's bound. A cycle of several functions has no such
+weight when each has a frame, and refuses first. -/
+theorem stack_within_weight (own weight : Nat → Nat) (edges : List (Nat × Nat))
+    (hown : ∀ f, own f ≤ weight f)
+    (hedge : ∀ e ∈ edges, e.1 ≠ e.2 → own e.1 + weight e.2 ≤ weight e.1)
+    {f n : Nat} (h : Stack own edges f n) : n ≤ weight f := by
+  induction h with
+  | run hk => exact Nat.le_trans hk (hown _)
+  | enter hk he hne _ ih => have := hedge _ he hne; simp only at this; omega
+
+/-- Mutual recursion has no weight. -/
+theorem mutual_has_no_weight (own weight : Nat → Nat) (a b : Nat) (hne : a ≠ b)
+    (ha : 1 ≤ own a)
+    (hedge : ∀ e ∈ [(a, b), (b, a)], e.1 ≠ e.2 → own e.1 + weight e.2 ≤ weight e.1) : False := by
+  have h1 := hedge (a, b) (by simp) hne
+  have h2 := hedge (b, a) (by simp) (Ne.symm hne)
+  simp only at h1 h2
+  omega
+
+/-! ### Its place beside the budget rule -/
+
+/-- A checked measure of every function no closed run bounds admits what the
+budget rule refuses for want of a run, and changes nothing else. -/
+def measuredDecision (budget : Decision) (measured : Bool) : Decision :=
+  match budget, measured with
+  | .refuseLibrary, true => .admitted
+  | .refuseUnreached, true => .admitted
+  | d, _ => d
+
+/-- Without a measure every decision of the budget rule stands. -/
+theorem unmeasured_decides_as_budget (d : Decision) : measuredDecision d false = d := by
+  cases d <;> rfl
+
+/-- What the budget rule admits stays admitted. -/
+theorem budget_admission_kept (measured : Bool) :
+    measuredDecision .admitted measured = .admitted := by cases measured <;> rfl
+
+/-- A closed run that refused is never rescued by a measure. -/
+theorem measure_never_rescues_a_run (measured : Bool) :
+    measuredDecision .refuseRun measured = .refuseRun := by cases measured <;> rfl
+
+/-- An admission is the budget rule's or a measured function's. -/
+theorem measured_admission (d : Decision) (measured : Bool)
+    (h : measuredDecision d measured = .admitted) : d = .admitted ∨ measured = true := by
+  cases d <;> cases measured <;> simp [measuredDecision] at h ⊢
 
 end QCore.ScalarCallRecursion

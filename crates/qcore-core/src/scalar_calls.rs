@@ -45,11 +45,15 @@
 //! execution is its closed entry run, which the evaluator completes within
 //! [`MAX_DEPTH`] nested calls, [`MAX_CALLS`] invocations and [`MAX_STEPS`]
 //! evaluated expressions or refuses, and every recursive function must be
-//! invoked by that run ([`recursion_decision`]). A library module publishes no
-//! closed run, so a recursive function there still refuses. The effect rows
+//! invoked by that run ([`recursion_decision`]). A recursive function no closed
+//! run bounds — one of a library module, or one the run never invokes — needs a
+//! checked termination measure and a capped depth instead (card
+//! `SCALAR-CALL-RECURSION-TERMINATION-MEASURE`: [`crate::scalar_call_measure`],
+//! [`measured_decision`]). The effect rows
 //! close over each recursive component as a unit (every member derives what
 //! the component derives), and a post-check verifies that closure on every
 //! call edge (Lean `QCore.ScalarCallRecursion`).
+use crate::scalar_call_measure::{Depths, Unmeasured};
 pub use crate::scalar_types::ArithmeticError;
 pub use crate::scalar_types::FloatEffect;
 use crate::scalar_types::{self as st, Cmp, RecordedTarget, ScalarType};
@@ -451,6 +455,10 @@ pub struct Checked {
     uses_floats: bool,
     /// The functions in a cycle of the call graph (card `CONF-18`).
     recursive: BTreeSet<usize>,
+    /// The members of a cycle of two or more functions, and every function's
+    /// direct callees (card `SCALAR-CALL-RECURSION-TERMINATION-MEASURE`).
+    mutual: BTreeSet<usize>,
+    graph: Vec<BTreeSet<usize>>,
     /// The functions whose body writes a record field, or that call one
     /// (card `CONF-18`): those whose derived row holds `mut`.
     mut_functions: BTreeSet<usize>,
@@ -503,8 +511,28 @@ pub fn recursion_decision(
 pub fn mut_row_admitted(row_present: bool, declares_mut: bool, required: bool) -> bool {
     !row_present || declares_mut || !required
 }
-const LIBRARY_RECURSION: &str = "this function is recursive, and recursion on this route is bounded only by a closed entry run (call depth 64, 100000 calls, 100000 steps); a library module publishes no closed run, so its recursion has no checked bound";
-const UNREACHED_RECURSION: &str = "this function is recursive and the closed entry run never invokes it, so no run bounds its recursion; recursion on this route is admitted only under the closed run's call-depth, call-count and step budget";
+/// **The measure rule's place** (card `SCALAR-CALL-RECURSION-TERMINATION-MEASURE`;
+/// Lean `QCore.ScalarCallRecursion.measuredDecision`, bound by decision
+/// vectors): a checked measure for every function no closed run bounds admits
+/// what the budget rule refuses for want of a run. It changes no admission, and
+/// never rescues a run that refused.
+#[must_use]
+pub fn measured_decision(budget: RecursionDecision, measured: bool) -> RecursionDecision {
+    match budget {
+        RecursionDecision::RefuseLibrary | RecursionDecision::RefuseUnreached if measured => {
+            RecursionDecision::Admitted
+        }
+        other => other,
+    }
+}
+const LIBRARY_RECURSION: &str = "a library module publishes no closed run, so recursion in it needs a checked termination measure and a call depth of at most 64 for every argument";
+const UNREACHED_RECURSION: &str = "the closed entry run never invokes it, so no run bounds its recursion, which needs a checked termination measure and a call depth of at most 64 for every argument";
+fn unmeasured(rule: &str, why: &Unmeasured) -> Refusal {
+    bad(
+        why.function,
+        &format!("recursion bound of this function: {rule}; {}", why.reason),
+    )
+}
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Observation {
     /// The result when it is an `i32`.
@@ -636,42 +664,73 @@ impl Checked {
     }
     /// **The budget rule** (card `CONF-18`): the closed run of a zero-argument
     /// `entry`, admitted only when it completes within the route's bounds and
-    /// invokes every recursive function of the module. It is the observation
+    /// invokes every recursive function of the module, or when each one it
+    /// does not invoke is measured (card
+    /// `SCALAR-CALL-RECURSION-TERMINATION-MEASURE`). It is the observation
     /// an executable module publishes and the run its emitted C repeats.
     pub fn observe_admitted(&self, entry: usize) -> Result<Observation, Refusal> {
         let run = self.observe_tracked(entry, &[]);
         let unreached = match &run {
-            Ok((_, invoked)) => self
-                .recursive
-                .iter()
-                .copied()
-                .find(|id| !invoked.contains(id)),
-            Err(_) => None,
+            Ok((_, invoked)) => self.recursive.difference(invoked).copied().collect(),
+            Err(_) => BTreeSet::new(),
         };
-        match recursion_decision(
+        let budget = recursion_decision(
             !self.recursive.is_empty(),
             true,
             run.is_ok(),
-            unreached.is_none(),
-        ) {
-            RecursionDecision::Admitted => run.map(|(observation, _)| observation),
-            RecursionDecision::RefuseRun => run.map(|(observation, _)| observation),
-            RecursionDecision::RefuseUnreached => {
-                Err(bad(unreached.unwrap_or(entry), UNREACHED_RECURSION))
-            }
-            RecursionDecision::RefuseLibrary => Err(bad(entry, LIBRARY_RECURSION)),
+            unreached.is_empty(),
+        );
+        let (observation, invoked) = run?;
+        if budget == RecursionDecision::Admitted {
+            return Ok(observation);
+        }
+        // Every function the run did not enter that reaches such a recursion.
+        let measured = self.measure(
+            (0..self.graph.len())
+                .filter(|id| !invoked.contains(id) && self.reaches_any(*id, &unreached)),
+        );
+        match (measured_decision(budget, measured.is_ok()), measured) {
+            (RecursionDecision::Admitted, _) => Ok(observation),
+            (_, Err(why)) => Err(unmeasured(UNREACHED_RECURSION, &why)),
+            (_, Ok(())) => Err(bad(entry, UNREACHED_RECURSION)),
         }
     }
     /// A library module's half of the budget rule (card `CONF-18`): it
-    /// publishes no closed run, so no recursive function is bounded.
+    /// publishes no closed run, so a module with a recursive function is
+    /// admitted only when every function's depth is measured (card
+    /// `SCALAR-CALL-RECURSION-TERMINATION-MEASURE`).
     pub fn admit_library(&self) -> Result<(), Refusal> {
-        match recursion_decision(!self.recursive.is_empty(), false, false, false) {
-            RecursionDecision::Admitted => Ok(()),
-            _ => Err(bad(
-                self.recursive.first().copied().unwrap_or(0),
-                LIBRARY_RECURSION,
-            )),
+        let budget = recursion_decision(!self.recursive.is_empty(), false, false, false);
+        if budget == RecursionDecision::Admitted {
+            return Ok(());
         }
+        let measured = self.measure(0..self.graph.len());
+        match (measured_decision(budget, measured.is_ok()), measured) {
+            (RecursionDecision::Admitted, _) => Ok(()),
+            (_, Err(why)) => Err(unmeasured(LIBRARY_RECURSION, &why)),
+            (_, Ok(())) => Err(bad(0, LIBRARY_RECURSION)),
+        }
+    }
+    /// Whether each of `functions`, entered with any arguments, nests at most
+    /// [`MAX_DEPTH`] frames, its callees' included.
+    fn measure(&self, functions: impl Iterator<Item = usize>) -> Result<(), Unmeasured> {
+        let mut depths = Depths::new(&self.typed, &self.graph, &self.recursive, &self.mutual);
+        for id in functions {
+            depths.of(id)?;
+        }
+        Ok(())
+    }
+    /// Whether `id` is in `targets` or calls, transitively, a member of it.
+    fn reaches_any(&self, id: usize, targets: &BTreeSet<usize>) -> bool {
+        let mut seen = BTreeSet::from([id]);
+        let mut open = vec![id];
+        while let Some(next) = open.pop() {
+            if targets.contains(&next) {
+                return true;
+            }
+            open.extend(self.graph[next].iter().filter(|c| seen.insert(**c)));
+        }
+        false
     }
     fn observe_tracked(
         &self,
@@ -2100,6 +2159,12 @@ pub fn check_for_target(
         .flatten()
         .copied()
         .collect::<BTreeSet<_>>();
+    let mutual = components
+        .iter()
+        .filter(|component| component.len() > 1)
+        .flatten()
+        .copied()
+        .collect::<BTreeSet<_>>();
     fn visit(
         id: usize,
         g: &[BTreeSet<usize>],
@@ -2241,6 +2306,8 @@ pub fn check_for_target(
         float_effects,
         uses_floats,
         recursive,
+        mutual,
+        graph,
         mut_functions,
     })
 }

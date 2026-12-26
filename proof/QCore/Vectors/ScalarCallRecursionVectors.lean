@@ -46,4 +46,72 @@ theorem recursion_decision_vectors_hold :
 
 theorem recursion_decision_vectors_count : recursionDecisionVectors.length = 16 := by decide
 
+def narrowVectors : List (Guard × Int × Int × Int × Int × (Int × Int)) :=
+  [ (.add 193, 0, 255, 0, 255, (0, 62))
+  , (.sub 1, 0, 255, 0, 255, (1, 255))
+  , (.sub 1, 0, 255, 0, 62, (1, 62))
+  , (.divisor, 0, 255, 0, 255, (1, 255))
+  , (.add 0, 0, 255, 0, 255, (0, 255))
+  , (.divisor, (-128), 127, (-128), 127, ((-128), 127))
+  , (.divisor, (-128), 127, 0, 127, (1, 127))
+  , (.divisor, (-128), 127, (-128), 0, ((-128), (-1)))
+  , (.add (-5), (-128), 127, (-128), 127, ((-123), 127))
+  , (.sub (-5), (-128), 127, (-128), 127, ((-128), 122))
+  , (.add 2147483585, (-2147483648), 2147483647, (-2147483648), 2147483647, ((-2147483648), 62))
+  , (.add (-2147483648), (-2147483648), 2147483647, (-2147483648), 2147483647, (0, 2147483647))
+  , (.add 10, 0, 255, 3, 9, (3, 9))
+  , (.sub 100, 0, 255, 0, 62, (100, 62))
+  , (.add 18446744073709551553, 0, 18446744073709551615, 0, 18446744073709551615, (0, 62))
+  , (.add (-9223372036854775808), (-9223372036854775808), 9223372036854775807, (-9223372036854775808), 9223372036854775807, (0, 9223372036854775807))
+  ]
+
+theorem narrow_vectors_hold :
+    narrowVectors.all (fun (a0, a1, a2, a3, a4, expected) => narrow a0 a1 a2 a3 a4 == expected) = true := by
+  decide
+
+theorem narrow_vectors_count : narrowVectors.length = 16 := by decide
+
+def measuredFramesVectors : List (Int × Int × Int × Int × Int) :=
+  [ (1, 1, 62, 0, 63)
+  , (1, 1, 255, 0, 256)
+  , (5, 5, 255, 0, 52)
+  , (5, 4, 255, 0, 0)
+  , (1, 0, 255, 0, 0)
+  , (1, 1, 1, 0, 2)
+  , (0, 1, 62, 0, 0)
+  , ((-1), 1, 62, 0, 0)
+  , (1, 63, 62, 0, 0)
+  , (3, 3, 10, 0, 4)
+  , (3, 3, 9, 0, 4)
+  , (1, (-128), 127, (-128), 0)
+  , (1, (-127), 127, (-128), 256)
+  , (1, 0, 61, (-2147483648), 63)
+  , (1, 1, 2147483647, (-2147483648), 2147483648)
+  , (4, 1, 62, (-2147483648), 17)
+  , (1, 1, 18446744073709551614, 0, 18446744073709551615)
+  ]
+
+theorem measured_frames_vectors_hold :
+    measuredFramesVectors.all (fun (a0, a1, a2, a3, expected) => measuredFrames a0 a1 a2 a3 == expected) = true := by
+  decide
+
+theorem measured_frames_vectors_count : measuredFramesVectors.length = 17 := by decide
+
+def measuredDecisionVectors : List (Decision × Bool × Decision) :=
+  [ (.admitted, false, .admitted)
+  , (.admitted, true, .admitted)
+  , (.refuseLibrary, false, .refuseLibrary)
+  , (.refuseLibrary, true, .admitted)
+  , (.refuseRun, false, .refuseRun)
+  , (.refuseRun, true, .refuseRun)
+  , (.refuseUnreached, false, .refuseUnreached)
+  , (.refuseUnreached, true, .admitted)
+  ]
+
+theorem measured_decision_vectors_hold :
+    measuredDecisionVectors.all (fun (a0, a1, expected) => measuredDecision a0 a1 == expected) = true := by
+  decide
+
+theorem measured_decision_vectors_count : measuredDecisionVectors.length = 8 := by decide
+
 end QCore.Vectors.ScalarCallRecursionVectors

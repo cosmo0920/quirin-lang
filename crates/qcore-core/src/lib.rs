@@ -246,6 +246,7 @@ pub mod condvar_join;
 // Card W47-FLB-LIB-LIFECYCLE (gateway rule 10q as amended, C04.11).
 pub mod paired_lifecycle;
 
+pub mod scalar_call_measure;
 pub mod scalar_calls;
 
 // Card W48-QR-SCALAR-TYPES: the fixed-width scalar table of `.qr` sources.

@@ -195,6 +195,620 @@
           }
         }
       ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 16,
+      "fields": [
+        {
+          "ctor_arities": {
+            "add": 1,
+            "divisor": 0,
+            "sub": 1
+          },
+          "lean_kind": "ctor",
+          "lean_type": "Guard",
+          "name": "guard"
+        },
+        {
+          "lean_kind": "int",
+          "lean_type": "Int",
+          "name": "type_min"
+        },
+        {
+          "lean_kind": "int",
+          "lean_type": "Int",
+          "name": "type_max"
+        },
+        {
+          "lean_kind": "int",
+          "lean_type": "Int",
+          "name": "low"
+        },
+        {
+          "lean_kind": "int",
+          "lean_type": "Int",
+          "name": "high"
+        }
+      ],
+      "lean_fn": "narrow",
+      "lean_output_type": "Int × Int",
+      "name": "narrow",
+      "output_kind": "pair_int",
+      "vectors": [
+        {
+          "expected": [
+            0,
+            62
+          ],
+          "id": "u8_cap_62",
+          "input": {
+            "guard": {
+              "args": [
+                193
+              ],
+              "ctor": "add"
+            },
+            "high": 255,
+            "low": 0,
+            "type_max": 255,
+            "type_min": 0
+          }
+        },
+        {
+          "expected": [
+            1,
+            255
+          ],
+          "id": "u8_at_least_1",
+          "input": {
+            "guard": {
+              "args": [
+                1
+              ],
+              "ctor": "sub"
+            },
+            "high": 255,
+            "low": 0,
+            "type_max": 255,
+            "type_min": 0
+          }
+        },
+        {
+          "expected": [
+            1,
+            62
+          ],
+          "id": "u8_at_least_1_after_cap",
+          "input": {
+            "guard": {
+              "args": [
+                1
+              ],
+              "ctor": "sub"
+            },
+            "high": 62,
+            "low": 0,
+            "type_max": 255,
+            "type_min": 0
+          }
+        },
+        {
+          "expected": [
+            1,
+            255
+          ],
+          "id": "u8_divisor",
+          "input": {
+            "guard": "divisor",
+            "high": 255,
+            "low": 0,
+            "type_max": 255,
+            "type_min": 0
+          }
+        },
+        {
+          "expected": [
+            0,
+            255
+          ],
+          "id": "u8_add_zero",
+          "input": {
+            "guard": {
+              "args": [
+                0
+              ],
+              "ctor": "add"
+            },
+            "high": 255,
+            "low": 0,
+            "type_max": 255,
+            "type_min": 0
+          }
+        },
+        {
+          "expected": [
+            -128,
+            127
+          ],
+          "id": "i8_divisor_proves_nothing",
+          "input": {
+            "guard": "divisor",
+            "high": 127,
+            "low": -128,
+            "type_max": 127,
+            "type_min": -128
+          }
+        },
+        {
+          "expected": [
+            1,
+            127
+          ],
+          "id": "i8_divisor_at_low_zero",
+          "input": {
+            "guard": "divisor",
+            "high": 127,
+            "low": 0,
+            "type_max": 127,
+            "type_min": -128
+          }
+        },
+        {
+          "expected": [
+            -128,
+            -1
+          ],
+          "id": "i8_divisor_at_high_zero",
+          "input": {
+            "guard": "divisor",
+            "high": 0,
+            "low": -128,
+            "type_max": 127,
+            "type_min": -128
+          }
+        },
+        {
+          "expected": [
+            -123,
+            127
+          ],
+          "id": "i8_add_negative",
+          "input": {
+            "guard": {
+              "args": [
+                -5
+              ],
+              "ctor": "add"
+            },
+            "high": 127,
+            "low": -128,
+            "type_max": 127,
+            "type_min": -128
+          }
+        },
+        {
+          "expected": [
+            -128,
+            122
+          ],
+          "id": "i8_sub_negative",
+          "input": {
+            "guard": {
+              "args": [
+                -5
+              ],
+              "ctor": "sub"
+            },
+            "high": 127,
+            "low": -128,
+            "type_max": 127,
+            "type_min": -128
+          }
+        },
+        {
+          "expected": [
+            -2147483648,
+            62
+          ],
+          "id": "i32_cap_62",
+          "input": {
+            "guard": {
+              "args": [
+                2147483585
+              ],
+              "ctor": "add"
+            },
+            "high": 2147483647,
+            "low": -2147483648,
+            "type_max": 2147483647,
+            "type_min": -2147483648
+          }
+        },
+        {
+          "expected": [
+            0,
+            2147483647
+          ],
+          "id": "i32_at_least_0",
+          "input": {
+            "guard": {
+              "args": [
+                -2147483648
+              ],
+              "ctor": "add"
+            },
+            "high": 2147483647,
+            "low": -2147483648,
+            "type_max": 2147483647,
+            "type_min": -2147483648
+          }
+        },
+        {
+          "expected": [
+            3,
+            9
+          ],
+          "id": "u8_wider_guard_keeps_interval",
+          "input": {
+            "guard": {
+              "args": [
+                10
+              ],
+              "ctor": "add"
+            },
+            "high": 9,
+            "low": 3,
+            "type_max": 255,
+            "type_min": 0
+          }
+        },
+        {
+          "expected": [
+            100,
+            62
+          ],
+          "id": "u8_contradictory_is_empty",
+          "input": {
+            "guard": {
+              "args": [
+                100
+              ],
+              "ctor": "sub"
+            },
+            "high": 62,
+            "low": 0,
+            "type_max": 255,
+            "type_min": 0
+          }
+        },
+        {
+          "expected": [
+            0,
+            62
+          ],
+          "id": "u64_cap_62",
+          "input": {
+            "guard": {
+              "args": [
+                18446744073709551553
+              ],
+              "ctor": "add"
+            },
+            "high": 18446744073709551615,
+            "low": 0,
+            "type_max": 18446744073709551615,
+            "type_min": 0
+          }
+        },
+        {
+          "expected": [
+            0,
+            9223372036854775807
+          ],
+          "id": "i64_at_least_0",
+          "input": {
+            "guard": {
+              "args": [
+                -9223372036854775808
+              ],
+              "ctor": "add"
+            },
+            "high": 9223372036854775807,
+            "low": -9223372036854775808,
+            "type_max": 9223372036854775807,
+            "type_min": -9223372036854775808
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 17,
+      "fields": [
+        {
+          "lean_kind": "int",
+          "lean_type": "Int",
+          "name": "step"
+        },
+        {
+          "lean_kind": "int",
+          "lean_type": "Int",
+          "name": "low"
+        },
+        {
+          "lean_kind": "int",
+          "lean_type": "Int",
+          "name": "high"
+        },
+        {
+          "lean_kind": "int",
+          "lean_type": "Int",
+          "name": "type_min"
+        }
+      ],
+      "lean_fn": "measuredFrames",
+      "lean_output_type": "Int",
+      "name": "measured_frames",
+      "output_kind": "int",
+      "vectors": [
+        {
+          "expected": 63,
+          "id": "u8_capped",
+          "input": {
+            "high": 62,
+            "low": 1,
+            "step": 1,
+            "type_min": 0
+          }
+        },
+        {
+          "expected": 256,
+          "id": "u8_uncapped",
+          "input": {
+            "high": 255,
+            "low": 1,
+            "step": 1,
+            "type_min": 0
+          }
+        },
+        {
+          "expected": 52,
+          "id": "u8_step_5",
+          "input": {
+            "high": 255,
+            "low": 5,
+            "step": 5,
+            "type_min": 0
+          }
+        },
+        {
+          "expected": 0,
+          "id": "u8_step_past_zero",
+          "input": {
+            "high": 255,
+            "low": 4,
+            "step": 5,
+            "type_min": 0
+          }
+        },
+        {
+          "expected": 0,
+          "id": "u8_unguarded",
+          "input": {
+            "high": 255,
+            "low": 0,
+            "step": 1,
+            "type_min": 0
+          }
+        },
+        {
+          "expected": 2,
+          "id": "one_call",
+          "input": {
+            "high": 1,
+            "low": 1,
+            "step": 1,
+            "type_min": 0
+          }
+        },
+        {
+          "expected": 0,
+          "id": "step_zero",
+          "input": {
+            "high": 62,
+            "low": 1,
+            "step": 0,
+            "type_min": 0
+          }
+        },
+        {
+          "expected": 0,
+          "id": "step_negative",
+          "input": {
+            "high": 62,
+            "low": 1,
+            "step": -1,
+            "type_min": 0
+          }
+        },
+        {
+          "expected": 0,
+          "id": "empty_interval",
+          "input": {
+            "high": 62,
+            "low": 63,
+            "step": 1,
+            "type_min": 0
+          }
+        },
+        {
+          "expected": 4,
+          "id": "inexact_step",
+          "input": {
+            "high": 10,
+            "low": 3,
+            "step": 3,
+            "type_min": 0
+          }
+        },
+        {
+          "expected": 4,
+          "id": "exact_step",
+          "input": {
+            "high": 9,
+            "low": 3,
+            "step": 3,
+            "type_min": 0
+          }
+        },
+        {
+          "expected": 0,
+          "id": "i8_unguarded",
+          "input": {
+            "high": 127,
+            "low": -128,
+            "step": 1,
+            "type_min": -128
+          }
+        },
+        {
+          "expected": 256,
+          "id": "i8_to_the_minimum",
+          "input": {
+            "high": 127,
+            "low": -127,
+            "step": 1,
+            "type_min": -128
+          }
+        },
+        {
+          "expected": 63,
+          "id": "i32_guarded_at_0",
+          "input": {
+            "high": 61,
+            "low": 0,
+            "step": 1,
+            "type_min": -2147483648
+          }
+        },
+        {
+          "expected": 2147483648,
+          "id": "i32_uncapped",
+          "input": {
+            "high": 2147483647,
+            "low": 1,
+            "step": 1,
+            "type_min": -2147483648
+          }
+        },
+        {
+          "expected": 17,
+          "id": "i32_step_overshoots_zero",
+          "input": {
+            "high": 62,
+            "low": 1,
+            "step": 4,
+            "type_min": -2147483648
+          }
+        },
+        {
+          "expected": 18446744073709551615,
+          "id": "u64_nearly_uncapped",
+          "input": {
+            "high": 18446744073709551614,
+            "low": 1,
+            "step": 1,
+            "type_min": 0
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 8,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "Decision",
+          "name": "budget"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "measured"
+        }
+      ],
+      "lean_fn": "measuredDecision",
+      "lean_output_type": "Decision",
+      "name": "measured_decision",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "admitted",
+          "id": "admitted_unmeasured",
+          "input": {
+            "budget": "admitted",
+            "measured": false
+          }
+        },
+        {
+          "expected": "admitted",
+          "id": "admitted_measured",
+          "input": {
+            "budget": "admitted",
+            "measured": true
+          }
+        },
+        {
+          "expected": "refuseLibrary",
+          "id": "refuseLibrary_unmeasured",
+          "input": {
+            "budget": "refuseLibrary",
+            "measured": false
+          }
+        },
+        {
+          "expected": "admitted",
+          "id": "refuseLibrary_measured",
+          "input": {
+            "budget": "refuseLibrary",
+            "measured": true
+          }
+        },
+        {
+          "expected": "refuseRun",
+          "id": "refuseRun_unmeasured",
+          "input": {
+            "budget": "refuseRun",
+            "measured": false
+          }
+        },
+        {
+          "expected": "refuseRun",
+          "id": "refuseRun_measured",
+          "input": {
+            "budget": "refuseRun",
+            "measured": true
+          }
+        },
+        {
+          "expected": "refuseUnreached",
+          "id": "refuseUnreached_unmeasured",
+          "input": {
+            "budget": "refuseUnreached",
+            "measured": false
+          }
+        },
+        {
+          "expected": "admitted",
+          "id": "refuseUnreached_measured",
+          "input": {
+            "budget": "refuseUnreached",
+            "measured": true
+          }
+        }
+      ]
     }
   ]
 }
