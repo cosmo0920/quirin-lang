@@ -14,7 +14,7 @@
 
 //! C11 emission and translation-validation support for cleanup-explicit CFGs.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::{self, Write as _};
 
 use crate::ResourceId;
@@ -121,6 +121,35 @@ static void q_release(void **slot, uint64_t identity)
 
 ",
     );
+
+    // Card `LOOP-SUMMARY-EMISSION`: each called function once, before the
+    // function that calls it. A program with no such call moves no byte.
+    let mut callees = BTreeMap::new();
+    for block in cfg.blocks() {
+        let CfgTerminator::BoundedCall { call, .. } = block.terminator() else {
+            continue;
+        };
+        let function = call.function();
+        if function.name() == cfg.function()
+            || callees
+                .insert(function.name(), function)
+                .is_some_and(|other| other != function)
+        {
+            return Err(CEmitError::CollidingFunction(function.name().to_owned()));
+        }
+    }
+    for function in callees.values() {
+        let tag = function
+            .error()
+            .map(|error| {
+                cfg.error_abi()
+                    .variant(error)
+                    .map(|variant| format!("QERR_{}", upper_identifier(variant.name())))
+                    .ok_or_else(|| CEmitError::UnknownErrorName(error.to_owned()))
+            })
+            .transpose()?;
+        function.emit(tag.as_deref(), &mut output);
+    }
 
     writeln!(
         output,
@@ -276,6 +305,23 @@ fn emit_terminator(
             writeln!(output, "        goto {};", target_label(cfg, *else_block)?).unwrap();
             writeln!(output, "    }}").unwrap();
         }
+        CfgTerminator::BoundedCall {
+            call,
+            success,
+            failure,
+        } => match failure {
+            Some(failure) => {
+                writeln!(output, "    if ({} == QERR_NONE) {{", call.emit()).unwrap();
+                writeln!(output, "        goto {};", target_label(cfg, *success)?).unwrap();
+                writeln!(output, "    }} else {{").unwrap();
+                writeln!(output, "        goto {};", target_label(cfg, *failure)?).unwrap();
+                writeln!(output, "    }}").unwrap();
+            }
+            None => {
+                writeln!(output, "    (void){};", call.emit()).unwrap();
+                writeln!(output, "    goto {};", target_label(cfg, *success)?).unwrap();
+            }
+        },
         CfgTerminator::ReturnOk(value) => {
             writeln!(output, "    q_result.ok = true;").unwrap();
             writeln!(output, "    q_result.value = {};", c_i32(*value)).unwrap();
@@ -465,6 +511,9 @@ pub enum CEmitError {
     MissingBlock(usize),
     UnknownErrorTag(ErrorTag),
     CollidingErrorSymbol(String),
+    /// Two different functions would share one C name.
+    CollidingFunction(String),
+    UnknownErrorName(String),
     MalformedOutput,
     PayloadOnErrorOutput,
 }

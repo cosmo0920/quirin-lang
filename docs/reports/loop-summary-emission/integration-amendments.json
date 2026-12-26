@@ -1,0 +1,25 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "LOOP-SUMMARY-EMISSION",
+ "base": "68ec4a45e",
+ "measured_tip": "10d5dc9c4",
+ "increment_paragraph": "**LOOP-SUMMARY-EMISSION** (base `68ec4a45e`, discharges the follow-up of the same name, row R06; [report](../../reports/loop-summary-emission/README.md)). A parameter-bounded `[| #summarize |]` loop now runs. On the sequential route a call `NAME(ARG, …);` passes integer literals or `i32` constants to a function whose loops are bounded by its fixed-width integer parameters; a value the parameter cannot hold is refused (`Q020`), never wrapped. The emitter writes the function once as a C loop whose counter has the parameter's type and a strict comparison, so it ends at the type's maximum without overflow. Native runs at 0, 1, a middle count and the `u8`, `i8` and `u16` maxima equal the reference trace and are covered by the admitted summary, and an empty `i32` loop runs 2147483647 iterations under UBSan while its `<=` twin overflows. The `u32`, `i64` and `u64` maxima are model evidence only. `QCore.SourceLoopEmission` models the counter, the argument decision, the coverage and the custody of repeated iterations; it is not a refinement of the emitted C (Lean audits +1). Nonzero-net maxima keep `Q200` and every other argument-passing call keeps `Q500`.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "LOOP-SUMMARY-EMISSION",
+   "operation": "retire",
+   "source": "docs/reports/loop-summary-emission/README.md",
+   "why": "DISCHARGED: an argument-passing call on the sequential route reaches a parameter-bounded summarized loop (crates/qcore-verification/src/driver/loop_call.rs), the emitter writes it as a C loop over the parameter (crates/qcore-core/src/bounded_call.rs), and compiler/tests/source_loop_emission.rs compares native runs at 0, 1, 128 and the u8, i8 and u16 maxima with the reference trace and the admitted summary. An i32 loop at its maximum ends under UBSan and its `<=` twin overflows. QCore.SourceLoopEmission.emitted_count_is_covered uses source_maximum_covers_every_count. The u32, i64 and u64 maxima are not feasible natively and are stated by emitted_loop_never_overflows in the model."
+  },
+  {
+   "id": "LOOP-SUMMARY-PARAMETER-FORWARDING",
+   "operation": "register",
+   "recorded_by": "LOOP-SUMMARY-EMISSION",
+   "source": "docs/reports/loop-summary-emission/README.md",
+   "title": "A summarized loop's argument may not be the caller's own parameter",
+   "text": "The argument-passing call of source.loop-summary.v1 admits an integer literal or an i32 constant (driver/loop_call.rs::read_loop_call). An argument that names the caller's own parameter keeps its Q500, and a called function calls nothing, so a count cannot pass through two functions and an acquiring loop is reached from the entry only. DISCHARGE: admit a parameter as an argument when the callee's parameter holds every value of its type, emit the intermediate function, compose the reference trace through both calls, extend QCore.SourceLoopEmission with the composed count, and run it natively at several counts."
+  }
+ ],
+ "profiles": []
+}

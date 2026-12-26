@@ -1255,6 +1255,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [loop-reacquisition-leak-accusation](archive/language-and-tooling/loop-reacquisition-leak-accusation/README.md) | LOOP-REACQUISITION-LEAK-ACCUSATION: a leak joined across a refused re-acquisition |
 
+| [loop-summary-emission](loop-summary-emission/README.md) | LOOP-SUMMARY-EMISSION: a parameter-bounded loop is called, emitted and run |
+
 | [loop-unroll-budget](archive/language-and-tooling/loop-unroll-budget/README.md) | LOOP-UNROLL-BUDGET — the three-layer unrolling budget (wave 26) |
 
 | [loop-v1](archive/language-and-tooling/loop-v1/README.md) | LOOP-V1 — the first checked source loop (wave 25) |

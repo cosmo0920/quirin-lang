@@ -272,7 +272,7 @@ artifact and checking boundary.
 | `source.pipe.v1` | `pipe::desugar_pipes` (`Pipe`, `Q036`–`Q038`) | Parse-time `\|>` pipeline chain desugaring into hygienic `qcore__pipeN` temporaries over call stages, call-shaped model intrinsics, `print`/`log` sinks, and terminal `drop`, plus the per-file positional operator gate (`§L14.C.1`). |
 | `source.branch.v1` | `cleanup_lowering` (`Branch`, `Q044`–`Q046`) | Sequential `if (COND) { ... } else { ... }` over a two-sorted decidable condition tier (`\|\|`, `&&`, `!`, comparisons, parenthesized `\|`/`^`/`&`) with C-compatible precedence, arm `return` continuation hoisting, neutral calls, and strict custody-join agreement (`§L14.C.2`). |
 | `source.loop.v1` | `source_loop` (`Loop`, `Q097`–`Q099`) | Bounded counted `for i in 0..BOUND { ... }` loops on buffer and composed string/buffer routes: exact bounded unrolling at check time, real C `for` emission, per-iteration custody identity, and the 256 / `[#unroll]` / 4096 / 8192 budget (`§L14.C.3`). |
-| `source.loop-summary.v1` | `source_loop_summary` (`Loop`, `Q097`–`Q099`; `ResourceFlow`, `Q200`) | `[\| #summarize \|] for i in 0..BOUND { ... }` on the sequential route (`source.exec12`): the bound's `LoopBoundEvidence` (a count is `Exact`, a fixed-width integer parameter is `AtMost(TYPE::MAX)`) summarized by `summarize_general_loop`, a nonzero-net maximum refused (`§L10`, `R06`). |
+| `source.loop-summary.v1` | `source_loop_summary` (`Loop`, `Q097`–`Q099`; `ResourceFlow`, `Q200`) | `[\| #summarize \|] for i in 0..BOUND { ... }` on the sequential route (`source.exec12`): the bound's `LoopBoundEvidence` (a count is `Exact`, a fixed-width integer parameter is `AtMost(TYPE::MAX)`) summarized by `summarize_general_loop`, a nonzero-net maximum refused (`§L10`, `R06`). A call `NAME(ARG, …);` that passes integers to a function with parameter-bounded loops runs them as C loops (`Q020` for an argument its parameter cannot hold). |
 | `source.std-io.v1` | `source_std_io` (`StandardIo`, `Q028`–`Q031`; composed `Q043`, `Q050`) | Opt-in `std.fmt`, `std.io`, `std.logger` line statements (`print`, `log`, `flush`, `log_level`), plus checked compositions `source.std-io-extern.v1` (with `borrow NAME` live-identity rendering) and `source.std-io-tasks.v1` (with `qcore.obs-reordering.v1` worker windows) (`§L14.D.1`). |
 | `source.event.v1` | `source_event` (`Event`, `Q058`–`Q062`, `Q074`) | Opt-in `std.event` single-threaded reactor (`event open`/`close`, `endpoints`, `watch`/`unwatch`, `wake` with optional byte, `dispatch ready`/`idle`), single-ready determinism guard, and drained-byte rendering composition (`§L14.D.2`). |
 | `source.socket.v1` | `source_socket` (`StandardSocket`, `Q080`–`Q089`, `Q664`) | Opt-in `std.socket` loopback TCP/UDP state machine, ephemeral or declared IPv4/IPv6 ports (`IPV6_V6ONLY = 1`), `watch`/`unwatch` reactor loan composition, and `disjoint A B;` derived protocol-cell checks (`§L14.D.3`). |
@@ -1587,8 +1587,8 @@ decides the evidence, and the evidence is never declared:
 - a **parameter** of a fixed-width integer type is `AtMost(TYPE::MAX)`: the
   loop runs `max(0, n)` times. A nonzero-net body is refused (`Q200`), one
   iteration must be the identity on custody (`Q099`), and the identity models
-  check one representative iteration. Such a loop is never emitted: the entry
-  takes no parameter and a direct call names a zero-parameter function.
+  check one representative iteration. The loop runs when an argument-passing
+  call reaches it (below).
 
 A `bool`, float, `isize` or `usize` parameter, a count outside `1 ..= 4096`
 (`Q098`), any other body statement or exit form, a misplaced or malformed
@@ -1597,12 +1597,38 @@ attribute and a loop inside a branch arm (`Q097`) are refused. An unattributed
 exact count, because this route's resource identities are literals
 (`LOOP-SUMMARY-ITERATION-IDENTITY`).
 
+**Running a parameter-bounded loop (card `LOOP-SUMMARY-EMISSION`).** The entry
+takes no parameter, so such a loop runs only through a call `NAME(ARG, …);` at
+the top level of a body, where `NAME` returns `unit`, takes fixed-width
+integers only, calls nothing, has at least one parameter-bounded loop and is
+otherwise succeeding acquisitions and drops that name at most one error.
+
+- An argument is an integer literal, which takes the parameter's type, or a
+  constant `let`, which is an `i32` and passes to an `i32` parameter only. A
+  value the parameter cannot hold, a constant of another type and a wrong
+  argument count are refused (`Q020`); nothing wraps, truncates or converts.
+- The caller is charged the callee's summary, which is the maximum's. The
+  reference observation is exact: the trace of the `max(0, n)` iterations that
+  run. A caller whose calls publish more than 262144 custody events is refused
+  (`Q098`), never truncated.
+- The emitted function takes the count at run time and loops with
+  `for (T i = 0; i < n; i++)`, the counter in the parameter's own type `T`.
+  The increment runs only when `i < n`, and `n` is at most `T`'s maximum, so the
+  counter never exceeds `n`: at `n = T_MAX` the loop runs `T_MAX` times and
+  ends. With `<=` it would overflow there.
+- An allocation the C library refuses takes the callee's cleanup, then the
+  caller's, and raises the callee's one error.
+- The callee's identities must not be the caller's (`Q202`). A trace identity
+  names an acquisition site, so it repeats across iterations.
+
+Every other argument-passing call on this route keeps its `Q500`.
+
 > **Implementation & Provenance.** `crates/qcore-core/src/resource_flow.rs`,
-> `crates/qcore-core/src/source_loop_summary.rs`,
+> `crates/qcore-core/src/{source_loop_summary,bounded_call}.rs`,
 > `crates/qcore-frontend/src/whole_program.rs`,
-> `crates/qcore-verification/src/driver/loop_summary.rs`,
-> `proof/QCore/{Flow,SourceLoop,CountedLoopMeasure,SourceLoopSummary}.lean`;
-> review repair `R06`, cards `LOOP-V1`, `CONF-14`.
+> `crates/qcore-verification/src/driver/{loop_summary,loop_call}.rs`,
+> `proof/QCore/{Flow,SourceLoop,CountedLoopMeasure,SourceLoopSummary,SourceLoopEmission}.lean`;
+> review repair `R06`, cards `LOOP-V1`, `CONF-14`, `LOOP-SUMMARY-EMISSION`.
 
 ---
 
@@ -4367,7 +4393,7 @@ Governs counted bounded loops `for NAME in 0..BOUND { … }` (using exact check-
     2. **Checked statement licence (`#bound < N`):** Refuses if `BOUND >= N`, if `N > 4097` (checked on the attribute alone before reading `BOUND`), or if `N <= 1` (`#bound < 1` / `< 0` licenses zero valid loops).
     3. **Absolute ceilings (`4096` iterations / `8192` unrolled events):** Single loop `BOUND > 4096` or nested-loop unrolled event product `> 8192`.
 * **`Q099` — Non-identity per-iteration custody:** A single iteration of the loop body leaves the ownership ledger with different live resources, bindings, or footprints than on entry (enforcing custody neutrality even at `BOUND = 1`, complementing multi-iteration `Q054` / `Q078` unrolled checks).
-* **`source.loop-summary.v1` (`CONF-14`, sequential route):** `Q097` for a `[| #summarize |]` clause list with anything after `summarize`, one not followed by a `for`, a summarized loop inside a branch arm, a header outside `for NAME in 0..BOUND`, and any body statement other than a succeeding acquisition or a `drop` (exits, checks, calls, moves, constants, nested blocks, shadowing bindings); `Q098` for a count outside `1 ..= 4096`, an unrolled body above 8192 events, a name that is neither a constant nor a parameter, and a `bool`, float, `isize` or `usize` parameter; `Q099` for a parameter-bounded body that is not the identity on custody and for an exact count above one over a body that acquires (`LOOP-SUMMARY-ITERATION-IDENTITY`). A nonzero-net body under a parameter bound is the model's `Q200`.
+* **`source.loop-summary.v1` (`CONF-14`, sequential route):** `Q097` for a `[| #summarize |]` clause list with anything after `summarize`, one not followed by a `for`, a summarized loop inside a branch arm, a header outside `for NAME in 0..BOUND`, and any body statement other than a succeeding acquisition or a `drop` (exits, checks, calls, moves, constants, nested blocks, shadowing bindings); `Q098` for a count outside `1 ..= 4096`, an unrolled body above 8192 events, a name that is neither a constant nor a parameter, and a `bool`, float, `isize` or `usize` parameter; `Q099` for a parameter-bounded body that is not the identity on custody and for an exact count above one over a body that acquires (`LOOP-SUMMARY-ITERATION-IDENTITY`). A nonzero-net body under a parameter bound is the model's `Q200`. An argument-passing call of such a function (`LOOP-SUMMARY-EMISSION`) is `Q020` for an argument its parameter cannot hold or a wrong argument count, `Q098` for a trace above 262144 events, and `Q500` for a callee, argument or position outside the admitted shape.
 
 *Provenance:* Cards `PIPE-OPERATOR`, `PIPE-CHAIN`, `PIPE-SCALAR-RESULT`, `PIPE-INTRINSIC-STAGE`, `PIPE-DROP-STAGE`, `IF-STATEMENT`, `IF-ARMS`, `OR-AND-LOWERING`, `BITWISE-CONDITIONS`, `LOOP-V1`, `LOOP-UNROLL-BUDGET`, `W48-QR-SCALAR-TYPES-R5`, `W48-QR-FLOAT-BUFFER-PAYLOADS`, `W48-QR-CLOSURES`.
 

@@ -384,16 +384,16 @@ fn a_maximum_whose_total_overflows_is_refused() {
 }
 
 #[test]
-fn a_maximum_count_loop_is_never_emitted() {
-    // The entry takes no parameter, so a parameter-bounded loop never reaches
-    // C emission or the reference interpreter.
+fn a_maximum_count_loop_is_not_in_an_entry_or_a_zero_argument_callee() {
+    // The entry takes no parameter. The one call that reaches such a loop
+    // passes it a count (`source_loop_emission.rs`).
     assert_eq!(
         code(
             "error Failure { Failed; }\n\nfn main(n: u8) -> i32 {\n    [| #summarize |]\n    for i in 0..n { }\n    return 0;\n}\n"
         ),
         "Q020"
     );
-    // A helper with a parameter cannot be called on this route.
+    // A helper with a parameter cannot be called without its argument.
     assert_eq!(
         code(
             "error Failure { Failed; }\n\nfn helper(n: u8) -> unit {\n    [| #summarize |]\n    for i in 0..n { }\n    return;\n}\n\nfn main() -> i32 {\n    helper();\n    return 0;\n}\n"

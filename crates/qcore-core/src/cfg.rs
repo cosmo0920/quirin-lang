@@ -18,6 +18,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use crate::ResourceId;
+use crate::bounded_call::BoundedCall;
 use crate::cleanup_lowering::BranchCondition;
 
 pub type BlockId = usize;
@@ -107,6 +108,15 @@ pub enum CfgTerminator {
         condition: BranchCondition,
         then_block: BlockId,
         else_block: BlockId,
+    },
+    /// A call that passes integers to a function with parameter-bounded loops
+    /// (card `LOOP-SUMMARY-EMISSION`). `failure` is the cleanup edge a refused
+    /// allocation inside the callee takes; it is absent exactly when the
+    /// callee acquires nothing.
+    BoundedCall {
+        call: BoundedCall,
+        success: BlockId,
+        failure: Option<BlockId>,
     },
     ReturnOk(i32),
     ReturnError(ErrorTag),
@@ -225,6 +235,26 @@ impl TypedCfg {
                 } => {
                     require_block(&block_map, *then_block)?;
                     require_block(&block_map, *else_block)?;
+                }
+                CfgTerminator::BoundedCall {
+                    call,
+                    success,
+                    failure,
+                } => {
+                    if let Some(shared) = call
+                        .function()
+                        .resources()
+                        .iter()
+                        .find(|resource| resource_set.contains(resource))
+                    {
+                        return Err(CfgError::DuplicateResource(*shared));
+                    }
+                    require_block(&block_map, *success)?;
+                    match (call.function().error(), failure) {
+                        (Some(_), Some(failure)) => require_block(&block_map, *failure)?,
+                        (None, None) => {}
+                        _ => return Err(CfgError::BoundedCallErrorEdge),
+                    }
                 }
                 CfgTerminator::ReturnOk(_) => {}
                 CfgTerminator::ReturnError(tag) => {
@@ -376,6 +406,12 @@ pub fn interpret_cfg(cfg: &TypedCfg) -> Result<ExecutionObservation, CfgError> {
                     *else_block
                 };
             }
+            CfgTerminator::BoundedCall { call, success, .. } => {
+                // The callee leaves the ledger as it found it, and its
+                // identities are disjoint from this graph's (`TypedCfg::new`).
+                trace.extend(call.trace());
+                block_id = *success;
+            }
             CfgTerminator::ReturnOk(value) => {
                 let value = *value;
                 if !live.is_empty() {
@@ -430,6 +466,9 @@ pub enum CfgError {
     LiveResourcesAtExit(Vec<ResourceId>),
     PayloadOnErrorExit(Vec<ResourceId>),
     StepLimitExceeded,
+    /// A bounded call's cleanup edge does not match whether its callee can
+    /// fail (card `LOOP-SUMMARY-EMISSION`).
+    BoundedCallErrorEdge,
 }
 
 impl fmt::Display for CfgError {

@@ -41,15 +41,13 @@
 //!   models are checked on one representative iteration and the flow model is
 //!   given the summary.
 //!
-//! # Why a maximum-count loop is never emitted
+//! # How a maximum-count loop is emitted
 //!
-//! A parameter exists only in a function that is not the executable entry —
-//! the entry takes no parameters (`Q020`) — and a direct call on this route
-//! names a zero-parameter function only. So a function carrying a
-//! maximum-count loop is checked (a `module library;` definition, or an
-//! uncalled helper) and never reaches C emission or the reference
-//! interpreter; its representative iteration is a checking device, not an
-//! execution claim.
+//! A parameter exists only in a function that is not the executable entry
+//! (the entry takes no parameters, `Q020`). Its representative iteration is a
+//! checking device, not an execution claim: the loop runs only when an
+//! argument-passing call reaches the function (`super::loop_call`, card
+//! `LOOP-SUMMARY-EMISSION`), and then as a C loop over the parameter's value.
 //!
 //! # What the body admits
 //!
@@ -58,6 +56,7 @@
 //! `break`, `continue`, a failing acquisition, a `qcore_check` — by name,
 //! because an early exit would make an exact count a maximum one.
 
+use super::loop_call::MaximumLoop;
 use super::*;
 use qcore_core::resource_accounting::{LoopBoundEvidence, LoopSummaryError};
 use qcore_core::scalar_types::ScalarType;
@@ -241,7 +240,14 @@ impl FunctionLowering<'_> {
                 }
             }
             LoopBoundEvidence::AtMost(_) => {
+                let start = output.lowering.len();
                 self.lower_representative_iteration(&header.variable, span, &operations, output)?;
+                if let SummaryHeaderBound::Name(parameter) = &header.bound {
+                    self.maximum_loops.push(MaximumLoop {
+                        parameter: parameter.clone(),
+                        operations: start..output.lowering.len(),
+                    });
+                }
                 let total_before = self.counters.total;
                 output.flow = expected;
                 self.counters.total = total_before.saturating_add(
