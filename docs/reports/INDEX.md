@@ -856,6 +856,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [forget-published-stale-mark](forget-published-stale-mark/README.md) | FORGET-PUBLISHED-STALE-MARK: rule 43's forget reads the may-published set, so it is monotone |
 
+| [formal-mutation-parenthesised-member-write](formal-mutation-parenthesised-member-write/README.md) | FORMAL-MUTATION-PARENTHESISED-MEMBER-WRITE |
+
 | [fq-01-g1-wm-certificate-model-identity](fq-01-g1-wm-certificate-model-identity/README.md) | FQ-01: G1-WM-CERTIFICATE-MODEL-IDENTITY |
 
 | [fq-02-g1-wm-mixed-size-route-control](fq-02-g1-wm-mixed-size-route-control/README.md) | FQ-02: G1-WM-MIXED-SIZE-ROUTE-CONTROL |

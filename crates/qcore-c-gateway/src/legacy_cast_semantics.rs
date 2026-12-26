@@ -57,7 +57,7 @@ fn texts(tokens: &[Token]) -> Vec<&str> {
     tokens.iter().map(|token| token.text.as_str()).collect()
 }
 
-fn refuses(statement: &Statement) -> bool {
+pub(super) fn refuses(statement: &Statement) -> bool {
     match statement {
         Statement::Instruction(LegacyInstruction::Unknown { .. }, _) => true,
         Statement::Block(statements) => statements.iter().any(refuses),

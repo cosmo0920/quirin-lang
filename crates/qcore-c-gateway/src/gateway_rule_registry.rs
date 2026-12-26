@@ -229,6 +229,7 @@ pub const REGISTRY: &[RuleEntry] = &[
         crate_name: "qcore-c-gateway",
         placements: &[
             Placement { position: Position::StatementAttribution, order: None, arm: Some("scalar-statement-form"), route: "legacy_scalar_statement_forms::scalar_statement_form" },
+            Placement { position: Position::StatementAttribution, order: None, arm: Some("parenthesised-member-write"), route: "legacy_parenthesised_member_write::parenthesised_member_write" },
             Placement { position: Position::Classification, order: None, arm: Some("scalar-for-clause"), route: "legacy_scalar_statement_forms::scalar_form_clause" },
         ],
         lean: &["QCore.ScalarStatementForms", "QCore.ProtectedPointeeStep"],

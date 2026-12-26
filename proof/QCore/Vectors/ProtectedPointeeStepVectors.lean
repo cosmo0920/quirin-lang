@@ -43,4 +43,20 @@ theorem clause_vectors_hold :
     clauseVectors.all (fun (a0, a1, expected) => reconsideredClause a0 a1 == expected) = true := by
   decide
 
+def statementVectors : List (Form × Reach × Bool × Bool × Bool) :=
+  [ (.assignment, .arrow, true, false, true)
+  , (.assignment, .name, true, false, false)
+  , (.assignment, .pointee, true, false, false)
+  , (.assignment, .elsewhere, true, false, false)
+  , (.assignment, .absent, true, false, false)
+  , (.assignment, .arrow, false, false, false)
+  , (.assignment, .arrow, true, true, false)
+  , (.compound, .arrow, true, false, false)
+  , (.step, .arrow, true, false, false)
+  ]
+
+theorem statement_vectors_hold :
+    statementVectors.all (fun (a0, a1, a2, a3, expected) => statementReconsidered a0 a1 a2 a3 == expected) = true := by
+  decide
+
 end QCore.Vectors.ProtectedPointeeStepVectors

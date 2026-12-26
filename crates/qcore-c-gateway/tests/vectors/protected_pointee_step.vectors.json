@@ -214,6 +214,127 @@
           }
         }
       ]
+    },
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "Form",
+          "name": "form"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "Reach",
+          "name": "reach"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "scalar_place"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "value_writes"
+        }
+      ],
+      "lean_fn": "statementReconsidered",
+      "lean_output_type": "Bool",
+      "name": "statement",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "arrow_assignment_of_a_scalar",
+          "input": {
+            "form": "assignment",
+            "reach": "arrow",
+            "scalar_place": true,
+            "value_writes": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "name_assignment_of_a_scalar",
+          "input": {
+            "form": "assignment",
+            "reach": "name",
+            "scalar_place": true,
+            "value_writes": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "pointee_assignment",
+          "input": {
+            "form": "assignment",
+            "reach": "pointee",
+            "scalar_place": true,
+            "value_writes": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "elsewhere_assignment",
+          "input": {
+            "form": "assignment",
+            "reach": "elsewhere",
+            "scalar_place": true,
+            "value_writes": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "absent_assignment",
+          "input": {
+            "form": "assignment",
+            "reach": "absent",
+            "scalar_place": true,
+            "value_writes": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "pointer_member",
+          "input": {
+            "form": "assignment",
+            "reach": "arrow",
+            "scalar_place": false,
+            "value_writes": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "writing_value",
+          "input": {
+            "form": "assignment",
+            "reach": "arrow",
+            "scalar_place": true,
+            "value_writes": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "arrow_compound",
+          "input": {
+            "form": "compound",
+            "reach": "arrow",
+            "scalar_place": true,
+            "value_writes": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "arrow_step_statement",
+          "input": {
+            "form": "step",
+            "reach": "arrow",
+            "scalar_place": true,
+            "value_writes": false
+          }
+        }
+      ]
     }
   ]
 }

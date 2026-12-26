@@ -36,6 +36,15 @@
 //! keeps its per-hop obligations, so a released base is reported by the flow.
 //! A declined clause keeps the gate's refusal byte for byte.
 //!
+//! Card **FORMAL-MUTATION-PARENTHESISED-MEMBER-WRITE** adds the statement
+//! `(P->F = E);`, the expansion of `#define set(p, v) ((p)->f = (v))`: the
+//! gate takes any `=` inside parentheses for a write of the name.
+//! [`statement_member_write`] answers how many enclosing pairs the statement
+//! has when it is exactly one plain assignment in parentheses, its place is
+//! `P->F` of a non-pointer, non-`volatile` scalar type, and `E` writes
+//! nothing. The hook (`legacy_parenthesised_member_write.rs`) then lowers the
+//! statement without those pairs, through every route of that statement.
+//!
 //! Lean: `QCore.ProtectedPointeeStep`; vectors
 //! `tests/vectors/protected_pointee_step.vectors.json`.
 
@@ -44,9 +53,72 @@ use std::collections::BTreeSet;
 use serde_json::Value;
 
 use crate::lexical_nested_assignment::written_in_parentheses;
-use crate::scalar_statement_forms::{Form, Shape, declarations_named, shape};
+use crate::scalar_statement_forms::{Form, Shape, declarations_named, scalar_class, shape};
 use crate::typed_access_path::strip;
 use crate::typed_c_ast::{children, kind};
+
+/// The parentheses around a plain assignment, and the assignment.
+pub(crate) fn parenthesised_assignment(mut node: &Value) -> Option<(usize, &Value)> {
+    let mut pairs = 0;
+    while kind(node) == "ParenExpr" {
+        let [inner] = children(node) else { return None };
+        node = inner;
+        pairs += 1;
+    }
+    (pairs > 0 && kind(node) == "BinaryOperator" && node["opcode"].as_str() == Some("="))
+        .then_some((pairs, node))
+}
+
+/// The node a parenthesised member write is matched to.
+pub(crate) fn member_write_candidate(node: &Value) -> bool {
+    parenthesised_assignment(node).is_some()
+}
+
+/// Whether evaluating `node` may write an object itself: an assignment, a
+/// step, or a statement expression, whose statements are not read here. A
+/// call is the lowering's.
+fn writes(node: &Value) -> bool {
+    match kind(node) {
+        "CompoundAssignOperator" | "StmtExpr" => true,
+        "BinaryOperator" if node["opcode"].as_str() == Some("=") => true,
+        "UnaryOperator" if matches!(node["opcode"].as_str(), Some("++" | "--")) => true,
+        _ => children(node).iter().any(writes),
+    }
+}
+
+/// Whether the gate's refusal may be reconsidered for a parenthesised
+/// statement of this form and reach
+/// (`QCore.ProtectedPointeeStep.statementReconsidered`).
+pub(crate) fn statement_reconsidered(
+    form: Form,
+    reach: Reach,
+    scalar_place: bool,
+    value_writes: bool,
+) -> bool {
+    form == Form::Assignment && reach == Reach::Arrow && scalar_place && !value_writes
+}
+
+/// The number of parentheses around the statement `node` when it is one
+/// parenthesised plain write of a protected name's scalar member;
+/// `enum_scalar` is the typed reader's scalar test.
+pub(crate) fn statement_member_write(
+    node: &Value,
+    function: &Value,
+    protected: &BTreeSet<String>,
+    enum_scalar: &dyn Fn(&Value) -> bool,
+) -> Option<usize> {
+    let (pairs, assignment) = parenthesised_assignment(node)?;
+    let Shape::Assignment { place, value } = shape(assignment)? else {
+        return None;
+    };
+    statement_reconsidered(
+        Form::Assignment,
+        reach(assignment, place, function, protected),
+        scalar_class(strip(place)?, enum_scalar).is_none(),
+        writes(value),
+    )
+    .then_some(pairs)
+}
 
 /// How one clause operand reaches a protected name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -174,29 +246,44 @@ mod tests {
                 let operands = forms
                     .iter()
                     .zip(&reaches)
-                    .map(|(form, reach)| {
-                        (
-                            match *form {
-                                "step" => Form::Step,
-                                "compound" => Form::Compound,
-                                "assignment" => Form::Assignment,
-                                other => panic!("unknown form `{other}`"),
-                            },
-                            match *reach {
-                                "absent" => Reach::Absent,
-                                "name" => Reach::Name,
-                                "pointee" => Reach::Pointee,
-                                "arrow" => Reach::Arrow,
-                                "elsewhere" => Reach::Elsewhere,
-                                other => panic!("unknown reach `{other}`"),
-                            },
-                        )
-                    })
+                    .map(|(form, reach)| (form_named(form), reach_named(reach)))
                     .collect::<Vec<_>>();
                 reconsidered(&operands)
             },
             crate::decision_vectors::VectorRow::expected_bool,
         );
+        harness.assert_table(
+            "statement",
+            |row| {
+                statement_reconsidered(
+                    form_named(row.str("form")),
+                    reach_named(row.str("reach")),
+                    row.bool("scalar_place"),
+                    row.bool("value_writes"),
+                )
+            },
+            crate::decision_vectors::VectorRow::expected_bool,
+        );
         harness.finish();
+    }
+
+    fn form_named(form: &str) -> Form {
+        match form {
+            "step" => Form::Step,
+            "compound" => Form::Compound,
+            "assignment" => Form::Assignment,
+            other => panic!("unknown form `{other}`"),
+        }
+    }
+
+    fn reach_named(reach: &str) -> Reach {
+        match reach {
+            "absent" => Reach::Absent,
+            "name" => Reach::Name,
+            "pointee" => Reach::Pointee,
+            "arrow" => Reach::Arrow,
+            "elsewhere" => Reach::Elsewhere,
+            other => panic!("unknown reach `{other}`"),
+        }
     }
 }

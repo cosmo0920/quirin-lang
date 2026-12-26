@@ -15,10 +15,11 @@
 import QCore.ScalarStatementForms
 
 /-!
-# A step of what a protected name designates (card W43-INDIRECT-PROTECTED-FORMAL-INCREMENT, gateway rule 41 amended)
+# A write of what a protected name designates (cards W43-INDIRECT-PROTECTED-FORMAL-INCREMENT and FORMAL-MUTATION-PARENTHESISED-MEMBER-WRITE, gateway rule 41 amended)
 
 The abstract rule of `crates/qcore-c-gateway/src/protected_pointee_step.rs`,
-asked for a `for` clause the formal-mutation gate refused.
+asked for a `for` clause the formal-mutation gate refused, and for a statement
+`(P->F = E);` it refused.
 
 ## What is proved
 
@@ -39,6 +40,15 @@ asked for a `for` clause the formal-mutation gate refused.
   set as they were, over a whole clause (`an_admitted_clause_keeps_identities`).
   A step of the name does change its binding (`a_name_step_moves_the_name`),
   which is why the gate stays.
+* **A parenthesised statement.** `statementReconsidered` accepts only a plain
+  assignment of a scalar `P->F` whose value writes nothing
+  (`a_reconsidered_statement_is_a_member_assignment` and the refusals after
+  it). Parentheses change neither an expression's value nor its effects
+  (`parentheses_change_nothing`), the store is rule 41's path write and keeps
+  every binding and the owed set
+  (`a_reconsidered_member_write_keeps_identities`), a released base has no
+  store (`a_released_base_has_no_member_write`), and an assignment of the name
+  rebinds it (`a_name_assignment_rebinds_the_name`).
 
 ## What is not proved
 
@@ -256,5 +266,94 @@ theorem an_admitted_clause_keeps_identities {operands : List Operand} {effects :
   have := reconsidered_operands h.1 (o.form, o.reach) (List.mem_map_of_mem omem)
   rw [← same]
   exact this.imp id And.right
+
+/-! ## A parenthesised member write (card FORMAL-MUTATION-PARENTHESISED-MEMBER-WRITE) -/
+
+/-- Rust `protected_pointee_step::statement_reconsidered`. -/
+def statementReconsidered (form : Form) (reach : Reach) (scalarPlace valueWrites : Bool) : Bool :=
+  form == .assignment && reach == .arrow && scalarPlace && !valueWrites
+
+theorem a_reconsidered_statement_is_a_member_assignment {form : Form} {reach : Reach}
+    {scalarPlace valueWrites : Bool}
+    (h : statementReconsidered form reach scalarPlace valueWrites = true) :
+    form = .assignment ∧ reach = .arrow ∧ scalarPlace = true ∧ valueWrites = false := by
+  simpa [statementReconsidered, and_assoc] using h
+
+theorem a_name_assignment_keeps_the_refusal (form : Form) (scalarPlace valueWrites : Bool) :
+    statementReconsidered form .name scalarPlace valueWrites = false := by
+  simp [statementReconsidered]
+
+/-- `(p->next = q)` changes an identity. -/
+theorem a_pointer_member_keeps_the_refusal (form : Form) (reach : Reach) (valueWrites : Bool) :
+    statementReconsidered form reach false valueWrites = false := by
+  simp [statementReconsidered]
+
+theorem a_writing_value_keeps_the_refusal (form : Form) (reach : Reach) (scalarPlace : Bool) :
+    statementReconsidered form reach scalarPlace true = false := by
+  simp [statementReconsidered]
+
+/-- The statements of the refused shape. The value `v` is already evaluated:
+an accepted value writes nothing. `rebind` is `p = q`. -/
+inductive Write where
+  | member (p f : Nat) (v : Int)
+  | rebind (p : Nat) (target : Option Nat)
+  | paren (inner : Write)
+
+/-- C11 6.5.1p5: a parenthesised expression is its operand. -/
+def Write.strip : Write → Write
+  | .paren inner => inner.strip
+  | write => write
+
+def Write.reach : Write → Reach
+  | .member _ _ _ => .arrow
+  | .rebind _ _ => .name
+  | .paren inner => inner.reach
+
+def runWrite (σ : State) : Write → Option State
+  | .member p f v => (σ.bindings p).bind fun b => pathStore σ b f v
+  | .rebind p target => some { σ with bindings := upd σ.bindings p target }
+  | .paren inner => runWrite σ inner
+
+theorem parentheses_change_nothing (σ : State) (write : Write) :
+    runWrite σ write = runWrite σ write.strip := by
+  induction write with
+  | paren inner ih => simpa [runWrite, Write.strip] using ih
+  | _ => rfl
+
+theorem a_member_write_refines_the_path_write {σ τ : State} {write : Write}
+    (arrow : write.reach = .arrow) (h : runWrite σ write = some τ) :
+    ∃ b f, Run (.write b f) σ τ := by
+  induction write with
+  | member p f v =>
+      cases bound : σ.bindings p with
+      | none => simp [runWrite, bound] at h
+      | some b =>
+          simp only [runWrite, bound, Option.bind_some] at h
+          exact ⟨b, f, path_store_refines_write h⟩
+  | rebind p target => simp [Write.reach] at arrow
+  | paren inner ih => exact ih arrow h
+
+/-- An accepted statement rebinds no name and changes no custody. -/
+theorem a_reconsidered_member_write_keeps_identities {σ τ : State} {write : Write} {form : Form}
+    {scalarPlace valueWrites : Bool}
+    (admitted : statementReconsidered form write.reach scalarPlace valueWrites = true)
+    (h : runWrite σ write = some τ) : τ.bindings = σ.bindings ∧ τ.owed = σ.owed := by
+  obtain ⟨b, f, stored⟩ := a_member_write_refines_the_path_write
+    (a_reconsidered_statement_is_a_member_assignment admitted).2.1 h
+  exact run_preserves_frame stored
+
+/-- The flow reports a released base instead of admitting the statement. -/
+theorem a_released_base_has_no_member_write {σ : State} {p f b : Nat} (v : Int)
+    (bound : σ.bindings p = some b) (released : σ.heap b = none) :
+    runWrite σ (.paren (.member p f v)) = none := by
+  simp [runWrite, bound, QCore.ScalarStatementForms.pathStore, released]
+
+/-- Why `((p) = q)` stays refused. -/
+theorem a_name_assignment_rebinds_the_name {σ τ : State} {p : Nat} {target : Option Nat}
+    (other : target ≠ σ.bindings p) (h : runWrite σ (.paren (.rebind p target)) = some τ) :
+    τ.bindings p ≠ σ.bindings p := by
+  simp only [runWrite, Option.some.injEq] at h
+  subst h
+  simpa [upd] using other
 
 end QCore.ProtectedPointeeStep
