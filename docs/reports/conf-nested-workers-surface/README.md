@@ -142,4 +142,21 @@ Also the `ScopedNestedTasksV1` bullet of the spec, and generated files:
 
 ## Gate
 
-@GATE@
+Scoped gate at `b7814c1e6`: `scripts/gate_scope.py --base 68ec4a45e`, exit 0, 8
+steps passed. Logs are under the worktree's `private/gate/`.
+
+| Step | Exit | Counts |
+|---|---|---|
+| submodules, fmt, clippy | 0 | |
+| lean (scoped) | 0 | 1 audit |
+| python | 0 | 939 tests |
+| rust-suite | 0 | 859 units, 12,510 passed, 0 failed, 27 ignored |
+| probes (2) | 0 | |
+
+The suite ran at 3 jobs (`PYTHON_CPU_COUNT=6`). An earlier attempt was stopped by
+hand because it would have used 16. Its Python step had one error, a placeholder
+revision in `integration-amendments.json`, since filled in.
+
+Also run: all Lean audits (`check_lean_audits.py`), 736 passed, exit 0. Clippy for
+`x86_64-pc-windows-msvc` on `qcore-core`, `qcore-verification` and
+`qcore-compiler` with `-D warnings`, exit 0.
