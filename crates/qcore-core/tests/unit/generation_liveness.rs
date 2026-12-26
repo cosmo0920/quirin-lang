@@ -173,6 +173,20 @@ fn a_write_is_authorized_by_a_phase_the_root_holds_alone() {
             (3, 0, FULL_ACCESS),
         ]
     );
+    let writes = program
+        .events
+        .iter()
+        .filter_map(|event| match event {
+            ConcurrentEvent::Access {
+                task,
+                footprint,
+                kind: AccessKind::Write,
+                ..
+            } => Some((footprint.resource, *task)),
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(writes, [(1, 0), (3, 0)]);
     assert_eq!(
         authority_phases(&facts).unwrap(),
         BTreeMap::from([(1, 1), (2, 1), (3, 1)])
