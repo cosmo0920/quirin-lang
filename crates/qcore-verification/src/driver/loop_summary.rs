@@ -33,7 +33,8 @@
 //!   unrolled flow and must agree. Iteration `k` acquires its own identity
 //!   ([`qcore_core::iteration_identity`]). A body that acquires and runs more
 //!   than once must be the identity on custody, as under a maximum.
-//! * a **parameter** of a fixed-width integer type is `AtMost(TYPE::MAX)`.
+//! * a **parameter** of an integer type is `AtMost(TYPE::MAX)`, the maximum of
+//!   `isize`/`usize` being the recorded target's (refused with none, `Q098`).
 //!   The count is not known, so the body is not unrolled: the model must admit
 //!   the maximum (a nonzero-net body is refused, `Q200`, exactly as
 //!   `summarize_general_loop` refuses it), and one iteration must be the
@@ -195,7 +196,7 @@ impl FunctionLowering<'_> {
                 .then(&step)
                 .map_err(|error| flow_refusal(span, error.to_string()))?;
         }
-        let certificate = summarize_source_loop(&body_flow, bound).map_err(|refusal| {
+        let certificate = summarize_source_loop(&body_flow, bound, self.target).map_err(|refusal| {
             match refusal {
                 SourceLoopSummaryRefusal::Bound(bound) => {
                     loop_refusal("Q098", span, bound.to_string())
@@ -325,7 +326,7 @@ impl FunctionLowering<'_> {
                     span,
                     format!(
                         "`{name}` is a `{written}` parameter, and a summarized loop's parameter \
-                         bound is a fixed-width integer"
+                         bound is an integer"
                     ),
                 ));
             };

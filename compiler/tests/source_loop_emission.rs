@@ -37,10 +37,32 @@ mod windows_c;
 use qcore_compiler::{CheckedSourceModule, CompileOptions, CompiledModule, SourceFile, TraceEvent};
 use qcore_core::bounded_call::{MAX_CALL_EVENTS, argument_admitted, iterations};
 use qcore_core::iteration_identity::{ITERATION_IDENTITY_STRIDE, iteration_identity};
-use qcore_core::scalar_types::ScalarType;
+use qcore_core::scalar_types::{PointerWidth, RecordedTarget, ScalarType, c_target_assertions};
 
 fn compile(source: &str) -> Result<CompiledModule, Vec<qcore_compiler::FileDiagnostic>> {
-    qcore_compiler::compile_files(
+    compile_for(source, None)
+}
+
+fn target(pointer_width: PointerWidth) -> RecordedTarget {
+    RecordedTarget {
+        pointer_width,
+        triple: "a recorded triple".into(),
+        compiler: "a recorded compiler".into(),
+    }
+}
+
+/// The host's width and the one it does not have.
+const HOST_AND_OTHER: (PointerWidth, PointerWidth) = if cfg!(target_pointer_width = "64") {
+    (PointerWidth::W64, PointerWidth::W32)
+} else {
+    (PointerWidth::W32, PointerWidth::W64)
+};
+
+fn compile_for(
+    source: &str,
+    target: Option<&RecordedTarget>,
+) -> Result<CompiledModule, Vec<qcore_compiler::FileDiagnostic>> {
+    qcore_compiler::compile_files_for_target(
         &[SourceFile::new("loop_emission.qr", source)],
         &CompileOptions {
             entry: None,
@@ -48,6 +70,7 @@ fn compile(source: &str) -> Result<CompiledModule, Vec<qcore_compiler::FileDiagn
             native_libraries: None,
             native_library_headers: None,
         },
+        target,
     )
 }
 
@@ -194,11 +217,34 @@ fn the_argument_and_the_count_match_lean() {
                 (false, 64) => ScalarType::U64,
                 other => panic!("no fixed-width type {other:?}"),
             };
-            argument_admitted(ty, row.int("value"))
+            argument_admitted(ty, row.int("value"), None)
         },
         |row| row.expected_bool(),
     );
     assert_eq!(arguments.len(), 38);
+    let target_arguments = harness.assert_table(
+        "target_argument_admitted",
+        |row| {
+            let ty = if row.bool("signed") {
+                ScalarType::Isize
+            } else {
+                ScalarType::Usize
+            };
+            let recorded = row.ctor("target");
+            let target = match recorded.ctor {
+                "none" => None,
+                "some" => Some(target(match recorded.arg_str(0, &row.id) {
+                    "w32" => PointerWidth::W32,
+                    "w64" => PointerWidth::W64,
+                    other => panic!("no recorded width `{other}`"),
+                })),
+                other => panic!("no option `{other}`"),
+            };
+            argument_admitted(ty, row.int("value"), target.as_ref())
+        },
+        |row| row.expected_bool(),
+    );
+    assert_eq!(target_arguments.len(), 20);
     let counts = harness.assert_table(
         "iterations",
         |row| iterations(row.int("argument")),
@@ -392,6 +438,176 @@ fn an_allocation_refused_in_an_iteration_cleans_up_both_functions() {
     assert_eq!(stdout.lines().last(), Some("ERR 1"), "{stdout}");
 }
 
+// --- `isize` and `usize` at the recorded width. ---------------------------
+
+/// Native runs at the host's width only, at small counts. No run is made at a
+/// width the host does not have, or at either type's maximum.
+#[test]
+fn a_target_width_loop_runs_at_the_hosts_width() {
+    let host = target(HOST_AND_OTHER.0);
+    for (ty, argument, count) in [
+        ("usize", "0", 0_u64),
+        ("usize", "1", 1),
+        ("usize", "1000", 1000),
+        ("isize", "-5", 0),
+        ("isize", "0", 0),
+        ("isize", "1", 1),
+        ("isize", "1000", 1000),
+    ] {
+        let module = compile_for(&churn(ty, argument), Some(&host))
+            .unwrap_or_else(|error| panic!("{ty} {argument}: {error:?}"));
+        let reference = module.reference_observation.as_ref().unwrap();
+        assert_eq!(acquisitions(&reference.trace), count, "{ty} {argument}");
+        assert_eq!(
+            &native(module.c_source.as_deref().unwrap()),
+            reference,
+            "{ty} {argument}"
+        );
+        let covered = summary_total(&module, "helper");
+        assert!(count <= covered);
+        assert_eq!(summary_total(&module, "main"), covered);
+        assert_eq!(module.target_assumption(), Some(&host));
+    }
+}
+
+/// The emitted C states the recorded width, so a C compiler for another one
+/// refuses to build it. This is what the 32-bit result rests on here: the text
+/// and the refusal, not a run.
+#[test]
+fn the_emitted_loop_asserts_the_recorded_width() {
+    for (ty, c_type) in [("isize", "ptrdiff_t"), ("usize", "size_t")] {
+        for width in [PointerWidth::W32, PointerWidth::W64] {
+            let target = target(width);
+            let module = compile_for(&churn(ty, "3"), Some(&target)).unwrap();
+            let c = module.c_source.as_deref().unwrap();
+            assert_eq!(c.matches(&c_target_assertions(&target)).count(), 1, "{c}");
+            assert!(
+                c.contains(&format!(
+                    "for ({c_type} q_i_0 = 0; q_i_0 < q_arg_0; q_i_0++) {{"
+                )),
+                "{c}"
+            );
+        }
+    }
+    // A module that only declares such a parameter is held to it as well.
+    let declared = "fn helper(n: usize) -> i32 { return 0; }\nfn main() -> i32 { return 0; }\n";
+    let w32 = target(PointerWidth::W32);
+    let module = compile_for(declared, Some(&w32)).unwrap();
+    assert_eq!(module.target_assumption(), Some(&w32));
+    let c = module.c_source.as_deref().unwrap();
+    assert_eq!(c.matches(&c_target_assertions(&w32)).count(), 1, "{c}");
+    // A program naming neither type is the same program under a record.
+    let source = churn("u8", "3");
+    let with = compile_for(&source, Some(&target(PointerWidth::W32))).unwrap();
+    assert_eq!(with.c_source, compile(&source).unwrap().c_source);
+    assert_eq!(with.target_assumption(), None);
+}
+
+#[cfg(not(target_os = "windows"))]
+#[test]
+fn the_host_compiler_refuses_the_width_it_does_not_have() {
+    use std::io::Write as _;
+    use std::process::{Command, Stdio};
+    let builds = |width| {
+        let module = compile_for(&churn("usize", "3"), Some(&target(width))).unwrap();
+        let compiler = std::env::var("QCORE_CLANG").unwrap_or_else(|_| "cc".to_owned());
+        let mut child = Command::new(compiler)
+            .args(["-std=c11", "-fsyntax-only", "-x", "c", "-"])
+            .stdin(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(module.c_source.unwrap().as_bytes())
+            .unwrap();
+        let output = child.wait_with_output().unwrap();
+        (
+            output.status.success(),
+            String::from_utf8_lossy(&output.stderr).into_owned(),
+        )
+    };
+    let (host, other) = HOST_AND_OTHER;
+    let (built, report) = builds(host);
+    assert!(built, "{report}");
+    let (built, report) = builds(other);
+    assert!(!built);
+    assert!(
+        report.contains("usize is the recorded target's"),
+        "{report}"
+    );
+}
+
+#[test]
+fn a_target_width_argument_is_checked_at_the_recorded_width() {
+    // An empty body publishes no event, so only the range decides. The entry's
+    // own acquisition keeps the module on the sequential route.
+    let empty = |ty: &str, argument: &str| {
+        program(
+            &format!("n: {ty}"),
+            "    [| #summarize |]\n    for i in 0..n { }\n",
+            &format!(
+                "    let x = qcore_acquire(1, true, Failure);\n    helper({argument});\n    drop x;\n"
+            ),
+        )
+    };
+    for (ty, argument, at32, at64) in [
+        ("isize", "2147483647", true, true),
+        ("isize", "2147483648", false, true),
+        ("isize", "-2147483648", true, true),
+        ("isize", "-2147483649", false, true),
+        ("isize", "9223372036854775808", false, false),
+        ("usize", "4294967295", true, true),
+        ("usize", "4294967296", false, true),
+        ("usize", "18446744073709551616", false, false),
+        ("usize", "-1", false, false),
+    ] {
+        let source = empty(ty, argument);
+        for (width, admitted) in [(PointerWidth::W32, at32), (PointerWidth::W64, at64)] {
+            match compile_for(&source, Some(&target(width))) {
+                Ok(_) => assert!(admitted, "{ty} {argument} {width:?}"),
+                Err(refused) => {
+                    assert!(!admitted, "{ty} {argument} {width:?}: {refused:?}");
+                    assert_eq!(refused[0].code, "Q020");
+                    assert!(refused[0].message.contains("cannot hold"), "{refused:?}");
+                }
+            }
+        }
+        assert_eq!(refusal(&source).0, "Q098", "{ty} with no recorded target");
+    }
+}
+
+#[test]
+fn a_recorded_target_keeps_the_other_refusals_of_a_call() {
+    let host = target(HOST_AND_OTHER.0);
+    let code = |source: &str, target| {
+        compile_for(source, target)
+            .map(|module| module.execution_profile)
+            .unwrap_err()
+            .remove(0)
+            .code
+    };
+    // A constant is an `i32` and is not converted to `isize`.
+    let constant = program("n: isize", CHURN, "    let k = 3;\n    helper(k);\n");
+    assert_eq!(code(&constant, Some(&host)), "Q020");
+    let leak = "    [| #summarize |]\n    for i in 0..n {\n        let y = qcore_acquire(2, true, Failure);\n    }\n";
+    for argument in ["0", "1"] {
+        let source = program("n: usize", leak, &format!("    helper({argument});\n"));
+        assert_eq!(code(&source, Some(&host)), "Q200");
+    }
+    // `isize` beside a fixed-width bound: admitted with the record, and with
+    // none the call keeps the refusal it had.
+    let beside = program("n: u8, m: isize", CHURN, "    helper(2, -1);\n");
+    let module = compile_for(&beside, Some(&host)).unwrap();
+    assert_eq!(
+        Some(&native(module.c_source.as_deref().unwrap())),
+        module.reference_observation.as_ref()
+    );
+    assert_eq!(code(&beside, None), "Q500");
+}
+
 // --- The argument's refusals. ---------------------------------------------
 
 #[test]
@@ -546,7 +762,7 @@ fn every_other_argument_passing_call_keeps_its_refusal() {
 }
 
 #[test]
-fn a_target_width_bound_and_a_shared_identity_are_refused() {
+fn an_unrecorded_target_width_and_a_shared_identity_are_refused() {
     assert_eq!(refusal(&churn("usize", "1")).0, "Q098");
     let (code, message) = refusal(&program(
         "n: u8",

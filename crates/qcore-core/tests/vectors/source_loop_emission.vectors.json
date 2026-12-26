@@ -375,6 +375,303 @@
     },
     {
       "call_style": "args",
+      "expected_count": 20,
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "signed"
+        },
+        {
+          "lean_kind": "ctor",
+          "lean_type": "Option QCore.ScalarTypes.Width",
+          "name": "target"
+        },
+        {
+          "lean_kind": "int",
+          "lean_type": "Int",
+          "name": "value"
+        }
+      ],
+      "lean_fn": "targetArgumentAdmitted",
+      "lean_output_type": "Bool",
+      "name": "target_argument_admitted",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": false,
+          "id": "isize_no_target_one",
+          "input": {
+            "signed": true,
+            "target": "none",
+            "value": 1
+          }
+        },
+        {
+          "expected": false,
+          "id": "isize_w32_below_min",
+          "input": {
+            "signed": true,
+            "target": {
+              "args": [
+                "w32"
+              ],
+              "ctor": "some"
+            },
+            "value": -2147483649
+          }
+        },
+        {
+          "expected": true,
+          "id": "isize_w32_min",
+          "input": {
+            "signed": true,
+            "target": {
+              "args": [
+                "w32"
+              ],
+              "ctor": "some"
+            },
+            "value": -2147483648
+          }
+        },
+        {
+          "expected": true,
+          "id": "isize_w32_one",
+          "input": {
+            "signed": true,
+            "target": {
+              "args": [
+                "w32"
+              ],
+              "ctor": "some"
+            },
+            "value": 1
+          }
+        },
+        {
+          "expected": true,
+          "id": "isize_w32_max",
+          "input": {
+            "signed": true,
+            "target": {
+              "args": [
+                "w32"
+              ],
+              "ctor": "some"
+            },
+            "value": 2147483647
+          }
+        },
+        {
+          "expected": false,
+          "id": "isize_w32_above_max",
+          "input": {
+            "signed": true,
+            "target": {
+              "args": [
+                "w32"
+              ],
+              "ctor": "some"
+            },
+            "value": 2147483648
+          }
+        },
+        {
+          "expected": true,
+          "id": "isize_w64_min",
+          "input": {
+            "signed": true,
+            "target": {
+              "args": [
+                "w64"
+              ],
+              "ctor": "some"
+            },
+            "value": -9223372036854775808
+          }
+        },
+        {
+          "expected": true,
+          "id": "isize_w64_one",
+          "input": {
+            "signed": true,
+            "target": {
+              "args": [
+                "w64"
+              ],
+              "ctor": "some"
+            },
+            "value": 1
+          }
+        },
+        {
+          "expected": true,
+          "id": "isize_w64_max",
+          "input": {
+            "signed": true,
+            "target": {
+              "args": [
+                "w64"
+              ],
+              "ctor": "some"
+            },
+            "value": 9223372036854775807
+          }
+        },
+        {
+          "expected": false,
+          "id": "isize_w64_above_max",
+          "input": {
+            "signed": true,
+            "target": {
+              "args": [
+                "w64"
+              ],
+              "ctor": "some"
+            },
+            "value": 9223372036854775808
+          }
+        },
+        {
+          "expected": false,
+          "id": "usize_no_target_one",
+          "input": {
+            "signed": false,
+            "target": "none",
+            "value": 1
+          }
+        },
+        {
+          "expected": false,
+          "id": "usize_w32_below_min",
+          "input": {
+            "signed": false,
+            "target": {
+              "args": [
+                "w32"
+              ],
+              "ctor": "some"
+            },
+            "value": -1
+          }
+        },
+        {
+          "expected": true,
+          "id": "usize_w32_min",
+          "input": {
+            "signed": false,
+            "target": {
+              "args": [
+                "w32"
+              ],
+              "ctor": "some"
+            },
+            "value": 0
+          }
+        },
+        {
+          "expected": true,
+          "id": "usize_w32_one",
+          "input": {
+            "signed": false,
+            "target": {
+              "args": [
+                "w32"
+              ],
+              "ctor": "some"
+            },
+            "value": 1
+          }
+        },
+        {
+          "expected": true,
+          "id": "usize_w32_max",
+          "input": {
+            "signed": false,
+            "target": {
+              "args": [
+                "w32"
+              ],
+              "ctor": "some"
+            },
+            "value": 4294967295
+          }
+        },
+        {
+          "expected": false,
+          "id": "usize_w32_above_max",
+          "input": {
+            "signed": false,
+            "target": {
+              "args": [
+                "w32"
+              ],
+              "ctor": "some"
+            },
+            "value": 4294967296
+          }
+        },
+        {
+          "expected": false,
+          "id": "usize_w64_below_min",
+          "input": {
+            "signed": false,
+            "target": {
+              "args": [
+                "w64"
+              ],
+              "ctor": "some"
+            },
+            "value": -1
+          }
+        },
+        {
+          "expected": true,
+          "id": "usize_w64_min",
+          "input": {
+            "signed": false,
+            "target": {
+              "args": [
+                "w64"
+              ],
+              "ctor": "some"
+            },
+            "value": 0
+          }
+        },
+        {
+          "expected": true,
+          "id": "usize_w64_one",
+          "input": {
+            "signed": false,
+            "target": {
+              "args": [
+                "w64"
+              ],
+              "ctor": "some"
+            },
+            "value": 1
+          }
+        },
+        {
+          "expected": true,
+          "id": "usize_w64_max",
+          "input": {
+            "signed": false,
+            "target": {
+              "args": [
+                "w64"
+              ],
+              "ctor": "some"
+            },
+            "value": 18446744073709551615
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
       "expected_count": 10,
       "fields": [
         {

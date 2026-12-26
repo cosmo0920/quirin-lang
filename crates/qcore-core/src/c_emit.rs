@@ -25,6 +25,7 @@ use crate::cfg::{
 };
 use crate::cleanup_lowering::{BranchCondition, IntExpr};
 use crate::diagnostic_log_c_emit;
+use crate::scalar_types::{RecordedTarget, c_target_assertions};
 
 /// Emit a standalone, strictly conforming C11 translation unit.
 ///
@@ -39,6 +40,17 @@ pub fn emit_c11(cfg: &TypedCfg) -> Result<String, CEmitError> {
 pub fn emit_c11_with_log_level(
     cfg: &TypedCfg,
     log_level: Option<crate::std_io::Level>,
+) -> Result<String, CEmitError> {
+    emit_c11_for_target(cfg, log_level, None)
+}
+
+/// [`emit_c11_with_log_level`] for a program whose check depended on a recorded
+/// target (card `LOOP-SUMMARY-TARGET-WIDTH`): the emitted C asserts its width.
+/// A called function that depends on one brings the same assertion by itself.
+pub fn emit_c11_for_target(
+    cfg: &TypedCfg,
+    log_level: Option<crate::std_io::Level>,
+    target: Option<&RecordedTarget>,
 ) -> Result<String, CEmitError> {
     validate_c_symbols(cfg)?;
     let fragments = preamble(log_level);
@@ -138,6 +150,11 @@ static void q_release(void **slot, uint64_t identity)
             return Err(CEmitError::CollidingFunction(function.name().to_owned()));
         }
     }
+    let assertions = target
+        .into_iter()
+        .chain(callees.values().filter_map(|function| function.target()))
+        .map(c_target_assertions)
+        .collect::<BTreeSet<_>>();
     for function in callees.values() {
         let tag = function
             .error()
@@ -211,6 +228,21 @@ static void q_release(void **slot, uint64_t identity)
     }
 
     let mut definitions = fragments;
+    if !assertions.is_empty() {
+        // `ptrdiff_t`; no other emitted type needs this header.
+        definitions.insert(
+            0,
+            Fragment::new(
+                Section::Includes,
+                "sequential.stddef",
+                "#include <stddef.h>\n",
+            ),
+        );
+        output.insert_str(
+            0,
+            &format!("\n{}", assertions.into_iter().collect::<Vec<_>>().concat()),
+        );
+    }
     definitions.push(Fragment::new(
         Section::FileScope,
         "sequential.definitions",

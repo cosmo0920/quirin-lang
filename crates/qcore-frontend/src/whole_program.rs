@@ -41,6 +41,7 @@ use crate::typed_errors::{
     EffectRow, ErrorDeclarations, ErrorLedger, ErrorOp, ExitMap, analyze_typed_errors,
 };
 use crate::usage::{DemandContext, Usage, UsageExpr, check_usage};
+use qcore_core::scalar_types::RecordedTarget;
 
 /// Ownership behavior of one formal parameter at a successful call boundary.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -131,6 +132,10 @@ pub struct CheckedProgram {
     pub source: TypedSourceProgram,
     pub functions: BTreeMap<SymbolId, CheckedFunction>,
     pub recursive_functions: BTreeSet<SymbolId>,
+    /// The builder's recorded target this program's checks hold for (card
+    /// `LOOP-SUMMARY-TARGET-WIDTH`). [`check_whole_program`] is given none and
+    /// leaves it `None`; the route that read the target records it.
+    pub target_assumption: Option<RecordedTarget>,
 }
 
 #[derive(Debug)]
@@ -413,6 +418,7 @@ pub fn check_whole_program_with_externs(
         source: source.clone(),
         functions,
         recursive_functions,
+        target_assumption: None,
     })
 }
 

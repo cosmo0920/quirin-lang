@@ -26,6 +26,13 @@ import QCore.Vectors.SourceLoopSummaryVectors
 #print axioms QCore.SourceLoopSummary.evidence_count_out_of_range
 #print axioms QCore.SourceLoopSummary.evidence_count_some_iff
 
+-- `isize`/`usize` (card LOOP-SUMMARY-TARGET-WIDTH): the recorded target's
+-- maximum, which differs between the two widths, and the table that binds it.
+#print axioms QCore.SourceLoopSummary.parameterDecision_atMost_iff
+#print axioms QCore.SourceLoopSummary.recorded_target_establishes_its_maximum
+#print axioms QCore.SourceLoopSummary.width_maxima_differ
+#print axioms QCore.SourceLoopSummary.target_width_nonzero_net_refused
+
 -- The separation, from source: a count never establishes a maximum, a
 -- parameter never establishes an exact count, nothing is unbounded.
 #print axioms QCore.SourceLoopSummary.count_never_maximum
@@ -34,7 +41,7 @@ import QCore.Vectors.SourceLoopSummaryVectors
 
 -- Fail-closed refusals.
 #print axioms QCore.SourceLoopSummary.nonInteger_parameter_refused
-#print axioms QCore.SourceLoopSummary.targetWidth_parameter_refused
+#print axioms QCore.SourceLoopSummary.unrecorded_target_parameter_refused
 #print axioms QCore.SourceLoopSummary.count_outside_range_refused
 
 -- The R06 properties, transported from `ResearchExtensions` to the source

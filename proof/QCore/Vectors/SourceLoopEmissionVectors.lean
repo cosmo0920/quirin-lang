@@ -68,6 +68,35 @@ theorem argument_admitted_vectors_hold :
 
 theorem argument_admitted_vectors_count : argumentAdmittedVectors.length = 38 := by decide
 
+def targetArgumentAdmittedVectors : List (Bool × (Option QCore.ScalarTypes.Width) × Int × Bool) :=
+  [ (true, .none, 1, false)
+  , (true, .some .w32, (-2147483649), false)
+  , (true, .some .w32, (-2147483648), true)
+  , (true, .some .w32, 1, true)
+  , (true, .some .w32, 2147483647, true)
+  , (true, .some .w32, 2147483648, false)
+  , (true, .some .w64, (-9223372036854775808), true)
+  , (true, .some .w64, 1, true)
+  , (true, .some .w64, 9223372036854775807, true)
+  , (true, .some .w64, 9223372036854775808, false)
+  , (false, .none, 1, false)
+  , (false, .some .w32, (-1), false)
+  , (false, .some .w32, 0, true)
+  , (false, .some .w32, 1, true)
+  , (false, .some .w32, 4294967295, true)
+  , (false, .some .w32, 4294967296, false)
+  , (false, .some .w64, (-1), false)
+  , (false, .some .w64, 0, true)
+  , (false, .some .w64, 1, true)
+  , (false, .some .w64, 18446744073709551615, true)
+  ]
+
+theorem target_argument_admitted_vectors_hold :
+    targetArgumentAdmittedVectors.all (fun (a0, a1, a2, expected) => targetArgumentAdmitted a0 a1 a2 == expected) = true := by
+  decide
+
+theorem target_argument_admitted_vectors_count : targetArgumentAdmittedVectors.length = 20 := by decide
+
 def iterationsVectors : List (Int × Nat) :=
   [ ((-9223372036854775808), 0)
   , ((-5), 0)
