@@ -1,0 +1,53 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "LITERAL-READER-THEOREM",
+ "base": "376d81b6d",
+ "measured_tip": "TIP",
+ "increment_paragraph": "**Integer literals from spelling to C (LITERAL-READER-THEOREM).** [The report](../../reports/literal-reader-theorem/README.md) discharges LITERAL-READER-THEOREM and LITERAL-C-RENDERING for row R07. QCore.LiteralReader reads a decimal spelling digit by digit and proves that it is accepted exactly when the number it spells is in range, at i8 to i64, u8 to u64, and isize/usize at recorded widths 32 and 64, the signed minimum included. QCore.LiteralRendering proves that the C constant written for the value denotes it, under a declared reading of C constant expressions. The twelve integer positions CONF-19 pinned are compared with the Lean reader on 3380 site rows, and the rendered text on 213 rows; correspondence with Rust stays a comparison, not a proof. No compiler source changed. Three findings are registered: extern arguments stop at the largest i64, and two emitters write a minimum in a form C gives no signed reading.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "LITERAL-READER-THEOREM",
+   "operation": "retire",
+   "source": "docs/reports/literal-reader-theorem/README.md",
+   "why": "QCore.LiteralReader defines the reader over text (sign, digits, checked accumulation in the site's machine integer, range of the type). read_iff and covered_read_iff prove it accepts a text exactly when the text spells a value of the type; wide_reader_is_the_range_rule and wide_reader_extrema instantiate it at every integer type and recorded width. compiler/tests/r07_signed_literal_routes.rs compares it with the twelve integer positions of CONF-19 on 3380 site rows from literal_reader.vectors.json. The one site narrower than the rule is registered as EXTERN-ARGUMENT-U64-RANGE."
+  },
+  {
+   "id": "LITERAL-C-RENDERING",
+   "operation": "retire",
+   "source": "docs/reports/literal-reader-theorem/README.md",
+   "why": "QCore.LiteralRendering models scalar_types::c_literal, c_emit::c_i32 and the other integer forms the pinned routes write, and proves each denotes its value at its type under a declared reading of C constant expressions, minima included (scalar_literal_denotes, source_i32_denotes, task_i32_denotes, calls_i32_denotes). 213 vector rows compare the text with the compiler's, and 171 rows were read the same way by the host's Clang. Two other forms have no reading at their minimum: EXTERN-ARGUMENT-I64-MIN-RENDERING and INT32-C-MINIMUM-RENDERING."
+  },
+  {
+   "id": "CONF-SOURCE-TRACE-REFINEMENT",
+   "operation": "amend",
+   "source": "docs/reports/literal-reader-theorem/README.md",
+   "text": "AMENDED by card LITERAL-READER-THEOREM: the two R07 cards of the split, LITERAL-READER-THEOREM and LITERAL-C-RENDERING, are discharged for integers. The other cards of the split are unchanged."
+  },
+  {
+   "id": "EXTERN-ARGUMENT-U64-RANGE",
+   "operation": "register",
+   "title": "A u64 or 64-bit usize argument literal past the largest i64 is refused on the extern route",
+   "text": "Row R07. source_extern.rs reads an argument literal as i64, so `q_expect_u64(18446744073709551615);` is refused at Q024 (\"does not fit the model\") although it is a value of the parameter's type. Every other pinned site admits it. Fail-closed: QCore.LiteralReader.extern_argument_reader_iff proves the reader is the range rule cut at the largest i64. DISCHARGE: carry the argument as i128 (ExternArgument::Data and its consumers), render it through scalar_types::c_literal, move the site to the wide reader in r07_signed_literal_routes.rs, and keep one past u64::MAX refused.",
+   "source": "docs/reports/literal-reader-theorem/README.md",
+   "recorded_by": "LITERAL-READER-THEOREM"
+  },
+  {
+   "id": "EXTERN-ARGUMENT-I64-MIN-RENDERING",
+   "operation": "register",
+   "title": "The i64 minimum as an extern argument is emitted as a C constant that fits no signed type",
+   "text": "Row R07. extern_c_emit.rs argument_expression writes the bare number, so `q_expect_i64(-9223372036854775808);` emits `q_expect_i64(-9223372036854775808)`. Clang 21 warns (-Wimplicitly-unsigned-literal) and reads the constant as unsigned; -Werror would refuse it. QCore.LiteralRendering.bare_i64_minimum_has_no_reading. 64-bit isize shares the form. DISCHARGE: write arguments through scalar_types::c_literal, re-pin the emissions that move, and add the minimum to the native extern tests.",
+   "source": "docs/reports/literal-reader-theorem/README.md",
+   "recorded_by": "LITERAL-READER-THEOREM"
+  },
+  {
+   "id": "INT32-C-MINIMUM-RENDERING",
+   "operation": "register",
+   "title": "Several emitters write the i32 minimum as INT32_C(-2147483648), which is not an int constant",
+   "text": "Row R07. std_io_c_emit, std_buffer_c_emit, std_string_c_emit, std_socket_c_emit, resource_calls_c_emit and extern_c_emit format INT32_C({value}) without a case for the minimum. On this host the macro gives a `long`, so `print dec -2147483648;` on source.std-io.v1 passes a long to PRId32: Clang 21 warns (-Wformat), and the call is undefined in C11 (7.21.6.1p9). Assignments to int32_t still convert to the right value. QCore.LiteralRendering.plain_i32_denotes proves every other value and plain_i32_minimum_has_no_reading this one. DISCHARGE: one shared i32 constant renderer with an INT32_MIN case in all of them, moved pins listed, and a native test that prints the minimum with -Werror=format.",
+   "source": "docs/reports/literal-reader-theorem/README.md",
+   "recorded_by": "LITERAL-READER-THEOREM"
+  }
+ ],
+ "profiles": []
+}

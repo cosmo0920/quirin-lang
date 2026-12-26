@@ -363,6 +363,8 @@ import QCore.ListUnlink
 import QCore.LiteralArgumentPremise
 import QCore.LiteralDecayReadings
 import QCore.LiteralFactBinding
+import QCore.LiteralReader
+import QCore.LiteralRendering
 import QCore.LiteralTailActual
 import QCore.LocalCondition
 import QCore.LocalSourceBindings
@@ -839,6 +841,8 @@ import QCore.Vectors.GenerationLivenessVectors
 import QCore.Vectors.IndexTraversalVectors
 import QCore.Vectors.IntrusiveListHeadInitVectors
 import QCore.Vectors.LedgerSignednessVectors
+import QCore.Vectors.LiteralReaderVectors
+import QCore.Vectors.LiteralRenderingVectors
 import QCore.Vectors.MemberPrepassSourceLocationVectors
 import QCore.Vectors.MemberSlotOutParamVectors
 import QCore.Vectors.MultiParentBorrowVectors

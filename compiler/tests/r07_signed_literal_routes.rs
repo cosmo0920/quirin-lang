@@ -38,8 +38,14 @@
 //! zero. Both signs are checked. The test confirms each float boundary against
 //! Rust's own IEEE parse before it uses it.
 //!
+//! Card `LITERAL-READER-THEOREM` adds the rows of
+//! `literal_reader.vectors.json`: every integer site, at every signed and
+//! unsigned type and both widths, decides each spelling as
+//! `QCore.LiteralReader.readAt` does, and an admitted one reaches the emitted C
+//! as the value Lean reads.
+//!
 //! No test here writes output of its own.
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 use qcore_compiler::scalar_types::{PointerWidth, RecordedTarget, ScalarType};
@@ -54,6 +60,13 @@ const SIGNED: [ScalarType; 5] = [
     ScalarType::I32,
     ScalarType::I64,
     ScalarType::Isize,
+];
+const UNSIGNED: [ScalarType; 5] = [
+    ScalarType::U8,
+    ScalarType::U16,
+    ScalarType::U32,
+    ScalarType::U64,
+    ScalarType::Usize,
 ];
 const FLOATS: [ScalarType; 2] = [ScalarType::F32, ScalarType::F64];
 const WIDTHS: [PointerWidth; 2] = [PointerWidth::W32, PointerWidth::W64];
@@ -222,7 +235,7 @@ fn zero(ty: ScalarType) -> &'static str {
 /// data only, never custody.
 fn extern_contracts() -> String {
     let mut text = String::from("module contract;\n\n");
-    for ty in SIGNED.iter().chain(FLOATS.iter()) {
+    for ty in SIGNED.iter().chain(&UNSIGNED).chain(&FLOATS) {
         text.push_str(&format!(
             "extern fn q_seq_{ty}() -> {ty}\ncontract {{\n    requires resource_contract_v1;\n    ensures normal resource_return_none();\n}};\n\nextern fn q_expect_{ty}(value: {ty}) -> unit\ncontract {{\n    requires resource_contract_v1;\n    ensures normal resource_borrowed(value);\n    ensures normal resource_return_none();\n}};\n\n"
         ));
@@ -647,7 +660,7 @@ fn sites() -> Vec<Site> {
     ]
 }
 
-const FFI_FIELDS: [(&str, ScalarType); 7] = [
+const FFI_FIELDS: [(&str, ScalarType); 12] = [
     ("a", ScalarType::I8),
     ("b", ScalarType::I16),
     ("c", ScalarType::I32),
@@ -655,6 +668,11 @@ const FFI_FIELDS: [(&str, ScalarType); 7] = [
     ("e", ScalarType::Isize),
     ("f", ScalarType::F32),
     ("g", ScalarType::F64),
+    ("h", ScalarType::U8),
+    ("i", ScalarType::U16),
+    ("j", ScalarType::U32),
+    ("k", ScalarType::U64),
+    ("l", ScalarType::Usize),
 ];
 
 fn ffi_field(ty: ScalarType) -> &'static str {
@@ -665,13 +683,17 @@ fn ffi_field(ty: ScalarType) -> &'static str {
         .expect("a listed type")
 }
 
-const FFI_HEADER: &str = "#ifndef R07_H\n#define R07_H\n#include <stddef.h>\n#include <stdint.h>\nstruct r07_fields {\n    int8_t a;\n    int16_t b;\n    int32_t c;\n    int64_t d;\n    ptrdiff_t e;\n    float f;\n    double g;\n};\nint32_t r07_touch(int32_t v);\n#endif\n";
+const FFI_HEADER: &str = "#ifndef R07_H\n#define R07_H\n#include <stddef.h>\n#include <stdint.h>\nstruct r07_fields {\n    int8_t a;\n    int16_t b;\n    int32_t c;\n    int64_t d;\n    ptrdiff_t e;\n    float f;\n    double g;\n    uint8_t h;\n    uint16_t i;\n    uint32_t j;\n    uint64_t k;\n    size_t l;\n};\nint32_t r07_touch(int32_t v);\n#endif\n";
 const FFI_LIBRARY: &str = "#include \"r07.h\"\nint32_t r07_touch(int32_t v) { return v; }\n";
 const FFI_CONTRACTS: &str = "module contract;\n\n[| quant #c_ffi |]\nextern fn r07_touch(v: i32) -> i32\ncontract {\n    requires resource_contract_v1;\n    ensures normal resource_borrowed(v);\n    ensures normal resource_return_none();\n};\n";
-const FFI_HEAD: &str = "#import std.ffi.unsafe;\n#import std.extern;\n#import std.fmt;\n#import std.io;\n#import std.logger;\nextern library r07;\nstruct! { type Fields = c\"struct r07_fields\" from \"r07.h\"; fields { a: i8, b: i16, c: i32, d: i64, e: isize, f: f32, g: f64 } }\nextern fn r07_touch(v: i32) -> i32;\n";
+const FFI_HEAD: &str = "#import std.ffi.unsafe;\n#import std.extern;\n#import std.fmt;\n#import std.io;\n#import std.logger;\nextern library r07;\nstruct! { type Fields = c\"struct r07_fields\" from \"r07.h\"; fields { a: i8, b: i16, c: i32, d: i64, e: isize, f: f32, g: f64, h: u8, i: u16, j: u32, k: u64, l: usize } }\nextern fn r07_touch(v: i32) -> i32;\n";
 
+#[path = "../../crates/qcore-c-gateway/tests/support/decision_vectors.rs"]
+mod decision_vectors;
 #[path = "../../tests/support/qrlib.rs"]
 mod qrlib;
+
+use decision_vectors::{VectorFile, VectorRow};
 
 fn ffi_contracts() -> BTreeMap<String, String> {
     BTreeMap::from([("r07.qv".to_owned(), FFI_CONTRACTS.to_owned())])
@@ -963,4 +985,337 @@ fn every_float_site_admits_its_extrema_and_refuses_one_past() {
     // widths, and the FFI site at the host's: six boundary literals, two
     // signs, per type.
     assert_eq!(checked, ((11 * 2 + 2) * 2 + 2) * 6 * 2);
+}
+
+// ------------------------------------------------ the Lean reader's vectors
+
+fn vectors() -> VectorFile {
+    let file = VectorFile::from_json(include_str!(
+        "../../crates/qcore-core/tests/vectors/literal_reader.vectors.json"
+    ));
+    assert_eq!(file.lean_module, "QCore.LiteralReader");
+    file
+}
+
+/// The `QCore.LiteralReader.Reader` behind a site at a type.
+fn reader(site: &Site, ty: ScalarType) -> &'static str {
+    match (&site.id[..2], ty) {
+        ("X1", _) => "externArgument",
+        ("T1" | "T3" | "E1", ScalarType::I32) => "taskI32",
+        ("B1", ScalarType::I32) => "bufferI32",
+        _ => "wide",
+    }
+}
+
+fn renderings() -> VectorFile {
+    let file = VectorFile::from_json(include_str!(
+        "../../crates/qcore-core/tests/vectors/literal_rendering.vectors.json"
+    ));
+    assert_eq!(file.lean_module, "QCore.LiteralRendering");
+    file
+}
+
+/// Lean's rendered text of each value, by form, type and value.
+fn lean_texts(file: &VectorFile) -> BTreeMap<(&str, &str, i128), &str> {
+    file.tables
+        .iter()
+        .filter(|table| table.name.starts_with("text_"))
+        .flat_map(|table| &table.vectors)
+        .filter(|row| row.expected_bool())
+        .map(|row| {
+            (
+                (row.str("form"), row.str("ty"), row.int("value")),
+                row.str("text"),
+            )
+        })
+        .collect()
+}
+
+/// The `QCore.LiteralRendering.Form` a site writes a value in.
+fn form(site: &Site, ty: ScalarType, value: i128) -> &'static str {
+    match (&site.id[..2], reader(site, ty)) {
+        (_, "taskI32") => "taskI32",
+        (_, "bufferI32") => "plainI32",
+        ("S1", _) if ty == ScalarType::I32 => "callsI32",
+        ("X1", _) => "bare",
+        // A declared outcome is a bare number inside `i32`, its type's constant past it.
+        ("X2", _) if i32::try_from(value).is_ok() => "bare",
+        _ => "scalar",
+    }
+}
+
+/// The text a site's C must hold: a bare number is found with what surrounds it.
+fn placed(site: &Site, ty: ScalarType, text: &str) -> String {
+    match &site.id[..2] {
+        "X1" => format!("q_expect_{ty}({text})"),
+        "X2" => format!("!= {text})"),
+        _ => text.to_owned(),
+    }
+}
+
+fn row_width(row: &VectorRow) -> PointerWidth {
+    match row.str("width") {
+        "w32" => PointerWidth::W32,
+        "w64" => PointerWidth::W64,
+        other => panic!("{}: unknown width {other}", row.id),
+    }
+}
+
+/// What Lean reads: `Some(value)` when admitted.
+fn lean_reading(row: &VectorRow) -> Option<i128> {
+    let expected = row.expected_ctor();
+    match expected.ctor {
+        "none" => None,
+        "some" => Some(expected.arg_int(0, &row.id)),
+        other => panic!("{}: unknown decision {other}", row.id),
+    }
+}
+
+/// A site's target for a row's width; `None` when the site cannot be checked
+/// at it (the FFI route records the running compiler's).
+fn site_target(site: &Site, width: PointerWidth) -> Option<RecordedTarget> {
+    if site.options != Options::Ffi {
+        return Some(target(width));
+    }
+    let host = ffi_target();
+    (host.pointer_width == width).then_some(host)
+}
+
+/// Compare one row with one site; the refusal codes met go to `codes`.
+fn differs(
+    site: &Site,
+    ty: ScalarType,
+    text: &str,
+    lean: Option<i128>,
+    texts: &BTreeMap<(&str, &str, i128), &str>,
+    target: &RecordedTarget,
+    scratch: &Scratch,
+    codes: &mut BTreeSet<String>,
+) -> Option<String> {
+    let source = (site.program)(ty, text);
+    let at = format!("{} {ty} `{text}` ({:?})", site.id, target.pointer_width);
+    match (lean, compile(site, &source, target, scratch)) {
+        (None, Err(errors)) => {
+            codes.extend(
+                errors
+                    .iter()
+                    .map(|error| format!("{} {}", &site.id[..2], error.code)),
+            );
+            None
+        }
+        (None, Ok(_)) => Some(format!("{at}: admitted; Lean refuses")),
+        (Some(value), Err(errors)) => Some(format!("{at}: Lean reads {value}; refused {errors:?}")),
+        (Some(value), Ok(module)) => {
+            let key = (form(site, ty, value), ty.name(), value);
+            let constant = placed(site, ty, texts.get(&key).expect("a rendered value"));
+            if module.execution_profile != site.profile {
+                Some(format!("{at}: admitted on {:?}", module.execution_profile))
+            } else if module
+                .c_source
+                .as_ref()
+                .is_some_and(|c| c.contains(&constant))
+            {
+                None
+            } else {
+                Some(format!("{at}: the emitted C has no `{constant}`"))
+            }
+        }
+    }
+}
+
+/// Every integer site against `QCore.LiteralReader.readAt`: same decision, and
+/// an admitted spelling is written to the C as the value Lean reads.
+#[test]
+fn every_integer_site_decides_as_the_lean_reader() {
+    let file = vectors();
+    let renderings = renderings();
+    let texts = lean_texts(&renderings);
+    let scratch = Scratch::new();
+    let mut checked = BTreeMap::<&str, usize>::new();
+    let (mut failures, mut codes) = (Vec::new(), BTreeSet::new());
+    let sites = sites();
+    for site in sites.iter().filter(|site| !site.integers.is_empty()) {
+        for table in file.tables.iter().filter(|table| table.name != "malformed") {
+            for row in &table.vectors {
+                let ty = ScalarType::parse(row.str("ty")).expect("an integer type");
+                if row.str("reader") != reader(site, ty) {
+                    continue;
+                }
+                let Some(target) = site_target(site, row_width(row)) else {
+                    continue;
+                };
+                *checked.entry(&site.id[..2]).or_default() += 1;
+                failures.extend(differs(
+                    site,
+                    ty,
+                    row.str("text"),
+                    lean_reading(row),
+                    &texts,
+                    &target,
+                    &scratch,
+                    &mut codes,
+                ));
+            }
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "{} of {checked:?}:\n{}",
+        failures.len(),
+        failures.join("\n")
+    );
+    // 294 rows a site; the FFI one only at the host's width.
+    let ffi = checked.remove("F1").unwrap();
+    assert!(checked.len() == 11 && checked.values().all(|rows| *rows == 294));
+    assert_eq!(ffi, 146);
+    // The refusals met: the range codes pinned above, and past `i128`, where a
+    // reader yields no literal, each route's shape refusals.
+    assert_eq!(
+        codes.iter().map(String::as_str).collect::<Vec<_>>(),
+        [
+            "B1 Q051", "B1 Q052", "B1 Q053", "B2 Q051", "B2 Q052", "B2 Q053", "C1 Q069", "C1 Q077",
+            "E1 Q020", "E1 Q500", "F1 Q026", "F1 Q028", "F1 Q052", "F1 Q053", "S1 Q020", "T1 Q020",
+            "T1 Q500", "T2 Q020", "T2 Q500", "T3 Q020", "T3 Q500", "X1 Q024", "X2 Q024", "X2 Q025",
+            "X3 Q024",
+        ]
+    );
+}
+
+/// Texts that spell no number are refused at every integer site.
+#[test]
+fn malformed_spellings_are_refused_at_every_integer_site() {
+    let file = vectors();
+    let scratch = Scratch::new();
+    let mut admitted = Vec::new();
+    for site in sites().iter().filter(|site| !site.integers.is_empty()) {
+        for row in &file.table("malformed").vectors {
+            let ty = ScalarType::parse(row.str("ty")).expect("an integer type");
+            let target = match site.options {
+                Options::Ffi => ffi_target(),
+                _ => target(row_width(row)),
+            };
+            assert_eq!(lean_reading(row), None, "{}", row.id);
+            let source = (site.program)(ty, row.str("text"));
+            if compile(site, &source, &target, &scratch).is_ok() {
+                admitted.push(format!("{} {}", &site.id[..2], row.id));
+            }
+        }
+    }
+    // `--1` is no literal, but S1's operand is an expression and reads it as the
+    // negation of `-1`. Every other site takes a literal only.
+    assert_eq!(admitted, ["S1 two_signs"]);
+}
+
+/// The text of one rendering row as the compiler writes it: does its emission
+/// hold exactly this text for this value?
+fn compiler_writes(row: &VectorRow, sites: &[Site], scratch: &Scratch) -> bool {
+    let ty = ScalarType::parse(row.str("ty")).expect("a scalar type");
+    let (value, text) = (row.int("value"), row.str("text"));
+    let id = match row.str("form") {
+        "scalar" => return qcore_core::scalar_types::c_literal(ty, value) == text,
+        "sourceI32" => {
+            let source = format!("fn main() -> i32 {{ return {value}; }}\n");
+            let module = compile_files_for_target(
+                &[SourceFile::new("r07_return.qr", source)],
+                &CompileOptions::default(),
+                None,
+            )
+            .unwrap_or_else(|errors| panic!("{}: {errors:?}", row.id));
+            return module.c_source.unwrap().contains(&format!("= {text};"));
+        }
+        "taskI32" => "T1",
+        "callsI32" => "S1",
+        "plainI32" => "B1",
+        "bare" => "X1",
+        other => panic!("{}: unknown form {other}", row.id),
+    };
+    let site = sites.iter().find(|site| site.id.starts_with(id)).unwrap();
+    let source = (site.program)(ty, &value.to_string());
+    let module = compile(site, &source, &target(PointerWidth::W64), scratch)
+        .unwrap_or_else(|errors| panic!("{}: {errors:?}", row.id));
+    module.c_source.unwrap().contains(&placed(site, ty, text))
+}
+
+/// Every rendered form, `scalar_types::c_literal` directly and the others in
+/// the C their route emits, is the text `QCore.LiteralRendering` renders.
+#[test]
+fn rendered_integer_literals_match_the_lean_text() {
+    let file = renderings();
+    let (sites, scratch) = (sites(), Scratch::new());
+    let mut rows = 0;
+    for table in file.tables.iter().filter(|t| t.name.starts_with("text_")) {
+        rows += file
+            .assert_table(
+                &table.name,
+                |row| compiler_writes(row, &sites, &scratch),
+                VectorRow::expected_bool,
+            )
+            .len();
+    }
+    assert_eq!(rows, 213);
+}
+
+/// The declared C reading against the host's Clang, on every row Lean reads:
+/// the compiled constant has the value, and the type for a form that has one.
+/// A measurement of one compiler, not part of the theorem.
+#[cfg(unix)]
+#[test]
+fn the_host_compiler_reads_rendered_literals_as_lean_does() {
+    use std::process::Command;
+    let file = renderings();
+    let texts = lean_texts(&file);
+    let host = if cfg!(target_pointer_width = "64") {
+        "w64"
+    } else {
+        "w32"
+    };
+    let mut body = String::new();
+    let mut expected = String::new();
+    for row in file
+        .tables
+        .iter()
+        .filter(|table| table.name.starts_with("value_"))
+        .flat_map(|table| &table.vectors)
+        .filter(|row| row.expected_bool() && row.str("width") == host)
+    {
+        let ty = ScalarType::parse(row.str("ty")).unwrap();
+        let (form, value) = (row.str("form"), row.int("value"));
+        let text = texts[&(form, ty.name(), value)];
+        let c_type = qcore_core::scalar_types::c_type(ty);
+        if form == "bare" {
+            body.push_str(&format!("    {{ {c_type} x = {text}; SHOW(x); }}\n"));
+        } else {
+            body.push_str(&format!(
+                "    _Static_assert(_Generic({text}, {c_type}: 1, default: 0), \"type\");\n    SHOW({text});\n"
+            ));
+        }
+        expected.push_str(&format!("{value}\n"));
+    }
+    let scratch = Scratch::new();
+    let (c, binary) = (scratch.0.join("rendered.c"), scratch.0.join("rendered"));
+    std::fs::write(
+        &c,
+        format!(
+            "#include <inttypes.h>\n#include <stddef.h>\n#include <stdint.h>\n#include <stdio.h>\n\
+             #define SHOW(e) ((e) > 0 ? printf(\"%\" PRIuMAX \"\\n\", (uintmax_t)(e)) : printf(\"%\" PRIdMAX \"\\n\", (intmax_t)(e)))\n\
+             int main(void) {{\n{body}    return 0;\n}}\n"
+        ),
+    )
+    .unwrap();
+    let clang = std::env::var("QCORE_CLANG").unwrap_or_else(|_| "clang".into());
+    let built = Command::new(clang)
+        .args(["-std=c11", "-Wall", "-Wextra", "-Werror", "-pedantic"])
+        .arg(&c)
+        .arg("-o")
+        .arg(&binary)
+        .output()
+        .expect("Clang is required for this native check");
+    assert!(
+        built.status.success(),
+        "{}",
+        String::from_utf8_lossy(&built.stderr)
+    );
+    let run = Command::new(&binary).output().unwrap();
+    assert!(run.status.success());
+    assert_eq!(String::from_utf8_lossy(&run.stdout), expected);
 }
