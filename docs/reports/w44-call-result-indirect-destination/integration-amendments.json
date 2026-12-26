@@ -1,0 +1,33 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "W44-CALL-RESULT-INDIRECT-DESTINATION",
+ "base": "68ec4a45e",
+ "measured_tip": "af390d879",
+ "profiles": [],
+ "increment_paragraph": "**W44-CALL-RESULT-INDIRECT-DESTINATION, first slice (gateway rule 68b; [report](../../reports/w44-call-result-indirect-destination/README.md)).** The aggregate store (O04-B08) links an owned call result stored into a member of a record this body allocated, but refused a member declared `A *f` where `A` is a typedef that defines its struct, union or enum, because the declaration reader answers such an alias `Opaque`. Rule 68b answers only whether that member is one pointer (C11 6.7.8p3), for the aggregate store alone; the pointee stays unnamed and every flow premise is unchanged. Over 42 Fluent Bit 1a9b0d532 units run with and without the rule, 8 librdkafka rows move Unknown -> Safe (four constructors and four copy wrappers) and nothing else changes status. Lean `QCore.DefinedAliasMember` (9 theorems, decision-vectors/1 rows); rule 68b enrolled in the adversarial corpus.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "W44-CALL-RESULT-INDIRECT-DESTINATION",
+   "operation": "amend",
+   "text": "AMENDED (card W44-CALL-RESULT-INDIRECT-DESTINATION, base 68ec4a45e, gateway rule 68b, QCore.DefinedAliasMember): re-measured on the saved audit of Fluent Bit 1a9b0d532 (lexical reading): 718 leaves / 387 Unknown functions / 29 blocked by this alone. The scalar half is already rule 14a's and rule 67's. An owned result stored into a member declared `A * f`, where `A` is a typedef that defines its struct, union or enum, on a record this body allocated is now linked by O04-B08 as the `struct TAG *` spelling is: 8 rows Unknown -> Safe over 42 re-run units, where the class falls from 531 / 288 / 18 to 509 / 274 / 12. REMAINS: a store on one arm only (W44-CALL-RESULT-ONE-ARM-LINK), a union member path or a record holding an inline union (W44-CALL-RESULT-UNION-PATH), an element, a realloc into its own operand, a counted result, static results (K3-STATIC-RESULT-POINTER-STORES), and uncontracted or Unknown callees, refused by design.",
+   "source": "docs/reports/w44-call-result-indirect-destination/README.md"
+  },
+  {
+   "id": "W44-CALL-RESULT-ONE-ARM-LINK",
+   "operation": "register",
+   "title": "An owned call result linked into a returned record on one arm only stays refused at the escape",
+   "text": "`rd_kafka_ElectLeaders_new` (rdkafka_admin.c:9586, Fluent Bit 1a9b0d532): `if (partitions) r->partitions = copy(partitions); return r;`. Rule 68b links the store at 9593, and rule 11c then refuses the return, because the child may be live on a path the escape does not carry. The record is zero-allocated and the arm's condition is stable, so the member is null exactly where no child exists. DISCHARGE: a join that keeps a link conditional on its arm (or a null member proved on the other arm) so that the escape carries the child on each path, with Lean parity, the reversed and re-assigned conditions as controls, and a measurement; or a recorded decision that partial links stay refused.",
+   "source": "docs/reports/w44-call-result-indirect-destination/README.md",
+   "recorded_by": "W44-CALL-RESULT-INDIRECT-DESTINATION"
+  },
+  {
+   "id": "W44-CALL-RESULT-UNION-PATH",
+   "operation": "register",
+   "title": "An owned call result stored through a union member, or into a record holding an inline union, stays refused",
+   "text": "`rko->rko_u.err.errstr = rd_strdup(buf)` (`rd_kafka_q_op_err`, rdkafka_op.c:641; also rdkafka_op.c:686 and 748, rdunittest_fetcher.c:120) and `alteration->user = rd_strdup(username)` in a record that holds an inline union (`rd_kafka_UserScramCredentialDeletion_new`, rdkafka_admin.c:6063), Fluent Bit 1a9b0d532. The record reader refuses a body with an inline aggregate, and a link through a union member could be overwritten through another member. DISCHARGE: a reading that keeps the plain members of such a record, and separately a link for a union member with the premise that no other member of the union is written while the link is held, with Lean parity and a measurement; or a recorded decision.",
+   "source": "docs/reports/w44-call-result-indirect-destination/README.md",
+   "recorded_by": "W44-CALL-RESULT-INDIRECT-DESTINATION"
+  }
+ ]
+}
