@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1190
+  "named_followups": 1191
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -7113,7 +7113,7 @@
   "workspace_tests": 12252,
   "provider_tests": 245,
   "python_evidence_validator_tests": 939,
-  "lean_audits": 744,
+  "lean_audits": 746,
   "lean_audit_files": [
    "AuditAbiEnumConstPointer.lean",
    "AuditAddressArrowPlace.lean",
@@ -7371,6 +7371,8 @@
    "AuditForgetPublishedJoin.lean",
    "AuditFormalBindingEnvironments.lean",
    "AuditFormalCallbackRegistryDelegation.lean",
+   "AuditFragmentLinkStanding.lean",
+   "AuditFragmentSymbolTable.lean",
    "AuditFrameEffectBinding.lean",
    "AuditFrameHelperTask.lean",
    "AuditFrameHolderOneDeclaration.lean",
@@ -14952,8 +14954,8 @@
   {
    "id": "LINKER-LINK-STANDING",
    "title": "The function-linker route's cross-unit imports ignore link standing",
-   "why": "With a link premise, the linker imports a summary by home only, without rule 40's per-caller link standing (configuration linked, callee type agreement). Rule 110 keeps such a relink at or below the Stage 1 standard row, so it cannot promote, but it also cannot reproduce the standard route's cross-unit promotions. Not measured (the lifecycle selection has no link premise).",
-   "source": "docs/reports/fb-plugin-chunk-lifecycle-audit/README.md"
+   "why": "With a link premise, the linker imports a summary by home only, without rule 40's per-caller link standing (configuration linked, callee type agreement). Rule 110 keeps such a relink at or below the Stage 1 standard row, so it cannot promote, but it also cannot reproduce the standard route's cross-unit promotions. Not measured (the lifecycle selection has no link premise). Narrowed by FUNCTION-LINKER-CONTRACTS-WITHOUT-TARGET (gateway rule 110 clause (6), base 6812d2c8d): the per-caller standing is now decided from Clang's data in both units (linkage, plain strong binding, one definition among the extracted units, equal types and record layouts, equal target and link configuration), before the link plan is built. REMAINING: (a) the premise is a stated map, so rule 40's conditions on the executable (artifact digests, linked and reproduced configurations, dynamic relocations, definitions in units not extracted) are not checked, and units of one executable that differ in a harmless macro are refused (two of 40 premised calls on eight Fluent Bit units); checking the quirin-link-resolution artifact as rule 40 does would supply both (link-audit --link-resolution, added on main by 627f299ac, takes homes by the artifact's decision only); (b) rule 110's Stage 1 floor keeps every admitted import at or below the Stage 1 row, so on a compile database the route still reproduces none of the standard route's cross-unit promotions.",
+   "source": "docs/reports/fb-plugin-chunk-lifecycle-audit/README.md, docs/reports/function-linker-contracts-without-target/README.md"
   },
   {
    "id": "FB-PLUGIN-CB-INIT-EXIT-CUSTODY",
@@ -15829,13 +15831,6 @@
    "recorded_by": "PLATFORM-ONLY-DECLARATION-SCOPE"
   },
   {
-   "id": "FUNCTION-LINKER-CONTRACTS-WITHOUT-TARGET",
-   "title": "The function linker analyses a component without a target",
-   "why": "Reported by PLATFORM-ONLY-DECLARATION-SCOPE (base 8d1b6b17a), not introduced by it: function_linker.rs re-analyses a component from fragment tokens with the loaded contracts, specialised to no target. A platform-scoped declaration is then in force nowhere (fail-closed), but where a function has a default and a Windows declaration the default is used for a Windows component too. The verdict is joined with the fragment's own, which is read under its target, so it does not rise above that one; the inferred summary a component hands to its callers is not covered by that join. DISCHARGE: the link manifest carries the unit's target and the component reads the declarations of that target, or a component without a known target reads none that has a platform declaration, with a control where default and Windows declaration differ.",
-   "source": "docs/reports/platform-only-declaration-scope/README.md",
-   "recorded_by": "PLATFORM-ONLY-DECLARATION-SCOPE"
-  },
-  {
    "id": "POSIX-NAMES-DECLARED-FOR-WINDOWS-ONLY",
    "title": "Twelve functions Linux also has are declared for Windows only",
    "why": "Reported by PLATFORM-ONLY-DECLARATION-SCOPE (base 8d1b6b17a). quirin-provider-libc declares ntohs, inet_ntop, wcslen, wcscmp, wcsncmp, wcschr, wcsrchr, wcscspn and wcspbrk only under [[quant #platform Windows]], although POSIX or ISO C define them; qcore-provider-libevent does the same for evutil_closesocket, evutil_make_socket_nonblocking and evutil_socket_geterror. Linux callers were read by the Windows text until this card and now have no contract. One audited row lost Safe for it: get_server_port, plugins/in_event_test/event_test.c:246, by ntohs. DISCHARGE: audited default (or Linux) declarations for these names with their own pins, beside the Windows ones, and the Linux rows that move listed.",
@@ -15868,24 +15863,10 @@
    "source": "docs/reports/condvar-never-initialised/README.md"
   },
   {
-   "id": "CROSS-MODULE-POINTER-CENSUS",
-   "title": "No census of the places through which a pointer crosses translation units",
-   "why": "USER REQUEST 2026-12-26: link pointer usages across modules, as queued cards. Rules 4c and 40 import a callee summary for one direct call; nothing follows a pointer stored in one unit and read or released in another. DISCHARGE: on Fluent Bit 1a9b0d532, count crossing places by kind (record field, external global, out parameter, callback user data), with their storing, reading and releasing units and the Unknown functions each blocks alone; no verdict changes. The ranking selects the first kind for the next three cards.",
-   "source": "docs/plans/fragment-linking/README.md",
-   "recorded_by": "CROSS-MODULE-POINTER-LINKS"
-  },
-  {
-   "id": "FRAGMENT-SYMBOL-TABLE",
-   "title": "A function fragment records its callees but no other undefined symbol, and not which obligation waits for it",
-   "why": "USER REQUEST 2026-12-26: fragments that link undefined definitions and usages before the complete link, as lld does. A .qc fragment lists direct_callees only and one typed verdict. DISCHARGE: every fragment and manifest lists its defined symbols, its undefined symbols (callee, global, record-field place, callback slot) and each use site with the obligation that waits for it; link-audit reports what stays undefined; no verdict changes; a control per symbol kind.",
-   "source": "docs/plans/fragment-linking/README.md",
-   "recorded_by": "CROSS-MODULE-POINTER-LINKS"
-  },
-  {
    "id": "FRAGMENT-PARTIAL-LINK",
    "title": "The function linker cannot discharge an obligation by resolving a symbol, and has no partial link",
-   "why": "Queued after FRAGMENT-SYMBOL-TABLE and FUNCTION-LINKER-CONTRACTS-WITHOUT-TARGET. A relinked verdict is joined with the fragment's typed verdict (QCore.FunctionLinkerParity.relink_never_promotes), so resolution cannot improve a row. DISCHARGE: for function symbols, named waiting obligations with the states undefined, resolved and discharged; a mergeable partial link whose result does not depend on order; Lean: a linked Safe needs every waiting obligation discharged and every other part of the row already Safe; all other rows keep the join; duplicate, weak or type-different definitions refuse. USER DECISION 2026-12-26: \"yes, extend the function linker and use the linked executable\": built in extract / link-audit, with link facts from prepare --link's quirin-link-resolution/1 artifact under rule 40's conditions, not a hand-written map.",
-   "source": "docs/plans/fragment-linking/README.md",
+   "why": "Queued after FRAGMENT-SYMBOL-TABLE and FUNCTION-LINKER-CONTRACTS-WITHOUT-TARGET. A relinked verdict is joined with the fragment's typed verdict (QCore.FunctionLinkerParity.relink_never_promotes), so resolution cannot improve a row. DISCHARGE: for function symbols, named waiting obligations with the states undefined, resolved and discharged; a mergeable partial link whose result does not depend on order; Lean: a linked Safe needs every waiting obligation discharged and every other part of the row already Safe; all other rows keep the join; duplicate, weak or type-different definitions refuse. USER DECISION 2026-12-26: \"yes, extend the function linker and use the linked executable\": built in extract / link-audit, with link facts from prepare --link's quirin-link-resolution/1 artifact under rule 40's conditions, not a hand-written map. CROSS-MODULE-POINTER-CENSUS measured the reach on 187 audited library units of Fluent Bit 1a9b0d532: 216 Unknown rows have no diagnostic other than calls to functions another linked unit defines; in 80 every such callee is Safe, 87 counting rows resolvable in turn. An upper bound, since a Safe row is not an effect summary. The pointer kinds block 12 confirmed rows, so this card comes before them.",
+   "source": "docs/plans/fragment-linking/README.md, docs/reports/cross-module-pointer-census-linked/README.md",
    "recorded_by": "CROSS-MODULE-POINTER-LINKS"
   },
   {
@@ -15905,8 +15886,8 @@
   {
    "id": "CROSS-MODULE-POINTER-LINK",
    "title": "Uses of one pointer place in several units are never joined",
-   "why": "Queued after CROSS-MODULE-POINTER-USE-SUMMARY and FRAGMENT-PARTIAL-LINK. DISCHARGE: an opt-in join over the closed set of linked units that decides a place only when every unit able to name it has a complete summary; an open or missing unit, or a run-time loaded plugin able to name it, keeps Unknown. First slice: a field with one storing owner and one releasing unit. Cross-unit accusations stay Unknown until one path and one object are shown. Lean: adding a unit never turns Unknown into Safe. All routes byte-identical when off.",
-   "source": "docs/plans/fragment-linking/README.md",
+   "why": "Queued after CROSS-MODULE-POINTER-USE-SUMMARY and FRAGMENT-PARTIAL-LINK. DISCHARGE: an opt-in join over the closed set of linked units that decides a place only when every unit able to name it has a complete summary; an open or missing unit, or a run-time loaded plugin able to name it, keeps Unknown. First slice: a field with one storing owner and one releasing unit. Cross-unit accusations stay Unknown until one path and one object are shown. Lean: adding a unit never turns Unknown into Safe. All routes byte-identical when off. CROSS-MODULE-POINTER-CENSUS ranks the record field first: 2,360 crossing places, sole blocker of 10 confirmed rows. For the first slice it recommends a field one unit both stores and releases and others only read (674 places, 3 of the 10 rows). One storing and one different releasing unit has 168 places and none of the rows. Refuse general-purpose records (mk_ptr_t.data, rd_chariov_s.ptr, mk_list.next), whose field names many unrelated objects.",
+   "source": "docs/plans/fragment-linking/README.md, docs/reports/cross-module-pointer-census-linked/README.md",
    "recorded_by": "CROSS-MODULE-POINTER-LINKS"
   },
   {
@@ -16103,6 +16084,34 @@
    "why": "`rko->rko_u.err.errstr = rd_strdup(buf)` (`rd_kafka_q_op_err`, rdkafka_op.c:641; also rdkafka_op.c:686 and 748, rdunittest_fetcher.c:120) and `alteration->user = rd_strdup(username)` in a record that holds an inline union (`rd_kafka_UserScramCredentialDeletion_new`, rdkafka_admin.c:6063), Fluent Bit 1a9b0d532. The record reader refuses a body with an inline aggregate, and a link through a union member could be overwritten through another member. DISCHARGE: a reading that keeps the plain members of such a record, and separately a link for a union member with the premise that no other member of the union is written while the link is held, with Lean parity and a measurement; or a recorded decision.",
    "source": "docs/reports/w44-call-result-indirect-destination/README.md",
    "recorded_by": "W44-CALL-RESULT-INDIRECT-DESTINATION"
+  },
+  {
+   "id": "CROSS-MODULE-POINTER-CENSUS-CORE-ROWS",
+   "title": "The rows a crossing pointer place blocks alone are not counted for Fluent Bit's own units",
+   "why": "CROSS-MODULE-POINTER-CENSUS joined its places to an opt-in current audit of 187 units (librdkafka, cmetrics, ctraces, chunkio, Monkey and one Fluent Bit file). 1,021 of the 2,360 crossing record fields are declared in Fluent Bit's own sources, which that audit does not cover. DISCHARGE: run census.py analyse on an existing audit report of Fluent Bit 1a9b0d532 that covers src/ and plugins/, check by hand every row it counts as blocked by custody reasons alone, and state whether the ranking changes.",
+   "source": "docs/reports/cross-module-pointer-census-linked/README.md",
+   "recorded_by": "CROSS-MODULE-POINTER-CENSUS"
+  },
+  {
+   "id": "FRAGMENT-SITE-OBLIGATION-ATTRIBUTION",
+   "title": "Most use sites of a fragment name no waiting obligation",
+   "why": "Reported by FRAGMENT-SYMBOL-TABLE (base 6812d2c8d). A use site names its obligation only when a diagnostic of the typed audit quotes the symbol and one site can be meant. On eight Fluent Bit units 144 of 4,843 sites do, 298 wait for nothing, and 4,401 are unattributed. FRAGMENT-PARTIAL-LINK can decide again only a named obligation. DISCHARGE: the typed audit records with each refusal the symbol and source position it waits for, the table reads that record instead of diagnostic text, and a control per refusal family shows it; a refusal without a symbol stays unattributed.",
+   "source": "docs/reports/fragment-symbol-table/README.md",
+   "recorded_by": "FRAGMENT-SYMBOL-TABLE"
+  },
+  {
+   "id": "LINKER-EXPORT-LINKAGE-FROM-ALL-DECLARATIONS",
+   "title": "The function linker reads a function's linkage from its definition only",
+   "why": "Reported by FRAGMENT-SYMBOL-TABLE (base 6812d2c8d), not introduced by it: detect_linkage in function_fragment.rs reads the definition's own header. A function first declared static and then defined without the word has internal linkage in C, but the manifest exports it as External. The new symbol table reads every declaration and says internal. DISCHARGE: the export's linkage comes from all declarations of the unit, or a difference between the two readings refuses the link, with a control for this shape.",
+   "source": "docs/reports/fragment-symbol-table/README.md",
+   "recorded_by": "FRAGMENT-SYMBOL-TABLE"
+  },
+  {
+   "id": "FRAGMENT-RELINK-DIALECT",
+   "title": "The link stage re-analyses fragment tokens as C11 whatever the unit's dialect",
+   "why": "Reported by FUNCTION-LINKER-CONTRACTS-WITHOUT-TARGET (base 6812d2c8d), not introduced by it (source reading, not probed): audit_single_component passes CCompilerDialect::C11 to the token re-analysis, although each unit's manifest names its dialect. Rule 110's floor bounds the function's own verdict, but not the inferred summary of a component without Stage 1 results. DISCHARGE: the component is analysed in the one dialect its units share, or is Unknown where they differ, with a control whose reading depends on the dialect.",
+   "source": "docs/reports/function-linker-contracts-without-target/README.md",
+   "recorded_by": "FUNCTION-LINKER-CONTRACTS-WITHOUT-TARGET"
   }
  ],
  "updated": "Completed plugin premise integration; exact hand-maintained union retains810followups, borrowed measured-source8419Rust/354Lean/freshcard133provider, exact source equivalence checked; authoritative root committed-matrix Python confirmation in integration receipt. CMetrics map/opts API model specifications added at the explicit user request. Eight declared-model API contracts remain outside interpreted views, with CMT-MAP-OPTS-CONTRACT-ADOPTION and CMT-LABELED-HASH-ZERO-STATIC-STORAGE Open. No trusted API coverage is claimed; the source gate is recorded by this card alongside its separate initializer native checkpoint. W48-CMT-TRACKED-INTERIOR-SELF-INIT implements rule 36b's checked initializer effect transport for an exact live owned root or embedded record, retaining actual self writes, invalidating aliased member facts and preserving resource obligations; nondefault custody frames refuse and no ordinary summary is exported. The canonical CFL intrusive_list.qv declares matching audit preconditions/effects; two CMetrics .qv modules add six map and two opts lifecycle models, including transitive ownership, partial failure, borrowed results and uncleared cleanup fields. All remain outside interpreted views; checked API adoption and labeled zero-hash storage accounting have named Open follow-ups. Fresh BASE/planner precedes prediction f18d96065 and implementation; the later contract amendment 08da23123 precedes .qv edits. Native corpus BASE/TIP Safe/Unknown/Pending/provisional-Unsafe: 1009 / 3816 / 0 / 9 to 1011 / 3814 / 0 / 9; full system/slice, 5781 NULL dictionaries and runtime projections are compared, 241 semantic leaves accounted, zero unexplained leaves and no prior Safe loss. Gate 8654 Rust / 370 Lean / 374 Python, provider 133 Rust / 25 Python and all five package verifies pass. The actual deep source reader uses 328 KiB below 1 MiB. Full getter closure remains Open; W48-CMT-SELF-INIT-DISJOINT-FRAMES tracks the next bounded frame extension, and W48-EXACT-RETURN-WITNESS-PRECISION is unchanged. Native evidence is isolated to measured e92d8aef35a8bd14550e90219d19a56eb3b196e7; later source gate 2d0d85299b830aa24d7f200d63a308653582363f validates the added declared API models separately; see docs/reports/w48-cmt-tracked-interior-self-init/README.md."
