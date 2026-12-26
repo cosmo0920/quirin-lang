@@ -1,0 +1,32 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "REFUSED-REMOVED-RESULT-STORE-ACCUSATION",
+ "base": "8d1b6b17a7fcf649af8a62b7c3897116d497784b",
+ "measured_tip": "4dabd4964",
+ "increment_paragraph": "**REFUSED-REMOVED-RESULT-STORE-ACCUSATION** (2026-12-26; base `8d1b6b17a`; gateway rule 5l (7); `QCore.RefusedRemoval`; [report](../../reports/refused-removed-result-store/README.md)). A `resource_removed` effect the projection refuses before it applies (`other->head = z_detach(owner, item);` through a formal) left `item` contained in `owner`, and later correct releases were accused: a custody conflict on `q_free(item)`, a double release after `q_free(owner)`. The unresolved mark was already there and did not help, because both accusations read the containment. The refusal now ends each containment the call may have ended and leaves the child live with an unresolved effect. A `resource_stored` child under an owner the body never binds is handed on too. Two locked rows of `return_position_contract_route` move from Unsafe to Unknown, both unfounded; nothing moves to Safe. Controls in `refused_removal_hand_on` (27 cases) keep true double releases, leaks, uses after release and conflicts Unsafe; one true use after release of the detached item, accused at the base only through the false conflict, is Unknown and tracked.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "REFUSED-REMOVED-RESULT-STORE-ACCUSATION",
+   "operation": "retire",
+   "source": "docs/reports/refused-removed-result-store/README.md",
+   "why": "DISCHARGED by gateway rule 5l (7). A declared removal refused before its effect ends the containments it may have ended (legacy_refused_removal.rs), so later releases of the item or its owner read Unknown. Rows removed_result_formal_member_never_safe (CustodyConflict) and stored_owner_formal_chain_control (Leak, triaged as not validated: the refused store may have taken the child) move Unsafe to Unknown. Lean QCore.RefusedRemoval (11 audited theorems), vectors refused_removal (9 rows), locked suite refused_removal_hand_on (27 cases)."
+  },
+  {
+   "id": "UNCONTRACTED-CALL-CONTAINMENT-ACCUSATION",
+   "operation": "register",
+   "title": "An uncontracted call handed a container and its member leaves the containment standing, and a later correct release is accused (Unsafe)",
+   "text": "Measured by REFUSED-REMOVED-RESULT-STORE-ACCUSATION at 8d1b6b17a and unchanged by it: `q_store(owner, item); foreign(owner, item); q_free(item); q_free(owner);` with `foreign` uncontracted reports CustodyConflict, and `other->head = foreign(owner, item); q_free(owner); q_free(item);` reports DoubleRelease. The call may have detached the item, so neither is a validated reachable violation (constraint 2). Rule 5l (7) does not cover it: no contract names a removal. DISCHARGE: end the containments an uncontracted call may have ended, those whose holder is handed to it, through refused_removal::apply, with controls that a conflict before the call and one on a container never handed on stay Unsafe; or measure why the accusation is validated.",
+   "source": "docs/reports/refused-removed-result-store/README.md",
+   "recorded_by": "REFUSED-REMOVED-RESULT-STORE-ACCUSATION"
+  },
+  {
+   "id": "UNRESOLVED-SITE-USE-AFTER-RELEASE-UNDECIDED",
+   "operation": "register",
+   "title": "A use of an object released after a refused statement named it is Unknown, not UseAfterRelease",
+   "text": "Measured by REFUSED-REMOVED-RESULT-STORE-ACCUSATION at 8d1b6b17a: report_indirect_scalar_violations skips every site with an unresolved effect, so an object a refused statement named, then released by q_free(p) and read by p->kind, is Unknown (row named_object_use_after_release_undecided), as is the detached item of a refused removal (row item_use_after_release_undecided, Unsafe at that base only through a false CustodyConflict). A double release of the same object is accused. DISCHARGE: accuse the use where a direct release of that settled identity, not an owner's cascade, ended the object after the unresolved mark, with a control that a child released only by its owner's cascade stays Unknown; or record why the use must stay undecided.",
+   "source": "docs/reports/refused-removed-result-store/README.md",
+   "recorded_by": "REFUSED-REMOVED-RESULT-STORE-ACCUSATION"
+  }
+ ]
+}

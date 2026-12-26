@@ -1,0 +1,102 @@
+{
+  "lean_audit": "AuditRefusedRemoval.lean",
+  "lean_module": "QCore.RefusedRemoval",
+  "module": "refused_removal",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 9,
+      "fields": [
+        {
+          "lean_kind": "option_bool",
+          "lean_type": "Option Bool",
+          "name": "owner"
+        },
+        {
+          "lean_kind": "option_bool",
+          "lean_type": "Option Bool",
+          "name": "item"
+        }
+      ],
+      "lean_fn": "mayHaveDetached",
+      "lean_output_type": "Bool",
+      "name": "may_have_detached",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "owner_denoted_item_denoted",
+          "input": {
+            "item": true,
+            "owner": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "owner_denoted_item_other",
+          "input": {
+            "item": false,
+            "owner": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "owner_denoted_item_unsettled",
+          "input": {
+            "item": null,
+            "owner": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "owner_other_item_denoted",
+          "input": {
+            "item": true,
+            "owner": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "owner_other_item_other",
+          "input": {
+            "item": false,
+            "owner": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "owner_other_item_unsettled",
+          "input": {
+            "item": null,
+            "owner": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "owner_unsettled_item_denoted",
+          "input": {
+            "item": true,
+            "owner": null
+          }
+        },
+        {
+          "expected": false,
+          "id": "owner_unsettled_item_other",
+          "input": {
+            "item": false,
+            "owner": null
+          }
+        },
+        {
+          "expected": true,
+          "id": "owner_unsettled_item_unsettled",
+          "input": {
+            "item": null,
+            "owner": null
+          }
+        }
+      ]
+    }
+  ]
+}

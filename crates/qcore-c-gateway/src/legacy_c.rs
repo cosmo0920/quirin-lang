@@ -446,6 +446,8 @@ mod typed_residuals;
 // (`RETURN-CAST-PLACE-NOT-ESCAPED`) and the leak-witness census.
 #[path = "legacy_refused_operands.rs"]
 pub(crate) mod refused_operands;
+#[path = "legacy_refused_removal.rs"]
+mod refused_removal;
 
 #[path = "legacy_cast_return.rs"]
 pub(crate) mod cast_return;
@@ -1327,6 +1329,13 @@ pub enum RefusedWrites {
     /// releasing exactly `p`'s site: a write past the end of one object onto
     /// another is undefined, not a modelled effect.
     Sparing(BTreeSet<String>),
+    /// [`Self::Sparing`], for a refused text that calls a declared removal
+    /// (card REFUSED-REMOVED-RESULT-STORE-ACCUSATION, rule 5l (7)): the
+    /// removals whose effect the refusal skips.
+    Removing {
+        spared: BTreeSet<String>,
+        removals: Vec<refused_removal::RefusedRemoval>,
+    },
 }
 
 impl RefusedWrites {
@@ -1337,7 +1346,7 @@ impl RefusedWrites {
     fn poisons(&self, place: &str) -> bool {
         match self {
             Self::Unbounded => true,
-            Self::Sparing(spared) => !spared.contains(place),
+            Self::Sparing(spared) | Self::Removing { spared, .. } => !spared.contains(place),
         }
     }
 }
@@ -6618,13 +6627,18 @@ impl Parser<'_> {
     /// uses this rule; structural control-flow failures remain unbounded.
     fn refused_writes(&self, texts: &[&str]) -> RefusedWrites {
         let written = may_write_names(texts);
-        RefusedWrites::Sparing(
-            self.frame_protected
-                .iter()
-                .filter(|name| !written.contains(name.as_str()))
-                .cloned()
-                .collect(),
-        )
+        let spared = self
+            .frame_protected
+            .iter()
+            .filter(|name| !written.contains(name.as_str()))
+            .cloned()
+            .collect();
+        let removals = refused_removal::named_removals(texts, self.contracts);
+        if removals.is_empty() {
+            RefusedWrites::Sparing(spared)
+        } else {
+            RefusedWrites::Removing { spared, removals }
+        }
     }
 
     fn parse_block(&mut self) -> Result<Vec<Statement>, usize> {

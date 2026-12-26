@@ -1191,6 +1191,27 @@ admission is unchanged (`QCore.MemberReleaseCallee.the_withdrawal_never_reaches_
     `pthread_getspecific`) was accused of two leaks.
     `QCore.RefusedStoreHandOn`;
     [report](../reports/archive/language-and-tooling/current-context-new-triage/README.md).
+    (7) A declared **removal** (`resource_removed(item, owner)`) refused
+    before its effect also ends the containment it may have ended
+    (`refused_removal::apply`), because a custody conflict and an owner's
+    release cascade read the containment itself, not the unresolved mark that
+    (5), (6) and W44's hand-on rule add. It holds wherever the effect is
+    skipped: a refused statement, condition or return whose complete text calls
+    the removal (`RefusedWrites::Removing`, read per statement; not inside a
+    type operator, not for a null item), a same-item result that is not
+    established, and a parameter effect refused on its owner or item. The child
+    becomes `LIVE` with an unresolved effect. An actual that denotes no settled
+    identity may denote any owner or any child; one that does keeps every
+    containment it does not name. So a release before the call, a second release
+    after it, and a conflict on another member, under another owner or on a path
+    that skips the call stay accused. A `resource_stored` child under an owner
+    the body never binds is handed on too, as under an unresolved owner. It only
+    withdraws; the node keeps its refusal, so the function is never `Safe`.
+    **Do not** end a containment for a refused call whose contract removes
+    nothing, and do not read the ended containment as the declared effect: the
+    child is neither discharged nor settled, so a use of it after its release
+    is refused, not accused. `QCore.RefusedRemoval`;
+    [report](../reports/refused-removed-result-store/README.md).
 
 <a id="constraint-6"></a>
 

@@ -233,9 +233,10 @@ const CASES: &[(&str, &str)] = &[
          other->head = z_detach(owner, item); q_free(item); q_free(owner); \
          return other->head->next; }",
     ),
-    // The same refused store with no later release of the item, which
-    // attributes the row above's `CustodyConflict` to that release
-    // (follow-up `REFUSED-REMOVED-RESULT-STORE-ACCUSATION`).
+    // The same refused store with no later release of the item. It separated
+    // the row above's former `CustodyConflict` from the refusal; rule 5l (7)
+    // withdraws that conflict, so both rows read the refusal alone
+    // (`refused_removal_hand_on.rs`).
     (
         "removed_result_formal_member_item_kept_never_safe",
         "struct z_node *subject(struct z_view *other) { void *owner; void *item; \

@@ -1705,6 +1705,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [reference-drop-null-accepting](archive/language-and-tooling/reference-drop-null-accepting/README.md) | REFERENCE-DROP-NULL-ACCEPTING: the NULL-accepting reference drop |
 
+| [refused-removed-result-store](refused-removed-result-store/README.md) | REFUSED-REMOVED-RESULT-STORE-ACCUSATION: a removal refused before its effect |
+
 | [refused-store-of-call-result-escape](archive/language-and-tooling/refused-store-of-call-result-escape/README.md) | REFUSED-STORE-OF-CALL-RESULT-ESCAPE: hypothesis refuted |
 
 | [regex-regerror-failure-edge](archive/language-and-tooling/regex-regerror-failure-edge/README.md) | CG25-IN-PLACE-REGEX-REGERROR-FAILURE-EDGE |
