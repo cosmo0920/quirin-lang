@@ -401,6 +401,20 @@ fn the_concurrent_text_has_no_turn_protocol() {
         .filter(|at| lines[*at].contains("mtx_unlock(&m"))
         .collect();
     assert_eq!(unlocks.len(), 3);
+    // Every handle has a value before any branch: MSVC refuses one that does
+    // not (C4701).
+    let handles: Vec<&str> = lines
+        .iter()
+        .map(|line| line.trim())
+        .filter(|line| line.starts_with("thrd_t qcore_thread_"))
+        .collect();
+    assert_eq!(
+        handles,
+        [
+            "thrd_t qcore_thread_1 = {0};",
+            "thrd_t qcore_thread_2 = {0};"
+        ]
+    );
     for at in unlocks {
         assert!(lines[at - 1].contains("QCORE_DIAG_MUTEX_UNLOCK,"));
     }

@@ -156,6 +156,14 @@ both: this report. In `remaining_boundary`:
 
   > whose published program realises one serial order; a second emission without the turn protocol covers every enumerated interleaving, and plain, sanitized and ThreadSanitizer runs of it on Linux contend for one generation, which is an observation of those schedules and not a proof about C (MUTEX-SHARE-CROSS-TASK-BUFFER-CONCURRENT-EMISSION; open: TASK-MUTEX-CONCURRENT-EMISSION-REACH),
 
+## Merge note
+
+Visual Studio at `/W4 /WX` refuses a thread handle that only a call through its
+address sets (C4701, C4703). The integrator initializes the serial program's
+handles on another branch. This card leaves that shared line alone and
+initializes the concurrent program's in `start_handles`, which changes nothing
+once the shared line has its initializer and can then be removed.
+
 ## Files likely to conflict
 
 `docs/agents/rules/15o.md`, `docs/QCORE_SPEC_r0_3.md`,
