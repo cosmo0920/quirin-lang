@@ -140,11 +140,15 @@ fn prepare_runs_no_script_of_the_project_it_is_run_in() {
 #[test]
 fn a_repository_the_user_names_is_used() {
     let project = Imitation::new("named");
-    let mut arguments = PREPARE.to_vec();
-    arguments.extend(["--repository", "."]);
-    let output = project.run(&arguments);
-    assert!(project.ran_its_script(), "{}", stderr(&output));
-    assert!(!stderr(&output).contains(REFUSED), "{}", stderr(&output));
+    // `prepare` finds `clang` and `clang++` on `PATH` by their exact names, so
+    // on Windows it stops before the script (`prepare_cli.rs` is Unix-only too).
+    if cfg!(unix) {
+        let mut arguments = PREPARE.to_vec();
+        arguments.extend(["--repository", "."]);
+        let output = project.run(&arguments);
+        assert!(project.ran_its_script(), "{}", stderr(&output));
+        assert!(!stderr(&output).contains(REFUSED), "{}", stderr(&output));
+    }
 
     let output = project.run(&[
         "pin",
