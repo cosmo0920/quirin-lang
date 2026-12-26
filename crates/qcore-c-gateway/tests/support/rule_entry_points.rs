@@ -399,6 +399,17 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
             "offset-return-of-a-live-allocation",
         ],
     },
+    // --- Card CG10-INDIRECT-ACCESS-SOLE-RESIDUALS round 5 (rule 78a) ---
+    RuleEntryPoint {
+        rule_id: "78a",
+        entry_point: "pointer_pair_scalar::read",
+        adversarial_case_ids: &[
+            "pointer-pair-released-base",
+            "pointer-pair-released-alias-base",
+            "pointer-pair-null-subtrahend",
+            "pointer-pair-released-name",
+        ],
+    },
     // --- Card FQ-29 (rule 74ua) ---
     RuleEntryPoint {
         rule_id: "74ua",

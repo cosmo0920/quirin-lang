@@ -3,7 +3,79 @@
 Base `68ec4a45e`. Gateway rule **78a**, amending rule 78's refusal of pointer
 differences. [PREDICTION.md](PREDICTION.md) was committed before the implementation.
 
-MEASUREMENT PENDING
+- **Two functions move, both `Unknown` to `Safe`**, as predicted:
+  `cio_file_resize` (`lib/chunkio/src/cio_file.c:1593`) and `LZ4HC_init_internal`
+  (`lib/librdkafka-2.15.0/src/lz4hc.c:102`). Nothing else changes verdict.
+- 228 functions are blocked by this refusal alone in the 69 units rerun, 226 after.
+- Most of the rest is not an access question. The classes that are access questions
+  are small; the ranking below says who owns each class.
+
+## Measurement
+
+Fluent Bit `1a9b0d532`, the opt-in contract selection, 69 units: every unit outside
+Monkey that held such a function in the saved audit. Same contracts and arguments;
+only the binary differs. No full audit was run.
+
+| | base | with rule 78a |
+|---|---:|---:|
+| Safe | 809 | 811 |
+| Pending | 38 | 38 |
+| Unknown | 2,744 | 2,742 |
+| Unsafe | 13 | 13 |
+| blocked by the refusal alone | 228 | 226 |
+
+14 refusals go, in 13 functions. Seven of those functions now carry a narrower
+reason at the same line (`unresolved resource identity`): the load's own
+obligation, which the refusal hid. Three callers of `LZ4HC_init_internal` now say what it
+retains instead of "uncontracted". Every change is in [moved.txt](moved.txt)
+([scripts/compare.py](scripts/compare.py)).
+
+Against the prediction: the rows, and no regression, held. The refusal count did not
+(25 to 45 predicted, 14 seen): pointer variables were taken out of the rule.
+
+The measured binary was built before a lint-only rewrite of `admitted` as `matches!`;
+the exhaustive decision table and the controls pass on both forms.
+
+## Ranking
+
+The classes were read from the saved audit `private/two-cards-audit/after`: 244
+functions, 16 of them in Monkey, which was not rerun. On the base the same 69 units
+hold 228, as in the saved audit, with one function out
+(`cio_chunk_get_content_end_pos`, now also blocked by a withdrawn contract) and one in
+(`rd_kafka_message_set_headers`). So the ranking stands for the base.
+
+| Class | Freed alone | Kind of question |
+|---|---:|---|
+| several classes at once | 60 | |
+| a callee with no contract in force hides behind the refusal | 32 | contract |
+| call reading `errno` (`cmt_errno()`, `ctr_errno()`) | 17 | contract; see below |
+| pointer member handed to a call | 17 | the callee's mode |
+| array elements released through a formal | 12 | refused by design (rule 5k) |
+| owned result stored into a formal's member | 10 | custody; sibling W44 |
+| owned result stored into a local's member | 9 | custody; sibling W44 |
+| union member read | 9 | access (rule 10w) |
+| indirect call | 9 | rule 11p |
+| `rd_kafka_op_err_destroy` in a nested return | 8 | contract |
+| log macro actuals | 8 | contract |
+| member released, parent kept | 7 | custody summary |
+| address of a sub-object handed to a call | 7 | the callee's mode |
+| pointer name stored into a member | 6 | custody: who keeps it |
+| other pointer store | 5 | custody (rule 10v) |
+| pointer arithmetic stored | 4 | custody (rule 10v) |
+| union member pointer store | 4 | access (rule 10w) |
+| other classes, 4 or fewer each | 20 | |
+
+Full tables: [by shape](census/audit-refined-sole-shapes.md),
+[by premise](census/audit-premise-table.md),
+[pointer pairs](census/audit-pointer-pairs.md). "Freed alone" is what the classifier
+reads off the source, not a measured move.
+
+**Why pairs were taken.** Pointer stores need an owner for the stored pointer, so
+reading the access alone would hide a custody question. Union members are rule 10w's
+deliberate refusal. Pairs are a smaller class by functions freed, but the refused
+expression makes no pointer, so the access is the whole question.
+
+OWN PENDING
 
 ## The rule
 
@@ -74,6 +146,7 @@ mapping. Faithful Clang extraction and the Rust-Lean correspondence stay premise
 | `src/typed_access_positions.rs` | on in `StatementIndex::argument` |
 | `src/lib.rs` | the module |
 | `tests/indirect_access_sole_residuals_r3.rs` and its lock | controls; 30 new locked cases, no older one changed |
+| `tests/fixtures/adversarial_never_safe.json`, `tests/support/rule_entry_points.rs` | four never-Safe cases, rule 78a enrolled |
 | `tests/vectors/pointer_pair_scalar.vectors.json` | the decision table |
 | `proof/QCore/PointerPairScalar.lean`, `proof/AuditPointerPairScalar.lean`, `proof/QCore/Vectors/PointerPairScalarVectors.lean` | the model |
 | `docs/agents/rules/78a.md`, `78.md` | the rule |
