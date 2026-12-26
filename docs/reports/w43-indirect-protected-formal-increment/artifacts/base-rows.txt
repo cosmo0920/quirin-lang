@@ -1,0 +1,43 @@
+MUTATE = unsupported:unmodeled expression may mutate a formal resource identity
+line	case	base verdict	base diagnostics	tip verdict
+172	`(*n)++`	Unknown	MUTATE	Safe
+178	`(*n)--`	Unknown	MUTATE	Safe
+184	`++*n`	Unknown	MUTATE	Safe
+190	`--(*n)`	Unknown	MUTATE	Safe
+200	`p->count++`	Unknown	unknown_alias:p + MUTATE	Safe
+206	`p->count--`	Unknown	unknown_alias:p + MUTATE	Safe
+212	`++p->count`	Unknown	unknown_alias:p + MUTATE	Safe
+218	`--p->total`	Unknown	unknown_alias:p + MUTATE	Safe
+224	`(p)->count++`	Unknown	unknown_alias:p + MUTATE	Safe
+234	an init clause	Unknown	unknown_alias:p + MUTATE	Safe
+240	`k++, --p->count`	Unknown	unknown_alias:p + MUTATE	Safe
+246	two protected names	Unknown	unknown_alias:p + MUTATE	Safe
+256	the macro steps the pointee	Unknown	MUTATE	Safe
+262	the macro hides a step of the name	Unknown	MUTATE	Unknown
+268	the macro hides `n++` under a dereference	Unknown	MUTATE	Unknown
+278	`*n++` steps the pointer	Unknown	MUTATE	Unknown
+284	`p++->count++` steps both	Unknown	unknown_alias:p + MUTATE	Unknown
+294	`(n)++`	Unknown	MUTATE	Unknown
+300	`((p))--`	Unknown	unknown_alias:p + MUTATE	Unknown
+306	`n++` beside `(*n)++`	Unknown	MUTATE	Unknown
+312	`(p) = q` beside `p->count++`	Unknown	unknown_alias:p + MUTATE	Unknown
+322	`p->next++` changes an identity	Unknown	unknown_alias:p + MUTATE	Unknown
+328	`(*n)++` over `int **`	Unknown	MUTATE	Unknown
+334	`(**n)++` is a longer path	Unknown	MUTATE	Unknown
+344	a `volatile` pointee	Unknown	MUTATE	Unknown
+350	a longer member path	Unknown	unknown_alias:p + MUTATE	Unknown
+356	a compound assignment in a comma	Unknown	MUTATE	Unknown
+362	a protected name as a value	Unknown	MUTATE	Unknown
+368	a discarded cast	Unknown	MUTATE	Unknown
+374	`--(p)->count`: the group reader takes `--(p` for a write of `p`	Unknown	unknown_alias:p + MUTATE	Unknown
+380	a member spelled like a protected name	Unknown	MUTATE	Unknown
+390	a live alias	Unknown	unknown_alias:p + unknown_alias:q + MUTATE	Safe
+396	released through an alias	Unknown	unknown_alias:p + unknown_alias:q + MUTATE	Unknown
+402	released before the loop	Unknown	unknown_alias:p + MUTATE	Unknown
+408	released in the body, before the step	Unknown	unknown_alias:p + MUTATE	Unknown
+414	this body's own live object	Unknown	MUTATE	Safe
+420	this body's own released object	Unknown	MUTATE	Unsafe
+426	this body's own leaked object	Unsafe	Leak	Unsafe
+436	an inner `n`	Unknown	unsupported:local declaration may shadow a formal resource identity + unsupported:local declaration may shadow a formal resource identity: `n` is not one declaration + MUTATE	Unknown
+450	statements	Safe		Safe
+456	`p->next++` as a statement	Unknown	unknown_alias:p + MUTATE	Unknown

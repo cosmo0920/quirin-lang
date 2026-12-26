@@ -2340,6 +2340,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [w43-indirect-access-general](archive/waves-40-47/w43-indirect-access-general/README.md) | W43-INDIRECT-ACCESS-GENERAL: typed scalar accesses through pointers |
 
+| [w43-indirect-protected-formal-increment](w43-indirect-protected-formal-increment/README.md) | W43-INDIRECT-PROTECTED-FORMAL-INCREMENT |
+
 | [w43-libc-abi-reader-shapes](w43-libc-abi-reader-shapes/README.md) | W43-LIBC-ABI-READER-SHAPES (remaining discharge) |
 
 | [w43-libc-contracts](w43-libc-contracts/README.md) | W43-LIBC-CONTRACTS: trusted libc/POSIX contracts, measured first and placed only in the libc crate |
