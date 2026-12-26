@@ -385,7 +385,11 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [conf-20-conf-o00-recensus](conf-20-conf-o00-recensus/README.md) | CONF-20: O00's constructor-to-caller premise inventory, re-censused |
 
+| [conf-lifetime-source-lowering](conf-lifetime-source-lowering/README.md) | CONF-LIFETIME-SOURCE-LOWERING: a source program on the generation-liveness checker |
+
 | [conf-nested-workers-surface](conf-nested-workers-surface/README.md) | CONF-NESTED-WORKERS-SURFACE: wide values and records in nested workers |
+
+| [conf-source-trace-refinement](conf-source-trace-refinement/README.md) | CONF-SOURCE-TRACE-REFINEMENT: the task route, and a proved first slice |
 
 | [conf07-integration](conf07-integration/README.md) | CONF07-INTEGRATION: CONF-07 |
 

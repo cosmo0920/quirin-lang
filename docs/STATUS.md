@@ -161,7 +161,7 @@ figure is measured.
 | CT gated sanitized-native | **21/50, Linux/macOS only** (CT50 Linux only); **0** `recorded_not_gated` transcripts | Same manifest, `native_sanitized` stage and host gates; [CONF-02](reports/conf-02-conf-ct-sanitized-gating/README.md) |
 | Lean | toolchain **`leanprover/lean4:v4.35.0`**; **715** audits | `proof/lean-toolchain`, [landing gate](reports/conf4-integration/integration/gate.json) |
 | Contract corpus | **247** modules, 1,850 declarations and 12,379 clauses in ten shipped inventory locks. The extending checker catalog adds 71 modules from twelve providers, counted separately. | `providers/*/contract-inventory.lock`, [shipped](../providers/contract-load-path.json), [extending](../providers/user-crates-load-path.json) |
-| Registered follow-ups | **1,168** | [Matrix](reviews/r0_3/acceptance_matrix.json) `named_followups` |
+| Registered follow-ups | **1,190** | [Matrix](reviews/r0_3/acceptance_matrix.json) `named_followups` |
 
 Re-derived by [`rederive.py`](reports/status-compact/scripts/rederive.py); the
 [report](reports/status-compact/README.md) records its output.
