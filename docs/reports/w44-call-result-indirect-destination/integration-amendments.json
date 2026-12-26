@@ -2,7 +2,7 @@
  "schema": "quirin-amendments/2",
  "card": "W44-CALL-RESULT-INDIRECT-DESTINATION",
  "base": "68ec4a45e",
- "measured_tip": "af390d879",
+ "measured_tip": "a9060a135",
  "profiles": [],
  "increment_paragraph": "**W44-CALL-RESULT-INDIRECT-DESTINATION, first slice (gateway rule 68b; [report](../../reports/w44-call-result-indirect-destination/README.md)).** The aggregate store (O04-B08) links an owned call result stored into a member of a record this body allocated, but refused a member declared `A *f` where `A` is a typedef that defines its struct, union or enum, because the declaration reader answers such an alias `Opaque`. Rule 68b answers only whether that member is one pointer (C11 6.7.8p3), for the aggregate store alone; the pointee stays unnamed and every flow premise is unchanged. Over 42 Fluent Bit 1a9b0d532 units run with and without the rule, 8 librdkafka rows move Unknown -> Safe (four constructors and four copy wrappers) and nothing else changes status. Lean `QCore.DefinedAliasMember` (9 theorems, decision-vectors/1 rows); rule 68b enrolled in the adversarial corpus.",
  "status_edits": [],
