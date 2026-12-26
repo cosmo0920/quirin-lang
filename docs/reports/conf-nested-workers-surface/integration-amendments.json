@@ -2,7 +2,7 @@
   "schema": "quirin-amendments/2",
   "card": "CONF-NESTED-WORKERS-SURFACE",
   "base": "68ec4a45e",
-  "measured_tip": "@TIP@",
+  "measured_tip": "b7814c1e6",
   "increment_paragraph": "**CONF-NESTED-WORKERS-SURFACE, first slice** (base `68ec4a45e`; [report](../../reports/conf-nested-workers-surface/README.md)). A module with nested workers (`ScopedNestedTasksV1`) may now use every copy scalar of §G02t (floats included), value statements, typed `Buffer` payloads with their loans and leases, and records. The nested rewrite of the task runtime applies last, to whichever runtime the module's values chose, and the typed Buffer event joins the same per-task queue. `nested_surface_admitted` still refuses stack cells and raw pointers at Q600. Five programs run natively and match their reference byte for byte, plain, under UBSan and under ASan with UBSan, with every nested creation failing as well; all five are clean under an unforced ThreadSanitizer run. The nested join discipline is unchanged; `QCore.NestedTaskWorkers` gains `queue_map` (the replay never depends on the values carried) and `queue_within_bound` (the queue never outgrows its emitted capacity), and two decision-vector tables. One defect of CONF-15 is fixed: the reference run put a nested worker's failed creation ahead of that worker's queued events. No pinned verdict, digest, lock or CT stage moves.",
   "status_edits": [],
   "ledger": [
