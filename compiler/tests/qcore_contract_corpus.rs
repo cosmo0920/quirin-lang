@@ -447,6 +447,12 @@ fn contract_surface_is_pinned_as_structured_clauses() {
                             )
                             .unwrap();
                         }
+                        SourceContractClauseKind::QuantVariantBlock => {
+                            qcore_frontend::quant_variant_block::parse_quant_variant_block_source(
+                                &format!("quant variant {};", clause.value.expression_source),
+                            )
+                            .unwrap();
+                        }
                         SourceContractClauseKind::QuantProposition => {
                             qcore_frontend::quant_proposition::parse(
                                 &clause.value.expression_source,

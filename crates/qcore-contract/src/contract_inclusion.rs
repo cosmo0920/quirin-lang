@@ -799,7 +799,8 @@ fn clauses_of(declaration: &SourceDeclaration) -> Vec<Clause> {
                             }
                         }
                         SourceContractClauseKind::QuantRegistered => "quant registered".into(),
-                        SourceContractClauseKind::QuantVariantMap => "quant variant".into(),
+                        SourceContractClauseKind::QuantVariantMap
+                        | SourceContractClauseKind::QuantVariantBlock => "quant variant".into(),
                         SourceContractClauseKind::QuantCell => "quant cell".into(),
                         // Card CONNECT-ADOPT-DECLARED-DEPENDENCIES: the expression is
                         // the target, so this re-renders the link as written.

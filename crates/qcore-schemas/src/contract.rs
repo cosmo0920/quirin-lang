@@ -1707,6 +1707,11 @@ pub struct ResourceContracts {
     /// so every environment without one serializes byte for byte as before.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     relational: BTreeMap<String, crate::relational_post::RelationalContract>,
+    /// Inline `quant variant { ... };` contracts (§C04.13.2a), keyed by
+    /// function name and disjoint from `functions`, so unaware consumers see
+    /// an uncontracted callee. Omitted when empty.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    quant_variants: BTreeMap<String, crate::quant_variant_contract::QuantVariantContract>,
     /// Card CALLEE-RETENTION-CLASS1: declarations with retention clauses
     /// (§C04.14), keyed by function name and disjoint from `functions`, so a
     /// consumer that knows nothing of retention sees an uncontracted callee and
@@ -2065,6 +2070,7 @@ impl std::fmt::Debug for ResourceContracts {
             .field("contract_dependency", &self.contract_dependency)
             .field("refuted_by_body", &self.refuted_by_body)
             .field("relational", &self.relational)
+            .field("quant_variants", &self.quant_variants)
             .field("retaining", &self.retaining)
             .field("guarded_retaining", &self.guarded_retaining)
             .field("declared_guarded", &self.declared_guarded)
@@ -2273,6 +2279,7 @@ impl ResourceContracts {
             contract_dependency,
             refuted_by_body,
             relational,
+            quant_variants,
             retaining,
             guarded_retaining,
             declared_guarded,
@@ -2304,6 +2311,7 @@ impl ResourceContracts {
             && *contract_dependency == other.contract_dependency
             && *refuted_by_body == other.refuted_by_body
             && *relational == other.relational
+            && *quant_variants == other.quant_variants
             && *retaining == other.retaining
             && *guarded_retaining == other.guarded_retaining
             && *declared_guarded == other.declared_guarded
@@ -2442,6 +2450,7 @@ impl ResourceContracts {
             || self.contract_dependency.contains_key(name)
             || self.refuted_by_body.contains_key(name)
             || self.relational.contains_key(name)
+            || self.quant_variants.contains_key(name)
             || self.retaining.contains_key(name)
             || self.guarded_retaining.contains_key(name)
             || self.declared_guarded.contains(name)
@@ -2478,6 +2487,7 @@ impl ResourceContracts {
             contract_dependency: BTreeMap::new(),
             refuted_by_body: BTreeMap::new(),
             relational: BTreeMap::new(),
+            quant_variants: BTreeMap::new(),
             retaining: BTreeMap::new(),
             guarded_retaining: BTreeMap::new(),
             declared_guarded: BTreeSet::new(),
@@ -3294,6 +3304,42 @@ impl ResourceContracts {
         }
     }
 
+    /// Inline `quant variant { ... };` contracts (§C04.13.2a) in force, keyed
+    /// by function name. None of them is in [`Self::functions`].
+    #[must_use]
+    pub fn quant_variants(
+        &self,
+    ) -> &BTreeMap<String, crate::quant_variant_contract::QuantVariantContract> {
+        self.lookups.whole("quant_variants");
+        &self.quant_variants
+    }
+
+    /// The inline `quant variant` contract of `name`, if it has one.
+    #[must_use]
+    pub fn quant_variant_contract(
+        &self,
+        name: &str,
+    ) -> Option<&crate::quant_variant_contract::QuantVariantContract> {
+        let found = self.quant_variants.get(name);
+        crate::contract_consultation::note(name, found.is_some());
+        self.lookups.name(name, found.is_some());
+        found
+    }
+
+    /// Install an inline `quant variant` contract for `name`. The name leaves
+    /// `functions` and `relational`: one name has one reading.
+    pub fn insert_quant_variant(
+        &mut self,
+        name: impl Into<String>,
+        contract: crate::quant_variant_contract::QuantVariantContract,
+    ) {
+        let name = name.into();
+        self.lookups.name(&name, self.functions.contains_key(&name));
+        self.functions.remove(&name);
+        self.relational.remove(&name);
+        self.quant_variants.insert(name, contract);
+    }
+
     /// Card CALLEE-RETENTION-CLASS1: the declarations with retention clauses,
     /// keyed by function name. None of them is in [`Self::functions`].
     #[must_use]
@@ -3553,6 +3599,11 @@ impl ResourceContracts {
         for (name, contract) in &from.relational {
             if !withdrawn(name) {
                 self.relational.insert(name.clone(), contract.clone());
+            }
+        }
+        for (name, contract) in &from.quant_variants {
+            if !withdrawn(name) {
+                self.insert_quant_variant(name.clone(), contract.clone());
             }
         }
         // Card CELL-GUARD-RESULT-RANGE-CHECKED: the route's derived result

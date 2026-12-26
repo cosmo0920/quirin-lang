@@ -162,6 +162,9 @@ pub enum SourceContractClauseKind {
     /// spelling was a parse error (`checks` is no exit selector).
     QuantCheck,
     QuantVariantMap,
+    /// Inline `quant variant { on_return(OP, K) carries FRAGMENT; ... };`
+    /// contract block (§C04.13.2a). `expression_source` holds `{ ... }`.
+    QuantVariantBlock,
     /// Typed, explicitly parameterized first-order hypothesis; no truth admission.
     QuantProposition,
     /// Explicit entry prerequisite or exit assertion; never implicit evidence.
@@ -1957,6 +1960,35 @@ impl<'a> SourceParser<'a> {
                     cursor = suffix + 7;
                     continue;
                 }
+            }
+            if self.words(cursor, &["quant", "variant"])
+                && self.symbol(cursor + 2, Symbol::LeftBrace)
+            {
+                let inner_open = cursor + 2;
+                let inner_close = self.close(inner_open)?;
+                if inner_close >= close {
+                    return Err(self.error(
+                        inner_open,
+                        "quant-variant-block: block exceeds its contract",
+                    ));
+                }
+                let semi = inner_close + 1;
+                if !self.symbol(semi, Symbol::Semicolon) {
+                    return Err(self.error(semi, "quant-variant-block: expected `;` after `}`"));
+                }
+                let brace_span = self.range_span(inner_open, inner_close + 1);
+                clauses.push(Located {
+                    span: self.range_span(cursor, semi + 1),
+                    value: SourceContractClause {
+                        kind: SourceContractClauseKind::QuantVariantBlock,
+                        expression_span: brace_span,
+                        expression_source: self.source[brace_span.start..brace_span.end]
+                            .trim()
+                            .to_owned(),
+                    },
+                });
+                cursor = semi + 1;
+                continue;
             }
             let (kind, expression_start) = if self.word(cursor, "requires") {
                 (SourceContractClauseKind::Requires, cursor + 1)

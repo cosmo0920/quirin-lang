@@ -43,21 +43,80 @@ pub(super) mod object_type;
 
 use super::condition_desugar::{ConditionPlan, PlanNode, Target};
 use super::{LegacyInstruction, Parser, Token, matching};
+use crate::quant_variant_delayed::{
+    DelayedFragment, InterveningVerdict, SealedPackage, check_intervening_statements,
+};
 use crate::relational_post::{class_name, read_test, untested_description};
+use qcore_schemas::contract::ResourceParameterMode;
+use qcore_schemas::quant_variant_contract::{QuantVariantContract, QuantVariantFragment};
+use qcore_schemas::relational_post::{ExitClass, RelationalContract, RelationalOrigin};
+use std::collections::BTreeSet;
+
+/// Convert a validated inline `quant variant` contract (§C04.13.2a) into its
+/// equivalent `RelationalContract` exit classes so the route-G edge
+/// classifier (`relational_condition_plan`) applies each arm's custody mode.
+fn quant_variant_as_relational(qv: &QuantVariantContract) -> RelationalContract {
+    let has_custody_arm = qv
+        .arms
+        .iter()
+        .any(|arm| matches!(arm.fragment, QuantVariantFragment::Custody { .. }));
+    let classes = qv
+        .arms
+        .iter()
+        .map(|arm| {
+            let mut contract = qv.base_contract.clone();
+            match arm.fragment {
+                QuantVariantFragment::Custody { param } => {
+                    if let Some(slot) = contract.parameters.get_mut(param) {
+                        *slot = ResourceParameterMode::Owned { nullable: false };
+                    }
+                }
+                QuantVariantFragment::Out { param, nullable } => {
+                    if let Some(slot) = contract.parameters.get_mut(param) {
+                        *slot = ResourceParameterMode::Out { nullable };
+                    }
+                }
+                QuantVariantFragment::Written { .. } => {}
+                QuantVariantFragment::None => {
+                    if has_custody_arm
+                        && let Some(subject) = qv.subject_param
+                        && let Some(slot) = contract.parameters.get_mut(subject)
+                    {
+                        *slot = ResourceParameterMode::Consumed { nullable: false };
+                    }
+                }
+            }
+            ExitClass {
+                relation: arm.relation,
+                contract,
+            }
+        })
+        .collect();
+    RelationalContract {
+        classes,
+        origin: RelationalOrigin::Declared,
+        withdrawn: None,
+    }
+}
 
 /// The environment the parser reads: `contracts` plus every class of every
-/// disposition the stream names, under its minted name. `None` when there is
-/// nothing to add, which is every environment without a disposition.
+/// disposition (including inline `quant variant` contracts) the stream names,
+/// under its minted name. `None` when there is nothing to add.
 pub(super) fn class_environment(
     tokens: &[Token],
     contracts: &ResourceContracts,
 ) -> Option<ResourceContracts> {
     let relational = contracts.relational();
-    if relational.is_empty()
-        || !tokens
+    let quant_variants = contracts.quant_variants();
+    let has_rel = !relational.is_empty()
+        && tokens
             .iter()
-            .any(|token| relational.contains_key(&token.text))
-    {
+            .any(|token| relational.contains_key(&token.text));
+    let has_qv = !quant_variants.is_empty()
+        && tokens
+            .iter()
+            .any(|token| quant_variants.contains_key(&token.text));
+    if !has_rel && !has_qv {
         return None;
     }
     let mut environment = contracts.clone();
@@ -69,17 +128,29 @@ pub(super) fn class_environment(
             environment.insert_contract(class_name(index, name), class.contract.clone());
         }
     }
+    for (name, qv) in quant_variants {
+        let rel = quant_variant_as_relational(qv);
+        for (index, class) in rel.classes.iter().enumerate() {
+            environment.insert_contract(class_name(index, name), class.contract.clone());
+        }
+        environment.insert_relational(name, rel);
+    }
     Some(environment)
 }
 
 /// The refusal of a call to `function` outside an accepted test, when
-/// `function` carries a disposition.
+/// `function` carries a disposition or inline `quant variant`.
 pub(super) fn untested(contracts: &ResourceContracts, function: &str) -> Option<String> {
-    let contract = contracts.relational_contract(function)?;
-    Some(untested_description(
-        function,
-        contract.withdrawn.as_deref(),
-    ))
+    if let Some(contract) = contracts.relational_contract(function) {
+        return Some(untested_description(
+            function,
+            contract.withdrawn.as_deref(),
+        ));
+    }
+    if contracts.quant_variant_contract(function).is_some() {
+        return Some(untested_description(function, None));
+    }
+    None
 }
 
 fn synthetic(text: &str, line: usize) -> Token {
@@ -102,19 +173,225 @@ pub(super) fn tested_stored_returns(
     tokens: &[Token],
     contracts: &ResourceContracts,
 ) -> Option<Vec<Token>> {
+    let delayed = delayed_quant_variant_returns(tokens, contracts);
+    let current = delayed.as_deref().unwrap_or(tokens);
     let relational = contracts.relational();
     if relational.is_empty() {
-        return None;
+        return delayed;
     }
     let is_callee = |name: &str| relational.contains_key(name);
     // Card RELATIONAL-INIT-DECLARATOR ((10)): `T NAME = f(ARGS);` tested
     // next reads as `T NAME; NAME = f(ARGS);`, split only where the
     // assignment is rewritten below.
-    let split = declarator::split_tested_declarators(tokens, &is_callee, &|window| {
+    let split = declarator::split_tested_declarators(current, &is_callee, &|window| {
         rewrite_at(window, 1, &is_callee, &read_test).is_some()
     });
-    let tokens = split.as_deref().unwrap_or(tokens);
-    stored_returns_with(tokens, &is_callee, &read_test, Rewrite::Relational).or(split)
+    let current = split.as_deref().unwrap_or(current);
+    stored_returns_with(current, &is_callee, &read_test, Rewrite::Relational)
+        .or(split)
+        .or(delayed)
+}
+
+/// Rewrite delayed tests of `quant variant`-bearing callees (§C04.13.2a):
+/// `NAME = f(ARGS); <intervening_stmt_1; ...; intervening_stmt_k;> if (TEST)`
+/// becomes `<intervening_stmt_1; ...; intervening_stmt_k;> if (TEST')` when
+/// every intervening statement is proved disjoint from `NAME` and the sealed
+/// subject via [`check_intervening_statements`]. Fails closed (no rewrite) if
+/// any intervening statement touches the subject, mutates `NAME`, calls an
+/// uncontracted/opaque function, or performs control flow / early exit.
+fn delayed_quant_variant_returns(
+    tokens: &[Token],
+    contracts: &ResourceContracts,
+) -> Option<Vec<Token>> {
+    let quant_variants = contracts.quant_variants();
+    if quant_variants.is_empty() {
+        return None;
+    }
+    let known_safe_callees: BTreeSet<String> = contracts.functions().keys().cloned().collect();
+    let relined = |token: &Token, line: usize| synthetic(&token.text, line);
+    let mut out: Option<Vec<Token>> = None;
+    let mut copied = 0usize;
+    let mut index = 1usize;
+    while index + 4 < tokens.len() {
+        // Accept both `rc = f(ARGS);` and `int rc = f(ARGS);`.
+        let is_plain_assign = matches!(tokens[index - 1].text.as_str(), ";" | "{" | "}");
+        let is_int_decl = index >= 2
+            && matches!(tokens[index - 2].text.as_str(), ";" | "{" | "}")
+            && tokens[index - 1].text == "int";
+        if (!is_plain_assign && !is_int_decl)
+            || !is_identifier(&tokens[index].text)
+            || tokens[index + 1].text != "="
+            || tokens[index + 2].text == "="
+            || tokens[index + 3].text != "("
+        {
+            index += 1;
+            continue;
+        }
+        let stmt_origin = if is_int_decl { index - 1 } else { index };
+        let Some(qv) = quant_variants.get(&tokens[index + 2].text) else {
+            index += 1;
+            continue;
+        };
+        let Some(close) = matching(tokens, index + 3, "(", ")") else {
+            index += 1;
+            continue;
+        };
+        if tokens.get(close + 1).map(|t| t.text.as_str()) != Some(";") {
+            index += 1;
+            continue;
+        }
+        // Scan 0..N flat `;`-terminated intervening statements until `if (`.
+        let mut cursor = close + 2;
+        let mut stmts: Vec<Vec<&str>> = Vec::new();
+        let mut found_if: Option<usize> = None;
+        let mut depth = 0usize;
+        let mut stmt_start = cursor;
+        while cursor < tokens.len() {
+            let text = tokens[cursor].text.as_str();
+            if depth == 0 && cursor == stmt_start && text == "if" {
+                // Only treat `if (...)` as the unpacking test if its condition
+                // mentions `rc_var`; otherwise it is an intervening `if`
+                // statement (which fails closed below).
+                if tokens.get(cursor + 1).map(|t| t.text.as_str()) == Some("(")
+                    && let Some(if_close) = matching(tokens, cursor + 1, "(", ")")
+                    && tokens[cursor + 2..if_close]
+                        .iter()
+                        .any(|t| t.text == tokens[index].text)
+                {
+                    found_if = Some(cursor);
+                    break;
+                }
+            }
+            match text {
+                "(" | "[" => depth += 1,
+                ")" | "]" => {
+                    if depth == 0 {
+                        break;
+                    }
+                    depth -= 1;
+                }
+                "{" | "}" => {
+                    // Any nested block before the unpacking `if` (e.g., an
+                    // intervening `if (flag) { return -1; }`) fails closed.
+                    break;
+                }
+                ";" if depth == 0 => {
+                    let slice: Vec<&str> = tokens[stmt_start..cursor]
+                        .iter()
+                        .map(|t| t.text.as_str())
+                        .collect();
+                    stmts.push(slice);
+                    stmt_start = cursor + 1;
+                }
+                _ => {}
+            }
+            cursor += 1;
+        }
+        let Some(if_at) = found_if else {
+            index += 1;
+            continue;
+        };
+        let Some(if_close) = matching(tokens, if_at + 1, "(", ")") else {
+            index += 1;
+            continue;
+        };
+        // Extract subject variable from the call's actuals.
+        let subject_var = qv.subject_param.and_then(|param_idx| {
+            let spans = actual_spans(tokens, index + 3, close);
+            let &(s, e) = spans.get(param_idx)?;
+            let slice = &tokens[s..e];
+            if slice.len() == 1 && is_identifier(&slice[0].text) {
+                Some(slice[0].text.clone())
+            } else if slice.len() == 2 && slice[0].text == "&" && is_identifier(&slice[1].text) {
+                Some(slice[1].text.clone())
+            } else {
+                None
+            }
+        });
+        if qv.subject_param.is_some() && subject_var.is_none() {
+            index += 1;
+            continue;
+        }
+        let pkg = SealedPackage {
+            rc_var: tokens[index].text.clone(),
+            subject_var,
+            arms: qv
+                .arms
+                .iter()
+                .map(|arm| {
+                    let frag = match arm.fragment {
+                        QuantVariantFragment::None => DelayedFragment::None,
+                        QuantVariantFragment::Custody { .. } => DelayedFragment::Custody,
+                        QuantVariantFragment::Out { nullable, .. } => {
+                            DelayedFragment::Out { nullable }
+                        }
+                        QuantVariantFragment::Written { .. } => DelayedFragment::Written,
+                    };
+                    (arm.relation, frag)
+                })
+                .collect(),
+        };
+        let stmt_refs: Vec<&[&str]> = stmts.iter().map(Vec::as_slice).collect();
+        if check_intervening_statements(&pkg, &stmt_refs, &known_safe_callees)
+            != InterveningVerdict::DisjointSafe
+        {
+            index += 1;
+            continue;
+        }
+        let condition = &tokens[if_at + 2..if_close];
+        let mut occurrences = condition
+            .iter()
+            .enumerate()
+            .filter(|(_, token)| token.text == tokens[index].text);
+        let Some((at, _)) = occurrences.next() else {
+            index += 1;
+            continue;
+        };
+        if occurrences.next().is_some() {
+            index += 1;
+            continue;
+        }
+        let call_line = tokens[index].line;
+        let mut rewritten = Vec::with_capacity(condition.len() + close - index + 3);
+        rewritten.extend(condition[..at].iter().map(|t| relined(t, call_line)));
+        rewritten.push(synthetic("(", call_line));
+        rewritten.extend(tokens[index..=close].iter().map(|t| relined(t, call_line)));
+        rewritten.push(synthetic(")", call_line));
+        rewritten.extend(condition[at + 1..].iter().map(|t| relined(t, call_line)));
+        let texts: Vec<&str> = rewritten.iter().map(|t| t.text.as_str()).collect();
+        let Some(test) = read_test(&texts) else {
+            index += 1;
+            continue;
+        };
+        if test.assigned.map(|a| texts[a]) != Some(tokens[index].text.as_str()) {
+            index += 1;
+            continue;
+        }
+        // Emit: prefix, optional `int rc;`, disjoint intervening statements
+        // (relined to `call_line` so lines stay non-decreasing), then
+        // `if (TEST')` at `call_line` (preserving the call's exact Clang AST line).
+        let target = out.get_or_insert_with(|| Vec::with_capacity(tokens.len()));
+        target.extend_from_slice(&tokens[copied..stmt_origin]);
+        if is_int_decl {
+            target.push(relined(&tokens[stmt_origin], call_line));
+            target.push(relined(&tokens[index], call_line));
+            target.push(synthetic(";", call_line));
+        }
+        target.extend(
+            tokens[close + 2..if_at]
+                .iter()
+                .map(|t| relined(t, call_line)),
+        );
+        target.push(relined(&tokens[if_at], call_line));
+        target.push(relined(&tokens[if_at + 1], call_line));
+        target.extend(rewritten);
+        target.push(relined(&tokens[if_close], call_line));
+        copied = if_close + 1;
+        index = copied;
+    }
+    let mut out = out?;
+    out.extend_from_slice(&tokens[copied..]);
+    Some(out)
 }
 
 /// Which stored-return rewrite runs, for the census

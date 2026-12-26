@@ -806,6 +806,9 @@ struct LoadedDeclaration {
     /// dispositions (§C04.13). When set, `contract` is its first class and the
     /// declaration is installed only as a relational contract.
     relational: Option<qcore_schemas::relational_post::RelationalContract>,
+    /// Inline `quant variant { ... };` block (§C04.13.2a). When set, the
+    /// declaration is installed only in `quant_variants`, never in `functions`.
+    quant_variant: Option<qcore_schemas::quant_variant_contract::QuantVariantContract>,
     /// Card CALLEE-RETENTION-CLASS1: the declaration's retention clauses
     /// (§C04.14). When set, the declaration is installed only as a retaining
     /// contract, never in the function map.
@@ -1335,6 +1338,8 @@ pub fn load_resource_contract_sources_unioned(
                 if !loaded.written.is_empty() {
                     written_on_return.insert(decl.name.clone(), loaded.written);
                 }
+            } else if let Some(quant_variant) = loaded.quant_variant {
+                contracts.insert_quant_variant(&decl.name, quant_variant);
             } else if let Some(owned_unless) = loaded.owned_unless {
                 contracts.insert_owned_unless(&decl.name, owned_unless);
             } else if let Some(retaining) = loaded.retaining {
@@ -1536,6 +1541,10 @@ fn load_resource_contract_sources_strict(
                 contracts.insert_relational(&decl.name, relational);
                 // Card OUT-PARAM-ON-RETURN-INIT: beside its custody entry.
                 contracts.insert_written_on_return(&decl.name, loaded.written);
+            } else if let Some(quant_variant) = loaded.quant_variant {
+                // §C04.13.2a: never an entry of the function map; unaware
+                // consumers see an uncontracted callee.
+                contracts.insert_quant_variant(&decl.name, quant_variant);
             } else if let Some(owned_unless) = loaded.owned_unless {
                 // Card R130-CFL-ARENA-EXT (§C04.3.7): never an entry of the
                 // function map; a consumer that knows nothing of the mode
@@ -2721,6 +2730,7 @@ fn load_function_in(
                 SourceContractClauseKind::QuantViewOf => "quant #view_of",
                 SourceContractClauseKind::QuantAlign => "quant #align",
                 SourceContractClauseKind::QuantViaRelation => "quant #via",
+                SourceContractClauseKind::QuantVariantBlock => "quant variant",
                 SourceContractClauseKind::QuantParallel
                 | SourceContractClauseKind::QuantBounds
                 | SourceContractClauseKind::QuantDependsOn => "quant",
@@ -2825,6 +2835,11 @@ fn load_function_in(
     // Card CG23-RELATIONAL-POSTCONDITIONS: every `resource_on_return` clause,
     // in clause order.
     let mut conditional: Vec<(qcore_schemas::relational_post::ReturnRelation, String)> = Vec::new();
+    // Inline `quant variant { ... };` block (§C04.13.2a), at most one per
+    // declaration.
+    let mut quant_variant_block: Option<
+        qcore_frontend::quant_variant_block::ParsedQuantVariantBlock,
+    > = None;
     // Card OUT-PARAM-ON-RETURN-INIT (§C04.13.3): every return-correlated
     // write, `resource_on_return(OP, VALUE, resource_written(p))`, in clause
     // order; validated once every mode is read.
@@ -2933,6 +2948,16 @@ fn load_function_in(
             // Card R131-CONST-REFINES-MUT: a prelude relation's enabling
             // (`quant #via RefinesView;`, C04.23.6), read only by
             // `contract_views`; it adds no custody obligation.
+            continue;
+        }
+        if clause.value.kind == SourceContractClauseKind::QuantVariantBlock {
+            if quant_variant_block.is_some() {
+                return Err("duplicate `quant variant { ... };` block in the same contract".into());
+            }
+            let parsed = qcore_frontend::quant_variant_block::parse_quant_variant_block_source(
+                &format!("quant variant {};", clause.value.expression_source),
+            )?;
+            quant_variant_block = Some(parsed);
             continue;
         }
         if clause.value.kind == SourceContractClauseKind::QuantLive {
@@ -3986,6 +4011,98 @@ fn load_function_in(
         return Err("missing resource_contract_v1 requirement".into());
     }
     let result = result.ok_or("missing result mode")?;
+    let quant_variant = if let Some(parsed_qv) = quant_variant_block {
+        use crate::quant_variant_loader::{
+            DeclContext, LoweredVariantFragment, ParamSig, VariantArmInput, VariantFragmentInput,
+            lower_quant_variant_block,
+        };
+        use qcore_frontend::quant_variant_block::ParsedQuantVariantFragment;
+        use qcore_schemas::quant_variant_contract::{
+            QuantVariantArm, QuantVariantContract, QuantVariantFragment,
+        };
+
+        if result != ResourceReturnMode::None {
+            return Err("quant variant block requires `resource_return_none()`".into());
+        }
+        let ctx = DeclContext {
+            fn_name: decl.name.clone(),
+            return_is_signed_int: matches!(return_type, "i32" | "i64"),
+            params: decl
+                .parameters
+                .iter()
+                .zip(parameter_types.iter())
+                .map(|(p, ty)| ParamSig {
+                    name: p.name.value.clone(),
+                    is_mut_ptr: ty.starts_with("ptr<mut, "),
+                    is_out_ptr_slot: matches!(
+                        ty.as_str(),
+                        "ptr<mut, ptr<mut, u8>>" | "ptr<mut, ptr<const, u8>>"
+                    ),
+                })
+                .collect(),
+            has_no_return: no_return || non_local_exit,
+            has_existing_relational: !conditional.is_empty(),
+        };
+        let arm_inputs: Vec<VariantArmInput> = parsed_qv
+            .arms
+            .into_iter()
+            .map(|arm| VariantArmInput {
+                relation: arm.relation,
+                fragment: match arm.fragment {
+                    ParsedQuantVariantFragment::None => VariantFragmentInput::None,
+                    ParsedQuantVariantFragment::Custody(p) => VariantFragmentInput::Custody(p),
+                    ParsedQuantVariantFragment::Out { param, nullable } => {
+                        VariantFragmentInput::Out { param, nullable }
+                    }
+                    ParsedQuantVariantFragment::Written(p) => VariantFragmentInput::Written(p),
+                },
+            })
+            .collect();
+        let lowered = lower_quant_variant_block(&ctx, &arm_inputs)?;
+        if let Some(subject_idx) = lowered.subject_param {
+            match parameters[subject_idx] {
+                None => parameters[subject_idx] = Some(ResourceParameterMode::Borrowed),
+                Some(ResourceParameterMode::Borrowed) => {}
+                Some(_) => {
+                    return Err(
+                        "quant variant subject parameter may not declare a conflicting custody mode"
+                            .into(),
+                    );
+                }
+            }
+        }
+        let qv_contract = QuantVariantContract {
+            subject_param: lowered.subject_param,
+            arms: lowered
+                .arms
+                .into_iter()
+                .map(|arm| QuantVariantArm {
+                    relation: arm.relation,
+                    fragment: match arm.fragment {
+                        LoweredVariantFragment::None => QuantVariantFragment::None,
+                        LoweredVariantFragment::Custody { param_index } => {
+                            QuantVariantFragment::Custody { param: param_index }
+                        }
+                        LoweredVariantFragment::Out {
+                            param_index,
+                            nullable,
+                        } => QuantVariantFragment::Out {
+                            param: param_index,
+                            nullable,
+                        },
+                        LoweredVariantFragment::Written { param_index } => {
+                            QuantVariantFragment::Written { param: param_index }
+                        }
+                    },
+                })
+                .collect(),
+            base_contract: lowered.base_contract,
+        };
+        qv_contract.validate_partition()?;
+        Some(qv_contract)
+    } else {
+        None
+    };
     // Card MK-EVENT-DESCRIPTOR-QUANT (§C04.6.2, rule 38): a slot cell's lower
     // level (its kind and its two return-code dispositions), a slot binder's
     // kind, and a guarded release's kind are the cell's, not a position's:
@@ -5451,6 +5568,7 @@ fn load_function_in(
     }
     Ok(LoadedDeclaration {
         relational,
+        quant_variant,
         retaining,
         owned_unless,
         written,
@@ -5668,6 +5786,7 @@ fn load_ffi_function(decl: &SourceDeclaration) -> Result<LoadedDeclaration, Stri
     );
     Ok(LoadedDeclaration {
         relational: None,
+        quant_variant: None,
         retaining: None,
         owned_unless: None,
         written: Vec::new(),

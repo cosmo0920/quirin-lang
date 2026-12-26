@@ -147,7 +147,8 @@ impl ViewDeclaration {
                         }
                     }
                     SourceContractClauseKind::QuantRegistered => "quant registered".into(),
-                    SourceContractClauseKind::QuantVariantMap => "quant variant".into(),
+                    SourceContractClauseKind::QuantVariantMap
+                    | SourceContractClauseKind::QuantVariantBlock => "quant variant".into(),
                     SourceContractClauseKind::QuantCell => "quant cell".into(),
                     SourceContractClauseKind::QuantLink => "quant #link".into(),
                     SourceContractClauseKind::QuantViewOf => "quant #view_of".into(),

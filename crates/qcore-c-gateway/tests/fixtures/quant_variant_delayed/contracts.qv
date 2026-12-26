@@ -43,8 +43,8 @@ contract {
     ensures normal resource_borrowed(ctx);
     ensures normal resource_return_none();
     quant variant {
-        eq 0 -> none;
-        ne 0 -> custody(p);
+        on_return(eq, 0) carries none;
+        on_return(ne, 0) carries custody(p);
     };
 };
 
@@ -54,19 +54,19 @@ contract {
     ensures normal resource_borrowed(ctx);
     ensures normal resource_return_none();
     quant variant {
-        eq 0 -> out(out_p, nonnull);
-        ne 0 -> none;
+        on_return(eq, 0) carries out(out_p, nonnull);
+        on_return(ne, 0) carries none;
     };
 };
 
-extern fn qv_read_val(ctx: ptr<mut, u8>, out_v: ptr<mut, i32>) -> i32
+extern fn qv_read_val(ctx: ptr<mut, u8>, out_v: ptr<mut, u8>) -> i32
 contract {
     requires resource_contract_v1;
     ensures normal resource_borrowed(ctx);
     ensures normal resource_borrowed(out_v);
     ensures normal resource_return_none();
     quant variant {
-        eq 0 -> written(out_v);
-        ne 0 -> none;
+        on_return(eq, 0) carries written(out_v);
+        on_return(ne, 0) carries none;
     };
 };
