@@ -386,6 +386,85 @@ pub struct LinkContext {
     pub enforce_link_standing: bool,
 }
 
+/// Assemble a run-wide [`LinkContext`] from per-unit [`UnitFragmentManifest`]s.
+///
+/// Fail-closed rules:
+/// - `sync_facts`: merged across all units via [`crate::sync_run_facts::RunSyncFacts::merge_all`]
+///   only when `manifests` is non-empty and every manifest has
+///   `preprocessing_error.is_none()` and `sync_facts.is_some()`; otherwise `None`.
+/// - `member_facts`: when at least one manifest carries `member_facts` and no
+///   manifest has a `preprocessing_error`, decodes every present payload and
+///   merges via [`crate::member_run_facts::RunMemberFacts::merge_all`] (recording
+///   any unit missing `member_facts` as an unscoped unread unit, or failing
+///   closed to `None` on any decode error or preprocessing error).
+/// - `link_exports` and `caller_expectations`: indexed per
+///   `(unit_label, symbol)` across all manifests.
+pub fn link_context_from_manifests(
+    manifests: &[UnitFragmentManifest],
+    enforce_link_standing: bool,
+) -> LinkContext {
+    let any_preprocessing_error = manifests.iter().any(|m| m.preprocessing_error.is_some());
+
+    let all_sync_complete = !manifests.is_empty()
+        && !any_preprocessing_error
+        && manifests.iter().all(|m| m.sync_facts.is_some());
+    let sync_facts = all_sync_complete.then(|| {
+        Arc::new(crate::sync_run_facts::RunSyncFacts::merge_all(
+            manifests.iter().filter_map(|m| m.sync_facts.clone()),
+        ))
+    });
+
+    let any_member_facts = manifests.iter().any(|m| m.member_facts.is_some());
+    let member_facts = if any_member_facts && !any_preprocessing_error {
+        let mut per_unit = Vec::with_capacity(manifests.len());
+        let mut all_decoded = true;
+        for manifest in manifests {
+            if let Some(bytes) = manifest.member_facts.as_deref() {
+                match postcard::from_bytes::<crate::member_run_facts::RunMemberFacts>(bytes) {
+                    Ok(facts) => per_unit.push(facts),
+                    Err(_) => {
+                        all_decoded = false;
+                        break;
+                    }
+                }
+            } else {
+                let mut unread = BTreeMap::new();
+                unread.insert(
+                    manifest.unit_identity.unit_label.clone(),
+                    "manifest missing member_facts".to_owned(),
+                );
+                per_unit.push(crate::member_run_facts::RunMemberFacts::new(
+                    Vec::new(),
+                    unread,
+                ));
+            }
+        }
+        all_decoded.then(|| Arc::new(crate::member_run_facts::RunMemberFacts::merge_all(per_unit)))
+    } else {
+        None
+    };
+
+    let mut link_exports = BTreeMap::new();
+    let mut caller_expectations = BTreeMap::new();
+    for manifest in manifests {
+        let unit_label = &manifest.unit_identity.unit_label;
+        for (sym, export) in &manifest.link_exports {
+            link_exports.insert((unit_label.clone(), sym.clone()), export.clone());
+        }
+        for exp in manifest.caller_expectations.values().flatten() {
+            caller_expectations.insert((unit_label.clone(), exp.callee.clone()), exp.clone());
+        }
+    }
+
+    LinkContext {
+        member_facts,
+        sync_facts,
+        link_exports,
+        caller_expectations,
+        enforce_link_standing,
+    }
+}
+
 /// Complete output of a linker-like function-by-function audit.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LinkAuditReport {
@@ -809,6 +888,7 @@ fn audit_single_component(
         base_contracts,
         refutation_table,
         &callee_imports,
+        ctx.enforce_link_standing,
     )?;
     if !has_run_facts
         && !ctx.enforce_link_standing
@@ -1113,6 +1193,7 @@ fn component_cache_key(
     base_contracts: &ResourceContracts,
     refutation_table: &RefutationTable,
     callee_imports: &BTreeMap<String, ResourceFunctionContract>,
+    enforce_link_standing: bool,
 ) -> Result<String, String> {
     let member_ids: Vec<(&str, &str)> = planned_members
         .iter()
@@ -1129,7 +1210,7 @@ fn component_cache_key(
             )
         })
         .collect();
-    let encoded = serde_json::to_vec(&(13u32, member_ids, symbol_slice))
+    let encoded = serde_json::to_vec(&(15u32, enforce_link_standing, member_ids, symbol_slice))
         .map_err(|e| format!("component cache key encode: {e}"))?;
     Ok(qcore_schemas::sha256_hex(&encoded))
 }

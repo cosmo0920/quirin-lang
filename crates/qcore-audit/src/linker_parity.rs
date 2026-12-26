@@ -58,7 +58,11 @@ use crate::report::AuditReport;
 
 /// The gate's version, part of every task digest: a manifest extracted
 /// without this gate (or under another version) is never reused.
-pub const GATE_VERSION: &str = "rule-110/1";
+///
+/// Bumped from `"rule-110/1"` to `"rule-110/2"` to invalidate v14 /
+/// `"rule-110/1"` cached gates for schema v15 run-facts and
+/// `LinkContext`/link-standing-aware manifests.
+pub const GATE_VERSION: &str = "rule-110/2";
 
 /// The standard route's per-unit context, handed to an isolated worker.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -154,18 +158,32 @@ pub fn distinct_labels(labels: impl IntoIterator<Item = String>) -> Vec<String> 
 /// The digest of the inputs the gate reads beyond the unit's own task.
 #[must_use]
 pub fn gate_digest(context: &UnitParityContext) -> String {
-    qcore_schemas::sha256_hex(
-        format!(
-            "{GATE_VERSION}\0{}\0{}\0{}\0{}\0{:?}\0{}",
-            context.library,
-            context.file,
-            context.revision,
-            context.source_profile_sha256,
-            context.dependencies,
-            context.plugin_links_sha256.as_deref().unwrap_or(""),
-        )
-        .as_bytes(),
-    )
+    gate_digest_with_link_standing(context, None)
+}
+
+/// Like [`gate_digest`], also folding an optional
+/// `derived_link_standing_digest` when `Some` so manifests extracted under
+/// different derived link-standing inputs never reuse each other's cached
+/// gate.
+#[must_use]
+pub fn gate_digest_with_link_standing(
+    context: &UnitParityContext,
+    derived_link_standing_digest: Option<&str>,
+) -> String {
+    let mut payload = format!(
+        "{GATE_VERSION}\0{}\0{}\0{}\0{}\0{:?}\0{}",
+        context.library,
+        context.file,
+        context.revision,
+        context.source_profile_sha256,
+        context.dependencies,
+        context.plugin_links_sha256.as_deref().unwrap_or(""),
+    );
+    if let Some(link_standing_digest) = derived_link_standing_digest {
+        payload.push('\0');
+        payload.push_str(link_standing_digest);
+    }
+    qcore_schemas::sha256_hex(payload.as_bytes())
 }
 
 /// Stage 1 under the gate: analyse the unit through the standard projection
@@ -461,6 +479,31 @@ mod tests {
         let gate = refused_gate("compiler differs");
         assert!(gate.functions.is_empty());
         assert_eq!(gate.unit.expect("floored").verdict, Verdict::Unknown);
+    }
+
+    #[test]
+    fn gate_version_is_rule_110_2_and_link_standing_digest_changes_gate_digest() {
+        assert_eq!(GATE_VERSION, "rule-110/2");
+
+        let context = UnitParityContext {
+            library: "fluent-bit".to_owned(),
+            file: "src/flb_chunk.c".to_owned(),
+            revision: "deadbeef".to_owned(),
+            compiler: json!({"id": "clang"}),
+            dependencies: BTreeMap::new(),
+            source_profile_sha256: "0000".to_owned(),
+            plugin_links_sha256: None,
+        };
+
+        let digest_none = gate_digest(&context);
+        assert_eq!(digest_none, gate_digest_with_link_standing(&context, None));
+
+        let digest_a = gate_digest_with_link_standing(&context, Some("link-standing-a"));
+        let digest_b = gate_digest_with_link_standing(&context, Some("link-standing-b"));
+
+        assert_ne!(digest_none, digest_a);
+        assert_ne!(digest_none, digest_b);
+        assert_ne!(digest_a, digest_b);
     }
 
     fn parse_verdict_label(label: &str) -> Verdict {

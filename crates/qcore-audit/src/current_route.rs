@@ -1504,7 +1504,7 @@ fn run_function_linker_route(
     use qcore_c_gateway::function_fragment::{
         BinaryFragmentStore, UnitFragmentManifest, UnitIdentity,
     };
-    use qcore_c_gateway::function_linker::{ExternalLinkPremise, link_audit_verbose};
+    use qcore_c_gateway::function_linker::ExternalLinkPremise;
     use qcore_c_gateway::legacy_c::{C11TranslationUnit, LegacyFunctionScope};
     use std::time::Instant;
 
@@ -1682,6 +1682,10 @@ fn run_function_linker_route(
                                     unit_contracts_digest: String::new(),
                                     functions: Vec::new(),
                                     unit_gate: None,
+                                    member_facts: None,
+                                    sync_facts: None,
+                                    link_exports: BTreeMap::new(),
+                                    caller_expectations: BTreeMap::new(),
                                 };
                                 let id = store.write_manifest(&manifest)?;
                                 let manifest = store.read_manifest(&id)?;
@@ -1717,6 +1721,10 @@ fn run_function_linker_route(
                                     unit_contracts_digest: String::new(),
                                     functions: Vec::new(),
                                     unit_gate: None,
+                                    member_facts: None,
+                                    sync_facts: None,
+                                    link_exports: BTreeMap::new(),
+                                    caller_expectations: BTreeMap::new(),
                                 };
                                 let id = store.write_manifest(&manifest)?;
                                 let manifest = store.read_manifest(&id)?;
@@ -1814,6 +1822,10 @@ fn run_function_linker_route(
                                     unit_contracts_digest: String::new(),
                                     functions: Vec::new(),
                                     unit_gate: None,
+                                    member_facts: None,
+                                    sync_facts: None,
+                                    link_exports: BTreeMap::new(),
+                                    caller_expectations: BTreeMap::new(),
                                 };
                                 let id = store.write_manifest(&manifest)?;
                                 let manifest = store.read_manifest(&id)?;
@@ -1899,6 +1911,10 @@ fn run_function_linker_route(
                             unit_contracts_digest: String::new(),
                             functions: Vec::new(),
                             unit_gate: None,
+                            member_facts: None,
+                            sync_facts: None,
+                            link_exports: BTreeMap::new(),
+                            caller_expectations: BTreeMap::new(),
                         };
                         let id = store.write_manifest(&manifest)?;
                         let manifest = store.read_manifest(&id)?;
@@ -1925,6 +1941,10 @@ fn run_function_linker_route(
                             unit_contracts_digest: String::new(),
                             functions: Vec::new(),
                             unit_gate: None,
+                            member_facts: None,
+                            sync_facts: None,
+                            link_exports: BTreeMap::new(),
+                            caller_expectations: BTreeMap::new(),
                         };
                         let id = store.write_manifest(&manifest)?;
                         let manifest = store.read_manifest(&id)?;
@@ -1998,16 +2018,24 @@ fn run_function_linker_route(
         };
 
         let link_started = Instant::now();
+        let link_ctx = qcore_c_gateway::function_linker::link_context_from_manifests(
+            &manifests,
+            !premise.homes.is_empty(),
+        );
         if verbose {
             eprintln!(
-                "[function-linker] planning and auditing SCCs from {} binary manifest(s)...",
-                manifests.len()
+                "[function-linker] planning and auditing SCCs from {} binary manifest(s) (member_facts={} sync_facts={})...",
+                manifests.len(),
+                link_ctx.member_facts.is_some(),
+                link_ctx.sync_facts.is_some(),
             );
         }
-        let report = link_audit_verbose(&store, &manifests, contracts, &premise, verbose)?;
+        let report = qcore_c_gateway::function_linker::link_audit_with_context(
+            &store, &manifests, contracts, &premise, &link_ctx, verbose,
+        )?;
         if verbose {
             eprintln!(
-                "[function-linker] link-audit complete in {} ms: verdict={:?} functions={} components={} cached_components={} peak_loaded_fragments={} total_loads={} relinked_components={} relinked_functions={} refuted={}",
+                "[function-linker] link-audit complete in {} ms: verdict={:?} functions={} components={} cached_components={} peak_loaded_fragments={} total_loads={} relinked_components={} relinked_functions={} refuted={} cross_unit_link_refusals={}",
                 link_started.elapsed().as_millis(),
                 report.verdict,
                 report.stats.function_count,
@@ -2018,6 +2046,7 @@ fn run_function_linker_route(
                 report.stats.relinked_components,
                 report.stats.relinked_functions,
                 report.refuted_contracts.len(),
+                report.cross_unit_link_refusals.len(),
             );
         }
         Ok((report, reused_units))
