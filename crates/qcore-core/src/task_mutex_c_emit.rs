@@ -47,7 +47,9 @@
 //! lifetime and the release order of every failure edge, on the hosts it is
 //! run on. It is **not** evidence about contention, about any other schedule
 //! or about the C memory model — the decision `mutex_c_emit` records for the
-//! mutex route, kept here.
+//! mutex route, kept here. [`crate::task_mutex_interleaving`] renders the same
+//! traces without the turn protocol, and only when it has checked every
+//! interleaving that program allows.
 //!
 //! # Values
 //!
@@ -273,8 +275,67 @@ pub fn plan(program: &TaskMutexProgram) -> Result<TaskMutexPlan, TaskMutexEmissi
     Ok(TaskMutexPlan { sites, children })
 }
 
+/// The line of the fallible operation that failed.
+pub(crate) fn refused_line(operation: &ComposedEvent) -> String {
+    match operation {
+        ComposedEvent::Spawn { child, .. } => format!("create-failed {child}"),
+        _ => "acquire-failed 0".to_owned(),
+    }
+}
+
+/// The line `event` logs, if it logs one, and its effect on the payloads.
+/// `index` is the event's position in its checked trace, which a write's fill
+/// is derived from. A reach of a Buffer with no payload logs no value.
+pub(crate) fn observed_line(
+    program: &TaskMutexProgram,
+    index: usize,
+    event: &ComposedEvent,
+    payloads: &mut BTreeMap<BufferId, i32>,
+) -> Option<String> {
+    Some(match event {
+        ComposedEvent::Acquire { buffer } => {
+            let value = program.initial[buffer];
+            payloads.insert(*buffer, value);
+            format!("acquire 0 {buffer} {value}")
+        }
+        // A scope has no runtime object: its entry and exit are the ledger's.
+        ComposedEvent::EnterScope { .. } | ComposedEvent::ExitScope { .. } => return None,
+        ComposedEvent::Protect { mutex, .. } => format!("create {mutex}"),
+        ComposedEvent::Spawn { parent, child, .. } => format!("spawn {parent} {child}"),
+        ComposedEvent::Lock { mutex, guard, .. } => format!("lock {mutex} {guard}"),
+        ComposedEvent::OpenInvariant { guard, .. } => format!("open {guard}"),
+        ComposedEvent::CloseInvariant { guard, .. } => format!("close {guard}"),
+        ComposedEvent::Unlock { guard, .. } => format!("unlock {guard}"),
+        ComposedEvent::Access {
+            task,
+            buffer,
+            access: BufferAccess::Read,
+            ..
+        } => match payloads.get(buffer) {
+            Some(value) => format!("read {task} {buffer} {value}"),
+            None => format!("read {task} {buffer} released"),
+        },
+        ComposedEvent::Access {
+            task,
+            buffer,
+            access: BufferAccess::Write,
+            ..
+        } => {
+            payloads.insert(*buffer, fill_value(index));
+            format!("write {task} {buffer} {}", fill_value(index))
+        }
+        ComposedEvent::Complete { child } => format!("result {child} unit"),
+        ComposedEvent::Join { parent, child } => format!("join {parent} {child}"),
+        ComposedEvent::Unprotect { mutex, .. } => format!("destroy-mutex {mutex}"),
+        ComposedEvent::Drop { task, buffer } => {
+            payloads.remove(buffer);
+            format!("drop {task} {buffer}")
+        }
+    })
+}
+
 /// The entry result's line for each way the program ends.
-fn result_line(program: &TaskMutexProgram, failed: Option<&ComposedEvent>) -> String {
+pub(crate) fn result_line(program: &TaskMutexProgram, failed: Option<&ComposedEvent>) -> String {
     match (failed, program.result) {
         (Some(ComposedEvent::Acquire { .. }), _) => "result 0 error AllocError".to_owned(),
         (Some(_), _) => "result 0 error SpawnError".to_owned(),
@@ -302,58 +363,13 @@ pub fn interpret_task_mutex(
     };
     let mut payloads: BTreeMap<BufferId, i32> = BTreeMap::new();
     let mut lines = TaskMutexObservation::new();
-    let refused = |lines: &mut TaskMutexObservation, index: usize| match &normal[index] {
-        ComposedEvent::Spawn { child, .. } => lines.push(format!("create-failed {child}")),
-        _ => lines.push("acquire-failed 0".to_owned()),
-    };
+    let refused =
+        |lines: &mut TaskMutexObservation, index: usize| lines.push(refused_line(&normal[index]));
     for (index, event) in trace.iter().enumerate() {
         if failing == Some(index) {
             refused(&mut lines, index);
         }
-        match event {
-            ComposedEvent::Acquire { buffer } => {
-                let value = program.initial[buffer];
-                payloads.insert(*buffer, value);
-                lines.push(format!("acquire 0 {buffer} {value}"));
-            }
-            // A scope has no runtime object: its entry and exit are the
-            // ledger's.
-            ComposedEvent::EnterScope { .. } | ComposedEvent::ExitScope { .. } => {}
-            ComposedEvent::Protect { mutex, .. } => lines.push(format!("create {mutex}")),
-            ComposedEvent::Spawn { parent, child, .. } => {
-                lines.push(format!("spawn {parent} {child}"));
-            }
-            ComposedEvent::Lock { mutex, guard, .. } => {
-                lines.push(format!("lock {mutex} {guard}"));
-            }
-            ComposedEvent::OpenInvariant { guard, .. } => lines.push(format!("open {guard}")),
-            ComposedEvent::CloseInvariant { guard, .. } => lines.push(format!("close {guard}")),
-            ComposedEvent::Unlock { guard, .. } => lines.push(format!("unlock {guard}")),
-            ComposedEvent::Access {
-                task,
-                buffer,
-                access: BufferAccess::Read,
-                ..
-            } => lines.push(format!("read {task} {buffer} {}", payloads[buffer])),
-            ComposedEvent::Access {
-                task,
-                buffer,
-                access: BufferAccess::Write,
-                ..
-            } => {
-                payloads.insert(*buffer, fill_value(index));
-                lines.push(format!("write {task} {buffer} {}", fill_value(index)));
-            }
-            ComposedEvent::Complete { child } => lines.push(format!("result {child} unit")),
-            ComposedEvent::Join { parent, child } => lines.push(format!("join {parent} {child}")),
-            ComposedEvent::Unprotect { mutex, .. } => {
-                lines.push(format!("destroy-mutex {mutex}"));
-            }
-            ComposedEvent::Drop { task, buffer } => {
-                payloads.remove(buffer);
-                lines.push(format!("drop {task} {buffer}"));
-            }
-        }
+        lines.extend(observed_line(program, index, event, &mut payloads));
     }
     if failing == Some(trace.len()) {
         refused(&mut lines, trace.len());
@@ -410,6 +426,24 @@ static void qcore_turn_await(int *turn, int value) {
 }
 "#;
 
+/// How the emitted tasks are ordered.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum TaskOrder {
+    /// The turn protocol: the checked order and no other.
+    Turns,
+    /// No protocol: whatever the generations, the creations and the joins
+    /// allow. Emitted only through [`crate::task_mutex_interleaving`].
+    Free,
+}
+
+const FREE_ORDER: &str = r#"
+/* No turn protocol: the tasks run together, ordered only by their mutexes,
+   creations and joins. Every interleaving of the checked events that those
+   allow was enumerated, and each one was admitted by both checkers. An unlock
+   is logged before it is performed, while the generation is still held, so the
+   log's order of critical sections is the order in which they ran. */
+"#;
+
 fn log(kind: &str, level: &str, subject: u32, related: u32, value: &str, name: &str) -> String {
     format!(
         "qcore_diagnostic_log(QCORE_LOG_{level}, QCORE_DIAG_{kind}, {subject}, {related}, {value}, {name});"
@@ -444,6 +478,7 @@ fn render(
     trace: &[ComposedEvent],
     index: usize,
     indent: &str,
+    order: TaskOrder,
 ) -> Result<(), TaskMutexEmissionRefusal> {
     let text = match &trace[index] {
         ComposedEvent::EnterScope { .. } | ComposedEvent::ExitScope { .. } => return Ok(()),
@@ -458,10 +493,13 @@ fn render(
         ComposedEvent::Unlock { guard, .. } => {
             let mutex = holding(trace, index, *guard)
                 .ok_or(TaskMutexEmissionRefusal::OutsideShape { event: index })?;
-            format!(
-                "if (mtx_unlock(&m{mutex}) != thrd_success) qcore_fail(\"mtx_unlock\");\n{indent}{}",
-                log("MUTEX_UNLOCK", "TRACE", *guard, 0, ZERO, NO_NAME)
-            )
+            let operation =
+                format!("if (mtx_unlock(&m{mutex}) != thrd_success) qcore_fail(\"mtx_unlock\");");
+            let logged = log("MUTEX_UNLOCK", "TRACE", *guard, 0, ZERO, NO_NAME);
+            match order {
+                TaskOrder::Turns => format!("{operation}\n{indent}{logged}"),
+                TaskOrder::Free => format!("{logged}\n{indent}{operation}"),
+            }
         }
         // Static bookkeeping the mutex model checked; logged so the two
         // observations stay comparable.
@@ -541,9 +579,26 @@ fn finish(source: &mut String, indent: &str, value: &str, name: &str, turns: boo
 /// Emit one C11 translation unit: the normal path, with each fallible site's
 /// failure edge as a branch.
 pub fn emit_task_mutex_c11(program: &TaskMutexProgram) -> Result<String, TaskMutexEmissionRefusal> {
+    emit_ordered(program, TaskOrder::Turns)
+}
+
+/// The same program without the turn protocol. It runs interleavings the
+/// published certificates do not cover, so its one caller is
+/// [`crate::task_mutex_interleaving::emit_task_mutex_concurrent_c11`], which
+/// checks each of them first.
+pub(crate) fn emit_without_turns(
+    program: &TaskMutexProgram,
+) -> Result<String, TaskMutexEmissionRefusal> {
+    emit_ordered(program, TaskOrder::Free)
+}
+
+fn emit_ordered(
+    program: &TaskMutexProgram,
+    order: TaskOrder,
+) -> Result<String, TaskMutexEmissionRefusal> {
     let plan = plan(program)?;
     let normal = &program.normal.events;
-    let turns = !plan.children.is_empty();
+    let turns = order == TaskOrder::Turns && !plan.children.is_empty();
 
     let mut file_scope = String::from("\n");
     for event in normal {
@@ -563,16 +618,24 @@ pub fn emit_task_mutex_c11(program: &TaskMutexProgram) -> Result<String, TaskMut
         complete,
     } in &plan.children
     {
-        writeln!(file_scope, "static int qcore_turn_{child};").unwrap();
+        let (awaited, completed) = if turns {
+            writeln!(file_scope, "static int qcore_turn_{child};").unwrap();
+            (
+                format!("    qcore_turn_await(&qcore_turn_{child}, 1);\n"),
+                format!("    qcore_turn_set(&qcore_turn_{child}, 2);\n"),
+            )
+        } else {
+            (String::new(), String::new())
+        };
         let mut body = String::new();
         for index in spawn + 1..*complete {
-            render(&mut body, normal, index, "    ")?;
+            render(&mut body, normal, index, "    ", order)?;
         }
         write!(
             file_scope,
             "static int qcore_task_mutex_child_{child}(void *qcore_task_arg) {{\n    \
-             (void)qcore_task_arg;\n    qcore_turn_await(&qcore_turn_{child}, 1);\n{body}    {}\n    \
-             qcore_turn_set(&qcore_turn_{child}, 2);\n    return 0;\n}}\n",
+             (void)qcore_task_arg;\n{awaited}{body}    {}\n{completed}    \
+             return 0;\n}}\n",
             log("TASK_RESULT", "DEBUG", *child, 0, ZERO, "\"unit\"")
         )
         .unwrap();
@@ -595,7 +658,7 @@ pub fn emit_task_mutex_c11(program: &TaskMutexProgram) -> Result<String, TaskMut
             .ok_or(TaskMutexEmissionRefusal::OutsideShape { event: at })?;
         let failure = &program.failures[site].events;
         for index in at..failure.len() {
-            render(main, failure, index, "        ")?;
+            render(main, failure, index, "        ", order)?;
         }
         let code = if error == "AllocError" { 1 } else { 2 };
         finish(
@@ -643,13 +706,20 @@ pub fn emit_task_mutex_c11(program: &TaskMutexProgram) -> Result<String, TaskMut
                 )
                 .unwrap();
                 edge(&mut main, index, "SpawnError")?;
-                write!(
+                writeln!(
                     main,
-                    "    {}\n    qcore_turn_set(&qcore_turn_{child}, 1);\n    \
-                     qcore_turn_await(&qcore_turn_{child}, 2);\n",
+                    "    {}",
                     log("TASK_SPAWN", "DEBUG", *parent, *child, ZERO, NO_NAME)
                 )
                 .unwrap();
+                if turns {
+                    write!(
+                        main,
+                        "    qcore_turn_set(&qcore_turn_{child}, 1);\n    \
+                         qcore_turn_await(&qcore_turn_{child}, 2);\n"
+                    )
+                    .unwrap();
+                }
                 let segment = plan
                     .children
                     .iter()
@@ -657,7 +727,7 @@ pub fn emit_task_mutex_c11(program: &TaskMutexProgram) -> Result<String, TaskMut
                     .ok_or(TaskMutexEmissionRefusal::OutsideShape { event: index })?;
                 index = segment.complete;
             }
-            _ => render(&mut main, normal, index, "    ")?,
+            _ => render(&mut main, normal, index, "    ", order)?,
         }
         index += 1;
     }
@@ -675,6 +745,13 @@ pub fn emit_task_mutex_c11(program: &TaskMutexProgram) -> Result<String, TaskMut
     let mut fragments = preamble();
     if turns {
         fragments.push(Fragment::new(Section::Prelude, "task_mutex.turns", TURNS));
+    }
+    if order == TaskOrder::Free {
+        fragments.push(Fragment::new(
+            Section::Prelude,
+            "task_mutex.free_order",
+            FREE_ORDER,
+        ));
     }
     fragments.push(Fragment::new(
         Section::FileScope,

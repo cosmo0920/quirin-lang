@@ -25,10 +25,6 @@
 //!
 //! The runs realise one order by construction and say nothing about
 //! contention.
-#[cfg(target_os = "windows")]
-#[path = "../../tests/support/windows_c.rs"]
-mod windows_c;
-
 #[cfg(target_os = "linux")]
 #[path = "../../tests/support/thread_sanitizer.rs"]
 mod thread_sanitizer;
@@ -36,12 +32,18 @@ mod thread_sanitizer;
 #[path = "../../tests/support/task_mutex_observation.rs"]
 mod task_mutex_observation;
 
+#[path = "../../tests/support/task_mutex_native.rs"]
+mod task_mutex_native;
+
 use qcore_compiler::{
     CompileOptions, CompiledModule, SourceExecutionProfile, SourceFile, compile_files,
 };
 use qcore_core::task_mutex_c_emit::{TaskMutexOutcome, interpret_task_mutex};
 use qcore_frontend::source_task_mutex::TaskMutexModuleRecheckError;
 use qcore_verification::driver::selected_source_route;
+#[cfg(target_os = "linux")]
+use task_mutex_native::MUTEX_BINDING;
+use task_mutex_native::{Failing, injected, native};
 
 const ROUTE: &str = "source.task-mutex.v1";
 const MUTEX_ROUTE: &str = "source.mutex.guard.v1";
@@ -100,122 +102,6 @@ fn compile(source: &str) -> Result<CompiledModule, Vec<(String, String)>> {
     })
 }
 
-/// One native run. `failing` is the ordinal of the allocation or of the
-/// creation that is made to fail.
-#[derive(Clone, Copy, Debug)]
-enum Failing {
-    Nothing,
-    Allocation(usize),
-    Creation(usize),
-}
-
-/// The harness's hooks: counted allocation and creation, each refusing one
-/// chosen attempt.
-fn injected(c: &str, failing: Failing) -> String {
-    let (allocation, creation) = match failing {
-        Failing::Nothing => (0, 0),
-        Failing::Allocation(n) => (n, 0),
-        Failing::Creation(n) => (0, n),
-    };
-    // The hooks are macros the program's own defaults yield to. The creation
-    // hook expands inside the program, where the thread API is declared.
-    let hooks = format!(
-        "#include <stdlib.h>\n\
-         static int harness_allocations;\n\
-         static int harness_creations;\n\
-         static void *harness_malloc(size_t size) {{\n\
-         return ++harness_allocations == {allocation} ? NULL : malloc(size);\n}}\n\
-         #define QCORE_BUFFER_MALLOC harness_malloc\n\
-         #define QCORE_TASK_CREATE(thread, worker, argument) \\\n\
-         (++harness_creations == {creation} ? thrd_error : thrd_create((thread), (worker), (argument)))\n"
-    );
-    format!("{hooks}{}", task_mutex_observation::instrument(c))
-}
-
-#[cfg(not(target_os = "windows"))]
-fn native(program: &str, sanitized: bool) -> Vec<String> {
-    use std::process::Command;
-    use std::sync::atomic::{AtomicU64, Ordering};
-    static NEXT: AtomicU64 = AtomicU64::new(0);
-    let directory = std::env::temp_dir().join(format!(
-        "qcore-task-mutex-{}-{}",
-        std::process::id(),
-        NEXT.fetch_add(1, Ordering::Relaxed)
-    ));
-    std::fs::create_dir(&directory).unwrap();
-    let (source, binary) = (directory.join("program.c"), directory.join("program"));
-    std::fs::write(&source, program).unwrap();
-    let mut compiler =
-        Command::new(std::env::var("QCORE_CLANG").unwrap_or_else(|_| "cc".to_owned()));
-    compiler.args([
-        "-std=c11",
-        "-Wall",
-        "-Wextra",
-        "-Werror",
-        "-pedantic",
-        "-pthread",
-    ]);
-    if sanitized {
-        compiler.args([
-            "-g",
-            "-O0",
-            "-fsanitize=address,undefined",
-            "-fno-omit-frame-pointer",
-        ]);
-    } else {
-        compiler.arg("-O2");
-    }
-    let compiled = compiler
-        .arg(&source)
-        .arg("-o")
-        .arg(&binary)
-        .output()
-        .unwrap();
-    assert!(
-        compiled.status.success(),
-        "{}",
-        String::from_utf8_lossy(&compiled.stderr)
-    );
-    let run = Command::new(&binary)
-        .env(
-            "ASAN_OPTIONS",
-            if cfg!(target_os = "linux") {
-                "detect_leaks=1:halt_on_error=1"
-            } else {
-                "detect_leaks=0:halt_on_error=1"
-            },
-        )
-        .env("UBSAN_OPTIONS", "halt_on_error=1:print_stacktrace=1")
-        .output()
-        .unwrap();
-    std::fs::remove_dir_all(&directory).unwrap();
-    assert!(
-        run.status.success() && run.stderr.is_empty(),
-        "{:?}\n{}",
-        run.status,
-        String::from_utf8_lossy(&run.stderr)
-    );
-    String::from_utf8(run.stdout)
-        .unwrap()
-        .lines()
-        .map(str::to_owned)
-        .collect()
-}
-
-#[cfg(target_os = "windows")]
-fn native(program: &str, sanitized: bool) -> Vec<String> {
-    if sanitized {
-        eprintln!("no sanitizer run on this host; the plain run stands alone");
-    }
-    let output = windows_c::run(program, None, &[]);
-    assert!(output.status.success(), "{output:?}");
-    String::from_utf8(output.stdout)
-        .unwrap()
-        .lines()
-        .map(str::to_owned)
-        .collect()
-}
-
 /// Every path of `source`, run plainly and sanitized, against the reference.
 fn every_path_matches_its_reference(source: &str) -> usize {
     let module = compile(source).expect("admitted");
@@ -241,7 +127,7 @@ fn every_path_matches_its_reference(source: &str) -> usize {
     }
     for (outcome, failing) in &runs {
         let reference = interpret_task_mutex(&program, *outcome).expect("a reference execution");
-        let instrumented = injected(c, *failing);
+        let instrumented = injected(&task_mutex_observation::instrument(c), *failing);
         for sanitized in [false, true] {
             assert_eq!(
                 native(&instrumented, sanitized),
@@ -333,24 +219,6 @@ fn every_logged_mutex_event_follows_its_operation() {
     }
     assert!(logged > 20, "{logged}");
 }
-
-/// ThreadSanitizer's runtime intercepts `pthread_mutex_lock` and has no
-/// `mtx_lock` interceptor, as `tests/support/thread_sanitizer.rs` records for
-/// `thrd_create`. Unbound, it sees no C11 lock and reports every locked access
-/// of this program, so the row binds the C11 mutex to the pthread one. The
-/// emitted text is unchanged below the binding.
-#[cfg(target_os = "linux")]
-const MUTEX_BINDING: &str = r#"
-#include <pthread.h>
-#include <threads.h>
-_Static_assert(sizeof(mtx_t) >= sizeof(pthread_mutex_t), "mtx_t holds a pthread mutex");
-_Static_assert(_Alignof(mtx_t) >= _Alignof(pthread_mutex_t), "mtx_t aligns a pthread mutex");
-#define mtx_init(m, kind) \
-    ((void)(kind), pthread_mutex_init((pthread_mutex_t *)(void *)(m), NULL) ? thrd_error : thrd_success)
-#define mtx_lock(m) (pthread_mutex_lock((pthread_mutex_t *)(void *)(m)) ? thrd_error : thrd_success)
-#define mtx_unlock(m) (pthread_mutex_unlock((pthread_mutex_t *)(void *)(m)) ? thrd_error : thrd_success)
-#define mtx_destroy(m) ((void)pthread_mutex_destroy((pthread_mutex_t *)(void *)(m)))
-"#;
 
 /// The turn protocol is this backend's own synchronisation, so ThreadSanitizer
 /// reads it. One serial order: a clean run is not evidence about contention.
