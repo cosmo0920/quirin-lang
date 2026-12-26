@@ -2048,6 +2048,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | Card directory | Original report title |
 |---|---|
 
+| [scalar-call-recursion-termination-measure](scalar-call-recursion-termination-measure/README.md) | SCALAR-CALL-RECURSION-TERMINATION-MEASURE |
+
 | [scalar-route-exit-edge](archive/language-and-tooling/scalar-route-exit-edge/README.md) | SCALAR-ROUTE-EXIT-EDGE (wave 37, first arbiter) |
 
 | [scalar-statement-forms](archive/language-and-tooling/scalar-statement-forms/README.md) | SCALAR-STATEMENT-FORMS (round 26 E) |
