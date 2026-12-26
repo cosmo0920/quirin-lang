@@ -290,6 +290,7 @@ import QCore.FormalBindingEnvironments
 import QCore.FormalCallbackRegistryDelegation
 import QCore.FragmentCacheSoundness
 import QCore.FragmentFunctionLink
+import QCore.FragmentSymbolTable
 import QCore.FrameEffectBinding
 import QCore.FrameHelperTask
 import QCore.FrameHolderOneDeclaration

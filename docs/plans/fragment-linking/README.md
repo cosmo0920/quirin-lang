@@ -1,13 +1,12 @@
 # Fragment linking: resolve undefined pointer definitions and uses before the full link
 
-> **Status note:** The core engines and Lean parity proof for cards 3–6
-> (`FRAGMENT-PARTIAL-LINK`, `CROSS-MODULE-POINTER-PLACE-IDENTITY`,
-> `CROSS-MODULE-POINTER-USE-SUMMARY`, `CROSS-MODULE-POINTER-LINK`, and
-> `proof/QCore/CrossModulePointerLink.lean`) are documented in
-> [docs/reports/cross-module-pointer-link/README.md](../../reports/cross-module-pointer-link/README.md).
-> Cards 1–2 (`CROSS-MODULE-POINTER-CENSUS`, `FRAGMENT-SYMBOL-TABLE`) and full
-> `link-audit` / corpus wiring remain queued below. All original design rules
-> below are unchanged.
+> **Status note:** All 6 cards in this plan are now implemented and verified:
+> - Card 1 (`CROSS-MODULE-POINTER-CENSUS`): [scripts/cross_module_pointer_census.py](../../../scripts/cross_module_pointer_census.py) and [docs/reports/cross-module-pointer-census/README.md](../../reports/cross-module-pointer-census/README.md).
+> - Card 2 (`FRAGMENT-SYMBOL-TABLE`): `crates/qcore-c-gateway/src/fragment_symbol_table.rs` + `proof/QCore/FragmentSymbolTable.lean`.
+> - Cards 3–6 (`FRAGMENT-PARTIAL-LINK`, `CROSS-MODULE-POINTER-PLACE-IDENTITY`, `CROSS-MODULE-POINTER-USE-SUMMARY`, `CROSS-MODULE-POINTER-LINK`, and `proof/QCore/CrossModulePointerLink.lean`): documented in [docs/reports/cross-module-pointer-link/README.md](../../reports/cross-module-pointer-link/README.md).
+> - Target & derived link-resolution prerequisite (`FUNCTION-LINKER-CONTRACTS-WITHOUT-TARGET`): `crates/qcore-c-gateway/src/function_linker_target.rs`.
+> - Opt-in live `link-audit` CLI wiring (`--list-undefined`, `--undefined-out`, `--partial-link`, `--cross-module-pointers`, `--cross-module-pointers-out`, `--link-resolution`): `crates/qcore-audit/src/cross_module_link_cli.rs` and `crates/qcore-audit/src/link_audit.rs`.
+> All original design rules below are unchanged.
 
 Plan, 2026-12-26. The cards are queued: nothing here is implemented, measured or launched.
 

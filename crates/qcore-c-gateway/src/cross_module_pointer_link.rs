@@ -762,11 +762,8 @@ mod tests {
     fn monotonicity_adding_unit_never_promotes_unknown_to_discharged() {
         let place = "struct flb_ctx::buf";
 
-        let unknown_cases: Vec<(
-            &str,
-            PointerLinkConfig,
-            BTreeMap<String, BTreeMap<String, PlaceUnitSummaryInput>>,
-        )> = vec![
+        type PlacesByUnit = BTreeMap<String, BTreeMap<String, PlaceUnitSummaryInput>>;
+        let unknown_cases: Vec<(&str, PointerLinkConfig, PlacesByUnit)> = vec![
             (
                 "runtime_plugins",
                 PointerLinkConfig {
