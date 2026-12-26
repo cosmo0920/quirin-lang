@@ -1,0 +1,2035 @@
+{
+  "checkers": [
+    {
+      "functions": [
+        "ares_cancel",
+        "ares_destroy",
+        "ares_dup",
+        "ares_free_data",
+        "ares_free_hostent",
+        "ares_free_string",
+        "ares_init",
+        "ares_init_options",
+        "ares_library_cleanup",
+        "ares_library_init",
+        "ares_library_init_mem",
+        "ares_library_initialized",
+        "ares_malloc_data",
+        "ares_reinit",
+        "ares_strerror",
+        "ares_version"
+      ],
+      "module": "cares/channel.qv",
+      "package": "checkers/cares-check"
+    },
+    {
+      "functions": [
+        "ares_dns_class_fromstr",
+        "ares_dns_class_tostr",
+        "ares_dns_name_parse",
+        "ares_dns_opcode_tostr",
+        "ares_dns_opt_get_datatype",
+        "ares_dns_opt_get_name",
+        "ares_dns_parse",
+        "ares_dns_rcode_tostr",
+        "ares_dns_rec_type_fromstr",
+        "ares_dns_rec_type_tostr",
+        "ares_dns_rr_get_keys",
+        "ares_dns_rr_key_datatype",
+        "ares_dns_rr_key_to_rec_type",
+        "ares_dns_rr_key_tostr",
+        "ares_dns_section_tostr",
+        "ares_dns_write"
+      ],
+      "module": "cares/dns_parse_map.qv",
+      "package": "checkers/cares-check"
+    },
+    {
+      "functions": [
+        "ares_dns_record_create",
+        "ares_dns_record_destroy",
+        "ares_dns_record_duplicate",
+        "ares_dns_record_get_flags",
+        "ares_dns_record_get_id",
+        "ares_dns_record_get_opcode",
+        "ares_dns_record_get_rcode",
+        "ares_dns_record_query_add",
+        "ares_dns_record_query_cnt",
+        "ares_dns_record_query_get",
+        "ares_dns_record_rr_add",
+        "ares_dns_record_rr_cnt",
+        "ares_dns_record_rr_del",
+        "ares_dns_record_rr_get",
+        "ares_dns_record_rr_get_const",
+        "ares_dns_record_set_id"
+      ],
+      "module": "cares/dns_record.qv",
+      "package": "checkers/cares-check"
+    },
+    {
+      "functions": [
+        "ares_dns_rr_get_addr",
+        "ares_dns_rr_get_addr6",
+        "ares_dns_rr_get_bin",
+        "ares_dns_rr_get_class",
+        "ares_dns_rr_get_name",
+        "ares_dns_rr_get_str",
+        "ares_dns_rr_get_ttl",
+        "ares_dns_rr_get_type",
+        "ares_dns_rr_get_u16",
+        "ares_dns_rr_get_u32",
+        "ares_dns_rr_get_u8",
+        "ares_dns_rr_set_bin",
+        "ares_dns_rr_set_str",
+        "ares_dns_rr_set_u16",
+        "ares_dns_rr_set_u32",
+        "ares_dns_rr_set_u8"
+      ],
+      "module": "cares/dns_rr_fields.qv",
+      "package": "checkers/cares-check"
+    },
+    {
+      "functions": [
+        "ares_array_at",
+        "ares_array_at_const",
+        "ares_array_create",
+        "ares_array_destroy",
+        "ares_array_len",
+        "ares_htable_create",
+        "ares_htable_destroy",
+        "ares_htable_num_keys",
+        "ares_llist_create",
+        "ares_llist_destroy",
+        "ares_llist_len",
+        "ares_llist_node_first",
+        "ares_llist_node_val",
+        "ares_slist_create",
+        "ares_slist_destroy",
+        "ares_slist_len"
+      ],
+      "module": "cares/dsa.qv",
+      "package": "checkers/cares-check"
+    },
+    {
+      "functions": [
+        "ares_addrinfo2addrttl",
+        "ares_freeaddrinfo",
+        "ares_freeaddrinfo_cnames",
+        "ares_freeaddrinfo_nodes",
+        "ares_getaddrinfo",
+        "ares_gethostbyaddr",
+        "ares_gethostbyname",
+        "ares_gethostbyname_file",
+        "ares_getnameinfo",
+        "ares_inet_ntop",
+        "ares_inet_pton",
+        "ares_is_localhost",
+        "ares_is_onion_domain",
+        "ares_sortaddrinfo"
+      ],
+      "module": "cares/getaddrinfo.qv",
+      "package": "checkers/cares-check"
+    },
+    {
+      "functions": [
+        "ares_create_query",
+        "ares_expand_name",
+        "ares_expand_string",
+        "ares_fds",
+        "ares_getsock",
+        "ares_mkquery",
+        "ares_parse_a_reply",
+        "ares_parse_aaaa_reply",
+        "ares_parse_mx_reply",
+        "ares_parse_ns_reply",
+        "ares_parse_ptr_reply",
+        "ares_parse_soa_reply",
+        "ares_parse_srv_reply",
+        "ares_parse_txt_reply",
+        "ares_parse_txt_reply_ext",
+        "ares_threadsafety"
+      ],
+      "module": "cares/legacy_util.qv",
+      "package": "checkers/cares-check"
+    },
+    {
+      "functions": [
+        "ares_destroy_options",
+        "ares_get_servers_csv",
+        "ares_process",
+        "ares_process_fd",
+        "ares_queue_active_queries",
+        "ares_queue_wait_empty",
+        "ares_save_options",
+        "ares_set_local_dev",
+        "ares_set_local_ip4",
+        "ares_set_local_ip6",
+        "ares_set_servers_csv",
+        "ares_set_servers_ports_csv",
+        "ares_set_socket_callback",
+        "ares_set_socket_functions",
+        "ares_set_sortlist",
+        "ares_timeout"
+      ],
+      "module": "cares/options.qv",
+      "package": "checkers/cares-check"
+    },
+    {
+      "functions": [
+        "ares_cookie_apply",
+        "ares_metrics_record",
+        "ares_qcache_calc_key",
+        "ares_qcache_create",
+        "ares_qcache_destroy",
+        "ares_qcache_fetch",
+        "ares_qcache_flush",
+        "ares_qcache_insert",
+        "ares_query",
+        "ares_query_dnsrec",
+        "ares_search",
+        "ares_search_dnsrec",
+        "ares_send",
+        "ares_send_dnsrec"
+      ],
+      "module": "cares/query_search.qv",
+      "package": "checkers/cares-check"
+    },
+    {
+      "functions": [
+        "ares_buf_append",
+        "ares_buf_append_be16",
+        "ares_buf_append_byte",
+        "ares_buf_append_str",
+        "ares_buf_consume",
+        "ares_buf_create",
+        "ares_buf_destroy",
+        "ares_buf_fetch_be16",
+        "ares_buf_len",
+        "ares_buf_tag",
+        "ares_strcpy",
+        "ares_strdup",
+        "ares_streq",
+        "ares_strlen",
+        "ares_strsplit",
+        "ares_strsplit_free"
+      ],
+      "module": "cares/str_buf.qv",
+      "package": "checkers/cares-check"
+    }
+  ],
+  "crate": {
+    "contracts": "contracts",
+    "dependencies": [],
+    "modules": [
+      "cares/channel.qv",
+      "cares/dns_parse_map.qv",
+      "cares/dns_record.qv",
+      "cares/dns_rr_fields.qv",
+      "cares/dsa.qv",
+      "cares/getaddrinfo.qv",
+      "cares/legacy_util.qv",
+      "cares/options.qv",
+      "cares/query_search.qv",
+      "cares/str_buf.qv"
+    ],
+    "name": "quirin-provider-cares",
+    "namespace": "cares",
+    "published": {},
+    "resource_view": [
+      "cares/channel.qv",
+      "cares/dns_parse_map.qv",
+      "cares/dns_record.qv",
+      "cares/dns_rr_fields.qv",
+      "cares/dsa.qv",
+      "cares/getaddrinfo.qv",
+      "cares/legacy_util.qv",
+      "cares/options.qv",
+      "cares/query_search.qv",
+      "cares/str_buf.qv"
+    ],
+    "version": "0.1.0"
+  },
+  "functions": [
+    {
+      "arity": 6,
+      "function": "ares_addrinfo2addrttl",
+      "module": "cares/getaddrinfo.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "i32",
+        "usize",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ares_array_at",
+      "module": "cares/dsa.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "usize"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ares_array_at_const",
+      "module": "cares/dsa.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "usize"
+      ],
+      "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ares_array_create",
+      "module": "cares/dsa.qv",
+      "parameters": [
+        "usize",
+        "fnptr"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_array_destroy",
+      "module": "cares/dsa.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_array_len",
+      "module": "cares/dsa.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "usize",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ares_buf_append",
+      "module": "cares/str_buf.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "usize"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ares_buf_append_be16",
+      "module": "cares/str_buf.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u16"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ares_buf_append_byte",
+      "module": "cares/str_buf.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u8"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ares_buf_append_str",
+      "module": "cares/str_buf.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ares_buf_consume",
+      "module": "cares/str_buf.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "usize"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 0,
+      "function": "ares_buf_create",
+      "module": "cares/str_buf.qv",
+      "parameters": [],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_buf_destroy",
+      "module": "cares/str_buf.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ares_buf_fetch_be16",
+      "module": "cares/str_buf.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_buf_len",
+      "module": "cares/str_buf.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "usize",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_buf_tag",
+      "module": "cares/str_buf.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_cancel",
+      "module": "cares/channel.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ares_cookie_apply",
+      "module": "cares/query_search.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<const, u8>"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 8,
+      "function": "ares_create_query",
+      "module": "cares/legacy_util.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "i32",
+        "i32",
+        "u16",
+        "i32",
+        "ptr<mut, ptr<mut, u8>>",
+        "ptr<mut, u8>",
+        "i32"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_destroy",
+      "module": "cares/channel.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_destroy_options",
+      "module": "cares/options.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ares_dns_class_fromstr",
+      "module": "cares/dns_parse_map.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_dns_class_tostr",
+      "module": "cares/dns_parse_map.qv",
+      "parameters": [
+        "u32"
+      ],
+      "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 4,
+      "function": "ares_dns_name_parse",
+      "module": "cares/dns_parse_map.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, ptr<mut, u8>>",
+        "u32",
+        "u32"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_dns_opcode_tostr",
+      "module": "cares/dns_parse_map.qv",
+      "parameters": [
+        "u32"
+      ],
+      "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ares_dns_opt_get_datatype",
+      "module": "cares/dns_parse_map.qv",
+      "parameters": [
+        "u32",
+        "u16"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ares_dns_opt_get_name",
+      "module": "cares/dns_parse_map.qv",
+      "parameters": [
+        "u32",
+        "u16"
+      ],
+      "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 4,
+      "function": "ares_dns_parse",
+      "module": "cares/dns_parse_map.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "usize",
+        "u32",
+        "ptr<mut, ptr<mut, u8>>"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_dns_rcode_tostr",
+      "module": "cares/dns_parse_map.qv",
+      "parameters": [
+        "u32"
+      ],
+      "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ares_dns_rec_type_fromstr",
+      "module": "cares/dns_parse_map.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_dns_rec_type_tostr",
+      "module": "cares/dns_parse_map.qv",
+      "parameters": [
+        "u32"
+      ],
+      "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 5,
+      "function": "ares_dns_record_create",
+      "module": "cares/dns_record.qv",
+      "parameters": [
+        "ptr<mut, ptr<mut, u8>>",
+        "u16",
+        "u16",
+        "u32",
+        "u32"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_dns_record_destroy",
+      "module": "cares/dns_record.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_dns_record_duplicate",
+      "module": "cares/dns_record.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_dns_record_get_flags",
+      "module": "cares/dns_record.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "u16",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_dns_record_get_id",
+      "module": "cares/dns_record.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "u16",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_dns_record_get_opcode",
+      "module": "cares/dns_record.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_dns_record_get_rcode",
+      "module": "cares/dns_record.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 4,
+      "function": "ares_dns_record_query_add",
+      "module": "cares/dns_record.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "u32",
+        "u32"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_dns_record_query_cnt",
+      "module": "cares/dns_record.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "usize",
+      "variadic": false
+    },
+    {
+      "arity": 5,
+      "function": "ares_dns_record_query_get",
+      "module": "cares/dns_record.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "usize",
+        "ptr<mut, ptr<const, u8>>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 7,
+      "function": "ares_dns_record_rr_add",
+      "module": "cares/dns_record.qv",
+      "parameters": [
+        "ptr<mut, ptr<mut, u8>>",
+        "ptr<mut, u8>",
+        "u32",
+        "ptr<const, u8>",
+        "u32",
+        "u32",
+        "u32"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ares_dns_record_rr_cnt",
+      "module": "cares/dns_record.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "u32"
+      ],
+      "result": "usize",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ares_dns_record_rr_del",
+      "module": "cares/dns_record.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u32",
+        "usize"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ares_dns_record_rr_get",
+      "module": "cares/dns_record.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u32",
+        "usize"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ares_dns_record_rr_get_const",
+      "module": "cares/dns_record.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "u32",
+        "usize"
+      ],
+      "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ares_dns_record_set_id",
+      "module": "cares/dns_record.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u16"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ares_dns_rr_get_addr",
+      "module": "cares/dns_rr_fields.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "u32"
+      ],
+      "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ares_dns_rr_get_addr6",
+      "module": "cares/dns_rr_fields.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "u32"
+      ],
+      "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ares_dns_rr_get_bin",
+      "module": "cares/dns_rr_fields.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "u32",
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_dns_rr_get_class",
+      "module": "cares/dns_rr_fields.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ares_dns_rr_get_keys",
+      "module": "cares/dns_parse_map.qv",
+      "parameters": [
+        "u32",
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_dns_rr_get_name",
+      "module": "cares/dns_rr_fields.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ares_dns_rr_get_str",
+      "module": "cares/dns_rr_fields.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "u32"
+      ],
+      "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_dns_rr_get_ttl",
+      "module": "cares/dns_rr_fields.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_dns_rr_get_type",
+      "module": "cares/dns_rr_fields.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ares_dns_rr_get_u16",
+      "module": "cares/dns_rr_fields.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "u32"
+      ],
+      "result": "u16",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ares_dns_rr_get_u32",
+      "module": "cares/dns_rr_fields.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "u32"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ares_dns_rr_get_u8",
+      "module": "cares/dns_rr_fields.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "u32"
+      ],
+      "result": "u8",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_dns_rr_key_datatype",
+      "module": "cares/dns_parse_map.qv",
+      "parameters": [
+        "u32"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_dns_rr_key_to_rec_type",
+      "module": "cares/dns_parse_map.qv",
+      "parameters": [
+        "u32"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_dns_rr_key_tostr",
+      "module": "cares/dns_parse_map.qv",
+      "parameters": [
+        "u32"
+      ],
+      "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 4,
+      "function": "ares_dns_rr_set_bin",
+      "module": "cares/dns_rr_fields.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u32",
+        "ptr<const, u8>",
+        "usize"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ares_dns_rr_set_str",
+      "module": "cares/dns_rr_fields.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u32",
+        "ptr<const, u8>"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ares_dns_rr_set_u16",
+      "module": "cares/dns_rr_fields.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u32",
+        "u16"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ares_dns_rr_set_u32",
+      "module": "cares/dns_rr_fields.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u32",
+        "u32"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ares_dns_rr_set_u8",
+      "module": "cares/dns_rr_fields.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u32",
+        "u8"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_dns_section_tostr",
+      "module": "cares/dns_parse_map.qv",
+      "parameters": [
+        "u32"
+      ],
+      "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ares_dns_write",
+      "module": "cares/dns_parse_map.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "ptr<mut, ptr<mut, u8>>",
+        "ptr<mut, u8>"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ares_dup",
+      "module": "cares/channel.qv",
+      "parameters": [
+        "ptr<mut, ptr<mut, u8>>",
+        "ptr<const, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 5,
+      "function": "ares_expand_name",
+      "module": "cares/legacy_util.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "ptr<const, u8>",
+        "i32",
+        "ptr<mut, ptr<mut, u8>>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 5,
+      "function": "ares_expand_string",
+      "module": "cares/legacy_util.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "ptr<const, u8>",
+        "i32",
+        "ptr<mut, ptr<mut, u8>>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ares_fds",
+      "module": "cares/legacy_util.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_free_data",
+      "module": "cares/channel.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_free_hostent",
+      "module": "cares/channel.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_free_string",
+      "module": "cares/channel.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_freeaddrinfo",
+      "module": "cares/getaddrinfo.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_freeaddrinfo_cnames",
+      "module": "cares/getaddrinfo.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_freeaddrinfo_nodes",
+      "module": "cares/getaddrinfo.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_get_servers_csv",
+      "module": "cares/options.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 6,
+      "function": "ares_getaddrinfo",
+      "module": "cares/getaddrinfo.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "ptr<const, u8>",
+        "ptr<const, u8>",
+        "fnptr",
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 6,
+      "function": "ares_gethostbyaddr",
+      "module": "cares/getaddrinfo.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "i32",
+        "i32",
+        "fnptr",
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 5,
+      "function": "ares_gethostbyname",
+      "module": "cares/getaddrinfo.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "i32",
+        "fnptr",
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 4,
+      "function": "ares_gethostbyname_file",
+      "module": "cares/getaddrinfo.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "i32",
+        "ptr<mut, ptr<mut, u8>>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 6,
+      "function": "ares_getnameinfo",
+      "module": "cares/getaddrinfo.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "u32",
+        "i32",
+        "fnptr",
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ares_getsock",
+      "module": "cares/legacy_util.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "ptr<mut, u8>",
+        "i32"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 4,
+      "function": "ares_htable_create",
+      "module": "cares/dsa.qv",
+      "parameters": [
+        "fnptr",
+        "fnptr",
+        "fnptr",
+        "fnptr"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_htable_destroy",
+      "module": "cares/dsa.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_htable_num_keys",
+      "module": "cares/dsa.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "usize",
+      "variadic": false
+    },
+    {
+      "arity": 4,
+      "function": "ares_inet_ntop",
+      "module": "cares/getaddrinfo.qv",
+      "parameters": [
+        "i32",
+        "ptr<const, u8>",
+        "ptr<mut, u8>",
+        "u32"
+      ],
+      "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ares_inet_pton",
+      "module": "cares/getaddrinfo.qv",
+      "parameters": [
+        "i32",
+        "ptr<const, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_init",
+      "module": "cares/channel.qv",
+      "parameters": [
+        "ptr<mut, ptr<mut, u8>>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ares_init_options",
+      "module": "cares/channel.qv",
+      "parameters": [
+        "ptr<mut, ptr<mut, u8>>",
+        "ptr<const, u8>",
+        "i32"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_is_localhost",
+      "module": "cares/getaddrinfo.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_is_onion_domain",
+      "module": "cares/getaddrinfo.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 0,
+      "function": "ares_library_cleanup",
+      "module": "cares/channel.qv",
+      "parameters": [],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_library_init",
+      "module": "cares/channel.qv",
+      "parameters": [
+        "i32"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 4,
+      "function": "ares_library_init_mem",
+      "module": "cares/channel.qv",
+      "parameters": [
+        "i32",
+        "fnptr",
+        "fnptr",
+        "fnptr"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 0,
+      "function": "ares_library_initialized",
+      "module": "cares/channel.qv",
+      "parameters": [],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_llist_create",
+      "module": "cares/dsa.qv",
+      "parameters": [
+        "fnptr"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_llist_destroy",
+      "module": "cares/dsa.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_llist_len",
+      "module": "cares/dsa.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "usize",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_llist_node_first",
+      "module": "cares/dsa.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_llist_node_val",
+      "module": "cares/dsa.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_malloc_data",
+      "module": "cares/channel.qv",
+      "parameters": [
+        "u32"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 4,
+      "function": "ares_metrics_record",
+      "module": "cares/query_search.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "ptr<mut, u8>",
+        "u32",
+        "ptr<const, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 7,
+      "function": "ares_mkquery",
+      "module": "cares/legacy_util.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "i32",
+        "i32",
+        "u16",
+        "i32",
+        "ptr<mut, ptr<mut, u8>>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 5,
+      "function": "ares_parse_a_reply",
+      "module": "cares/legacy_util.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "i32",
+        "ptr<mut, ptr<mut, u8>>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 5,
+      "function": "ares_parse_aaaa_reply",
+      "module": "cares/legacy_util.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "i32",
+        "ptr<mut, ptr<mut, u8>>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ares_parse_mx_reply",
+      "module": "cares/legacy_util.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "i32",
+        "ptr<mut, ptr<mut, u8>>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ares_parse_ns_reply",
+      "module": "cares/legacy_util.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "i32",
+        "ptr<mut, ptr<mut, u8>>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 6,
+      "function": "ares_parse_ptr_reply",
+      "module": "cares/legacy_util.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "i32",
+        "ptr<const, u8>",
+        "i32",
+        "i32",
+        "ptr<mut, ptr<mut, u8>>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ares_parse_soa_reply",
+      "module": "cares/legacy_util.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "i32",
+        "ptr<mut, ptr<mut, u8>>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ares_parse_srv_reply",
+      "module": "cares/legacy_util.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "i32",
+        "ptr<mut, ptr<mut, u8>>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ares_parse_txt_reply",
+      "module": "cares/legacy_util.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "i32",
+        "ptr<mut, ptr<mut, u8>>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ares_parse_txt_reply_ext",
+      "module": "cares/legacy_util.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "i32",
+        "ptr<mut, ptr<mut, u8>>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ares_process",
+      "module": "cares/options.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ares_process_fd",
+      "module": "cares/options.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32",
+        "i32"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_qcache_calc_key",
+      "module": "cares/query_search.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ares_qcache_create",
+      "module": "cares/query_search.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u32",
+        "ptr<mut, ptr<mut, u8>>"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_qcache_destroy",
+      "module": "cares/query_search.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 4,
+      "function": "ares_qcache_fetch",
+      "module": "cares/query_search.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "ptr<const, u8>",
+        "ptr<mut, ptr<mut, u8>>"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_qcache_flush",
+      "module": "cares/query_search.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 4,
+      "function": "ares_qcache_insert",
+      "module": "cares/query_search.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "ptr<const, u8>",
+        "ptr<const, u8>"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 6,
+      "function": "ares_query",
+      "module": "cares/query_search.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "i32",
+        "i32",
+        "fnptr",
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 7,
+      "function": "ares_query_dnsrec",
+      "module": "cares/query_search.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "u32",
+        "u32",
+        "fnptr",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_queue_active_queries",
+      "module": "cares/options.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "usize",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ares_queue_wait_empty",
+      "module": "cares/options.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_reinit",
+      "module": "cares/channel.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ares_save_options",
+      "module": "cares/options.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 6,
+      "function": "ares_search",
+      "module": "cares/query_search.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "i32",
+        "i32",
+        "fnptr",
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 4,
+      "function": "ares_search_dnsrec",
+      "module": "cares/query_search.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "fnptr",
+        "ptr<mut, u8>"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 5,
+      "function": "ares_send",
+      "module": "cares/query_search.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "i32",
+        "fnptr",
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 5,
+      "function": "ares_send_dnsrec",
+      "module": "cares/query_search.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "fnptr",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ares_set_local_dev",
+      "module": "cares/options.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ares_set_local_ip4",
+      "module": "cares/options.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u32"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ares_set_local_ip6",
+      "module": "cares/options.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ares_set_servers_csv",
+      "module": "cares/options.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ares_set_servers_ports_csv",
+      "module": "cares/options.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ares_set_socket_callback",
+      "module": "cares/options.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr",
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ares_set_socket_functions",
+      "module": "cares/options.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ares_set_sortlist",
+      "module": "cares/options.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ares_slist_create",
+      "module": "cares/dsa.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr",
+        "fnptr"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_slist_destroy",
+      "module": "cares/dsa.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_slist_len",
+      "module": "cares/dsa.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "usize",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ares_sortaddrinfo",
+      "module": "cares/getaddrinfo.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ares_strcpy",
+      "module": "cares/str_buf.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "usize"
+      ],
+      "result": "usize",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_strdup",
+      "module": "cares/str_buf.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ares_streq",
+      "module": "cares/str_buf.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "ptr<const, u8>"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_strerror",
+      "module": "cares/channel.qv",
+      "parameters": [
+        "i32"
+      ],
+      "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_strlen",
+      "module": "cares/str_buf.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "usize",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ares_strsplit",
+      "module": "cares/str_buf.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "ptr<const, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, ptr<mut, u8>>",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ares_strsplit_free",
+      "module": "cares/str_buf.qv",
+      "parameters": [
+        "ptr<mut, ptr<mut, u8>>",
+        "usize"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 0,
+      "function": "ares_threadsafety",
+      "module": "cares/legacy_util.qv",
+      "parameters": [],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ares_timeout",
+      "module": "cares/options.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ares_version",
+      "module": "cares/channel.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<const, u8>",
+      "variadic": false
+    }
+  ],
+  "overrides": [],
+  "provider_class": "repository_provider",
+  "schema_version": 1
+}

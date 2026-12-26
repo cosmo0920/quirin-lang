@@ -1,0 +1,184 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Resource-custody contracts for c-ares 1.34.9 library lifecycle, channel
+// management, error/version helpers, and data allocation/free helpers
+// (`lib/c-ares-1.34.9/include/ares.h`, `src/lib/ares_library_init.c`,
+// `src/lib/ares_init.c`, `src/lib/ares_destroy.c`, `src/lib/ares_cancel.c`,
+// `src/lib/ares_strerror.c`, `src/lib/ares_version.c`, `src/lib/ares_data.c`,
+// `src/lib/ares_free_string.c`, `src/lib/ares_free_hostent.c`).
+
+module contract;
+
+// `ares_library_init.c:128-140`: increments global `ares_initialized` refcount
+// and returns `ARES_SUCCESS` (0). No heap allocation or ownership transfer.
+extern fn ares_library_init(flags: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_return_none();
+};
+
+// `ares_library_init.c:142-156`: records optional custom allocator function
+// pointers (`amalloc`, `afree`, `arealloc`) in static globals and delegates to
+// `ares_library_init(flags)`.
+extern fn ares_library_init_mem(
+    flags: i32,
+    amalloc: fnptr,
+    afree: fnptr,
+    arealloc: fnptr
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_borrowed(amalloc);
+    ensures normal resource_borrowed(afree);
+    ensures normal resource_borrowed(arealloc);
+    ensures normal resource_return_none();
+};
+
+// `ares_library_init.c:158-177`: decrements global `ares_initialized` refcount
+// and resets allocator hooks to defaults when the count reaches zero.
+extern fn ares_library_cleanup() -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+// `ares_library_init.c:179-187`: returns `ARES_SUCCESS` (or
+// `ARES_ENOTINITIALIZED` on WinSock) without allocating or freeing memory.
+extern fn ares_library_initialized() -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+// `ares_version.c:29-36`: writes `ARES_VERSION` into `*version` whenever
+// `version` is non-NULL, and returns the static `ARES_VERSION_STR` literal.
+extern fn ares_version(version: ptr<mut, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(version);
+    ensures normal resource_written(version);
+    ensures normal resource_return_none();
+};
+
+// `ares_strerror.c:30-91`: maps status `code` to a static string literal
+// (never freed by the caller).
+extern fn ares_strerror(code: i32) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(code);
+    ensures normal resource_return_none();
+};
+
+// `ares_init.c:67-70`: delegates to `ares_init_options(channelptr, NULL, 0)`.
+// On `ARES_SUCCESS` (0), stores a newly allocated non-NULL `ares_channel_t *`
+// into `*channelptr` (released via `ares_destroy`); on non-zero error, frees
+// any partial state internally.
+extern fn ares_init(channelptr: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_on_return(eq, 0, resource_out(channelptr, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(channelptr));
+    ensures normal resource_return_none();
+};
+
+// `ares_init.c:256-399` (`ares_options.c:289-520`): allocates and initializes
+// a channel copying caller-owned `options`. On `ARES_SUCCESS` (0), stores a
+// newly allocated non-NULL `ares_channel_t *` into `*channelptr` (released via
+// `ares_destroy`); on non-zero error, tears down any partial channel internally.
+extern fn ares_init_options(
+    channelptr: ptr<mut, ptr<mut, u8>>,
+    options: ptr<const, u8>,
+    optmask: i32
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_on_return(eq, 0, resource_out(channelptr, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(channelptr));
+    ensures normal resource_borrowed(options);
+    ensures normal resource_borrowed(optmask);
+    ensures normal resource_return_none();
+};
+
+// `ares_init.c:473-568`: duplicates `src` into a newly allocated channel stored
+// in `*dest`. On `ARES_SUCCESS` (0), `*dest` receives a non-NULL owned
+// `ares_channel_t *` (released via `ares_destroy`); on non-zero error, destroys
+// any partial duplicate internally.
+extern fn ares_dup(
+    dest: ptr<mut, ptr<mut, u8>>,
+    src: ptr<const, u8>
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_on_return(eq, 0, resource_out(dest, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(dest));
+    ensures normal resource_borrowed(src);
+    ensures normal resource_return_none();
+};
+
+// `ares_init.c:425-469`: reloads system configuration for an existing channel
+// without freeing or transferring ownership of `channel`, returning
+// `ares_status_t` (enum, non-negative values `0..26`).
+extern fn ares_reinit(channel: ptr<mut, u8>) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(channel);
+    ensures normal resource_return_none();
+};
+
+// `ares_destroy.c:32-167`: tears down all channel state and releases `channel`
+// via `ares_free(channel)`; NULL is a no-op.
+extern fn ares_destroy(channel: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(channel, nullable);
+    ensures normal resource_return_none();
+};
+
+// `ares_cancel.c:34-96`: cancels all pending queries on `channel` without
+// destroying `channel`; NULL is a no-op.
+extern fn ares_cancel(channel: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(channel);
+    ensures normal resource_return_none();
+};
+
+// `ares_free_string.c:30-33`: releases a c-ares-allocated string or buffer via
+// `ares_free(str)`; NULL is a no-op.
+extern fn ares_free_string(str: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(str, nullable);
+    ensures normal resource_return_none();
+};
+
+// `ares_free_hostent.c:33-54`: frees a c-ares-allocated `struct hostent` and
+// all interior name/alias/address allocations; NULL is a no-op.
+extern fn ares_free_hostent(host: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(host, nullable);
+    ensures normal resource_return_none();
+};
+
+// `ares_data.c:46-124`: frees a c-ares `ares_data` object (or linked list of
+// objects) allocated by `ares_malloc_data` / c-ares reply parsers; NULL is a
+// no-op.
+extern fn ares_free_data(dataptr: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(dataptr, nullable);
+    ensures normal resource_return_none();
+};
+
+// `ares_data.c:137-168`: allocates a `struct ares_data` container for
+// `ares_datatype` (enum, non-negative values `1..12`) and returns `&ptr->data`
+// (caller-owned, released via `ares_free_data`), or NULL on OOM/invalid type.
+extern fn ares_malloc_data(datatype: u32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(datatype);
+    ensures normal resource_return_owned(nullable);
+};

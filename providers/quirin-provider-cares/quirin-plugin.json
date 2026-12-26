@@ -1,0 +1,222 @@
+{
+  "schema_version": 1,
+  "checkers": [
+    {
+      "functions": [
+        "ares_cancel",
+        "ares_destroy",
+        "ares_dup",
+        "ares_free_data",
+        "ares_free_hostent",
+        "ares_free_string",
+        "ares_init",
+        "ares_init_options",
+        "ares_library_cleanup",
+        "ares_library_init",
+        "ares_library_init_mem",
+        "ares_library_initialized",
+        "ares_malloc_data",
+        "ares_reinit",
+        "ares_strerror",
+        "ares_version"
+      ],
+      "module": "cares/channel.qv",
+      "package": "checkers/cares-check"
+    },
+    {
+      "functions": [
+        "ares_dns_class_fromstr",
+        "ares_dns_class_tostr",
+        "ares_dns_name_parse",
+        "ares_dns_opcode_tostr",
+        "ares_dns_opt_get_datatype",
+        "ares_dns_opt_get_name",
+        "ares_dns_parse",
+        "ares_dns_rcode_tostr",
+        "ares_dns_rec_type_fromstr",
+        "ares_dns_rec_type_tostr",
+        "ares_dns_rr_get_keys",
+        "ares_dns_rr_key_datatype",
+        "ares_dns_rr_key_to_rec_type",
+        "ares_dns_rr_key_tostr",
+        "ares_dns_section_tostr",
+        "ares_dns_write"
+      ],
+      "module": "cares/dns_parse_map.qv",
+      "package": "checkers/cares-check"
+    },
+    {
+      "functions": [
+        "ares_dns_record_create",
+        "ares_dns_record_destroy",
+        "ares_dns_record_duplicate",
+        "ares_dns_record_get_flags",
+        "ares_dns_record_get_id",
+        "ares_dns_record_get_opcode",
+        "ares_dns_record_get_rcode",
+        "ares_dns_record_query_add",
+        "ares_dns_record_query_cnt",
+        "ares_dns_record_query_get",
+        "ares_dns_record_rr_add",
+        "ares_dns_record_rr_cnt",
+        "ares_dns_record_rr_del",
+        "ares_dns_record_rr_get",
+        "ares_dns_record_rr_get_const",
+        "ares_dns_record_set_id"
+      ],
+      "module": "cares/dns_record.qv",
+      "package": "checkers/cares-check"
+    },
+    {
+      "functions": [
+        "ares_dns_rr_get_addr",
+        "ares_dns_rr_get_addr6",
+        "ares_dns_rr_get_bin",
+        "ares_dns_rr_get_class",
+        "ares_dns_rr_get_name",
+        "ares_dns_rr_get_str",
+        "ares_dns_rr_get_ttl",
+        "ares_dns_rr_get_type",
+        "ares_dns_rr_get_u16",
+        "ares_dns_rr_get_u32",
+        "ares_dns_rr_get_u8",
+        "ares_dns_rr_set_bin",
+        "ares_dns_rr_set_str",
+        "ares_dns_rr_set_u16",
+        "ares_dns_rr_set_u32",
+        "ares_dns_rr_set_u8"
+      ],
+      "module": "cares/dns_rr_fields.qv",
+      "package": "checkers/cares-check"
+    },
+    {
+      "functions": [
+        "ares_array_at",
+        "ares_array_at_const",
+        "ares_array_create",
+        "ares_array_destroy",
+        "ares_array_len",
+        "ares_htable_create",
+        "ares_htable_destroy",
+        "ares_htable_num_keys",
+        "ares_llist_create",
+        "ares_llist_destroy",
+        "ares_llist_len",
+        "ares_llist_node_first",
+        "ares_llist_node_val",
+        "ares_slist_create",
+        "ares_slist_destroy",
+        "ares_slist_len"
+      ],
+      "module": "cares/dsa.qv",
+      "package": "checkers/cares-check"
+    },
+    {
+      "functions": [
+        "ares_addrinfo2addrttl",
+        "ares_freeaddrinfo",
+        "ares_freeaddrinfo_cnames",
+        "ares_freeaddrinfo_nodes",
+        "ares_getaddrinfo",
+        "ares_gethostbyaddr",
+        "ares_gethostbyname",
+        "ares_gethostbyname_file",
+        "ares_getnameinfo",
+        "ares_inet_ntop",
+        "ares_inet_pton",
+        "ares_is_localhost",
+        "ares_is_onion_domain",
+        "ares_sortaddrinfo"
+      ],
+      "module": "cares/getaddrinfo.qv",
+      "package": "checkers/cares-check"
+    },
+    {
+      "functions": [
+        "ares_create_query",
+        "ares_expand_name",
+        "ares_expand_string",
+        "ares_fds",
+        "ares_getsock",
+        "ares_mkquery",
+        "ares_parse_a_reply",
+        "ares_parse_aaaa_reply",
+        "ares_parse_mx_reply",
+        "ares_parse_ns_reply",
+        "ares_parse_ptr_reply",
+        "ares_parse_soa_reply",
+        "ares_parse_srv_reply",
+        "ares_parse_txt_reply",
+        "ares_parse_txt_reply_ext",
+        "ares_threadsafety"
+      ],
+      "module": "cares/legacy_util.qv",
+      "package": "checkers/cares-check"
+    },
+    {
+      "functions": [
+        "ares_destroy_options",
+        "ares_get_servers_csv",
+        "ares_process",
+        "ares_process_fd",
+        "ares_queue_active_queries",
+        "ares_queue_wait_empty",
+        "ares_save_options",
+        "ares_set_local_dev",
+        "ares_set_local_ip4",
+        "ares_set_local_ip6",
+        "ares_set_servers_csv",
+        "ares_set_servers_ports_csv",
+        "ares_set_socket_callback",
+        "ares_set_socket_functions",
+        "ares_set_sortlist",
+        "ares_timeout"
+      ],
+      "module": "cares/options.qv",
+      "package": "checkers/cares-check"
+    },
+    {
+      "functions": [
+        "ares_cookie_apply",
+        "ares_metrics_record",
+        "ares_qcache_calc_key",
+        "ares_qcache_create",
+        "ares_qcache_destroy",
+        "ares_qcache_fetch",
+        "ares_qcache_flush",
+        "ares_qcache_insert",
+        "ares_query",
+        "ares_query_dnsrec",
+        "ares_search",
+        "ares_search_dnsrec",
+        "ares_send",
+        "ares_send_dnsrec"
+      ],
+      "module": "cares/query_search.qv",
+      "package": "checkers/cares-check"
+    },
+    {
+      "functions": [
+        "ares_buf_append",
+        "ares_buf_append_be16",
+        "ares_buf_append_byte",
+        "ares_buf_append_str",
+        "ares_buf_consume",
+        "ares_buf_create",
+        "ares_buf_destroy",
+        "ares_buf_fetch_be16",
+        "ares_buf_len",
+        "ares_buf_tag",
+        "ares_strcpy",
+        "ares_strdup",
+        "ares_streq",
+        "ares_strlen",
+        "ares_strsplit",
+        "ares_strsplit_free"
+      ],
+      "module": "cares/str_buf.qv",
+      "package": "checkers/cares-check"
+    }
+  ],
+  "overrides": []
+}

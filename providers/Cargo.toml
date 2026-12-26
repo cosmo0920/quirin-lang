@@ -1,5 +1,5 @@
 [workspace]
-members = ["quirin-provider-libc", "quirin-provider-cfl", "quirin-provider-mpack", "quirin-provider-msgpack", "quirin-provider-fluent-bit", "quirin-provider-shared", "quirin-plugin-runtime", "quirin-provider-plugin", "quirin-parallel-provider-plugin", "quirin-parallel-provider-libc", "quirin-parallel-provider-fluent-bit", "quirin-parallel-provider-windows", "quirin-bounds-provider-libc", "quirin-bounds-provider-fluent-bit", "quirin-provider-openssl", "quirin-provider-libcurl", "quirin-provider-onigmo", "quirin-provider-sqlite", "quirin-provider-yyjson", "quirin-provider-luajit", "quirin-provider-wamr", "quirin-provider-cprofiles", "quirin-provider-cmetrics", "quirin-provider-ctraces", "quirin-provider-flb-simd", "quirin-provider-miniz", "quirin-provider-fluent-otel-proto", "qcore-provider-libevent", "qcore-provider-chunkio", "qcore-provider-librdkafka", "conformance"]
+members = ["quirin-provider-libc", "quirin-provider-cfl", "quirin-provider-mpack", "quirin-provider-msgpack", "quirin-provider-fluent-bit", "quirin-provider-shared", "quirin-plugin-runtime", "quirin-provider-plugin", "quirin-parallel-provider-plugin", "quirin-parallel-provider-libc", "quirin-parallel-provider-fluent-bit", "quirin-parallel-provider-cares", "quirin-parallel-provider-windows", "quirin-bounds-provider-libc", "quirin-bounds-provider-fluent-bit", "quirin-provider-openssl", "quirin-provider-libcurl", "quirin-provider-onigmo", "quirin-provider-sqlite", "quirin-provider-yyjson", "quirin-provider-luajit", "quirin-provider-wamr", "quirin-provider-cares", "quirin-provider-cprofiles", "quirin-provider-cmetrics", "quirin-provider-ctraces", "quirin-provider-flb-simd", "quirin-provider-miniz", "quirin-provider-fluent-otel-proto", "qcore-provider-libevent", "qcore-provider-chunkio", "qcore-provider-librdkafka", "conformance"]
 resolver = "2"
 
 [workspace.dependencies]
@@ -11,6 +11,7 @@ quirin-provider-plugin = { path = "quirin-provider-plugin", version = "0.1.0" }
 quirin-parallel-provider-plugin = { path = "quirin-parallel-provider-plugin", version = "0.1.0" }
 quirin-parallel-provider-libc = { path = "quirin-parallel-provider-libc", version = "0.1.0" }
 quirin-parallel-provider-fluent-bit = { path = "quirin-parallel-provider-fluent-bit", version = "0.1.0" }
+quirin-parallel-provider-cares = { path = "quirin-parallel-provider-cares", version = "0.1.0" }
 quirin-parallel-provider-windows = { path = "quirin-parallel-provider-windows", version = "0.1.0" }
 quirin-bounds-provider-libc = { path = "quirin-bounds-provider-libc", version = "0.1.0" }
 quirin-bounds-provider-fluent-bit = { path = "quirin-bounds-provider-fluent-bit", version = "0.1.0" }

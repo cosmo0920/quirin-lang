@@ -1,0 +1,280 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Wave CARES Card CARES-R3: Resource-custody contracts for c-ares 1.34.9
+// address/host/name resolution, addrinfo teardown/sorting/conversion, and
+// presentation/network address conversion.
+//
+// Audited against Fluent Bit's vendored c-ares 1.34.9
+// (`lib/c-ares-1.34.9/include/ares.h`, `src/lib/ares_getaddrinfo.c`,
+// `src/lib/ares_freeaddrinfo.c`, `src/lib/ares_gethostbyname.c`,
+// `src/lib/ares_gethostbyaddr.c`, `src/lib/ares_getnameinfo.c`,
+// `src/lib/ares_addrinfo2hostent.c`, `src/lib/ares_sortaddrinfo.c`,
+// `src/lib/inet_ntop.c`, `src/lib/inet_net_pton.c`).
+//
+// Type projections (LP64 Linux Clang ABI):
+// - `ares_bool_t` and `ares_status_t` are non-negative C enums -> `u32`.
+// - `ares_socklen_t` (`socklen_t` = `unsigned int`) -> `u32`.
+// - Callback typedefs (`ares_addrinfo_callback`, `ares_host_callback`,
+//   `ares_nameinfo_callback`) -> `fnptr`.
+// - Integer out-param pointers (`size_t *naddrttls`) -> `ptr<mut, u8>`.
+
+// `ares_getaddrinfo` (`src/lib/ares_getaddrinfo.c:756-771`, `include/ares.h:551-554`):
+// locks `channel` and delegates to `ares_getaddrinfo_int`, which copies `node`
+// via `ares_strdup`, parses `service`, copies `*hints` by value, and stores
+// `callback` and `arg` in `struct host_query` (or invokes `callback(arg, ...)`
+// synchronously). `hquery_free` never frees `arg`; `channel` retains `arg`
+// non-owningly for the lifetime of the pending query.
+extern fn ares_getaddrinfo(
+    channel: ptr<mut, u8>,
+    node: ptr<const, u8>,
+    service: ptr<const, u8>,
+    hints: ptr<const, u8>,
+    callback: fnptr,
+    arg: ptr<mut, u8>
+) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(channel);
+    ensures normal resource_borrowed(node);
+    ensures normal resource_borrowed(service);
+    ensures normal resource_borrowed(hints);
+    ensures normal resource_borrowed(callback);
+    ensures normal resource_borrowed(arg);
+    ensures normal resource_retained_by(arg, channel);
+    ensures normal resource_return_none();
+};
+
+// `ares_freeaddrinfo` (`src/lib/ares_freeaddrinfo.c:57-67`, `include/ares.h:556`):
+// returns immediately when `ai == NULL`; otherwise frees `ai->cnames`,
+// `ai->nodes`, `ai->name`, and `ai`.
+extern fn ares_freeaddrinfo(ai: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ai, nullable);
+    ensures normal resource_return_none();
+};
+
+// `ares_freeaddrinfo_cnames` (`src/lib/ares_freeaddrinfo.c:34-44`):
+// iterates `while (head)` freeing each node's `alias`, `name`, and node struct;
+// `NULL` is a no-op.
+extern fn ares_freeaddrinfo_cnames(head: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(head, nullable);
+    ensures normal resource_return_none();
+};
+
+// `ares_freeaddrinfo_nodes` (`src/lib/ares_freeaddrinfo.c:46-55`):
+// iterates `while (head)` freeing each node's `ai_addr` and node struct;
+// `NULL` is a no-op.
+extern fn ares_freeaddrinfo_nodes(head: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(head, nullable);
+    ensures normal resource_return_none();
+};
+
+// `ares_is_localhost` (`src/lib/ares_getaddrinfo.c:367-392`):
+// pure read-only RFC 6761 localhost check on `name` (handles `NULL` safely).
+// Allocates, frees, and retains nothing; returns `ares_bool_t` (`u32`).
+extern fn ares_is_localhost(name: ptr<const, u8>) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_none();
+};
+
+// `ares_gethostbyname` (`src/lib/ares_gethostbyname.c:99-131`, `include/ares.h:887-889`):
+// allocates an internal `struct host_query` storing `callback`, `arg`, and
+// `channel` and delegates to `ares_getaddrinfo`. `ares_gethostbyname_callback`
+// frees the internal query wrapper, `result`, and `hostent`, never `arg`;
+// `channel` retains `arg` non-owningly for the pending lookup.
+extern fn ares_gethostbyname(
+    channel: ptr<mut, u8>,
+    name: ptr<const, u8>,
+    family: i32,
+    callback: fnptr,
+    arg: ptr<mut, u8>
+) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(channel);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(family);
+    ensures normal resource_borrowed(callback);
+    ensures normal resource_borrowed(arg);
+    ensures normal resource_retained_by(arg, channel);
+    ensures normal resource_return_none();
+};
+
+// `ares_gethostbyname_file` (`src/lib/ares_gethostbyname.c:329-341`,
+// `include/ares.h:891-893`): synchronous hosts-file / localhost lookup.
+// On `ARES_SUCCESS` (0), writes a freshly heap-allocated non-NULL
+// `struct hostent *` into `*host` (released by `ares_free_hostent`); on any
+// nonzero status, releases any partial allocation and leaves `*host` NULL (or
+// untouched when `channel == NULL`).
+extern fn ares_gethostbyname_file(
+    channel: ptr<mut, u8>,
+    name: ptr<const, u8>,
+    family: i32,
+    host: ptr<mut, ptr<mut, u8>>
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(channel);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(family);
+    ensures normal resource_on_return(eq, 0, resource_out(host, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(host));
+    ensures normal resource_return_none();
+};
+
+// `ares_gethostbyaddr` (`src/lib/ares_gethostbyaddr.c:108-122`, `include/ares.h:895-897`):
+// locks `channel` and calls `ares_gethostbyaddr_nolock`, copying `addr` by
+// value into an internal `struct addr_query` and storing `callback` and `arg`.
+// `end_aquery` frees `host`, `aquery->lookups`, and `aquery`, never `arg`;
+// `channel` retains `arg` non-owningly for the pending lookup.
+extern fn ares_gethostbyaddr(
+    channel: ptr<mut, u8>,
+    addr: ptr<const, u8>,
+    addrlen: i32,
+    family: i32,
+    callback: fnptr,
+    arg: ptr<mut, u8>
+) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(channel);
+    ensures normal resource_borrowed(addr);
+    ensures normal resource_borrowed(addrlen);
+    ensures normal resource_borrowed(family);
+    ensures normal resource_borrowed(callback);
+    ensures normal resource_borrowed(arg);
+    ensures normal resource_retained_by(arg, channel);
+    ensures normal resource_return_none();
+};
+
+// `ares_getnameinfo` (`src/lib/ares_getnameinfo.c:188-204`, `include/ares.h:899-902`):
+// locks `channel` and calls `ares_getnameinfo_int`, which either invokes
+// `callback(arg, ...)` synchronously or copies `sa` into `struct nameinfo_query`
+// storing `callback` and `arg` and delegates to `ares_gethostbyaddr_nolock`.
+// `nameinfo_callback` frees `niquery`, never `arg`; `channel` retains `arg`
+// non-owningly for the pending lookup.
+extern fn ares_getnameinfo(
+    channel: ptr<mut, u8>,
+    sa: ptr<const, u8>,
+    salen: u32,
+    flags: i32,
+    callback: fnptr,
+    arg: ptr<mut, u8>
+) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(channel);
+    ensures normal resource_borrowed(sa);
+    ensures normal resource_borrowed(salen);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_borrowed(callback);
+    ensures normal resource_borrowed(arg);
+    ensures normal resource_retained_by(arg, channel);
+    ensures normal resource_return_none();
+};
+
+// `ares_is_onion_domain` (`src/lib/ares_getnameinfo.c:434-445`):
+// pure read-only RFC 7686 `.onion` / `.onion.` suffix check on `name`.
+// Allocates, frees, and retains nothing; returns `ares_bool_t` (`u32`).
+extern fn ares_is_onion_domain(name: ptr<const, u8>) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_none();
+};
+
+// `ares_sortaddrinfo` (`src/lib/ares_sortaddrinfo.c:392-447`):
+// sorts `list_sentinel->ai_next` in place per RFC 6724 using a temporary
+// heap array that is always freed before return. Borrows `channel` and
+// `list_sentinel`, retains nothing, and returns `ares_status_t` (`u32`).
+extern fn ares_sortaddrinfo(
+    channel: ptr<mut, u8>,
+    list_sentinel: ptr<mut, u8>
+) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(channel);
+    ensures normal resource_borrowed(list_sentinel);
+    ensures normal resource_return_none();
+};
+
+// `ares_addrinfo2addrttl` (`src/lib/ares_addrinfo2hostent.c:230-305`):
+// copies IPv4 or IPv6 addresses and TTLs from `ai` into caller-supplied
+// `addrttls`/`addr6ttls` arrays and writes the count to `*naddrttls`
+// (`size_t *`, projected as `ptr<mut, u8>`). Allocates, frees, and retains
+// nothing; returns `ares_status_t` (`u32`).
+extern fn ares_addrinfo2addrttl(
+    ai: ptr<const, u8>,
+    family: i32,
+    req_naddrttls: usize,
+    addrttls: ptr<mut, u8>,
+    addr6ttls: ptr<mut, u8>,
+    naddrttls: ptr<mut, u8>
+) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ai);
+    ensures normal resource_borrowed(family);
+    ensures normal resource_borrowed(req_naddrttls);
+    ensures normal resource_borrowed(addrttls);
+    ensures normal resource_borrowed(addr6ttls);
+    ensures normal resource_borrowed(naddrttls);
+    ensures normal resource_return_none();
+};
+
+// `ares_inet_ntop` (`src/lib/inet_ntop.c:64-78`, `include/ares.h:1199-1200`):
+// formats binary address `src` into caller buffer `dst` of `size` bytes via
+// `inet_ntop4`/`inet_ntop6`, returning `dst` on success or `NULL` on error.
+// Allocates, frees, and retains nothing.
+extern fn ares_inet_ntop(
+    af: i32,
+    src: ptr<const, u8>,
+    dst: ptr<mut, u8>,
+    size: u32
+) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(af);
+    ensures normal resource_borrowed(src);
+    ensures normal resource_borrowed(dst);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_alias(dst, nullable);
+};
+
+// `ares_inet_pton` (`src/lib/inet_net_pton.c:443-460`, `include/ares.h:1202`):
+// parses presentation address `src` into caller buffer `dst` (4 bytes for
+// `AF_INET`, 16 bytes for `AF_INET6`), returning `1`, `0`, or `-1`.
+// Allocates, frees, and retains nothing.
+extern fn ares_inet_pton(
+    af: i32,
+    src: ptr<const, u8>,
+    dst: ptr<mut, u8>
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(af);
+    ensures normal resource_borrowed(src);
+    ensures normal resource_borrowed(dst);
+    ensures normal resource_return_none();
+};

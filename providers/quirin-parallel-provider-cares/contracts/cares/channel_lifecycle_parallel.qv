@@ -1,0 +1,153 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+#import std.contract.parallel;
+
+// c-ares 1.34.9 channel lifecycle, event dispatch, and queue concurrency
+// contracts (`c.parallel.race.v1`). Quarantined in
+// `quirin-parallel-provider-cares` (built on `quirin-parallel-provider-plugin`).
+// Signatures match bundled c-ares 1.34.9 in Fluent Bit revision
+// `da48bebbd878116853252914d9766491449e770f` (`include/ares.h`,
+// `src/lib/ares_init.c`, `src/lib/ares_destroy.c`, `src/lib/ares_cancel.c`,
+// `src/lib/ares_process.c`, `src/lib/ares_timeout.c`, `src/lib/ares_send.c`,
+// `src/lib/util/ares_threads.c`).
+//
+// All channel lifecycle and dispatch entry points acquire internal channel
+// mutexes (`ares_channel_lock`), perform heap allocations, or join/spawn
+// internal worker threads (`reinit_thread`, `ares_event_thread`), and are
+// therefore non-async-signal-safe.
+
+extern fn ares_init(channelptr: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn ares_init_options(
+    channelptr: ptr<mut, ptr<mut, u8>>,
+    options: ptr<const, u8>,
+    optmask: i32
+) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn ares_dup(
+    dest: ptr<mut, ptr<mut, u8>>,
+    src: ptr<const, u8>
+) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn ares_reinit(channel: ptr<mut, u8>) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn ares_destroy(channel: ptr<mut, u8>) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn ares_cancel(channel: ptr<mut, u8>) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn ares_process(
+    channel: ptr<mut, u8>,
+    read_fds: ptr<mut, u8>,
+    write_fds: ptr<mut, u8>
+) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn ares_process_fd(
+    channel: ptr<mut, u8>,
+    read_fd: i32,
+    write_fd: i32
+) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn ares_process_fds(
+    channel: ptr<mut, u8>,
+    events: ptr<const, u8>,
+    nevents: usize,
+    flags: u32
+) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn ares_timeout(
+    channel: ptr<const, u8>,
+    maxtv: ptr<mut, u8>,
+    tv: ptr<mut, u8>
+) -> ptr<mut, u8>
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn ares_queue_wait_empty(
+    channel: ptr<mut, u8>,
+    timeout_ms: i32
+) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn ares_queue_active_queries(channel: ptr<const, u8>) -> usize
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};

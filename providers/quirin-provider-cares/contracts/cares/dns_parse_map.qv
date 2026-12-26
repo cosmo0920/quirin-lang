@@ -1,0 +1,218 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// c-ares DNS wire parsing, serialization, name parsing, and enum/key mapping
+// contracts.
+// Audited against Fluent Bit's vendored c-ares 1.34.9
+// (`lib/c-ares-1.34.9/include/ares_dns_record.h`,
+//  `lib/c-ares-1.34.9/src/lib/record/ares_dns_parse.c`,
+//  `lib/c-ares-1.34.9/src/lib/record/ares_dns_write.c`,
+//  `lib/c-ares-1.34.9/src/lib/record/ares_dns_mapping.c`,
+//  `lib/c-ares-1.34.9/src/lib/record/ares_dns_name.c`).
+//
+// Omitted fail-closed:
+// * `ares_dns_name_write` (`ares_dns_name.c:376-481`): its `ares_llist_t **list`
+//   parameter is a lazy-allocating in-out compression offset table that
+//   allocates `*list` via `ares_llist_create` only when `*list == NULL` and
+//   appends in place otherwise; neither `resource_borrowed` nor `resource_out`
+//   models that conditional in-out ownership transfer faithfully.
+
+// `ares_dns_parse.c:1338-1357`: wraps `buf[0..buf_len]` in a temporary const
+// `ares_buf_t`, parses into `*dnsrec` (freshly allocated `ares_dns_record_t *`
+// released by `ares_dns_record_destroy` on `ARES_SUCCESS`, or destroyed and set
+// to NULL on parse failure), and destroys the temporary parser buffer.
+extern fn ares_dns_parse(
+    buf: ptr<const, u8>,
+    buf_len: usize,
+    flags: u32,
+    dnsrec: ptr<mut, ptr<mut, u8>>
+) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(buf_len);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_out(dnsrec, nullable);
+    ensures normal resource_return_none();
+};
+
+// `ares_dns_write.c:1201-1228`: serializes `dnsrec` into a temporary
+// `ares_buf_t` and finishes it into `*buf` (freshly allocated `unsigned char *`
+// released by `ares_free_string` on `ARES_SUCCESS`, or NULL on failure) and
+// `*buf_len`.
+extern fn ares_dns_write(
+    dnsrec: ptr<const, u8>,
+    buf: ptr<mut, ptr<mut, u8>>,
+    buf_len: ptr<mut, u8>
+) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(dnsrec);
+    ensures normal resource_out(buf, nullable);
+    ensures normal resource_borrowed(buf_len);
+    ensures normal resource_return_none();
+};
+
+// `ares_dns_mapping.c:204-249`: returns a static string literal naming `type`
+// (or `"UNKNOWN"`). Never allocates or frees.
+extern fn ares_dns_rec_type_tostr(type: u32) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(type);
+    ensures normal resource_return_none();
+};
+
+// `ares_dns_mapping.c:251-266`: returns a static string literal naming `qclass`
+// (or `"UNKNOWN"`). Never allocates or frees.
+extern fn ares_dns_class_tostr(qclass: u32) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(qclass);
+    ensures normal resource_return_none();
+};
+
+// `ares_dns_mapping.c:268-283`: returns a static string literal naming `opcode`
+// (or `"UNKNOWN"`). Never allocates or frees.
+extern fn ares_dns_opcode_tostr(opcode: u32) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(opcode);
+    ensures normal resource_return_none();
+};
+
+// `ares_dns_mapping.c:917-963`: returns a static string literal naming `rcode`
+// (or `"UNKNOWN"`). Never allocates or frees.
+extern fn ares_dns_rcode_tostr(rcode: u32) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(rcode);
+    ensures normal resource_return_none();
+};
+
+// `ares_dns_mapping.c:752-763`: returns a static string literal naming
+// `section` (or `"UNKNOWN"`). Never allocates or frees.
+extern fn ares_dns_section_tostr(section: u32) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(section);
+    ensures normal resource_return_none();
+};
+
+// `ares_dns_mapping.c:285-464`: returns a static string literal naming `key`
+// (or `"UNKNOWN"`). Never allocates or frees.
+extern fn ares_dns_rr_key_tostr(key: u32) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(key);
+    ensures normal resource_return_none();
+};
+
+// `ares_dns_mapping.c:466-548`: pure switch mapping `ares_dns_rr_key_t` to
+// `ares_dns_datatype_t` (or 0).
+extern fn ares_dns_rr_key_datatype(key: u32) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(key);
+    ensures normal resource_return_none();
+};
+
+// `ares_dns_mapping.c:191-202`: divides `key / 100` and validates via
+// `ares_dns_rec_type_isvalid`, returning `ares_dns_rec_type_t` (or 0).
+extern fn ares_dns_rr_key_to_rec_type(key: u32) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(key);
+    ensures normal resource_return_none();
+};
+
+// `ares_dns_mapping.c:707-750`: case-insensitively matches `str` against a
+// static table and writes `*qtype` on match; borrows both pointers.
+extern fn ares_dns_rec_type_fromstr(
+    qtype: ptr<mut, u8>,
+    str: ptr<const, u8>
+) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(qtype);
+    ensures normal resource_borrowed(str);
+    ensures normal resource_return_none();
+};
+
+// `ares_dns_mapping.c:678-705`: case-insensitively matches `str` against a
+// static table and writes `*qclass` on match; borrows both pointers.
+extern fn ares_dns_class_fromstr(
+    qclass: ptr<mut, u8>,
+    str: ptr<const, u8>
+) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(qclass);
+    ensures normal resource_borrowed(str);
+    ensures normal resource_return_none();
+};
+
+// `ares_dns_mapping.c:830-842`: pure switch mapping `(key, opt)` to
+// `ares_dns_opt_datatype_t`.
+extern fn ares_dns_opt_get_datatype(key: u32, opt: u16) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(opt);
+    ensures normal resource_return_none();
+};
+
+// `ares_dns_mapping.c:903-915`: returns a static string literal naming option
+// `opt` for `key`, or NULL if unknown. Never allocates or frees.
+extern fn ares_dns_opt_get_name(key: u32, opt: u16) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(opt);
+    ensures normal resource_return_none();
+};
+
+// `ares_dns_mapping.c:603-676`: writes element count into `*cnt` (when
+// non-NULL) and returns a pointer to a static `const ares_dns_rr_key_t[]` table
+// (or NULL). Never allocates or frees.
+extern fn ares_dns_rr_get_keys(
+    type: u32,
+    cnt: ptr<mut, u8>
+) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(type);
+    ensures normal resource_borrowed(cnt);
+    ensures normal resource_return_none();
+};
+
+// `ares_dns_name.c:562-736`: parses a wire-format DNS domain name from `buf`.
+// When `name != NULL`, writes a freshly allocated NUL-terminated string from
+// `ares_buf_finish_str` into `*name` on `ARES_SUCCESS` (or destroys its
+// temporary `namebuf` on failure); `name` may be NULL to validate/skip only.
+extern fn ares_dns_name_parse(
+    buf: ptr<mut, u8>,
+    name: ptr<mut, ptr<mut, u8>>,
+    is_hostname: u32,
+    allow_compression: u32
+) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_out(name, nullable);
+    ensures normal resource_borrowed(is_hostname);
+    ensures normal resource_borrowed(allow_compression);
+    ensures normal resource_return_none();
+};

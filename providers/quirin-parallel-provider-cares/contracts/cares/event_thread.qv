@@ -1,0 +1,155 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+#import std.contract.parallel;
+
+// c-ares 1.34.9 event-thread and wake-pipe concurrency contracts
+// (`c.parallel.race.v1`). Quarantined in `quirin-parallel-provider-cares`
+// (built on `quirin-parallel-provider-plugin`).
+// Signatures match bundled c-ares 1.34.9 in Fluent Bit revision
+// `da48bebbd878116853252914d9766491449e770f`:
+//   - `lib/c-ares-1.34.9/src/lib/event/ares_event_thread.c`
+//   - `lib/c-ares-1.34.9/src/lib/event/ares_event_wake_pipe.c`
+
+// --- ares_event_thread.c ---
+
+// Allocates `ares_event_thread_t`, creates its mutex and event tables,
+// registers channel callbacks, and spawns `ares_event_thread` via
+// `ares_thread_create(&e->thread, ares_event_thread, e)`.
+extern fn ares_event_thread_init(channel: ptr<mut, u8>) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel start_worker #channel;
+    quant #parallel for #channel;
+    quant #parallel async_signal_unsafe;
+};
+
+// Signals shutdown, joins the channel's event thread via
+// `ares_event_thread_destroy_int`, and clears channel event callbacks.
+extern fn ares_event_thread_destroy(channel: ptr<mut, u8>) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel join #channel;
+    quant #parallel async_signal_unsafe;
+};
+
+// Locks `e->mutex`, clears `e->isup`, wakes the event thread, joins
+// `e->thread` via `ares_thread_join`, destroys `e->mutex`, and frees `e`.
+extern fn ares_event_thread_destroy_int(e: ptr<mut, u8>) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel join #e;
+    quant #parallel async_signal_unsafe;
+};
+
+// Locks `e->mutex`, enqueues a socket/custom event update carrying `cb`,
+// `data`, `free_data_cb`, and `signal_cb`, wakes the event thread, and
+// unlocks `e->mutex`.
+extern fn ares_event_update(
+    event: ptr<mut, ptr<mut, u8>>,
+    e: ptr<mut, u8>,
+    flags: u32,
+    cb: fnptr,
+    fd: i32,
+    data: ptr<mut, u8>,
+    free_data_cb: fnptr,
+    signal_cb: fnptr
+) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel callback_register cb, #cb;
+    quant #parallel callback_register free_data_cb, #free_data_cb;
+    quant #parallel callback_register signal_cb, #signal_cb;
+    quant #parallel for #data;
+    quant #parallel channel_send #e;
+    quant #parallel async_signal_unsafe;
+};
+
+// Event-thread worker entry: acquires `e->mutex`, drains updates, waits on
+// `e->ev_sys->wait(e, timeout_ms)`, processes pending writes and timeouts,
+// and cleans up on shutdown.
+extern fn ares_event_thread(arg: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires parallel_contract_v1;
+    quant #parallel event_wait #arg;
+    quant #parallel async_signal_unsafe;
+};
+
+// Wakes the event thread by invoking `ares_event_signal(e->ev_signal)`.
+// Intentionally omits `async_signal_safe` because `signal_cb` is an indirect
+// backend dispatch (safe on POSIX wake-pipe, not guaranteed across all backends).
+extern fn ares_event_thread_wake(e: ptr<const, u8>) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel channel_send #e;
+};
+
+// Channel pending-write notification callback: locks `e->mutex`, sets
+// `e->process_pending_write = ARES_TRUE`, unlocks `e->mutex`, and wakes `e`.
+extern fn notifywrite_cb(data: ptr<mut, u8>) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel channel_send #data;
+    quant #parallel async_signal_unsafe;
+};
+
+// Pure switch returning a pointer to a static `const ares_event_sys_t` vtable.
+extern fn ares_event_fetch_sys(evsys: u32) -> ptr<const, u8>
+contract {
+    requires parallel_contract_v1;
+    quant #parallel async_signal_safe;
+};
+
+// --- ares_event_wake_pipe.c ---
+
+// Allocates a non-blocking wake pipe (`ares_pipeevent_init`) and registers it
+// on event thread `e` via `ares_event_update`.
+extern fn ares_pipeevent_create(e: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires parallel_contract_v1;
+    quant #parallel async_signal_unsafe;
+};
+
+// Best-effort wake signal: writes a single byte to the non-blocking pipe
+// write-end via POSIX `write()` (`signal-safety(7)` async-signal-safe).
+extern fn ares_pipeevent_signal(e: ptr<const, u8>) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel channel_send #e;
+    quant #parallel async_signal_safe;
+};
+
+// Wake-pipe read callback: drains pending wake bytes from the non-blocking
+// pipe read-end via POSIX `read()` into a stack buffer (`signal-safety(7)`
+// async-signal-safe).
+extern fn ares_pipeevent_cb(
+    e: ptr<mut, u8>,
+    fd: i32,
+    data: ptr<mut, u8>,
+    flags: u32
+) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel channel_recv #data;
+    quant #parallel async_signal_safe;
+};
+
+// Closes both wake-pipe file descriptors and frees `ares_pipeevent_t` via
+// `ares_free` (heap deallocation is not async-signal-safe).
+extern fn ares_pipeevent_destroy(p: ptr<mut, u8>) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel async_signal_unsafe;
+};

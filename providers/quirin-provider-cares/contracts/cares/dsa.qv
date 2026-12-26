@@ -1,0 +1,203 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// c-ares 1.34.9 internal data structures (DSA) resource-custody contracts
+// (`resource_contract_v1`).
+// Audited against Fluent Bit's vendored c-ares 1.34.9
+// (`lib/c-ares-1.34.9/src/lib/dsa/ares_array.c`, `ares_llist.c`,
+// `ares_slist.c`, `ares_htable.c`).
+//
+// Omitted fail-closed:
+// - `ares_array_finish` (`ares_array.c:146-170`): frees `arr` and returns
+//   `arr->arr` on success, but leaves `arr` live and returns `NULL` on error
+//   (conditional release + nullable owned payload).
+// - `ares_llist_node_destroy` / `ares_slist_node_destroy`: nodes are owned by
+//   their parent container, not independently owned by the caller.
+
+// --- Dynamic array (`src/lib/dsa/ares_array.c`) ---
+
+// `ares_array.c:40-57` (`ares_array.h:77`): returns `NULL` if `member_size == 0`
+// or `ares_malloc_zero` fails; otherwise returns an owned `ares_array_t *`
+// released by `ares_array_destroy`.
+extern fn ares_array_create(member_size: usize, destruct: fnptr) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(member_size);
+    ensures normal resource_borrowed(destruct);
+    ensures normal resource_return_owned(nullable);
+};
+
+// `ares_array.c:99-115` (`ares_array.h:105`): `NULL` is a no-op; otherwise runs
+// element destructors, frees `arr->arr`, and frees `arr`.
+extern fn ares_array_destroy(arr: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(arr, nullable);
+    ensures normal resource_return_none();
+};
+
+// `ares_array.c:59-65` (`ares_array.h:122`): returns `0` for `NULL`, else
+// `arr->cnt`. Read-only accessor.
+extern fn ares_array_len(arr: ptr<const, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(arr);
+    ensures normal resource_return_none();
+};
+
+// `ares_array.c:67-73` (`ares_array.h:204`): returns `NULL` if `arr == NULL` or
+// `idx >= arr->cnt`; otherwise returns an interior element pointer borrowed
+// from `arr`.
+extern fn ares_array_at(arr: ptr<mut, u8>, idx: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(arr);
+    ensures normal resource_borrowed(idx);
+    ensures normal resource_return_borrowed_from(arr, nullable);
+};
+
+// `ares_array.c:75-81` (`ares_array.h:220`): const-qualified variant of
+// `ares_array_at`, returning a const element pointer borrowed from `arr`.
+extern fn ares_array_at_const(arr: ptr<const, u8>, idx: usize) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(arr);
+    ensures normal resource_borrowed(idx);
+    ensures normal resource_return_borrowed_from(arr, nullable);
+};
+
+// --- Doubly linked list (`src/lib/dsa/ares_llist.c`) ---
+
+// `ares_llist.c:43-55` (`ares_llist.h:62`): allocates `ares_llist_t` with
+// `ares_malloc_zero`; returns owned nullable handle released by
+// `ares_llist_destroy`.
+extern fn ares_llist_create(destruct: fnptr) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(destruct);
+    ensures normal resource_return_owned(nullable);
+};
+
+// `ares_llist.c:356-363` (`ares_llist.h:218`): `NULL` is a no-op; otherwise
+// destroys all nodes via `ares_llist_clear` and frees `list`.
+extern fn ares_llist_destroy(list: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(list, nullable);
+    ensures normal resource_return_none();
+};
+
+// `ares_llist.c:239-245` (`ares_llist.h:164`): returns `0` for `NULL`, else
+// `list->cnt`. Read-only accessor.
+extern fn ares_llist_len(list: ptr<const, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(list);
+    ensures normal resource_return_none();
+};
+
+// `ares_llist.c:178-184` (`ares_llist.h:119`): returns `NULL` if `list == NULL`
+// or empty, else `list->head` borrowed from `list`.
+extern fn ares_llist_node_first(list: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(list);
+    ensures normal resource_return_borrowed_from(list, nullable);
+};
+
+// `ares_llist.c:230-237` (`ares_llist.h:157`): returns `NULL` if `node == NULL`,
+// else `node->data` borrowed from `node`.
+extern fn ares_llist_node_val(node: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(node);
+    ensures normal resource_return_borrowed_from(node, nullable);
+};
+
+// --- Skip list (`src/lib/dsa/ares_slist.c`) ---
+
+// `ares_slist.c:55-82` (`ares_slist.h:83`): returns `NULL` if `rand_state` or
+// `cmp` is `NULL` or allocation fails; borrows `rand_state` (caller retains
+// custody) and returns an owned `ares_slist_t *` released by `ares_slist_destroy`.
+extern fn ares_slist_create(
+    rand_state: ptr<mut, u8>,
+    cmp: fnptr,
+    destruct: fnptr
+) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(rand_state);
+    ensures normal resource_borrowed(cmp);
+    ensures normal resource_borrowed(destruct);
+    ensures normal resource_return_owned(nullable);
+};
+
+// `ares_slist.c:465-479` (`ares_slist.h:203`): `NULL` is a no-op; otherwise
+// destroys all nodes, frees `list->head`, and frees `list`.
+extern fn ares_slist_destroy(list: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(list, nullable);
+    ensures normal resource_return_none();
+};
+
+// `ares_slist.c:422-428` (`ares_slist.h:154`): returns `0` for `NULL`, else
+// `list->cnt`. Read-only accessor.
+extern fn ares_slist_len(list: ptr<const, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(list);
+    ensures normal resource_return_none();
+};
+
+// --- Generic hash table (`src/lib/dsa/ares_htable.c`) ---
+
+// `ares_htable.c:105-141` (`ares_htable.h:100`): returns `NULL` if any callback
+// is `NULL` or allocation fails (cleaning up partial allocation via
+// `ares_htable_destroy`); otherwise returns an owned `ares_htable_t *` released
+// by `ares_htable_destroy`.
+extern fn ares_htable_create(
+    hash_func: fnptr,
+    bucket_key: fnptr,
+    bucket_free: fnptr,
+    key_eq: fnptr
+) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(hash_func);
+    ensures normal resource_borrowed(bucket_key);
+    ensures normal resource_borrowed(bucket_free);
+    ensures normal resource_borrowed(key_eq);
+    ensures normal resource_return_owned(nullable);
+};
+
+// `ares_htable.c:96-103` (`ares_htable.h:90`): `NULL` is a no-op; otherwise
+// destroys all buckets and frees `htable`.
+extern fn ares_htable_destroy(htable: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(htable, nullable);
+    ensures normal resource_return_none();
+};
+
+// `ares_htable.c:414-420` (`ares_htable.h:110`): returns `0` for `NULL`, else
+// `htable->num_keys`. Read-only accessor.
+extern fn ares_htable_num_keys(htable: ptr<const, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(htable);
+    ensures normal resource_return_none();
+};

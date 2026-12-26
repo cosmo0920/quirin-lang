@@ -1,0 +1,166 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+#import std.contract.parallel;
+
+// c-ares hosts-file, query-cache, sysconfig, server-update, and connection
+// concurrency and async-signal-safety parallel contracts (`c.parallel.race.v1`).
+// Quarantined in `quirin-parallel-provider-cares` (built on
+// `quirin-parallel-provider-plugin`).
+// Signatures match bundled c-ares 1.34.9 in Fluent Bit revision
+// `da48bebbd878116853252914d9766491449e770f`.
+
+// Hosts-file lookup helpers (`ares_hosts_file.c`): reload/parse hosts file on
+// expiry (heap allocation, `getenv`, `stat`, file I/O) and update `channel->hf`.
+extern fn ares_hosts_search_ipaddr(
+    channel: ptr<mut, u8>,
+    use_env: u32,
+    ipaddr: ptr<const, u8>,
+    entry: ptr<mut, u8>
+) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn ares_hosts_search_host(
+    channel: ptr<mut, u8>,
+    use_env: u32,
+    host: ptr<const, u8>,
+    entry: ptr<mut, u8>
+) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+// Query-cache operations (`ares_qcache.c`): expire/reclaim skiplist and
+// hashtable entries and duplicate DNS records on the heap.
+extern fn ares_qcache_fetch(
+    channel: ptr<mut, u8>,
+    now: ptr<const, u8>,
+    key: ptr<const, u8>,
+    dnsrec_resp: ptr<mut, u8>
+) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn ares_qcache_insert(
+    channel: ptr<mut, u8>,
+    now: ptr<const, u8>,
+    query: ptr<const, u8>,
+    dnsrec: ptr<const, u8>
+) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn ares_qcache_flush(cache: ptr<mut, u8>) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+// System DNS configuration loader (`ares_sysconfig.c`): reads system files/env,
+// acquires `ares_channel_lock(channel)` around `ares_sysconfig_apply`, and
+// allocates/frees heap memory.
+extern fn ares_init_by_sysconfig(channel: ptr<mut, u8>) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+// Channel-locked server configuration APIs (`ares_update_servers.c`;
+// `ares_set_server_state_callback` lives in `socket_hooks.qv`).
+
+extern fn ares_get_servers(
+    channel: ptr<const, u8>,
+    servers: ptr<mut, u8>
+) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn ares_set_servers(
+    channel: ptr<mut, u8>,
+    servers: ptr<const, u8>
+) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn ares_set_servers_csv(
+    channel: ptr<mut, u8>,
+    csv: ptr<const, u8>
+) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn ares_get_servers_csv(channel: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+// Connection setup and deferred callback dispatch/reclaim (`ares_conn.c`):
+// allocate connection/buffer/queue state, invoke application callbacks, and
+// reclaim unlinked connections and servers.
+extern fn ares_open_connection(
+    conn_out: ptr<mut, u8>,
+    channel: ptr<mut, u8>,
+    server: ptr<mut, u8>,
+    is_tcp: u32
+) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn ares_deferred_cb_leave(channel: ptr<mut, u8>) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};

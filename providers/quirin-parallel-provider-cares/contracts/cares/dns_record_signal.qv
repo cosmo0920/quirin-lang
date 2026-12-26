@@ -1,0 +1,184 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+#import std.contract.parallel;
+
+// c-ares DNS record signal-safety parallel contracts (`c.parallel.race.v1`).
+// Quarantined in `quirin-parallel-provider-cares` (built on
+// `quirin-parallel-provider-plugin`).
+// Audited against c-ares 1.34.9 (`src/lib/record/*.c`, `include/ares_dns_record.h`)
+// bundled in Fluent Bit revision `da48bebbd878116853252914d9766491449e770f`.
+
+// Pure non-allocating enum-to-string switch lookups returning static string
+// literals (`src/lib/record/ares_dns_mapping.c`).
+extern fn ares_dns_rec_type_tostr(rec_type: i32) -> ptr<const, u8>
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_safe;
+    };
+};
+
+extern fn ares_dns_class_tostr(qclass: i32) -> ptr<const, u8>
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_safe;
+    };
+};
+
+extern fn ares_dns_opcode_tostr(opcode: i32) -> ptr<const, u8>
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_safe;
+    };
+};
+
+extern fn ares_dns_rcode_tostr(rcode: i32) -> ptr<const, u8>
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_safe;
+    };
+};
+
+extern fn ares_dns_section_tostr(section: i32) -> ptr<const, u8>
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_safe;
+    };
+};
+
+// Pure non-allocating DNS record header field accessors
+// (`src/lib/record/ares_dns_record.c`).
+extern fn ares_dns_record_get_id(dnsrec: ptr<const, u8>) -> u16
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_safe;
+    };
+};
+
+extern fn ares_dns_record_get_flags(dnsrec: ptr<const, u8>) -> u16
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_safe;
+    };
+};
+
+extern fn ares_dns_record_get_opcode(dnsrec: ptr<const, u8>) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_safe;
+    };
+};
+
+extern fn ares_dns_record_get_rcode(dnsrec: ptr<const, u8>) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_safe;
+    };
+};
+
+// Heap-allocating / freeing DNS record lifecycle, mutator, parser, and writer
+// entry points (`ares_dns_record.c`, `ares_dns_parse.c`, `ares_dns_write.c`).
+extern fn ares_dns_record_create(
+    dnsrec: ptr<mut, ptr<mut, u8>>,
+    id: u16,
+    flags: u16,
+    opcode: i32,
+    rcode: i32
+) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn ares_dns_record_destroy(dnsrec: ptr<mut, u8>) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn ares_dns_record_duplicate(dnsrec: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn ares_dns_record_query_add(
+    dnsrec: ptr<mut, u8>,
+    name: ptr<const, u8>,
+    qtype: i32,
+    qclass: i32
+) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn ares_dns_record_rr_add(
+    rr_out: ptr<mut, ptr<mut, u8>>,
+    dnsrec: ptr<mut, u8>,
+    sect: i32,
+    name: ptr<const, u8>,
+    rec_type: i32,
+    rclass: i32,
+    ttl: u32
+) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn ares_dns_parse(
+    buf: ptr<const, u8>,
+    buf_len: usize,
+    flags: u32,
+    dnsrec: ptr<mut, ptr<mut, u8>>
+) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn ares_dns_write(
+    dnsrec: ptr<const, u8>,
+    buf: ptr<mut, ptr<mut, u8>>,
+    buf_len: ptr<mut, usize>
+) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};

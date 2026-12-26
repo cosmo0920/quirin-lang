@@ -1,0 +1,201 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// c-ares string, buffer, and string-split helpers (`resource_contract_v1`).
+// Audited against Fluent Bit's vendored c-ares 1.34.9
+// (`lib/c-ares-1.34.9/src/lib/str/ares_buf.c`, `ares_str.c`, `ares_strsplit.c`).
+//
+// Enumerations (`ares_status_t`, `ares_bool_t`) have only non-negative
+// enumerators (`include/ares.h:158-212`) and are spelled as `u32` (C02, rule
+// 12u). Integer out-parameter pointers (`unsigned short *`, `size_t *`) are
+// spelled as `ptr<mut, u8>`.
+//
+// Omitted fail-closed:
+// * `ares_buf_create_const`: retains the caller's non-owning `data` pointer
+//   inside `buf->data` for the buffer's lifetime (`ares_buf.c:56-72`).
+// * `ares_buf_finish_bin` / `ares_buf_finish_str`: only frees `buf` on non-NULL
+//   return; on error (NULL/const buffer or OOM) `buf` remains owned by the
+//   caller (`ares_buf.c:302-338`).
+// * `ares_free_array`: invokes an arbitrary caller-supplied `freefunc` callback
+//   (`ares_str.c:539-562`).
+
+// `ares_buf.c:45-54`: allocates a zeroed `ares_buf_t` via `ares_malloc_zero`,
+// returning NULL on OOM; released by `ares_buf_destroy`.
+extern fn ares_buf_create() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_owned(nullable);
+};
+
+// `ares_buf.c:74-81`: NULL is a no-op; non-NULL frees `buf->alloc_buf` and
+// `buf`.
+extern fn ares_buf_destroy(buf: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(buf, nullable);
+    ensures normal resource_return_none();
+};
+
+// `ares_buf.c:1120-1127`: pure read returning remaining unread byte count
+// (`0` when `buf` is NULL).
+extern fn ares_buf_len(buf: ptr<const, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_return_none();
+};
+
+// `ares_buf.c:218-238`: copies `data[0..data_len]` into `buf`'s internal
+// allocation without retaining `data` or freeing `buf`.
+extern fn ares_buf_append(
+    buf: ptr<mut, u8>,
+    data: ptr<const, u8>,
+    data_len: usize
+) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(data_len);
+    ensures normal resource_return_none();
+};
+
+// `ares_buf.c:240-243`: appends a single byte via `ares_buf_append`.
+extern fn ares_buf_append_byte(buf: ptr<mut, u8>, b: u8) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(b);
+    ensures normal resource_return_none();
+};
+
+// `ares_buf.c:245-260`: appends a big-endian 16-bit integer via
+// `ares_buf_append_byte`.
+extern fn ares_buf_append_be16(buf: ptr<mut, u8>, val: u16) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
+
+// `ares_buf.c:1357-1360`: copies NUL-terminated `str` into `buf` via
+// `ares_buf_append` without retaining `str`.
+extern fn ares_buf_append_str(buf: ptr<mut, u8>, str: ptr<const, u8>) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(str);
+    ensures normal resource_return_none();
+};
+
+// `ares_buf.c:526-536`: advances `buf->offset` by `len` when sufficient unread
+// data remains; no allocation or deallocation.
+extern fn ares_buf_consume(buf: ptr<mut, u8>, len: usize) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+// `ares_buf.c:340-347`: records `buf->tag_offset = buf->offset` (NULL is a
+// no-op).
+extern fn ares_buf_tag(buf: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_return_none();
+};
+
+// `ares_buf.c:538-555`: reads a big-endian 16-bit scalar into `*out` and
+// consumes 2 bytes from `buf`.
+extern fn ares_buf_fetch_be16(buf: ptr<mut, u8>, out: ptr<mut, u8>) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(out);
+    ensures normal resource_return_none();
+};
+
+// `ares_str.c:55-62`: NULL-safe string length (`0` when `str` is NULL).
+extern fn ares_strlen(str: ptr<const, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(str);
+    ensures normal resource_return_none();
+};
+
+// `ares_str.c:64-88`: duplicates `s1` via `ares_malloc`, returning NULL on
+// NULL input or OOM; owned by caller and released by `ares_free`.
+extern fn ares_strdup(s1: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(s1);
+    ensures normal resource_return_owned(nullable);
+};
+
+// `ares_str.c:90-110`: bounded NUL-terminated copy from `src` into `dest`.
+extern fn ares_strcpy(
+    dest: ptr<mut, u8>,
+    src: ptr<const, u8>,
+    dest_size: usize
+) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(dest);
+    ensures normal resource_borrowed(src);
+    ensures normal resource_borrowed(dest_size);
+    ensures normal resource_return_none();
+};
+
+// `ares_str.c:534-537`: NULL-safe case-sensitive string equality predicate.
+extern fn ares_streq(a: ptr<const, u8>, b: ptr<const, u8>) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(a);
+    ensures normal resource_borrowed(b);
+    ensures normal resource_return_none();
+};
+
+// `ares_strsplit.c:58-90`: splits `in_str` on `delms`, writes element count to
+// `*num_elm`, and returns a freshly allocated `char **` array (or NULL on
+// failure), owned by caller and released by `ares_strsplit_free`.
+extern fn ares_strsplit(
+    in_str: ptr<const, u8>,
+    delms: ptr<const, u8>,
+    num_elm: ptr<mut, u8>
+) -> ptr<mut, ptr<mut, u8>>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(in_str);
+    ensures normal resource_borrowed(delms);
+    ensures normal resource_borrowed(num_elm);
+    ensures normal resource_return_owned(nullable);
+};
+
+// `ares_strsplit.c:28-31`: delegates to `ares_free_array(elms, num_elm,
+// ares_free)`; NULL `elms` is a no-op, non-NULL frees each element and `elms`.
+extern fn ares_strsplit_free(
+    elms: ptr<mut, ptr<mut, u8>>,
+    num_elm: usize
+) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(elms, nullable);
+    ensures normal resource_borrowed(num_elm);
+    ensures normal resource_return_none();
+};

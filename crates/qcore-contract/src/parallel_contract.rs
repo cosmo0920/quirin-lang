@@ -67,6 +67,39 @@ pub const BUILTIN_WINDOWS_PARALLEL_QV: &str = include_str!(
     "../../../providers/quirin-parallel-provider-windows/contracts/windows/win32_parallel.qv"
 );
 
+/// Built-in c-ares parallel-race contracts
+/// (`providers/quirin-parallel-provider-cares/contracts/cares/*.qv`).
+pub const BUILTIN_CARES_ALLOC_SIGNAL_QV: &str = include_str!(
+    "../../../providers/quirin-parallel-provider-cares/contracts/cares/alloc_signal.qv"
+);
+pub const BUILTIN_CARES_CHANNEL_CALLBACKS_QV: &str = include_str!(
+    "../../../providers/quirin-parallel-provider-cares/contracts/cares/channel_callbacks.qv"
+);
+pub const BUILTIN_CARES_CHANNEL_LIFECYCLE_PARALLEL_QV: &str = include_str!(
+    "../../../providers/quirin-parallel-provider-cares/contracts/cares/channel_lifecycle_parallel.qv"
+);
+pub const BUILTIN_CARES_DNS_RECORD_SIGNAL_QV: &str = include_str!(
+    "../../../providers/quirin-parallel-provider-cares/contracts/cares/dns_record_signal.qv"
+);
+pub const BUILTIN_CARES_DSA_STR_SIGNAL_QV: &str = include_str!(
+    "../../../providers/quirin-parallel-provider-cares/contracts/cares/dsa_str_signal.qv"
+);
+pub const BUILTIN_CARES_EVENT_BACKENDS_QV: &str = include_str!(
+    "../../../providers/quirin-parallel-provider-cares/contracts/cares/event_backends.qv"
+);
+pub const BUILTIN_CARES_EVENT_THREAD_QV: &str = include_str!(
+    "../../../providers/quirin-parallel-provider-cares/contracts/cares/event_thread.qv"
+);
+pub const BUILTIN_CARES_HOSTS_SYSCONFIG_PARALLEL_QV: &str = include_str!(
+    "../../../providers/quirin-parallel-provider-cares/contracts/cares/hosts_sysconfig_parallel.qv"
+);
+pub const BUILTIN_CARES_SOCKET_HOOKS_QV: &str = include_str!(
+    "../../../providers/quirin-parallel-provider-cares/contracts/cares/socket_hooks.qv"
+);
+pub const BUILTIN_CARES_THREADS_LOCKS_QV: &str = include_str!(
+    "../../../providers/quirin-parallel-provider-cares/contracts/cares/threads_locks.qv"
+);
+
 /// One parsed, parameter-validated `quant #parallel` clause.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum ParallelClause {
@@ -1104,6 +1137,66 @@ const REGISTERED_PARALLEL_PROVIDERS: &[ParallelProviderEntry] = &[
         crate_name: "quirin-parallel-provider-windows",
         logical_path: "providers/quirin-parallel-provider-windows/contracts/windows/win32_parallel.qv",
         source: BUILTIN_WINDOWS_PARALLEL_QV,
+    },
+    ParallelProviderEntry {
+        short_name: "cares",
+        crate_name: "quirin-parallel-provider-cares",
+        logical_path: "providers/quirin-parallel-provider-cares/contracts/cares/alloc_signal.qv",
+        source: BUILTIN_CARES_ALLOC_SIGNAL_QV,
+    },
+    ParallelProviderEntry {
+        short_name: "cares",
+        crate_name: "quirin-parallel-provider-cares",
+        logical_path: "providers/quirin-parallel-provider-cares/contracts/cares/channel_callbacks.qv",
+        source: BUILTIN_CARES_CHANNEL_CALLBACKS_QV,
+    },
+    ParallelProviderEntry {
+        short_name: "cares",
+        crate_name: "quirin-parallel-provider-cares",
+        logical_path: "providers/quirin-parallel-provider-cares/contracts/cares/channel_lifecycle_parallel.qv",
+        source: BUILTIN_CARES_CHANNEL_LIFECYCLE_PARALLEL_QV,
+    },
+    ParallelProviderEntry {
+        short_name: "cares",
+        crate_name: "quirin-parallel-provider-cares",
+        logical_path: "providers/quirin-parallel-provider-cares/contracts/cares/dns_record_signal.qv",
+        source: BUILTIN_CARES_DNS_RECORD_SIGNAL_QV,
+    },
+    ParallelProviderEntry {
+        short_name: "cares",
+        crate_name: "quirin-parallel-provider-cares",
+        logical_path: "providers/quirin-parallel-provider-cares/contracts/cares/dsa_str_signal.qv",
+        source: BUILTIN_CARES_DSA_STR_SIGNAL_QV,
+    },
+    ParallelProviderEntry {
+        short_name: "cares",
+        crate_name: "quirin-parallel-provider-cares",
+        logical_path: "providers/quirin-parallel-provider-cares/contracts/cares/event_backends.qv",
+        source: BUILTIN_CARES_EVENT_BACKENDS_QV,
+    },
+    ParallelProviderEntry {
+        short_name: "cares",
+        crate_name: "quirin-parallel-provider-cares",
+        logical_path: "providers/quirin-parallel-provider-cares/contracts/cares/event_thread.qv",
+        source: BUILTIN_CARES_EVENT_THREAD_QV,
+    },
+    ParallelProviderEntry {
+        short_name: "cares",
+        crate_name: "quirin-parallel-provider-cares",
+        logical_path: "providers/quirin-parallel-provider-cares/contracts/cares/hosts_sysconfig_parallel.qv",
+        source: BUILTIN_CARES_HOSTS_SYSCONFIG_PARALLEL_QV,
+    },
+    ParallelProviderEntry {
+        short_name: "cares",
+        crate_name: "quirin-parallel-provider-cares",
+        logical_path: "providers/quirin-parallel-provider-cares/contracts/cares/socket_hooks.qv",
+        source: BUILTIN_CARES_SOCKET_HOOKS_QV,
+    },
+    ParallelProviderEntry {
+        short_name: "cares",
+        crate_name: "quirin-parallel-provider-cares",
+        logical_path: "providers/quirin-parallel-provider-cares/contracts/cares/threads_locks.qv",
+        source: BUILTIN_CARES_THREADS_LOCKS_QV,
     },
 ];
 

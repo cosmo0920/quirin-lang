@@ -1,0 +1,271 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Card CARES-R4: c-ares query, search, send, query-cache, DNS-cookie, and
+// server-metrics resource-custody contracts.
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/c-ares-1.34.9/include/ares.h`, `include/ares_dns_record.h`,
+// `src/lib/ares_private.h`, `src/lib/ares_query.c`, `src/lib/ares_search.c`,
+// `src/lib/ares_send.c`, `src/lib/ares_qcache.c`, `src/lib/ares_cookie.c`,
+// `src/lib/ares_metrics.c`).
+//
+// Enum projections (`ares_status_t`, `ares_dns_class_t`, `ares_dns_rec_type_t`)
+// carry only non-negative enumerators and project to `u32`. Integer out-param
+// pointers (`unsigned short *qid`) project to `ptr<mut, u8>`.
+
+// `ares_query.c:139-156` (`include/ares.h:844-846`): wraps `callback`/`arg`
+// in an internal conversion record freed on completion, delegates to
+// `ares_query_dnsrec`, and never takes custody of `channel`, `name`, or `arg`.
+extern fn ares_query(
+    channel: ptr<mut, u8>,
+    name: ptr<const, u8>,
+    dnsclass: i32,
+    qtype: i32,
+    callback: fnptr,
+    arg: ptr<mut, u8>
+) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(channel);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(dnsclass);
+    ensures normal resource_borrowed(qtype);
+    ensures normal resource_borrowed(callback);
+    ensures normal resource_borrowed(arg);
+    ensures normal resource_return_none();
+};
+
+// `ares_query.c:116-137` (`include/ares.h:860-865`): locks `channel`, builds
+// and destroys a temporary query `ares_dns_record_t`, allocates internal
+// callback state freed by `ares_query_dnsrec_cb`, writes `*qid` on success if
+// non-NULL, and returns `ares_status_t` (`u32`). Borrows all parameters.
+extern fn ares_query_dnsrec(
+    channel: ptr<mut, u8>,
+    name: ptr<const, u8>,
+    dnsclass: u32,
+    qtype: u32,
+    callback: fnptr,
+    arg: ptr<mut, u8>,
+    qid: ptr<mut, u8>
+) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(channel);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(dnsclass);
+    ensures normal resource_borrowed(qtype);
+    ensures normal resource_borrowed(callback);
+    ensures normal resource_borrowed(arg);
+    ensures normal resource_borrowed(qid);
+    ensures normal resource_return_none();
+};
+
+// `ares_search.c:434-478` (`include/ares.h:867-869`): builds a temporary
+// `ares_dns_record_t`, delegates to `ares_search_int`, and destroys its
+// temporary record before returning. Borrows all parameters.
+extern fn ares_search(
+    channel: ptr<mut, u8>,
+    name: ptr<const, u8>,
+    dnsclass: i32,
+    qtype: i32,
+    callback: fnptr,
+    arg: ptr<mut, u8>
+) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(channel);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(dnsclass);
+    ensures normal resource_borrowed(qtype);
+    ensures normal resource_borrowed(callback);
+    ensures normal resource_borrowed(arg);
+    ensures normal resource_return_none();
+};
+
+// `ares_search.c:481-500` (`include/ares.h:882-885`): locks `channel`,
+// duplicates `dnsrec` inside `ares_search_int`, and never takes custody of
+// caller `dnsrec` or `arg`. Returns `ares_status_t` (`u32`).
+extern fn ares_search_dnsrec(
+    channel: ptr<mut, u8>,
+    dnsrec: ptr<const, u8>,
+    callback: fnptr,
+    arg: ptr<mut, u8>
+) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(channel);
+    ensures normal resource_borrowed(dnsrec);
+    ensures normal resource_borrowed(callback);
+    ensures normal resource_borrowed(arg);
+    ensures normal resource_return_none();
+};
+
+// `ares_send.c:320-356` (`include/ares.h:824-826`): parses `qbuf[0..qlen]`
+// into a temporary `ares_dns_record_t`, delegates to `ares_send_dnsrec`, and
+// destroys the temporary record before returning. Borrows all parameters.
+extern fn ares_send(
+    channel: ptr<mut, u8>,
+    qbuf: ptr<const, u8>,
+    qlen: i32,
+    callback: fnptr,
+    arg: ptr<mut, u8>
+) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(channel);
+    ensures normal resource_borrowed(qbuf);
+    ensures normal resource_borrowed(qlen);
+    ensures normal resource_borrowed(callback);
+    ensures normal resource_borrowed(arg);
+    ensures normal resource_return_none();
+};
+
+// `ares_send.c:298-318` (`include/ares.h:839-842`): locks `channel`,
+// duplicates `dnsrec` inside `ares_send_nolock`, writes `*qid` on success if
+// non-NULL, and returns `ares_status_t` (`u32`). Borrows all parameters.
+extern fn ares_send_dnsrec(
+    channel: ptr<mut, u8>,
+    dnsrec: ptr<const, u8>,
+    callback: fnptr,
+    arg: ptr<mut, u8>,
+    qid: ptr<mut, u8>
+) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(channel);
+    ensures normal resource_borrowed(dnsrec);
+    ensures normal resource_borrowed(callback);
+    ensures normal resource_borrowed(arg);
+    ensures normal resource_borrowed(qid);
+    ensures normal resource_return_none();
+};
+
+// `ares_qcache.c:337-377` (`ares_private.h:720-722`): allocates a fresh
+// `ares_qcache_t` and writes it to `*cache_out` on `ARES_SUCCESS` (`0`); on
+// any nonzero status, sets `*cache_out = NULL` and destroys partial state.
+// `rand_state` is borrowed by the internal skiplist.
+extern fn ares_qcache_create(
+    rand_state: ptr<mut, u8>,
+    max_ttl: u32,
+    cache_out: ptr<mut, ptr<mut, u8>>
+) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(rand_state);
+    ensures normal resource_borrowed(max_ttl);
+    ensures normal resource_out(cache_out, nullable);
+    ensures normal resource_return_none();
+};
+
+// `ares_qcache.c:299-308` (`ares_private.h:719`): NULL is a harmless no-op;
+// non-NULL destroys internal hash table and expiry skiplist and frees `cache`.
+extern fn ares_qcache_destroy(cache: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(cache, nullable);
+    ensures normal resource_return_none();
+};
+
+// `ares_qcache.c:294-297` (`ares_private.h:723`): expires and frees all
+// cached entries without freeing `cache` itself.
+extern fn ares_qcache_flush(cache: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cache);
+    ensures normal resource_return_none();
+};
+
+// `ares_qcache.c:42-269` (`ares_private.h:729`): derives a fresh heap-allocated
+// NUL-terminated cache key string (`ares_buf_finish_str`) owned by the caller
+// (freed via `ares_free`), or returns `NULL` on error/OOM. Borrows `dnsrec`.
+extern fn ares_qcache_calc_key(dnsrec: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(dnsrec);
+    ensures normal resource_return_owned(nullable);
+};
+
+// `ares_qcache.c:522-565` (`ares_private.h:762-764`): looks up `key` in
+// `channel->qcache`; on `ARES_SUCCESS` (`0`) writes a freshly duplicated
+// `ares_dns_record_t *` (owned by caller, destroyed via
+// `ares_dns_record_destroy`) into `*dnsrec_resp`; on any nonzero status
+// leaves `*dnsrec_resp` NULL (or untouched on `ARES_EFORMERR`).
+extern fn ares_qcache_fetch(
+    channel: ptr<mut, u8>,
+    now: ptr<const, u8>,
+    key: ptr<const, u8>,
+    dnsrec_resp: ptr<mut, ptr<mut, u8>>
+) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(channel);
+    ensures normal resource_borrowed(now);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_out(dnsrec_resp, nullable);
+    ensures normal resource_return_none();
+};
+
+// `ares_qcache.c:567-594` (`ares_private.h:743-746`): duplicates `dnsrec`
+// internally and inserts the duplicate into `channel->qcache` (destroying the
+// duplicate on error). Borrows all parameters; returns `ares_status_t` (`u32`).
+extern fn ares_qcache_insert(
+    channel: ptr<mut, u8>,
+    now: ptr<const, u8>,
+    query: ptr<const, u8>,
+    dnsrec: ptr<const, u8>
+) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(channel);
+    ensures normal resource_borrowed(now);
+    ensures normal resource_borrowed(query);
+    ensures normal resource_borrowed(dnsrec);
+    ensures normal resource_return_none();
+};
+
+// `ares_cookie.c:309-377` (`ares_private.h:771-772`): updates per-server DNS
+// cookie state on `conn->server` and sets/deletes the OPT cookie option on
+// `dnsrec` without taking custody of any parameter. Returns `ares_status_t`.
+extern fn ares_cookie_apply(
+    dnsrec: ptr<mut, u8>,
+    conn: ptr<mut, u8>,
+    now: ptr<const, u8>
+) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(dnsrec);
+    ensures normal resource_borrowed(conn);
+    ensures normal resource_borrowed(now);
+    ensures normal resource_return_none();
+};
+
+// `ares_metrics.c:150-209` (`ares_private.h:766-767`): records query latency
+// into `server->metrics` buckets when `status == ARES_SUCCESS` and response
+// rcode is NOERROR/NXDOMAIN. Performs no allocations; borrows all parameters.
+extern fn ares_metrics_record(
+    query: ptr<const, u8>,
+    server: ptr<mut, u8>,
+    status: u32,
+    dnsrec: ptr<const, u8>
+) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(query);
+    ensures normal resource_borrowed(server);
+    ensures normal resource_borrowed(status);
+    ensures normal resource_borrowed(dnsrec);
+    ensures normal resource_return_none();
+};

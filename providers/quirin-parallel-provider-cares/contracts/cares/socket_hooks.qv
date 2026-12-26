@@ -1,0 +1,147 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+#import std.contract.parallel;
+
+// c-ares 1.34.9 socket, server-state, pending-write, and local-binding hook
+// parallel contracts (`c.parallel.race.v1`). Quarantined in
+// `quirin-parallel-provider-cares` (built on `quirin-parallel-provider-plugin`).
+// Signatures and field bindings audited against Fluent Bit bundled c-ares 1.34.9
+// (`da48bebbd878116853252914d9766491449e770f`: `include/ares.h`,
+// `src/lib/ares_socket.c`, `src/lib/ares_set_socket_functions.c`,
+// `src/lib/ares_update_servers.c`, `src/lib/ares_process.c`,
+// `src/lib/ares_init.c`).
+
+// Socket creation and configuration callback registration (`ares_socket.c:424-443`).
+extern fn ares_set_socket_callback(
+    channel: ptr<mut, u8>,
+    callback: fnptr,
+    user_data: ptr<mut, u8>
+) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel callback_register sock_create_cb, #callback;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn ares_set_socket_configure_callback(
+    channel: ptr<mut, u8>,
+    callback: fnptr,
+    user_data: ptr<mut, u8>
+) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel callback_register sock_config_cb, #callback;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+// Virtual socket I/O vtable registration (`ares_set_socket_functions.c:89-137, 579-590`).
+// Mutates `channel->sock_funcs` / `channel->legacy_sock_funcs` and `sock_func_cb_data`.
+extern fn ares_set_socket_functions(
+    channel: ptr<mut, u8>,
+    funcs: ptr<const, u8>,
+    user_data: ptr<mut, u8>
+) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn ares_set_socket_functions_ex(
+    channel: ptr<mut, u8>,
+    funcs: ptr<const, u8>,
+    user_data: ptr<mut, u8>
+) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+// Server state transition callback registration (`ares_update_servers.c:1398-1406`).
+extern fn ares_set_server_state_callback(
+    channel: ptr<mut, u8>,
+    callback: fnptr,
+    user_data: ptr<mut, u8>
+) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel callback_register server_state_cb, #callback;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+// Pending-write notification callback and flush driver
+// (`ares_socket.c:445-453`, `ares_process.c:483-530`: acquires `ares_channel_lock`).
+extern fn ares_set_pending_write_cb(
+    channel: ptr<mut, u8>,
+    callback: fnptr,
+    user_data: ptr<mut, u8>
+) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel callback_register notify_pending_write_cb, #callback;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn ares_process_pending_write(channel: ptr<mut, u8>) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+// Outgoing socket local address and device bindings
+// (`ares_init.c:574-607`: each acquires and releases `ares_channel_lock`).
+extern fn ares_set_local_ip4(channel: ptr<mut, u8>, local_ip: u32) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn ares_set_local_ip6(
+    channel: ptr<mut, u8>,
+    local_ip6: ptr<const, u8>
+) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn ares_set_local_dev(
+    channel: ptr<mut, u8>,
+    local_dev_name: ptr<const, u8>
+) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
