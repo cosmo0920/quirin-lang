@@ -170,19 +170,33 @@ fn run_with_sources_impl(
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
+    // Read both streams while the fixture runs: a full pipe would block it
+    // until the deadline.
+    let stdout = drain(child.stdout.take().unwrap());
+    let stderr = drain(child.stderr.take().unwrap());
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
-    while child.try_wait().unwrap().is_none() {
+    let mut timed_out = false;
+    let status = loop {
+        if let Some(status) = child.try_wait().unwrap() {
+            break status;
+        }
         if std::time::Instant::now() >= deadline {
+            timed_out = true;
             child.kill().unwrap();
-            let output = child.wait_with_output().unwrap();
-            panic!(
-                "Windows thread fixture timed out: {output:?}; artifact: {}",
-                c.display()
-            );
+            break child.wait().unwrap();
         }
         std::thread::sleep(std::time::Duration::from_millis(10));
-    }
-    let mut output = child.wait_with_output().unwrap();
+    };
+    let mut output = Output {
+        status,
+        stdout: stdout.join().unwrap(),
+        stderr: stderr.join().unwrap(),
+    };
+    assert!(
+        !timed_out,
+        "Windows thread fixture timed out: {output:?}; artifact: {}",
+        c.display()
+    );
     // CRT text streams use CRLF; trace contents are platform-independent.
     output.stdout = String::from_utf8(output.stdout)
         .unwrap()
@@ -194,4 +208,12 @@ fn run_with_sources_impl(
         .into_bytes();
     fs::remove_dir_all(directory).unwrap();
     output
+}
+
+fn drain(mut stream: impl std::io::Read + Send + 'static) -> std::thread::JoinHandle<Vec<u8>> {
+    std::thread::spawn(move || {
+        let mut bytes = Vec::new();
+        stream.read_to_end(&mut bytes).unwrap();
+        bytes
+    })
 }
