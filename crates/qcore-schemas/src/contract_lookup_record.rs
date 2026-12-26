@@ -300,6 +300,63 @@ mod tests {
         let mut scalar = environment();
         scalar.set_link_resolution_sha256(Some("00".into()));
         assert_ne!(scalar.restricted_sha256(&names).unwrap(), digest);
+        // An active target specialization moves it whatever the names.
+        let specialized = environment().specialize_for_target("x86_64-pc-windows-msvc");
+        assert_ne!(specialized.restricted_sha256(&names).unwrap(), digest);
+        // Inline `quant variant` contracts move it for a looked-up name and
+        // leave it unchanged for an unlooked-up name (Card CF4).
+        let qv_contract = crate::quant_variant_contract::QuantVariantContract {
+            subject_param: Some(0),
+            arms: vec![
+                crate::quant_variant_contract::QuantVariantArm {
+                    relation: crate::relational_post::ReturnRelation {
+                        op: crate::relational_post::RelationOp::Eq,
+                        constant: 0,
+                    },
+                    fragment: crate::quant_variant_contract::QuantVariantFragment::Custody {
+                        param: 0,
+                    },
+                },
+                crate::quant_variant_contract::QuantVariantArm {
+                    relation: crate::relational_post::ReturnRelation {
+                        op: crate::relational_post::RelationOp::Ne,
+                        constant: 0,
+                    },
+                    fragment: crate::quant_variant_contract::QuantVariantFragment::None,
+                },
+            ],
+            base_contract: crate::contract::ResourceFunctionContract::from(
+                ResourceApiKind::Neutral,
+            ),
+        };
+        let mut qv_named = environment();
+        qv_named.insert_quant_variant("absent", qv_contract.clone());
+        assert!(qv_named.holds_name("absent"));
+        assert_ne!(qv_named.restricted_sha256(&names).unwrap(), digest);
+        let mut qv_modified = qv_named.clone();
+        let mut qv_alt = qv_contract.clone();
+        qv_alt.arms[0].fragment =
+            crate::quant_variant_contract::QuantVariantFragment::Written { param: 0 };
+        qv_modified.insert_quant_variant("absent", qv_alt);
+        assert_ne!(
+            qv_modified.restricted_sha256(&names).unwrap(),
+            qv_named.restricted_sha256(&names).unwrap()
+        );
+        let mut qv_elsewhere = environment();
+        qv_elsewhere.insert_quant_variant("other_fn", qv_contract);
+        assert_eq!(qv_elsewhere.restricted_sha256(&names).unwrap(), digest);
+        // `holds_name` also sees platform-only overrides.
+        let mut platform_only = ResourceContracts::default();
+        platform_only.insert_platform_contract(
+            "only_nt",
+            crate::contract::PlatformScope {
+                platforms: vec![crate::contract::ContractPlatform::Nt],
+                negated: false,
+            },
+            crate::contract::ResourceFunctionContract::from(ResourceApiKind::Release),
+            None,
+        );
+        assert!(platform_only.holds_name("only_nt"));
         // Computing it is not a read.
         let (recorded, recorder) = environment().with_lookup_recorder();
         assert_eq!(recorded.restricted_sha256(&names).unwrap(), digest);

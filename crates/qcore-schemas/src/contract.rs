@@ -2350,6 +2350,43 @@ impl ResourceContracts {
     ///
     /// An entry that does not serialize.
     pub fn restricted_sha256(&self, names: &BTreeSet<String>) -> Result<String, String> {
+        // Destructure every field so any new table or scalar added to
+        // `ResourceContracts` must be explicitly accounted for here.
+        let Self {
+            lookups: _,
+            functions,
+            inferred_imports,
+            cross_unit_import_identities,
+            cross_unit_import_obligations,
+            cross_unit_relational_imports,
+            link_resolution_sha256,
+            source_assumptions: _,
+            inclusion_evidence: _,
+            pending_review,
+            revision,
+            pin_mismatch,
+            library_version,
+            contract_dependency,
+            refuted_by_body,
+            relational,
+            quant_variants,
+            retaining,
+            guarded_retaining,
+            declared_guarded,
+            inferred_lifetimes,
+            lifetime_imports,
+            cell_frames_accepted,
+            superseded,
+            contract_conflict,
+            result_ranges,
+            member_effects,
+            keep_or_deliver,
+            owned_unless,
+            written_on_return,
+            platform_functions,
+            active_target,
+        } = self;
+
         fn entry<V: Serialize>(
             map: &BTreeMap<String, V>,
             name: &str,
@@ -2362,71 +2399,81 @@ impl ResourceContracts {
         }
         let mut entries = serde_json::Map::new();
         for name in names {
-            let tables = serde_json::json!({
-                "functions": entry(&self.functions, name)?,
-                "inferred_imports": entry(&self.inferred_imports, name)?,
-                "cross_unit_import_identities": entry(&self.cross_unit_import_identities, name)?,
-                "pending_review": entry(&self.pending_review, name)?,
-                "revision": entry(&self.revision, name)?,
-                "pin_mismatch": entry(&self.pin_mismatch, name)?,
-                "library_version": entry(&self.library_version, name)?,
-                "refuted_by_body": entry(&self.refuted_by_body, name)?,
-                "relational": entry(&self.relational, name)?,
-                "retaining": entry(&self.retaining, name)?,
-                "guarded_retaining": entry(&self.guarded_retaining, name)?,
-                "declared_guarded": self.declared_guarded.contains(name),
-                "inferred_lifetimes": entry(&self.inferred_lifetimes, name)?,
-                "lifetime_imports": entry(&self.lifetime_imports, name)?,
-                "superseded": entry(&self.superseded, name)?,
-                "contract_conflict": entry(&self.contract_conflict, name)?,
-                "result_ranges": entry(&self.result_ranges, name)?,
-                "member_effects": entry(&self.member_effects, name)?,
-                "keep_or_deliver": entry(&self.keep_or_deliver, name)?,
+            let mut tables = serde_json::json!({
+                "functions": entry(functions, name)?,
+                "inferred_imports": entry(inferred_imports, name)?,
+                "cross_unit_import_identities": entry(cross_unit_import_identities, name)?,
+                "pending_review": entry(pending_review, name)?,
+                "revision": entry(revision, name)?,
+                "pin_mismatch": entry(pin_mismatch, name)?,
+                "library_version": entry(library_version, name)?,
+                "refuted_by_body": entry(refuted_by_body, name)?,
+                "relational": entry(relational, name)?,
+                "retaining": entry(retaining, name)?,
+                "guarded_retaining": entry(guarded_retaining, name)?,
+                "declared_guarded": declared_guarded.contains(name),
+                "inferred_lifetimes": entry(inferred_lifetimes, name)?,
+                "lifetime_imports": entry(lifetime_imports, name)?,
+                "superseded": entry(superseded, name)?,
+                "contract_conflict": entry(contract_conflict, name)?,
+                "result_ranges": entry(result_ranges, name)?,
+                "member_effects": entry(member_effects, name)?,
+                "keep_or_deliver": entry(keep_or_deliver, name)?,
             });
-            // Card QUIRIN-AUDIT-CONNECT: a name with declared dependencies
-            // adds its entry; every other name hashes exactly as before.
-            let mut tables = tables;
+            // Inline `quant variant { ... };` contracts (§C04.13.2a): a name
+            // with a variant contract adds its entry; every other name hashes
+            // exactly as before.
+            if let Some(variant) = quant_variants.get(name) {
+                tables["quant_variants"] =
+                    serde_json::to_value(variant).map_err(|error| error.to_string())?;
+            }
             // Card R130-CFL-ARENA-EXT: likewise an owned-unless declaration.
-            if let Some(declaration) = self.owned_unless.get(name) {
+            if let Some(declaration) = owned_unless.get(name) {
                 tables["owned_unless"] =
                     serde_json::to_value(declaration).map_err(|error| error.to_string())?;
             }
             // Card OUT-PARAM-ON-RETURN-INIT: likewise a return-correlated
             // write.
-            if let Some(written) = self.written_on_return.get(name) {
+            if let Some(written) = written_on_return.get(name) {
                 tables["written_on_return"] =
                     serde_json::to_value(written).map_err(|error| error.to_string())?;
             }
-            if let Some(dependencies) = self.contract_dependency.get(name) {
+            // Card QUIRIN-AUDIT-CONNECT: a name with declared dependencies
+            // adds its entry; every other name hashes exactly as before.
+            if let Some(dependencies) = contract_dependency.get(name) {
                 tables["contract_dependency"] =
                     serde_json::to_value(dependencies).map_err(|error| error.to_string())?;
             }
             // Card CROSS-UNIT-OBLIGATION-CARRY: likewise an import's residual
             // obligations.
-            if let Some(obligations) = self.cross_unit_import_obligations.get(name) {
+            if let Some(obligations) = cross_unit_import_obligations.get(name) {
                 tables["cross_unit_import_obligations"] =
                     serde_json::to_value(obligations).map_err(|error| error.to_string())?;
             }
             // Card CROSS-UNIT-RELATIONAL-IMPORT: likewise an imported
             // relational disposition.
-            if let Some(import) = self.cross_unit_relational_imports.get(name) {
+            if let Some(import) = cross_unit_relational_imports.get(name) {
                 tables["cross_unit_relational_imports"] =
                     serde_json::to_value(import).map_err(|error| error.to_string())?;
             }
             // Likewise a `[[quant #platform ...]]` override: the analyzer reads
             // it in place of the default entry under its target.
-            if let Some(overrides) = self.platform_functions.get(name) {
+            if let Some(overrides) = platform_functions.get(name) {
                 tables["platform_functions"] =
                     serde_json::to_value(overrides).map_err(|error| error.to_string())?;
             }
             entries.insert(name.clone(), tables);
         }
+        let mut scalars = serde_json::json!({
+            "link_resolution_sha256": link_resolution_sha256,
+            "cell_frames_accepted": cell_frames_accepted,
+        });
+        if let Some(target) = active_target {
+            scalars["active_target"] = serde_json::Value::String(target.clone());
+        }
         let value = serde_json::json!({
             "schema": "quirin-restricted-environment/1",
-            "scalars": {
-                "link_resolution_sha256": self.link_resolution_sha256,
-                "cell_frames_accepted": self.cell_frames_accepted,
-            },
+            "scalars": scalars,
             "names": entries,
         });
         serde_json::to_vec(&value)
@@ -2438,31 +2485,66 @@ impl ResourceContracts {
     /// `name` (the check of a recorded `found`). Not a read.
     #[must_use]
     pub fn holds_name(&self, name: &str) -> bool {
-        self.functions.contains_key(name)
-            || self.inferred_imports.contains_key(name)
-            || self.cross_unit_import_identities.contains_key(name)
-            || self.cross_unit_import_obligations.contains_key(name)
-            || self.cross_unit_relational_imports.contains_key(name)
-            || self.pending_review.contains_key(name)
-            || self.revision.contains_key(name)
-            || self.pin_mismatch.contains_key(name)
-            || self.library_version.contains_key(name)
-            || self.contract_dependency.contains_key(name)
-            || self.refuted_by_body.contains_key(name)
-            || self.relational.contains_key(name)
-            || self.quant_variants.contains_key(name)
-            || self.retaining.contains_key(name)
-            || self.guarded_retaining.contains_key(name)
-            || self.declared_guarded.contains(name)
-            || self.inferred_lifetimes.contains_key(name)
-            || self.lifetime_imports.contains_key(name)
-            || self.superseded.contains_key(name)
-            || self.contract_conflict.contains_key(name)
-            || self.result_ranges.contains_key(name)
-            || self.member_effects.contains_key(name)
-            || self.keep_or_deliver.contains_key(name)
-            || self.owned_unless.contains_key(name)
-            || self.written_on_return.contains_key(name)
+        let Self {
+            lookups: _,
+            functions,
+            inferred_imports,
+            cross_unit_import_identities,
+            cross_unit_import_obligations,
+            cross_unit_relational_imports,
+            link_resolution_sha256: _,
+            source_assumptions: _,
+            inclusion_evidence: _,
+            pending_review,
+            revision,
+            pin_mismatch,
+            library_version,
+            contract_dependency,
+            refuted_by_body,
+            relational,
+            quant_variants,
+            retaining,
+            guarded_retaining,
+            declared_guarded,
+            inferred_lifetimes,
+            lifetime_imports,
+            cell_frames_accepted: _,
+            superseded,
+            contract_conflict,
+            result_ranges,
+            member_effects,
+            keep_or_deliver,
+            owned_unless,
+            written_on_return,
+            platform_functions,
+            active_target: _,
+        } = self;
+        functions.contains_key(name)
+            || inferred_imports.contains_key(name)
+            || cross_unit_import_identities.contains_key(name)
+            || cross_unit_import_obligations.contains_key(name)
+            || cross_unit_relational_imports.contains_key(name)
+            || pending_review.contains_key(name)
+            || revision.contains_key(name)
+            || pin_mismatch.contains_key(name)
+            || library_version.contains_key(name)
+            || contract_dependency.contains_key(name)
+            || refuted_by_body.contains_key(name)
+            || relational.contains_key(name)
+            || quant_variants.contains_key(name)
+            || retaining.contains_key(name)
+            || guarded_retaining.contains_key(name)
+            || declared_guarded.contains(name)
+            || inferred_lifetimes.contains_key(name)
+            || lifetime_imports.contains_key(name)
+            || superseded.contains_key(name)
+            || contract_conflict.contains_key(name)
+            || result_ranges.contains_key(name)
+            || member_effects.contains_key(name)
+            || keep_or_deliver.contains_key(name)
+            || owned_unless.contains_key(name)
+            || written_on_return.contains_key(name)
+            || platform_functions.contains_key(name)
     }
 
     #[must_use]

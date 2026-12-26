@@ -751,3 +751,83 @@ fn a_tree_digest_covers_every_file_by_path() {
     fs::rename(scratch.0.join("sub/b.json"), scratch.0.join("sub/c.json")).unwrap();
     assert_ne!(two, tree_sha256(&scratch.0).unwrap());
 }
+
+#[test]
+fn restricted_stage_identity_invalidates_on_quant_variants_change() {
+    use qcore_c_gateway::legacy_c::ResourceApiKind;
+    use qcore_schemas::contract::ResourceFunctionContract;
+    use qcore_schemas::quant_variant_contract::{
+        QuantVariantArm, QuantVariantContract, QuantVariantFragment,
+    };
+    use qcore_schemas::relational_post::{RelationOp, ReturnRelation};
+
+    let make_qv = |fragment| QuantVariantContract {
+        subject_param: Some(0),
+        arms: vec![
+            QuantVariantArm {
+                relation: ReturnRelation {
+                    op: RelationOp::Eq,
+                    constant: 0,
+                },
+                fragment,
+            },
+            QuantVariantArm {
+                relation: ReturnRelation {
+                    op: RelationOp::Ne,
+                    constant: 0,
+                },
+                fragment: QuantVariantFragment::None,
+            },
+        ],
+        base_contract: ResourceFunctionContract::from(ResourceApiKind::Neutral),
+    };
+    let mut env1 = ResourceContracts::default();
+    env1.insert_quant_variant("qv_fn", make_qv(QuantVariantFragment::Custody { param: 0 }));
+    let mut env2 = ResourceContracts::default();
+    env2.insert_quant_variant("qv_fn", make_qv(QuantVariantFragment::Written { param: 0 }));
+
+    let mut record = UnitLookupRecord {
+        found: BTreeSet::from(["qv_fn".to_owned()]),
+        ..Default::default()
+    };
+    let id1 = stage_identity(
+        Stage::First,
+        &env1,
+        Scope::Restricted(std::slice::from_ref(&record)),
+        &[],
+        "0".repeat(64),
+    )
+    .unwrap();
+    let id2 = stage_identity(
+        Stage::First,
+        &env2,
+        Scope::Restricted(std::slice::from_ref(&record)),
+        &[],
+        "0".repeat(64),
+    )
+    .unwrap();
+    assert_ne!(id1.environment_sha256, id2.environment_sha256);
+
+    record.found.clear();
+    record.missed.insert("unrelated".to_owned());
+    let id1_unrelated = stage_identity(
+        Stage::First,
+        &env1,
+        Scope::Restricted(std::slice::from_ref(&record)),
+        &[],
+        "0".repeat(64),
+    )
+    .unwrap();
+    let id2_unrelated = stage_identity(
+        Stage::First,
+        &env2,
+        Scope::Restricted(std::slice::from_ref(&record)),
+        &[],
+        "0".repeat(64),
+    )
+    .unwrap();
+    assert_eq!(
+        id1_unrelated.environment_sha256,
+        id2_unrelated.environment_sha256
+    );
+}

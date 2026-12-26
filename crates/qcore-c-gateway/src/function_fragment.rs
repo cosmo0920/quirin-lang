@@ -1047,15 +1047,24 @@ pub fn contracts_digest(contracts: &ResourceContracts) -> String {
         .unwrap_or_default()
 }
 
-/// Symbol-scoped SHA-256 over ONLY the contracts for `symbols`.
+/// Symbol-scoped SHA-256 over ONLY the contracts for `symbols`, covering
+/// every contract table consulted for a symbol.
 fn symbols_contracts_digest(symbols: &BTreeSet<&str>, contracts: &ResourceContracts) -> String {
-    let slice: Vec<(&str, Option<&ResourceFunctionContract>)> = symbols
+    let slice: Vec<_> = symbols
         .iter()
-        .map(|&sym| (sym, contracts.functions().get(sym)))
+        .map(|&sym| {
+            (
+                sym,
+                contracts.functions().get(sym),
+                contracts.relational_contract(sym),
+                contracts.quant_variant_contract(sym),
+                contracts.retaining().get(sym),
+                contracts.owned_unless(sym),
+                contracts.written_on_return(sym),
+            )
+        })
         .collect();
-    serde_json::to_vec(&slice)
-        .map(|bytes| qcore_schemas::sha256_hex(&bytes))
-        .unwrap_or_default()
+    qcore_schemas::sha256_hex(&serde_json::to_vec(&slice).expect("serializable contracts"))
 }
 
 /// Symbol-scoped SHA-256 over ONLY the contracts for `function` and its
@@ -1087,19 +1096,7 @@ pub fn unit_contracts_digest(
             symbols.insert(callee.as_str());
         }
     }
-    // Stage 1's initialization observations consult both the ordinary and the
-    // return-code-specific out modes. Neither kind may survive a changed callee.
-    let selected: Vec<_> = symbols
-        .into_iter()
-        .map(|symbol| {
-            (
-                symbol,
-                contracts.functions().get(symbol),
-                contracts.relational_contract(symbol),
-            )
-        })
-        .collect();
-    qcore_schemas::sha256_hex(&serde_json::to_vec(&selected).expect("serializable contracts"))
+    symbols_contracts_digest(&symbols, contracts)
 }
 
 fn run_typed_unit_analysis(
@@ -1751,5 +1748,186 @@ int public_api(void) { return helper(); }
         assert!(manifest.caller_expectations.is_empty());
 
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    fn sample_manifest_entry(function: &str, direct_callees: &[&str]) -> FunctionManifestEntry {
+        FunctionManifestEntry {
+            source_observations: Vec::new(),
+            function: function.to_owned(),
+            linkage: FunctionLinkage::External,
+            definition_line: 1,
+            direct_callees: direct_callees.iter().map(|s| (*s).to_owned()).collect(),
+            fragment_id: ObjectId::try_from("a".repeat(64)).expect("valid object id"),
+            has_cfg: true,
+        }
+    }
+
+    #[test]
+    fn quant_variants_contract_changes_both_function_and_unit_digests() {
+        use qcore_schemas::quant_variant_contract::{
+            QuantVariantArm, QuantVariantContract, QuantVariantFragment,
+        };
+        use qcore_schemas::relational_post::{RelationOp, ReturnRelation};
+
+        let callees = vec!["callee_qv".to_owned()];
+        let manifest_entries = vec![sample_manifest_entry("caller", &["callee_qv"])];
+
+        let mut contracts = ResourceContracts::default();
+        let fn_before = function_contracts_digest("caller", &callees, &contracts);
+        let unit_before = unit_contracts_digest(&manifest_entries, &contracts);
+
+        // Adding a quant_variant contract on a consulted callee must invalidate both digests.
+        let qv_v1 = QuantVariantContract {
+            subject_param: Some(0),
+            arms: vec![
+                QuantVariantArm {
+                    relation: ReturnRelation {
+                        op: RelationOp::Eq,
+                        constant: 0,
+                    },
+                    fragment: QuantVariantFragment::Out {
+                        param: 0,
+                        nullable: false,
+                    },
+                },
+                QuantVariantArm {
+                    relation: ReturnRelation {
+                        op: RelationOp::Ne,
+                        constant: 0,
+                    },
+                    fragment: QuantVariantFragment::None,
+                },
+            ],
+            base_contract: ResourceFunctionContract::default(),
+        };
+        contracts.insert_quant_variant("callee_qv", qv_v1);
+        let fn_after_add = function_contracts_digest("caller", &callees, &contracts);
+        let unit_after_add = unit_contracts_digest(&manifest_entries, &contracts);
+        assert_ne!(fn_before, fn_after_add);
+        assert_ne!(unit_before, unit_after_add);
+
+        // Mutating the quant_variant contract on the consulted callee must invalidate both again.
+        let qv_v2 = QuantVariantContract {
+            subject_param: Some(0),
+            arms: vec![
+                QuantVariantArm {
+                    relation: ReturnRelation {
+                        op: RelationOp::Eq,
+                        constant: 0,
+                    },
+                    fragment: QuantVariantFragment::Written { param: 0 },
+                },
+                QuantVariantArm {
+                    relation: ReturnRelation {
+                        op: RelationOp::Ne,
+                        constant: 0,
+                    },
+                    fragment: QuantVariantFragment::None,
+                },
+            ],
+            base_contract: ResourceFunctionContract::default(),
+        };
+        contracts.insert_quant_variant("callee_qv", qv_v2);
+        let fn_after_mutate = function_contracts_digest("caller", &callees, &contracts);
+        let unit_after_mutate = unit_contracts_digest(&manifest_entries, &contracts);
+        assert_ne!(fn_after_add, fn_after_mutate);
+        assert_ne!(unit_after_add, unit_after_mutate);
+
+        // Adding a quant_variant contract on an unrelated symbol must not change either digest.
+        contracts.insert_quant_variant(
+            "unrelated_callee",
+            QuantVariantContract {
+                subject_param: Some(0),
+                arms: vec![
+                    QuantVariantArm {
+                        relation: ReturnRelation {
+                            op: RelationOp::Eq,
+                            constant: 0,
+                        },
+                        fragment: QuantVariantFragment::Custody { param: 0 },
+                    },
+                    QuantVariantArm {
+                        relation: ReturnRelation {
+                            op: RelationOp::Ne,
+                            constant: 0,
+                        },
+                        fragment: QuantVariantFragment::None,
+                    },
+                ],
+                base_contract: ResourceFunctionContract::default(),
+            },
+        );
+        assert_eq!(
+            fn_after_mutate,
+            function_contracts_digest("caller", &callees, &contracts)
+        );
+        assert_eq!(
+            unit_after_mutate,
+            unit_contracts_digest(&manifest_entries, &contracts)
+        );
+    }
+
+    #[test]
+    fn written_on_return_contract_changes_both_function_and_unit_digests() {
+        use qcore_schemas::relational_post::{RelationOp, ReturnRelation, WrittenOnReturn};
+
+        let callees = vec!["callee_wor".to_owned()];
+        let manifest_entries = vec![sample_manifest_entry("caller", &["callee_wor"])];
+
+        let mut contracts = ResourceContracts::default();
+        let fn_before = function_contracts_digest("caller", &callees, &contracts);
+        let unit_before = unit_contracts_digest(&manifest_entries, &contracts);
+
+        // Adding a written_on_return contract on a consulted callee must invalidate both digests.
+        contracts.insert_written_on_return(
+            "callee_wor",
+            vec![WrittenOnReturn {
+                parameter: 0,
+                relation: ReturnRelation {
+                    op: RelationOp::Eq,
+                    constant: 0,
+                },
+            }],
+        );
+        let fn_after_add = function_contracts_digest("caller", &callees, &contracts);
+        let unit_after_add = unit_contracts_digest(&manifest_entries, &contracts);
+        assert_ne!(fn_before, fn_after_add);
+        assert_ne!(unit_before, unit_after_add);
+
+        // Mutating the written_on_return contract on the consulted callee must invalidate both again.
+        contracts.insert_written_on_return(
+            "callee_wor",
+            vec![WrittenOnReturn {
+                parameter: 1,
+                relation: ReturnRelation {
+                    op: RelationOp::Ge,
+                    constant: 0,
+                },
+            }],
+        );
+        let fn_after_mutate = function_contracts_digest("caller", &callees, &contracts);
+        let unit_after_mutate = unit_contracts_digest(&manifest_entries, &contracts);
+        assert_ne!(fn_after_add, fn_after_mutate);
+        assert_ne!(unit_after_add, unit_after_mutate);
+
+        // Adding a written_on_return contract on an unrelated symbol must not change either digest.
+        contracts.insert_written_on_return(
+            "unrelated_callee",
+            vec![WrittenOnReturn {
+                parameter: 0,
+                relation: ReturnRelation {
+                    op: RelationOp::Eq,
+                    constant: 0,
+                },
+            }],
+        );
+        assert_eq!(
+            fn_after_mutate,
+            function_contracts_digest("caller", &callees, &contracts)
+        );
+        assert_eq!(
+            unit_after_mutate,
+            unit_contracts_digest(&manifest_entries, &contracts)
+        );
     }
 }

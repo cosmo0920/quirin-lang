@@ -290,6 +290,7 @@ import QCore.FrameEffectBinding
 import QCore.FrameHelperTask
 import QCore.FrameHolderOneDeclaration
 import QCore.FrameInteriorCustody
+import QCore.FragmentCacheSoundness
 import QCore.FragmentFunctionLink
 import QCore.Frontend
 import QCore.FunctionLinkerParity

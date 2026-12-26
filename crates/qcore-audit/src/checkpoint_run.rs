@@ -1416,21 +1416,35 @@ impl GroupBuilder {
 /// survive process interruption on every supported host; host-crash durability
 /// depends on the filesystem and is only requested through directory sync on Unix.
 pub(crate) fn write_atomically(path: &Path, bytes: &[u8]) -> Result<(), String> {
-    let temporary = path.with_extension("qo.partial");
-    let mut file = fs::File::create(&temporary)
-        .map_err(|error| format!("{}: {error}", temporary.display()))?;
-    file.write_all(bytes)
-        .map_err(|error| format!("{}: {error}", temporary.display()))?;
-    file.sync_all()
-        .map_err(|error| format!("{}: {error}", temporary.display()))?;
-    drop(file);
-    fs::rename(&temporary, path).map_err(|error| format!("{}: {error}", path.display()))?;
+    static NEXT_TEMP_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let seq = NEXT_TEMP_ID.fetch_add(1, Ordering::Relaxed);
+    let pid = std::process::id();
+    let stem = path
+        .file_stem()
+        .map(|s| s.to_string_lossy())
+        .unwrap_or_else(|| std::borrow::Cow::Borrowed("checkpoint"));
+    let parent = path
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    let temporary = parent.join(format!("{stem}.{pid}.{seq}.qo.partial"));
+    let written = (|| -> Result<(), String> {
+        let mut file = fs::File::create(&temporary)
+            .map_err(|error| format!("{}: {error}", temporary.display()))?;
+        file.write_all(bytes)
+            .map_err(|error| format!("{}: {error}", temporary.display()))?;
+        file.sync_all()
+            .map_err(|error| format!("{}: {error}", temporary.display()))?;
+        drop(file);
+        fs::rename(&temporary, path).map_err(|error| format!("{}: {error}", path.display()))?;
+        Ok(())
+    })();
+    if let Err(error) = written {
+        let _ = fs::remove_file(&temporary);
+        return Err(error);
+    }
     #[cfg(unix)]
     {
-        let parent = path
-            .parent()
-            .filter(|parent| !parent.as_os_str().is_empty())
-            .unwrap_or_else(|| Path::new("."));
         fs::File::open(parent)
             .and_then(|directory| directory.sync_all())
             .map_err(|error| format!("{}: {error}", parent.display()))?;
@@ -1704,5 +1718,64 @@ mod tests {
                 "{recorded:?} vs {current:?}"
             );
         }
+    }
+
+    #[test]
+    fn atomic_checkpoint_writes_replace_cleanly_and_clean_up_on_error() {
+        let out = scratch("atomic-write");
+        let path = out.join("unit.qo");
+        let first = crate::checkpoint::tests::sample().to_bytes().unwrap();
+        super::write_atomically(&path, &first).unwrap();
+        assert_eq!(fs::read(&path).unwrap(), first);
+        assert_eq!(entries(&out), vec!["unit.qo"]);
+
+        let mut second_cp = crate::checkpoint::tests::sample();
+        second_cp.provenance.wall_time_ms = 42;
+        let second = second_cp.to_bytes().unwrap();
+        super::write_atomically(&path, &second).unwrap();
+        assert_eq!(fs::read(&path).unwrap(), second);
+        assert_eq!(entries(&out), vec!["unit.qo"]);
+
+        // If rename fails (target is a directory), the `.qo.partial` temp file is cleaned up.
+        let dir_target = out.join("dir_target.qo");
+        fs::create_dir(&dir_target).unwrap();
+        assert!(super::write_atomically(&dir_target, &second).is_err());
+        assert_eq!(entries(&out), vec!["dir_target.qo", "unit.qo"]);
+        fs::remove_dir_all(&out).unwrap();
+    }
+
+    #[test]
+    fn contract_set_and_quant_variant_changes_invalidate_checkpoint_keys() {
+        let base = crate::checkpoint::tests::sample().identity.run;
+        assert_eq!(run_difference(&base, &base), None);
+
+        let mut manifest_changed = base.clone();
+        manifest_changed.contracts.manifest_sha256 = "f".repeat(64);
+        assert_eq!(
+            run_difference(&base, &manifest_changed),
+            Some("contract set")
+        );
+
+        let mut sources_changed = base.clone();
+        sources_changed.contracts.sources_sha256 = "e".repeat(64);
+        assert_eq!(
+            run_difference(&base, &sources_changed),
+            Some("contract set")
+        );
+
+        let mut refuted_changed = base.clone();
+        refuted_changed.contracts.refuted_table_sha256 = "d".repeat(64);
+        assert_eq!(
+            run_difference(&base, &refuted_changed),
+            Some("contract set")
+        );
+
+        let mut locks_changed = base.clone();
+        locks_changed.contracts.locks[0].sha256 = "9".repeat(64);
+        assert_eq!(run_difference(&base, &locks_changed), Some("contract set"));
+
+        let mut pin_changed = base.clone();
+        pin_changed.contracts.pin_evaluation_sha256 = "8".repeat(64);
+        assert_eq!(run_difference(&base, &pin_changed), Some("contract set"));
     }
 }

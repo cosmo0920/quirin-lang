@@ -850,7 +850,22 @@ fn validate_payloads(
     }
     global.assumptions.to_json()?;
     global.revision_template.to_json()?;
+    if let Some(value) = &global.member_fold {
+        value.to_json()?;
+    }
+    if let Some(value) = &global.bounds_selection {
+        value.to_json()?;
+    }
     if let Some(value) = &contracts.provider_selection {
+        value.to_json()?;
+    }
+    for value in &contracts.callback_members {
+        value.to_json()?;
+    }
+    for value in &contracts.bounds_rows {
+        value.to_json()?;
+    }
+    for value in &contracts.bounds_evidence {
         value.to_json()?;
     }
     for section in steps {
@@ -1890,5 +1905,63 @@ pub(crate) mod tests {
         expected.push('\n');
         assert_eq!(out, expected);
         assert!(report_frame(&json!({"units": [], "zz": 1})).is_err());
+    }
+
+    #[test]
+    fn schema_five_and_six_binary_payloads_are_validated_fail_closed() {
+        let bad = BinaryValue::F64Bits(f64::NAN.to_bits());
+        let cases: Vec<(&str, Checkpoint)> = vec![
+            ("global.member_fold", {
+                let mut cp = sample();
+                cp.global.member_fold = Some(bad.clone());
+                cp
+            }),
+            ("global.bounds_selection", {
+                let mut cp = sample();
+                cp.global.bounds_selection = Some(bad.clone());
+                cp
+            }),
+            ("contracts.callback_members", {
+                let mut cp = sample();
+                cp.contracts.callback_members = vec![bad.clone()];
+                cp
+            }),
+            ("contracts.bounds_rows", {
+                let mut cp = sample();
+                cp.contracts.bounds_rows = vec![bad.clone()];
+                cp
+            }),
+            ("contracts.bounds_evidence", {
+                let mut cp = sample();
+                cp.contracts.bounds_evidence = vec![bad];
+                cp
+            }),
+        ];
+        let dir = std::env::temp_dir().join(format!(
+            "qcore-checkpoint-payload-validation-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        for (label, cp) in cases {
+            assert!(
+                cp.to_bytes().is_err(),
+                "{label}: to_bytes must refuse invalid BinaryValue"
+            );
+            // Even if assembled directly, from_bytes and CheckpointReader::verify refuse it.
+            let raw = assemble(cp.encode_sections().unwrap()).unwrap();
+            assert!(
+                Checkpoint::from_bytes(&raw).is_err(),
+                "{label}: from_bytes must refuse invalid BinaryValue"
+            );
+            let path = dir.join(format!("{label}.qo"));
+            std::fs::write(&path, &raw).unwrap();
+            let mut reader = CheckpointReader::open(&path).unwrap();
+            assert!(
+                reader.verify().is_err(),
+                "{label}: CheckpointReader::verify must refuse invalid BinaryValue"
+            );
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

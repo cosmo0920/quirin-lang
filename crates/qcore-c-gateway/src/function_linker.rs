@@ -882,6 +882,24 @@ fn audit_single_component(
     // unchanged and reuses the binary `.qc` component verdict without loading
     // function bodies.
     let has_run_facts = ctx.member_facts.is_some() || ctx.sync_facts.is_some();
+    let member_facts_digest = ctx
+        .member_facts
+        .as_deref()
+        .map(|facts| {
+            postcard::to_allocvec(facts)
+                .map(|bytes| qcore_schemas::sha256_hex(&bytes))
+                .map_err(|e| format!("component cache key member_facts encode: {e}"))
+        })
+        .transpose()?;
+    let sync_facts_digest = ctx
+        .sync_facts
+        .as_deref()
+        .map(|facts| {
+            postcard::to_allocvec(facts)
+                .map(|bytes| qcore_schemas::sha256_hex(&bytes))
+                .map_err(|e| format!("component cache key sync_facts encode: {e}"))
+        })
+        .transpose()?;
     let cache_key = component_cache_key(
         &planned_members,
         &consulted_symbols,
@@ -889,6 +907,8 @@ fn audit_single_component(
         refutation_table,
         &callee_imports,
         ctx.enforce_link_standing,
+        member_facts_digest.as_deref(),
+        sync_facts_digest.as_deref(),
     )?;
     if !has_run_facts
         && !ctx.enforce_link_standing
@@ -979,14 +999,16 @@ fn audit_single_component(
             component_verdicts.push((planned.qualified_name.clone(), verdict_record.clone()));
             results.insert(planned.qualified_name.clone(), verdict_record);
         }
-        let _ = store.write_component_cache(
-            &cache_key,
-            &CachedComponentVerdict {
-                verdicts: component_verdicts,
-                validated_summaries: validated_summaries.clone(),
-                refutations: refutations.clone(),
-            },
-        );
+        if !has_run_facts && !ctx.enforce_link_standing {
+            let _ = store.write_component_cache(
+                &cache_key,
+                &CachedComponentVerdict {
+                    verdicts: component_verdicts,
+                    validated_summaries: validated_summaries.clone(),
+                    refutations: refutations.clone(),
+                },
+            );
+        }
         drop(loaded);
         return Ok(ComponentAuditOutcome {
             validated_summaries,
@@ -1159,22 +1181,24 @@ fn audit_single_component(
     }
 
     // Persist compact binary `.qc` component verdict for symbol-level reuse.
-    let component_verdicts = loaded
-        .iter()
-        .filter_map(|(planned, _)| {
-            results
-                .get(&planned.qualified_name)
-                .map(|v| (planned.qualified_name.clone(), v.clone()))
-        })
-        .collect();
-    let _ = store.write_component_cache(
-        &cache_key,
-        &CachedComponentVerdict {
-            verdicts: component_verdicts,
-            validated_summaries: validated_summaries.clone(),
-            refutations: refutations.clone(),
-        },
-    );
+    if !has_run_facts && !ctx.enforce_link_standing {
+        let component_verdicts = loaded
+            .iter()
+            .filter_map(|(planned, _)| {
+                results
+                    .get(&planned.qualified_name)
+                    .map(|v| (planned.qualified_name.clone(), v.clone()))
+            })
+            .collect();
+        let _ = store.write_component_cache(
+            &cache_key,
+            &CachedComponentVerdict {
+                verdicts: component_verdicts,
+                validated_summaries: validated_summaries.clone(),
+                refutations: refutations.clone(),
+            },
+        );
+    }
 
     // Explicitly drop loaded `.qc` fragments and temporary SCC source before
     // returning so peak memory stays bounded to one SCC at a time.
@@ -1187,6 +1211,7 @@ fn audit_single_component(
     })
 }
 
+#[allow(clippy::too_many_arguments)]
 fn component_cache_key(
     planned_members: &[&PlannedFunction],
     consulted_symbols: &BTreeSet<String>,
@@ -1194,6 +1219,8 @@ fn component_cache_key(
     refutation_table: &RefutationTable,
     callee_imports: &BTreeMap<String, ResourceFunctionContract>,
     enforce_link_standing: bool,
+    member_facts_digest: Option<&str>,
+    sync_facts_digest: Option<&str>,
 ) -> Result<String, String> {
     let member_ids: Vec<(&str, &str)> = planned_members
         .iter()
@@ -1205,13 +1232,25 @@ fn component_cache_key(
             (
                 sym.as_str(),
                 base_contracts.functions().get(sym),
+                base_contracts.relational().get(sym),
+                base_contracts.quant_variants().get(sym),
+                base_contracts.retaining().get(sym),
+                base_contracts.owned_unless(sym),
+                base_contracts.written_on_return(sym),
                 refutation_table.get(sym),
                 callee_imports.get(sym),
             )
         })
         .collect();
-    let encoded = serde_json::to_vec(&(15u32, enforce_link_standing, member_ids, symbol_slice))
-        .map_err(|e| format!("component cache key encode: {e}"))?;
+    let encoded = serde_json::to_vec(&(
+        16u32,
+        enforce_link_standing,
+        member_facts_digest,
+        sync_facts_digest,
+        member_ids,
+        symbol_slice,
+    ))
+    .map_err(|e| format!("component cache key encode: {e}"))?;
     Ok(qcore_schemas::sha256_hex(&encoded))
 }
 
