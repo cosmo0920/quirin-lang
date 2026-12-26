@@ -1,0 +1,30 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "TASK-TRACE-FAILURE-SCRIPTS",
+  "base": "376d81b6d",
+  "measured_tip": "a60e8b796",
+  "increment_paragraph": "**The source-to-trace theorem covers failing runs (TASK-TRACE-FAILURE-SCRIPTS).** [The report](../../reports/task-trace-failure-scripts/README.md) extends the task-route theorem of row R02 to scripted failures. For every program of the straight-line owned-transfer fragment, with its failure arms, and every script of refused allocations and creations, Lean proves that the run's trace passes the order check, typed worker errors included, and that an accepted program has a run under every script. The compiled route is compared with the Lean lowering on 505 programs with scripts. This is not a refinement of the Rust code or of the C, and backend join failures stay outside (TASK-TRACE-ABORTED-JOIN). No compiler behaviour, verdict or row changed.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "TASK-TRACE-FAILURE-SCRIPTS",
+      "operation": "retire",
+      "source": "docs/reports/task-trace-failure-scripts/README.md",
+      "why": "DISCHARGE (TASK-TRACE-FAILURE-SCRIPTS, docs/reports/task-trace-failure-scripts/README.md): QCore.SourceTaskFailures.lower takes a script of refused root allocations, refused creations and refused worker allocations, and the fragment has failure arms and typed worker errors with or without their Buffer. QCore.TaskTraceFailureMonitor admits those events. scripted_trace_is_ordered proves checkOrder t = 0 for every accepted program and script, and accepted_program_runs that such a run exists. compiler/tests/source_task_failure_vectors.rs compares the scripted reference run with the Lean lowering on 505 vectors, with mutations caught on both sides. Rust-Lean correspondence stays a premise and nothing is claimed of the emitted C. The backend join failure is TASK-TRACE-ABORTED-JOIN."
+    },
+    {
+      "id": "CONF-SOURCE-TRACE-REFINEMENT",
+      "operation": "amend",
+      "source": "docs/reports/task-trace-failure-scripts/README.md",
+      "text": "AMENDED by card TASK-TRACE-FAILURE-SCRIPTS: step 1 of the task route is done. QCore.SourceTaskFailures.scripted_trace_is_ordered covers every script of refused allocations and creations and typed worker errors, compared with the compiled route on 505 vectors. The split gains TASK-TRACE-ABORTED-JOIN (R02) and no longer waits for TASK-TRACE-FAILURE-SCRIPTS."
+    },
+    {
+      "id": "TASK-TRACE-ABORTED-JOIN",
+      "operation": "register",
+      "title": "The source-to-trace scripts have no backend join failure",
+      "text": "Row R02, task route. QCore.SourceTaskFailures.Script has allocation and creation decisions; TaskExecutionScript.join_outcomes (CTP-7) also lets a backend join fail, which aborts the run with no root result and leaves Buffers and children unsettled. DISCHARGE: the script gains join decisions, a monitor over QCore.TaskTraceJoinFailure's alphabet admits the terminal joinFailed event, its order check is proved 0 for every accepted program and script, and vectors compare the aborted reference run, with a mutation caught.",
+      "source": "docs/reports/task-trace-failure-scripts/README.md",
+      "recorded_by": "TASK-TRACE-FAILURE-SCRIPTS"
+    }
+  ]
+}

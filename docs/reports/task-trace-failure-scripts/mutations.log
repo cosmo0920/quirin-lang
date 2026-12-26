@@ -1,0 +1,16 @@
+caught   lowering_raises_the_wrong_builtin: exit 101; 30 of 505 rows differ from the Lean lowering; first: workers_2
+caught   checker_accepts_an_unsettled_exit: exit 101; compiler/tests/source_task_failure_vectors.rs:361:13: arms_14: reference exit retains buffer custody or unjoined observations at 0..0
+caught   reference_forgets_a_refused_allocation: exit 101; 91 of 505 rows differ from the Lean lowering; first: workers_2
+caught   reference_forgets_a_refused_creation: exit 101; 27 of 505 rows differ from the Lean lowering; first: workers_3
+caught   reference_numbers_a_refused_allocation: exit 101; 7 of 505 rows differ from the Lean lowering; first: random_17
+caught   reference_numbers_a_refused_creation: exit 101; 1 of 505 rows differ from the Lean lowering; first: recreate_first_refused
+caught   reference_ignores_worker_decisions: exit 101; 49 of 505 rows differ from the Lean lowering; first: workers_39
+caught   reference_accepts_unused_creation_decisions: exit 101; 10 of 505 rows differ from the Lean lowering; first: workers_4
+caught   lean_failed_arm_is_not_checked: exit 1; 4 vector theorems false
+caught   lean_every_worker_may_raise: exit 1; 2 vector theorems false
+caught   lean_payload_may_be_forgotten: exit 1; 1 vector theorems false
+caught   lean_refused_creation_is_silent: exit 1; 12 vector theorems false
+caught   lean_worker_decision_is_ignored: exit 1; 13 vector theorems false
+caught   lean_left_over_decisions_are_ignored: exit 1; 7 vector theorems false
+baseline rust: exit 0
+baseline lean: exit 0
