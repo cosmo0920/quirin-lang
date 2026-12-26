@@ -43,6 +43,7 @@ pub mod disjoint_footprint;
 pub mod error_region;
 pub mod executable_model;
 // Card CG29-EXECUTION-COVERAGE-AND-RECLAMATION (gateway rule 11z).
+pub mod bounded_call;
 pub mod bounds_body_standing;
 pub mod execution_coverage;
 pub mod extern_c_emit;

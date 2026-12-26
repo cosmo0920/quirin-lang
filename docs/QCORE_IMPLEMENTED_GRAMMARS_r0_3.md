@@ -600,6 +600,7 @@ statement   = acquisition
             | if_stmt                                           (* §G02i-branch *)
             | region_stmt                                       (* source.region.v1 *)
             | summary_loop                                      (* source.loop-summary.v1 *)
+            | loop_call                                         (* source.loop-summary.v1 *)
             | return ;
 
 constant    = "let", IDENT, [ ":", "i32" ], "=", [ "-" ], NAT, ";" ;
@@ -607,6 +608,8 @@ acquisition = "let", IDENT, "=", "qcore_acquire", "(",
               RESOURCE_ID, ",", BOOL, ",", ERROR_NAME, ")", ";" ;
 check       = "qcore_check", "(", BOOL, ",", ERROR_NAME, ")", ";" ;
 direct_call = FUNCTION_NAME, "(", ")", ";" ;
+loop_call   = FUNCTION_NAME, "(", argument, { ",", argument }, ")", ";" ;   (* source.loop-summary.v1 *)
+argument    = [ "-" ], NAT | IDENT ;
 drop        = "drop", RESOURCE_BINDING, ";" ;
 move        = "move", RESOURCE_BINDING, ";" ;
 return      = "return", [ [ "-" ], NAT ], ";" ;
@@ -638,8 +641,9 @@ region_stmt = "error", "region", IDENT, "{",
 - **Direct calls and C11 emission:**
   - `direct_call` must resolve to an unshadowed, zero-parameter source function in an acyclic call graph.
   - For C emission, every reachable callee must be observationally pure in the reduced model: empty resource trace, normal exit, and no moved custody payload (net-zero aggregate resource flow alone is insufficient).
-- **Summarized loops (`source.loop-summary.v1`, card `CONF-14`):** `[| #summarize |]` licenses the `for` immediately after it, at the top level of a function body. A literal or constant-`let` bound in `1 ..= 4096` is `Exact` evidence (the identity models check the unrolled body; a body that acquires runs at most once); a parameter of a fixed-width integer type is `AtMost(TYPE::MAX)` evidence, which requires a zero-net body that is the identity on custody, and is never emitted. Refusals: `Q097` (shape, exits, other body statements, inside an arm), `Q098` (bound), `Q099` (custody identity), `Q200` (nonzero-net maximum, overflow). See spec §L10.
-- **Excluded forms:** General arithmetic expressions, argument-passing calls, indirect calls, extern calls (routed to [G02d](#g02d-bounded-extern-calls) ahead of `G02`), unattributed loops, lambdas, threading, and inline `contract { ... }` blocks, empty or not (`Q021`, card `CONF-Q020-Q021-SPLIT`).
+- **Summarized loops (`source.loop-summary.v1`, card `CONF-14`):** `[| #summarize |]` licenses the `for` immediately after it, at the top level of a function body. A literal or constant-`let` bound in `1 ..= 4096` is `Exact` evidence (the identity models check the unrolled body; a body that acquires runs at most once); a parameter of a fixed-width integer type is `AtMost(TYPE::MAX)` evidence, which requires a zero-net body that is the identity on custody. Refusals: `Q097` (shape, exits, other body statements, inside an arm), `Q098` (bound), `Q099` (custody identity), `Q200` (nonzero-net maximum, overflow). See spec §L10.
+- **Calls that run a parameter-bounded loop (card `LOOP-SUMMARY-EMISSION`):** `loop_call` stands at the top level of a body and names a `unit` function of fixed-width integer parameters with at least one parameter-bounded summarized loop, whose other statements are succeeding acquisitions, drops and summarized loops. A literal argument takes the parameter's type; a constant `let` is an `i32`. `Q020` refuses a value the parameter cannot hold, a constant for a parameter that is not `i32`, and a wrong argument count; `Q098` refuses more than 262144 published custody events; `Q202` refuses a resource identity shared with the caller. The emitted function is a C loop over its parameter.
+- **Excluded forms:** General arithmetic expressions, argument-passing calls other than `loop_call`, indirect calls, extern calls (routed to [G02d](#g02d-bounded-extern-calls) ahead of `G02`), unattributed loops, lambdas, threading, and inline `contract { ... }` blocks, empty or not (`Q021`, card `CONF-Q020-Q021-SPLIT`).
 
 ### Example
 

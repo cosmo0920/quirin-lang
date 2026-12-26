@@ -1,0 +1,44 @@
+-- SPDX-License-Identifier: Apache-2.0
+--
+-- Licensed under the Apache License, Version 2.0 (the "License");
+-- you may not use this file except in compliance with the License.
+-- You may obtain a copy of the License at
+--
+--     http://www.apache.org/licenses/LICENSE-2.0
+--
+-- Unless required by applicable law or agreed to in writing, software
+-- distributed under the License is distributed on an "AS IS" BASIS,
+-- WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+-- See the License for the specific language governing permissions and
+-- limitations under the License.
+
+import QCore.SourceLoopEmission
+import QCore.Vectors.SourceLoopEmissionVectors
+
+-- Card LOOP-SUMMARY-EMISSION (review row R06): the argument-passing call and
+-- the emitted loop of `source.loop-summary.v1` (`qcore_core::bounded_call`).
+-- A model of the loop, not a refinement of the emitted C.
+
+-- The counter: exact count, no overflow, the maximum, and why `<` not `≤`.
+#print axioms QCore.SourceLoopEmission.emitted_loop_runs_exact_count
+#print axioms QCore.SourceLoopEmission.emitted_loop_never_overflows
+#print axioms QCore.SourceLoopEmission.emitted_loop_at_maximum
+#print axioms QCore.SourceLoopEmission.nonpositive_bound_runs_nothing
+#print axioms QCore.SourceLoopEmission.inclusive_loop_overflows_at_maximum
+
+-- The argument: admitted exactly in range, and its count is covered.
+#print axioms QCore.SourceLoopEmission.argument_admitted_iff
+#print axioms QCore.SourceLoopEmission.argument_above_maximum_refused
+#print axioms QCore.SourceLoopEmission.argument_below_minimum_refused
+#print axioms QCore.SourceLoopEmission.emitted_count_is_covered
+
+-- Custody over every count.
+#print axioms QCore.SourceLoopEmission.replay_append
+#print axioms QCore.SourceLoopEmission.every_count_preserves_custody
+#print axioms QCore.SourceLoopEmission.leaking_body_fails_at_second_iteration
+
+-- The Rust binding (`source_loop_emission.vectors.json`).
+#print axioms QCore.Vectors.SourceLoopEmissionVectors.argument_admitted_vectors_hold
+#print axioms QCore.Vectors.SourceLoopEmissionVectors.argument_admitted_vectors_count
+#print axioms QCore.Vectors.SourceLoopEmissionVectors.iterations_vectors_hold
+#print axioms QCore.Vectors.SourceLoopEmissionVectors.iterations_vectors_count

@@ -696,6 +696,7 @@ import QCore.SourceEnumeration
 import QCore.SourceExtensions
 import QCore.SourceLocationBuiltins
 import QCore.SourceLoop
+import QCore.SourceLoopEmission
 import QCore.SourceLoopSummary
 import QCore.SourceProfileWitness
 import QCore.SourceRecord
@@ -864,6 +865,7 @@ import QCore.Vectors.ScalarRouteBranchPruningVectors
 import QCore.Vectors.ScalarStatementFormsVectors
 import QCore.Vectors.SourceContractGateVectors
 import QCore.Vectors.SourceLocationBuiltinsVectors
+import QCore.Vectors.SourceLoopEmissionVectors
 import QCore.Vectors.SourceLoopSummaryVectors
 import QCore.Vectors.SourceReviewForIncrementOrderVectors
 import QCore.Vectors.SourceReviewObservationsVectors

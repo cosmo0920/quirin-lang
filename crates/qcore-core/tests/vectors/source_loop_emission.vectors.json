@@ -1,0 +1,464 @@
+{
+  "lean_audit": "AuditSourceLoopEmission.lean",
+  "lean_module": "QCore.SourceLoopEmission",
+  "module": "source_loop_emission",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 38,
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "signed"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "bits"
+        },
+        {
+          "lean_kind": "int",
+          "lean_type": "Int",
+          "name": "value"
+        }
+      ],
+      "lean_fn": "argumentAdmitted",
+      "lean_output_type": "Bool",
+      "name": "argument_admitted",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": false,
+          "id": "i8_below_min",
+          "input": {
+            "bits": 8,
+            "signed": true,
+            "value": -129
+          }
+        },
+        {
+          "expected": true,
+          "id": "i8_min",
+          "input": {
+            "bits": 8,
+            "signed": true,
+            "value": -128
+          }
+        },
+        {
+          "expected": true,
+          "id": "i8_one",
+          "input": {
+            "bits": 8,
+            "signed": true,
+            "value": 1
+          }
+        },
+        {
+          "expected": true,
+          "id": "i8_max",
+          "input": {
+            "bits": 8,
+            "signed": true,
+            "value": 127
+          }
+        },
+        {
+          "expected": false,
+          "id": "i8_above_max",
+          "input": {
+            "bits": 8,
+            "signed": true,
+            "value": 128
+          }
+        },
+        {
+          "expected": false,
+          "id": "i16_below_min",
+          "input": {
+            "bits": 16,
+            "signed": true,
+            "value": -32769
+          }
+        },
+        {
+          "expected": true,
+          "id": "i16_min",
+          "input": {
+            "bits": 16,
+            "signed": true,
+            "value": -32768
+          }
+        },
+        {
+          "expected": true,
+          "id": "i16_one",
+          "input": {
+            "bits": 16,
+            "signed": true,
+            "value": 1
+          }
+        },
+        {
+          "expected": true,
+          "id": "i16_max",
+          "input": {
+            "bits": 16,
+            "signed": true,
+            "value": 32767
+          }
+        },
+        {
+          "expected": false,
+          "id": "i16_above_max",
+          "input": {
+            "bits": 16,
+            "signed": true,
+            "value": 32768
+          }
+        },
+        {
+          "expected": false,
+          "id": "i32_below_min",
+          "input": {
+            "bits": 32,
+            "signed": true,
+            "value": -2147483649
+          }
+        },
+        {
+          "expected": true,
+          "id": "i32_min",
+          "input": {
+            "bits": 32,
+            "signed": true,
+            "value": -2147483648
+          }
+        },
+        {
+          "expected": true,
+          "id": "i32_one",
+          "input": {
+            "bits": 32,
+            "signed": true,
+            "value": 1
+          }
+        },
+        {
+          "expected": true,
+          "id": "i32_max",
+          "input": {
+            "bits": 32,
+            "signed": true,
+            "value": 2147483647
+          }
+        },
+        {
+          "expected": false,
+          "id": "i32_above_max",
+          "input": {
+            "bits": 32,
+            "signed": true,
+            "value": 2147483648
+          }
+        },
+        {
+          "expected": true,
+          "id": "i64_min",
+          "input": {
+            "bits": 64,
+            "signed": true,
+            "value": -9223372036854775808
+          }
+        },
+        {
+          "expected": true,
+          "id": "i64_one",
+          "input": {
+            "bits": 64,
+            "signed": true,
+            "value": 1
+          }
+        },
+        {
+          "expected": true,
+          "id": "i64_max",
+          "input": {
+            "bits": 64,
+            "signed": true,
+            "value": 9223372036854775807
+          }
+        },
+        {
+          "expected": false,
+          "id": "i64_above_max",
+          "input": {
+            "bits": 64,
+            "signed": true,
+            "value": 9223372036854775808
+          }
+        },
+        {
+          "expected": false,
+          "id": "u8_below_min",
+          "input": {
+            "bits": 8,
+            "signed": false,
+            "value": -1
+          }
+        },
+        {
+          "expected": true,
+          "id": "u8_min",
+          "input": {
+            "bits": 8,
+            "signed": false,
+            "value": 0
+          }
+        },
+        {
+          "expected": true,
+          "id": "u8_one",
+          "input": {
+            "bits": 8,
+            "signed": false,
+            "value": 1
+          }
+        },
+        {
+          "expected": true,
+          "id": "u8_max",
+          "input": {
+            "bits": 8,
+            "signed": false,
+            "value": 255
+          }
+        },
+        {
+          "expected": false,
+          "id": "u8_above_max",
+          "input": {
+            "bits": 8,
+            "signed": false,
+            "value": 256
+          }
+        },
+        {
+          "expected": false,
+          "id": "u16_below_min",
+          "input": {
+            "bits": 16,
+            "signed": false,
+            "value": -1
+          }
+        },
+        {
+          "expected": true,
+          "id": "u16_min",
+          "input": {
+            "bits": 16,
+            "signed": false,
+            "value": 0
+          }
+        },
+        {
+          "expected": true,
+          "id": "u16_one",
+          "input": {
+            "bits": 16,
+            "signed": false,
+            "value": 1
+          }
+        },
+        {
+          "expected": true,
+          "id": "u16_max",
+          "input": {
+            "bits": 16,
+            "signed": false,
+            "value": 65535
+          }
+        },
+        {
+          "expected": false,
+          "id": "u16_above_max",
+          "input": {
+            "bits": 16,
+            "signed": false,
+            "value": 65536
+          }
+        },
+        {
+          "expected": false,
+          "id": "u32_below_min",
+          "input": {
+            "bits": 32,
+            "signed": false,
+            "value": -1
+          }
+        },
+        {
+          "expected": true,
+          "id": "u32_min",
+          "input": {
+            "bits": 32,
+            "signed": false,
+            "value": 0
+          }
+        },
+        {
+          "expected": true,
+          "id": "u32_one",
+          "input": {
+            "bits": 32,
+            "signed": false,
+            "value": 1
+          }
+        },
+        {
+          "expected": true,
+          "id": "u32_max",
+          "input": {
+            "bits": 32,
+            "signed": false,
+            "value": 4294967295
+          }
+        },
+        {
+          "expected": false,
+          "id": "u32_above_max",
+          "input": {
+            "bits": 32,
+            "signed": false,
+            "value": 4294967296
+          }
+        },
+        {
+          "expected": false,
+          "id": "u64_below_min",
+          "input": {
+            "bits": 64,
+            "signed": false,
+            "value": -1
+          }
+        },
+        {
+          "expected": true,
+          "id": "u64_min",
+          "input": {
+            "bits": 64,
+            "signed": false,
+            "value": 0
+          }
+        },
+        {
+          "expected": true,
+          "id": "u64_one",
+          "input": {
+            "bits": 64,
+            "signed": false,
+            "value": 1
+          }
+        },
+        {
+          "expected": true,
+          "id": "u64_max",
+          "input": {
+            "bits": 64,
+            "signed": false,
+            "value": 18446744073709551615
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 10,
+      "fields": [
+        {
+          "lean_kind": "int",
+          "lean_type": "Int",
+          "name": "argument"
+        }
+      ],
+      "lean_fn": "iterations",
+      "lean_output_type": "Nat",
+      "name": "iterations",
+      "output_kind": "nat",
+      "vectors": [
+        {
+          "expected": 0,
+          "id": "i64_min",
+          "input": {
+            "argument": -9223372036854775808
+          }
+        },
+        {
+          "expected": 0,
+          "id": "minus_five",
+          "input": {
+            "argument": -5
+          }
+        },
+        {
+          "expected": 0,
+          "id": "minus_one",
+          "input": {
+            "argument": -1
+          }
+        },
+        {
+          "expected": 0,
+          "id": "zero",
+          "input": {
+            "argument": 0
+          }
+        },
+        {
+          "expected": 1,
+          "id": "one",
+          "input": {
+            "argument": 1
+          }
+        },
+        {
+          "expected": 128,
+          "id": "middle",
+          "input": {
+            "argument": 128
+          }
+        },
+        {
+          "expected": 255,
+          "id": "u8_max",
+          "input": {
+            "argument": 255
+          }
+        },
+        {
+          "expected": 65535,
+          "id": "u16_max",
+          "input": {
+            "argument": 65535
+          }
+        },
+        {
+          "expected": 2147483647,
+          "id": "i32_max",
+          "input": {
+            "argument": 2147483647
+          }
+        },
+        {
+          "expected": 18446744073709551615,
+          "id": "u64_max",
+          "input": {
+            "argument": 18446744073709551615
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -22,6 +22,7 @@ use std::collections::BTreeSet;
 use std::fmt;
 
 use crate::ResourceId;
+use crate::bounded_call::BoundedCall;
 use crate::cfg::{
     BasicBlock, BlockId, CfgError, CfgInstruction, CfgTerminator, ErrorAbi, ExecutionObservation,
     ExecutionOutcome, TraceEvent, TypedCfg,
@@ -229,6 +230,10 @@ pub enum SourceOp {
         then_arm: Vec<SourceOp>,
         else_arm: Vec<SourceOp>,
     },
+    /// A call that passes integers to a function with parameter-bounded loops
+    /// (card `LOOP-SUMMARY-EMISSION`). The callee leaves this function's
+    /// ledger unchanged and its identities are not this function's.
+    BoundedCall(BoundedCall),
 }
 
 /// The custody state a statement sequence carries.  `live` is ordered because
@@ -345,6 +350,22 @@ impl SourceProgram {
                     self.require_error(error)?;
                     if !custody.transferred.is_empty() {
                         return Err(LoweringError::FallibleOperationAfterTransfer);
+                    }
+                }
+                SourceOp::BoundedCall(call) => {
+                    if let Some(error) = call.function().error() {
+                        self.require_error(error)?;
+                        if !custody.transferred.is_empty() {
+                            return Err(LoweringError::FallibleOperationAfterTransfer);
+                        }
+                    }
+                    if let Some(shared) = call
+                        .function()
+                        .resources()
+                        .iter()
+                        .find(|resource| declared.contains(resource))
+                    {
+                        return Err(LoweringError::CalleeIdentityShared(*shared));
                     }
                 }
                 SourceOp::Drop(resource) | SourceOp::TransferToResult(resource) => {
@@ -596,6 +617,28 @@ impl Lowerer<'_> {
                         CfgTerminator::Goto(next),
                     ));
                 }
+                SourceOp::BoundedCall(call) => {
+                    let failure = match call.function().error() {
+                        Some(error) => {
+                            let cleanup = self.next_cleanup;
+                            self.next_cleanup += 1;
+                            let block = cleanup_block(self.program, cleanup, error, live)?;
+                            self.blocks.push(block);
+                            Some(cleanup)
+                        }
+                        None => None,
+                    };
+                    self.blocks.push(BasicBlock::new(
+                        index,
+                        false,
+                        Vec::new(),
+                        CfgTerminator::BoundedCall {
+                            call: call.clone(),
+                            success: next,
+                            failure,
+                        },
+                    ));
+                }
                 SourceOp::Return(value) => self.blocks.push(BasicBlock::new(
                     index,
                     false,
@@ -746,6 +789,7 @@ fn interpret_sequence(
                 payload.insert(*resource);
                 trace.push(TraceEvent::Transfer(*resource));
             }
+            SourceOp::BoundedCall(call) => trace.extend(call.trace()),
             SourceOp::Return(value) => {
                 return Ok(Some(ExecutionObservation {
                     outcome: ExecutionOutcome::Ok {
@@ -811,6 +855,9 @@ pub enum LoweringError {
     FallibleOperationAfterTransfer,
     OperationAfterReturn,
     MissingReturn,
+    /// Card `LOOP-SUMMARY-EMISSION`. A called function acquires an identity
+    /// this function also names, so one trace could not tell the two apart.
+    CalleeIdentityShared(ResourceId),
     /// Card `IF-STATEMENT`. The arms of a branch reached the join in
     /// disagreeing custody states — the conditional leak / conditional
     /// double-release shape. Fail-closed by construction: there is no join

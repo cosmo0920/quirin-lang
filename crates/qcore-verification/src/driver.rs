@@ -61,6 +61,7 @@ use qcore_frontend::whole_program::{
 };
 use qcore_verifier_host::VerifierRegistry;
 
+mod loop_call;
 mod loop_summary;
 mod source_routes;
 
@@ -1919,13 +1920,14 @@ fn refuse_unread_records(
 
 /// Card `W48-QR-SCALAR-TYPES-R2`, item 0 (`W48-SEQUENTIAL-UNCHECKED-PARAMETER-TYPES`).
 ///
-/// The sequential route supplies no argument to any parameter — a direct call
-/// names a zero-parameter function and the emitted entry has none — so before
+/// The sequential route supplied no argument to any parameter — a direct call
+/// named a zero-parameter function and the emitted entry has none — so before
 /// this card it never read a parameter annotation at all, and admitted
 /// `x: Widget`, `f: fn() -> i32` and `x: usize` with no recorded target. It now
 /// checks each one against the §G02t scalar table, with `isize`/`usize`
 /// requiring the recorded target exactly as everywhere else, and refuses every
-/// other type. Run after the route's own passes, so every refusal it gave before
+/// other type. (Card `LOOP-SUMMARY-EMISSION` since admits one argument-passing
+/// call, to a function with parameter-bounded loops: `loop_call`.) Run after the route's own passes, so every refusal it gave before
 /// keeps its bytes and only an admission can become a refusal.
 fn check_sequential_parameters(
     parsed: &SourceProgram,
@@ -1947,7 +1949,7 @@ fn check_sequential_parameters(
                 ),
                 Some(_) => continue,
                 None => format!(
-                    "parameter `{}` is `{written}`: the sequential route supplies no argument to any parameter and checks a parameter annotation against the fixed-width scalar table (bool, i8, i16, i32, i64, isize, u8, u16, u32, u64, usize) only; `{written}` is not a type it supports",
+                    "parameter `{}` is `{written}`: the sequential route checks a parameter annotation against the fixed-width scalar table (bool, i8, i16, i32, i64, isize, u8, u16, u32, u64, usize) only; `{written}` is not a type it supports",
                     parameter.name.value
                 ),
             };
@@ -2268,6 +2270,28 @@ fn synthesize_function(
     typed: &TypedSourceProgram,
     errors: &BTreeSet<String>,
 ) -> Result<FunctionSemantics, SourceDiagnostic> {
+    synthesize_function_with_loops(
+        parsed,
+        declaration,
+        typed_declaration,
+        typed,
+        errors,
+        loop_call::Role::Declared,
+    )
+    .map(|(semantics, _)| semantics)
+}
+
+/// [`synthesize_function`], also returning where the function's
+/// parameter-bounded loops sit in its lowering, which the emitted form of a
+/// called function needs (card `LOOP-SUMMARY-EMISSION`).
+fn synthesize_function_with_loops(
+    parsed: &SourceProgram,
+    declaration: &Located<SourceDeclaration>,
+    typed_declaration: &TypedSourceDeclaration,
+    typed: &TypedSourceProgram,
+    errors: &BTreeSet<String>,
+    role: loop_call::Role,
+) -> Result<(FunctionSemantics, Vec<loop_call::MaximumLoop>), SourceDiagnostic> {
     let annotation = typed_declaration.result_type.as_ref().ok_or_else(|| {
         diagnostic(
             SemanticPass::OrdinaryTypes,
@@ -2321,6 +2345,9 @@ fn synthesize_function(
         },
         region_operations: Vec::new(),
         region_span: None,
+        role,
+        maximum_loops: Vec::new(),
+        call_events: 0,
     };
     let mut sequence = SequenceLowering::default();
     builder.lower_sequence(&body.statements, &mut sequence, ArmPosition::TopLevel)?;
@@ -2333,6 +2360,7 @@ fn synthesize_function(
         counters,
         region_operations,
         region_span,
+        maximum_loops,
         ..
     } = builder;
     resource_segments.push(sequence.flow);
@@ -2392,7 +2420,7 @@ fn synthesize_function(
         })
         .collect();
     let usage_expression = unfold_exit_demands(sequence.demands);
-    Ok(FunctionSemantics {
+    let semantics = FunctionSemantics {
         symbol: typed_declaration.symbol,
         usage_declarations,
         usage_expression,
@@ -2412,7 +2440,8 @@ fn synthesize_function(
         identity_exit: Vec::new(),
         parameters,
         recursive_contract: None,
-    })
+    };
+    Ok((semantics, maximum_loops))
 }
 
 /// The statements written after a branch, together with the **single**
@@ -2512,6 +2541,12 @@ struct FunctionLowering<'a> {
     /// own. v1 admits at most one region per entry, so this span is exact
     /// (follow-on `REGION-MULTIPLE`).
     region_span: Option<Span>,
+    /// Why this body is being lowered (card `LOOP-SUMMARY-EMISSION`).
+    role: loop_call::Role,
+    /// The parameter-bounded loops lowered so far, in order.
+    maximum_loops: Vec<loop_call::MaximumLoop>,
+    /// The custody events this body's argument-passing calls publish.
+    call_events: u64,
 }
 
 impl FunctionLowering<'_> {
@@ -2830,6 +2865,8 @@ impl FunctionLowering<'_> {
                             span: statement.span,
                             conditional: position.conditional(),
                         });
+                    } else if let Some(call) = self.read_loop_call(&tokens, position) {
+                        self.lower_loop_call(statement.span, &call, output)?;
                     } else {
                         return Err(diagnostic(
                             SemanticPass::CEmission,
@@ -4192,6 +4229,14 @@ fn validate_emittable_calls(
                 ));
             }
             let callee = &checked.functions[&call.callee];
+            // Card `LOOP-SUMMARY-EMISSION`: a callee that takes parameters was
+            // admitted by `lower_loop_call` only, which built its emitted form
+            // and put the call in the caller's own graph. It calls nothing. A
+            // caller other than the entry is itself erased, and only when its
+            // whole observation, this call's trace included, is empty.
+            if !callee.source.parameters.is_empty() {
+                continue;
+            }
             let observation = qcore_core::interpret_cfg(&callee.cfg).map_err(|error| {
                 diagnostic(SemanticPass::CleanupLowering, call.span, error.to_string())
             })?;
