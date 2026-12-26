@@ -1,0 +1,25 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "ADDRINFO-RESOURCE-KIND",
+  "base": "8d1b6b17a",
+  "measured_tip": "69a73cf38",
+  "profiles": [],
+  "increment_paragraph": "**ADDRINFO-RESOURCE-KIND** ([report](../../reports/addrinfo-resource-kind/README.md)). The `addrinfo` kind landed in d4dfa8f5e; this card finishes the follow-up. `descriptor_contract_binding` binds the recorder's `addrinfo` identity, reads a return-code disposition at the class of the recorded result (before, `getaddrinfo` was silently profiled as undeclared) and checks nonnull out slots, so the pinned real runs bind against the whole `libc/socket.qv`. `tests/addrinfo_custody.rs` runs the production declarations: the pair is Safe, both mismatched releases are candidates, the failure return owns nothing, and callers that mix a libc list with a heap list are refused, never accused. Lean: `QCore.DescriptorOutBinding`, bound by shared decision vectors. Over the six Fluent Bit files that call the pair (262 rows at 1a9b0d532), no row moves between the heap and the addrinfo kind, and no kind mismatch is reported.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "ADDRINFO-RESOURCE-KIND",
+      "operation": "retire",
+      "why": "DISCHARGED: the kind (schema, loader, gateway, Lean) and both declarations landed in d4dfa8f5e; card ADDRINFO-RESOURCE-KIND maps it to the recorded `addrinfo` identity in descriptor_contract_binding, reads getaddrinfo's return-code disposition there, and binds the pinned real runs against the whole libc/socket.qv (pinned_address_lookups_bind_to_the_whole_socket_module). Gateway controls over the production modules: tests/addrinfo_custody.rs.",
+      "source": "docs/reports/addrinfo-resource-kind/README.md"
+    },
+    {
+      "id": "ADDRINFO-STALE-MODULE-COMMENTS",
+      "operation": "register",
+      "title": "libc module comments still say getaddrinfo and freeaddrinfo are undeclared",
+      "text": "Two passages of libc/socket.qv before its address lookup section, and the omission list of libc/stream_path_helpers.qv, say getaddrinfo/freeaddrinfo are not declared and that the closed kind set has no addrinfo kind. Both are false since d4dfa8f5e. No verdict depends on them. DISCHARGE: correct the comments, run providers/contracts.py sync and resync the verdict locks whose contracts_sha256 covers the two modules, in one commit.",
+      "source": "docs/reports/addrinfo-resource-kind/README.md",
+      "recorded_by": "ADDRINFO-RESOURCE-KIND"
+    }
+  ]
+}

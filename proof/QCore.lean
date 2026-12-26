@@ -238,6 +238,7 @@ import QCore.DescriptorCells
 import QCore.DescriptorCustody
 import QCore.DescriptorNativeObservation
 import QCore.DescriptorObservation
+import QCore.DescriptorOutBinding
 import QCore.DestroyerHelperComposition
 import QCore.DetachSameItem
 import QCore.DiagnosticOwnership
@@ -813,6 +814,7 @@ import QCore.Vectors.CondvarJoinVectors
 import QCore.Vectors.ConstScalarCursorVectors
 import QCore.Vectors.CustodyFreeCopyVectors
 import QCore.Vectors.DerivedNullPremiseAndLiteralFallbackVectors
+import QCore.Vectors.DescriptorOutBindingVectors
 import QCore.Vectors.DistinctTypeDisjointnessVectors
 import QCore.Vectors.DuplicateTypedefReadingVectors
 import QCore.Vectors.EventLoopConcurrencyVectors

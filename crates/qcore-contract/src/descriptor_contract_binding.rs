@@ -33,13 +33,23 @@
 //!   Whether the caller met the precondition (`valid`/`nonnull`, live, not
 //!   owned by another resource) is recorded as a **caller** observation, not
 //!   as a contract contradiction;
+//! * an out parameter of pointer kind `K` that is never null on return
+//!   (`resource_out(p, nonnull)` + `resource_kind`): the record acquires
+//!   exactly one identity, of kind `K`, not null and not live before;
 //! * every other position is borrowed and the result is `none`: the record
 //!   acquires, adopts, derives, replaces and releases nothing.
 //!
+//! A declaration with return-code dispositions (`resource_on_return`, contract
+//! spec C04.13; `getaddrinfo`) is read at the one disposition its recorded
+//! result selects ([`RelationalContract::select`] on `result == value`), then
+//! checked as above (card ADDRINFO-RESOURCE-KIND,
+//! `QCore.DescriptorOutBinding`). A result no disposition decides is an error.
+//!
 //! Any failure is a **contradiction** of the contract by a recorded execution.
 //! A contract shape this binding cannot check (more than one released
-//! parameter, a heap-kind owned result, a reallocated or derived result, an
-//! out/stored/consumed parameter) is an error, never a silent pass.
+//! parameter, a heap-kind owned result or out slot, a reallocated or derived
+//! result, a nullable or descriptor out slot, an out slot beside an owned
+//! result, a stored/consumed parameter) is an error, never a silent pass.
 //!
 //! Calls with no loaded contract get a descriptive **shape profile** (result
 //! classes, acquisitions and releases by kind, reacquisitions of a live
@@ -52,8 +62,10 @@
 use crate::contract_loader::{DeclaredLiteralArgument, declared_literal_argument_premises};
 use crate::descriptor_observation::{Kind, Record, Role};
 use qcore_schemas::contract::{
-    ResourceContracts, ResourceKind, ResourceParameterMode, ResourceReturnMode,
+    ResourceContracts, ResourceFunctionContract, ResourceKind, ResourceParameterMode,
+    ResourceReturnMode,
 };
+use qcore_schemas::relational_post::{RelationOp, RelationalContract, ReturnRelation};
 use serde::Serialize;
 use std::collections::BTreeMap;
 
@@ -64,7 +76,8 @@ const MAX_ARGUMENT_VALUES: usize = 16;
 /// neither has a kind the native descriptor harness does not record (card
 /// CG25-RESOURCE-KINDS: `dynamic_library`, `regex`; card REFCOUNT-RESOURCE-KIND:
 /// `reference`; card CURRENT-CONTEXT-NEW-TRIAGE: `thread_key`); binding one is
-/// an error.
+/// an error. The harness has a `dl_handle` kind, but it is reference counted:
+/// a second `dlopen` returns a live handle, which an owned result forbids.
 #[must_use]
 pub fn observed_kind(kind: ResourceKind) -> Option<Kind> {
     match kind {
@@ -72,12 +85,19 @@ pub fn observed_kind(kind: ResourceKind) -> Option<Kind> {
         | ResourceKind::DynamicLibrary
         | ResourceKind::Regex
         | ResourceKind::Reference
-        | ResourceKind::ThreadKey
-        | ResourceKind::AddrInfo => None,
+        | ResourceKind::ThreadKey => None,
         ResourceKind::Descriptor => Some(Kind::Fd),
         ResourceKind::Stream => Some(Kind::File),
         ResourceKind::Directory => Some(Kind::Dir),
+        ResourceKind::AddrInfo => Some(Kind::Addrinfo),
     }
+}
+
+/// Whether the recorded acquisitions are what a nonnull out slot of `kind`
+/// delivers: exactly one identity, of that kind, not null. Freshness is
+/// checked against the live set beside it.
+fn out_slot_bound(kind: Kind, acquired: &[(Kind, i64)]) -> bool {
+    matches!(acquired, [(recorded, id)] if *recorded == kind && *id != 0)
 }
 
 /// One recorded execution that contradicts, or whose caller broke, a contract.
@@ -179,8 +199,42 @@ fn key(kind: Kind, id: i64) -> (bool, i64) {
     (kind == Kind::Fd, id)
 }
 
-fn render(contract: &qcore_schemas::contract::ResourceFunctionContract) -> String {
-    format!("{contract:?}")
+/// The declared contract of one callee: one record, or one per exit class.
+#[derive(Clone, Copy)]
+enum Declared<'a> {
+    Plain(&'a ResourceFunctionContract),
+    Relational(&'a RelationalContract),
+}
+
+impl<'a> Declared<'a> {
+    fn render(self) -> String {
+        match self {
+            Declared::Plain(contract) => format!("{contract:?}"),
+            Declared::Relational(contract) => format!("{contract:?}"),
+        }
+    }
+
+    /// The contract an execution returning `result` satisfies, with the name
+    /// of its exit class. `None` when no class decides (a withdrawn
+    /// disposition, or classes that disagree on the value).
+    fn at(self, result: i64) -> Option<(&'a ResourceFunctionContract, Option<String>)> {
+        match self {
+            Declared::Plain(contract) => Some((contract, None)),
+            Declared::Relational(contract) => {
+                let selected = contract.select(ReturnRelation::new(RelationOp::Eq, result))?;
+                let class = contract
+                    .classes
+                    .iter()
+                    .find(|class| class.relation.holds(i128::from(result)))?;
+                let name = format!(
+                    "exit class {} {}",
+                    class.relation.op.spelling(),
+                    class.relation.constant
+                );
+                Some((selected, Some(name)))
+            }
+        }
+    }
 }
 
 struct Binder<'a> {
@@ -221,9 +275,16 @@ impl CalleeBinding {
 
 impl<'a> Binder<'a> {
     fn bind(&mut self, row: &Record) -> Result<(), String> {
-        let Some(contract) = self.contracts.contract(&row.call) else {
-            self.profile(row);
-            return Ok(());
+        let contracts = self.contracts;
+        let declared = match contracts.contract(&row.call) {
+            Some(contract) => Declared::Plain(contract),
+            None => match contracts.relational_contract(&row.call) {
+                Some(contract) => Declared::Relational(contract),
+                None => {
+                    self.profile(row);
+                    return Ok(());
+                }
+            },
         };
         // A declaration with a literal-argument premise applies only to an
         // execution whose recorded arguments are exactly its literals; every
@@ -237,15 +298,25 @@ impl<'a> Binder<'a> {
         }
         let entry = self.report.bound.entry(row.call.clone()).or_default();
         if entry.contract.is_empty() {
-            entry.contract = render(contract);
+            entry.contract = declared.render();
         }
         entry.executions += 1;
         if row.injected {
             entry.injected += 1;
             return Ok(());
         }
-        // The contract's released parameters, with their kinds.
+        let (contract, class) = declared.at(row.result).ok_or_else(|| {
+            format!(
+                "{}: no exit class decides the returned value {}",
+                row.call, row.result
+            )
+        })?;
+        if let Some(class) = class {
+            *entry.facts.entry(class).or_default() += 1;
+        }
+        // The contract's released and out parameters, with their kinds.
         let mut released = Vec::new();
+        let mut outs = Vec::new();
         for (index, mode) in contract.parameters.iter().enumerate() {
             match mode {
                 ResourceParameterMode::Borrowed => {}
@@ -263,6 +334,23 @@ impl<'a> Binder<'a> {
                         )
                     })?;
                     released.push((observed, *nullable));
+                }
+                ResourceParameterMode::Out { nullable: false } => {
+                    let kind = contract.parameter_kind(index);
+                    let observed = observed_kind(kind).ok_or_else(|| {
+                        format!(
+                            "{}: a {} out slot cannot be bound to descriptor records",
+                            row.call,
+                            kind.spelling()
+                        )
+                    })?;
+                    if observed == Kind::Fd {
+                        return Err(format!(
+                            "{}: a descriptor out slot is outside the binding",
+                            row.call
+                        ));
+                    }
+                    outs.push(observed);
                 }
                 other => {
                     return Err(format!(
@@ -294,6 +382,9 @@ impl<'a> Binder<'a> {
                 ));
             }
         };
+        if outs.len() > 1 || (owned.is_some() && !outs.is_empty()) {
+            return Err(format!("{}: more than one acquiring position", row.call));
+        }
         let acquired: Vec<_> = row
             .operands
             .iter()
@@ -358,6 +449,25 @@ impl<'a> Binder<'a> {
                             ),
                         ),
                     }
+                }
+            }
+            None if !outs.is_empty() => {
+                entry.successes += 1;
+                let recorded: Vec<_> = acquired.iter().map(|one| (one.kind, one.id)).collect();
+                if !out_slot_bound(outs[0], &recorded) {
+                    entry.contradict(
+                        row,
+                        format!(
+                            "an out slot must receive exactly one nonnull {:?}; recorded {}",
+                            outs[0],
+                            recorded.len()
+                        ),
+                    );
+                } else if self.live.contains_key(&key(recorded[0].0, recorded[0].1)) {
+                    entry.contradict(
+                        row,
+                        format!("out identity {} was already live", recorded[0].1),
+                    );
                 }
             }
             None => {

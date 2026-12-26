@@ -1,0 +1,188 @@
+{
+  "cases": {
+    "failure_owns_nothing": {
+      "contracts": "libc/memory+socket+test/translated_list",
+      "contracts_sha256": "495b4198f84e6fe860138b2ba7a29a2798c8b6570f549035548c842356b75f6d",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "c5f611c484dda2f45a7145e86023fc743cef792abb1342c770066c68542a4b3a",
+      "verdict": "Safe"
+    },
+    "free_of_a_list": {
+      "contracts": "libc/memory+socket+test/translated_list",
+      "contracts_sha256": "495b4198f84e6fe860138b2ba7a29a2798c8b6570f549035548c842356b75f6d",
+      "diagnostics": [
+        "w: KindMismatchedRelease { acquisition_line: 8, acquired: AddrInfo, released: Heap }",
+        "w: Leak { acquisition_line: 8 }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "f025d758f820bb90a463334c5ae9f05888fbe7e44955ae80cad62424df777764",
+      "verdict": "Unsafe"
+    },
+    "freeaddrinfo_of_heap": {
+      "contracts": "libc/memory+socket+test/translated_list",
+      "contracts_sha256": "495b4198f84e6fe860138b2ba7a29a2798c8b6570f549035548c842356b75f6d",
+      "diagnostics": [
+        "w: KindMismatchedRelease { acquisition_line: 8, acquired: Heap, released: AddrInfo }",
+        "w: Leak { acquisition_line: 8 }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "216061112a864e86797a573f0425090e262c3fea010648a242c9c5914a822df0",
+      "verdict": "Unsafe"
+    },
+    "heap_or_libc_list": {
+      "contracts": "libc/memory+socket+test/translated_list",
+      "contracts_sha256": "495b4198f84e6fe860138b2ba7a29a2798c8b6570f549035548c842356b75f6d",
+      "diagnostics": [
+        "w: UnknownAlias { variable: \"r\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "e6b911a9a0abc06c449b31cad8a58c051875d7cae25a88eeb3752bc1b3c9afd1",
+      "verdict": "Unknown"
+    },
+    "leaked_list": {
+      "contracts": "libc/memory+socket+test/translated_list",
+      "contracts_sha256": "495b4198f84e6fe860138b2ba7a29a2798c8b6570f549035548c842356b75f6d",
+      "diagnostics": [
+        "w: Leak { acquisition_line: 8 }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "1607b14b4c43d69ef73f6a8bca411b5d9910df81a9b31e69760bb2ca923bb13d",
+      "verdict": "Unsafe"
+    },
+    "null_or_libc_list": {
+      "contracts": "libc/memory+socket+test/translated_list",
+      "contracts_sha256": "495b4198f84e6fe860138b2ba7a29a2798c8b6570f549035548c842356b75f6d",
+      "diagnostics": [
+        "w: UnknownAlias { variable: \"r\" }",
+        "w: Unsupported { description: \"nullable resource `r` used by a non-null contract\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "d732b785c7d874a9da9994f92f16079d146d139aba2cf93e65ea155ff238586d",
+      "verdict": "Unknown"
+    },
+    "pair": {
+      "contracts": "libc/memory+socket+test/translated_list",
+      "contracts_sha256": "495b4198f84e6fe860138b2ba7a29a2798c8b6570f549035548c842356b75f6d",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "fdb175ec04a3ed268624509b81f6b0f912a58abf31776dfd4f64f67dbc886f5c",
+      "verdict": "Safe"
+    },
+    "pair_status_in_a_local": {
+      "contracts": "libc/memory+socket+test/translated_list",
+      "contracts_sha256": "495b4198f84e6fe860138b2ba7a29a2798c8b6570f549035548c842356b75f6d",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "73d79a6727781964116625a8bc2424a7ea02c7cf01bd52c50dd26810f12298e7",
+      "verdict": "Safe"
+    },
+    "release_on_the_failure_edge": {
+      "contracts": "libc/memory+socket+test/translated_list",
+      "contracts_sha256": "495b4198f84e6fe860138b2ba7a29a2798c8b6570f549035548c842356b75f6d",
+      "diagnostics": [
+        "w: UnknownAlias { variable: \"r\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "469277a00fa51fa3003296488f8b36415b378d470137df622ef5a66eb7025cc2",
+      "verdict": "Unknown"
+    },
+    "second_release": {
+      "contracts": "libc/memory+socket+test/translated_list",
+      "contracts_sha256": "495b4198f84e6fe860138b2ba7a29a2798c8b6570f549035548c842356b75f6d",
+      "diagnostics": [
+        "w: DoubleRelease { acquisition_line: 8 }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "689d2e056231756cd54eb1ed4a2ac301e80c71d618af2816240a6457c0e2ac17",
+      "verdict": "Unsafe"
+    },
+    "two_resolvers_joined_status": {
+      "contracts": "libc/memory+socket+test/translated_list",
+      "contracts_sha256": "495b4198f84e6fe860138b2ba7a29a2798c8b6570f549035548c842356b75f6d",
+      "diagnostics": [
+        "w: UnknownAlias { variable: \"r\" }",
+        "w: Unsupported { description: \"call has an unmodeled formal address or borrowed expression\" }",
+        "w: Unsupported { description: \"call to `getaddrinfo` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested)\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "64e353c49d2cbee1a15f19618f8e9716c89faa96917935c2657c830a0ef084b7",
+      "verdict": "Unknown"
+    },
+    "two_resolvers_tested_per_arm": {
+      "contracts": "libc/memory+socket+test/translated_list",
+      "contracts_sha256": "495b4198f84e6fe860138b2ba7a29a2798c8b6570f549035548c842356b75f6d",
+      "diagnostics": [
+        "w: UnknownAlias { variable: \"r\" }",
+        "w: Unsupported { description: \"call has an unmodeled formal address or borrowed expression\" }",
+        "w: Unsupported { description: \"nullable resource `r` used by a non-null contract\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "0e909b305dda8e14a63a6eefd1dc9868ee0ad62118f8eefe2fc994f12f343ed7",
+      "verdict": "Unknown"
+    },
+    "untested_status": {
+      "contracts": "libc/memory+socket+test/translated_list",
+      "contracts_sha256": "495b4198f84e6fe860138b2ba7a29a2798c8b6570f549035548c842356b75f6d",
+      "diagnostics": [
+        "w: UnknownAlias { variable: \"r\" }",
+        "w: Unsupported { description: \"call to `getaddrinfo` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested)\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "369dd877f37f24ad10259051b80566d50230de02b7138308b8865c724a1d861b",
+      "verdict": "Unknown"
+    },
+    "wrapper_releases_a_list": {
+      "contracts": "libc/memory+socket+test/translated_list",
+      "contracts_sha256": "495b4198f84e6fe860138b2ba7a29a2798c8b6570f549035548c842356b75f6d",
+      "diagnostics": [
+        "d: UnknownAlias { variable: \"p\" }",
+        "w: Unsupported { description: \"call to uncontracted function `d`\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "5890bcf2e13b642af17c7914f511c624dd807d148e13aa5ad6d81050b8514562",
+      "verdict": "Unknown"
+    },
+    "wrapper_returns_a_list": {
+      "contracts": "libc/memory+socket+test/translated_list",
+      "contracts_sha256": "495b4198f84e6fe860138b2ba7a29a2798c8b6570f549035548c842356b75f6d",
+      "diagnostics": [
+        "w: UnknownAlias { variable: \"q\" }",
+        "w: Unsupported { description: \"call to uncontracted function `l`\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "87d1f2534d43716e67cce065c219b949e75971fa84ccf5823c1429ce3a117de2",
+      "verdict": "Unknown"
+    },
+    "wrapper_stores_a_list": {
+      "contracts": "libc/memory+socket+test/translated_list",
+      "contracts_sha256": "495b4198f84e6fe860138b2ba7a29a2798c8b6570f549035548c842356b75f6d",
+      "diagnostics": [
+        "l: Unsupported { description: \"store through `*o` without an out-parameter contract\" }",
+        "w: UnknownAlias { variable: \"r\" }",
+        "w: Unsupported { description: \"call to uncontracted function `l` in branch condition\" }"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "0040cd82cb01435db844c6161d7373a86dc0e6f7f504dd7708cf6120db288e27",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "addrinfo_custody"
+}

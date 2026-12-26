@@ -3900,9 +3900,9 @@ kind_predicate        = "resource_kind", "(", IDENT, ",", param_kind_name, ")"
                            specification C04.6.1: the second IDENT an in-place kind *)
                       | "resource_return_kind", "(", return_kind_name, ")" ;
 param_kind_name       = "descriptor" | "stream" | "directory"
-                      | "dynamic_library" | "regex" | "thread_key" ;
+                      | "dynamic_library" | "addrinfo" | "regex" | "thread_key" ;
 return_kind_name      = "descriptor" | "stream" | "directory"
-                      | "dynamic_library" | "thread_key" | "reference" ;
+                      | "dynamic_library" | "addrinfo" | "thread_key" | "reference" ;
 
 tail_or_exit_predicate = "resource_variadic_data_tail", "(", ")"
                        | "resource_variadic_borrowed_tail", "(", ")"

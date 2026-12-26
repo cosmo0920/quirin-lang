@@ -13,6 +13,10 @@
 // limitations under the License.
 
 use super::*;
+
+#[path = "../../../qcore-c-gateway/tests/support/decision_vectors.rs"]
+mod decision_vectors;
+
 use crate::contract_loader::load_resource_contract_sources;
 use serde_json::{Value, json};
 
@@ -25,29 +29,10 @@ const STDIO: &str =
 const DIRENT: &str =
     include_str!("../../../../providers/quirin-provider-libc/contracts/libc/dirent.qv");
 
-/// The section of `socket.qv` declaring `getaddrinfo` and `freeaddrinfo`.
-const ADDRESS_LOOKUP_SECTION: &str = "// ## Address lookup: `getaddrinfo` and `freeaddrinfo`";
-
-/// `socket.qv` before its address lookup section. `freeaddrinfo` releases a
-/// `heap`-kind list and `getaddrinfo` stores one through an out parameter:
-/// neither shape is one this binding can check against descriptor records
-/// (the recorder observes an `addrinfo` identity, no contract kind spells
-/// it), so the binding refuses them (`the_address_lookup_section_is_refused`).
-fn socket_descriptor_sections() -> &'static str {
-    let at = SOCKET
-        .find(ADDRESS_LOOKUP_SECTION)
-        .expect("socket.qv carries the address lookup section");
-    &SOCKET[..at]
-}
-
 fn landed() -> ResourceContracts {
-    landed_with(socket_descriptor_sections())
-}
-
-fn landed_with(socket: &str) -> ResourceContracts {
     load_resource_contract_sources(&BTreeMap::from([
         ("libc/unistd.qv".to_string(), UNISTD.to_string()),
-        ("libc/socket.qv".to_string(), socket.to_string()),
+        ("libc/socket.qv".to_string(), SOCKET.to_string()),
         ("libc/stdio.qv".to_string(), STDIO.to_string()),
         ("libc/dirent.qv".to_string(), DIRENT.to_string()),
     ]))
@@ -383,20 +368,127 @@ fn pinned_real_runs_contradict_no_landed_contract() {
     assert_eq!(probe.unbound["dlopen"].reacquired_while_live, 1);
 }
 
-/// The address lookup contracts are outside this binding: binding a run that
-/// records `freeaddrinfo` against the whole `socket.qv` is an error, never a
-/// silent pass.
+/// Card ADDRINFO-RESOURCE-KIND: the pinned runs that record an address lookup,
+/// bound against the whole `socket.qv`. `getaddrinfo` is read at the exit
+/// class of its recorded result, `freeaddrinfo` releases the `addrinfo`
+/// identity the recorder observes.
 #[test]
-fn the_address_lookup_section_is_refused() {
-    let error = bind_descriptor_contracts(
+fn pinned_address_lookups_bind_to_the_whole_socket_module() {
+    let contracts = landed();
+    let probe = bind_descriptor_contracts(
         include_str!("../fixtures/descriptor/probe_libc.jsonl"),
-        &landed_with(SOCKET),
+        &contracts,
     )
-    .expect_err("an addrinfo-kind release cannot be bound to descriptor records");
-    assert!(
-        error.contains("freeaddrinfo: a addrinfo release cannot be bound"),
-        "{error}"
+    .unwrap();
+    assert_eq!(probe.contradictions, 0, "{:#?}", probe.bound);
+    let lookup = &probe.bound["getaddrinfo"];
+    assert_eq!((lookup.executions, lookup.successes), (2, 1));
+    assert_eq!(lookup.facts["exit class eq 0"], 1);
+    assert_eq!(lookup.facts["exit class ne 0"], 1);
+    let release = &probe.bound["freeaddrinfo"];
+    assert_eq!(release.executions, 1);
+    assert!(release.caller_observations.is_empty(), "{release:#?}");
+    assert!(!probe.unbound.contains_key("getaddrinfo"));
+
+    let monkey = bind_descriptor_contracts(
+        include_str!("../fixtures/descriptor/monkey_bind_in_use.jsonl"),
+        &contracts,
+    )
+    .unwrap();
+    assert_eq!(monkey.contradictions, 0, "{:#?}", monkey.bound);
+    assert_eq!(monkey.bound["getaddrinfo"].successes, 2);
+    assert_eq!(monkey.bound["freeaddrinfo"].executions, 2);
+    assert!(monkey.bound["freeaddrinfo"].caller_observations.is_empty());
+}
+
+fn lookup(result: i64, operands: Vec<Value>) -> Value {
+    row("getaddrinfo", result, 0, operands)
+}
+
+/// A success that delivers no list, a list of another kind, two lists or the
+/// null list, and a failure that delivers one, each contradict the contract.
+#[test]
+fn an_address_lookup_that_breaks_its_exit_class_contradicts() {
+    let list = |id| operand("acquired", "addrinfo", id, 1);
+    for (label, record) in [
+        ("no list", lookup(0, vec![])),
+        (
+            "another kind",
+            lookup(0, vec![operand("acquired", "file", 4096, 1)]),
+        ),
+        ("two lists", lookup(0, vec![list(4096), list(8192)])),
+        ("a null list", lookup(0, vec![list(0)])),
+        ("a failure with a list", lookup(-2, vec![list(4096)])),
+    ] {
+        let report = bind(vec![record]);
+        assert_eq!(report.contradictions, 1, "{label}: {:#?}", report.bound);
+    }
+    let report = bind(vec![
+        lookup(0, vec![list(4096)]),
+        lookup(0, vec![operand("acquired", "addrinfo", 4096, 2)]),
+    ]);
+    assert_eq!(report.contradictions, 1, "a list that was already live");
+    let report = bind(vec![lookup(-2, vec![])]);
+    assert_eq!(report.contradictions, 0, "a failure owns nothing");
+    assert_eq!(report.bound["getaddrinfo"].successes, 0);
+}
+
+/// `freeaddrinfo` ends an `addrinfo` identity only; a second release is the
+/// caller's fault, not the contract's.
+#[test]
+fn an_address_list_release_binds_to_its_own_kind() {
+    let acquired = lookup(0, vec![operand("acquired", "addrinfo", 4096, 1)]);
+    let released = row(
+        "freeaddrinfo",
+        0,
+        0,
+        vec![operand("released", "addrinfo", 4096, 1)],
     );
+    let report = bind(vec![acquired.clone(), released.clone(), released]);
+    assert_eq!(report.contradictions, 0);
+    assert_eq!(
+        report.bound["freeaddrinfo"].caller_observations["not_live"],
+        1
+    );
+    let other = row(
+        "freeaddrinfo",
+        0,
+        0,
+        vec![operand("released", "file", 4096, 1)],
+    );
+    assert_eq!(bind(vec![acquired, other]).contradictions, 1);
+}
+
+/// Fail closed: a heap-kind list (the declaration before this card), an out
+/// slot that may stay null and a disposition no class decides are errors,
+/// never a profile or a pass.
+#[test]
+fn an_unbindable_exit_class_is_an_error() {
+    let heap = SOCKET.replace("    ensures normal resource_kind(res, addrinfo);\n", "");
+    assert_ne!(heap, SOCKET);
+    let nullable = SOCKET.replace("resource_out(res, nonnull)", "resource_out(res, nullable)");
+    assert_ne!(nullable, SOCKET);
+    let list = || lookup(0, vec![operand("acquired", "addrinfo", 4096, 1)]);
+    for (label, module, text) in [
+        ("heap", heap, "a heap out slot cannot be bound"),
+        ("nullable", nullable, "is outside the binding"),
+    ] {
+        let contracts = load_resource_contract_sources(&BTreeMap::from([(
+            "libc/socket.qv".to_string(),
+            module,
+        )]))
+        .expect("the variant loads");
+        let error = bind_descriptor_contracts(&render(vec![list()]), &contracts)
+            .expect_err("an unbindable out slot is refused");
+        assert!(error.contains(text), "{label}: {error}");
+    }
+    let mut withdrawn = landed();
+    let mut relational = withdrawn.relational()["getaddrinfo"].clone();
+    relational.withdrawn = Some("test".into());
+    withdrawn.insert_relational("getaddrinfo", relational);
+    let error = bind_descriptor_contracts(&render(vec![list()]), &withdrawn)
+        .expect_err("a withdrawn disposition binds nothing");
+    assert!(error.contains("no exit class decides"), "{error}");
 }
 
 /// Phase B measurement: the actual `ctr_random_get` with descriptor 0 free.
@@ -425,4 +517,77 @@ fn pinned_ctr_random_get_run_binds_a_zero_descriptor_and_leaks_it() {
         (leaked[0].kind, leaked[0].id, leaked[0].origin_call.as_str()),
         (Kind::Fd, 0, "open")
     );
+}
+
+/// The Lean spelling of a declared kind, for every kind.
+fn lean_declared(kind: ResourceKind) -> &'static str {
+    match kind {
+        ResourceKind::Heap => "heap",
+        ResourceKind::Descriptor => "descriptor",
+        ResourceKind::Stream => "stream",
+        ResourceKind::Directory => "directory",
+        ResourceKind::DynamicLibrary => "dynamicLibrary",
+        ResourceKind::Regex => "regex",
+        ResourceKind::Reference => "reference",
+        ResourceKind::ThreadKey => "threadKey",
+        ResourceKind::AddrInfo => "addrInfo",
+    }
+}
+
+const RECORDED: [(&str, Kind); 5] = [
+    ("fd", Kind::Fd),
+    ("file", Kind::File),
+    ("dir", Kind::Dir),
+    ("addrinfo", Kind::Addrinfo),
+    ("ifaddrs", Kind::Ifaddrs),
+];
+
+fn recorded(name: &str) -> Kind {
+    RECORDED
+        .into_iter()
+        .find(|(word, _)| *word == name)
+        .unwrap_or_else(|| panic!("unknown recorded kind `{name}`"))
+        .1
+}
+
+/// Single-source decision vectors
+/// (`tests/vectors/descriptor_out_binding.vectors.json`), bound to
+/// `QCore.Vectors.DescriptorOutBindingVectors`.
+#[test]
+fn descriptor_out_binding_decision_vectors_hold() {
+    let vf = decision_vectors::VectorFile::from_json(include_str!(
+        "../vectors/descriptor_out_binding.vectors.json"
+    ));
+    let mut harness = vf.harness();
+    let kinds = harness.assert_table(
+        "observed_kind",
+        |row| {
+            let declared = ResourceKind::ALL
+                .into_iter()
+                .find(|kind| lean_declared(*kind) == row.str("declared"))
+                .expect("a declared kind");
+            (row.str("declared").to_owned(), observed_kind(declared))
+        },
+        |row| {
+            let expected = row.expected_ctor();
+            let observed = (expected.ctor == "some").then(|| recorded(expected.arg_str(0, "kind")));
+            (row.str("declared").to_owned(), observed)
+        },
+    );
+    assert_eq!(
+        kinds.into_iter().map(|(kind, _)| kind).collect::<Vec<_>>(),
+        ResourceKind::ALL.map(lean_declared),
+        "one row per declared kind"
+    );
+    harness.assert_table(
+        "out_slot",
+        |row| {
+            let identity = i64::try_from(row.int("identity")).unwrap();
+            let count = usize::try_from(row.nat("count")).unwrap();
+            let acquired = vec![(recorded(row.str("recorded")), identity); count];
+            out_slot_bound(recorded(row.str("kind")), &acquired)
+        },
+        |row| row.expected_bool(),
+    );
+    harness.finish();
 }
