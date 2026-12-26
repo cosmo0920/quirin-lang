@@ -45,8 +45,9 @@ as for any other clause.
 Files, all under `crates/qcore-c-gateway/`: `src/protected_pointee_step.rs`
 (new, the decision), `src/legacy_scalar_statement_forms.rs` (the hook, two
 places), and one line each in `src/lib.rs` (module), `src/scalar_statement_forms.rs`
-(`declarations_named` visible in the crate) and `src/gateway_rule_registry.rs`
-(Lean module name).
+(`declarations_named` visible in the crate) and the generated
+`src/gateway_rule_registry.rs` (Lean module name, from
+`crates/gateway-rules/registry.toml`).
 
 The group reader costs one spelling: it takes `--(p)->count` for a write of
 `p`, so that clause keeps its refusal. `(p)->count--` is read. This is the

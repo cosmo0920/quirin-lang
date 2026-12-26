@@ -229,7 +229,7 @@ placements = [
 [[rule]]
 id = "41"
 crate = "qcore-c-gateway"
-lean = ["QCore.ScalarStatementForms"]
+lean = ["QCore.ScalarStatementForms", "QCore.ProtectedPointeeStep"]
 document = "docs/agents/rules/41.md"
 off = "refuses"
 placements = [
