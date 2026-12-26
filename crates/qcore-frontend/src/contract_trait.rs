@@ -620,25 +620,11 @@ pub fn scan_contract_traits(source: &str) -> Result<ContractTraitSyntax, Contrac
                         continue;
                     }
                     if is_word(&tokens, cursor, "quant") {
-                        let well_formed = is_symbol(&tokens, cursor + 1, Symbol::Hash)
-                            && is_symbol(&tokens, cursor + 3, Symbol::Semicolon);
-                        let flag = match word_at(&tokens, cursor + 2) {
-                            Some("overwritable") if well_formed => &mut overwritable,
-                            Some("sealed") if well_formed => &mut sealed,
-                            _ => {
-                                return Err(malformed(
-                                    cursor,
-                                    "a trait item's attributes are `quant #overwritable;` and \
-                                     `quant #sealed;`",
-                                ));
-                            }
-                        };
-                        if *flag {
-                            return Err(malformed(cursor, "an item attribute marks one item once"));
-                        }
-                        *flag = true;
-                        cursor += 4;
-                        continue;
+                        return Err(malformed(
+                            cursor,
+                            "a trait item attribute must use bracketed form `[[ quant #overwritable ]]` \
+                             or `[[ quant #sealed ]]`",
+                        ));
                     }
                     let item = word(cursor, "a trait item `NAME: KIND [= DEFAULT];` or `}`")?;
                     expect(cursor + 1, Symbol::Colon, "`:` after the item name")?;
@@ -785,20 +771,10 @@ pub fn scan_contract_traits(source: &str) -> Result<ContractTraitSyntax, Contrac
                         continue;
                     }
                     if is_word(&tokens, cursor, "quant") {
-                        if sealed
-                            || !(is_symbol(&tokens, cursor + 1, Symbol::Hash)
-                                && is_word(&tokens, cursor + 2, "sealed")
-                                && is_symbol(&tokens, cursor + 3, Symbol::Semicolon))
-                        {
-                            return Err(malformed(
-                                cursor,
-                                "an impl item's only attribute is `quant #sealed;`, once, \
-                                 before the item",
-                            ));
-                        }
-                        sealed = true;
-                        cursor += 4;
-                        continue;
+                        return Err(malformed(
+                            cursor,
+                            "an impl item attribute must use bracketed form `[[ quant #sealed ]]`",
+                        ));
                     }
                     let item = word(cursor, "an impl item `NAME = VALUE;`, an injection or `}`")?;
                     expect(cursor + 1, Symbol::Equal, "`=` after the impl item name")?;
@@ -815,7 +791,7 @@ pub fn scan_contract_traits(source: &str) -> Result<ContractTraitSyntax, Contrac
                 if sealed {
                     return Err(malformed(
                         cursor,
-                        "`quant #sealed;` must precede the item it marks",
+                        "`[[ quant #sealed ]]` must precede the item it marks",
                     ));
                 }
                 expect(cursor + 1, Symbol::Semicolon, "`;` after the impl's `}`")?;
@@ -904,13 +880,13 @@ mod tests {
     const MODULE: &str = "module contract;
 trait T: resource_registration {
     owner: formal = config;
-    quant #overwritable;
+    [[ quant #overwritable ]]
     list: field = inputs;
     teardown: function;
     quant #note \"every instance\";
 };
 impl T for f {
-    quant #sealed;
+    [[ quant #sealed ]]
     list = outputs;
     quant #inject ensures normal resource_borrowed(name);
 };
@@ -966,8 +942,11 @@ contract {
     fn refuses_malformed_forms() {
         for bad in [
             "module contract;\ntrait T: c { quant #overwritable; };\n",
+            "module contract;\ntrait T: c { quant #overwritable; a: field = x; };\n",
+            "module contract;\ntrait T: c { quant #sealed; a: field = x; };\n",
             "module contract;\ntrait T: c { a: field = x y; };\n",
             "module contract;\nimpl T for f { a: x; };\n",
+            "module contract;\nimpl T for f { quant #sealed; a = x; };\n",
             "module contract;\nquant #via T;\n",
             "module contract;\nextern fn f() -> unit contract { quant #sealed; };\n",
             "module contract;\nimpl T for f { quant #sealed; };\n",

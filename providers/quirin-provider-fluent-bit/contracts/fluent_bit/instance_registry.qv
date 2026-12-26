@@ -102,11 +102,11 @@ trait InstanceRegistry: resource_registration {
     owner_slot: field = config;
     retained: formal = data;
     retained_slot: field = data;
-    quant #overwritable;
+    [[ quant #overwritable ]]
     list: field = inputs;
-    quant #overwritable;
+    [[ quant #overwritable ]]
     owner_keeper: field = none;
-    quant #overwritable;
+    [[ quant #overwritable ]]
     teardown: function = flb_input_exit_all;
 };
 

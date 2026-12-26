@@ -1112,11 +1112,11 @@ const REGISTRY_TRAIT: &str = "trait InstanceRegistry: resource_registration {
     owner_slot: field = config;
     retained: formal = data;
     retained_slot: field = data;
-    quant #overwritable;
+    [[ quant #overwritable ]]
     list: field = inputs;
-    quant #overwritable;
+    [[ quant #overwritable ]]
     owner_keeper: field = none;
-    quant #overwritable;
+    [[ quant #overwritable ]]
     teardown: function = flb_input_exit_all;
 };
 ";
@@ -1328,7 +1328,7 @@ fn a_missing_required_item_invalidates_the_contract() {
                 "teardown: function = flb_input_exit_all;",
                 "teardown: function;"
             )
-            .replace("quant #overwritable;\n    teardown", "teardown"),
+            .replace("[[ quant #overwritable ]]\n    teardown", "teardown"),
         filter_new("    quant #via InstanceRegistry;\n")
     );
     let error = assert_code(load_trait_module(module.clone()), "QT009");
@@ -1395,7 +1395,7 @@ fn obligations_hold_for_overrides_too() {
         "module contract;\n{}\nimpl InstanceRegistry for fil_new {{ retained_slot = none; }};\n{}",
         REGISTRY_TRAIT.replace(
             "    retained_slot: field = data;\n",
-            "    quant #overwritable;\n    retained_slot: field = data;\n"
+            "    [[ quant #overwritable ]]\n    retained_slot: field = data;\n"
         ),
         filter_new("    quant #via InstanceRegistry;\n")
     );
@@ -1514,7 +1514,7 @@ fn malformed_registration_clauses_refuse() {
 fn a_sealed_override_of_a_marked_item_is_admitted_and_sealing_nothing_refuses() {
     // `#sealed` after `#overwritable` opened `list`: admitted, recorded.
     let sealed = format!(
-        "module contract;\n{REGISTRY_TRAIT}\nimpl InstanceRegistry for fil_new {{ quant #sealed; list = filters; }};\n{}",
+        "module contract;\n{REGISTRY_TRAIT}\nimpl InstanceRegistry for fil_new {{ [[ quant #sealed ]] list = filters; }};\n{}",
         filter_new("    quant #via InstanceRegistry;\n")
     );
     let contracts = load_trait_module(sealed).unwrap();
@@ -1531,14 +1531,17 @@ fn a_sealed_override_of_a_marked_item_is_admitted_and_sealing_nothing_refuses() 
     // `#sealed` on a trait item: nothing is open before the trait.
     let on_trait = format!(
         "module contract;\n{}\nimpl InstanceRegistry for fil_new {{ }};\n{}",
-        REGISTRY_TRAIT.replace("    owner: formal", "    quant #sealed;\n    owner: formal"),
+        REGISTRY_TRAIT.replace(
+            "    owner: formal",
+            "    [[ quant #sealed ]]\n    owner: formal"
+        ),
         filter_new("    quant #via InstanceRegistry;\n")
     );
     assert_code(load_trait_module(on_trait), "QT014");
     // `#sealed` on an override of an unmarked item is an override of a
     // sealed default first.
     let unmarked = format!(
-        "module contract;\n{REGISTRY_TRAIT}\nimpl InstanceRegistry for fil_new {{ quant #sealed; owner_slot = cfg; }};\n{}",
+        "module contract;\n{REGISTRY_TRAIT}\nimpl InstanceRegistry for fil_new {{ [[ quant #sealed ]] owner_slot = cfg; }};\n{}",
         filter_new("    quant #via InstanceRegistry;\n")
     );
     assert_code(load_trait_module(unmarked), "QT008");
@@ -1719,7 +1722,7 @@ mod prelude {
     fn overwritable_on_a_relation_item_is_refused() {
         let source = PRELUDE_SOURCE.replace(
             "    refines: relation;",
-            "    quant #overwritable;\n    refines: relation;",
+            "    [[ quant #overwritable ]]\n    refines: relation;",
         );
         assert_ne!(source, PRELUDE_SOURCE);
         assert_eq!(code(&source), TraitCode::Qt017);

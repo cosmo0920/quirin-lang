@@ -967,7 +967,7 @@ trait T: resource_registration {
     owner_slot: field = config;
     retained: formal = data;
     retained_slot: field = data;
-    quant #overwritable;
+    [[ quant #overwritable ]]
     list: field = inputs;
     owner_keeper: field = none;
     teardown: function;
@@ -1037,8 +1037,8 @@ trait T: resource_registration {
         );
         // On a trait item.
         let syntax = scan_contract_traits(&TRAIT.replace(
-            "    quant #overwritable;\n    list",
-            "    quant #sealed;\n    list",
+            "    [[ quant #overwritable ]]\n    list",
+            "    [[ quant #sealed ]]\n    list",
         ))
         .unwrap();
         assert_eq!(
@@ -1046,8 +1046,8 @@ trait T: resource_registration {
             TraitCode::Qt014
         );
         let both = scan_contract_traits(&TRAIT.replace(
-            "    quant #overwritable;\n    list",
-            "    quant #overwritable;\n    quant #sealed;\n    list",
+            "    [[ quant #overwritable ]]\n    list",
+            "    [[ quant #overwritable ]]\n    [[ quant #sealed ]]\n    list",
         ))
         .unwrap();
         assert_eq!(

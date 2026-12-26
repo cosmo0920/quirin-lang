@@ -874,7 +874,7 @@
         "fluent_bit/win32_net_pipe.qv"
       ],
       "published": {
-        "fluent_bit/instance_registry.qv": "10e292683be549bb062f3561f503082f502eeef7ee775dbc2f4b3936133a6842"
+        "fluent_bit/instance_registry.qv": "13166e139f7b3500bb5c196bcaf51989d6a36342d83b25eb04f0278f86e8c4f8"
       },
       "contract_dependencies": [
         {

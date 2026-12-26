@@ -201,7 +201,7 @@ fn a_missing_required_trait_item_fails_the_audit() {
     assert!(String::from_utf8_lossy(&sealed.stderr).contains("QT008"));
     // `#sealed` with nothing an `#overwritable` opened fails it too.
     write(module(
-        "list = outputs; quant #sealed; teardown = ins_exit;",
+        "list = outputs; [[ quant #sealed ]] teardown = ins_exit;",
     ));
     let closes_nothing = audit();
     assert!(!closes_nothing.status.success());

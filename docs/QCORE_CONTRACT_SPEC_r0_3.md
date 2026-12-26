@@ -986,7 +986,7 @@ contract {
 5. **Delayed opening (`unpack`) at `if (rc OP K)` / `switch (rc)`:** On a branch edge testing `rc` via `if (rc OP K)` or `switch (rc)`, the consumer intersects the edge's integer relation with `arms`. If all reachable arms on that edge agree on a single fragment $\Phi_i(\rho)$, the edge unseals `rc` and restores $\Phi_i(\rho)$ into the **current** residual frame $F' \oplus \Phi_i(\rho)$ (never restoring a stale pre-call snapshot $F$). Any edge whose reachable arms disagree on the fragment (or where no arm is reachable, or `rc` is not narrowed by a canonical constant relation) is ambiguous and `MUST` refuse fail-closed (`Unknown`).
 6. **Consumer isolation and Lean parity:** Inline `quant variant` contracts are stored in a dedicated schema table and are **never** inserted into the plain `ResourceContracts` function map, so consumers unaware of inline `quant variant` blocks withhold the declaration (treating the callee as uncontracted → `Unknown`) and `NEVER` silently drop the `quant variant { ... };` block. Semantic parity for sealing, framing, and delayed opening lives in `QCore.QuantVariant` and `QCore.QuantVariantDelayed` (placeholder-free, zero project axioms).
 7. **Custody-trait configuration (`quant_variant` capability, [§C04.23](#c0423-custody-traits)):** Families of C functions sharing a return-code disposition `MAY` configure an inline `quant variant` via a custody trait declared `trait NAME: quant_variant { ... };`, specialized per function with `impl NAME for fn_name { ... };`, and bound inside `extern fn ... contract { ... };` via `quant #via NAME;`.
-   - **Capability items:** `subject: formal`, `success_op: op`, `success_code: int`, `success_fragment: fragment`, and `failure_fragment: fragment`. All `§C04.23` trait resolution rules apply unchanged: default items are closed by default, opened to impl overrides by `quant #overwritable;`, and re-closed by `quant #sealed;`; any missing required item refuses with **`QT009`**.
+   - **Capability items:** `subject: formal`, `success_op: op`, `success_code: int`, `success_fragment: fragment`, and `failure_fragment: fragment`. All `§C04.23` trait resolution rules apply unchanged: default items are closed by default, opened to impl overrides by `[[ quant #overwritable ]]`, and re-closed by `[[ quant #sealed ]]`; any missing required item refuses with **`QT009`**.
    - **Single elaboration & semantics:** `quant #via TRAIT;` elaborates directly to the inline block:
      ```qv
      quant variant {
@@ -1861,11 +1861,11 @@ trait InstanceRegistry: resource_registration {
     owner_slot: field = config;
     retained: formal = data;
     retained_slot: field = data;
-    quant #overwritable;
+    [[ quant #overwritable ]]
     list: field = inputs;
-    quant #overwritable;
+    [[ quant #overwritable ]]
     owner_keeper: field = none;
-    quant #overwritable;
+    [[ quant #overwritable ]]
     teardown: function = flb_input_exit_all;
 };
 
@@ -1887,13 +1887,13 @@ contract {
 <a id="c04231-forms"></a>
 ##### C04.23.1. Forms (total-or-reject)
 
-- **Trait.** A trait is written `trait NAME: CAPABILITY { ENTRY* };` at a contract module's top level. An `ENTRY` is an item or an injection. An item is `NAME: KIND;` (a required item) or `NAME: KIND = VALUE;` (an item with a default). Either form may be preceded by `[[ quant #overwritable ]]` (preferred bracketed item attribute) or legacy `quant #overwritable;`, which opens that item's default to an override. `[[ quant #sealed ]]` / `quant #sealed;` on a trait item is refused (`QT014`), because nothing is open before the trait to close.
+- **Trait.** A trait is written `trait NAME: CAPABILITY { ENTRY* };` at a contract module's top level. An `ENTRY` is an item or an injection. An item is `NAME: KIND;` (a required item) or `NAME: KIND = VALUE;` (an item with a default). Either form may be preceded by `[[ quant #overwritable ]]`, which opens that item's default to an override. `[[ quant #sealed ]]` on a trait item is refused (`QT014`), because nothing is open before the trait to close.
   - `KIND` is `formal` (a parameter of the bound function), `field` (a C member name) or `function` (a C function name).
   - `VALUE` is one word. The word `none` means the item states nothing, and only items whose capability admits it may take it.
   - A trait must declare every item of its capability, each exactly once and with the capability's kind, and no other item.
-  - `quant #overwritable;` on an item with no default refuses, because such an item is supplied, never overridden. A default must be well kinded.
+  - `[[ quant #overwritable ]]` on an item with no default refuses, because such an item is supplied, never overridden. A default must be well kinded.
   - A trait name is declared at most once per module.
-- **Impl.** An impl is written `impl [NS::]TRAIT for TARGET { ENTRY* };` at the top level, and may be empty. Each `ENTRY` is an item, `[ [[ quant #sealed ]] | quant #sealed; ] NAME = VALUE;`, or an injection.
+- **Impl.** An impl is written `impl [NS::]TRAIT for TARGET { ENTRY* };` at the top level, and may be empty. Each `ENTRY` is an item, `[ [[ quant #sealed ]] ] NAME = VALUE;`, or an injection.
   - `TARGET` is an extensible sum: a function name, or `type TYPE` for a built-in contract type (`ptr<mut, u8>`, `borrow<...>`, a scalar). A type target is admitted only in the closed refinement prelude, and refused anywhere else (`QT013`; C04.23.6).
 - **Injection.** In a trait or an impl, an injection is either of two forms:
   - `quant #note "TEXT";` is documentation only. It is recorded in the binding's evidence, never written into the contract and never read by a consumer.
@@ -1907,11 +1907,11 @@ contract {
 1. **Opt-in only.** A declaration receives a trait's items only through its own `quant #via`. A function without one receives nothing: no default reaches it, and an undeclared function stays uncontracted (`Unknown`).
 2. **Trait scope.** An unqualified trait is one of the module's own traits. `NS::TRAIT` is a trait of a module the module includes directly from the crate whose namespace is `NS`, by the `contract inherit` rule of C15. Exactly one must match (`QT003`).
 3. **Impl scope.** The impls visible to a declaration are those of its own module and those of the modules it includes directly. Exactly one impl for the (trait, function) pair must be visible. None refuses (`QT004`), and so do two (`QT005`), for example one in the declaring module and one in an included module. An impl for a declaration of the same module that states no `#via` of that trait refuses (`QT011`).
-4. **Items: closed by default, opened by `#overwritable`, re-closed by `#sealed`.** A binding applies its layers to the trait's items, most general first. In this version a binding has one layer, its function impl. A type-impl layer before it is the extension point of C04.23.6. Each item starts at its default, and it is *open* only when the trait marks it `quant #overwritable;`. For each item a layer writes:
+4. **Items: closed by default, opened by `#overwritable`, re-closed by `#sealed`.** A binding applies its layers to the trait's items, most general first. In this version a binding has one layer, its function impl. A type-impl layer before it is the extension point of C04.23.6. Each item starts at its default, and it is *open* only when the trait marks it `[[ quant #overwritable ]]`. For each item a layer writes:
    - **A required item not yet supplied.** The layer supplies it. That is not an override, and needs no attribute. `#sealed` on that supply closes nothing and refuses (`QT014`).
    - **An item an earlier override sealed.** It refuses (`QT015`).
    - **An item that is not open.** It refuses as an override of a sealed default (`QT008`). An impl defined later cannot override a trait's default unless the trait marks it `#overwritable` (user-confirmed).
-   - **An open item.** The layer overrides it, and the later layer wins. An override marked `quant #sealed;` closes the item again to every later layer, like `final` after `open`.
+   - **An open item.** The layer overrides it, and the later layer wins. An override marked `[[ quant #sealed ]]` closes the item again to every later layer, like `final` after `open`.
 
    After every layer, an item with no value is a required item nobody supplied. The binding is refused and the contract is invalid (`QT009`). A marked default that no layer overrides applies.
 
