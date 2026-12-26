@@ -1,0 +1,170 @@
+1. field WASMModule.import_memories@lib/wasm-micro-runtime-WAMR-2.4.1/core/iwasm/interpreter/wasm.h:883
+  store [1 units] lib/wasm-micro-runtime-WAMR-2.4.1/core/iwasm/interpreter/wasm_loader.c:3642 load_import_section (None): import_memories = module->import_memories = module->imports + module->import_function_count + module->import_table_count;
+  read [4 units] lib/wasm-micro-runtime-WAMR-2.4.1/core/iwasm/common/wasm_c_api.c:2579 wasm_module_imports (None): MODULE_INTERP(module)->import_memories + (i - import_func_count - import_global_count);
+2. field Parse.pNewIndex@lib/sqlite/src/sqliteInt.h:3921
+  store [2 units] lib/sqlite/src/build.c:4455 sqlite3CreateIndex (None): pParse->pNewIndex = pIndex;
+  release [1 units] lib/sqlite/src/alter.c:1526 renameParseCleanup (pIdx): sqlite3FreeIndex(db, pIdx);
+3. field flb_upstream.tcp_host@include/fluent-bit/flb_upstream.h:56
+  store [2 units] src/flb_upstream.c:346 upstream_create (None): u->tcp_host = flb_strdup(proxy_host);
+  argument [15 units] plugins/out_tcp/tcp.c:161 cb_tcp_flush (static:plugins/out_tcp/tcp.c::flb_log_suppress_check): flb_plg_error(ctx->ins, "no upstream connections available to %s:%i",
+  release [2 units] src/flb_output.c:2637 flb_output_upstream_set (static:src/flb_output.c::flb_free): flb_free(u->tcp_host);
+4. field flb_http_client_session.connection@include/fluent-bit/flb_http_client.h:302
+  store [1 units] src/flb_http_client.c:2528 flb_http_client_session_init (None): session->connection = connection;
+  read [2 units] src/flb_http_client_http2.c:641 flb_http2_request_commit (None): if (parent_session->connection->tls_session != NULL) {
+5. field rd_kafka_message_s.key@lib/librdkafka-2.15.0/src/rdkafka.h:1508
+  store [2 units] lib/librdkafka-2.15.0/src/rdkafka_msg.c:199 rd_kafka_msg_new00 (None): rkm->rkm_key = p;
+  argument [3 units] lib/librdkafka-2.15.0/src/rdkafka_msgset_writer.c:651 rd_kafka_msgset_writer_write_msg_v0_1 (static:lib/librdkafka-2.15.0/src/rdkafka_msgset_writer.c::rd_kafka_buf_write_bytes): rd_kafka_buf_write_bytes(rkbuf, rkm->rkm_key, rkm->rkm_key_len);
+6. field flb_splunk.ra_event_index_key@plugins/out_splunk/splunk.h:50
+  store [1 units] plugins/out_splunk/splunk_conf.c:226 flb_splunk_conf_create (None): ctx->ra_event_index_key = flb_ra_create(ctx->event_index_key, FLB_TRUE);
+  argument [1 units] plugins/out_splunk/splunk.c:345 pack_map_meta (flb_ra_translate): str = flb_ra_translate(ctx->ra_event_index_key, tag, tag_len, map, NULL);
+  release [1 units] plugins/out_splunk/splunk_conf.c:383 flb_splunk_conf_destroy (flb_ra_destroy): flb_ra_destroy(ctx->ra_event_index_key);
+7. field Lookaside.pEnd@lib/sqlite/src/sqliteInt.h:1624
+  store [3 units] lib/sqlite/src/status.c:324 sqlite3_db_status64 (None): db->lookaside.pEnd = db->lookaside.pTrueEnd;
+  read [2 units] lib/sqlite/src/malloc.c:703 sqlite3DbRealloc (None): if( ((uptr)p)<(uptr)db->lookaside.pEnd ){
+8. field cfl_list.prev@lib/cfl/include/cfl/cfl_list.h:58
+  store [2 units] inline:lib/cfl/include/cfl/cfl_list.h:244 cfl_list_cat (None): list->next->prev = last;
+  read [16 units] plugins/processor_content_modifier/cm_opentelemetry.c:251 cm_otel_get_scope_metadata (None): kvpair = cfl_list_entry_last(&kvlist->list, struct cfl_kvpair, _head);
+  release [2 units] lib/cmetrics/src/cmt_encode_prometheus_remote_write.c:1179 pack_complex_metric_sample (additional_label): destroy_label(additional_label);
+9. field Opentelemetry__Proto__Profiles__V1development__Mapping.attribute_indices@lib/fluent-otel-proto/proto_c/opentelemetry/proto/profiles/v1development/profiles.pb-c.h:430
+  store [1 units] lib/cprofiles/src/cprof_encode_opentelemetry.c:1130 dict_build_mapping (None): otlp->attribute_indices = calloc(m->attributes_count, sizeof(int32_t));
+  read [2 units] lib/cprofiles/src/cprof_decode_opentelemetry.c:231 decode_mapping_entry (None): (uint64_t)input_mapping->attribute_indices[index]);
+  release [1 units] lib/cprofiles/src/cprof_encode_opentelemetry.c:630 destroy_mapping (free): free(instance->attribute_indices);
+10. field flb_output_instance.config_map@include/fluent-bit/flb_output.h:362
+  store [1 units] src/flb_output.c:2015 flb_output_plugin_property_check (None): ins->config_map = config_map;
+  read [3 units] inline:include/fluent-bit/flb_output.h:1523 flb_output_config_map_set (None): ret = flb_config_map_set(ins->config, &ins->properties, ins->config_map, context);
+  release [2 units] src/flb_output.c:1029 flb_output_instance_destroy (flb_config_map_destroy): flb_config_map_destroy(ins->config_map);
+11. field AOTImportFunc.func_name@lib/wasm-micro-runtime-WAMR-2.4.1/core/iwasm/compilation/aot.h:188
+  store [1 units] lib/wasm-micro-runtime-WAMR-2.4.1/core/iwasm/aot/aot_loader.c:2411 load_import_funcs (None): read_string(buf, buf_end, import_funcs[i].func_name);
+  argument [2 units] lib/wasm-micro-runtime-WAMR-2.4.1/core/iwasm/aot/aot_runtime.c:3346 aot_call_indirect (snprintf): snprintf(buf, sizeof(buf), "failed to call unlinked import function (%s, %s)", import_func->module_name, import_func->func_name);
+12. field mk_plugin_network.plugin@lib/monkey/include/monkey/mk_plugin_net.h:30
+  store [1 units] lib/monkey/mk_server/mk_plugin.c:124 mk_plugin_init (None): plugin->network->plugin = plugin;
+  read [5 units] lib/monkey/mk_server/mk_stream.c:248 mk_channel_write (None): bytes = mk_sched_conn_writev(channel, iov);
+13. field flb_stackdriver.cmt_write_entries_latency@plugins/out_stackdriver/stackdriver.h:115
+  store [1 units] plugins/out_stackdriver/stackdriver_conf.c:639 flb_stackdriver_conf_create (None): ctx->cmt_write_entries_latency = cmt_histogram_create(ins->cmt, "fluentbit", "stackdriver",
+  read [1 units] plugins/out_stackdriver/stackdriver.c:3206 cb_stackdriver_flush (None): cmt_histogram_observe(ctx->cmt_write_entries_latency, ts, write_entries_latency, 1, (char *[]) {name});
+14. field hostent.h_aliases@/usr/include/netdb.h:98
+  store [3 units] lib/c-ares-1.34.6/src/lib/legacy/ares_parse_ptr_reply.c:91 ares_parse_ptr_reply_dnsrec (None): hostent->h_aliases = ares_malloc((ancount + 1) * sizeof(*hostent->h_aliases));
+  argument [3 units] lib/c-ares-1.34.6/src/lib/ares_addrinfo2hostent.c:156 ares_addrinfo2hostent (ares_realloc_zero): aliases = ares_realloc_zero((*host)->h_aliases, ealiases * sizeof(char *), (naliases + ealiases + 1) * sizeof(char *));
+  release [1 units] lib/c-ares-1.34.6/src/lib/ares_free_hostent.c:45 ares_free_hostent (ares_free): ares_free(host->h_aliases);
+15. field <anonymous>.errstr@lib/librdkafka-2.15.0/src/rdkafka_op.h:564:17
+  store [1 units] lib/librdkafka-2.15.0/src/rdkafka_admin.c:407 rd_kafka_admin_result_set_err0 (None): rko->rko_u.admin_result.errstr = rd_strdup(buf);
+  read [3 units] lib/librdkafka-2.15.0/src/rdkafka_op.c:500 rd_kafka_op_destroy (None): RD_IF_FREE(rko->rko_u.admin_result.errstr, rd_free);
+  release [2 units] lib/librdkafka-2.15.0/src/rdkafka_op.c:500 rd_kafka_op_destroy (static:lib/librdkafka-2.15.0/src/rdkafka_op.c::rd_free): RD_IF_FREE(rko->rko_u.admin_result.errstr, rd_free);
+16. field flb_tail_config.event_hash@plugins/in_tail/tail_config.h:54
+  store [1 units] plugins/in_tail/tail_config.c:319 flb_tail_config_create (None): ctx->event_hash = flb_hash_table_create(FLB_HASH_TABLE_EVICT_NONE, 1000, 0);
+  argument [1 units] plugins/in_tail/tail_file.c:1265 flb_tail_file_exists (flb_hash_table_exists): if (flb_hash_table_exists(ctx->event_hash, hash)) {
+  release [1 units] plugins/in_tail/tail_config.c:597 flb_tail_config_destroy (flb_hash_table_destroy): flb_hash_table_destroy(config->event_hash);
+17. field syslog_conn.buf_data@plugins/in_syslog/syslog_conn.h:30
+  store [1 units] plugins/in_syslog/syslog_conn.c:193 syslog_conn_add (None): conn->buf_data = flb_malloc(ctx->buffer_chunk_size);
+  argument [1 units] plugins/in_syslog/syslog_prot.c:298 syslog_prot_process (p): pack_line(ctx, &out_time, conn->connection, out_buf, out_size,
+  release [1 units] plugins/in_syslog/syslog_conn.c:225 syslog_conn_release (static:plugins/in_syslog/syslog_conn.c::flb_free): flb_free(conn->buf_data);
+18. field Opentelemetry__Proto__Trace__V1__ResourceSpans.scope_spans@lib/fluent-otel-proto/proto_c/opentelemetry/proto/trace/v1/trace.pb-c.h:156
+  store [1 units] lib/ctraces/src/ctr_encode_opentelemetry.c:1186 set_resource_spans (None): otel_resource_span->scope_spans = scope_spans;
+  read [3 units] lib/ctraces/src/ctr_decode_opentelemetry.c:707 ctr_decode_opentelemetry_create (None): otel_scope_span = otel_resource_span->scope_spans[scope_span_index];
+  release [1 units] lib/ctraces/src/ctr_encode_opentelemetry.c:1434 destroy_resource_spans (static:lib/ctraces/src/ctr_encode_opentelemetry.c::destroy_scope_spans): destroy_scope_spans(resource_span->scope_spans, resource_span->n_scope_spans);
+19. field LexState.pe@lib/luajit-c6ffc141/src/lj_lex.h:61
+  store [3 units] lib/luajit-c6ffc141/src/lj_lib.c:62 lib_read_lfunc (None): ls.pe = (const char *)~(uintptr_t)0;
+  read [2 units] lib/luajit-c6ffc141/src/lj_bcread.c:101 bcread_want (None): if (LJ_UNLIKELY((MSize)(ls->pe - ls->p) < len))
+20. field sql_expression_key.name@plugins/processor_sql/sql.h:77
+  store [1 units] plugins/processor_sql/parser/sql_expression.c:86 sql_expression_condition_key (None): key->name = cfl_sds_create(identifier);
+  argument [1 units] plugins/processor_sql/sql.c:514 reduce_expression (static:plugins/processor_sql/sql.c::sql_key_to_value): ret = sql_key_to_value(key->name, record, result);
+  release [2 units] plugins/processor_sql/parser/sql_parser.c:69 condition_list_delete (cfl_sds_destroy): cfl_sds_destroy(exp_key->name);
+21. global rd_kafka_curr_transport
+  store [1 units] lib/librdkafka-2.15.0/src/rdkafka_transport.c:422 rd_kafka_transport_recv (None): rd_kafka_curr_transport = rktrans;
+  read [1 units] lib/librdkafka-2.15.0/src/rdkafka_ssl.c:386 rd_kafka_transport_ssl_cert_verify_cb (None): rd_kafka_transport_t *rktrans = rd_kafka_curr_transport;
+22. global rd_kafka_fetch_states
+  store [1 units] lib/librdkafka-2.15.0/src/rdkafka_partition.c:41 <file scope> (None): const char *rd_kafka_fetch_states[] = {"none", "stopping",
+  argument [4 units] lib/librdkafka-2.15.0/src/rdkafka_offset.c:910 rd_kafka_offset_validate_tmr_cb (rd_kafka_log0): rd_kafka_dbg(rktp->rktp_rkt->rkt_rk, FETCH, "VALIDATE",
+23. global rd_kafka_secproto_names
+  store [1 units] lib/librdkafka-2.15.0/src/rdkafka_broker.c:90 <file scope> (None): const char *rd_kafka_secproto_names[] = {
+  read [2 units] lib/librdkafka-2.15.0/src/rdkafka_transport.c:1148 rd_kafka_transport_connect (None): rd_rkb_dbg(rkb, BROKER, "CONNECT",
+24. global rd_kafka_broker_state_names
+  store [1 units] lib/librdkafka-2.15.0/src/rdkafka_broker.c:85 <file scope> (None): const char *rd_kafka_broker_state_names[] = {
+  argument [2 units] lib/librdkafka-2.15.0/src/rdkafka.c:6161 rd_kafka_broker_dump (fprintf): fprintf(fp, " rd_kafka_broker_t %p: %s NodeId %" PRId32 " in state %s (for %.3fs)\n",
+25. global OnigDefaultSyntax
+  store [2 units] lib/onigmo/regsyntax.c:301 onig_set_default_syntax (None): OnigDefaultSyntax = syntax;
+  argument [2 units] lib/onigmo/reggnu.c:110 re_alloc_pattern (onig_reg_init): return onig_reg_init(*reg, ONIG_OPTION_DEFAULT, ONIGENC_CASE_FOLD_DEFAULT, OnigEncDefaultCharEncoding,
+26. global lj_obj_typename
+  store [1 units] lib/luajit-c6ffc141/src/lj_obj.c:12 <file scope> (None): LJ_DATADEF const char *const lj_obj_typename[] = { /* ORDER LUA_T */
+  argument [2 units] lib/luajit-c6ffc141/src/lj_err.c:1109 lj_err_argtype (tname): msg = lj_strfmt_pushf(L, err2msg(LJ_ERR_BADTYPE), xname, tname);
+27. global sqlite3aLTb
+  store [1 units] lib/sqlite/src/global.c:86 <file scope> (None): const unsigned char *sqlite3aLTb = &sqlite3UpperToLower[256-OP_Ne];
+  read [1 units] lib/sqlite/src/vdbe.c:2370 sqlite3VdbeExec (None): if( sqlite3aLTb[pOp->opcode] ){
+28. global OnigEncDefaultCharEncoding
+  store [1 units] lib/onigmo/regenc.c:50 onigenc_set_default_encoding (None): OnigEncDefaultCharEncoding = enc;
+  argument [2 units] lib/onigmo/regposix.c:153 regcomp (onigenc_str_bytelen_null): ENC_STRING_LEN(OnigEncDefaultCharEncoding, pattern, len);
+29. global sqlite3aEQb
+  store [1 units] lib/sqlite/src/global.c:87 <file scope> (None): const unsigned char *sqlite3aEQb = &sqlite3UpperToLower[256+6-OP_Ne];
+  read [1 units] lib/sqlite/src/vdbe.c:2377 sqlite3VdbeExec (None): if( sqlite3aEQb[pOp->opcode] ){
+30. global rd_kafka_cgrp_state_names
+  store [1 units] lib/librdkafka-2.15.0/src/rdkafka_cgrp.c:332 <file scope> (None): const char *rd_kafka_cgrp_state_names[] = {
+  argument [3 units] lib/librdkafka-2.15.0/src/rdkafka.c:6238 rd_kafka_dump0 (fprintf): fprintf(fp, " %.*s in state %s, flags 0x%x\n", RD_KAFKAP_STR_PR(rkcg->rkcg_group_id), rd_kafka_cgrp_state_names[rkcg->rkcg_state],
+31. out cJSON_ParseWithOpts#1
+  store [1 units] lib/librdkafka-2.15.0/src/cJSON.c:1126 cJSON_ParseWithOpts (relayed): CJSON_PUBLIC(cJSON *) cJSON_ParseWithOpts(const char *value, const char **return_parse_end, cJSON_bool require_null_terminated)
+  read [1 units] lib/librdkafka-2.15.0/src/rdhttp.c:505 rd_http_parse_json (&local): *jsonp = cJSON_ParseWithOpts(raw_json, &end, 0);
+32. out flb_blob_db_file_get_next_stale#5
+  store [1 units] src/flb_blob_db.c:642 flb_blob_db_file_get_next_stale (None): *tag = cfl_sds_create(tmp_tag);
+  release [1 units] plugins/out_s3/s3.c:4250 cb_s3_upload_blob (cfl_sds_destroy): cfl_sds_destroy(file_tag);
+33. out flb_help_input#1
+  store [1 units] src/flb_help.c:354 flb_help_input (None): *out_buf = mp_sbuf.data;
+  read [2 units] src/fluent-bit.c:565 flb_help_plugin (&local): flb_help_input(i, &help_buf, &help_size);
+  release [1 units] src/fluent-bit.c:610 flb_help_plugin (static:src/fluent-bit.c::flb_free): flb_free(help_buf);
+34. out cio_chunk_get_content_copy#1
+  store [1 units] lib/chunkio/src/cio_chunk.c:374 cio_chunk_get_content_copy (relayed): int cio_chunk_get_content_copy(struct cio_chunk *ch,
+  read [2 units] src/flb_fstore.c:289 flb_fstore_file_content_copy (param): ret = cio_chunk_get_content_copy(fsf->chunk, out_buf, out_size);
+  release [1 units] src/flb_storage.c:937 flb_storage_quarantine_chunk (static:src/flb_storage.c::flb_free): flb_free(buf);
+35. out mk_vhost_get#2
+  store [1 units] lib/monkey/mk_server/mk_vhost.c:724 mk_vhost_get (None): *alias = entry_alias;
+  read [1 units] lib/monkey/mk_server/mk_http.c:210 mk_http_request_prepare (&place): mk_vhost_get(sr->host, &sr->host_conf, &sr->host_alias, server);
+36. out sqlite3ParseUri#5
+  store [1 units] lib/sqlite/src/main.c:3190 sqlite3ParseUri (None): *pzErrMsg = sqlite3_mprintf("invalid uri authority: %.*s",
+  read [2 units] lib/sqlite/src/attach.c:204 attachFunc (&local): rc = sqlite3ParseUri(db->pVfs->zName, zFile, &flags, &pVfs, &zPath, &zErr);
+  release [2 units] lib/sqlite/src/attach.c:207 attachFunc (sqlite3_result_error): sqlite3_result_error(context, zErr, -1);
+37. out cfl_sds_cat_safe#0
+  store [1 units] lib/cfl/src/cfl_sds.c:389 cfl_sds_cat_safe (None): *buf = tmp;
+  read [8 units] lib/cmetrics/src/cmt_encode_prometheus.c:446 add_labels (param): cfl_sds_cat_safe(buf, "\"", 1);
+  release [3 units] lib/cmetrics/src/cmt_encode_splunk_hec.c:144 format_metric_name (cfl_sds_destroy): cfl_sds_destroy(metric_name);
+38. out rd_kafka_handle_OffsetFetch#5
+  store [1 units] lib/librdkafka-2.15.0/src/rdkafka_request.c:1223 rd_kafka_handle_OffsetFetch (None): *offsets = rd_kafka_topic_partition_list_new(16);
+  read [3 units] lib/librdkafka-2.15.0/src/rdkafka_assignment.c:271 rd_kafka_assignment_handle_OffsetFetch (&local): err = rd_kafka_handle_OffsetFetch( rk, rkb, err, reply, request, &offsets, rd_true /* Update toppars */, rd_true /* Add parts */, allow_retry);
+  release [3 units] lib/librdkafka-2.15.0/src/rdkafka_assignment.c:333 rd_kafka_assignment_handle_OffsetFetch (rd_kafka_topic_partition_list_destroy): rd_kafka_topic_partition_list_destroy(offsets);
+39. out rd_kafka_telemetry_uncompress_metrics_payload#4
+  store [1 units] lib/librdkafka-2.15.0/src/rdkafka_telemetry_decode.c:368 rd_kafka_telemetry_uncompress_metrics_payload (None): *uncompressed_payload = rd_gz_decompress(
+  release [1 units] lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c:2857 rd_kafka_mock_handle_PushTelemetry (static:lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c::rd_free): rd_free(uncompressed_payload);
+40. out os_fdopendir#1
+  store [1 units] lib/wasm-micro-runtime-WAMR-2.4.1/core/shared/platform/common/posix/posix_file.c:912 os_fdopendir (None): *dir_stream = fdopendir(handle);
+  read [1 units] lib/wasm-micro-runtime-WAMR-2.4.1/core/iwasm/libraries/libc-wasi/sandboxed-system-primitives/src/posix.c:1782 wasmtime_ssp_fd_readdir (&place): error = os_fdopendir(fo->file_handle, &fo->directory.handle);
+41. callback onig_foreach_name#2
+  store [2 units] src/flb_regex.c:308 flb_regex_parse (static:src/flb_regex.c::cb_onig_named): ret = onig_foreach_name(r->regex, cb_onig_named, result);
+  holder [1 units] lib/onigmo/regparse.c:0 onig_foreach_name (None): 
+42. callback pthread_create#3
+  store [10 units] src/flb_chunk_trace.c:309 trace_pipeline_start (static:src/flb_chunk_trace.c::trace_chunk_pipeline_thread): rc = pthread_create(&pipeline->thread, NULL, trace_chunk_pipeline_thread, (void *)pipeline);
+  holder [1 units] external:pthread_create:0 pthread_create (None): 
+  release [4 units] lib/wasm-micro-runtime-WAMR-2.4.1/core/shared/platform/common/posix/posix_thread.c:32 os_thread_wrapper (None): os_thread_wrapper(void *arg)
+43. callback ares_query_nolock#5
+  store [2 units] lib/c-ares-1.34.6/src/lib/ares_gethostbyaddr.c:136 next_lookup (static:lib/c-ares-1.34.6/src/lib/ares_gethostbyaddr.c::addr_callback): ares_query_nolock(aquery->channel, name, ARES_CLASS_IN, ARES_REC_TYPE_PTR, addr_callback, aquery, NULL);
+  holder [1 units] lib/c-ares-1.34.6/src/lib/ares_query.c:0 ares_query_nolock (None): 
+  release [2 units] lib/c-ares-1.34.6/src/lib/ares_gethostbyaddr.c:158 addr_callback (None): static void addr_callback(void *arg, ares_status_t status, size_t timeouts,
+44. callback PEM_read_bio_X509#3
+  store [2 units] lib/librdkafka-2.15.0/src/rdkafka_ssl.c:1292 rd_kafka_ssl_set_certs (static:lib/librdkafka-2.15.0/src/rdkafka_ssl.c::rd_kafka_transport_ssl_passwd_cb): while ((x509 = PEM_read_bio_X509( bio, NULL, rd_kafka_transport_ssl_passwd_cb, rk))) {
+  holder [1 units] external:PEM_read_bio_X509:0 PEM_read_bio_X509 (None): 
+45. callback sqlite3ValueSetStr#2
+  store [2 units] lib/sqlite/src/util.c:211 sqlite3ErrorWithMsg (sqlite3RowSetClear): sqlite3ValueSetStr(db->pErr, -1, z, SQLITE_UTF8, SQLITE_DYNAMIC);
+  holder [1 units] lib/sqlite/src/vdbemem.c:0 sqlite3ValueSetStr (None): 
+46. callback rd_kafka_buf_set_maker#2
+  store [1 units] lib/librdkafka-2.15.0/src/rdkafka_request.c:942 rd_kafka_ListOffsetsRequest (static:lib/librdkafka-2.15.0/src/rdkafka_request.c::rd_kafka_make_ListOffsetsRequest): rd_kafka_buf_set_maker( rkbuf, rd_kafka_make_ListOffsetsRequest, params, rd_kafka_ListOffsetRequest_parameters_destroy_free);
+  holder [1 units] lib/librdkafka-2.15.0/src/rdkafka_buf.c:0 rd_kafka_buf_set_maker (None): 
+  release [1 units] lib/librdkafka-2.15.0/src/rdkafka_request.c:670 rd_kafka_ListOffsetRequest_parameters_destroy_free (None): static void rd_kafka_ListOffsetRequest_parameters_destroy_free(void *opaque) {
+47. callback ctr_mpack_unpack_array#2
+  store [1 units] lib/ctraces/src/ctr_decode_msgpack.c:766 unpack_resource_spans (static:lib/ctraces/src/ctr_decode_msgpack.c::unpack_resource_span): return ctr_mpack_unpack_array(reader, unpack_resource_span, ctx);
+  holder [1 units] lib/ctraces/src/ctr_mpack_utils.c:0 ctr_mpack_unpack_array (None): 
+48. callback ares_set_query_enqueue_cb#2
+  store [1 units] lib/c-ares-1.34.6/src/lib/event/ares_event_thread.c:531 ares_event_thread_init (static:lib/c-ares-1.34.6/src/lib/event/ares_event_thread.c::notifyenqueue_cb): ares_set_query_enqueue_cb(channel, notifyenqueue_cb, e);
+  holder [1 units] lib/c-ares-1.34.6/src/lib/ares_init.c:0 ares_set_query_enqueue_cb (None): 
+49. callback ares_gethostbyaddr_nolock#5
+  store [1 units] lib/c-ares-1.34.6/src/lib/ares_getnameinfo.c:174 ares_getnameinfo_int (static:lib/c-ares-1.34.6/src/lib/ares_getnameinfo.c::nameinfo_callback): ares_gethostbyaddr_nolock(channel, &addr->sin_addr, sizeof(struct in_addr), AF_INET, nameinfo_callback, niquery);
+  holder [1 units] lib/c-ares-1.34.6/src/lib/ares_gethostbyaddr.c:0 ares_gethostbyaddr_nolock (None): 
+  release [1 units] lib/c-ares-1.34.6/src/lib/ares_getnameinfo.c:201 nameinfo_callback (None): static void nameinfo_callback(void *arg, int status, int timeouts,
+50. callback rd_kafka_topic_partition_list_query_leaders_async#5
+  store [1 units] lib/librdkafka-2.15.0/src/rdkafka_admin.c:4645 rd_kafka_ListOffsets (static:lib/librdkafka-2.15.0/src/rdkafka_admin.c::rd_kafka_ListOffsets_leaders_queried_cb): rd_kafka_topic_partition_list_query_leaders_async( rk, copied_topic_partitions, rd_kafka_admin_timeout_remains(rko_fanout),
+  holder [1 units] lib/librdkafka-2.15.0/src/rdkafka_partition.c:0 rd_kafka_topic_partition_list_query_leaders_async (None): 

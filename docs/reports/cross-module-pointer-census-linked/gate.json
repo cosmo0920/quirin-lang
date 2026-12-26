@@ -1,0 +1,478 @@
+{
+ "schema": "quirin-gate-scope/1",
+ "source": "git diff",
+ "base": "6812d2c8d791582a1f4605bed64cd90ee2c52a66",
+ "head": "2555f520a0cd703bb22ab360c2d90545633d8f6d",
+ "committed": [
+  "docs/reports/INDEX.md",
+  "docs/reports/README.md",
+  "docs/reports/cross-module-pointer-census-linked/README.md",
+  "docs/reports/cross-module-pointer-census-linked/census.json",
+  "docs/reports/cross-module-pointer-census-linked/census.py",
+  "docs/reports/cross-module-pointer-census-linked/integration-amendments.json",
+  "docs/reports/cross-module-pointer-census-linked/places.jsonl.gz",
+  "docs/reports/cross-module-pointer-census-linked/sample.txt"
+ ],
+ "uncommitted": [],
+ "scope": {
+  "paths": [
+   "docs/reports/INDEX.md",
+   "docs/reports/README.md",
+   "docs/reports/cross-module-pointer-census-linked/README.md",
+   "docs/reports/cross-module-pointer-census-linked/census.json",
+   "docs/reports/cross-module-pointer-census-linked/census.py",
+   "docs/reports/cross-module-pointer-census-linked/integration-amendments.json",
+   "docs/reports/cross-module-pointer-census-linked/places.jsonl.gz",
+   "docs/reports/cross-module-pointer-census-linked/sample.txt"
+  ],
+  "attribution": {
+   "docs/reports/INDEX.md": [
+    "class prose"
+   ],
+   "docs/reports/README.md": [
+    "class prose"
+   ],
+   "docs/reports/cross-module-pointer-census-linked/README.md": [
+    "class prose"
+   ],
+   "docs/reports/cross-module-pointer-census-linked/census.json": [
+    "class prose"
+   ],
+   "docs/reports/cross-module-pointer-census-linked/census.py": [
+    "class prose"
+   ],
+   "docs/reports/cross-module-pointer-census-linked/integration-amendments.json": [
+    "class prose"
+   ],
+   "docs/reports/cross-module-pointer-census-linked/places.jsonl.gz": [
+    "class prose"
+   ],
+   "docs/reports/cross-module-pointer-census-linked/sample.txt": [
+    "class prose"
+   ]
+  },
+  "affected": {},
+  "targets": {},
+  "mode": "scoped",
+  "full_reasons": [],
+  "rust_packages": [],
+  "rust_targets": [],
+  "probes": false,
+  "lean": {
+   "mode": "none",
+   "reasons": [],
+   "modules": [],
+   "audits": []
+  },
+  "python_reasons": [
+   "docs/reports/cross-module-pointer-census-linked/census.py: Python"
+  ],
+  "provider_gate": false,
+  "provider_reasons": [],
+  "provider_lock_check": false,
+  "provider_lock_reasons": [],
+  "provider_members_reached_without_providers_change": [],
+  "unresolved_includes": [
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:629",
+    "literal": "include_str!(PATH)\").is_err());",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:634",
+    "literal": "include_str!(concat!(\"a\", \"b\"))\"#",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:651",
+    "literal": "include_str!(PATH)\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:652",
+    "literal": "include_str!(PATH)\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:653",
+    "literal": "include_str!(PATH) */ still include_str!(PATH) */\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:653",
+    "literal": "include_str!(PATH) */\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:654",
+    "literal": "include_str!(PATH) \\\\\\\" include_str!(PATH)\\\";\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:654",
+    "literal": "include_str!(PATH)\\\";\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:655",
+    "literal": "include_str!(PATH) \\\" include_str!(PATH)\\\"#;\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:655",
+    "literal": "include_str!(PATH)\\\"#;\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:656",
+    "literal": "include_str!(PATH)\\\";\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:657",
+    "literal": "include_str!(PATH) \\\"# include_str!(PATH)\\\"##;\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:657",
+    "literal": "include_str!(PATH)\\\"##;\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:677",
+    "literal": "include_str!(PATH);\\n\");",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:682",
+    "literal": "include_str!(\\\"../data/x.qv\\\");\\n\");",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:753",
+    "literal": "include_str!(\\\"../../../providers/p/contracts/embedded.qv\\\");\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:757",
+    "literal": "include_str!(\\\"../../../providers/p/contracts/a.qv\\\");\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-audit",
+    "source": "crates/qcore-audit/src/contract_only_diff.rs:835",
+    "literal": "include_str!(PATH);\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-compiler",
+    "source": "compiler/tests/ct_corpus.rs:8767",
+    "literal": "include_str!(\\\"fixtures/ct/{id}/{fixture_name}\\\")\");",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-compiler",
+    "source": "compiler/tests/ct_corpus.rs:8789",
+    "literal": "include_str!(\\\"fixtures/ct/CT99/case.qr\\\")\";",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-compiler",
+    "source": "compiler/tests/ct_corpus.rs:8796",
+    "literal": "include_str!(\\\"fixtures/ct/CT99/case.qr\\\");\\n\\",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-compiler",
+    "source": "compiler/tests/ct_corpus.rs:8799",
+    "literal": "include_str!(\\\"fixtures/ct/CT99/case.qr\\\");\\n\\",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-compiler",
+    "source": "compiler/tests/ct_corpus.rs:8805",
+    "literal": "include_str!(\\\"fixtures/ct/CT99/case.qr\\\");\\n}\\n\";",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-compiler",
+    "source": "compiler/tests/ct_corpus.rs:8809",
+    "literal": "include_str!(\\\"fixtures/ct/CT98/case.qr\\\");\\n    \\",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-compiler",
+    "source": "compiler/tests/ct_corpus.rs:8811",
+    "literal": "include_str!(\\\"fixtures/ct/CT99/case.qr\\\");\\n    \\",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-compiler",
+    "source": "compiler/tests/ct_corpus.rs:8815",
+    "literal": "include_str!(\\\"fixtures/ct/CT99/case.qr\\\");\\n\\",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-compiler",
+    "source": "compiler/tests/ct_corpus.rs:8818",
+    "literal": "include_str!(\\\"fixtures/ct/CT99/case.qr\\\");\\n\\",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-compiler",
+    "source": "compiler/tests/ct_corpus.rs:8833",
+    "literal": "include_str!(\\\"fixtures/ct/CT99/case.qr\\\");\\n\\",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-compiler",
+    "source": "compiler/tests/ct_corpus.rs:8834",
+    "literal": "include_str!(\\\"fixtures/ct/CT98/case.qr\\\");\\n\\",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-compiler",
+    "source": "compiler/tests/ct_corpus.rs:8839",
+    "literal": "include_str!(\\\"fixtures/ct/CT99/case.qr\\\");\\n\\",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-compiler",
+    "source": "compiler/tests/ct_corpus.rs:8843",
+    "literal": "include_str!(\\\"fixtures/ct/CT99/case.qr\\\")) }\\n\\",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-compiler",
+    "source": "compiler/tests/ct_corpus.rs:8850",
+    "literal": "include_str!(\\\"fixtures/ct/CT99/case.qr\\\")) } }\\n\\",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-compiler",
+    "source": "compiler/tests/ct_corpus.rs:8855",
+    "literal": "include_str!(\\\"fixtures/ct/CT99/case.qr\\\")) }\\n\\",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-compiler",
+    "source": "compiler/tests/ct_corpus.rs:8859",
+    "literal": "include_str!(\\\"fixtures/ct/CT99/case.qr\\\");\\n\\",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-compiler",
+    "source": "compiler/tests/ct_corpus.rs:8862",
+    "literal": "include_str!(\\\"fixtures/ct/CT99/case.qr\\\");\\n\\",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-compiler",
+    "source": "compiler/tests/ct_corpus.rs:8866",
+    "literal": "include_str!(\\\"fixtures/ct/CT99/case.qr\\\");\\n\\",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-compiler",
+    "source": "compiler/tests/ct_corpus.rs:8869",
+    "literal": "include_str!(\\\"fixtures/ct/CT99/case.qr\\\");\\n\\",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-compiler",
+    "source": "compiler/tests/ct_corpus.rs:8875",
+    "literal": "include_str!(\\\"fixtures/ct/CT99/case.qr\\\");\\n\\",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-compiler",
+    "source": "compiler/tests/ct_corpus.rs:8879",
+    "literal": "include_str!(\\\"fixtures/ct/CT99/case.qr\\\");\\n\\",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-compiler",
+    "source": "compiler/tests/ct_corpus.rs:8882",
+    "literal": "include_str!(\\\"fixtures/ct/CT99/case.qr\\\");\\n\\",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-compiler",
+    "source": "compiler/tests/ct_corpus.rs:8886",
+    "literal": "include_str!(\\\"fixtures/ct/CT99/case.qr\\\");\\n\\",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-compiler",
+    "source": "compiler/tests/ct_corpus.rs:8893",
+    "literal": "include_str!(\\\"fixtures/ct/CT99/case.qr\\\");\\nfn leg() { run(SRC); }\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-compiler",
+    "source": "compiler/tests/ct_corpus.rs:8898",
+    "literal": "include_str!(\\\"fixtures/ct/CT99/case.qr\\\");\\n\\",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   },
+   {
+    "crate": "qcore-compiler",
+    "source": "compiler/tests/ct_corpus.rs:8904",
+    "literal": "include_str!(\\\"fixtures/ct/CT99/case.qr\\\")); }\\n}\\n\",",
+    "why": "argument is not a string literal (or the macro is inside a string)"
+   }
+  ],
+  "undeclared_directory_literals": [],
+  "stale_walkers": []
+ },
+ "planned_steps": [
+  {
+   "name": "submodules",
+   "argv": [
+    "git",
+    "-C",
+    "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/agent-a17450e2281f9ef4d",
+    "submodule",
+    "status",
+    "--recursive"
+   ],
+   "slot": null,
+   "slot_args": []
+  },
+  {
+   "name": "fmt",
+   "argv": [
+    "cargo",
+    "fmt",
+    "--all",
+    "--",
+    "--check"
+   ],
+   "slot": "build",
+   "slot_args": []
+  },
+  {
+   "name": "python",
+   "argv": [
+    "/usr/bin/python3",
+    "-m",
+    "unittest",
+    "discover",
+    "-s",
+    "scripts/tests"
+   ],
+   "slot": null,
+   "slot_args": []
+  }
+ ],
+ "execution": "lanes",
+ "planned_lanes": [
+  {
+   "phase": "preflight",
+   "concurrent": false,
+   "lanes": {
+    "preflight": [
+     "submodules"
+    ]
+   }
+  },
+  {
+   "phase": "build-and-checks",
+   "concurrent": true,
+   "lanes": {
+    "root-lint": [
+     "fmt"
+    ],
+    "python": [
+     "python"
+    ]
+   }
+  }
+ ],
+ "slots": true,
+ "landing": false,
+ "card_base": "6812d2c8d791582a1f4605bed64cd90ee2c52a66",
+ "started": "20261226T115023Z",
+ "ran": true,
+ "steps": [
+  {
+   "name": "submodules",
+   "argv": [
+    "git",
+    "-C",
+    "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/agent-a17450e2281f9ef4d",
+    "submodule",
+    "status",
+    "--recursive"
+   ],
+   "exit": 0,
+   "seconds": 0.0,
+   "log": "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/agent-a17450e2281f9ef4d/private/gate/submodules.log",
+   "counts": {
+    "submodules": 1,
+    "not_checked_out_or_moved": []
+   }
+  },
+  {
+   "name": "fmt",
+   "argv": [
+    "/usr/bin/python3",
+    "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/agent-a17450e2281f9ef4d/scripts/gate_slot.py",
+    "build",
+    "--receipt",
+    "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/agent-a17450e2281f9ef4d/private/gate/slots/fmt.json",
+    "--",
+    "cargo",
+    "fmt",
+    "--all",
+    "--",
+    "--check"
+   ],
+   "exit": 0,
+   "seconds": 8.5,
+   "log": "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/agent-a17450e2281f9ef4d/private/gate/fmt.log",
+   "counts": {},
+   "slot_receipt": "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/agent-a17450e2281f9ef4d/private/gate/slots/fmt.json"
+  },
+  {
+   "name": "python",
+   "argv": [
+    "/usr/bin/python3",
+    "-m",
+    "unittest",
+    "discover",
+    "-s",
+    "scripts/tests"
+   ],
+   "exit": 0,
+   "seconds": 155.7,
+   "log": "/home/cosmo/Documents/GitHub/quirin-lang/.claude/worktrees/agent-a17450e2281f9ef4d/private/gate/python.log",
+   "counts": {
+    "tests": 939,
+    "skipped": 0,
+    "ok": true
+   },
+   "env": {
+    "QUIRIN_CARD_GATE_BASE": "6812d2c8d791582a1f4605bed64cd90ee2c52a66"
+   }
+  }
+ ],
+ "ok": true,
+ "finished": "20261226T115258Z"
+}

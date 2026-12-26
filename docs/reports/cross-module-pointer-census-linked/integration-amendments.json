@@ -1,0 +1,43 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "CROSS-MODULE-POINTER-CENSUS",
+  "base": "6812d2c8d",
+  "measured_tip": "6812d2c8d",
+  "profiles": [],
+  "increment_paragraph": "**CROSS-MODULE-POINTER-CENSUS** (base `6812d2c8d`; measurement only, no analyser change and no verdict moves; [report](../../reports/cross-module-pointer-census-linked/README.md)). A stand-alone script reads the 1,210 C units linked into Fluent Bit `1a9b0d532` and counts the places through which a pointer crosses units: 2,360 record fields, 374 out parameters, 93 callback user-data arguments and 20 external globals. On existing audit rows (187 library units, older than the base, without Fluent Bit's own `src/` and `plugins/`), a crossing field is the only blocker of 17 Unknown functions, 10 after a check by hand; an out parameter of 2; the other two kinds of none. Another unit's function symbols alone block 216, and in 87 of these every callee is Safe, directly or in turn. The record field is therefore the first pointer kind for the later cards, and FRAGMENT-PARTIAL-LINK should come before them. In a sample of 50 places checked by hand, one was not a crossing and one had a wrong releasing unit.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "CROSS-MODULE-POINTER-CENSUS",
+      "operation": "retire",
+      "source": "docs/reports/cross-module-pointer-census-linked/README.md",
+      "why": "DISCHARGED: crossing places on Fluent Bit 1a9b0d532 are counted by kind with their storing, reading and releasing units (places.jsonl.gz) and the Unknown functions each kind blocks alone (census.json). The record field ranks first. The row counts cover the 187 audited library units only; the rest is CROSS-MODULE-POINTER-CENSUS-CORE-ROWS."
+    },
+    {
+      "id": "CROSS-MODULE-POINTER-CENSUS-CORE-ROWS",
+      "operation": "register",
+      "source": "docs/reports/cross-module-pointer-census-linked/README.md",
+      "recorded_by": "CROSS-MODULE-POINTER-CENSUS",
+      "title": "The rows a crossing pointer place blocks alone are not counted for Fluent Bit's own units",
+      "text": "CROSS-MODULE-POINTER-CENSUS joined its places to an opt-in current audit of 187 units (librdkafka, cmetrics, ctraces, chunkio, Monkey and one Fluent Bit file). 1,021 of the 2,360 crossing record fields are declared in Fluent Bit's own sources, which that audit does not cover. DISCHARGE: run census.py analyse on an existing audit report of Fluent Bit 1a9b0d532 that covers src/ and plugins/, check by hand every row it counts as blocked by custody reasons alone, and state whether the ranking changes."
+    },
+    {
+      "id": "FRAGMENT-PARTIAL-LINK",
+      "operation": "amend",
+      "text": "CROSS-MODULE-POINTER-CENSUS measured the reach on 187 audited library units of Fluent Bit 1a9b0d532: 216 Unknown rows have no diagnostic other than calls to functions another linked unit defines; in 80 every such callee is Safe, 87 counting rows resolvable in turn. An upper bound, since a Safe row is not an effect summary. The pointer kinds block 12 confirmed rows, so this card comes before them.",
+      "source": "docs/reports/cross-module-pointer-census-linked/README.md"
+    },
+    {
+      "id": "FRAGMENT-SYMBOL-TABLE",
+      "operation": "amend",
+      "text": "CROSS-MODULE-POINTER-CENSUS measured the sizes to expect in the linked Fluent Bit 1a9b0d532: 7,125 undefined function names (22,993 unit references), 301 data names (697) and 729 names no C unit defines. Twenty function names have two definitions among the linked units (19 XXH* and re_match), so a name alone must not resolve them.",
+      "source": "docs/reports/cross-module-pointer-census-linked/README.md"
+    },
+    {
+      "id": "CROSS-MODULE-POINTER-LINK",
+      "operation": "amend",
+      "text": "CROSS-MODULE-POINTER-CENSUS ranks the record field first: 2,360 crossing places, sole blocker of 10 confirmed rows. For the first slice it recommends a field one unit both stores and releases and others only read (674 places, 3 of the 10 rows). One storing and one different releasing unit has 168 places and none of the rows. Refuse general-purpose records (mk_ptr_t.data, rd_chariov_s.ptr, mk_list.next), whose field names many unrelated objects.",
+      "source": "docs/reports/cross-module-pointer-census-linked/README.md"
+    }
+  ]
+}
