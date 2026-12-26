@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1156
+  "named_followups": 1162
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -7111,7 +7111,7 @@
   "workspace_tests": 12252,
   "provider_tests": 245,
   "python_evidence_validator_tests": 939,
-  "lean_audits": 733,
+  "lean_audits": 736,
   "lean_audit_files": [
    "AuditAbiEnumConstPointer.lean",
    "AuditAddressArrowPlace.lean",
@@ -7330,6 +7330,7 @@
    "AuditDescriptorCellProtocol.lean",
    "AuditDescriptorCells.lean",
    "AuditDescriptorNativeObservation.lean",
+   "AuditDescriptorOutBinding.lean",
    "AuditDestroyerHelperComposition.lean",
    "AuditDetachSameItem.lean",
    "AuditDiagnosticOwnership.lean",
@@ -7547,6 +7548,7 @@
    "AuditOsEndpointPostState.lean",
    "AuditOtelEncodeFailureWitness.lean",
    "AuditOtelProtoObligations.lean",
+   "AuditOtherAdjacencyWriteReaders.lean",
    "AuditOutParameterBodySummary.lean",
    "AuditOutParameterScalarFramePremise.lean",
    "AuditOutSlotCallGlobalReach.lean",
@@ -7631,6 +7633,7 @@
    "AuditRefusedBindingPoison.lean",
    "AuditRefusedCallHandOn.lean",
    "AuditRefusedHandOnCustody.lean",
+   "AuditRefusedRemoval.lean",
    "AuditRefusedStoreHandOn.lean",
    "AuditRefusedTestAccusation.lean",
    "AuditRefusedWrites.lean",
@@ -15559,13 +15562,6 @@
    "recorded_by": "CONFORMANCE-RECONCILIATION"
   },
   {
-   "id": "REFUSED-REMOVED-RESULT-STORE-ACCUSATION",
-   "title": "A refused member store of a Removed contract result skips the detach, and a later release of the item is accused CustodyConflict (Unsafe)",
-   "why": "Measured by FQ-71 (locked suite return_position_contract_route): `other->head = z_detach(owner, item); q_free(item); q_free(owner);` with `other` a formal is refused at lowering ('indirect memory access is outside the resource projection'), so the resource_removed effect never applies, item stays CONTAINED under owner, and q_free(item) reports CustodyConflict, making the function Unsafe (row removed_result_formal_member_never_safe). In C the call runs and the release is correct. The same body without q_free(item) reads Unknown (row removed_result_formal_member_item_kept_never_safe), which attributes the accusation to the skipped effect. Constraint 2 allows Unsafe only for a validated reachable violation. A related row, stored_owner_formal_chain_control, reports Leak for a child whose q_store was refused because its owner is a caller-held formal; triage whether that Unsafe is validated in the same pass. DISCHARGE: make a statement refused before a contracted call's effects withdraw (mark unresolved) every non-borrowed actual of that call, as the B08 refused-store route does through refused_call_hand_ons, so a later release reads Unknown rather than CustodyConflict; or measure and record why the accusation is validated. Pin both rows' moves.",
-   "source": "docs/reports/fq-71-return-position-premise-contract-route/README.md",
-   "recorded_by": "FQ-71"
-  },
-  {
    "id": "FQ70-VIEW-CHAIN-PRECISION",
    "title": "Hook H-U removes one cast over a plain name only, so a chain of views over a still-bound name stays Unknown",
    "why": "Measured by card FQ-70: `cg_pair((char *)(void *) t, 1); q_free(t);` is Unknown at base and tip. The gate refuses the chain, and H-U's removable() reads one cast over a DeclRef only. Removing the whole chain at a value position is sound by QCore.UncastLaterLowerings.chain_preserves_identity, but it would move rows from Unknown to Safe and needs its own controls and measurement. DISCHARGE: extend removable() to chains of object views over a plain name at value positions, with Lean parity and a corpus measurement.",
@@ -15621,13 +15617,6 @@
    "recorded_by": "FQ-77"
   },
   {
-   "id": "FQ75-OTHER-ADJACENCY-WRITE-READERS",
-   "title": "Further token-adjacency write readers do not see a parenthesised write",
-   "why": "FQ-75 switched the readers W47-PARENTHESISED-WRITE-READERS named to lexical_nested_assignment::parenthesised_names. Readers of the same shape outside that list still find writes by adjacency only: owned_out_member::writes (a copy of CallerFormals::writes, the owned-out-member root's unrebound check), legacy_callback_route::rebound (rule 13y's formal rebinding) and loop_owner_coro_plugin::assigned_after. A `( x ) = …` there is missed; fail-open in principle. The Fluent Bit da48bebb macro census (FQ-75 artifacts) finds no formal written through a parenthesised spelling. DISCHARGE: each reader also refuses parenthesised_names (a monotone refusal) with a control per reader and a measured re-pin.",
-   "source": "docs/reports/fq-75-w47-parenthesised-write-readers/README.md",
-   "recorded_by": "FQ-75"
-  },
-  {
    "id": "VERIFIER-HOST-EARLY-ARM-VACUOUS-UNDER-LOAD",
    "title": "Under load the early arm's provider can be killed before it starts its descendant, so the arm asserts nothing about descendants",
    "why": "Card FQ-84, instrumented base binary (the provider script wrote started.marker as its first command): at load1 ~93 on 32 CPUs, 1 of 10 reps had no started.marker when verify returned Timeout, so the 40 ms deadline killed the shell before it closed its input or forked the descendant. The test passes such a run (the outcome is a timeout either way), so a load-dependent fraction of runs of closed_input_does_not_mask_descendant_timeout_or_accept_a_partial_request's first arm does not exercise its subject. DISCHARGE: make the arm's exercise observable and load-independent (for example, the provider signals readiness through a pipe the host does not read and the test asserts the descendant existed, or the arm retries only on a demonstrably vacuous run with the retry count recorded), without adding a load-sensitive refusal; or a recorded decision that vacuous runs are acceptable with the measured rate.",
@@ -15652,13 +15641,6 @@
    "title": "An owned result under a pointer cast is not read with W44's actuals",
    "why": "Found by FQ-82. Family K admits an Owned result under pointer casts when the unit's declaration of the callee returns an object pointer, but only on its own classification; when the gate refuses an actual, rule 12i's cast form (FQ-82) accepts a None result only, so `return (T *)f(s->arr);` with an owned result keeps the refusal. DISCHARGE: carry family K's pointer-target and declared-object-pointer premises into rule 12i's cast form for an Owned result (exit escaping exactly the produced site), with an audited Lean case in QCore.ReturnCallActuals, decision vectors and fixtures including an integer cast of an owned result (refused) and a leak control; or measure that no production row needs it.",
    "source": "docs/reports/fq-82-w48-return-call-decayed-member/README.md"
-  },
-  {
-   "id": "ADDRINFO-RESOURCE-KIND",
-   "title": "freeaddrinfo releases a heap-kind object, so free and freeaddrinfo are interchangeable on a getaddrinfo list",
-   "why": "c6975ec6b declares getaddrinfo (resource_out(res, nonnull) on return 0) and freeaddrinfo (resource_released(res, nonnull)) in libc/socket.qv with the default heap kind: `free(res)` discharges a getaddrinfo list and freeaddrinfo accepts a malloc result. The native recorder observes a distinct `addrinfo` identity that no contract kind spells, so the descriptor binding refuses both shapes (pinned by the_address_lookup_section_is_refused, card FIX-WIN-UCRT-GATE). DISCHARGE: an addrinfo resource kind (schema, loader, gateway, Lean) declared on both functions, the descriptor binding mapping it to the recorded kind, and the pinned real runs bound against the whole socket.qv.",
-   "source": "docs/reports/fix-win-ucrt-gate/README.md",
-   "recorded_by": "FIX-WIN-UCRT-GATE"
   },
   {
    "id": "DECLSPEC-PREFIX-PAREN-SKIP",
@@ -15798,13 +15780,6 @@
    "source": "docs/reports/condvar-retainer-paths/README.md"
   },
   {
-   "id": "PLATFORM-ONLY-DECLARATION-IN-FORCE-ELSEWHERE",
-   "title": "A platform-scoped declaration with no default is in force under targets its scope excludes",
-   "why": "Reported by CONTRACT-PIN-PER-PLATFORM (base 2f54ba710), not introduced by it: a [[quant #platform Windows]] declaration whose function has no default declaration (winevtlog_open, for example) is loaded into the function map and stays in force, by its own pin, when the audited target is Linux. DISCHARGE: a declaration applies only under targets its scope admits, elsewhere the function has no contract (Unknown), with controls under both targets, Lean parity, and every declaration whose standing changes on the prepared Fluent Bit sources listed; or a recorded decision that it is harmless.",
-   "source": "docs/reports/contract-pin-per-platform/README.md",
-   "recorded_by": "CONTRACT-PIN-PER-PLATFORM"
-  },
-  {
    "id": "REVIEW-STANDING-SECOND-PASS-WHOLE-UNIT",
    "title": "A unit with one Pending row is analysed twice in full, although only its Pending rows are read from the second pass",
    "why": "Measured by ADMIN-UNIT-SLOWDOWN (base 112753f1b): legacy_review_standing::settle_with re-analyses the whole unit when any row is Pending and reads only the Pending rows. Since FQ-41 (1ab0e79cc) rdkafka_admin.c has five (rd_kafka_AdminOptions_set_*), so half of its time is the second pass. The pass is a soundness check and must stay. DISCHARGE: derive in it only what the Pending rows reach, or reuse what lifting the holds cannot reach, keeping the withdrawal and refutation sets, which read the whole scope, with a proof or decision vectors that a Pending row's standing reasons are unchanged and every report artifact byte-identical; or record a decision that the cost is accepted.",
@@ -15832,13 +15807,6 @@
    "recorded_by": "UNIT-CFG-BUILD-REUSE"
   },
   {
-   "id": "PREPARE-PIN-DEFAULT-REPOSITORY-TRUST",
-   "title": "prepare and pin take their repository from the working directory",
-   "why": "Read, not measured, by PROVIDER-LOCAL-ROOT-IN-AUDITED-PROJECT (base 6cc887374), not introduced by it: quirin-audit prepare without --repository takes the working directory as the quirin-lang repository when it has contract/profiles/cmetrics-counter/profile.json, then uses its load path and runs its providers/package.py; quirin-audit pin reads and writes providers/contract-load-path.json there. A project that imitates that layout would supply both if either command is run inside it. DISCHARGE: the default repository is refused when the audited checkout may supply it (AuditedProject::supplies, or the tool's own tree), with controls and the prepared Fluent Bit workflow unchanged; or a recorded user decision that these commands trust the working directory.",
-   "source": "docs/reports/provider-local-root/README.md",
-   "recorded_by": "PROVIDER-LOCAL-ROOT-IN-AUDITED-PROJECT"
-  },
-  {
    "id": "CONDVAR-USE-AFTER-UNSEEN-DESTROY",
    "title": "A wait or signal after a destroy that only unread code can run is admitted",
    "why": "Soundness, rule 10q. Found by CONDVAR-REPEATED-DESTROY (base 6cc887374), not introduced by it. A wait, signal or broadcast is refused only for a destroy the reader follows to it by calls by name, thread starts, loops and recursion. Measured on a fixture: `start_something(&b); waiter(&b);`, where start_something is not read and may destroy the condvar, keeps the wait Discharged; so does a use in a function whose callers are not all read. Counting such destroys for uses as for destroys was measured: nine decisions instead of two move from Discharged to Unresolved on Fluent Bit 1a9b0d532 and on 046accf6, leaving 2 of 11 admitted pairs. DISCHARGE: derive which unread calls and unread callers can reach a destroy of the object (a declared effect, or the object's own allocation and publication), then count the rest for uses too, with controls and the moved rows listed.",
@@ -15851,10 +15819,85 @@
    "source": "docs/reports/condvar-repeated-destroy/README.md"
   },
   {
-   "id": "CONDVAR-NEVER-INITIALISED",
-   "title": "A condvar no init was read for is taken as initialised",
-   "why": "Soundness, rule 10q. Found by CONDVAR-REPEATED-DESTROY (base 6cc887374), not introduced by it. An object a function declares counts as holding an initialised condvar. Measured on a fixture: `struct box b;` with no pthread_cond_init anywhere, whose condvar is destroyed after the last signal, is Discharged, at the base and now. An allocation counts the same way. By reading, an init of a condvar that is already initialised is not refused either. DISCHARGE: start a declared or allocated object as not initialised, accept only an init or a static initialiser, with controls, Lean parity and the moved rows listed.",
-   "source": "docs/reports/condvar-repeated-destroy/README.md"
+   "id": "UNCONTRACTED-CALL-CONTAINMENT-ACCUSATION",
+   "title": "An uncontracted call handed a container and its member leaves the containment standing, and a later correct release is accused (Unsafe)",
+   "why": "Measured by REFUSED-REMOVED-RESULT-STORE-ACCUSATION at 8d1b6b17a and unchanged by it: `q_store(owner, item); foreign(owner, item); q_free(item); q_free(owner);` with `foreign` uncontracted reports CustodyConflict, and `other->head = foreign(owner, item); q_free(owner); q_free(item);` reports DoubleRelease. The call may have detached the item, so neither is a validated reachable violation (constraint 2). Rule 5l (7) does not cover it: no contract names a removal. DISCHARGE: end the containments an uncontracted call may have ended, those whose holder is handed to it, through refused_removal::apply, with controls that a conflict before the call and one on a container never handed on stay Unsafe; or measure why the accusation is validated.",
+   "source": "docs/reports/refused-removed-result-store/README.md",
+   "recorded_by": "REFUSED-REMOVED-RESULT-STORE-ACCUSATION"
+  },
+  {
+   "id": "UNRESOLVED-SITE-USE-AFTER-RELEASE-UNDECIDED",
+   "title": "A use of an object released after a refused statement named it is Unknown, not UseAfterRelease",
+   "why": "Measured by REFUSED-REMOVED-RESULT-STORE-ACCUSATION at 8d1b6b17a: report_indirect_scalar_violations skips every site with an unresolved effect, so an object a refused statement named, then released by q_free(p) and read by p->kind, is Unknown (row named_object_use_after_release_undecided), as is the detached item of a refused removal (row item_use_after_release_undecided, Unsafe at that base only through a false CustodyConflict). A double release of the same object is accused. DISCHARGE: accuse the use where a direct release of that settled identity, not an owner's cascade, ended the object after the unresolved mark, with a control that a child released only by its owner's cascade stays Unknown; or record why the use must stay undecided.",
+   "source": "docs/reports/refused-removed-result-store/README.md",
+   "recorded_by": "REFUSED-REMOVED-RESULT-STORE-ACCUSATION"
+  },
+  {
+   "id": "FQ75-MEMBER-PATH-ADJACENCY-WRITE-READERS",
+   "title": "Member-path and counting readers find writes by token adjacency only",
+   "why": "FQ75-OTHER-ADJACENCY-WRITE-READERS searched qcore-c-gateway/src for further readers that miss `( x ) = v` or `( b->f ) = v`. Left as found, each fail-open in principle, reachability not measured: legacy_retained_by.rs:365 (path_stable_with, rule 12t; it also misses `*=`, `/=`, `%=`, `<<=`, `>>=`), legacy_member_move_out.rs:168 (stated_admitted), legacy_counted_users.rs:780 (counter_write) and :1393 (steps), legacy_slot_move_borrow.rs:1157 (assignments), condvar_census.rs:1226 and :1804, condvar_census/stop_paths.rs:484, :655 and :723, loop_owner_holder_opaque.rs:113 (is_assignment), array_bounds.rs:1965, :1999 and :2083, parallel_race.rs:1362 (is_write_context). DISCHARGE: per reader, a fixture showing whether the miss reaches a verdict, then lexical_nested_assignment::written_in_parentheses (names) or member_written_around (members) as a further refusal, with a control and a measured re-pin.",
+   "source": "docs/reports/fq75-other-adjacency-write-readers/README.md",
+   "recorded_by": "FQ75-OTHER-ADJACENCY-WRITE-READERS"
+  },
+  {
+   "id": "LOOP-OWNER-ASSIGNMENTS-PLAIN-STEPS",
+   "title": "The loop-owner census does not read a plain step or compound assignment of a local as an assignment",
+   "why": "loop_owner_instance::assignments lists `x = v` and, since FQ75-OTHER-ADJACENCY-WRITE-READERS, the parenthesised writes, but no plain `x ++`, `-- x` or `x op= v`, so a parameter or instance stepped that way still counts as unassigned or assigned once; and loop_owner_coro_plugin::untyped_member does not read `& b->flags` as a possible write. Fail-open in principle. loop_owner_property_keys.rs reads one index that is stepped on purpose, so the function cannot simply list steps. DISCHARGE: a separate stepped check at each caller that needs an unwritten name, with a census control per premise.",
+   "source": "docs/reports/fq75-other-adjacency-write-readers/README.md",
+   "recorded_by": "FQ75-OTHER-ADJACENCY-WRITE-READERS"
+  },
+  {
+   "id": "GROUP-WRITE-READER-OVER-REFUSALS",
+   "title": "The group write reader takes some reads for writes",
+   "why": "Precision only, each a refusal. lexical_nested_assignment::parenthesised_writes takes `if (p) ++q;`, `(p) >= 1` (COMPOUND_HEADS[3..] holds `>`) and `(p) - -1` for writes of p, in the never-bound closure and FQ-75's readers; legacy_callback_route::rebound takes `x == y` for a write of x (an unfused `= =`). DISCHARGE: narrow each reading with the matching Lean amendment (QCore.OtherAdjacencyWriteReaders.strictGroupWrites is the first form) and a measured re-pin; no Unknown moves to Safe without it.",
+   "source": "docs/reports/fq75-other-adjacency-write-readers/README.md",
+   "recorded_by": "FQ75-OTHER-ADJACENCY-WRITE-READERS"
+  },
+  {
+   "id": "BOUNDS-VIEW-IGNORES-PLATFORM-SCOPE",
+   "title": "A bounds declaration under a platform scope is in force under every target",
+   "why": "Reported by PLATFORM-ONLY-DECLARATION-SCOPE (base 8d1b6b17a), not introduced by it: load_bounds_contract_sources accepts a [[quant #platform Windows]] declaration and records it with no scope, so it applies under Linux too (probed with a one-function module). The array-bounds, parallel, depends-on and outer loaders do not read the scope either (source reading, not probed). No shipped module states a platform scope on such a contract: all seven modules with a scope are resource_contract_v1. DISCHARGE: each of these loaders keeps the scope and applies it per target, or refuses a scoped declaration, with a control under both targets.",
+   "source": "docs/reports/platform-only-declaration-scope/README.md",
+   "recorded_by": "PLATFORM-ONLY-DECLARATION-SCOPE"
+  },
+  {
+   "id": "FUNCTION-LINKER-CONTRACTS-WITHOUT-TARGET",
+   "title": "The function linker analyses a component without a target",
+   "why": "Reported by PLATFORM-ONLY-DECLARATION-SCOPE (base 8d1b6b17a), not introduced by it: function_linker.rs re-analyses a component from fragment tokens with the loaded contracts, specialised to no target. A platform-scoped declaration is then in force nowhere (fail-closed), but where a function has a default and a Windows declaration the default is used for a Windows component too. The verdict is joined with the fragment's own, which is read under its target, so it does not rise above that one; the inferred summary a component hands to its callers is not covered by that join. DISCHARGE: the link manifest carries the unit's target and the component reads the declarations of that target, or a component without a known target reads none that has a platform declaration, with a control where default and Windows declaration differ.",
+   "source": "docs/reports/platform-only-declaration-scope/README.md",
+   "recorded_by": "PLATFORM-ONLY-DECLARATION-SCOPE"
+  },
+  {
+   "id": "POSIX-NAMES-DECLARED-FOR-WINDOWS-ONLY",
+   "title": "Twelve functions Linux also has are declared for Windows only",
+   "why": "Reported by PLATFORM-ONLY-DECLARATION-SCOPE (base 8d1b6b17a). quirin-provider-libc declares ntohs, inet_ntop, wcslen, wcscmp, wcsncmp, wcschr, wcsrchr, wcscspn and wcspbrk only under [[quant #platform Windows]], although POSIX or ISO C define them; qcore-provider-libevent does the same for evutil_closesocket, evutil_make_socket_nonblocking and evutil_socket_geterror. Linux callers were read by the Windows text until this card and now have no contract. One audited row lost Safe for it: get_server_port, plugins/in_event_test/event_test.c:246, by ntohs. DISCHARGE: audited default (or Linux) declarations for these names with their own pins, beside the Windows ones, and the Linux rows that move listed.",
+   "source": "docs/reports/platform-only-declaration-scope/README.md",
+   "recorded_by": "PLATFORM-ONLY-DECLARATION-SCOPE"
+  },
+  {
+   "id": "ADDRINFO-STALE-MODULE-COMMENTS",
+   "title": "libc module comments still say getaddrinfo and freeaddrinfo are undeclared",
+   "why": "Two passages of libc/socket.qv before its address lookup section, and the omission list of libc/stream_path_helpers.qv, say getaddrinfo/freeaddrinfo are not declared and that the closed kind set has no addrinfo kind. Both are false since d4dfa8f5e. No verdict depends on them. DISCHARGE: correct the comments, run providers/contracts.py sync and resync the verdict locks whose contracts_sha256 covers the two modules, in one commit.",
+   "source": "docs/reports/addrinfo-resource-kind/README.md",
+   "recorded_by": "ADDRINFO-RESOURCE-KIND"
+  },
+  {
+   "id": "CONDVAR-REPEATED-INIT",
+   "title": "An init of a condvar that is already initialised is admitted",
+   "why": "Soundness, rule 10q. By reading in CONDVAR-REPEATED-DESTROY, confirmed by CONDVAR-NEVER-INITIALISED (base 8d1b6b17a), not introduced by either. Measured on a fixture: `struct box b;` with two pthread_cond_init calls in a row on b.cond is Discharged at both, although POSIX leaves the second undefined. DISCHARGE: refuse an init that an earlier init or a static initialiser of the same condvar can reach with no destroy between, on every path, loop and call, with controls (re-init after a destroy and after a failed init stay admitted), Lean parity and the moved rows listed. The control `a_second_init_is_not_refused_yet` pins today's answer.",
+   "source": "docs/reports/condvar-never-initialised/README.md"
+  },
+  {
+   "id": "CONDVAR-RAW-OBJECT-FROM-UNSEEN-CODE",
+   "title": "An uninitialised object that unread code stores where a read pointer finds it is not seen",
+   "why": "Soundness, rule 10q. Found by CONDVAR-NEVER-INITIALISED (base 8d1b6b17a), not introduced by it. What a call that is not read returns, or leaves in a pointer it is given the address of, is refused until an init; what it stores in a field or a void pointer is not. Measured on a fixture: `start_something(&e); p = e.data;`, where start_something is not read, keeps a use of p's condvar admitted where the program initialises the field somewhere. DISCHARGE: derive which unread calls can store an object with this condvar field (a declared effect, or the type's visibility), refuse a use through a pointer loaded after one, with controls and the moved rows listed. The control `an_object_unread_code_stores_is_not_seen_yet` pins today's answer.",
+   "source": "docs/reports/condvar-never-initialised/README.md"
+  },
+  {
+   "id": "CONDVAR-INIT-LOST-PRECISION",
+   "title": "Six Fluent Bit condvar uses are refused because their init is not derived",
+   "why": "Precision, rule 10q. Found by CONDVAR-NEVER-INITIALISED (base 8d1b6b17a). On Fluent Bit 1a9b0d532 and 046accf6 (line in the second after a slash) six uses move from Discharged to Unresolved, and by reading each condvar is initialised: lib/monkey/mk_server/mk_scheduler.c:456 (another mk_server comes from mk_mem_alloc, which is not read); plugins/filter_kubernetes/kubernetes.c:917/913 (init and signal are under two flags that agree); src/flb_input_thread.c:717/693 and :734/710 (a test in another program declares an instance it never initialises); tests/internal/thread_storage.c:40/39 (a pointer to a local condvar, thread->cond); tests/internal/downstream_worker.c:160 (the declaring function has a goto, so its body is not read). DISCHARGE: recover them one cause at a time (raw objects separated by linked program, a read allocator wrapper, a pointer to a condvar followed, bodies with a forward goto read, correlated flags), each with a control where the object really is uninitialised.",
+   "source": "docs/reports/condvar-never-initialised/README.md"
   }
  ],
  "updated": "Completed plugin premise integration; exact hand-maintained union retains810followups, borrowed measured-source8419Rust/354Lean/freshcard133provider, exact source equivalence checked; authoritative root committed-matrix Python confirmation in integration receipt. CMetrics map/opts API model specifications added at the explicit user request. Eight declared-model API contracts remain outside interpreted views, with CMT-MAP-OPTS-CONTRACT-ADOPTION and CMT-LABELED-HASH-ZERO-STATIC-STORAGE Open. No trusted API coverage is claimed; the source gate is recorded by this card alongside its separate initializer native checkpoint. W48-CMT-TRACKED-INTERIOR-SELF-INIT implements rule 36b's checked initializer effect transport for an exact live owned root or embedded record, retaining actual self writes, invalidating aliased member facts and preserving resource obligations; nondefault custody frames refuse and no ordinary summary is exported. The canonical CFL intrusive_list.qv declares matching audit preconditions/effects; two CMetrics .qv modules add six map and two opts lifecycle models, including transitive ownership, partial failure, borrowed results and uncleared cleanup fields. All remain outside interpreted views; checked API adoption and labeled zero-hash storage accounting have named Open follow-ups. Fresh BASE/planner precedes prediction f18d96065 and implementation; the later contract amendment 08da23123 precedes .qv edits. Native corpus BASE/TIP Safe/Unknown/Pending/provisional-Unsafe: 1009 / 3816 / 0 / 9 to 1011 / 3814 / 0 / 9; full system/slice, 5781 NULL dictionaries and runtime projections are compared, 241 semantic leaves accounted, zero unexplained leaves and no prior Safe loss. Gate 8654 Rust / 370 Lean / 374 Python, provider 133 Rust / 25 Python and all five package verifies pass. The actual deep source reader uses 328 KiB below 1 MiB. Full getter closure remains Open; W48-CMT-SELF-INIT-DISJOINT-FRAMES tracks the next bounded frame extension, and W48-EXACT-RETURN-WITNESS-PRECISION is unchanged. Native evidence is isolated to measured e92d8aef35a8bd14550e90219d19a56eb3b196e7; later source gate 2d0d85299b830aa24d7f200d63a308653582363f validates the added declared API models separately; see docs/reports/w48-cmt-tracked-interior-self-init/README.md."
