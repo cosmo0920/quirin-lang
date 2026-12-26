@@ -407,3 +407,58 @@ contract {
     ensures normal resource_borrowed(file_index);
     ensures normal resource_return_none();
 };
+
+// `miniz_zip.c:878-882`: zeroes `*pZip` via `MZ_CLEAR_PTR(pZip)` if non-NULL.
+extern fn mz_zip_zero_struct(pZip: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pZip);
+    ensures normal resource_return_none();
+};
+
+// `miniz_zip.c:1133-1167`: checks central-directory method and bit flags for
+// `file_index` and returns `MZ_TRUE`/`MZ_FALSE` (`mz_bool` = `int`).
+extern fn mz_zip_reader_is_file_supported(pZip: ptr<mut, u8>, file_index: u32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pZip);
+    ensures normal resource_borrowed(file_index);
+    ensures normal resource_return_none();
+};
+
+// `miniz_zip.c:4768-4787`: copies the filename for `file_index` into caller
+// buffer `pFilename` (up to `filename_buf_size` bytes), returning required length.
+extern fn mz_zip_reader_get_filename(
+    pZip: ptr<mut, u8>,
+    file_index: u32,
+    pFilename: ptr<mut, u8>,
+    filename_buf_size: u32
+) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pZip);
+    ensures normal resource_borrowed(file_index);
+    ensures normal resource_borrowed(pFilename);
+    ensures normal resource_borrowed(filename_buf_size);
+    ensures normal resource_return_none();
+};
+
+// `miniz_zip.c:1398-1455`: searches `pZip`'s central directory for `pName`,
+// unconditionally writing `*pIndex` (`mz_uint32 *`) whenever `pIndex` is non-NULL.
+extern fn mz_zip_reader_locate_file_v2(
+    pZip: ptr<mut, u8>,
+    pName: ptr<const, u8>,
+    pComment: ptr<const, u8>,
+    flags: u32,
+    pIndex: ptr<mut, u8>
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pZip);
+    ensures normal resource_borrowed(pName);
+    ensures normal resource_borrowed(pComment);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_borrowed(pIndex);
+    ensures normal resource_written(pIndex);
+    ensures normal resource_return_none();
+};

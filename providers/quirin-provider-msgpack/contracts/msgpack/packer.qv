@@ -513,3 +513,13 @@ contract {
     ensures normal resource_callback_registry_invoked(pk, _, _, _);
     ensures normal resource_return_none();
 };
+
+// Card AH7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/msgpack-c/include/msgpack/pack.h:144-147`):
+// - `msgpack_packer_free`: calls `free(pk)`. Releases `pk` (`nullable`).
+extern fn msgpack_packer_free(pk: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(pk, nullable);
+    ensures normal resource_return_none();
+};

@@ -28,6 +28,7 @@
         "sqlite3_sql",
         "sqlite3_step",
         "sqlite3_stmt_busy",
+        "sqlite3_stmt_isexplain",
         "sqlite3_stmt_readonly"
       ],
       "module": "sqlite/stmt.qv",
@@ -61,6 +62,7 @@
         "sqlite3_sql",
         "sqlite3_step",
         "sqlite3_stmt_busy",
+        "sqlite3_stmt_isexplain",
         "sqlite3_stmt_readonly"
       ],
       "module": "sqlite/stmt.qv",
@@ -94,6 +96,7 @@
         "sqlite3_sql",
         "sqlite3_step",
         "sqlite3_stmt_busy",
+        "sqlite3_stmt_isexplain",
         "sqlite3_stmt_readonly"
       ],
       "module": "sqlite/stmt.qv",
@@ -127,6 +130,7 @@
         "sqlite3_sql",
         "sqlite3_step",
         "sqlite3_stmt_busy",
+        "sqlite3_stmt_isexplain",
         "sqlite3_stmt_readonly"
       ],
       "module": "sqlite/stmt.qv",
@@ -160,6 +164,7 @@
         "sqlite3_sql",
         "sqlite3_step",
         "sqlite3_stmt_busy",
+        "sqlite3_stmt_isexplain",
         "sqlite3_stmt_readonly"
       ],
       "module": "sqlite/stmt.qv",
@@ -193,6 +198,7 @@
         "sqlite3_sql",
         "sqlite3_step",
         "sqlite3_stmt_busy",
+        "sqlite3_stmt_isexplain",
         "sqlite3_stmt_readonly"
       ],
       "module": "sqlite/stmt.qv",
@@ -226,6 +232,7 @@
         "sqlite3_sql",
         "sqlite3_step",
         "sqlite3_stmt_busy",
+        "sqlite3_stmt_isexplain",
         "sqlite3_stmt_readonly"
       ],
       "module": "sqlite/stmt.qv",
@@ -259,6 +266,7 @@
         "sqlite3_sql",
         "sqlite3_step",
         "sqlite3_stmt_busy",
+        "sqlite3_stmt_isexplain",
         "sqlite3_stmt_readonly"
       ],
       "module": "sqlite/stmt.qv",
@@ -292,6 +300,7 @@
         "sqlite3_sql",
         "sqlite3_step",
         "sqlite3_stmt_busy",
+        "sqlite3_stmt_isexplain",
         "sqlite3_stmt_readonly"
       ],
       "module": "sqlite/stmt.qv",
@@ -325,6 +334,7 @@
         "sqlite3_sql",
         "sqlite3_step",
         "sqlite3_stmt_busy",
+        "sqlite3_stmt_isexplain",
         "sqlite3_stmt_readonly"
       ],
       "module": "sqlite/stmt.qv",
@@ -358,6 +368,7 @@
         "sqlite3_sql",
         "sqlite3_step",
         "sqlite3_stmt_busy",
+        "sqlite3_stmt_isexplain",
         "sqlite3_stmt_readonly"
       ],
       "module": "sqlite/stmt.qv",
@@ -391,6 +402,7 @@
         "sqlite3_sql",
         "sqlite3_step",
         "sqlite3_stmt_busy",
+        "sqlite3_stmt_isexplain",
         "sqlite3_stmt_readonly"
       ],
       "module": "sqlite/stmt.qv",
@@ -407,10 +419,12 @@
         "sqlite3_extended_errcode",
         "sqlite3_extended_result_codes",
         "sqlite3_get_autocommit",
+        "sqlite3_interrupt",
         "sqlite3_last_insert_rowid",
         "sqlite3_libversion",
         "sqlite3_libversion_number",
         "sqlite3_limit",
+        "sqlite3_sourceid",
         "sqlite3_total_changes",
         "sqlite3_total_changes64",
         "sqlite3_vfs_find"
@@ -429,10 +443,12 @@
         "sqlite3_extended_errcode",
         "sqlite3_extended_result_codes",
         "sqlite3_get_autocommit",
+        "sqlite3_interrupt",
         "sqlite3_last_insert_rowid",
         "sqlite3_libversion",
         "sqlite3_libversion_number",
         "sqlite3_limit",
+        "sqlite3_sourceid",
         "sqlite3_total_changes",
         "sqlite3_total_changes64",
         "sqlite3_vfs_find"
@@ -451,10 +467,12 @@
         "sqlite3_extended_errcode",
         "sqlite3_extended_result_codes",
         "sqlite3_get_autocommit",
+        "sqlite3_interrupt",
         "sqlite3_last_insert_rowid",
         "sqlite3_libversion",
         "sqlite3_libversion_number",
         "sqlite3_limit",
+        "sqlite3_sourceid",
         "sqlite3_total_changes",
         "sqlite3_total_changes64",
         "sqlite3_vfs_find"
@@ -473,10 +491,12 @@
         "sqlite3_extended_errcode",
         "sqlite3_extended_result_codes",
         "sqlite3_get_autocommit",
+        "sqlite3_interrupt",
         "sqlite3_last_insert_rowid",
         "sqlite3_libversion",
         "sqlite3_libversion_number",
         "sqlite3_limit",
+        "sqlite3_sourceid",
         "sqlite3_total_changes",
         "sqlite3_total_changes64",
         "sqlite3_vfs_find"
@@ -495,10 +515,12 @@
         "sqlite3_extended_errcode",
         "sqlite3_extended_result_codes",
         "sqlite3_get_autocommit",
+        "sqlite3_interrupt",
         "sqlite3_last_insert_rowid",
         "sqlite3_libversion",
         "sqlite3_libversion_number",
         "sqlite3_limit",
+        "sqlite3_sourceid",
         "sqlite3_total_changes",
         "sqlite3_total_changes64",
         "sqlite3_vfs_find"
@@ -517,10 +539,12 @@
         "sqlite3_extended_errcode",
         "sqlite3_extended_result_codes",
         "sqlite3_get_autocommit",
+        "sqlite3_interrupt",
         "sqlite3_last_insert_rowid",
         "sqlite3_libversion",
         "sqlite3_libversion_number",
         "sqlite3_limit",
+        "sqlite3_sourceid",
         "sqlite3_total_changes",
         "sqlite3_total_changes64",
         "sqlite3_vfs_find"
@@ -539,10 +563,12 @@
         "sqlite3_extended_errcode",
         "sqlite3_extended_result_codes",
         "sqlite3_get_autocommit",
+        "sqlite3_interrupt",
         "sqlite3_last_insert_rowid",
         "sqlite3_libversion",
         "sqlite3_libversion_number",
         "sqlite3_limit",
+        "sqlite3_sourceid",
         "sqlite3_total_changes",
         "sqlite3_total_changes64",
         "sqlite3_vfs_find"
@@ -553,6 +579,7 @@
     {
       "functions": [
         "sqlite3_free",
+        "sqlite3_memory_used",
         "sqlite3_mprintf"
       ],
       "module": "sqlite/mem.qv",
@@ -561,6 +588,7 @@
     {
       "functions": [
         "sqlite3_free",
+        "sqlite3_memory_used",
         "sqlite3_mprintf"
       ],
       "module": "sqlite/mem.qv",
@@ -921,6 +949,16 @@
     },
     {
       "arity": 1,
+      "function": "sqlite3_interrupt",
+      "module": "sqlite/db.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
       "function": "sqlite3_last_insert_rowid",
       "module": "sqlite/db.qv",
       "parameters": [
@@ -958,6 +996,14 @@
       "variadic": false
     },
     {
+      "arity": 0,
+      "function": "sqlite3_memory_used",
+      "module": "sqlite/mem.qv",
+      "parameters": [],
+      "result": "i64",
+      "variadic": false
+    },
+    {
       "arity": 1,
       "function": "sqlite3_mprintf",
       "module": "sqlite/mem.qv",
@@ -992,6 +1038,14 @@
       "variadic": false
     },
     {
+      "arity": 0,
+      "function": "sqlite3_sourceid",
+      "module": "sqlite/db.qv",
+      "parameters": [],
+      "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
       "arity": 1,
       "function": "sqlite3_sql",
       "module": "sqlite/stmt.qv",
@@ -1014,6 +1068,16 @@
     {
       "arity": 1,
       "function": "sqlite3_stmt_busy",
+      "module": "sqlite/stmt.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "sqlite3_stmt_isexplain",
       "module": "sqlite/stmt.qv",
       "parameters": [
         "ptr<mut, u8>"

@@ -306,3 +306,56 @@ contract {
     ensures normal resource_borrowed(compression_type);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `mock_s3_call_increment_counter` (`plugins/out_s3/s3.c:787-800`): formats
+//   test env counter in stack buffers and updates via `flb_s3_test_env_set`;
+//   borrows `api`.
+// - `mock_s3_call_record_uri` (`plugins/out_s3/s3.c:802-820`): records the
+//   URI in test env via stack buffers; borrows `api` and `uri`.
+// - `mock_s3_call_for_tag` (`plugins/out_s3/s3.c:909-924`): checks tag env
+//   override and delegates to `mock_s3_call`; borrows all arguments and
+//   returns owned `struct flb_http_client *` or `NULL`.
+// - `concat_path` (`plugins/out_s3/s3.c:926-941`): borrows `p1` and `p2`,
+//   allocates `flb_sds_t` via `flb_sds_create_size` + `flb_sds_printf`
+//   (destroying on error), and returns owned `flb_sds_t` or `NULL`.
+
+extern fn mock_s3_call_increment_counter(api: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(api);
+    ensures normal resource_return_none();
+};
+
+extern fn mock_s3_call_record_uri(api: ptr<mut, u8>,
+                                  uri: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(api);
+    ensures normal resource_borrowed(uri);
+    ensures normal resource_return_none();
+};
+
+extern fn mock_s3_call_for_tag(error_env_var: ptr<mut, u8>,
+                               error_tag_env_var: ptr<mut, u8>,
+                               api: ptr<mut, u8>,
+                               tag: ptr<const, u8>,
+                               tag_len: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(error_env_var);
+    ensures normal resource_borrowed(error_tag_env_var);
+    ensures normal resource_borrowed(api);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn concat_path(p1: ptr<mut, u8>,
+                      p2: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(p1);
+    ensures normal resource_borrowed(p2);
+    ensures normal resource_return_owned(nullable);
+};

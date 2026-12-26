@@ -160,3 +160,15 @@ contract {
     ensures normal resource_borrowed(base_filename);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `file_rotate_do` (`plugins/out_file/file_rotate.c:556-664`): rotates
+//   `entry->path`, optionally compresses and trims older rotated files, and
+//   frees all temporary path buffers on every exit path; borrows `entry`.
+
+extern fn file_rotate_do(entry: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(entry);
+    ensures normal resource_return_none();
+};

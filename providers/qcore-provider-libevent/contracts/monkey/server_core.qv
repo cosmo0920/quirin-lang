@@ -427,3 +427,46 @@ contract {
     ensures normal resource_borrowed(val);
     ensures normal resource_return_none();
 };
+
+// Card AH7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/monkey/mk_server/mk_mimetype.c:221-234`, `mk_scheduler.c:849-860,907-922`,
+// `mk_server.c:149-167`):
+// - `mk_mimetype_free_all`: iterates `&server->mimetype_list`, freeing each
+//   `struct mk_mimetype` entry and its owned fields without freeing `server`.
+//   Borrows `server`.
+// - `mk_sched_worker_cb_free`: unlinks and frees each `struct mk_sched_worker_cb`
+//   entry in `&server->sched_worker_callbacks` without freeing `server`. Borrows
+//   `server`.
+// - `mk_sched_workers_join`: joins each worker thread in
+//   `server->sched_ctx->workers[0..server->workers)` and returns `count`.
+//   Allocates, frees, and retains nothing; borrows `server`.
+// - `mk_server_listen_exit`: returns immediately when `!list`, otherwise closes
+//   each listener socket, unlinks and frees each `struct mk_server_listen` entry,
+//   and calls `mk_mem_free(list)`. Releases `list` (`nullable`).
+extern fn mk_mimetype_free_all(server: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(server);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_sched_worker_cb_free(server: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(server);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_sched_workers_join(server: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(server);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_server_listen_exit(list: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(list, nullable);
+    ensures normal resource_return_none();
+};

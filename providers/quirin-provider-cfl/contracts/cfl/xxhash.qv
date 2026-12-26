@@ -128,3 +128,38 @@ contract {
     ensures normal resource_borrowed(seed);
     ensures normal resource_return_none();
 };
+
+// Card AH7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cfl/lib/xxhash/xxhash.h`, namespace-prefixed via
+// `lib/cfl/include/cfl/cfl_hash.h:26` -> `xxh3.h:54` `#define XXH_INLINE_ALL`
+// -> `xxhash.h:488-489,505` `XXH_NAMESPACE = XXH_INLINE_`):
+// - `XXH_INLINE_XXH3_createState` (`xxhash.h:6388-6394`, prototype `:1245`):
+//   allocates a 64-byte-aligned `XXH3_state_t` via `XXH_alignedMalloc` (or
+//   returns `NULL`) and initializes it via `XXH3_INITSTATE`. Returns a fresh
+//   owned nullable pointer released by `XXH_INLINE_XXH3_freeState`.
+// - `XXH_INLINE_XXH3_freeState` (`xxhash.h:6408-6412`, prototype `:1246`):
+//   calls `XXH_alignedFree(statePtr)` (NULL-guarded at `:6368`) and returns
+//   `XXH_OK` (`u32`). Releases `statePtr` (`nullable`).
+// - `XXH_INLINE_XXH3_128bits_reset` (`xxhash.h:7153-7156`, prototype `:1488`):
+//   delegates directly to `XXH3_64bits_reset(statePtr)`; resets `*statePtr` in
+//   place without allocating, freeing, or retaining `statePtr`. Borrows
+//   `statePtr`; returns `XXH_errorcode` (`u32`).
+extern fn XXH_INLINE_XXH3_createState() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn XXH_INLINE_XXH3_freeState(statePtr: ptr<mut, u8>) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(statePtr, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn XXH_INLINE_XXH3_128bits_reset(statePtr: ptr<mut, u8>) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(statePtr);
+    ensures normal resource_return_none();
+};

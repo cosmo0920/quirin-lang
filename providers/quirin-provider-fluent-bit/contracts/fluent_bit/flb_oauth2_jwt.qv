@@ -90,3 +90,21 @@ contract {
     ensures normal resource_on_return(eq, 0, resource_written(jwt));
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AH2):
+// - `flb_oauth2_jwt_validate` (`src/flb_oauth2_jwt.c:1380-1584`): locks
+//   `ctx->lock`, parses the Bearer token into a stack-local `struct
+//   flb_oauth2_jwt`, verifies signature/expiration/issuer/audience/client,
+//   cleans the local `jwt` via `flb_oauth2_jwt_destroy(&jwt)` on all parsed
+//   paths, unlocks `ctx->lock`, and returns a status `i32`. Borrows all
+//   arguments.
+extern fn flb_oauth2_jwt_validate(ctx: ptr<mut, u8>,
+                                  authorization_header: ptr<const, u8>,
+                                  authorization_header_len: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(authorization_header);
+    ensures normal resource_borrowed(authorization_header_len);
+    ensures normal resource_return_none();
+};

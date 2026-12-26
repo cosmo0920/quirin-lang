@@ -187,3 +187,24 @@ contract {
     ensures normal resource_borrowed(metric);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_encode_prometheus_remote_write.c:297-331`, unique
+// definition across the tree):
+// - `append_entry_to_prometheus_label_list`: allocates a `Prometheus__Label`
+//   at `label_list[*index]`, duplicates `name` and `value` via `cfl_sds_create`
+//   (freeing partial allocations on error), increments `*index` (`size_t *`,
+//   spelled `ptr<mut, u8>` for LLP64 parity), and returns status `i32`.
+//   Borrows `label_list`, `index`, `name`, and `value`.
+extern fn append_entry_to_prometheus_label_list(label_list: ptr<mut, ptr<mut, u8>>,
+                                                index: ptr<mut, u8>,
+                                                name: ptr<mut, u8>,
+                                                value: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(label_list);
+    ensures normal resource_borrowed(index);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};

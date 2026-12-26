@@ -258,3 +258,22 @@ contract {
     ensures normal resource_borrowed(value);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AH1):
+// - `flb_json_prettify` (`src/flb_json.c:1264-1435`,
+//   `include/fluent-bit/flb_json.h:47`): formats `input[0..input_length]` into
+//   a newly allocated caller-owned string (via `yyjson_write_opts` using the
+//   `flb_malloc` allocator when `FLB_HAVE_YYJSON` succeeds, or a fallback
+//   `flb_sds_t` buffer), optionally writing `*length` (`size_t *`, spelled
+//   `ptr<mut, u8>`, NULL-guarded), or returning `NULL` on error/OOM; borrows
+//   all arguments.
+extern fn flb_json_prettify(input: ptr<const, u8>,
+                            input_length: usize,
+                            length: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(input);
+    ensures normal resource_borrowed(input_length);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_return_owned(nullable);
+};

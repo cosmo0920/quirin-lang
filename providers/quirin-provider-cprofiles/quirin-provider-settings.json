@@ -59,7 +59,8 @@
         "encode_cprof_location",
         "encode_cprof_mapping",
         "encode_cprof_sample",
-        "encode_cprof_value_type"
+        "encode_cprof_value_type",
+        "mpack_write_sds_or_nil"
       ],
       "module": "cprofiles/cprof_encode_msgpack.qv",
       "package": "checkers/cprofiles-check"
@@ -73,7 +74,8 @@
         "encode_cprof_location",
         "encode_cprof_mapping",
         "encode_cprof_sample",
-        "encode_cprof_value_type"
+        "encode_cprof_value_type",
+        "mpack_write_sds_or_nil"
       ],
       "module": "cprofiles/cprof_encode_msgpack.qv",
       "package": "checkers/cprofiles-check"
@@ -291,7 +293,12 @@
         "encode_section_header_with_count",
         "encode_uint64_t",
         "increment_indentation_level",
-        "print_profile"
+        "print_profile",
+        "resolve_attribute_index",
+        "resolve_function_index",
+        "resolve_location_index",
+        "resolve_mapping_index",
+        "resolve_string_index"
       ],
       "module": "cprofiles/cprof_encode_text.qv",
       "package": "checkers/cprofiles-check"
@@ -313,7 +320,12 @@
         "encode_section_header_with_count",
         "encode_uint64_t",
         "increment_indentation_level",
-        "print_profile"
+        "print_profile",
+        "resolve_attribute_index",
+        "resolve_function_index",
+        "resolve_location_index",
+        "resolve_mapping_index",
+        "resolve_string_index"
       ],
       "module": "cprofiles/cprof_encode_text.qv",
       "package": "checkers/cprofiles-check"
@@ -335,7 +347,12 @@
         "encode_section_header_with_count",
         "encode_uint64_t",
         "increment_indentation_level",
-        "print_profile"
+        "print_profile",
+        "resolve_attribute_index",
+        "resolve_function_index",
+        "resolve_location_index",
+        "resolve_mapping_index",
+        "resolve_string_index"
       ],
       "module": "cprofiles/cprof_encode_text.qv",
       "package": "checkers/cprofiles-check"
@@ -357,7 +374,12 @@
         "encode_section_header_with_count",
         "encode_uint64_t",
         "increment_indentation_level",
-        "print_profile"
+        "print_profile",
+        "resolve_attribute_index",
+        "resolve_function_index",
+        "resolve_location_index",
+        "resolve_mapping_index",
+        "resolve_string_index"
       ],
       "module": "cprofiles/cprof_encode_text.qv",
       "package": "checkers/cprofiles-check"
@@ -379,7 +401,12 @@
         "encode_section_header_with_count",
         "encode_uint64_t",
         "increment_indentation_level",
-        "print_profile"
+        "print_profile",
+        "resolve_attribute_index",
+        "resolve_function_index",
+        "resolve_location_index",
+        "resolve_mapping_index",
+        "resolve_string_index"
       ],
       "module": "cprofiles/cprof_encode_text.qv",
       "package": "checkers/cprofiles-check"
@@ -401,7 +428,12 @@
         "encode_section_header_with_count",
         "encode_uint64_t",
         "increment_indentation_level",
-        "print_profile"
+        "print_profile",
+        "resolve_attribute_index",
+        "resolve_function_index",
+        "resolve_location_index",
+        "resolve_mapping_index",
+        "resolve_string_index"
       ],
       "module": "cprofiles/cprof_encode_text.qv",
       "package": "checkers/cprofiles-check"
@@ -2170,6 +2202,17 @@
     },
     {
       "arity": 2,
+      "function": "mpack_write_sds_or_nil",
+      "module": "cprofiles/cprof_encode_msgpack.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
       "function": "otlp_kvpair_list_destroy",
       "module": "cprofiles/cprof_encode_opentelemetry.qv",
       "parameters": [
@@ -2208,6 +2251,61 @@
         "ptr<mut, u8>"
       ],
       "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "resolve_attribute_index",
+      "module": "cprofiles/cprof_encode_text.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u64"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "resolve_function_index",
+      "module": "cprofiles/cprof_encode_text.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u64"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "resolve_location_index",
+      "module": "cprofiles/cprof_encode_text.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u64"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "resolve_mapping_index",
+      "module": "cprofiles/cprof_encode_text.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u64"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "resolve_string_index",
+      "module": "cprofiles/cprof_encode_text.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i64"
+      ],
+      "result": "ptr<const, u8>",
       "variadic": false
     },
     {

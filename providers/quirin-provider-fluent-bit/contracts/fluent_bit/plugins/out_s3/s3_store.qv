@@ -295,3 +295,34 @@ contract {
     ensures normal resource_borrowed(fsf);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `counter_add` (`plugins/out_s3/s3_store.c:30-50`): atomically adds
+//   `increment` to `*counter` with overflow check and optionally stores the
+//   updated value into `*new_value`; borrows all arguments.
+// - `counter_subtract` (`plugins/out_s3/s3_store.c:52-75`): atomically
+//   subtracts `decrement` from `*counter` (clamping to 0 on underflow) and
+//   optionally stores the prior value into `*previous_value`; borrows all
+//   arguments.
+
+extern fn counter_add(counter: ptr<mut, u8>,
+                      increment: u64,
+                      new_value: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(counter);
+    ensures normal resource_borrowed(increment);
+    ensures normal resource_borrowed(new_value);
+    ensures normal resource_return_none();
+};
+
+extern fn counter_subtract(counter: ptr<mut, u8>,
+                           decrement: u64,
+                           previous_value: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(counter);
+    ensures normal resource_borrowed(decrement);
+    ensures normal resource_borrowed(previous_value);
+    ensures normal resource_return_none();
+};

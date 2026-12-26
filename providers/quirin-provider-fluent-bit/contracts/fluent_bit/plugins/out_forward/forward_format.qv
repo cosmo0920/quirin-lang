@@ -127,3 +127,46 @@ contract {
     ensures normal resource_borrowed(out_size);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `append_options` (`plugins/out_forward/forward_format.c:95-213`): packs
+//   Forward protocol options map into `mp_pck`, optionally writing base64
+//   chunk token into caller-supplied `out_chunk`; borrows all arguments.
+// - `pack_group_marker` (`plugins/out_forward/forward_format.c:217-235`):
+//   packs a group sentinel event into `packer`; borrows all arguments.
+
+extern fn append_options(ctx: ptr<mut, u8>,
+                         fc: ptr<mut, u8>,
+                         event_type: i32,
+                         mp_pck: ptr<mut, u8>,
+                         entries: i32,
+                         data: ptr<mut, u8>,
+                         bytes: usize,
+                         metadata: ptr<mut, u8>,
+                         out_chunk: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(fc);
+    ensures normal resource_borrowed(event_type);
+    ensures normal resource_borrowed(mp_pck);
+    ensures normal resource_borrowed(entries);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_borrowed(metadata);
+    ensures normal resource_borrowed(out_chunk);
+    ensures normal resource_return_none();
+};
+
+extern fn pack_group_marker(packer: ptr<mut, u8>,
+                            marker_type: i32,
+                            metadata: ptr<mut, u8>,
+                            attributes: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(packer);
+    ensures normal resource_borrowed(marker_type);
+    ensures normal resource_borrowed(metadata);
+    ensures normal resource_borrowed(attributes);
+    ensures normal resource_return_none();
+};

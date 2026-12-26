@@ -120,3 +120,17 @@ contract {
     ensures normal resource_borrowed(config);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `mock_oap_request` (`plugins/out_skywalking/skywalking.c:297-301`): sets
+//   `client->resp.status = mock_status` and returns `0`; borrows `client` and
+//   `mock_status`.
+
+extern fn mock_oap_request(client: ptr<mut, u8>,
+                           mock_status: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(client);
+    ensures normal resource_borrowed(mock_status);
+    ensures normal resource_return_none();
+};

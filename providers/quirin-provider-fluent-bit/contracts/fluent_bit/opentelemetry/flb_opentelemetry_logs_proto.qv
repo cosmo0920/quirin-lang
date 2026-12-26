@@ -288,3 +288,35 @@ contract {
     ensures normal resource_borrowed(body);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AH4,
+// `src/opentelemetry/flb_opentelemetry_logs_proto.c`, external, unique):
+// - `flb_opentelemetry_logs_protobuf_to_msgpack` (`:462-853`): decodes
+//   protobuf `payload[0..payload_size]` into `encoder`, writes `*record_count`,
+//   destroys internal decoded structures and arena before returning `0` or
+//   `-1`. Borrows all arguments (`size_t *record_count` spelled `ptr<mut, u8>`).
+// - `flb_opentelemetry_logs_protobuf_cfl_take_chunk` (`:1740-1753`):
+//   NULL-guarded on `result`; detaches `chunk = result->chunk;
+//   result->chunk = NULL;` and returns the caller-owned
+//   `struct flb_mp_chunk_cobj *` (or `NULL`). Borrows `result`.
+extern fn flb_opentelemetry_logs_protobuf_to_msgpack(encoder: ptr<mut, u8>,
+                                                     payload: ptr<const, u8>,
+                                                     payload_size: usize,
+                                                     options: ptr<const, u8>,
+                                                     record_count: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(encoder);
+    ensures normal resource_borrowed(payload);
+    ensures normal resource_borrowed(payload_size);
+    ensures normal resource_borrowed(options);
+    ensures normal resource_borrowed(record_count);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_opentelemetry_logs_protobuf_cfl_take_chunk(result: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(result);
+    ensures normal resource_return_owned(nullable);
+};

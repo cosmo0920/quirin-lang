@@ -632,8 +632,10 @@
         "luaL_checkinteger",
         "luaL_checklstring",
         "luaL_checknumber",
+        "luaL_checkstack",
         "luaL_checktype",
         "luaL_error",
+        "luaL_optinteger",
         "luaL_optnumber",
         "lua_error"
       ],
@@ -647,8 +649,10 @@
         "luaL_checkinteger",
         "luaL_checklstring",
         "luaL_checknumber",
+        "luaL_checkstack",
         "luaL_checktype",
         "luaL_error",
+        "luaL_optinteger",
         "luaL_optnumber",
         "lua_error"
       ],
@@ -662,8 +666,10 @@
         "luaL_checkinteger",
         "luaL_checklstring",
         "luaL_checknumber",
+        "luaL_checkstack",
         "luaL_checktype",
         "luaL_error",
+        "luaL_optinteger",
         "luaL_optnumber",
         "lua_error"
       ],
@@ -677,8 +683,10 @@
         "luaL_checkinteger",
         "luaL_checklstring",
         "luaL_checknumber",
+        "luaL_checkstack",
         "luaL_checktype",
         "luaL_error",
+        "luaL_optinteger",
         "luaL_optnumber",
         "lua_error"
       ],
@@ -692,8 +700,10 @@
         "luaL_checkinteger",
         "luaL_checklstring",
         "luaL_checknumber",
+        "luaL_checkstack",
         "luaL_checktype",
         "luaL_error",
+        "luaL_optinteger",
         "luaL_optnumber",
         "lua_error"
       ],
@@ -707,8 +717,10 @@
         "luaL_checkinteger",
         "luaL_checklstring",
         "luaL_checknumber",
+        "luaL_checkstack",
         "luaL_checktype",
         "luaL_error",
+        "luaL_optinteger",
         "luaL_optnumber",
         "lua_error"
       ],
@@ -722,8 +734,10 @@
         "luaL_checkinteger",
         "luaL_checklstring",
         "luaL_checknumber",
+        "luaL_checkstack",
         "luaL_checktype",
         "luaL_error",
+        "luaL_optinteger",
         "luaL_optnumber",
         "lua_error"
       ],
@@ -751,7 +765,8 @@
         "lua_rawseti",
         "lua_setfield",
         "lua_settable",
-        "lua_tolstring"
+        "lua_tolstring",
+        "lua_xmove"
       ],
       "package": "checkers/luajit-check"
     },
@@ -777,7 +792,8 @@
         "lua_rawseti",
         "lua_setfield",
         "lua_settable",
-        "lua_tolstring"
+        "lua_tolstring",
+        "lua_xmove"
       ],
       "package": "checkers/luajit-check"
     },
@@ -803,7 +819,8 @@
         "lua_rawseti",
         "lua_setfield",
         "lua_settable",
-        "lua_tolstring"
+        "lua_tolstring",
+        "lua_xmove"
       ],
       "package": "checkers/luajit-check"
     },
@@ -829,7 +846,8 @@
         "lua_rawseti",
         "lua_setfield",
         "lua_settable",
-        "lua_tolstring"
+        "lua_tolstring",
+        "lua_xmove"
       ],
       "package": "checkers/luajit-check"
     },
@@ -855,7 +873,8 @@
         "lua_rawseti",
         "lua_setfield",
         "lua_settable",
-        "lua_tolstring"
+        "lua_tolstring",
+        "lua_xmove"
       ],
       "package": "checkers/luajit-check"
     },
@@ -881,7 +900,8 @@
         "lua_rawseti",
         "lua_setfield",
         "lua_settable",
-        "lua_tolstring"
+        "lua_tolstring",
+        "lua_xmove"
       ],
       "package": "checkers/luajit-check"
     },
@@ -907,7 +927,8 @@
         "lua_rawseti",
         "lua_setfield",
         "lua_settable",
-        "lua_tolstring"
+        "lua_tolstring",
+        "lua_xmove"
       ],
       "package": "checkers/luajit-check"
     },
@@ -933,7 +954,8 @@
         "lua_rawseti",
         "lua_setfield",
         "lua_settable",
-        "lua_tolstring"
+        "lua_tolstring",
+        "lua_xmove"
       ],
       "package": "checkers/luajit-check"
     },
@@ -959,7 +981,8 @@
         "lua_rawseti",
         "lua_setfield",
         "lua_settable",
-        "lua_tolstring"
+        "lua_tolstring",
+        "lua_xmove"
       ],
       "package": "checkers/luajit-check"
     },
@@ -985,7 +1008,8 @@
         "lua_rawseti",
         "lua_setfield",
         "lua_settable",
-        "lua_tolstring"
+        "lua_tolstring",
+        "lua_xmove"
       ],
       "package": "checkers/luajit-check"
     },
@@ -1011,7 +1035,8 @@
         "lua_rawseti",
         "lua_setfield",
         "lua_settable",
-        "lua_tolstring"
+        "lua_tolstring",
+        "lua_xmove"
       ],
       "package": "checkers/luajit-check"
     },
@@ -1037,7 +1062,8 @@
         "lua_rawseti",
         "lua_setfield",
         "lua_settable",
-        "lua_tolstring"
+        "lua_tolstring",
+        "lua_xmove"
       ],
       "package": "checkers/luajit-check"
     },
@@ -1063,7 +1089,8 @@
         "lua_rawseti",
         "lua_setfield",
         "lua_settable",
-        "lua_tolstring"
+        "lua_tolstring",
+        "lua_xmove"
       ],
       "package": "checkers/luajit-check"
     },
@@ -1089,7 +1116,8 @@
         "lua_rawseti",
         "lua_setfield",
         "lua_settable",
-        "lua_tolstring"
+        "lua_tolstring",
+        "lua_xmove"
       ],
       "package": "checkers/luajit-check"
     },
@@ -1115,7 +1143,8 @@
         "lua_rawseti",
         "lua_setfield",
         "lua_settable",
-        "lua_tolstring"
+        "lua_tolstring",
+        "lua_xmove"
       ],
       "package": "checkers/luajit-check"
     },
@@ -1141,7 +1170,8 @@
         "lua_rawseti",
         "lua_setfield",
         "lua_settable",
-        "lua_tolstring"
+        "lua_tolstring",
+        "lua_xmove"
       ],
       "package": "checkers/luajit-check"
     },
@@ -1167,7 +1197,8 @@
         "lua_rawseti",
         "lua_setfield",
         "lua_settable",
-        "lua_tolstring"
+        "lua_tolstring",
+        "lua_xmove"
       ],
       "package": "checkers/luajit-check"
     },
@@ -1193,7 +1224,8 @@
         "lua_rawseti",
         "lua_setfield",
         "lua_settable",
-        "lua_tolstring"
+        "lua_tolstring",
+        "lua_xmove"
       ],
       "package": "checkers/luajit-check"
     },
@@ -1213,7 +1245,8 @@
         "lua_pcall",
         "lua_sethook",
         "lua_setlocal",
-        "lua_setupvalue"
+        "lua_setupvalue",
+        "lua_upvaluejoin"
       ],
       "package": "checkers/luajit-check"
     },
@@ -1233,7 +1266,8 @@
         "lua_pcall",
         "lua_sethook",
         "lua_setlocal",
-        "lua_setupvalue"
+        "lua_setupvalue",
+        "lua_upvaluejoin"
       ],
       "package": "checkers/luajit-check"
     },
@@ -1253,7 +1287,8 @@
         "lua_pcall",
         "lua_sethook",
         "lua_setlocal",
-        "lua_setupvalue"
+        "lua_setupvalue",
+        "lua_upvaluejoin"
       ],
       "package": "checkers/luajit-check"
     },
@@ -1273,7 +1308,8 @@
         "lua_pcall",
         "lua_sethook",
         "lua_setlocal",
-        "lua_setupvalue"
+        "lua_setupvalue",
+        "lua_upvaluejoin"
       ],
       "package": "checkers/luajit-check"
     },
@@ -1293,7 +1329,8 @@
         "lua_pcall",
         "lua_sethook",
         "lua_setlocal",
-        "lua_setupvalue"
+        "lua_setupvalue",
+        "lua_upvaluejoin"
       ],
       "package": "checkers/luajit-check"
     },
@@ -1313,7 +1350,8 @@
         "lua_pcall",
         "lua_sethook",
         "lua_setlocal",
-        "lua_setupvalue"
+        "lua_setupvalue",
+        "lua_upvaluejoin"
       ],
       "package": "checkers/luajit-check"
     },
@@ -1333,7 +1371,8 @@
         "lua_pcall",
         "lua_sethook",
         "lua_setlocal",
-        "lua_setupvalue"
+        "lua_setupvalue",
+        "lua_upvaluejoin"
       ],
       "package": "checkers/luajit-check"
     }

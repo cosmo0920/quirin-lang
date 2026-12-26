@@ -98,3 +98,14 @@ contract {
     ensures normal resource_on_return(eq, 0, resource_written(out_len));
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AH3):
+// - `snappy_read_le32` (`src/flb_snappy.c:110-115`, `static`, unique across the
+//   tree): reads four little-endian bytes from `buffer` into a `uint32_t`.
+//   Pure read; borrows `buffer`.
+extern fn snappy_read_le32(buffer: ptr<const, u8>) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buffer);
+    ensures normal resource_return_none();
+};

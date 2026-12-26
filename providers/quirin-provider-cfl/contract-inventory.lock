@@ -70,8 +70,8 @@
       "sha256": "6b55faa8ebff9ff4b25611ca52f52ad07a530976c6063854c6f3c98c5d192bf3"
     },
     "cfl/cfl_arena.qv": {
-      "clause_count": 91,
-      "declaration_count": 22,
+      "clause_count": 94,
+      "declaration_count": 23,
       "declarations": [
         {
           "clauses": 3,
@@ -410,13 +410,24 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "cfl_arena_reset",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "17abcca303ec66b8fbe267ac05a4409e6ce7fbdad620109c3b10506d4611fd3f"
+      "sha256": "044cc8ac1a9c288a56203b84e305a62b171b6445b7d342cc4dfb1b4bd202c074"
     },
     "cfl/cfl_array.qv": {
       "clause_count": 50,
@@ -2753,8 +2764,8 @@
       "sha256": "e0ad87ddc2776df603fc49604bcc7a2c1b4896b4b275977a052f5a89bf8ea75e"
     },
     "cfl/xxhash.qv": {
-      "clause_count": 34,
-      "declaration_count": 8,
+      "clause_count": 42,
+      "declaration_count": 11,
       "declarations": [
         {
           "clauses": 4,
@@ -2853,13 +2864,52 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 2,
+          "name": "XXH_INLINE_XXH3_createState",
+          "resource_mode": {
+            "parameters": [],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "XXH_INLINE_XXH3_freeState",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": true
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "XXH_INLINE_XXH3_128bits_reset",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "aeeaea274f7bb94695e5225de065fc492785c461b28160ff64be09cfed74647c"
+      "sha256": "3af750cb99b71c6de2cc1aa611e95878abdd46a2d998871266bc999c26a32ac6"
     }
   },
   "outer_view": [],

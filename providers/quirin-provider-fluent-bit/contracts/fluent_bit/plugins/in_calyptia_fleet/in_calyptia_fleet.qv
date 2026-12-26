@@ -87,3 +87,38 @@ contract {
     ensures normal resource_borrowed(t);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `fleet_config_get` (`plugins/in_calyptia_fleet/in_calyptia_fleet.c:2370-2436`):
+//   allocates a fresh `flb_sds_t` buffer formatting custom calyptia properties,
+//   destroying `fleet_id` and freeing `buf` on error; borrows `ctx`, returns
+//   an owned nullable `flb_sds_t`.
+// - `create_fleet_header` (`plugins/in_calyptia_fleet/in_calyptia_fleet.c:2438-2477`):
+//   writes the generated fleet header file, closing `fp` and destroying
+//   `header` and `hdrname` on every path; borrows `ctx`, returns `FLB_TRUE`
+//   or `FLB_FALSE`.
+// - `get_calyptia_fleet_config` (`plugins/in_calyptia_fleet/in_calyptia_fleet.c:2479-2593`):
+//   lazily initializes `ctx->fleet_url` and `ctx->fleet_files_url`, fetches
+//   and reloads fleet config, destroying all local SDS paths on every exit;
+//   borrows `ctx`, returns `FLB_TRUE` or `FLB_FALSE`.
+
+extern fn fleet_config_get(ctx: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn create_fleet_header(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn get_calyptia_fleet_config(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};

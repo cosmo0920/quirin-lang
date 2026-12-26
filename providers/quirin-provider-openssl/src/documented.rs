@@ -4348,9 +4348,25 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         SINCE_1_1_0,
         BorrowedResult(0, Nullable),
     ),
+    // Card AH10-OpenSSL-Wave-15.
+    entry(
+        "DH_meth_get0_app_data",
+        "DH_meth_new",
+        "3.5",
+        SINCE_1_1_0,
+        BorrowedResult(0, Nullable),
+    ),
     // Card AG10-OpenSSL-Wave-14.
     entry(
         "DH_meth_get_flags",
+        "DH_meth_new",
+        "3.5",
+        SINCE_1_1_0,
+        Plain,
+    ),
+    // Card AH10-OpenSSL-Wave-15.
+    entry(
+        "DH_meth_set1_name",
         "DH_meth_new",
         "3.5",
         SINCE_1_1_0,
@@ -4372,9 +4388,25 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         SINCE_1_1_0,
         BorrowedResult(0, Nullable),
     ),
+    // Card AH10-OpenSSL-Wave-15.
+    entry(
+        "DSA_meth_get0_app_data",
+        "DSA_meth_new",
+        "3.5",
+        SINCE_1_1_0,
+        BorrowedResult(0, Nullable),
+    ),
     // Card AG10-OpenSSL-Wave-14.
     entry(
         "DSA_meth_get_flags",
+        "DSA_meth_new",
+        "3.5",
+        SINCE_1_1_0,
+        Plain,
+    ),
+    // Card AH10-OpenSSL-Wave-15.
+    entry(
+        "DSA_meth_set1_name",
         "DSA_meth_new",
         "3.5",
         SINCE_1_1_0,
@@ -4974,9 +5006,25 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         SINCE_1_1_0,
         BorrowedResult(0, Nullable),
     ),
+    // Card AH10-OpenSSL-Wave-15.
+    entry(
+        "RSA_meth_get0_app_data",
+        "RSA_meth_new",
+        "3.5",
+        SINCE_1_1_0,
+        BorrowedResult(0, Nullable),
+    ),
     // Card AG10-OpenSSL-Wave-14.
     entry(
         "RSA_meth_get_flags",
+        "RSA_meth_new",
+        "3.5",
+        SINCE_1_1_0,
+        Plain,
+    ),
+    // Card AH10-OpenSSL-Wave-15.
+    entry(
+        "RSA_meth_set1_name",
         "RSA_meth_new",
         "3.5",
         SINCE_1_1_0,
@@ -5186,6 +5234,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         SINCE_3_0_0,
         registers(1, "ssl_ctx_st.async_cb"),
     ),
+    // Card AH10-OpenSSL-Wave-15.
+    entry(
+        "SSL_CTX_set_async_callback_arg",
+        "SSL_set_async_callback",
+        "3.5",
+        SINCE_3_0_0,
+        Retains { item: 1, holder: 0 },
+    ),
     // Card Y10-OpenSSL-Wave-6.
     entry(
         "SSL_CTX_set_block_padding",
@@ -5389,6 +5445,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         "3.5",
         SINCE_1_1_1,
         registers(1, "ssl_ctx_st.record_padding_cb"),
+    ),
+    // Card AH10-OpenSSL-Wave-15.
+    entry(
+        "SSL_CTX_set_record_padding_callback_arg",
+        "SSL_CTX_set_record_padding_callback",
+        "3.5",
+        SINCE_1_1_1,
+        Retains { item: 1, holder: 0 },
     ),
     entry(
         "SSL_CTX_set_security_callback",
@@ -5828,6 +5892,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         SINCE_3_0_0,
         registers(1, "ssl_ctx_st.async_cb"),
     ),
+    // Card AH10-OpenSSL-Wave-15.
+    entry(
+        "SSL_set_async_callback_arg",
+        "SSL_set_async_callback",
+        "3.5",
+        SINCE_3_0_0,
+        Retains { item: 1, holder: 0 },
+    ),
     // Card Y10-OpenSSL-Wave-6.
     entry(
         "SSL_set_block_padding",
@@ -5946,6 +6018,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         "3.5",
         SINCE_1_1_1,
         registers(1, "ssl_ctx_st.record_padding_cb"),
+    ),
+    // Card AH10-OpenSSL-Wave-15.
+    entry(
+        "SSL_set_record_padding_callback_arg",
+        "SSL_CTX_set_record_padding_callback",
+        "3.5",
+        SINCE_1_1_1,
+        Retains { item: 1, holder: 0 },
     ),
     entry(
         "SSL_set_security_callback",
@@ -6443,6 +6523,22 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         SINCE_1_1_0,
         registers_with_arg(4, "async_wait_ctx_st.wait_fd_cleanup", 3),
         WAIT_FD_KEY,
+    ),
+    // Card AH10-OpenSSL-Wave-15.
+    entry(
+        "ASYNC_WAIT_CTX_get_status",
+        "ASYNC_WAIT_CTX_new",
+        "3.5",
+        SINCE_3_0_0,
+        Plain,
+    ),
+    // Card AH10-OpenSSL-Wave-15.
+    entry(
+        "ASYNC_WAIT_CTX_set_status",
+        "ASYNC_WAIT_CTX_new",
+        "3.5",
+        SINCE_3_0_0,
+        Plain,
     ),
     entry(
         "EVP_MD_meth_set_cleanup",

@@ -7,6 +7,35 @@
   "fluent_bit_revision": "da48bebbd878116853252914d9766491449e770f",
   "pinned": [
     {
+      "function": "append_entry_to_prometheus_label_list",
+      "module": "cmetrics/cmt_encode_prometheus_remote_write.qv",
+      "contract_sha256": "54fc534d9584f0c0aecdc466253cc23327a69b1c67226b3d17e49f492912c908",
+      "pinned_at": "2026-12-26T00:21:09Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/src/cmt_encode_prometheus_remote_write.c",
+              "kind": "declaration",
+              "declaration_sha256": "495e01e2a55d2dd7c535710a0f4de62755acda0d6f8d77a77a670c5c156591ab"
+            },
+            {
+              "path": "lib/cmetrics/src/cmt_encode_prometheus_remote_write.c",
+              "kind": "definition",
+              "declaration_sha256": "4199d655215989013378ddca0b24021c45c69e9df27b7cdfd9185f0e88983442",
+              "body_sha256": "b6d8427f71ddd91ef0da0d04191a63f105806d40ed553eff5a487504d9c3c937"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "append_metric_to_timeseries",
       "module": "cmetrics/cmt_encode_prometheus_remote_write.qv",
       "contract_sha256": "0fcb84477e117be352da8ae9bf805e1a698d86645605a1b326ebfb33c346f58d",
@@ -5446,6 +5475,30 @@
       ]
     },
     {
+      "function": "decode_data_point_labels",
+      "module": "cmetrics/cmt_decode_opentelemetry.qv",
+      "contract_sha256": "2d5aec0ed273ca55804ad8966f18c9ecbef91561d6b083f9801dde782fa56ae8",
+      "pinned_at": "2026-12-26T00:21:09Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/src/cmt_decode_opentelemetry.c",
+              "kind": "definition",
+              "declaration_sha256": "1da37aebfa182374ff59644ccb4abf67060348d2acdb1b753c05042d44194d6f",
+              "body_sha256": "b511721692cf5e0f837062c6c0afe48fe93db0bf36c467329bc40470b3042c46"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "decode_exponential_histogram_data_point_list",
       "module": "cmetrics/cmt_decode_opentelemetry.qv",
       "contract_sha256": "167dff5cae9544b5b413561b41d1827e85a1555f6bc92b756fe7c09d2e564533",
@@ -5806,6 +5859,35 @@
               "kind": "definition",
               "declaration_sha256": "dc5660b9d71d02513c7bb23be7f01e7db3c9c588bab297039ab575e3f550ffef",
               "body_sha256": "e9635673334e7d275d3f917af2b6178c5f2e03d2713d76d61727916ceb00a36e"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "destroy_resource_metrics",
+      "module": "cmetrics/cmt_encode_opentelemetry.qv",
+      "contract_sha256": "cc7895dc39a5c2122e45e209363c5f982b9738e25fdd81f3de5ad114923310d4",
+      "pinned_at": "2026-12-26T00:21:09Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/src/cmt_encode_opentelemetry.c",
+              "kind": "declaration",
+              "declaration_sha256": "81995ad89186a43df5a74003f0afa147bc5f53b9388fd47761a2e51c5224508a"
+            },
+            {
+              "path": "lib/cmetrics/src/cmt_encode_opentelemetry.c",
+              "kind": "definition",
+              "declaration_sha256": "81995ad89186a43df5a74003f0afa147bc5f53b9388fd47761a2e51c5224508a",
+              "body_sha256": "31604bcaeb7f85f72600afa115beca7adca22c3795aafb91967266e0e9b05c9d"
             }
           ]
         }
@@ -6455,6 +6537,30 @@
       ]
     },
     {
+      "function": "metrics_map_drop_label_value_pairs",
+      "module": "cmetrics/cmt_filter.qv",
+      "contract_sha256": "ec615f93fed6d6827f563163e4a7e1531a2d25c32706b4a0fd4d871006a74a39",
+      "pinned_at": "2026-12-26T00:21:09Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/src/cmt_filter.c",
+              "kind": "definition",
+              "declaration_sha256": "9061b1e146444c9b70836280d9e95e3a2edd400055e5869f16b0f6f9b9064d57",
+              "body_sha256": "d7ac17eff1349a1b15ac7a5205790ad0f10a2900c337cd319cf44f1637012561"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "pack_basic_metric_sample",
       "module": "cmetrics/cmt_encode_prometheus_remote_write.qv",
       "contract_sha256": "59cc192a31a481950efa3f415cacc31475d13304c76e1df4d3f84967d6f1e523",
@@ -7012,6 +7118,54 @@
               "kind": "definition",
               "declaration_sha256": "91e04adf1f12b23db953ddf9dd6e44b5501e9f4e621cb73c4af549a094eed13a",
               "body_sha256": "76c329aaae4e0e4635e091dd7743f15a8a7fe7fe97e67b8e2fd27157f9eec5b5"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "reset_static_data_point",
+      "module": "cmetrics/cmt_decode_opentelemetry.qv",
+      "contract_sha256": "43c5e6dfe8959b9de8fc64a2ca15f31a6bcde0f11629b1c7fb56851f941ba6cd",
+      "pinned_at": "2026-12-26T00:21:09Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/src/cmt_decode_opentelemetry.c",
+              "kind": "definition",
+              "declaration_sha256": "2e9a18763692b7692b34510d70bfc67ead7a504bbcccae87bd6398ac6d533a8e",
+              "body_sha256": "c22334fb39b0993e999172a1376295477368e40ab8926b7ac611f2dcab36bcb1"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "resolve_data_point_start_timestamp",
+      "module": "cmetrics/cmt_encode_opentelemetry.qv",
+      "contract_sha256": "16d99d171e8f5d512e6f94e28860a56746b5ee59d6dc7413dc98ffd158dc7aa0",
+      "pinned_at": "2026-12-26T00:21:09Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/src/cmt_encode_opentelemetry.c",
+              "kind": "definition",
+              "declaration_sha256": "3be27bb4b85a5246f0edeea5dd22b630721fb63f6a605fec5b47ac3b0c78e5b9",
+              "body_sha256": "10e106909c47cd82441e82e2629d92d8e8b1077a4728de39c071c659021dee96"
             }
           ]
         }

@@ -242,3 +242,12 @@ contract {
     ensures normal resource_confined_writes(module_inst);
     ensures normal resource_return_none();
 };
+
+// `wasm_runtime_common.c:1358-1369`: pure string check whether `module_name`
+// matches a built-in WAMR module (`"env"`, WASI, etc.).
+extern fn wasm_runtime_is_built_in_module(module_name: ptr<const, u8>) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(module_name);
+    ensures normal resource_return_none();
+};

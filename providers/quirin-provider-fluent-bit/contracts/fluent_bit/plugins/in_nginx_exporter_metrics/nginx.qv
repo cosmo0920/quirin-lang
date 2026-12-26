@@ -108,3 +108,107 @@ contract {
     ensures normal resource_released(ctx, nonnull);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `process_server_zone` (`plugins/in_nginx_exporter_metrics/nginx.c:609-679`),
+//   `process_location_zone` (`:681-744`),
+//   `process_stream_server_zone` (`:746-817`),
+//   `process_upstreams` (`:985-1019`),
+//   `process_stream_upstreams` (`:1172-1197`):
+//   walk a msgpack map updating cmetrics counters/gauges in `ctx`; borrow all
+//   arguments and return `ctx` on success or `NULL` on parse error.
+// - `process_upstream_peers` (`:819-983`) and
+//   `process_stream_upstream_peers` (`:1021-1170`): iterate `peers`,
+//   allocating and freeing a temporary `server` string on every path, and
+//   return `0` or `-1`; borrow all arguments.
+
+extern fn process_server_zone(ctx: ptr<mut, u8>,
+                              zone: ptr<mut, u8>,
+                              ts: u64,
+                              map: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(zone);
+    ensures normal resource_borrowed(ts);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_return_borrowed_from(ctx, nullable);
+};
+
+extern fn process_location_zone(ctx: ptr<mut, u8>,
+                                zone: ptr<mut, u8>,
+                                ts: u64,
+                                map: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(zone);
+    ensures normal resource_borrowed(ts);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_return_borrowed_from(ctx, nullable);
+};
+
+extern fn process_stream_server_zone(ctx: ptr<mut, u8>,
+                                     zone: ptr<mut, u8>,
+                                     ts: u64,
+                                     map: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(zone);
+    ensures normal resource_borrowed(ts);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_return_borrowed_from(ctx, nullable);
+};
+
+extern fn process_upstream_peers(ctx: ptr<mut, u8>,
+                                 backend: ptr<mut, u8>,
+                                 ts: u64,
+                                 peers: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(backend);
+    ensures normal resource_borrowed(ts);
+    ensures normal resource_borrowed(peers);
+    ensures normal resource_return_none();
+};
+
+extern fn process_upstreams(ctx: ptr<mut, u8>,
+                            backend: ptr<mut, u8>,
+                            ts: u64,
+                            map: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(backend);
+    ensures normal resource_borrowed(ts);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_return_borrowed_from(ctx, nullable);
+};
+
+extern fn process_stream_upstream_peers(ctx: ptr<mut, u8>,
+                                        backend: ptr<mut, u8>,
+                                        ts: u64,
+                                        peers: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(backend);
+    ensures normal resource_borrowed(ts);
+    ensures normal resource_borrowed(peers);
+    ensures normal resource_return_none();
+};
+
+extern fn process_stream_upstreams(ctx: ptr<mut, u8>,
+                                   backend: ptr<mut, u8>,
+                                   ts: u64,
+                                   map: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(backend);
+    ensures normal resource_borrowed(ts);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_return_borrowed_from(ctx, nullable);
+};

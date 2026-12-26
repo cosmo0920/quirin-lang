@@ -573,3 +573,72 @@ contract {
     ensures normal resource_released(lookup_context, nonnull);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AH2):
+// - `flb_net_dns_ctx_init` (`src/flb_network.c:107-110`): runs `pthread_once`
+//   to initialize the thread-local `flb_net_dns_ctx` key.
+// - `flb_net_dns_lookup_context_cleanup` (`src/flb_network.c:731-749`): walks
+//   `&dns_ctx->lookups_drop`, destroys each dropped lookup context via
+//   `flb_net_dns_lookup_context_destroy`, and resumes its coroutine without
+//   freeing `dns_ctx`. Borrows `dns_ctx`.
+// - `flb_net_bind` (`src/flb_network.c:1994-2012`): calls `bind(fd, addr,
+//   addrlen)` and `listen(fd, backlog)` without closing `fd` or retaining
+//   `addr`. Borrows all arguments.
+// - `flb_net_bind_udp` (`src/flb_network.c:2014-2025`): calls `bind(fd, addr,
+//   addrlen)` without closing `fd` or retaining `addr`. Borrows all arguments.
+// - `flb_net_socket_peer_info` (`src/flb_network.c:2492-2517`): queries peer
+//   address via `net_socket_get_peer_address`, copies into `raw_output_buffer`,
+//   and delegates to `flb_net_socket_address_info`. Borrows all arguments.
+extern fn flb_net_dns_ctx_init() -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+extern fn flb_net_dns_lookup_context_cleanup(dns_ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(dns_ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_net_bind(fd: i32,
+                       addr: ptr<const, u8>,
+                       addrlen: u32,
+                       backlog: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_borrowed(addr);
+    ensures normal resource_borrowed(addrlen);
+    ensures normal resource_borrowed(backlog);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_net_bind_udp(fd: i32,
+                           addr: ptr<const, u8>,
+                           addrlen: u32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_borrowed(addr);
+    ensures normal resource_borrowed(addrlen);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_net_socket_peer_info(fd: i32,
+                                   port_output_buffer: ptr<mut, u8>,
+                                   raw_output_buffer: ptr<mut, u8>,
+                                   str_output_buffer: ptr<mut, u8>,
+                                   str_output_buffer_size: i32,
+                                   str_output_data_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_borrowed(port_output_buffer);
+    ensures normal resource_borrowed(raw_output_buffer);
+    ensures normal resource_borrowed(str_output_buffer);
+    ensures normal resource_borrowed(str_output_buffer_size);
+    ensures normal resource_borrowed(str_output_data_size);
+    ensures normal resource_return_none();
+};

@@ -153,3 +153,32 @@ contract {
     ensures normal resource_borrowed(list);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AH4,
+// `src/record_accessor/flb_ra_parser.c`, external, unique):
+// - `flb_ra_parser_array_add` (`:160-178`): rejects `index < 0`, allocates
+//   `struct flb_ra_array *` via `flb_malloc` without attaching to `rp`, and
+//   returns the caller-owned pointer (or `NULL`). Borrows `rp` and `index`.
+// - `flb_ra_parser_string_add` (`:180-200`): allocates `struct flb_ra_key *`
+//   via `flb_malloc` and copies `str[0..len]` into `k->name` via
+//   `flb_sds_create_len` (freeing `k` on OOM) without attaching to `rp`, and
+//   returns the caller-owned pointer (or `NULL`). Borrows `rp`, `str`, `len`.
+extern fn flb_ra_parser_array_add(rp: ptr<mut, u8>,
+                                  index: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(rp);
+    ensures normal resource_borrowed(index);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_ra_parser_string_add(rp: ptr<mut, u8>,
+                                   str: ptr<mut, u8>,
+                                   len: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(rp);
+    ensures normal resource_borrowed(str);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_owned(nullable);
+};

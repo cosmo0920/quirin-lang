@@ -236,3 +236,86 @@ contract {
     ensures normal resource_borrowed(key_name);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AH4,
+// `src/multiline/flb_ml.c`, external, unique):
+// - `flb_ml_flush_stdout` (`:68-81`): prints `buf_data[0..buf_size]` and
+//   `mst->id` to `stdout` and returns `0`. Borrows all arguments.
+// - `flb_ml_flush_parser_instance` (`:100-121`): walks `parser_i->streams`
+//   and flushes matching stream groups via `flb_ml_flush_stream_group`.
+//   Borrows all arguments.
+// - `flb_ml_flush_pending` (`:123-140`): updates `ml->last_flush` and flushes
+//   each parser instance in the first group via `flb_ml_flush_parser_instance`.
+//   Borrows all arguments.
+// - `flb_ml_flush_pending_now` (`:142-148`): computes `time_ms_now()` and
+//   delegates to `flb_ml_flush_pending(ml, now, FLB_TRUE)`. Borrows `ml`.
+// - `flb_deduplication_list_validate` (`:1188-1205`): scans
+//   `deduplication_list` for `hash` and returns `FLB_TRUE` or `FLB_FALSE`.
+//   Borrows `deduplication_list` and `hash`.
+// - `flb_deduplication_list_add` (`:1207-1226`): allocates an internal
+//   `struct flb_deduplication_list_entry` linked into `deduplication_list`
+//   (freed by `flb_deduplication_list_purge`), returning `0` or `-1`. Borrows
+//   `deduplication_list` and `hash`.
+extern fn flb_ml_flush_stdout(parser: ptr<mut, u8>,
+                              mst: ptr<mut, u8>,
+                              data: ptr<mut, u8>,
+                              buf_data: ptr<mut, u8>,
+                              buf_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(parser);
+    ensures normal resource_borrowed(mst);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(buf_data);
+    ensures normal resource_borrowed(buf_size);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_ml_flush_parser_instance(ml: ptr<mut, u8>,
+                                       parser_i: ptr<mut, u8>,
+                                       stream_id: u64,
+                                       forced_flush: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ml);
+    ensures normal resource_borrowed(parser_i);
+    ensures normal resource_borrowed(stream_id);
+    ensures normal resource_borrowed(forced_flush);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_ml_flush_pending(ml: ptr<mut, u8>,
+                               now: u64,
+                               forced_flush: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ml);
+    ensures normal resource_borrowed(now);
+    ensures normal resource_borrowed(forced_flush);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_ml_flush_pending_now(ml: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ml);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_deduplication_list_validate(deduplication_list: ptr<mut, u8>,
+                                          hash: u64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(deduplication_list);
+    ensures normal resource_borrowed(hash);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_deduplication_list_add(deduplication_list: ptr<mut, u8>,
+                                     hash: u64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(deduplication_list);
+    ensures normal resource_borrowed(hash);
+    ensures normal resource_return_none();
+};

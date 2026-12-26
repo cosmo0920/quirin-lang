@@ -4,8 +4,8 @@
   "crate": "quirin-provider-mpack",
   "files": {
     "mpack/reader.qv": {
-      "clause_count": 76,
-      "declaration_count": 23,
+      "clause_count": 96,
+      "declaration_count": 27,
       "declarations": [
         {
           "clauses": 6,
@@ -265,13 +265,65 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "mpack_expect_u8_range",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "mpack_expect_u16_range",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "mpack_expect_u32_range",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "mpack_expect_u64_range",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "5a9e1fd191a96ace8455b94cc7e441981df2a4e1a8263addc1a99bb03e287a03"
+      "sha256": "7cae3ac0ccd96276aef420bb23b692dc9369c43f602bd260dcf669d3c956261f"
     },
     "mpack/writer.qv": {
       "clause_count": 201,

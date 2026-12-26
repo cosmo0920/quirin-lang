@@ -181,3 +181,32 @@ contract {
     ensures normal resource_borrowed(record);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AH2):
+// - `parse_rule_operator` (`src/flb_router_condition.c:438-480`, static,
+//   unique): parses operator name `op_str` into `*out` (`enum flb_rule_operator *`),
+//   returning `0` on match or `-1` otherwise. Borrows both arguments; writes
+//   `out` on `return 0`.
+// - `parse_numeric_value` (`src/flb_router_condition.c:482-499`, static,
+//   unique): parses `value` via `strtod` into `*out` (`double *`), returning
+//   `0` on success or `-1` on error. Borrows both arguments; writes `out` on
+//   `return 0`.
+extern fn parse_rule_operator(op_str: ptr<const, u8>,
+                              out: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(op_str);
+    ensures normal resource_borrowed(out);
+    ensures normal resource_on_return(eq, 0, resource_written(out));
+    ensures normal resource_return_none();
+};
+
+extern fn parse_numeric_value(value: ptr<mut, u8>,
+                              out: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(out);
+    ensures normal resource_on_return(eq, 0, resource_written(out));
+    ensures normal resource_return_none();
+};

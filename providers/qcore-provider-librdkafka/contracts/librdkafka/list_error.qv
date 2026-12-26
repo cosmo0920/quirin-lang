@@ -166,3 +166,50 @@ contract {
     ensures normal resource_borrowed(error);
     ensures normal resource_return_borrowed_from(error, nonnull);
 };
+
+// Card AH7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/librdkafka-2.15.0/src/rdkafka_error.c:196-226`, prototypes in
+// `lib/librdkafka-2.15.0/src/rdkafka_error.h`):
+// - `rd_kafka_error_set_fatal` (`:196-198`): sets `error->fatal = rd_true`.
+//   Allocates, frees, and retains nothing; borrows `error`.
+// - `rd_kafka_error_set_retriable` (`:200-202`): sets `error->retriable = rd_true`.
+//   Allocates, frees, and retains nothing; borrows `error`.
+// - `rd_kafka_error_set_txn_requires_abort` (`:204-206`): sets
+//   `error->txn_requires_abort = rd_true`. Allocates, frees, and retains
+//   nothing; borrows `error`.
+// - `rd_kafka_error_to_legacy` (`:216-226`): reads `error->code` (dereferencing
+//   `error` unconditionally, so `nonnull`), formats `rd_kafka_error_string(error)`
+//   into `errstr[0..errstr_size)`, calls `rd_kafka_error_destroy(error)`, and
+//   returns `rd_kafka_resp_err_t` (`i32`). Releases `error` (`nonnull`); borrows
+//   `errstr` and `errstr_size`.
+extern fn rd_kafka_error_set_fatal(error: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(error);
+    ensures normal resource_return_none();
+};
+
+extern fn rd_kafka_error_set_retriable(error: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(error);
+    ensures normal resource_return_none();
+};
+
+extern fn rd_kafka_error_set_txn_requires_abort(error: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(error);
+    ensures normal resource_return_none();
+};
+
+extern fn rd_kafka_error_to_legacy(error: ptr<mut, u8>,
+                                   errstr: ptr<mut, u8>,
+                                   errstr_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(error, nonnull);
+    ensures normal resource_borrowed(errstr);
+    ensures normal resource_borrowed(errstr_size);
+    ensures normal resource_return_none();
+};

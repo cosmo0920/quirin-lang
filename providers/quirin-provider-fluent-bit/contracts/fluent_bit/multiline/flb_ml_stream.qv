@@ -82,3 +82,18 @@ contract {
     ensures normal resource_borrowed(stream_id);
     ensures normal resource_return_borrowed_from(parser, nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AH4,
+// `src/multiline/flb_ml_stream.c:295-328`, external, unique):
+// - `flb_ml_stream_id_destroy_all`: walks `ml->groups` / `group->parsers` /
+//   `parser_i->streams`, flushes and destroys matching `stream_id` streams via
+//   `flb_ml_stream_destroy`, without freeing `ml`. Borrows `ml` and
+//   `stream_id`.
+extern fn flb_ml_stream_id_destroy_all(ml: ptr<mut, u8>,
+                                       stream_id: u64) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ml);
+    ensures normal resource_borrowed(stream_id);
+    ensures normal resource_return_none();
+};

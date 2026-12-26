@@ -77,3 +77,25 @@ contract {
     ensures normal resource_borrowed(config);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `message_id` (`plugins/out_gelf/gelf.c:85-101`): computes a 64-bit
+//   timestamp+nonce GELF message ID without heap allocation.
+// - `init_chunk_header` (`plugins/out_gelf/gelf.c:117-125`): writes a
+//   12-byte GELF chunk header into caller-supplied `buf`; borrows `buf` and
+//   `count`.
+
+extern fn message_id() -> u64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+extern fn init_chunk_header(buf: ptr<mut, u8>,
+                            count: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_return_none();
+};

@@ -140,3 +140,60 @@ contract {
     ensures normal resource_borrowed(ctx);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `report_deadline` (`plugins/out_s3/s3_uploader.c:64-72`): updates the
+//   cooldown deadline gauge on `ctx` when metrics are enabled; borrows `ctx`
+//   and `deadline`.
+// - `storage_error` (`plugins/out_s3/s3_uploader.c:74-82`): logs once and
+//   marks uploader storage failed on `ctx`, returning `-1`; borrows `ctx`.
+// - `retry_interval_ms` (`plugins/out_s3/s3_uploader.c:89-95`): pure bounded
+//   backoff calculation; borrows `failures`.
+// - `persist_checkpoint` (`plugins/out_s3/s3_uploader.c:153-173`): borrows
+//   `ctx` and consumes nullable `sql` (frees via `sqlite3_free` on direct
+//   execution or allocation failure, or transfers ownership into
+//   `ctx->pending_checkpoints`).
+// - `journal_path` (`plugins/out_s3/s3_uploader.c:235-241`): borrows `ctx`
+//   and `generation`, returning a fresh `sqlite3_mprintf`-allocated path or
+//   `NULL`.
+
+extern fn report_deadline(ctx: ptr<mut, u8>,
+                          deadline: u64) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(deadline);
+    ensures normal resource_return_none();
+};
+
+extern fn storage_error(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn retry_interval_ms(failures: i32) -> u64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(failures);
+    ensures normal resource_return_none();
+};
+
+extern fn persist_checkpoint(ctx: ptr<mut, u8>,
+                             sql: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_consumed(sql, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn journal_path(ctx: ptr<mut, u8>,
+                       generation: u32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(generation);
+    ensures normal resource_return_owned(nullable);
+};

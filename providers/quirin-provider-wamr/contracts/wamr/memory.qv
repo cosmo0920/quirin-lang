@@ -210,3 +210,27 @@ contract {
     ensures normal resource_confined_writes(memory);
     ensures normal resource_return_none();
 };
+
+// `wasm_memory.c:1875-1878`: returns `memory->memory_data` (interior linear
+// memory base pointer owned by `memory`).
+extern fn wasm_memory_get_base_address(memory: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(memory);
+    ensures normal resource_confined_writes(memory);
+    ensures normal resource_return_interior(memory, nullable);
+};
+
+// `wasm_memory.c:1881-1896`: enlarges `memory` by `inc_page_count` pages,
+// returning true on success.
+extern fn wasm_memory_enlarge(
+    memory: ptr<mut, u8>,
+    inc_page_count: u64
+) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(memory);
+    ensures normal resource_confined_writes(memory);
+    ensures normal resource_borrowed(inc_page_count);
+    ensures normal resource_return_none();
+};

@@ -248,3 +248,31 @@ contract {
     ensures normal resource_borrowed(server);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AH4,
+// `src/http_server/flb_http_server.c`, external, unique):
+// - `flb_http_server_session_create` (`:1787-1807`): allocates a fresh
+//   `struct flb_http_server_session` via `flb_calloc`, initializes it with
+//   `releasable = FLB_TRUE` (destroying and returning `NULL` on init failure),
+//   and returns the caller-owned session or `NULL`. Borrows `version`.
+// - `flb_http_server_session_ingest` (`:1867-1946`): appends `buffer[0..length]`
+//   to `session->incoming_data` and dispatches to HTTP/1 or HTTP/2 ingest
+//   without freeing or retaining `buffer` or freeing `session`; returns status
+//   code. Borrows `session`, `buffer`, and `length`.
+extern fn flb_http_server_session_create(version: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(version);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_http_server_session_ingest(session: ptr<mut, u8>,
+                                         buffer: ptr<mut, u8>,
+                                         length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(session);
+    ensures normal resource_borrowed(buffer);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_return_none();
+};

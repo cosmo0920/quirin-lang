@@ -122,3 +122,54 @@ contract {
     ensures normal resource_borrowed(depth);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/ctraces/src/ctr_decode_opentelemetry.c`, static value-conversion
+// helpers with unique definitions across the tree):
+// - `convert_bool_value` (`:68-97`): dispatches on `value_type` (`u32`) to
+//   insert/append `val` (`protobuf_c_boolean`, `typedef int`) into `ctr_val`
+//   and returns status `i32`. Borrows `ctr_val`, `value_type`, `key`, `val`.
+// - `convert_int_value` (`:99-128`): dispatches on `value_type` (`u32`) to
+//   insert/append `val` (`int64_t`) into `ctr_val` and returns status `i32`.
+//   Borrows `ctr_val`, `value_type`, `key`, `val`.
+// - `convert_double_value` (`:130-159`): dispatches on `value_type` (`u32`) to
+//   insert/append `val` (`double`) into `ctr_val` and returns status `i32`.
+//   Borrows `ctr_val`, `value_type`, `key`, `val`.
+extern fn convert_bool_value(ctr_val: ptr<mut, u8>,
+                             value_type: u32,
+                             key: ptr<mut, u8>,
+                             val: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctr_val);
+    ensures normal resource_borrowed(value_type);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
+
+extern fn convert_int_value(ctr_val: ptr<mut, u8>,
+                            value_type: u32,
+                            key: ptr<mut, u8>,
+                            val: i64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctr_val);
+    ensures normal resource_borrowed(value_type);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
+
+extern fn convert_double_value(ctr_val: ptr<mut, u8>,
+                               value_type: u32,
+                               key: ptr<mut, u8>,
+                               val: f64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctr_val);
+    ensures normal resource_borrowed(value_type);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};

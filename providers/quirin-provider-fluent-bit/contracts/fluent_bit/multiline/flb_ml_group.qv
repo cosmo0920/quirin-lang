@@ -43,3 +43,19 @@ contract {
     ensures normal resource_released(group, nonnull);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AH4,
+// `src/multiline/flb_ml_group.c:50-71`, external, unique):
+// - `flb_ml_group_add_parser`: links `&p->_head` into `&group->parsers`
+//   (destroyed by `flb_ml_group_destroy` -> `flb_ml_parser_instance_destroy`)
+//   and returns `0`; on `-1` (group creation failure), leaves `p` unlinked and
+//   caller-owned. Borrows `ctx` and `p`, releasing non-null `p` on return `0`.
+extern fn flb_ml_group_add_parser(ctx: ptr<mut, u8>,
+                                  p: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(p);
+    ensures normal resource_released_on_return(p, eq, 0, nonnull);
+    ensures normal resource_return_none();
+};

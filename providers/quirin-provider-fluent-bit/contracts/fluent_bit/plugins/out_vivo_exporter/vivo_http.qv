@@ -123,3 +123,44 @@ contract {
     ensures normal resource_borrowed(ctx);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `send_payload` (`plugins/out_vivo_exporter/vivo_http.c:268-300`):
+//   optionally gzip-compresses `payload[0..size]` into a temporary buffer
+//   freed immediately after `flb_http_response_set_body`, sets headers, and
+//   commits `response`; borrows all arguments.
+// - `page_envelope` (`plugins/out_vivo_exporter/vivo_http.c:302-322`):
+//   borrows all arguments, formats a JSON envelope into a fresh `flb_sds_t`
+//   (destroying on error), and returns owned `flb_sds_t` or `NULL`.
+
+extern fn send_payload(request: ptr<mut, u8>,
+                       response: ptr<mut, u8>,
+                       ctx: ptr<mut, u8>,
+                       payload: ptr<const, u8>,
+                       size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(request);
+    ensures normal resource_borrowed(response);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(payload);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_none();
+};
+
+extern fn page_envelope(ctx: ptr<mut, u8>,
+                        signal: ptr<const, u8>,
+                        entries: ptr<mut, u8>,
+                        from: i64,
+                        next: i64,
+                        snapshot: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(signal);
+    ensures normal resource_borrowed(entries);
+    ensures normal resource_borrowed(from);
+    ensures normal resource_borrowed(next);
+    ensures normal resource_borrowed(snapshot);
+    ensures normal resource_return_owned(nullable);
+};

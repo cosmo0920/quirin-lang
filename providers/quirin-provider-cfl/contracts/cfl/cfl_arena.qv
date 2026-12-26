@@ -271,3 +271,16 @@ contract {
     ensures normal resource_borrowed(allocation_size);
     ensures normal resource_return_none();
 };
+
+// Card AH7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cfl/src/cfl_arena.c:319-348`, prototype `lib/cfl/include/cfl/cfl_arena.h:40`):
+// - `cfl_arena_reset`: returns immediately if `arena == NULL`, otherwise frees
+//   every external allocation in `arena->external` via `cfl_arena_free_external`,
+//   resets each chunk's `used = 0`, and resets `arena` bookkeeping and freelists
+//   in place without freeing `arena`. Borrows `arena`.
+extern fn cfl_arena_reset(arena: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(arena);
+    ensures normal resource_return_none();
+};

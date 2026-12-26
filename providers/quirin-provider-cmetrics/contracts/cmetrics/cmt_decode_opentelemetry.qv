@@ -180,3 +180,38 @@ contract {
     ensures normal resource_borrowed(unit_str);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_decode_opentelemetry.c`, static helpers with unique
+// definitions across the tree):
+// - `decode_data_point_labels` (`:562-715`): allocates and frees temporary
+//   `value_index_list`, maps each attribute key via `label_index_map` into
+//   `map`, copies label values into `metric` via `append_new_metric_label_value`,
+//   and returns status `i32`. Borrows `cmt`, `map`, `label_index_map`, `metric`,
+//   `attribute_count`, and `attribute_list`.
+// - `reset_static_data_point` (`:720-740`): destroys any prior
+//   `map->metric.otlp_metadata` via `cfl_kvlist_destroy` and zeroes histogram
+//   or summary arrays in place. Borrows `map`.
+extern fn decode_data_point_labels(cmt: ptr<mut, u8>,
+                                   map: ptr<mut, u8>,
+                                   label_index_map: ptr<mut, u8>,
+                                   metric: ptr<mut, u8>,
+                                   attribute_count: usize,
+                                   attribute_list: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmt);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(label_index_map);
+    ensures normal resource_borrowed(metric);
+    ensures normal resource_borrowed(attribute_count);
+    ensures normal resource_borrowed(attribute_list);
+    ensures normal resource_return_none();
+};
+
+extern fn reset_static_data_point(map: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_return_none();
+};

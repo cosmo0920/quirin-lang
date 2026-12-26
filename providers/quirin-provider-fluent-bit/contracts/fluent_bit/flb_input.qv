@@ -328,3 +328,46 @@ contract {
     ensures normal resource_borrowed(config);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AH1):
+// - `flb_input_is_threaded` (`include/fluent-bit/flb_input.h:741-744`,
+//   `static FLB_INLINE`, unique across tree): returns `ins->is_threaded`;
+//   borrows `ins`.
+// - `flb_input_buf_paused` (`include/fluent-bit/flb_input.h:791-801`,
+//   `static inline`, unique across tree): read-only check of
+//   `i->mem_buf_status` and `i->storage_buf_status`; borrows `i`.
+// - `flb_input_paused` (`include/fluent-bit/flb_input.h:803-816`,
+//   `static inline`, unique across tree): calls `flb_input_buf_paused(i)` and
+//   checks `i->rate_gate_status`; borrows `i`.
+// - `flb_input_is_parser_property` (`include/fluent-bit/flb_input.h:818-821`,
+//   `static inline`, unique across tree): checks `ins->flags` and
+//   `strncasecmp(key, "parser.", 7) == 0`; borrows `ins` and `key`.
+extern fn flb_input_is_threaded(ins: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_buf_paused(i: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(i);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_paused(i: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(i);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_is_parser_property(ins: ptr<mut, u8>,
+                                       key: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_return_none();
+};

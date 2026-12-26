@@ -47,9 +47,11 @@
       "functions": [
         "cmt_decode_opentelemetry_destroy",
         "cmt_decode_opentelemetry_set_resource_budget",
+        "decode_data_point_labels",
         "decode_exponential_histogram_data_point_list",
         "decode_metric_unit",
         "decode_numerical_data_point_list",
+        "reset_static_data_point",
         "validate_resource_expansion"
       ],
       "module": "cmetrics/cmt_decode_opentelemetry.qv",
@@ -112,8 +114,10 @@
         "destroy_data_point",
         "destroy_exemplar",
         "destroy_metric",
+        "destroy_resource_metrics",
         "get_legacy_metric_otlp_metadata_context",
-        "is_metric_empty"
+        "is_metric_empty",
+        "resolve_data_point_start_timestamp"
       ],
       "module": "cmetrics/cmt_encode_opentelemetry.qv",
       "package": "checkers/cmetrics-check"
@@ -143,6 +147,7 @@
     },
     {
       "functions": [
+        "append_entry_to_prometheus_label_list",
         "append_metric_to_timeseries",
         "calculate_label_set_hash",
         "cmt_destroy_prometheus_remote_write_context",
@@ -201,7 +206,8 @@
         "cmt_filter_with_label_pair",
         "filter_context_fqname",
         "filter_context_label_key_value",
-        "metrics_check_label_value_existence"
+        "metrics_check_label_value_existence",
+        "metrics_map_drop_label_value_pairs"
       ],
       "module": "cmetrics/cmt_filter.qv",
       "package": "checkers/cmetrics-check"

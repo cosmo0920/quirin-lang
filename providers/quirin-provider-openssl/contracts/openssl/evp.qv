@@ -379,3 +379,149 @@ contract {
     ensures normal resource_borrowed(flags);
     ensures normal resource_return_none();
 };
+
+// Card AH10-OpenSSL-Wave-15. RSA_meth_get0_app_data:
+// https://docs.openssl.org/3.5/man3/RSA_meth_new/ (in `doc-snapshots.json`).
+// HISTORY (3.5): "Other functions described here were added in OpenSSL 1.1.0."
+// DESCRIPTION (3.5): returns the app_data pointer stored on `meth`, or NULL
+// if unset. Borrowed pointer owned by `meth`; caller owes nothing and must
+// not free it. Invokes no callbacks.
+// Pinned prototype: `void *RSA_meth_get0_app_data(const RSA_METHOD *meth)`
+// (openssl/rsa.h).
+extern fn RSA_meth_get0_app_data(meth: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_borrowed(meth);
+    ensures normal resource_return_borrowed_from(meth, nullable);
+};
+
+// Card AH10-OpenSSL-Wave-15. RSA_meth_set1_name:
+// https://docs.openssl.org/3.5/man3/RSA_meth_new/ (in `doc-snapshots.json`).
+// HISTORY (3.5): "Other functions described here were added in OpenSSL 1.1.0."
+// DESCRIPTION (3.5): duplicates `name` into `meth`'s internal name field
+// (replacing any prior internal copy) and returns 1 on success or 0 on
+// allocation failure. Borrows `meth` and `name`; transfers or returns no
+// caller custody, invokes no callbacks.
+// Pinned prototype: `int RSA_meth_set1_name(RSA_METHOD *meth, const char *name)`
+// (openssl/rsa.h).
+extern fn RSA_meth_set1_name(meth: ptr<mut, u8>, name: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_borrowed(meth);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_none();
+};
+
+// Card AH10-OpenSSL-Wave-15. DSA_meth_get0_app_data:
+// https://docs.openssl.org/3.5/man3/DSA_meth_new/ (in `doc-snapshots.json`).
+// HISTORY (3.5): "The functions described here were added in OpenSSL 1.1.0."
+// DESCRIPTION (3.5): returns the app_data pointer stored on `dsam`, or NULL
+// if unset. Borrowed pointer owned by `dsam`; caller owes nothing and must
+// not free it. Invokes no callbacks.
+// Pinned prototype: `void *DSA_meth_get0_app_data(const DSA_METHOD *dsam)`
+// (openssl/dsa.h).
+extern fn DSA_meth_get0_app_data(dsam: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_borrowed(dsam);
+    ensures normal resource_return_borrowed_from(dsam, nullable);
+};
+
+// Card AH10-OpenSSL-Wave-15. DSA_meth_set1_name:
+// https://docs.openssl.org/3.5/man3/DSA_meth_new/ (in `doc-snapshots.json`).
+// HISTORY (3.5): "The functions described here were added in OpenSSL 1.1.0."
+// DESCRIPTION (3.5): duplicates `name` into `dsam`'s internal name field
+// (replacing any prior internal copy) and returns 1 on success or 0 on
+// allocation failure. Borrows `dsam` and `name`; transfers or returns no
+// caller custody, invokes no callbacks.
+// Pinned prototype: `int DSA_meth_set1_name(DSA_METHOD *dsam, const char *name)`
+// (openssl/dsa.h).
+extern fn DSA_meth_set1_name(dsam: ptr<mut, u8>, name: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_borrowed(dsam);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_none();
+};
+
+// Card AH10-OpenSSL-Wave-15. DH_meth_get0_app_data:
+// https://docs.openssl.org/3.5/man3/DH_meth_new/ (in `doc-snapshots.json`).
+// HISTORY (3.5): "The functions described here were added in OpenSSL 1.1.0."
+// DESCRIPTION (3.5): returns the app_data pointer stored on `dhm`, or NULL
+// if unset. Borrowed pointer owned by `dhm`; caller owes nothing and must
+// not free it. Invokes no callbacks.
+// Pinned prototype: `void *DH_meth_get0_app_data(const DH_METHOD *dhm)`
+// (openssl/dh.h).
+extern fn DH_meth_get0_app_data(dhm: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_borrowed(dhm);
+    ensures normal resource_return_borrowed_from(dhm, nullable);
+};
+
+// Card AH10-OpenSSL-Wave-15. DH_meth_set1_name:
+// https://docs.openssl.org/3.5/man3/DH_meth_new/ (in `doc-snapshots.json`).
+// HISTORY (3.5): "The functions described here were added in OpenSSL 1.1.0."
+// DESCRIPTION (3.5): duplicates `name` into `dhm`'s internal name field
+// (replacing any prior internal copy) and returns 1 on success or 0 on
+// allocation failure. Borrows `dhm` and `name`; transfers or returns no
+// caller custody, invokes no callbacks.
+// Pinned prototype: `int DH_meth_set1_name(DH_METHOD *dhm, const char *name)`
+// (openssl/dh.h).
+extern fn DH_meth_set1_name(dhm: ptr<mut, u8>, name: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_borrowed(dhm);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_none();
+};
+
+// Card AH10-OpenSSL-Wave-15. ASYNC_WAIT_CTX_get_status:
+// https://docs.openssl.org/3.5/man3/ASYNC_WAIT_CTX_new/ (in
+// `doc-snapshots.json`). HISTORY (3.5): "ASYNC_WAIT_CTX_set_callback(),
+// ASYNC_WAIT_CTX_get_callback(), ASYNC_WAIT_CTX_set_status(), and
+// ASYNC_WAIT_CTX_get_status() were added in OpenSSL 3.0." DESCRIPTION (3.5):
+// returns the async status code stored on `ctx`. Pure scalar field getter;
+// borrows `ctx`, transfers or returns no custody, invokes no callbacks.
+// Pinned prototype: `int ASYNC_WAIT_CTX_get_status(ASYNC_WAIT_CTX *ctx)`
+// (openssl/async.h).
+extern fn ASYNC_WAIT_CTX_get_status(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "3.0.0");
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+// Card AH10-OpenSSL-Wave-15. ASYNC_WAIT_CTX_set_status:
+// https://docs.openssl.org/3.5/man3/ASYNC_WAIT_CTX_new/ (in
+// `doc-snapshots.json`). HISTORY (3.5): "ASYNC_WAIT_CTX_set_callback(),
+// ASYNC_WAIT_CTX_get_callback(), ASYNC_WAIT_CTX_set_status(), and
+// ASYNC_WAIT_CTX_get_status() were added in OpenSSL 3.0." DESCRIPTION (3.5):
+// sets the async status code on `ctx` to `status` and returns 1. Pure scalar
+// field setter; borrows `ctx` and `status`, transfers or returns no custody,
+// invokes no callbacks.
+// Pinned prototype: `int ASYNC_WAIT_CTX_set_status(ASYNC_WAIT_CTX *ctx, int status)`
+// (openssl/async.h).
+extern fn ASYNC_WAIT_CTX_set_status(ctx: ptr<mut, u8>, status: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "3.0.0");
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(status);
+    ensures normal resource_return_none();
+};

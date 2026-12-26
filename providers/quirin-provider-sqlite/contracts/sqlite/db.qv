@@ -154,3 +154,19 @@ contract {
     ensures normal resource_borrowed(onoff);
     ensures normal resource_return_none();
 };
+
+// `main.c:106`: returns static `SQLITE_SOURCE_ID` string constant.
+extern fn sqlite3_sourceid() -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+// `main.c:1932-1942`: sets the atomic interrupt flag on `db` without changing
+// ownership.
+extern fn sqlite3_interrupt(db: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(db);
+    ensures normal resource_return_none();
+};

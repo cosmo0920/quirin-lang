@@ -159,3 +159,27 @@ contract {
     ensures normal resource_borrowed(out_size);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `upload_key` (`plugins/out_s3/s3_multipart.c:55-71`): borrows `m_upload`,
+//   allocates an `flb_sds_t` via `flb_sds_create_size` + `flb_sds_printf`
+//   (destroying on error), and returns owned `flb_sds_t` or `NULL`.
+// - `upload_data_from_key` (`plugins/out_s3/s3_multipart.c:74-106`): borrows
+//   `m_upload` and `key`, copies newline-separated `s3_key` and `upload_id`
+//   into fresh SDS fields on `m_upload`, and returns `0` or `-1`.
+
+extern fn upload_key(m_upload: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(m_upload);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn upload_data_from_key(m_upload: ptr<mut, u8>,
+                               key: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(m_upload);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_return_none();
+};

@@ -67,3 +67,17 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AH3):
+// - `flb_tp_thread_start_id` (`src/flb_thread_pool.c:141-161`,
+//   `include/fluent-bit/flb_thread_pool.h`): looks up thread index `id` in
+//   `&tp->list_threads` and starts it via `flb_tp_thread_start(tp, th)`
+//   (returning `-1` if not found or on worker creation failure, `0` on
+//   success). Borrows `tp` and `id`.
+extern fn flb_tp_thread_start_id(tp: ptr<mut, u8>, id: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tp);
+    ensures normal resource_borrowed(id);
+    ensures normal resource_return_none();
+};

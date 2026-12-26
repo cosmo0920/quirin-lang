@@ -383,3 +383,148 @@ contract {
     ensures normal resource_borrowed(ic);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AH1):
+// - `flb_input_chunk_write` (`src/flb_input_chunk.c:781-790`,
+//   `include/fluent-bit/flb_input_chunk.h:116`): delegates to
+//   `cio_chunk_write(ic->chunk, buf, len)`; borrows all arguments, returns `i32`.
+// - `flb_input_chunk_write_at` (`src/flb_input_chunk.c:792-802`,
+//   `include/fluent-bit/flb_input_chunk.h:117`): delegates to
+//   `cio_chunk_write_at(ic->chunk, offset, buf, len)` (`off_t` as `i64` on LP64,
+//   matching `cio_chunk_write_at`); borrows all arguments, returns `i32`.
+// - `flb_input_chunk_drop_task_route` (`src/flb_input_chunk.c:837-888`, static,
+//   unique across tree): unconditionally initializes `*dropped_record_count`
+//   and `*dropped_byte_count` (`ssize_t *`, spelled `ptr<mut, u8>`), locks and
+//   unlocks `task` when `task->users != 0`, updates inactive route status to
+//   `FLB_TASK_ROUTE_DROPPED`, and returns `FLB_TRUE`/`FLB_FALSE`; borrows all
+//   arguments and writes both out-params.
+// - `flb_input_chunk_is_task_safe_delete` (`src/flb_input_chunk.c:894-905`,
+//   static, unique across tree): read-only check of `task == NULL || task->users == 0`;
+//   borrows `task`.
+// - `flb_input_chunk_safe_delete` (`src/flb_input_chunk.c:907-928`, static,
+//   unique across tree): checks `ic != old_ic` and `flb_routes_mask_get_bit`
+//   for `o_id`; borrows all arguments.
+// - `flb_input_chunk_has_other_routes` (`src/flb_input_chunk.c:930-951`, static,
+//   unique across tree): read-only walk over `&ic->in->config->outputs` checking
+//   `flb_routes_mask_get_bit`; borrows `ic` and `o_ins`.
+// - `flb_input_chunk_prefers_physical_delete` (`src/flb_input_chunk.c:953-975`,
+//   static, unique across tree): combines `flb_input_chunk_has_other_routes` and
+//   `flb_input_chunk_is_task_safe_delete`; borrows all arguments.
+// - `flb_input_chunk_get_projected_write_size` (`src/flb_input_chunk.c:977-1003`,
+//   static, unique across tree): calls `cio_chunk_get_projected_size` and
+//   `flb_input_chunk_get_real_size` to compute projected delta; borrows `ic` and
+//   `append_size`.
+// - `flb_input_chunk_output_would_exceed_limit` (`src/flb_input_chunk.c:1078-1105`,
+//   static, unique across tree): computes remaining FS budget for `o_ins`,
+//   optionally writing `*available_space` (`size_t *`, spelled `ptr<mut, u8>`,
+//   NULL-guarded); borrows all arguments.
+// - `flb_input_chunk_place_new_chunk` (`src/flb_input_chunk.c:1204-1221`,
+//   external, unique across tree): for `CIO_STORE_FS`, calls
+//   `flb_input_chunk_has_overlimit_routes` and `flb_input_chunk_find_space_new_data`
+//   (evicting older chunks, never `ic`), then returns `!flb_routes_mask_is_empty`;
+//   borrows `ic` and `chunk_size`.
+extern fn flb_input_chunk_write(data: ptr<mut, u8>,
+                                buf: ptr<const, u8>,
+                                len: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_chunk_write_at(data: ptr<mut, u8>,
+                                   offset: i64,
+                                   buf: ptr<const, u8>,
+                                   len: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(offset);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_chunk_drop_task_route(task: ptr<mut, u8>,
+                                          output_plugin: ptr<mut, u8>,
+                                          dropped_record_count: ptr<mut, u8>,
+                                          dropped_byte_count: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(task);
+    ensures normal resource_borrowed(output_plugin);
+    ensures normal resource_borrowed(dropped_record_count);
+    ensures normal resource_written(dropped_record_count);
+    ensures normal resource_borrowed(dropped_byte_count);
+    ensures normal resource_written(dropped_byte_count);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_chunk_is_task_safe_delete(task: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(task);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_chunk_safe_delete(ic: ptr<mut, u8>,
+                                      old_ic: ptr<mut, u8>,
+                                      o_id: u64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ic);
+    ensures normal resource_borrowed(old_ic);
+    ensures normal resource_borrowed(o_id);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_chunk_has_other_routes(ic: ptr<mut, u8>,
+                                           o_ins: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ic);
+    ensures normal resource_borrowed(o_ins);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_chunk_prefers_physical_delete(ic: ptr<mut, u8>,
+                                                  o_ins: ptr<mut, u8>,
+                                                  release_scope: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ic);
+    ensures normal resource_borrowed(o_ins);
+    ensures normal resource_borrowed(release_scope);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_chunk_get_projected_write_size(ic: ptr<mut, u8>,
+                                                   append_size: usize) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ic);
+    ensures normal resource_borrowed(append_size);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_chunk_output_would_exceed_limit(o_ins: ptr<mut, u8>,
+                                                    chunk_size: usize,
+                                                    available_space: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(o_ins);
+    ensures normal resource_borrowed(chunk_size);
+    ensures normal resource_borrowed(available_space);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_chunk_place_new_chunk(ic: ptr<mut, u8>,
+                                          chunk_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ic);
+    ensures normal resource_borrowed(chunk_size);
+    ensures normal resource_return_none();
+};

@@ -155,3 +155,22 @@ contract {
     ensures normal resource_borrowed(type);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AH1):
+// - `flb_log_event_encoder_dynamic_field_scope_leave`
+//   (`src/flb_log_event_encoder_dynamic_field.c:79-112`,
+//   `include/fluent-bit/flb_log_event_encoder_dynamic_field.h:59-62`): returns
+//   `FLB_EVENT_ENCODER_ERROR_INVALID_ARGUMENT` when `scope == NULL`; otherwise
+//   commits or rolls back `scope` on `field`, unlinks `&scope->_head`, calls
+//   `flb_free(scope)`, and returns `FLB_EVENT_ENCODER_SUCCESS`. Releases
+//   nullable `scope` and borrows `field` and `commit`.
+extern fn flb_log_event_encoder_dynamic_field_scope_leave(field: ptr<mut, u8>,
+                                                          scope: ptr<mut, u8>,
+                                                          commit: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(field);
+    ensures normal resource_released(scope, nullable);
+    ensures normal resource_borrowed(commit);
+    ensures normal resource_return_none();
+};

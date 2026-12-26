@@ -35,3 +35,195 @@ contract {
     ensures normal resource_borrowed(input);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AH3):
+// - `flb_big5_to_utf8` / `flb_utf8_to_big5` (`src/unicode/flb_utf8_and_big5.c:30-60`),
+//   `flb_gb18030_to_utf8` / `flb_utf8_to_gb18030` (`src/unicode/flb_utf8_and_gb18030.c:186-215`),
+//   `flb_gbk_to_utf8` / `flb_utf8_to_gbk` (`src/unicode/flb_utf8_and_gbk.c:31-60`),
+//   `flb_sjis_to_utf8` / `flb_utf8_to_sjis` (`src/unicode/flb_utf8_and_sjis.c:30-59`),
+//   `flb_uhc_to_utf8` / `flb_utf8_to_uhc` (`src/unicode/flb_utf8_and_uhc.c:30-59`),
+//   `flb_win_to_utf8` / `flb_utf8_to_win` (`src/unicode/flb_utf8_and_win.c:67-114`):
+//   each converter forwards `src` and the caller-preallocated `*dest` buffer to
+//   `flb_convert_to_utf_internal` or `flb_convert_to_local_internal`
+//   (`src/unicode/flb_conv.c:377-545`), writing converted bytes into `*dest`
+//   without allocating, freeing, overwriting `*dest`, or retaining pointers;
+//   returns bytes written or `-1`. Borrows all arguments.
+extern fn flb_big5_to_utf8(src: ptr<const, u8>,
+                           dest: ptr<mut, ptr<mut, u8>>,
+                           len: usize,
+                           no_error: bool,
+                           encoding: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(src);
+    ensures normal resource_borrowed(dest);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(no_error);
+    ensures normal resource_borrowed(encoding);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_utf8_to_big5(src: ptr<const, u8>,
+                           dest: ptr<mut, ptr<mut, u8>>,
+                           len: usize,
+                           no_error: bool,
+                           encoding: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(src);
+    ensures normal resource_borrowed(dest);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(no_error);
+    ensures normal resource_borrowed(encoding);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_gb18030_to_utf8(src: ptr<const, u8>,
+                              dest: ptr<mut, ptr<mut, u8>>,
+                              len: usize,
+                              no_error: bool,
+                              encoding: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(src);
+    ensures normal resource_borrowed(dest);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(no_error);
+    ensures normal resource_borrowed(encoding);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_utf8_to_gb18030(src: ptr<const, u8>,
+                              dest: ptr<mut, ptr<mut, u8>>,
+                              len: usize,
+                              no_error: bool,
+                              encoding: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(src);
+    ensures normal resource_borrowed(dest);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(no_error);
+    ensures normal resource_borrowed(encoding);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_gbk_to_utf8(src: ptr<const, u8>,
+                          dest: ptr<mut, ptr<mut, u8>>,
+                          len: usize,
+                          no_error: bool,
+                          encoding: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(src);
+    ensures normal resource_borrowed(dest);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(no_error);
+    ensures normal resource_borrowed(encoding);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_utf8_to_gbk(src: ptr<const, u8>,
+                          dest: ptr<mut, ptr<mut, u8>>,
+                          len: usize,
+                          no_error: bool,
+                          encoding: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(src);
+    ensures normal resource_borrowed(dest);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(no_error);
+    ensures normal resource_borrowed(encoding);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_sjis_to_utf8(src: ptr<const, u8>,
+                           dest: ptr<mut, ptr<mut, u8>>,
+                           len: usize,
+                           no_error: bool,
+                           encoding: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(src);
+    ensures normal resource_borrowed(dest);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(no_error);
+    ensures normal resource_borrowed(encoding);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_utf8_to_sjis(src: ptr<const, u8>,
+                           dest: ptr<mut, ptr<mut, u8>>,
+                           len: usize,
+                           no_error: bool,
+                           encoding: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(src);
+    ensures normal resource_borrowed(dest);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(no_error);
+    ensures normal resource_borrowed(encoding);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_uhc_to_utf8(src: ptr<const, u8>,
+                          dest: ptr<mut, ptr<mut, u8>>,
+                          len: usize,
+                          no_error: bool,
+                          encoding: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(src);
+    ensures normal resource_borrowed(dest);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(no_error);
+    ensures normal resource_borrowed(encoding);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_utf8_to_uhc(src: ptr<const, u8>,
+                          dest: ptr<mut, ptr<mut, u8>>,
+                          len: usize,
+                          no_error: bool,
+                          encoding: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(src);
+    ensures normal resource_borrowed(dest);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(no_error);
+    ensures normal resource_borrowed(encoding);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_win_to_utf8(src: ptr<const, u8>,
+                          dest: ptr<mut, ptr<mut, u8>>,
+                          len: usize,
+                          no_error: bool,
+                          encoding: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(src);
+    ensures normal resource_borrowed(dest);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(no_error);
+    ensures normal resource_borrowed(encoding);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_utf8_to_win(src: ptr<const, u8>,
+                          dest: ptr<mut, ptr<mut, u8>>,
+                          len: usize,
+                          no_error: bool,
+                          encoding: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(src);
+    ensures normal resource_borrowed(dest);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(no_error);
+    ensures normal resource_borrowed(encoding);
+    ensures normal resource_return_none();
+};

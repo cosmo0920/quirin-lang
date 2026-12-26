@@ -46,6 +46,9 @@
     {
       "functions": [
         "convert_any_value",
+        "convert_bool_value",
+        "convert_double_value",
+        "convert_int_value",
         "ctr_decode_opentelemetry_create",
         "ctr_decode_opentelemetry_destroy",
         "ctr_scope_span_set_scope",
@@ -83,7 +86,9 @@
         "ctr_variant_kvpair_to_otlp_kvpair",
         "ctr_variant_string_to_otlp_any_value",
         "ctr_variant_to_otlp_any_value",
+        "destroy_event",
         "destroy_events",
+        "destroy_export_service_request",
         "destroy_links",
         "destroy_resource_spans",
         "destroy_scope",
@@ -109,6 +114,7 @@
       "functions": [
         "ctr_encode_text_create",
         "ctr_encode_text_destroy",
+        "format_array",
         "format_attributes"
       ],
       "module": "ctraces/ctr_encode_text.qv",

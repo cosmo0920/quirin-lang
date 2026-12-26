@@ -80,3 +80,21 @@ contract {
     ensures normal resource_borrowed(label_value);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_filter.c:238-262`, static, unique definition across
+// the tree):
+// - `metrics_map_drop_label_value_pairs`: safely iterates `map->metrics`,
+//   checks each metric via `metrics_check_label_value_existence`, destroys
+//   matching metrics via `cmt_map_metric_destroy`, and returns `CMT_TRUE` or
+//   `CMT_FALSE`. Borrows `map`, `label_index`, and `label_value`.
+extern fn metrics_map_drop_label_value_pairs(map: ptr<mut, u8>,
+                                             label_index: usize,
+                                             label_value: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(label_index);
+    ensures normal resource_borrowed(label_value);
+    ensures normal resource_return_none();
+};

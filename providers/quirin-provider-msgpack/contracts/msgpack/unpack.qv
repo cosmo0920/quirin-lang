@@ -182,3 +182,26 @@ contract {
     ensures normal resource_borrowed(mpac);
     ensures normal resource_return_none();
 };
+
+// Card AH7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/msgpack-c/src/unpack.c:535-552`, prototypes in
+// `lib/msgpack-c/include/msgpack/unpack.h`):
+// - `msgpack_unpacker_reset_zone` (`unpack.c:535-538`): clears `mpac->z` via
+//   `msgpack_zone_clear(mpac->z)` without freeing `mpac`. Borrows `mpac`.
+// - `msgpack_unpacker_flush_zone` (`unpack.c:540-552`): if
+//   `CTX_REFERENCED(mpac)`, pushes a `decr_count` finalizer onto `mpac->z` and
+//   increments `mpac->buffer` refcount, returning `false` on allocation failure
+//   or `true` otherwise; never frees `mpac`. Borrows `mpac`.
+extern fn msgpack_unpacker_reset_zone(mpac: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mpac);
+    ensures normal resource_return_none();
+};
+
+extern fn msgpack_unpacker_flush_zone(mpac: ptr<mut, u8>) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mpac);
+    ensures normal resource_return_none();
+};

@@ -149,3 +149,22 @@ contract {
     ensures normal resource_borrowed(n);
     ensures normal resource_return_interior(L, nullable);
 };
+
+// `lj_api.c:917-928` (`[-0, +0, -]`): makes upvalue `n1` of Lua closure at
+// `idx1` refer to upvalue `n2` of Lua closure at `idx2`.
+extern fn lua_upvaluejoin(
+    L: ptr<mut, u8>,
+    idx1: i32,
+    n1: i32,
+    idx2: i32,
+    n2: i32
+) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(idx1);
+    ensures normal resource_borrowed(n1);
+    ensures normal resource_borrowed(idx2);
+    ensures normal resource_borrowed(n2);
+    ensures normal resource_return_none();
+};

@@ -630,8 +630,10 @@
         "luaL_checkinteger",
         "luaL_checklstring",
         "luaL_checknumber",
+        "luaL_checkstack",
         "luaL_checktype",
         "luaL_error",
+        "luaL_optinteger",
         "luaL_optnumber",
         "lua_error"
       ],
@@ -645,8 +647,10 @@
         "luaL_checkinteger",
         "luaL_checklstring",
         "luaL_checknumber",
+        "luaL_checkstack",
         "luaL_checktype",
         "luaL_error",
+        "luaL_optinteger",
         "luaL_optnumber",
         "lua_error"
       ],
@@ -660,8 +664,10 @@
         "luaL_checkinteger",
         "luaL_checklstring",
         "luaL_checknumber",
+        "luaL_checkstack",
         "luaL_checktype",
         "luaL_error",
+        "luaL_optinteger",
         "luaL_optnumber",
         "lua_error"
       ],
@@ -675,8 +681,10 @@
         "luaL_checkinteger",
         "luaL_checklstring",
         "luaL_checknumber",
+        "luaL_checkstack",
         "luaL_checktype",
         "luaL_error",
+        "luaL_optinteger",
         "luaL_optnumber",
         "lua_error"
       ],
@@ -690,8 +698,10 @@
         "luaL_checkinteger",
         "luaL_checklstring",
         "luaL_checknumber",
+        "luaL_checkstack",
         "luaL_checktype",
         "luaL_error",
+        "luaL_optinteger",
         "luaL_optnumber",
         "lua_error"
       ],
@@ -705,8 +715,10 @@
         "luaL_checkinteger",
         "luaL_checklstring",
         "luaL_checknumber",
+        "luaL_checkstack",
         "luaL_checktype",
         "luaL_error",
+        "luaL_optinteger",
         "luaL_optnumber",
         "lua_error"
       ],
@@ -720,8 +732,10 @@
         "luaL_checkinteger",
         "luaL_checklstring",
         "luaL_checknumber",
+        "luaL_checkstack",
         "luaL_checktype",
         "luaL_error",
+        "luaL_optinteger",
         "luaL_optnumber",
         "lua_error"
       ],
@@ -749,7 +763,8 @@
         "lua_rawseti",
         "lua_setfield",
         "lua_settable",
-        "lua_tolstring"
+        "lua_tolstring",
+        "lua_xmove"
       ],
       "module": "luajit/table_alloc.qv",
       "package": "checkers/luajit-check"
@@ -775,7 +790,8 @@
         "lua_rawseti",
         "lua_setfield",
         "lua_settable",
-        "lua_tolstring"
+        "lua_tolstring",
+        "lua_xmove"
       ],
       "module": "luajit/table_alloc.qv",
       "package": "checkers/luajit-check"
@@ -801,7 +817,8 @@
         "lua_rawseti",
         "lua_setfield",
         "lua_settable",
-        "lua_tolstring"
+        "lua_tolstring",
+        "lua_xmove"
       ],
       "module": "luajit/table_alloc.qv",
       "package": "checkers/luajit-check"
@@ -827,7 +844,8 @@
         "lua_rawseti",
         "lua_setfield",
         "lua_settable",
-        "lua_tolstring"
+        "lua_tolstring",
+        "lua_xmove"
       ],
       "module": "luajit/table_alloc.qv",
       "package": "checkers/luajit-check"
@@ -853,7 +871,8 @@
         "lua_rawseti",
         "lua_setfield",
         "lua_settable",
-        "lua_tolstring"
+        "lua_tolstring",
+        "lua_xmove"
       ],
       "module": "luajit/table_alloc.qv",
       "package": "checkers/luajit-check"
@@ -879,7 +898,8 @@
         "lua_rawseti",
         "lua_setfield",
         "lua_settable",
-        "lua_tolstring"
+        "lua_tolstring",
+        "lua_xmove"
       ],
       "module": "luajit/table_alloc.qv",
       "package": "checkers/luajit-check"
@@ -905,7 +925,8 @@
         "lua_rawseti",
         "lua_setfield",
         "lua_settable",
-        "lua_tolstring"
+        "lua_tolstring",
+        "lua_xmove"
       ],
       "module": "luajit/table_alloc.qv",
       "package": "checkers/luajit-check"
@@ -931,7 +952,8 @@
         "lua_rawseti",
         "lua_setfield",
         "lua_settable",
-        "lua_tolstring"
+        "lua_tolstring",
+        "lua_xmove"
       ],
       "module": "luajit/table_alloc.qv",
       "package": "checkers/luajit-check"
@@ -957,7 +979,8 @@
         "lua_rawseti",
         "lua_setfield",
         "lua_settable",
-        "lua_tolstring"
+        "lua_tolstring",
+        "lua_xmove"
       ],
       "module": "luajit/table_alloc.qv",
       "package": "checkers/luajit-check"
@@ -983,7 +1006,8 @@
         "lua_rawseti",
         "lua_setfield",
         "lua_settable",
-        "lua_tolstring"
+        "lua_tolstring",
+        "lua_xmove"
       ],
       "module": "luajit/table_alloc.qv",
       "package": "checkers/luajit-check"
@@ -1009,7 +1033,8 @@
         "lua_rawseti",
         "lua_setfield",
         "lua_settable",
-        "lua_tolstring"
+        "lua_tolstring",
+        "lua_xmove"
       ],
       "module": "luajit/table_alloc.qv",
       "package": "checkers/luajit-check"
@@ -1035,7 +1060,8 @@
         "lua_rawseti",
         "lua_setfield",
         "lua_settable",
-        "lua_tolstring"
+        "lua_tolstring",
+        "lua_xmove"
       ],
       "module": "luajit/table_alloc.qv",
       "package": "checkers/luajit-check"
@@ -1061,7 +1087,8 @@
         "lua_rawseti",
         "lua_setfield",
         "lua_settable",
-        "lua_tolstring"
+        "lua_tolstring",
+        "lua_xmove"
       ],
       "module": "luajit/table_alloc.qv",
       "package": "checkers/luajit-check"
@@ -1087,7 +1114,8 @@
         "lua_rawseti",
         "lua_setfield",
         "lua_settable",
-        "lua_tolstring"
+        "lua_tolstring",
+        "lua_xmove"
       ],
       "module": "luajit/table_alloc.qv",
       "package": "checkers/luajit-check"
@@ -1113,7 +1141,8 @@
         "lua_rawseti",
         "lua_setfield",
         "lua_settable",
-        "lua_tolstring"
+        "lua_tolstring",
+        "lua_xmove"
       ],
       "module": "luajit/table_alloc.qv",
       "package": "checkers/luajit-check"
@@ -1139,7 +1168,8 @@
         "lua_rawseti",
         "lua_setfield",
         "lua_settable",
-        "lua_tolstring"
+        "lua_tolstring",
+        "lua_xmove"
       ],
       "module": "luajit/table_alloc.qv",
       "package": "checkers/luajit-check"
@@ -1165,7 +1195,8 @@
         "lua_rawseti",
         "lua_setfield",
         "lua_settable",
-        "lua_tolstring"
+        "lua_tolstring",
+        "lua_xmove"
       ],
       "module": "luajit/table_alloc.qv",
       "package": "checkers/luajit-check"
@@ -1191,7 +1222,8 @@
         "lua_rawseti",
         "lua_setfield",
         "lua_settable",
-        "lua_tolstring"
+        "lua_tolstring",
+        "lua_xmove"
       ],
       "module": "luajit/table_alloc.qv",
       "package": "checkers/luajit-check"
@@ -1211,7 +1243,8 @@
         "lua_pcall",
         "lua_sethook",
         "lua_setlocal",
-        "lua_setupvalue"
+        "lua_setupvalue",
+        "lua_upvaluejoin"
       ],
       "module": "luajit/call_debug.qv",
       "package": "checkers/luajit-check"
@@ -1231,7 +1264,8 @@
         "lua_pcall",
         "lua_sethook",
         "lua_setlocal",
-        "lua_setupvalue"
+        "lua_setupvalue",
+        "lua_upvaluejoin"
       ],
       "module": "luajit/call_debug.qv",
       "package": "checkers/luajit-check"
@@ -1251,7 +1285,8 @@
         "lua_pcall",
         "lua_sethook",
         "lua_setlocal",
-        "lua_setupvalue"
+        "lua_setupvalue",
+        "lua_upvaluejoin"
       ],
       "module": "luajit/call_debug.qv",
       "package": "checkers/luajit-check"
@@ -1271,7 +1306,8 @@
         "lua_pcall",
         "lua_sethook",
         "lua_setlocal",
-        "lua_setupvalue"
+        "lua_setupvalue",
+        "lua_upvaluejoin"
       ],
       "module": "luajit/call_debug.qv",
       "package": "checkers/luajit-check"
@@ -1291,7 +1327,8 @@
         "lua_pcall",
         "lua_sethook",
         "lua_setlocal",
-        "lua_setupvalue"
+        "lua_setupvalue",
+        "lua_upvaluejoin"
       ],
       "module": "luajit/call_debug.qv",
       "package": "checkers/luajit-check"
@@ -1311,7 +1348,8 @@
         "lua_pcall",
         "lua_sethook",
         "lua_setlocal",
-        "lua_setupvalue"
+        "lua_setupvalue",
+        "lua_upvaluejoin"
       ],
       "module": "luajit/call_debug.qv",
       "package": "checkers/luajit-check"
@@ -1331,7 +1369,8 @@
         "lua_pcall",
         "lua_sethook",
         "lua_setlocal",
-        "lua_setupvalue"
+        "lua_setupvalue",
+        "lua_upvaluejoin"
       ],
       "module": "luajit/call_debug.qv",
       "package": "checkers/luajit-check"
@@ -1446,6 +1485,18 @@
     },
     {
       "arity": 3,
+      "function": "luaL_checkstack",
+      "module": "luajit/error.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32",
+        "ptr<const, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 3,
       "function": "luaL_checktype",
       "module": "luajit/error.qv",
       "parameters": [
@@ -1518,6 +1569,18 @@
         "ptr<mut, u8>"
       ],
       "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "luaL_optinteger",
+      "module": "luajit/error.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32",
+        "isize"
+      ],
+      "result": "isize",
       "variadic": false
     },
     {
@@ -2362,6 +2425,20 @@
       "variadic": false
     },
     {
+      "arity": 5,
+      "function": "lua_upvaluejoin",
+      "module": "luajit/call_debug.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32",
+        "i32",
+        "i32",
+        "i32"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
       "arity": 1,
       "function": "lua_version",
       "module": "luajit/state.qv",
@@ -2369,6 +2446,18 @@
         "ptr<mut, u8>"
       ],
       "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "lua_xmove",
+      "module": "luajit/table_alloc.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "i32"
+      ],
+      "result": "unit",
       "variadic": false
     }
   ],

@@ -88,3 +88,31 @@ contract {
     ensures normal resource_borrowed(data_point_type);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_encode_opentelemetry.c`, static helpers with unique
+// definitions across the tree):
+// - `resolve_data_point_start_timestamp` (`:264-279`): reads the start
+//   timestamp from `sample` or `point_metadata` into `*start_timestamp`
+//   (`uint64_t *`, spelled `ptr<mut, u8>` for LLP64 parity) and returns `0`
+//   or `-1`. Borrows `sample`, `point_metadata`, and `start_timestamp`.
+// - `destroy_resource_metrics` (`:1858-1875`): leading `if (resource_metrics
+//   != NULL)` guard, releases `schema_url`, `resource`, and `scope_metrics`,
+//   and calls `free(resource_metrics)`. Releases `resource_metrics` (`nullable`).
+extern fn resolve_data_point_start_timestamp(sample: ptr<mut, u8>,
+                                             point_metadata: ptr<mut, u8>,
+                                             start_timestamp: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(sample);
+    ensures normal resource_borrowed(point_metadata);
+    ensures normal resource_borrowed(start_timestamp);
+    ensures normal resource_return_none();
+};
+
+extern fn destroy_resource_metrics(resource_metrics: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(resource_metrics, nullable);
+    ensures normal resource_return_none();
+};

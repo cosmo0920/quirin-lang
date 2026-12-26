@@ -383,3 +383,26 @@ contract {
     ensures normal resource_borrowed(resource_span_count);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/ctraces/src/ctr_encode_opentelemetry.c`, static destructors with
+// unique definitions across the tree):
+// - `destroy_event` (`:1255-1266`): no leading NULL guard (dereferences
+//   `event->attributes` immediately); destroys attributes and calls
+//   `free(event)`. Releases `event` (`nonnull`).
+// - `destroy_export_service_request` (`:1444-1452`): no leading NULL guard
+//   (dereferences `req->resource_spans` immediately); destroys
+//   `resource_spans` and calls `free(req)`. Releases `req` (`nonnull`).
+extern fn destroy_event(event: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(event, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn destroy_export_service_request(req: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(req, nonnull);
+    ensures normal resource_return_none();
+};

@@ -95,3 +95,18 @@ contract {
     ensures normal resource_borrowed(instance);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cprofiles/src/cprof_encode_msgpack.c:24-35`, static inline, unique
+// definition across the tree):
+// - `mpack_write_sds_or_nil`: writes `value` to `writer` via `mpack_write_str`
+//   when non-NULL, or `mpack_write_nil(writer)` otherwise. Borrows `writer`
+//   and `value`.
+extern fn mpack_write_sds_or_nil(writer: ptr<mut, u8>,
+                                 value: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(writer);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};

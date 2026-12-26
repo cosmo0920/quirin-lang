@@ -145,3 +145,19 @@ contract {
     ensures normal resource_borrowed(data);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `fts_snapshot_window_clock` (`plugins/processor_fts/fts_snapshot_window.c:227-234`):
+//   sets `window->clock` and `window->clock_data` when `window` is non-NULL
+//   and inactive; borrows `window`, `clock`, and `data`.
+
+extern fn fts_snapshot_window_clock(window: ptr<mut, u8>,
+                                    clock: ptr<mut, u8>,
+                                    data: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(window);
+    ensures normal resource_borrowed(clock);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_return_none();
+};

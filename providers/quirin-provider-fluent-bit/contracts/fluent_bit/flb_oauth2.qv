@@ -305,3 +305,26 @@ contract {
     ensures normal resource_on_return(ne, 0, resource_borrowed(output));
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AH2):
+// - `oauth2_reset_state` (`src/flb_oauth2.c:166-180`, static, unique): resets
+//   `ctx->expires_in`/`expires_at` and destroys interior `ctx->access_token`
+//   and `ctx->token_type` via `flb_sds_destroy` without freeing `ctx`. Borrows
+//   `ctx`.
+// - `oauth2_apply_defaults` (`src/flb_oauth2.c:182-203`, static, unique):
+//   initializes all fields of `*cfg` to default values and `NULL` pointers.
+//   Borrows and unconditionally writes `cfg`.
+extern fn oauth2_reset_state(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn oauth2_apply_defaults(cfg: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cfg);
+    ensures normal resource_written(cfg);
+    ensures normal resource_return_none();
+};

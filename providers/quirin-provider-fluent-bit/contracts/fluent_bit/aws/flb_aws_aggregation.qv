@@ -68,3 +68,41 @@ contract {
     ensures normal resource_borrowed(max_record_size);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AH4,
+// `src/aws/flb_aws_aggregation.c:113-238`, external, unique):
+// - `flb_aws_aggregation_process_event`: serializes `obj` into caller-owned
+//   `tmp_buf + *tmp_buf_offset`, optionally appends formatted `tms` (freeing
+//   temporary `out_buf`), copies into `agg_buf` via `flb_aws_aggregation_add`,
+//   and advances `*tmp_buf_offset` on `0` (or returns `1`, `2`, `-1`). Borrows
+//   all arguments; `size_t *tmp_buf_offset` spelled `ptr<mut, u8>`.
+extern fn flb_aws_aggregation_process_event(agg_buf: ptr<mut, u8>,
+                                            tmp_buf: ptr<mut, u8>,
+                                            tmp_buf_size: usize,
+                                            tmp_buf_offset: ptr<mut, u8>,
+                                            obj: ptr<const, u8>,
+                                            tms: ptr<mut, u8>,
+                                            config: ptr<mut, u8>,
+                                            ins: ptr<mut, u8>,
+                                            stream_name: ptr<const, u8>,
+                                            log_key: ptr<const, u8>,
+                                            time_key: ptr<const, u8>,
+                                            time_key_format: ptr<const, u8>,
+                                            max_event_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(agg_buf);
+    ensures normal resource_borrowed(tmp_buf);
+    ensures normal resource_borrowed(tmp_buf_size);
+    ensures normal resource_borrowed(tmp_buf_offset);
+    ensures normal resource_borrowed(obj);
+    ensures normal resource_borrowed(tms);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(stream_name);
+    ensures normal resource_borrowed(log_key);
+    ensures normal resource_borrowed(time_key);
+    ensures normal resource_borrowed(time_key_format);
+    ensures normal resource_borrowed(max_event_size);
+    ensures normal resource_return_none();
+};

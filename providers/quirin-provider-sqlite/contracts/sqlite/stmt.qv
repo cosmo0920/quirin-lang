@@ -286,3 +286,11 @@ contract {
     ensures normal resource_borrowed(pStmt);
     ensures normal resource_return_interior(pStmt, nullable);
 };
+
+// `vdbeapi.c:2140-2142`: returns `pStmt ? ((Vdbe*)pStmt)->explain : 0`.
+extern fn sqlite3_stmt_isexplain(pStmt: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pStmt);
+    ensures normal resource_return_none();
+};

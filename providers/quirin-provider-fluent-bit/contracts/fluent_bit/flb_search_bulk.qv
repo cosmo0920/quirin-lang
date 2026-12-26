@@ -133,3 +133,70 @@ contract {
     ensures normal resource_on_return(eq, 0, resource_written(entry_size));
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AH3):
+// - `flb_search_bulk_process_response` (`src/flb_search_bulk.c:501-691`,
+//   `include/fluent-bit/flb_search_bulk.h:58`): initializes `*out_retry = NULL`
+//   and parses `response` against `payload`; allocates a fresh non-NULL
+//   `struct flb_search_bulk_retry *` and writes it to `*out_retry` only on
+//   `FLB_SEARCH_BULK_RETRY` (`1`), destroying any temporary `retry` and
+//   leaving `*out_retry` NULL on `FLB_SEARCH_BULK_COMPLETE` (`0`) or
+//   `FLB_SEARCH_BULK_INVALID` (`-1`). Borrows all other arguments.
+// - `json_scan_string` (`src/flb_search_bulk.c:58-107`, `static`, unique across
+//   the tree): validates a JSON string literal starting at `json[*offset]`;
+//   updates `*offset` (and optional `*content_start`/`*content_size`) on `0`,
+//   returns `-1` on invalid input. No allocations, frees, or pointer retention.
+// - `json_skip_number` (`src/flb_search_bulk.c:193-240`, `static`, unique
+//   across the tree): scans a JSON number starting at `json[*offset]`, updating
+//   `*offset` on `0` and returning `-1` on invalid syntax. Borrows all args.
+extern fn flb_search_bulk_process_response(response: ptr<const, u8>,
+                                           response_size: usize,
+                                           payload: ptr<const, u8>,
+                                           payload_size: usize,
+                                           acknowledge_all_conflicts: i32,
+                                           drop_unrecoverable_records: i32,
+                                           stats: ptr<mut, u8>,
+                                           out_throttled: ptr<mut, u8>,
+                                           out_retry: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(response);
+    ensures normal resource_borrowed(response_size);
+    ensures normal resource_borrowed(payload);
+    ensures normal resource_borrowed(payload_size);
+    ensures normal resource_borrowed(acknowledge_all_conflicts);
+    ensures normal resource_borrowed(drop_unrecoverable_records);
+    ensures normal resource_borrowed(stats);
+    ensures normal resource_borrowed(out_throttled);
+    ensures normal resource_on_return(eq, 1, resource_out(out_retry, nonnull));
+    ensures normal resource_on_return(ne, 1, resource_borrowed(out_retry));
+    ensures normal resource_return_none();
+};
+
+extern fn json_scan_string(json: ptr<const, u8>,
+                           size: usize,
+                           offset: ptr<mut, u8>,
+                           content_start: ptr<mut, u8>,
+                           content_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(json);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_borrowed(offset);
+    ensures normal resource_on_return(eq, 0, resource_written(offset));
+    ensures normal resource_borrowed(content_start);
+    ensures normal resource_borrowed(content_size);
+    ensures normal resource_return_none();
+};
+
+extern fn json_skip_number(json: ptr<const, u8>,
+                           size: usize,
+                           offset: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(json);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_borrowed(offset);
+    ensures normal resource_on_return(eq, 0, resource_written(offset));
+    ensures normal resource_return_none();
+};

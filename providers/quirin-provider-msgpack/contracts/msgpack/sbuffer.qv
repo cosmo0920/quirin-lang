@@ -79,3 +79,15 @@ contract {
     ensures normal resource_borrowed(sbuf);
     ensures normal resource_return_none();
 };
+
+// Card AH7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/msgpack-c/include/msgpack/sbuffer.h:94-101`):
+// - `msgpack_sbuffer_release`: detaches `sbuf->data`, resets `sbuf->size = 0`,
+//   `sbuf->data = NULL`, `sbuf->alloc = 0` without freeing `sbuf`, and returns
+//   the detached heap-owned buffer (or `NULL`). Borrows `sbuf`.
+extern fn msgpack_sbuffer_release(sbuf: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(sbuf);
+    ensures normal resource_return_owned(nullable);
+};

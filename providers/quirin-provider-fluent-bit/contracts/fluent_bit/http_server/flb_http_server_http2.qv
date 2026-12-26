@@ -153,3 +153,32 @@ contract {
     ensures normal resource_borrowed(session);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AH4,
+// `src/http_server/flb_http_server_http2.c`, external, unique):
+// - `flb_http2_server_stream_release` (`:376-403`): dereferences `stream`
+//   unconditionally, unlinks `stream->request._head`, and either calls
+//   `flb_http_stream_destroy(stream)` immediately or marks `stream->status =
+//   HTTP_STREAM_STATUS_RELEASED` for `http2_stream_close_callback()` to
+//   destroy. Releases caller ownership of non-null `stream`.
+// - `flb_http2_server_session_ingest` (`:495-514`): feeds `buffer[0..length]`
+//   to `nghttp2_session_mem_recv` and calls `nghttp2_session_send`, returning
+//   `HTTP_SERVER_SUCCESS` or `HTTP_SERVER_PROVIDER_ERROR`. Borrows `session`,
+//   `buffer`, and `length`.
+extern fn flb_http2_server_stream_release(stream: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(stream, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http2_server_session_ingest(session: ptr<mut, u8>,
+                                          buffer: ptr<mut, u8>,
+                                          length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(session);
+    ensures normal resource_borrowed(buffer);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_return_none();
+};

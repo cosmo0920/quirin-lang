@@ -252,3 +252,15 @@ contract {
     ensures normal resource_borrowed(length);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AH4,
+// `src/opentelemetry/flb_opentelemetry_logs_json.c:1480-1491`, external, unique):
+// - `flb_opentelemetry_logs_json_cfl_take_chunk`: NULL-guarded on `result`;
+//   detaches `chunk = result->chunk; result->chunk = NULL;` and returns the
+//   caller-owned `struct flb_mp_chunk_cobj *` (or `NULL`). Borrows `result`.
+extern fn flb_opentelemetry_logs_json_cfl_take_chunk(result: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(result);
+    ensures normal resource_return_owned(nullable);
+};

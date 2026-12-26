@@ -320,3 +320,29 @@ contract {
     ensures normal resource_borrowed(config);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AH1):
+// - `flb_log_check_level` (`include/fluent-bit/flb_log.h:153-160`,
+//   `static inline`, unique across tree): pure scalar comparison
+//   `msg_level <= level_set`, returning `FLB_TRUE`/`FLB_FALSE`.
+// - `flb_log_set_file` (`src/flb_log.c:828-848`,
+//   `include/fluent-bit/flb_log.h:180`): closes any existing sink on
+//   `config->log`, stores `out` into `log->out` (opening the sink, or resetting
+//   `log->out = NULL` on open failure / NULL `out`), and returns `0`; borrows
+//   `config` and `out`, retaining `out` in `config`.
+extern fn flb_log_check_level(level_set: i32, msg_level: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(level_set);
+    ensures normal resource_borrowed(msg_level);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_log_set_file(config: ptr<mut, u8>, out: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(out);
+    ensures normal resource_retained_by(out, config);
+    ensures normal resource_return_none();
+};

@@ -67,3 +67,35 @@ contract {
     ensures normal resource_borrowed(context);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AH1):
+// - `flb_hash_update` (`src/flb_hash.c:116-141`,
+//   `include/fluent-bit/flb_hash.h:74`): validates `context->backend_context`
+//   and `data`, calls `EVP_DigestUpdate`, and returns `FLB_CRYPTO_SUCCESS` or
+//   an error code; borrows all arguments.
+// - `flb_hash_finalize` (`src/flb_hash.c:83-114`,
+//   `include/fluent-bit/flb_hash.h:70`): validates `context->backend_context`,
+//   `digest_buffer`, and `digest_buffer_size`, calls `EVP_DigestFinal_ex` into
+//   caller-owned `digest_buffer`, and returns `FLB_CRYPTO_SUCCESS` or an error
+//   code; borrows all arguments.
+extern fn flb_hash_update(context: ptr<mut, u8>,
+                          data: ptr<mut, u8>,
+                          data_length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(data_length);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_hash_finalize(context: ptr<mut, u8>,
+                            digest_buffer: ptr<mut, u8>,
+                            digest_buffer_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(digest_buffer);
+    ensures normal resource_borrowed(digest_buffer_size);
+    ensures normal resource_return_none();
+};

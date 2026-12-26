@@ -248,3 +248,56 @@ contract {
     ensures normal resource_borrowed(config);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AH2):
+// - `flb_output_throttle_complete` (`src/flb_output.c:58-87`): updates
+//   `&out_flush->o_ins->throttle` for `FLB_THROTTLE`/`FLB_OK` and returns the
+//   effective result `i32`. Borrows `out_flush` and `result`.
+// - `flb_output_throttle_wakeup_scan` (`src/flb_output.c:257-284`): iterates
+//   `&config->outputs`, updates throttle metrics, and invokes or reschedules
+//   throttle wakeups without freeing `config`. Borrows `config`.
+// - `flb_output_prepare` (`src/flb_output.c:429-432`): initializes the
+//   `out_flush_params` TLS key via `FLB_TLS_INIT`.
+// - `flb_output_proxy_tls_ca_check` (`src/flb_output.c:2071-2095`): creates a
+//   temporary `struct flb_tls` to validate `ins->tls_proxy_ca_file`/`ca_path`,
+//   destroys it before returning, and returns `0` or `-1`. Borrows `ins`.
+// - `flb_output_upstream_ha_set` (`src/flb_output.c:2722-2734`): iterates
+//   `&upstream_ha->nodes` calling `flb_output_upstream_set(node->u, ins)` and
+//   returns `0`. Borrows `ha` and `ins`.
+extern fn flb_output_throttle_complete(out_flush: ptr<mut, u8>,
+                                       result: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(out_flush);
+    ensures normal resource_borrowed(result);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_output_throttle_wakeup_scan(config: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_output_prepare() -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+extern fn flb_output_proxy_tls_ca_check(ins: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_output_upstream_ha_set(ha: ptr<mut, u8>,
+                                     ins: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ha);
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_none();
+};

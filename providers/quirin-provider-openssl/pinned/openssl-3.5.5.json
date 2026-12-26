@@ -83,6 +83,14 @@
   "/usr/include/x86_64-linux-gnu/openssl/opensslconf.h": "7f4b522c049d0bd0d651e6f6ebe71d6df0c37231a94e32524da3f4642ebda3be"
  },
  "prototypes": {
+  "ASYNC_WAIT_CTX_get_status": {
+   "declaration": "int ASYNC_WAIT_CTX_get_status(ASYNC_WAIT_CTX *ctx)",
+   "header": "/usr/include/openssl/async.h"
+  },
+  "ASYNC_WAIT_CTX_set_status": {
+   "declaration": "int ASYNC_WAIT_CTX_set_status(ASYNC_WAIT_CTX *ctx, int status)",
+   "header": "/usr/include/openssl/async.h"
+  },
   "ASYNC_WAIT_CTX_set_wait_fd": {
    "declaration": "int ASYNC_WAIT_CTX_set_wait_fd(ASYNC_WAIT_CTX *ctx, const void *key, int fd, void *custom_data, void (*cleanup)(ASYNC_WAIT_CTX *, const void *, int, void *))",
    "header": "/usr/include/openssl/async.h"
@@ -263,12 +271,20 @@
    "declaration": "BIGNUM *BN_signed_native2bn(const unsigned char *s, int len, BIGNUM *ret)",
    "header": "/usr/include/openssl/bn.h"
   },
+  "DH_meth_get0_app_data": {
+   "declaration": "void *DH_meth_get0_app_data(const DH_METHOD *dhm)",
+   "header": "/usr/include/openssl/dh.h"
+  },
   "DH_meth_get0_name": {
    "declaration": "const char *DH_meth_get0_name(const DH_METHOD *dhm)",
    "header": "/usr/include/openssl/dh.h"
   },
   "DH_meth_get_flags": {
    "declaration": "int DH_meth_get_flags(const DH_METHOD *dhm)",
+   "header": "/usr/include/openssl/dh.h"
+  },
+  "DH_meth_set1_name": {
+   "declaration": "int DH_meth_set1_name(DH_METHOD *dhm, const char *name)",
    "header": "/usr/include/openssl/dh.h"
   },
   "DH_meth_set_finish": {
@@ -279,12 +295,20 @@
    "declaration": "int DH_meth_set_flags(DH_METHOD *dhm, int flags)",
    "header": "/usr/include/openssl/dh.h"
   },
+  "DSA_meth_get0_app_data": {
+   "declaration": "void *DSA_meth_get0_app_data(const DSA_METHOD *dsam)",
+   "header": "/usr/include/openssl/dsa.h"
+  },
   "DSA_meth_get0_name": {
    "declaration": "const char *DSA_meth_get0_name(const DSA_METHOD *dsam)",
    "header": "/usr/include/openssl/dsa.h"
   },
   "DSA_meth_get_flags": {
    "declaration": "int DSA_meth_get_flags(const DSA_METHOD *dsam)",
+   "header": "/usr/include/openssl/dsa.h"
+  },
+  "DSA_meth_set1_name": {
+   "declaration": "int DSA_meth_set1_name(DSA_METHOD *dsam, const char *name)",
    "header": "/usr/include/openssl/dsa.h"
   },
   "DSA_meth_set_finish": {
@@ -667,12 +691,20 @@
    "declaration": "void PKCS12_free(PKCS12 *a)",
    "header": "/usr/include/openssl/pkcs12.h"
   },
+  "RSA_meth_get0_app_data": {
+   "declaration": "void *RSA_meth_get0_app_data(const RSA_METHOD *meth)",
+   "header": "/usr/include/openssl/rsa.h"
+  },
   "RSA_meth_get0_name": {
    "declaration": "const char *RSA_meth_get0_name(const RSA_METHOD *meth)",
    "header": "/usr/include/openssl/rsa.h"
   },
   "RSA_meth_get_flags": {
    "declaration": "int RSA_meth_get_flags(const RSA_METHOD *meth)",
+   "header": "/usr/include/openssl/rsa.h"
+  },
+  "RSA_meth_set1_name": {
+   "declaration": "int RSA_meth_set1_name(RSA_METHOD *meth, const char *name)",
    "header": "/usr/include/openssl/rsa.h"
   },
   "RSA_meth_set_finish": {
@@ -783,6 +815,10 @@
    "declaration": "int SSL_CTX_set_async_callback(SSL_CTX *ctx, SSL_async_callback_fn callback)",
    "header": "/usr/include/openssl/ssl.h"
   },
+  "SSL_CTX_set_async_callback_arg": {
+   "declaration": "int SSL_CTX_set_async_callback_arg(SSL_CTX *ctx, void *arg)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
   "SSL_CTX_set_block_padding": {
    "declaration": "int SSL_CTX_set_block_padding(SSL_CTX *ctx, size_t block_size)",
    "header": "/usr/include/openssl/ssl.h"
@@ -889,6 +925,10 @@
   },
   "SSL_CTX_set_record_padding_callback": {
    "declaration": "void SSL_CTX_set_record_padding_callback(SSL_CTX *ctx, size_t (*cb)(SSL *ssl, int type, size_t len, void *arg))",
+   "header": "/usr/include/openssl/ssl.h"
+  },
+  "SSL_CTX_set_record_padding_callback_arg": {
+   "declaration": "void SSL_CTX_set_record_padding_callback_arg(SSL_CTX *ctx, void *arg)",
    "header": "/usr/include/openssl/ssl.h"
   },
   "SSL_CTX_set_security_callback": {
@@ -1099,6 +1139,10 @@
    "declaration": "int SSL_set_async_callback(SSL *s, SSL_async_callback_fn callback)",
    "header": "/usr/include/openssl/ssl.h"
   },
+  "SSL_set_async_callback_arg": {
+   "declaration": "int SSL_set_async_callback_arg(SSL *s, void *arg)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
   "SSL_set_block_padding": {
    "declaration": "int SSL_set_block_padding(SSL *ssl, size_t block_size)",
    "header": "/usr/include/openssl/ssl.h"
@@ -1161,6 +1205,10 @@
   },
   "SSL_set_record_padding_callback": {
    "declaration": "int SSL_set_record_padding_callback(SSL *ssl, size_t (*cb)(SSL *ssl, int type, size_t len, void *arg))",
+   "header": "/usr/include/openssl/ssl.h"
+  },
+  "SSL_set_record_padding_callback_arg": {
+   "declaration": "void SSL_set_record_padding_callback_arg(SSL *ssl, void *arg)",
    "header": "/usr/include/openssl/ssl.h"
   },
   "SSL_set_security_callback": {

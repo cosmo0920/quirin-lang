@@ -477,3 +477,31 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AH3):
+// - `flb_utils_pipe_byte_consume` (`src/flb_utils.c:552-564`,
+//   `include/fluent-bit/flb_utils.h`): reads a `uint64_t` token from `fd` via
+//   `flb_pipe_r`, returning `0` on success or `-1` on error. Borrows `fd`.
+// - `flb_utils_get_machine_id` (`src/flb_utils.c:2321-2473`,
+//   `include/fluent-bit/flb_utils.h`): reads the host machine ID (or falls back
+//   to a freshly `flb_malloc`'d UUIDv4 string), writing a newly allocated
+//   non-NULL buffer into `*out_id` and its byte length into `*out_size` on
+//   non-negative return (`0` or `2`), and returning `-1` on failure without
+//   transferring ownership.
+extern fn flb_utils_pipe_byte_consume(fd: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_utils_get_machine_id(out_id: ptr<mut, ptr<mut, u8>>,
+                                   out_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_on_return(ge, 0, resource_out(out_id, nonnull));
+    ensures normal resource_on_return(lt, 0, resource_borrowed(out_id));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_on_return(ge, 0, resource_written(out_size));
+    ensures normal resource_return_none();
+};

@@ -75,3 +75,26 @@ contract {
     ensures normal resource_borrowed(config);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `parse_ingestion_identity_token` (`plugins/out_azure_kusto/azure_kusto_conf.c:394-465`):
+//   borrows `ctx` and `response`, parses JSON via temporary `tokens` (freed
+//   on all paths), and returns a fresh owned `flb_sds_t` token or `NULL`.
+// - `pcg32_random_r` (`plugins/out_azure_kusto/azure_kusto_conf.c:468-474`):
+//   advances PCG32 state in `*rng` and returns a `uint32_t`; borrows `rng`.
+
+extern fn parse_ingestion_identity_token(ctx: ptr<mut, u8>,
+                                         response: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(response);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn pcg32_random_r(rng: ptr<mut, u8>) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(rng);
+    ensures normal resource_return_none();
+};

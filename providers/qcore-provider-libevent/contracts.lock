@@ -3718,6 +3718,35 @@
       ]
     },
     {
+      "function": "mk_mimetype_free_all",
+      "module": "monkey/server_core.qv",
+      "contract_sha256": "224e6867a1b36cbaf134d36a435b6b7ce62a4f31d567f8fa9f73dd7e632118f6",
+      "pinned_at": "2026-12-26T00:20:40Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/monkey/include/monkey/mk_mimetype.h",
+              "kind": "declaration",
+              "declaration_sha256": "a5d7c72051234902c7b68041f5f27943381a969f9dcda87a1a44f87a56b634d2"
+            },
+            {
+              "path": "lib/monkey/mk_server/mk_mimetype.c",
+              "kind": "definition",
+              "declaration_sha256": "a5d7c72051234902c7b68041f5f27943381a969f9dcda87a1a44f87a56b634d2",
+              "body_sha256": "f701ed4b1aaabaa47c1377062fe88701b9eddf4e8864abe6698359d2347c7af3"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "mk_net_init",
       "module": "monkey/server_core.qv",
       "contract_sha256": "0d89c58fd5ff4d9cf749213ccf00c82d5339844b1260f8a6d101216f24b9b2cb",
@@ -4346,6 +4375,64 @@
       ]
     },
     {
+      "function": "mk_sched_worker_cb_free",
+      "module": "monkey/server_core.qv",
+      "contract_sha256": "bbb3cbc23f7b6e4a1595f4f2aa4370487a92782fd3b17fd5e3f367dc7c8ec88b",
+      "pinned_at": "2026-12-26T00:20:40Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/monkey/include/monkey/mk_scheduler.h",
+              "kind": "declaration",
+              "declaration_sha256": "667a1c156b8a0e6d8ca4e7001fcc2341d29f0868df7d54a77b2deb4aa0e977cd"
+            },
+            {
+              "path": "lib/monkey/mk_server/mk_scheduler.c",
+              "kind": "definition",
+              "declaration_sha256": "667a1c156b8a0e6d8ca4e7001fcc2341d29f0868df7d54a77b2deb4aa0e977cd",
+              "body_sha256": "45e7bb6995ff9703749054e89712154452f9d987df3de60610e12beda5d02230"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "mk_sched_workers_join",
+      "module": "monkey/server_core.qv",
+      "contract_sha256": "494c6c099b392dfa1107c563c7e3d9e6cc244e40441f22d01f1cd3bc95f70a12",
+      "pinned_at": "2026-12-26T00:20:40Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/monkey/include/monkey/mk_scheduler.h",
+              "kind": "declaration",
+              "declaration_sha256": "52eff3829d15fb1ab22b83ae515eb257c8e1ba7655f0c26b744aa53c38c914eb"
+            },
+            {
+              "path": "lib/monkey/mk_server/mk_scheduler.c",
+              "kind": "definition",
+              "declaration_sha256": "52eff3829d15fb1ab22b83ae515eb257c8e1ba7655f0c26b744aa53c38c914eb",
+              "body_sha256": "af941dac3b8e6fcba05501d3460bb7189bbffc20b586da8a88fa05ad5d204c04"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "mk_server_capacity",
       "module": "monkey/server_core.qv",
       "contract_sha256": "e345ff83082078f30f9c0647c54457f0c91241fcf409246c3af35cad985c6239",
@@ -4434,6 +4521,30 @@
               "kind": "definition",
               "declaration_sha256": "05859a21071f106764ebebd51a1da7ca53bb5a3e57fe4720ff1da44e0a7a5fdd",
               "body_sha256": "7a29e3c2ffc5c0ce1be043693aa8ce7f3a9e5be9600ece19dd859f7bfbbff567"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "mk_server_listen_exit",
+      "module": "monkey/server_core.qv",
+      "contract_sha256": "aeced637121d9ea8dbb1a9d3bd946f250e68a43d5265c4e0b41140680d8b7f6b",
+      "pinned_at": "2026-12-26T00:20:40Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/monkey/mk_server/mk_server.c",
+              "kind": "definition",
+              "declaration_sha256": "7888be94c1af05702b66685ab4ecf151b71627c00132dfde9d0b2ebb5a84956e",
+              "body_sha256": "dbbf3854926815904c50bb61619f49aa4e700c09fadbacbd096d6b050752a4ee"
             }
           ]
         }

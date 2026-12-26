@@ -149,3 +149,20 @@ contract {
     ensures normal resource_borrowed(val);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AH4,
+// `src/multiline/flb_ml_parser.c:46-128`, external, unique):
+// - `flb_ml_parser_create_params`: validates `ctx`/`p`, allocates
+//   `struct flb_ml_parser`, copies string fields via `flb_sds_create` (freeing
+//   and returning `NULL` on error), sets `ml_parser->config = ctx`, and links
+//   `&ml_parser->_head` into `&ctx->multiline_parsers` (freed by
+//   `flb_ml_parser_destroy_all`). Borrows `ctx` and `p`; returns a nullable
+//   pointer borrowed from `ctx`.
+extern fn flb_ml_parser_create_params(ctx: ptr<mut, u8>,
+                                      p: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(p);
+    ensures normal resource_return_borrowed_from(ctx, nullable);
+};

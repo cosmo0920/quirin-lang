@@ -17,6 +17,7 @@
         "wasm_runtime_get_wasi_exit_code",
         "wasm_runtime_init",
         "wasm_runtime_instantiate",
+        "wasm_runtime_is_built_in_module",
         "wasm_runtime_is_import_func_linked",
         "wasm_runtime_is_wasi_mode",
         "wasm_runtime_is_xip_file",
@@ -44,6 +45,7 @@
         "wasm_runtime_get_wasi_exit_code",
         "wasm_runtime_init",
         "wasm_runtime_instantiate",
+        "wasm_runtime_is_built_in_module",
         "wasm_runtime_is_import_func_linked",
         "wasm_runtime_is_wasi_mode",
         "wasm_runtime_is_xip_file",
@@ -71,6 +73,7 @@
         "wasm_runtime_get_wasi_exit_code",
         "wasm_runtime_init",
         "wasm_runtime_instantiate",
+        "wasm_runtime_is_built_in_module",
         "wasm_runtime_is_import_func_linked",
         "wasm_runtime_is_wasi_mode",
         "wasm_runtime_is_xip_file",
@@ -98,6 +101,7 @@
         "wasm_runtime_get_wasi_exit_code",
         "wasm_runtime_init",
         "wasm_runtime_instantiate",
+        "wasm_runtime_is_built_in_module",
         "wasm_runtime_is_import_func_linked",
         "wasm_runtime_is_wasi_mode",
         "wasm_runtime_is_xip_file",
@@ -125,6 +129,7 @@
         "wasm_runtime_get_wasi_exit_code",
         "wasm_runtime_init",
         "wasm_runtime_instantiate",
+        "wasm_runtime_is_built_in_module",
         "wasm_runtime_is_import_func_linked",
         "wasm_runtime_is_wasi_mode",
         "wasm_runtime_is_xip_file",
@@ -152,6 +157,7 @@
         "wasm_runtime_get_wasi_exit_code",
         "wasm_runtime_init",
         "wasm_runtime_instantiate",
+        "wasm_runtime_is_built_in_module",
         "wasm_runtime_is_import_func_linked",
         "wasm_runtime_is_wasi_mode",
         "wasm_runtime_is_xip_file",
@@ -179,6 +185,7 @@
         "wasm_runtime_get_wasi_exit_code",
         "wasm_runtime_init",
         "wasm_runtime_instantiate",
+        "wasm_runtime_is_built_in_module",
         "wasm_runtime_is_import_func_linked",
         "wasm_runtime_is_wasi_mode",
         "wasm_runtime_is_xip_file",
@@ -206,6 +213,7 @@
         "wasm_runtime_get_wasi_exit_code",
         "wasm_runtime_init",
         "wasm_runtime_instantiate",
+        "wasm_runtime_is_built_in_module",
         "wasm_runtime_is_import_func_linked",
         "wasm_runtime_is_wasi_mode",
         "wasm_runtime_is_xip_file",
@@ -233,6 +241,7 @@
         "wasm_runtime_get_wasi_exit_code",
         "wasm_runtime_init",
         "wasm_runtime_instantiate",
+        "wasm_runtime_is_built_in_module",
         "wasm_runtime_is_import_func_linked",
         "wasm_runtime_is_wasi_mode",
         "wasm_runtime_is_xip_file",
@@ -260,6 +269,7 @@
         "wasm_runtime_get_wasi_exit_code",
         "wasm_runtime_init",
         "wasm_runtime_instantiate",
+        "wasm_runtime_is_built_in_module",
         "wasm_runtime_is_import_func_linked",
         "wasm_runtime_is_wasi_mode",
         "wasm_runtime_is_xip_file",
@@ -287,6 +297,7 @@
         "wasm_runtime_get_wasi_exit_code",
         "wasm_runtime_init",
         "wasm_runtime_instantiate",
+        "wasm_runtime_is_built_in_module",
         "wasm_runtime_is_import_func_linked",
         "wasm_runtime_is_wasi_mode",
         "wasm_runtime_is_xip_file",
@@ -314,6 +325,7 @@
         "wasm_runtime_get_wasi_exit_code",
         "wasm_runtime_init",
         "wasm_runtime_instantiate",
+        "wasm_runtime_is_built_in_module",
         "wasm_runtime_is_import_func_linked",
         "wasm_runtime_is_wasi_mode",
         "wasm_runtime_is_xip_file",
@@ -341,6 +353,7 @@
         "wasm_runtime_get_wasi_exit_code",
         "wasm_runtime_init",
         "wasm_runtime_instantiate",
+        "wasm_runtime_is_built_in_module",
         "wasm_runtime_is_import_func_linked",
         "wasm_runtime_is_wasi_mode",
         "wasm_runtime_is_xip_file",
@@ -366,6 +379,7 @@
         "wasm_runtime_get_exception",
         "wasm_runtime_get_exec_env_singleton",
         "wasm_runtime_get_module_inst",
+        "wasm_runtime_get_user_data",
         "wasm_runtime_lookup_function",
         "wasm_runtime_set_exception"
       ],
@@ -385,6 +399,7 @@
         "wasm_runtime_get_exception",
         "wasm_runtime_get_exec_env_singleton",
         "wasm_runtime_get_module_inst",
+        "wasm_runtime_get_user_data",
         "wasm_runtime_lookup_function",
         "wasm_runtime_set_exception"
       ],
@@ -404,6 +419,7 @@
         "wasm_runtime_get_exception",
         "wasm_runtime_get_exec_env_singleton",
         "wasm_runtime_get_module_inst",
+        "wasm_runtime_get_user_data",
         "wasm_runtime_lookup_function",
         "wasm_runtime_set_exception"
       ],
@@ -423,6 +439,7 @@
         "wasm_runtime_get_exception",
         "wasm_runtime_get_exec_env_singleton",
         "wasm_runtime_get_module_inst",
+        "wasm_runtime_get_user_data",
         "wasm_runtime_lookup_function",
         "wasm_runtime_set_exception"
       ],
@@ -442,6 +459,7 @@
         "wasm_runtime_get_exception",
         "wasm_runtime_get_exec_env_singleton",
         "wasm_runtime_get_module_inst",
+        "wasm_runtime_get_user_data",
         "wasm_runtime_lookup_function",
         "wasm_runtime_set_exception"
       ],
@@ -461,6 +479,7 @@
         "wasm_runtime_get_exception",
         "wasm_runtime_get_exec_env_singleton",
         "wasm_runtime_get_module_inst",
+        "wasm_runtime_get_user_data",
         "wasm_runtime_lookup_function",
         "wasm_runtime_set_exception"
       ],
@@ -480,6 +499,7 @@
         "wasm_runtime_get_exception",
         "wasm_runtime_get_exec_env_singleton",
         "wasm_runtime_get_module_inst",
+        "wasm_runtime_get_user_data",
         "wasm_runtime_lookup_function",
         "wasm_runtime_set_exception"
       ],
@@ -499,6 +519,7 @@
         "wasm_runtime_get_exception",
         "wasm_runtime_get_exec_env_singleton",
         "wasm_runtime_get_module_inst",
+        "wasm_runtime_get_user_data",
         "wasm_runtime_lookup_function",
         "wasm_runtime_set_exception"
       ],
@@ -518,6 +539,7 @@
         "wasm_runtime_get_exception",
         "wasm_runtime_get_exec_env_singleton",
         "wasm_runtime_get_module_inst",
+        "wasm_runtime_get_user_data",
         "wasm_runtime_lookup_function",
         "wasm_runtime_set_exception"
       ],
@@ -537,6 +559,7 @@
         "wasm_runtime_get_exception",
         "wasm_runtime_get_exec_env_singleton",
         "wasm_runtime_get_module_inst",
+        "wasm_runtime_get_user_data",
         "wasm_runtime_lookup_function",
         "wasm_runtime_set_exception"
       ],
@@ -545,6 +568,8 @@
     {
       "module": "wamr/memory.qv",
       "functions": [
+        "wasm_memory_enlarge",
+        "wasm_memory_get_base_address",
         "wasm_memory_get_bytes_per_page",
         "wasm_memory_get_cur_page_count",
         "wasm_memory_get_max_page_count",
@@ -566,6 +591,8 @@
     {
       "module": "wamr/memory.qv",
       "functions": [
+        "wasm_memory_enlarge",
+        "wasm_memory_get_base_address",
         "wasm_memory_get_bytes_per_page",
         "wasm_memory_get_cur_page_count",
         "wasm_memory_get_max_page_count",
@@ -587,6 +614,8 @@
     {
       "module": "wamr/memory.qv",
       "functions": [
+        "wasm_memory_enlarge",
+        "wasm_memory_get_base_address",
         "wasm_memory_get_bytes_per_page",
         "wasm_memory_get_cur_page_count",
         "wasm_memory_get_max_page_count",
@@ -608,6 +637,8 @@
     {
       "module": "wamr/memory.qv",
       "functions": [
+        "wasm_memory_enlarge",
+        "wasm_memory_get_base_address",
         "wasm_memory_get_bytes_per_page",
         "wasm_memory_get_cur_page_count",
         "wasm_memory_get_max_page_count",
@@ -629,6 +660,8 @@
     {
       "module": "wamr/memory.qv",
       "functions": [
+        "wasm_memory_enlarge",
+        "wasm_memory_get_base_address",
         "wasm_memory_get_bytes_per_page",
         "wasm_memory_get_cur_page_count",
         "wasm_memory_get_max_page_count",
@@ -650,6 +683,8 @@
     {
       "module": "wamr/memory.qv",
       "functions": [
+        "wasm_memory_enlarge",
+        "wasm_memory_get_base_address",
         "wasm_memory_get_bytes_per_page",
         "wasm_memory_get_cur_page_count",
         "wasm_memory_get_max_page_count",

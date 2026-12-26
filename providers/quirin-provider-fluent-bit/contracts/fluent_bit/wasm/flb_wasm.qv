@@ -103,3 +103,23 @@ contract {
     ensures normal resource_borrowed(ctx);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AH4,
+// `src/wasm/flb_wasm.c:108-250`, external, unique):
+// - `flb_wasm_instantiate`: allocates `struct flb_wasm`, loads/instantiates
+//   the WAMR module, and links `&fw->_head` into `&config->wasm_list`
+//   (destroyed by `flb_wasm_destroy_all(config)`), cleaning up and returning
+//   `NULL` on any failure. Borrows all arguments; returns a nullable pointer
+//   borrowed from `config`.
+extern fn flb_wasm_instantiate(config: ptr<mut, u8>,
+                               wasm_path: ptr<const, u8>,
+                               accessible_dir_list: ptr<mut, u8>,
+                               wasm_config: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(wasm_path);
+    ensures normal resource_borrowed(accessible_dir_list);
+    ensures normal resource_borrowed(wasm_config);
+    ensures normal resource_return_borrowed_from(config, nullable);
+};

@@ -276,3 +276,66 @@ contract {
     ensures normal resource_borrowed(value);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cprofiles/src/cprof_encode_text.c`, static read-only index resolvers
+// with unique definitions across the tree):
+// - `resolve_string_index` (`:463-475`): bounds-checks `index` against
+//   `profile->string_table_count` and returns borrowed `profile->string_table[index]`,
+//   `""`, or `NULL`. Borrows `profile` and `index`; returns borrowed pointer.
+// - `resolve_mapping_index` (`:477-500`): walks `profile->mappings` and returns
+//   the borrowed `struct cprof_mapping *` at `index` or `NULL`. Borrows
+//   `profile` and `index`; returns borrowed pointer.
+// - `resolve_location_index` (`:502-525`): walks `profile->locations` and
+//   returns the borrowed `struct cprof_location *` at `index` or `NULL`.
+//   Borrows `profile` and `index`; returns borrowed pointer.
+// - `resolve_function_index` (`:527-550`): walks `profile->functions` and
+//   returns the borrowed `struct cprof_function *` at `index` or `NULL`.
+//   Borrows `profile` and `index`; returns borrowed pointer.
+// - `resolve_attribute_index` (`:552-575`): walks `profile->attribute_table->list`
+//   and returns the borrowed `struct cfl_kvpair *` at `index` or `NULL`.
+//   Borrows `profile` and `index`; returns borrowed pointer.
+extern fn resolve_string_index(profile: ptr<mut, u8>,
+                               index: i64) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(profile);
+    ensures normal resource_borrowed(index);
+    ensures normal resource_return_none();
+};
+
+extern fn resolve_mapping_index(profile: ptr<mut, u8>,
+                                index: u64) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(profile);
+    ensures normal resource_borrowed(index);
+    ensures normal resource_return_none();
+};
+
+extern fn resolve_location_index(profile: ptr<mut, u8>,
+                                 index: u64) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(profile);
+    ensures normal resource_borrowed(index);
+    ensures normal resource_return_none();
+};
+
+extern fn resolve_function_index(profile: ptr<mut, u8>,
+                                 index: u64) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(profile);
+    ensures normal resource_borrowed(index);
+    ensures normal resource_return_none();
+};
+
+extern fn resolve_attribute_index(profile: ptr<mut, u8>,
+                                  index: u64) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(profile);
+    ensures normal resource_borrowed(index);
+    ensures normal resource_return_none();
+};

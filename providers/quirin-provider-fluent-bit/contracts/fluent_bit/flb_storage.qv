@@ -243,3 +243,17 @@ contract {
     ensures normal resource_borrowed(config);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AH3):
+// - `flb_storage_metrics_create` (`src/flb_storage.c:366-393`,
+//   `include/fluent-bit/flb_storage.h`): allocates a new
+//   `struct flb_storage_metrics` via `flb_calloc`, creates its `sm->cmt`
+//   context via `metrics_context_create(sm)`, registers a permanent scheduler
+//   timer on `ctx->sched`, and returns the caller-owned pointer (or `NULL` on
+//   failure). Borrows `ctx` without storing it in `sm`.
+extern fn flb_storage_metrics_create(ctx: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_owned(nullable);
+};

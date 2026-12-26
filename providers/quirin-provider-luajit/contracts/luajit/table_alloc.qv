@@ -201,3 +201,14 @@ contract {
     ensures normal resource_borrowed(n);
     ensures normal resource_return_none();
 };
+
+// `lj_api.c:123-134`: moves `n` values from stack `from` to stack `to`
+// (calls `lj_state_checkstack(to, n)` which may raise on OOM).
+extern fn lua_xmove(from: ptr<mut, u8>, to: ptr<mut, u8>, n: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(from);
+    ensures normal resource_borrowed(to);
+    ensures normal resource_borrowed(n);
+    ensures normal resource_return_none();
+};

@@ -334,3 +334,37 @@ contract {
     ensures normal resource_borrowed(doc);
     ensures normal resource_return_interior(doc, nullable);
 };
+
+// `yyjson.h:5391-5393`: returns true if `val` is non-NULL and JSON `true`.
+extern fn yyjson_is_true(val: ptr<const, u8>) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
+
+// `yyjson.h:5395-5397`: returns true if `val` is non-NULL and JSON `false`.
+extern fn yyjson_is_false(val: ptr<const, u8>) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
+
+// `yyjson.h:6348-6350`: returns element count for a mutable array value
+// (0 if `arr` is NULL or not an array).
+extern fn yyjson_mut_arr_size(arr: ptr<const, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(arr);
+    ensures normal resource_return_none();
+};
+
+// `yyjson.h:7002-7004`: returns key-value pair count for a mutable object
+// value (0 if `obj` is NULL or not an object).
+extern fn yyjson_mut_obj_size(obj: ptr<const, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(obj);
+    ensures normal resource_return_none();
+};

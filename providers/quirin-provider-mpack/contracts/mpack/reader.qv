@@ -389,3 +389,51 @@ contract {
     ensures normal resource_borrowed(reader);
     ensures normal resource_return_none();
 };
+
+// Card AH7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/mpack-amalgamation-1.1.1/src/mpack/mpack.c:4301-4324`, prototypes in
+// `lib/mpack-amalgamation-1.1.1/src/mpack/mpack.h:5495-5525`), on the same
+// callback-free reader boundary as the declarations above:
+// - `mpack_expect_u8_range` (`mpack.c:4321`, `mpack.h:5495`),
+//   `mpack_expect_u16_range` (`mpack.c:4322`, `mpack.h:5505`),
+//   `mpack_expect_u32_range` (`mpack.c:4323`, `mpack.h:5515`),
+//   `mpack_expect_u64_range` (`mpack.c:4324`, `mpack.h:5525`): each expands
+//   `MPACK_EXPECT_RANGE_IMPL` (`:4301-4319`), reading one unsigned integer via
+//   `mpack_expect_u{8,16,32,64}(reader)`, flagging `mpack_error_type` and
+//   returning `min_value` if out of `[min_value, max_value]`, else returning
+//   the value. Allocates, frees, and retains nothing; borrows all arguments.
+extern fn mpack_expect_u8_range(reader: ptr<mut, u8>, min_value: u8, max_value: u8) -> u8
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(min_value);
+    ensures normal resource_borrowed(max_value);
+    ensures normal resource_return_none();
+};
+
+extern fn mpack_expect_u16_range(reader: ptr<mut, u8>, min_value: u16, max_value: u16) -> u16
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(min_value);
+    ensures normal resource_borrowed(max_value);
+    ensures normal resource_return_none();
+};
+
+extern fn mpack_expect_u32_range(reader: ptr<mut, u8>, min_value: u32, max_value: u32) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(min_value);
+    ensures normal resource_borrowed(max_value);
+    ensures normal resource_return_none();
+};
+
+extern fn mpack_expect_u64_range(reader: ptr<mut, u8>, min_value: u64, max_value: u64) -> u64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(min_value);
+    ensures normal resource_borrowed(max_value);
+    ensures normal resource_return_none();
+};

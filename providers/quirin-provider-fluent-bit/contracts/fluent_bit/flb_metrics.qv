@@ -114,3 +114,69 @@ contract {
     ensures normal resource_borrowed(cmt);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AH2):
+// - `attach_uptime` (`src/flb_metrics.c:252-270`, static, unique): creates a
+//   `cmt_counter` attached to `cmt`, reads `ctx->init_time`, sets the value
+//   with `hostname`, and returns `0` or `-1`. Borrows all arguments.
+// - `attach_process_start_time_seconds` (`src/flb_metrics.c:272-289`, static,
+//   unique): creates a `cmt_gauge` attached to `cmt`, sets `ctx->init_time`
+//   with `hostname`, and returns `0` or `-1`. Borrows all arguments.
+// - `attach_build_info` (`src/flb_metrics.c:310-329`, static, unique): creates
+//   a `cmt_gauge` attached to `cmt`, sets `ctx->init_time` with `hostname`,
+//   `FLB_VERSION_STR`, and OS literal, and returns `0` or `-1`. Borrows all
+//   arguments.
+// - `attach_hot_reload_info` (`src/flb_metrics.c:331-349`, static, unique):
+//   creates a `cmt_counter` attached to `cmt`, sets `ctx->hot_reloaded_count`
+//   with `hostname`, and returns `0` or `-1`. Borrows all arguments.
+extern fn attach_uptime(ctx: ptr<mut, u8>,
+                        cmt: ptr<mut, u8>,
+                        ts: u64,
+                        hostname: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(cmt);
+    ensures normal resource_borrowed(ts);
+    ensures normal resource_borrowed(hostname);
+    ensures normal resource_return_none();
+};
+
+extern fn attach_process_start_time_seconds(ctx: ptr<mut, u8>,
+                                            cmt: ptr<mut, u8>,
+                                            ts: u64,
+                                            hostname: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(cmt);
+    ensures normal resource_borrowed(ts);
+    ensures normal resource_borrowed(hostname);
+    ensures normal resource_return_none();
+};
+
+extern fn attach_build_info(ctx: ptr<mut, u8>,
+                            cmt: ptr<mut, u8>,
+                            ts: u64,
+                            hostname: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(cmt);
+    ensures normal resource_borrowed(ts);
+    ensures normal resource_borrowed(hostname);
+    ensures normal resource_return_none();
+};
+
+extern fn attach_hot_reload_info(ctx: ptr<mut, u8>,
+                                 cmt: ptr<mut, u8>,
+                                 ts: u64,
+                                 hostname: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(cmt);
+    ensures normal resource_borrowed(ts);
+    ensures normal resource_borrowed(hostname);
+    ensures normal resource_return_none();
+};

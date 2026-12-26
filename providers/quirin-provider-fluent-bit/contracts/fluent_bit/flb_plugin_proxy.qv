@@ -23,3 +23,24 @@ contract {
     ensures normal resource_released(proxy, nonnull);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AH2):
+// - `flb_plugin_proxy_set` (`src/flb_plugin_proxy.c:658-667`): writes
+//   `def->type`, `def->proxy`, `def->name = flb_strdup(name)`, and
+//   `def->description = flb_strdup(description)` and returns `0`. Borrows all
+//   arguments and unconditionally writes `def`.
+extern fn flb_plugin_proxy_set(def: ptr<mut, u8>,
+                               plugin_type: i32,
+                               proxy: i32,
+                               name: ptr<mut, u8>,
+                               description: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(def);
+    ensures normal resource_written(def);
+    ensures normal resource_borrowed(plugin_type);
+    ensures normal resource_borrowed(proxy);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(description);
+    ensures normal resource_return_none();
+};

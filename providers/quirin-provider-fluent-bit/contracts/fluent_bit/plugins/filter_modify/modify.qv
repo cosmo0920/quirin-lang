@@ -67,3 +67,119 @@ contract {
     ensures normal resource_borrowed(config);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `evaluate_condition_KEY_EXISTS` (`plugins/filter_modify/modify.c:762-775`),
+//   `evaluate_condition_KEY_DOES_NOT_EXIST` (`:777-783`),
+//   `evaluate_condition_A_KEY_MATCHES` (`:785-790`),
+//   `evaluate_condition_NO_KEY_MATCHES` (`:792-798`),
+//   `evaluate_condition_KEY_VALUE_EQUALS` (`:800-821`),
+//   `evaluate_condition_KEY_VALUE_DOES_NOT_EQUAL` (`:823-835`),
+//   `evaluate_condition_KEY_VALUE_MATCHES` (`:837-858`),
+//   `evaluate_condition_KEY_VALUE_DOES_NOT_MATCH` (`:860-873`),
+//   `evaluate_condition_MATCHING_KEYS_HAVE_MATCHING_VALUES` (`:875-898`),
+//   `evaluate_condition_MATCHING_KEYS_DO_NOT_HAVE_MATCHING_VALUES` (`:900-910`):
+//   read-only condition evaluators that inspect `map` against `condition`
+//   without allocating or freeing; borrow all arguments and return `bool`.
+
+extern fn evaluate_condition_KEY_EXISTS(map: ptr<mut, u8>,
+                                        condition: ptr<mut, u8>) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(condition);
+    ensures normal resource_return_none();
+};
+
+extern fn evaluate_condition_KEY_DOES_NOT_EXIST(map: ptr<mut, u8>,
+                                                condition: ptr<mut, u8>) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(condition);
+    ensures normal resource_return_none();
+};
+
+extern fn evaluate_condition_A_KEY_MATCHES(map: ptr<mut, u8>,
+                                           condition: ptr<mut, u8>) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(condition);
+    ensures normal resource_return_none();
+};
+
+extern fn evaluate_condition_NO_KEY_MATCHES(map: ptr<mut, u8>,
+                                            condition: ptr<mut, u8>) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(condition);
+    ensures normal resource_return_none();
+};
+
+extern fn evaluate_condition_KEY_VALUE_EQUALS(ctx: ptr<mut, u8>,
+                                              map: ptr<mut, u8>,
+                                              condition: ptr<mut, u8>) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(condition);
+    ensures normal resource_return_none();
+};
+
+extern fn evaluate_condition_KEY_VALUE_DOES_NOT_EQUAL(ctx: ptr<mut, u8>,
+                                                      map: ptr<mut, u8>,
+                                                      condition: ptr<mut, u8>) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(condition);
+    ensures normal resource_return_none();
+};
+
+extern fn evaluate_condition_KEY_VALUE_MATCHES(ctx: ptr<mut, u8>,
+                                               map: ptr<mut, u8>,
+                                               condition: ptr<mut, u8>) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(condition);
+    ensures normal resource_return_none();
+};
+
+extern fn evaluate_condition_KEY_VALUE_DOES_NOT_MATCH(ctx: ptr<mut, u8>,
+                                                      map: ptr<mut, u8>,
+                                                      condition: ptr<mut, u8>) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(condition);
+    ensures normal resource_return_none();
+};
+
+extern fn evaluate_condition_MATCHING_KEYS_HAVE_MATCHING_VALUES(ctx: ptr<mut, u8>,
+                                                                map: ptr<mut, u8>,
+                                                                condition: ptr<mut, u8>) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(condition);
+    ensures normal resource_return_none();
+};
+
+extern fn evaluate_condition_MATCHING_KEYS_DO_NOT_HAVE_MATCHING_VALUES(ctx: ptr<mut, u8>,
+                                                                       map: ptr<mut, u8>,
+                                                                       condition: ptr<mut, u8>) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(condition);
+    ensures normal resource_return_none();
+};
