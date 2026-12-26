@@ -4688,9 +4688,10 @@ fn compile_composed_task_source(
 }
 
 /// One task route. `nested` (card CONF-15) admits a named worker that opens
-/// its own thread scope; only the scoped-task route passes it, and only
-/// without `composing`, so the composed std-io route and the composed-epoch
-/// route's task half keep the leaf rule their own derivations assume.
+/// its own thread scope; only the scoped-task route passes it. The composed
+/// std-io lowering admits the same shape itself (card
+/// CONF-NESTED-WORKERS-STD-IO); the composed-epoch route's task half keeps the
+/// leaf rule its flat epoch assumes.
 #[allow(clippy::too_many_arguments)]
 fn task_route(
     parsed: &SourceProgram,

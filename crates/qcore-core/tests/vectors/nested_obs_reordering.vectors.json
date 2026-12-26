@@ -1,0 +1,368 @@
+{
+  "lean_audit": "AuditNestedObsReordering.lean",
+  "lean_module": "QCore.NestedObsReordering",
+  "module": "nested_obs_reordering",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 16,
+      "fields": [
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "x_creator1"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "x_opens1"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "x_closes1"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "x_creator2"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "x_opens2"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "x_closes2"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "y_creator1"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "y_opens1"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "y_closes1"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "y_creator2"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "y_opens2"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "y_closes2"
+        }
+      ],
+      "lean_fn": "precedes2",
+      "lean_output_type": "Bool",
+      "name": "precedes",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": false,
+          "id": "root_line_against_nested",
+          "input": {
+            "x_closes1": 0,
+            "x_closes2": 0,
+            "x_creator1": 0,
+            "x_creator2": 0,
+            "x_opens1": 0,
+            "x_opens2": 0,
+            "y_closes1": 1,
+            "y_closes2": 4,
+            "y_creator1": 257,
+            "y_creator2": 1,
+            "y_opens1": 1,
+            "y_opens2": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "nested_against_root_line",
+          "input": {
+            "x_closes1": 1,
+            "x_closes2": 4,
+            "x_creator1": 257,
+            "x_creator2": 1,
+            "x_opens1": 1,
+            "x_opens2": 2,
+            "y_closes1": 0,
+            "y_closes2": 0,
+            "y_creator1": 0,
+            "y_creator2": 0,
+            "y_opens1": 0,
+            "y_opens2": 0
+          }
+        },
+        {
+          "expected": true,
+          "id": "creator_line_before_creation",
+          "input": {
+            "x_closes1": 1,
+            "x_closes2": 0,
+            "x_creator1": 1,
+            "x_creator2": 0,
+            "x_opens1": 1,
+            "x_opens2": 0,
+            "y_closes1": 1,
+            "y_closes2": 4,
+            "y_creator1": 257,
+            "y_creator2": 1,
+            "y_opens1": 1,
+            "y_opens2": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "creation_does_not_follow_child",
+          "input": {
+            "x_closes1": 1,
+            "x_closes2": 4,
+            "x_creator1": 257,
+            "x_creator2": 1,
+            "x_opens1": 1,
+            "x_opens2": 2,
+            "y_closes1": 1,
+            "y_closes2": 0,
+            "y_creator1": 1,
+            "y_creator2": 0,
+            "y_opens1": 1,
+            "y_opens2": 0
+          }
+        },
+        {
+          "expected": false,
+          "id": "creator_line_while_child_lives",
+          "input": {
+            "x_closes1": 3,
+            "x_closes2": 0,
+            "x_creator1": 1,
+            "x_creator2": 0,
+            "x_opens1": 3,
+            "x_opens2": 0,
+            "y_closes1": 1,
+            "y_closes2": 4,
+            "y_creator1": 257,
+            "y_creator2": 1,
+            "y_opens1": 1,
+            "y_opens2": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "child_line_while_creator_writes",
+          "input": {
+            "x_closes1": 1,
+            "x_closes2": 4,
+            "x_creator1": 257,
+            "x_creator2": 1,
+            "x_opens1": 1,
+            "x_opens2": 2,
+            "y_closes1": 3,
+            "y_closes2": 0,
+            "y_creator1": 1,
+            "y_creator2": 0,
+            "y_opens1": 3,
+            "y_opens2": 0
+          }
+        },
+        {
+          "expected": true,
+          "id": "child_line_before_line_after_join",
+          "input": {
+            "x_closes1": 9,
+            "x_closes2": 4,
+            "x_creator1": 257,
+            "x_creator2": 1,
+            "x_opens1": 9,
+            "x_opens2": 2,
+            "y_closes1": 5,
+            "y_closes2": 0,
+            "y_creator1": 1,
+            "y_creator2": 0,
+            "y_opens1": 5,
+            "y_opens2": 0
+          }
+        },
+        {
+          "expected": false,
+          "id": "line_after_join_is_not_before_child",
+          "input": {
+            "x_closes1": 5,
+            "x_closes2": 0,
+            "x_creator1": 1,
+            "x_creator2": 0,
+            "x_opens1": 5,
+            "x_opens2": 0,
+            "y_closes1": 9,
+            "y_closes2": 4,
+            "y_creator1": 257,
+            "y_creator2": 1,
+            "y_opens1": 9,
+            "y_opens2": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "join_step_itself_is_not_after",
+          "input": {
+            "x_closes1": 1,
+            "x_closes2": 4,
+            "x_creator1": 257,
+            "x_creator2": 1,
+            "x_opens1": 1,
+            "x_opens2": 2,
+            "y_closes1": 4,
+            "y_closes2": 0,
+            "y_creator1": 1,
+            "y_creator2": 0,
+            "y_opens1": 4,
+            "y_opens2": 0
+          }
+        },
+        {
+          "expected": true,
+          "id": "elder_sibling_joined_first",
+          "input": {
+            "x_closes1": 1,
+            "x_closes2": 4,
+            "x_creator1": 257,
+            "x_creator2": 1,
+            "x_opens1": 1,
+            "x_opens2": 2,
+            "y_closes1": 1,
+            "y_closes2": 6,
+            "y_creator1": 258,
+            "y_creator2": 1,
+            "y_opens1": 1,
+            "y_opens2": 5
+          }
+        },
+        {
+          "expected": false,
+          "id": "younger_sibling_is_not_first",
+          "input": {
+            "x_closes1": 1,
+            "x_closes2": 6,
+            "x_creator1": 258,
+            "x_creator2": 1,
+            "x_opens1": 1,
+            "x_opens2": 5,
+            "y_closes1": 1,
+            "y_closes2": 4,
+            "y_creator1": 257,
+            "y_creator2": 1,
+            "y_opens1": 1,
+            "y_opens2": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "overlapping_siblings",
+          "input": {
+            "x_closes1": 1,
+            "x_closes2": 5,
+            "x_creator1": 257,
+            "x_creator2": 1,
+            "x_opens1": 1,
+            "x_opens2": 2,
+            "y_closes1": 1,
+            "y_closes2": 4,
+            "y_creator1": 258,
+            "y_creator2": 1,
+            "y_opens1": 1,
+            "y_opens2": 3
+          }
+        },
+        {
+          "expected": true,
+          "id": "one_writer_in_order",
+          "input": {
+            "x_closes1": 1,
+            "x_closes2": 4,
+            "x_creator1": 257,
+            "x_creator2": 1,
+            "x_opens1": 1,
+            "x_opens2": 2,
+            "y_closes1": 2,
+            "y_closes2": 4,
+            "y_creator1": 257,
+            "y_creator2": 1,
+            "y_opens1": 2,
+            "y_opens2": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "one_writer_reversed",
+          "input": {
+            "x_closes1": 2,
+            "x_closes2": 4,
+            "x_creator1": 257,
+            "x_creator2": 1,
+            "x_opens1": 2,
+            "x_opens2": 2,
+            "y_closes1": 1,
+            "y_closes2": 4,
+            "y_creator1": 257,
+            "y_creator2": 1,
+            "y_opens1": 1,
+            "y_opens2": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "other_root_child",
+          "input": {
+            "x_closes1": 1,
+            "x_closes2": 0,
+            "x_creator1": 1,
+            "x_creator2": 0,
+            "x_opens1": 1,
+            "x_opens2": 0,
+            "y_closes1": 5,
+            "y_closes2": 0,
+            "y_creator1": 2,
+            "y_creator2": 0,
+            "y_opens1": 5,
+            "y_opens2": 0
+          }
+        },
+        {
+          "expected": false,
+          "id": "cousins_share_no_creator",
+          "input": {
+            "x_closes1": 1,
+            "x_closes2": 4,
+            "x_creator1": 257,
+            "x_creator2": 1,
+            "x_opens1": 1,
+            "x_opens2": 2,
+            "y_closes1": 9,
+            "y_closes2": 9,
+            "y_creator1": 513,
+            "y_creator2": 2,
+            "y_opens1": 9,
+            "y_opens2": 8
+          }
+        }
+      ]
+    }
+  ]
+}

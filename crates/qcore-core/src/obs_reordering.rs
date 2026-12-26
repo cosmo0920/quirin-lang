@@ -47,6 +47,18 @@
 //! events, replayed by the parent inside `qcore_task_collect` — and each is
 //! right for its own question.
 //!
+//! # A line whose writer was created by another worker
+//!
+//! A window boundary is a point at which the **root** has no live child, so a
+//! nested worker's creation and join lie inside one window. Card
+//! `CONF-NESTED-WORKERS-STD-IO` orders lines there by their chain of creators:
+//! a record may carry an [`Address`], one [`CreatorInterval`] per non-root task
+//! above it, and [`precedes`] reads the order off two addresses. A comparison
+//! also refuses a line written before one that precedes it. A record without an
+//! address (every record of a program whose workers create nothing) is compared
+//! exactly as before. `QCore.NestedObsReordering` proves that the order holds in
+//! every schedule that respects program order, creation and join.
+//!
 //! # What is not claimed
 //!
 //! * **Not a memory model.** Nothing here is a statement about visibility,
@@ -96,6 +108,33 @@ impl fmt::Display for Emitter {
     }
 }
 
+/// An interval on the step count of one **non-root** creator (card
+/// `CONF-NESTED-WORKERS-STD-IO`). A worker counts each line it writes, each
+/// creation and each join. The writer's own entry is the point of its line; an
+/// entry above it runs from the creation to the join of the child the line
+/// descends from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CreatorInterval {
+    pub creator: u64,
+    pub opens: u64,
+    pub closes: u64,
+}
+
+/// A record's chain of creators, the writer first. Empty for a record the root
+/// writes. The root itself never appears: its order is the window's.
+pub type Address = Vec<CreatorInterval>;
+
+/// Whether the line at address `x` is written before the line at `y` in every
+/// run: some creator they share closed `x`'s interval before it opened `y`'s.
+/// Bound to `QCore.NestedObsReordering.precedes` by
+/// `nested_obs_reordering.vectors.json`.
+pub fn precedes(x: &[CreatorInterval], y: &[CreatorInterval]) -> bool {
+    x.iter().any(|a| {
+        y.iter()
+            .any(|b| a.creator == b.creator && a.closes < b.opens)
+    })
+}
+
 /// One record of a declared stream: who wrote it, in which window, and what it
 /// said.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -132,6 +171,14 @@ pub enum ReorderingRefusal {
     /// C3 — one emitter's own lines are not in that emitter's order, or are not
     /// that emitter's lines.
     EmitterOrder { window: usize, emitter: Emitter },
+    /// C4 — a line stands outside the window its creators give it: `later` is
+    /// written before `earlier`, which precedes it by creation or join (card
+    /// `CONF-NESTED-WORKERS-STD-IO`). Also refused of a declaration (D3).
+    CreatorOrder {
+        window: usize,
+        earlier: String,
+        later: String,
+    },
 }
 
 impl ReorderingRefusal {
@@ -144,6 +191,7 @@ impl ReorderingRefusal {
             Self::LengthMismatch { .. } => 3,
             Self::Residue { .. } => 4,
             Self::EmitterOrder { .. } => 5,
+            Self::CreatorOrder { .. } => 6,
         }
     }
 }
@@ -179,6 +227,15 @@ impl fmt::Display for ReorderingRefusal {
                 "the {emitter} lines of window {window} are not the declared lines in the declared \
                  order"
             ),
+            Self::CreatorOrder {
+                window,
+                earlier,
+                later,
+            } => write!(
+                f,
+                "window {window} writes {later:?} before {earlier:?}, which a nested worker's \
+                 creation or join orders first"
+            ),
         }
     }
 }
@@ -207,6 +264,8 @@ struct WindowSpan {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AdmittedReordering {
     records: Vec<DeclaredRecord>,
+    /// One per record, in the same order.
+    addresses: Vec<Address>,
     windows: Vec<WindowSpan>,
 }
 
@@ -260,6 +319,21 @@ impl AdmittedReordering {
     /// either is refused, so a malformed relation cannot become a vacuous
     /// constraint set.
     pub fn declare(records: Vec<DeclaredRecord>) -> Result<Self, ReorderingRefusal> {
+        Self::declare_addressed(
+            records
+                .into_iter()
+                .map(|record| (record, Address::new()))
+                .collect(),
+        )
+    }
+
+    /// [`Self::declare`] with each record's chain of creators (card
+    /// `CONF-NESTED-WORKERS-STD-IO`). It also demands that the declared stream
+    /// respect the order its own addresses state.
+    pub fn declare_addressed(
+        records: Vec<(DeclaredRecord, Address)>,
+    ) -> Result<Self, ReorderingRefusal> {
+        let (records, addresses): (Vec<_>, Vec<_>) = records.into_iter().unzip();
         let windows = window_spans(&records)?;
         for window in &windows {
             let slice = &records[window.start..window.start + window.len];
@@ -278,11 +352,46 @@ impl AdmittedReordering {
                 }
             }
         }
-        Ok(Self { records, windows })
+        let declared = Self {
+            records,
+            addresses,
+            windows,
+        };
+        let positions: Vec<usize> = (0..declared.records.len()).collect();
+        declared.creator_order(&positions)?;
+        Ok(declared)
+    }
+
+    /// Refuse a sequence of declared positions that writes a line before one
+    /// that [`precedes`] it.
+    fn creator_order(&self, positions: &[usize]) -> Result<(), ReorderingRefusal> {
+        // A line without an address is ordered against nothing here.
+        let addressed: Vec<usize> = positions
+            .iter()
+            .copied()
+            .filter(|&position| !self.addresses[position].is_empty())
+            .collect();
+        for (index, &first) in addressed.iter().enumerate() {
+            for &second in &addressed[index + 1..] {
+                if precedes(&self.addresses[second], &self.addresses[first]) {
+                    return Err(ReorderingRefusal::CreatorOrder {
+                        window: self.records[first].window,
+                        earlier: self.records[second].text.clone(),
+                        later: self.records[first].text.clone(),
+                    });
+                }
+            }
+        }
+        Ok(())
     }
 
     pub fn records(&self) -> &[DeclaredRecord] {
         &self.records
+    }
+
+    /// Each record's chain of creators, in record order.
+    pub fn addresses(&self) -> &[Address] {
+        &self.addresses
     }
 
     /// The window lengths, in window order. Two `R`-equivalent streams have the
@@ -307,8 +416,10 @@ impl AdmittedReordering {
         self.records.iter().map(|record| record.emitter).collect()
     }
 
-    /// Whether this relation admits **nothing** — every window has at most one
-    /// emitter, so the only stream equivalent to this one is this one.
+    /// Whether this relation admits **nothing** — in every window, any two
+    /// records share an emitter or are ordered by their creators, so the only
+    /// stream equivalent to this one is this one
+    /// (`QCore.NestedObsReordering.fully_ordered_admits_only_itself`).
     ///
     /// Every route in this repository before card `OBS-REORDERING` declares a
     /// strict relation, and for those [`Self::compare`] is byte equality. The
@@ -316,12 +427,18 @@ impl AdmittedReordering {
     /// relation that admits nothing.
     pub fn is_strict(&self) -> bool {
         self.windows.iter().all(|window| {
-            self.records[window.start..window.start + window.len]
+            let range = window.start..window.start + window.len;
+            let emitters = self.records[range.clone()]
                 .iter()
                 .map(|record| record.emitter)
-                .collect::<BTreeSet<_>>()
-                .len()
-                <= 1
+                .collect::<BTreeSet<_>>();
+            emitters.len() <= 1
+                || range.clone().all(|first| {
+                    (first + 1..range.end).all(|second| {
+                        self.records[first].emitter == self.records[second].emitter
+                            || precedes(&self.addresses[first], &self.addresses[second])
+                    })
+                })
         })
     }
 
@@ -341,7 +458,8 @@ impl AdmittedReordering {
     ///
     /// `s ≡ t` exactly when their window sizes and canonical forms agree, which
     /// is the "sort the commuting window, byte-compare within an emitter" rule
-    /// stated as an equation.
+    /// stated as an equation. With addresses this holds of streams that
+    /// [`Self::compare`] accepts, which also checks the creators' order.
     pub fn canonical(&self) -> Vec<WindowCanonicalForm> {
         self.windows
             .iter()
@@ -359,7 +477,8 @@ impl AdmittedReordering {
     /// wrote them — with this relation.
     ///
     /// Success means the observed stream carries, in every window, exactly the
-    /// declared lines of every emitter in that emitter's declared order. It does
+    /// declared lines of every emitter in that emitter's declared order, and no
+    /// line before one its creators order first. It does
     /// **not** mean the observed stream is the declared order, and it makes no
     /// statement about the schedule the run took beyond what §3.1 of the design
     /// record lists.
@@ -425,6 +544,7 @@ impl AdmittedReordering {
                     });
                 }
             }
+            self.creator_order(&declared_positions[range.clone()])?;
             if declared_positions[range.clone()]
                 .iter()
                 .enumerate()
@@ -460,15 +580,14 @@ impl AdmittedReordering {
     pub fn admitted_streams(&self, bound: usize) -> Option<Vec<String>> {
         let mut all: Vec<Vec<&str>> = vec![Vec::new()];
         for window in &self.windows {
-            let declared = &self.records[window.start..window.start + window.len];
-            let mut per_emitter: BTreeMap<Emitter, Vec<&str>> = BTreeMap::new();
-            for record in declared {
+            let mut per_emitter: BTreeMap<Emitter, Vec<usize>> = BTreeMap::new();
+            for position in window.start..window.start + window.len {
                 per_emitter
-                    .entry(record.emitter)
+                    .entry(self.records[position].emitter)
                     .or_default()
-                    .push(record.text.as_str());
+                    .push(position);
             }
-            let interleavings = interleave(&per_emitter.values().cloned().collect::<Vec<_>>());
+            let interleavings = self.interleave(&per_emitter.into_values().collect::<Vec<_>>());
             let mut next = Vec::new();
             for prefix in &all {
                 for tail in &interleavings {
@@ -476,7 +595,10 @@ impl AdmittedReordering {
                         return None;
                     }
                     let mut stream = prefix.clone();
-                    stream.extend(tail.iter().copied());
+                    stream.extend(
+                        tail.iter()
+                            .map(|&position| self.records[position].text.as_str()),
+                    );
                     next.push(stream);
                 }
             }
@@ -493,6 +615,50 @@ impl AdmittedReordering {
                 .collect(),
         )
     }
+
+    /// Every interleaving of the emitters' position sequences that preserves
+    /// each sequence's own order and the creators' order. Used only by
+    /// [`Self::admitted_streams`].
+    fn interleave(&self, sequences: &[Vec<usize>]) -> Vec<Vec<usize>> {
+        fn walk(
+            order: &AdmittedReordering,
+            sequences: &[Vec<usize>],
+            cursors: &mut Vec<usize>,
+            prefix: &mut Vec<usize>,
+            out: &mut Vec<Vec<usize>>,
+        ) {
+            let mut finished = true;
+            for index in 0..sequences.len() {
+                let Some(&next) = sequences[index].get(cursors[index]) else {
+                    continue;
+                };
+                finished = false;
+                if prefix
+                    .iter()
+                    .any(|&written| precedes(&order.addresses[next], &order.addresses[written]))
+                {
+                    continue;
+                }
+                prefix.push(next);
+                cursors[index] += 1;
+                walk(order, sequences, cursors, prefix, out);
+                cursors[index] -= 1;
+                prefix.pop();
+            }
+            if finished {
+                out.push(prefix.clone());
+            }
+        }
+        let mut out = Vec::new();
+        walk(
+            self,
+            sequences,
+            &mut vec![0; sequences.len()],
+            &mut Vec::new(),
+            &mut out,
+        );
+        out
+    }
 }
 
 /// The canonical form of one window's records.
@@ -504,43 +670,6 @@ fn canonical_window(
         grouped.entry(emitter).or_default().push(text);
     }
     grouped.into_iter().collect()
-}
-
-/// Every interleaving of a family of sequences that preserves each sequence's
-/// own order. Used only by [`AdmittedReordering::admitted_streams`].
-fn interleave<'a>(sequences: &[Vec<&'a str>]) -> Vec<Vec<&'a str>> {
-    fn walk<'a>(
-        sequences: &[Vec<&'a str>],
-        cursors: &mut Vec<usize>,
-        prefix: &mut Vec<&'a str>,
-        total: usize,
-        out: &mut Vec<Vec<&'a str>>,
-    ) {
-        if prefix.len() == total {
-            out.push(prefix.clone());
-            return;
-        }
-        for index in 0..sequences.len() {
-            if cursors[index] >= sequences[index].len() {
-                continue;
-            }
-            prefix.push(sequences[index][cursors[index]]);
-            cursors[index] += 1;
-            walk(sequences, cursors, prefix, total, out);
-            cursors[index] -= 1;
-            prefix.pop();
-        }
-    }
-    let total = sequences.iter().map(Vec::len).sum();
-    let mut out = Vec::new();
-    walk(
-        sequences,
-        &mut vec![0; sequences.len()],
-        &mut Vec::new(),
-        total,
-        &mut out,
-    );
-    out
 }
 
 /// The canonical form of an observed stream, attributed through a declared

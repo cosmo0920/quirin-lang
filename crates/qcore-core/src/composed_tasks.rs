@@ -42,8 +42,9 @@
 //! * `qcore_task_collect` replays that array, on the parent's thread, after a
 //!   successful `thrd_join`;
 //! * `qcore_task_start`, `qcore_task_collect` and `qcore_task_print_result` are
-//!   called from the parent, and a worker never calls them because the source
-//!   lowering refuses a spawn inside a worker (leaf workers only).
+//!   called from the parent; a nested worker that calls them (card
+//!   `CONF-NESTED-WORKERS-STD-IO`) appends to its own queue, which the parent
+//!   replays at its own join of that worker's topmost creator.
 //!
 //! So the trace of an emitted task program is written by exactly one thread, in
 //! the parent's own statement order, and a source line placed at any point of
@@ -74,8 +75,17 @@
 //! second code path. Every published example, every earlier route and every
 //! pinned trace byte is therefore untouched by this widening.
 //!
+//! **A worker may itself create workers** (card `CONF-NESTED-WORKERS-STD-IO`),
+//! to the checker's depth limit. A line at any depth lies in the window of its
+//! topmost creator, because a task joins its whole subtree before it completes
+//! (`QCore.NestedTaskWorkers.joined_subtree_is_fully_joined`). Inside that window
+//! the line is ordered against its creators' other lines by where each created
+//! and joined the next task down: [`ComposedTaskObservation::address_of`] derives
+//! that chain and `QCore.NestedObsReordering` proves it holds in every schedule.
+//!
 //! A line in a function that is neither the entry nor a function the entry
-//! spawns is still refused by name ([`ComposedTaskRule::SiteOutsideProgram`]):
+//! creates, directly or through its workers, is still refused by name
+//! ([`ComposedTaskRule::SiteOutsideProgram`]):
 //! nothing in this profile makes such a function run, so there is no emitter to
 //! attribute its line to. `STD-LOGGER-ASYNC`'s bounded queue is likewise still
 //! refused, and for the same reason it always was — no queue exists on this
@@ -124,7 +134,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use crate::obs_reordering::{
-    AdmittedReordering, DeclaredRecord, Emitter, ReorderingRefusal, ReorderingWitness,
+    Address, AdmittedReordering, CreatorInterval, DeclaredRecord, Emitter, ReorderingRefusal,
+    ReorderingWitness,
 };
 use crate::std_io::{
     self, Level, ObservedLine, Rendering, StdIoEvent, StdIoOperand, StdIoProgram, Stream,
@@ -588,8 +599,8 @@ pub fn check_composed_task_program(
     let tasks = check_task_module(&program.tasks).map_err(ComposedTaskRefusal::Tasks)?;
 
     let mut errors = Vec::new();
-    // The functions a line may stand in: the entry, and every function the
-    // entry spawns as a worker. Read off the module's own terminators, so the
+    // The functions a line may stand in: the entry, and every function it
+    // creates as a worker, at any depth. Read off the module's own terminators, so the
     // admission is a structural fact about this program rather than a claim.
     let workers = spawned_workers(&program.tasks);
     let hosts = program
@@ -622,7 +633,7 @@ pub fn check_composed_task_program(
                 ordinal,
                 site.span,
                 "`source.std-io-tasks.v1` writes a line from the parent's own body or from the \
-                 body of a worker this entry spawns, and from nowhere else: a line in a function \
+                 body of a worker this entry creates, and from nowhere else: a line in a function \
                  this program never runs has no thread to attribute it to and no window to place \
                  it in, so the comparison would have nothing to compare",
             );
@@ -905,6 +916,21 @@ pub struct ComposedTaskObservation {
     /// `JOIN k`, and the `SPAWN` record carries `k` in exactly the field a
     /// backwards scan would read.
     pub collects: Vec<(usize, u64)>,
+    /// Every joined child of a non-root task, recorded at its join (card
+    /// `CONF-NESTED-WORKERS-STD-IO`). A nested join is no window boundary: the
+    /// root's topmost worker is still live. It orders lines inside the window.
+    pub nested_collects: Vec<NestedCollect>,
+}
+
+/// One nested join: where, on its creator's own step count, `child` was created
+/// and collected. A worker's steps are the lines it writes, the tasks it
+/// creates and the tasks it joins.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NestedCollect {
+    pub creator: u64,
+    pub child: u64,
+    pub opened: u64,
+    pub collected: u64,
 }
 
 /// One source line of a composed reference run: where it stands, who wrote it,
@@ -917,25 +943,31 @@ pub struct ComposedLine {
     /// The thread of control that performs this write: the parent, or the
     /// worker task whose body carries the site (card `OBS-REORDERING`).
     pub emitter: Emitter,
+    /// The writer's own step count at this write. Always 0 for the root, whose
+    /// order is the window's (card `CONF-NESTED-WORKERS-STD-IO`).
+    pub step: u64,
     pub line: ObservedLine,
 }
 
-/// Every function this module spawns as a worker, read off the module's own
-/// `TrySpawn` terminators.
+/// Every function this module's entry creates as a worker, directly or through
+/// its workers, read off the module's own `TrySpawn` terminators. A function only
+/// an unreached function spawns is not one: nothing runs it.
 pub fn spawned_workers(module: &TaskModule) -> BTreeSet<FunctionId> {
-    module
-        .functions
-        .values()
-        .flat_map(|function| {
-            function
-                .blocks
-                .values()
-                .filter_map(|block| match block.terminator.kind {
-                    TaskTerminatorKind::TrySpawn { worker, .. } => Some(worker),
-                    _ => None,
-                })
-        })
-        .collect()
+    let mut reached = BTreeSet::new();
+    let mut pending = vec![module.entry];
+    while let Some(id) = pending.pop() {
+        let Some(function) = module.functions.get(&id) else {
+            continue;
+        };
+        for block in function.blocks.values() {
+            if let TaskTerminatorKind::TrySpawn { worker, .. } = block.terminator.kind
+                && reached.insert(worker)
+            {
+                pending.push(worker);
+            }
+        }
+    }
+    reached
 }
 
 /// One record of a composed run's merged observation, before it is projected on
@@ -945,6 +977,7 @@ struct MergedRecord {
     stream: Stream,
     text: String,
     window: usize,
+    address: Address,
 }
 
 impl ComposedTaskObservation {
@@ -967,6 +1000,39 @@ impl ComposedTaskObservation {
         (out, err)
     }
 
+    fn nested_collect(&self, child: u64) -> Option<&NestedCollect> {
+        self.nested_collects
+            .iter()
+            .find(|collect| collect.child == child)
+    }
+
+    /// A line's chain of creators (card `CONF-NESTED-WORKERS-STD-IO`): the point
+    /// it was written at on its writer's own steps, then, for every non-root
+    /// creator above, the interval from the creation to the join of the child
+    /// it descends from. Empty for the root's lines. The Lean statement is
+    /// `QCore.NestedObsReordering.address`.
+    pub fn address_of(&self, line: &ComposedLine) -> Address {
+        let Emitter::Worker(writer) = line.emitter else {
+            return Address::new();
+        };
+        let mut address = vec![CreatorInterval {
+            creator: writer,
+            opens: line.step,
+            closes: line.step,
+        }];
+        let mut task = writer;
+        // A creator's identity is smaller than its child's, so this ends.
+        while let Some(collect) = self.nested_collect(task) {
+            address.push(CreatorInterval {
+                creator: collect.creator,
+                opens: collect.opened,
+                closes: collect.collected,
+            });
+            task = collect.creator;
+        }
+        address
+    }
+
     /// The merged record sequence, with card `OBS-REORDERING`'s window numbering
     /// applied over **both** streams before either is projected.
     ///
@@ -984,7 +1050,8 @@ impl ComposedTaskObservation {
                     live: &BTreeSet<u64>,
                     emitter: Emitter,
                     stream: Stream,
-                    text: String| {
+                    text: String,
+                    address: Address| {
             // A record written while nothing is live is a barrier: the parent is
             // the only thread of control, so it commutes with nothing and takes
             // a window of its own.
@@ -995,6 +1062,7 @@ impl ComposedTaskObservation {
                     stream,
                     text,
                     window: *window,
+                    address,
                 });
                 *window += 1;
             } else {
@@ -1003,6 +1071,7 @@ impl ComposedTaskObservation {
                     stream,
                     text,
                     window: *window,
+                    address,
                 });
             }
         };
@@ -1016,6 +1085,7 @@ impl ComposedTaskObservation {
                     entry.emitter,
                     entry.line.stream,
                     entry.line.text.clone(),
+                    self.address_of(entry),
                 );
                 cursor += 1;
             }
@@ -1039,8 +1109,14 @@ impl ComposedTaskObservation {
                 Emitter::Parent,
                 Stream::Out,
                 text.trim_end_matches('\n').to_owned(),
+                Address::new(),
             );
-            if let TaskEvent::Spawn { task, .. } = event {
+            // A nested creation reaches the root's trace only when the root
+            // collects its topmost creator, when that child is long joined. It
+            // opens no window (card `CONF-NESTED-WORKERS-STD-IO`).
+            if let TaskEvent::Spawn { task, .. } = event
+                && self.nested_collect(*task).is_none()
+            {
                 live.insert(*task);
             }
         }
@@ -1052,20 +1128,27 @@ impl ComposedTaskObservation {
                 entry.emitter,
                 entry.line.stream,
                 entry.line.text.clone(),
+                self.address_of(entry),
             );
         }
         records
     }
 
-    /// The declared records of one stream (card `OBS-REORDERING`).
-    pub fn stream_records(&self, stream: Stream) -> Vec<DeclaredRecord> {
+    /// The declared records of one stream (card `OBS-REORDERING`), each with its
+    /// chain of creators.
+    pub fn stream_records(&self, stream: Stream) -> Vec<(DeclaredRecord, Address)> {
         self.merged()
             .into_iter()
             .filter(|record| record.stream == stream)
-            .map(|record| DeclaredRecord {
-                emitter: record.emitter,
-                window: record.window,
-                text: record.text,
+            .map(|record| {
+                (
+                    DeclaredRecord {
+                        emitter: record.emitter,
+                        window: record.window,
+                        text: record.text,
+                    },
+                    record.address,
+                )
             })
             .collect()
     }
@@ -1081,7 +1164,7 @@ impl ComposedTaskObservation {
         &self,
         stream: Stream,
     ) -> Result<AdmittedReordering, ReorderingRefusal> {
-        AdmittedReordering::declare(self.stream_records(stream))
+        AdmittedReordering::declare_addressed(self.stream_records(stream))
     }
 
     /// Compare one stream of a native run with this run's declared relation.

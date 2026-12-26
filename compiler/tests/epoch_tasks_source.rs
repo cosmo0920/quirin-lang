@@ -163,6 +163,26 @@ fn message(source: &str) -> String {
     diagnostics[0].message.clone()
 }
 
+/// Card CONF-NESTED-WORKERS-STD-IO admits nested workers on the std-io
+/// composition only: a flat epoch still has one creator.
+#[test]
+fn a_worker_that_creates_tasks_stays_refused_in_a_composed_epoch() {
+    let nested = TWO_WORKERS.replace(
+        "fn worker(value: i32) -> i32 { return value; }",
+        "fn leaf(value: i32) -> i32 { return value; }
+fn worker(value: i32) -> i32 effects { spawn, join, may_block } {
+    thread scope t {
+        match spawn t leaf(copy value) {
+            Result::Ok { value: h } => { let v = join move h?; return v; }
+            Result::Err { error: e } => { return 0; }
+        }
+    }
+}",
+    );
+    assert_eq!(codes(&nested), ["Q600"]);
+    assert!(message(&nested).contains("first-order leaf functions"));
+}
+
 #[test]
 fn the_composed_route_publishes_both_halves_and_neither_is_the_other() {
     let module = accept(&composed());

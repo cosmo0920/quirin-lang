@@ -294,6 +294,12 @@ struct Runtime<'a> {
     /// `(event index, child)` at each point the parent's collect replay begins
     /// (card `OBS-REORDERING`).
     collects: Vec<(usize, u64)>,
+    /// Each non-root task's own step count (card `CONF-NESTED-WORKERS-STD-IO`):
+    /// one per line written, creation and join.
+    steps: BTreeMap<u64, u64>,
+    /// The creator and its creation step of each nested child not yet joined.
+    nested_open: BTreeMap<u64, (u64, u64)>,
+    nested_collects: Vec<crate::composed_tasks::NestedCollect>,
 }
 fn scalar(slots: &BTreeMap<SlotId, Value>, operand: &ScalarOperand) -> Result<ScalarValue, String> {
     match operand {
@@ -557,9 +563,11 @@ impl Runtime<'_> {
                 .ok_or_else(|| format!("`{name}` has no such rendering at `{ty}`"))?;
                 let line = crate::std_io::rendered_text_line(level, &body);
                 let position = self.events.len();
+                let step = self.next_step(task);
                 self.io_lines.push(crate::composed_tasks::ComposedLine {
                     position,
                     emitter,
+                    step,
                     line,
                 });
                 continue;
@@ -593,9 +601,11 @@ impl Runtime<'_> {
             };
             if let Some(line) = crate::std_io::rendered_line(&site.event, value) {
                 let position = self.events.len();
+                let step = self.next_step(task);
                 self.io_lines.push(crate::composed_tasks::ComposedLine {
                     position,
                     emitter,
+                    step,
                     line,
                 });
             }
@@ -617,6 +627,18 @@ impl Runtime<'_> {
         }
         nested_child_identity(task, current)
             .ok_or_else(|| format!("task {task} exhausted its nested child identities"))
+    }
+
+    /// The next step of a non-root task's own count (card
+    /// `CONF-NESTED-WORKERS-STD-IO`). The root's order is the window's, so the
+    /// root counts nothing.
+    fn next_step(&mut self, task: u64) -> u64 {
+        if task == 0 {
+            return 0;
+        }
+        let step = self.steps.entry(task).or_default();
+        *step += 1;
+        *step
     }
 
     fn buffer_event(&mut self, task: u64, event: TaskEvent) {
@@ -1091,6 +1113,21 @@ impl Runtime<'_> {
                             // historical push, byte for byte.
                             if task == 0 {
                                 self.collects.push((self.events.len(), child));
+                            } else {
+                                // Card CONF-NESTED-WORKERS-STD-IO: a nested
+                                // collect point, on the creator's own steps.
+                                let (creator, opened) = self
+                                    .nested_open
+                                    .remove(&child)
+                                    .ok_or("reference nested creation missing")?;
+                                let collected = self.next_step(task);
+                                self.nested_collects
+                                    .push(crate::composed_tasks::NestedCollect {
+                                        creator,
+                                        child,
+                                        opened,
+                                        collected,
+                                    });
                             }
                             let collected = self.buffer_events.remove(&child).unwrap_or_default();
                             for event in collected {
@@ -1325,6 +1362,10 @@ impl Runtime<'_> {
                                 .map_err(|e| format!("{e:?}"))?;
                             for slot in moved_slots {
                                 slots.insert(slot, Value::Consumed);
+                            }
+                            if task != 0 {
+                                let opened = self.next_step(task);
+                                self.nested_open.insert(child, (task, opened));
                             }
                             // Card CONF-15: a nested worker's creation is an
                             // event of that worker's own queue; the root's is
@@ -1571,6 +1612,9 @@ pub fn execute_with_source_lines(
         io_sites,
         io_lines: vec![],
         collects: vec![],
+        steps: BTreeMap::new(),
+        nested_open: BTreeMap::new(),
+        nested_collects: vec![],
     };
     let exit = runtime.execute(runtime.module.entry, 0, vec![])?;
     if runtime.decision < script.spawn_outcomes.len() {
@@ -1614,6 +1658,15 @@ pub fn execute_with_source_lines(
             ));
         }
     }
+    // Every nested child is joined before its creator completes, so an open one
+    // would leave a line without a derivable window.
+    if !runtime.nested_open.is_empty() {
+        return Err(problem(
+            runtime.module.entry,
+            TaskSpan::default(),
+            "reference exit retains an unjoined nested task",
+        ));
+    }
     let root_outcome = match exit {
         ExecutionExit::Completed(root_outcome) => {
             if !runtime.buffers.is_empty() || !runtime.buffer_events.is_empty() {
@@ -1648,6 +1701,7 @@ pub fn execute_with_source_lines(
         },
         lines: runtime.io_lines,
         collects: runtime.collects,
+        nested_collects: runtime.nested_collects,
     })
 }
 
