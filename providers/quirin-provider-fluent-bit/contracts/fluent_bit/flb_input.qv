@@ -419,3 +419,48 @@ contract {
     ensures normal resource_borrowed(ins);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AQ9):
+// - `input_instance_channel_events_init` (`src/flb_input.c:1482-1512`, `static`,
+//   unique): obtains `evl = flb_input_event_loop_get(ins)`, creates the
+//   instance event pipe channel via `flb_pipe_event_channel_create(evl,
+//   &ins->ch_events[0], &ins->ch_events[1], ins)`, sets
+//   `ins->event.type = FLB_ENGINE_EV_INPUT`, and returns `0` or `-1`. Borrows
+//   `ins`; invokes no callbacks.
+// - `flb_input_rate_gate_timer_schedule` (`src/flb_input.c:2858-2926`, `static`,
+//   unique): computes delay from `ins->rate_window_start`/`rate_window_size`
+//   and `timestamp` and registers oneshot timer `flb_input_rate_gate_timer_callback`
+//   on `ins->config->sched` via `flb_sched_timer_cb_create` (storing the timer
+//   handle in `ins->rate_gate_timer`), returning `0` or `-1`. Borrows `ins`
+//   and `timestamp`; invokes no callbacks synchronously.
+// - `flb_input_downstream_set` (`src/flb_input.c:3567-3584`, external, unique):
+//   returns `-1` when `stream == NULL`; when `flb_input_is_threaded(ins)`,
+//   enables thread safety on `&stream->base` and links `&stream->base._head`
+//   into `&ins->downstreams`, returning `0`. Borrows `stream` and `ins`;
+//   retains `stream` on `ins`.
+
+extern fn input_instance_channel_events_init(ins: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_rate_gate_timer_schedule(ins: ptr<mut, u8>,
+                                             timestamp: u64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(timestamp);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_downstream_set(stream: ptr<mut, u8>,
+                                   ins: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_retained_by(stream, ins);
+    ensures normal resource_return_none();
+};

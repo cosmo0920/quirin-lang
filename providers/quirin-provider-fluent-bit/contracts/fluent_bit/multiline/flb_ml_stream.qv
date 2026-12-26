@@ -110,3 +110,30 @@ contract {
     ensures normal resource_borrowed(stream);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AQ9,
+// `src/multiline/flb_ml_stream.c:183-224`, `static`, unique):
+// - `stream_create`: allocates `struct flb_ml_stream` via `flb_calloc`,
+//   records unowned `stream->ml = ml`, `stream->parser = parser`,
+//   `stream->cb_flush`, and `stream->cb_data` (without invoking `cb_flush`),
+//   initializes the default group via `stream_group_init` (freeing `stream` on
+//   failure), links `&stream->_head` into `&parser->streams` (owned by `parser`
+//   and freed via `flb_ml_stream_destroy`), and returns `stream` or `NULL`.
+//   Borrows all five arguments; retains `ml` and `cb_data` on `parser`;
+//   returns a nullable pointer borrowed from `parser`.
+extern fn stream_create(ml: ptr<mut, u8>,
+                        id: u64,
+                        parser: ptr<mut, u8>,
+                        cb_flush: fnptr,
+                        cb_data: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ml);
+    ensures normal resource_borrowed(id);
+    ensures normal resource_borrowed(parser);
+    ensures normal resource_borrowed(cb_flush);
+    ensures normal resource_borrowed(cb_data);
+    ensures normal resource_retained_by(ml, parser);
+    ensures normal resource_retained_by(cb_data, parser);
+    ensures normal resource_return_borrowed_from(parser, nullable);
+};

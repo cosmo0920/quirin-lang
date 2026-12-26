@@ -4631,6 +4631,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         DOC_1_1_1,
         Plain,
     ),
+    // Card AQ10-OpenSSL-Wave-23.
+    entry(
+        "ENGINE_unregister_DH",
+        "ENGINE_add",
+        "1.1.1",
+        DOC_1_1_1,
+        Plain,
+    ),
     // Card AM10-OpenSSL-Wave-20.
     entry(
         "ENGINE_unregister_DSA",
@@ -4639,9 +4647,33 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         DOC_1_1_1,
         Plain,
     ),
+    // Card AQ10-OpenSSL-Wave-23.
+    entry(
+        "ENGINE_unregister_RAND",
+        "ENGINE_add",
+        "1.1.1",
+        DOC_1_1_1,
+        Plain,
+    ),
     // Card AM10-OpenSSL-Wave-20.
     entry(
         "ENGINE_unregister_RSA",
+        "ENGINE_add",
+        "1.1.1",
+        DOC_1_1_1,
+        Plain,
+    ),
+    // Card AQ10-OpenSSL-Wave-23.
+    entry(
+        "ENGINE_unregister_ciphers",
+        "ENGINE_add",
+        "1.1.1",
+        DOC_1_1_1,
+        Plain,
+    ),
+    // Card AQ10-OpenSSL-Wave-23.
+    entry(
+        "ENGINE_unregister_digests",
         "ENGINE_add",
         "1.1.1",
         DOC_1_1_1,
@@ -5086,6 +5118,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
     ),
     // Card AD10-OpenSSL-Wave-11.
     entry("EVP_MD_xof", "EVP_DigestInit", "3.5", DOC_3_5, Plain),
+    // Card AQ10-OpenSSL-Wave-23.
+    entry(
+        "EVP_PKEY_asn1_add_alias",
+        "EVP_PKEY_ASN1_METHOD",
+        "1.1.1",
+        DOC_1_1_1,
+        Plain,
+    ),
     // Card AO10-OpenSSL-Wave-22.
     entry(
         "EVP_PKEY_asn1_copy",
@@ -5381,6 +5421,22 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         SINCE_1_1_0,
         Plain,
     ),
+    // Card AQ10-OpenSSL-Wave-23.
+    entry(
+        "SSL_CTX_add1_to_CA_list",
+        "SSL_CTX_set0_CA_list",
+        "1.1.1",
+        DOC_1_1_1,
+        Plain,
+    ),
+    // Card AQ10-OpenSSL-Wave-23.
+    entry(
+        "SSL_CTX_add_client_CA",
+        "SSL_CTX_set0_CA_list",
+        "1.1.1",
+        DOC_1_1_1,
+        Plain,
+    ),
     with(
         "SSL_CTX_add_client_custom_ext",
         "SSL_extension_supported",
@@ -5477,6 +5533,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         "SSL_CTX_set_cert_store",
         "1.0.2",
         DOC_1_0_2,
+        BorrowedResult(0, Nullable),
+    ),
+    // Card AQ10-OpenSSL-Wave-23.
+    entry(
+        "SSL_CTX_get_client_CA_list",
+        "SSL_CTX_set0_CA_list",
+        "1.1.1",
+        DOC_1_1_1,
         BorrowedResult(0, Nullable),
     ),
     // Card AK10-OpenSSL-Wave-18.
@@ -6049,6 +6113,22 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         "SSL_read_early_data",
         "3.5",
         SINCE_1_1_1,
+        Plain,
+    ),
+    // Card AQ10-OpenSSL-Wave-23.
+    entry(
+        "SSL_add1_to_CA_list",
+        "SSL_CTX_set0_CA_list",
+        "1.1.1",
+        DOC_1_1_1,
+        Plain,
+    ),
+    // Card AQ10-OpenSSL-Wave-23.
+    entry(
+        "SSL_add_client_CA",
+        "SSL_CTX_set0_CA_list",
+        "1.1.1",
+        DOC_1_1_1,
         Plain,
     ),
     // Card Z10-OpenSSL-Wave-7.
@@ -6821,6 +6901,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         SINCE_1_1_0,
         Plain,
     ),
+    // Card AQ10-OpenSSL-Wave-23.
+    entry(
+        "X509_STORE_CTX_set_current_cert",
+        "X509_STORE_CTX_get_error",
+        "1.1.1",
+        DOC_1_1_1,
+        Retains { item: 1, holder: 0 },
+    ),
     entry(
         "X509_STORE_CTX_set_error",
         "X509_STORE_CTX_get_error",
@@ -6970,6 +7058,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         "X509_STORE_new",
         "3.5",
         SINCE_1_1_0,
+        Plain,
+    ),
+    // Card AQ10-OpenSSL-Wave-23.
+    entry(
+        "X509_STORE_set1_param",
+        "X509_STORE_get0_param",
+        "1.1.1",
+        DOC_1_1_1,
         Plain,
     ),
     store("X509_STORE_set_cert_crl", "x509_store_st.cert_crl"),

@@ -371,3 +371,30 @@ contract {
     ensures normal resource_borrowed(ins);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AQ9,
+// `src/flb_output.c:590-614`, `static`, unique):
+// - `flb_output_task_queue_enqueue`: allocates `struct flb_task_enqueued` via
+//   `flb_malloc`; on OOM, destroys nullable `retry` via
+//   `flb_task_retry_destroy(retry)` and returns `-1`; otherwise stores owned
+//   `retry` and unowned `out_ins`, `task`, and `config` into `queued_task`,
+//   links it into `&queue->pending`, and returns `0`. Consumes nullable
+//   `retry` on all paths; borrows `queue`, `task`, `out_ins`, and `config`;
+//   retains `task`, `out_ins`, and `config` on `queue`.
+extern fn flb_output_task_queue_enqueue(queue: ptr<mut, u8>,
+                                        retry: ptr<mut, u8>,
+                                        task: ptr<mut, u8>,
+                                        out_ins: ptr<mut, u8>,
+                                        config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(queue);
+    ensures normal resource_consumed(retry, nullable);
+    ensures normal resource_borrowed(task);
+    ensures normal resource_borrowed(out_ins);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_retained_by(task, queue);
+    ensures normal resource_retained_by(out_ins, queue);
+    ensures normal resource_retained_by(config, queue);
+    ensures normal resource_return_none();
+};

@@ -349,3 +349,75 @@ contract {
     ensures normal resource_borrowed(e);
     ensures normal resource_return_none();
 };
+
+// Card AQ10-OpenSSL-Wave-23. ENGINE_unregister_DH:
+// https://docs.openssl.org/1.1.1/man3/ENGINE_add/ (also 3.0, 3.5; in
+// `doc-snapshots.json`). No HISTORY version names its introduction (3.5 notes
+// deprecation in 3.0), so the bound is `documented "1.1.1"`. DESCRIPTION
+// (3.5): unregisters `e` from the global DH engine table without dropping a
+// reference or freeing `e`. Borrows `e`, returns `unit`, transfers or returns
+// no custody, invokes no callbacks.
+// Pinned prototype: `void ENGINE_unregister_DH(ENGINE *e)`
+// (openssl/engine.h).
+extern fn ENGINE_unregister_DH(e: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(e);
+    ensures normal resource_return_none();
+};
+
+// Card AQ10-OpenSSL-Wave-23. ENGINE_unregister_RAND:
+// https://docs.openssl.org/1.1.1/man3/ENGINE_add/ (also 3.0, 3.5; in
+// `doc-snapshots.json`). No HISTORY version names its introduction (3.5 notes
+// deprecation in 3.0), so the bound is `documented "1.1.1"`. DESCRIPTION
+// (3.5): unregisters `e` from the global RAND engine table without dropping a
+// reference or freeing `e`. Borrows `e`, returns `unit`, transfers or returns
+// no custody, invokes no callbacks.
+// Pinned prototype: `void ENGINE_unregister_RAND(ENGINE *e)`
+// (openssl/engine.h).
+extern fn ENGINE_unregister_RAND(e: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(e);
+    ensures normal resource_return_none();
+};
+
+// Card AQ10-OpenSSL-Wave-23. ENGINE_unregister_ciphers:
+// https://docs.openssl.org/1.1.1/man3/ENGINE_add/ (also 3.0, 3.5; in
+// `doc-snapshots.json`). No HISTORY version names its introduction (3.5 notes
+// deprecation in 3.0), so the bound is `documented "1.1.1"`. DESCRIPTION
+// (3.5): unregisters `e` from the global cipher engine table without dropping
+// a reference or freeing `e`. Borrows `e`, returns `unit`, transfers or
+// returns no custody, invokes no callbacks.
+// Pinned prototype: `void ENGINE_unregister_ciphers(ENGINE *e)`
+// (openssl/engine.h).
+extern fn ENGINE_unregister_ciphers(e: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(e);
+    ensures normal resource_return_none();
+};
+
+// Card AQ10-OpenSSL-Wave-23. ENGINE_unregister_digests:
+// https://docs.openssl.org/1.1.1/man3/ENGINE_add/ (also 3.0, 3.5; in
+// `doc-snapshots.json`). No HISTORY version names its introduction (3.5 notes
+// deprecation in 3.0), so the bound is `documented "1.1.1"`. DESCRIPTION
+// (3.5): unregisters `e` from the global digest engine table without dropping
+// a reference or freeing `e`. Borrows `e`, returns `unit`, transfers or
+// returns no custody, invokes no callbacks.
+// Pinned prototype: `void ENGINE_unregister_digests(ENGINE *e)`
+// (openssl/engine.h).
+extern fn ENGINE_unregister_digests(e: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(e);
+    ensures normal resource_return_none();
+};

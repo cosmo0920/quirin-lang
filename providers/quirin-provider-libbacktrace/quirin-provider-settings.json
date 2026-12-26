@@ -1,0 +1,116 @@
+{
+  "checkers": [
+    {
+      "functions": [
+        "backtrace_create_state",
+        "backtrace_full",
+        "backtrace_pcinfo",
+        "backtrace_print",
+        "backtrace_simple",
+        "backtrace_syminfo"
+      ],
+      "module": "libbacktrace/backtrace.qv",
+      "package": "checkers/libbacktrace-check"
+    }
+  ],
+  "crate": {
+    "contracts": "contracts",
+    "dependencies": [],
+    "modules": [
+      "libbacktrace/backtrace.qv"
+    ],
+    "name": "quirin-provider-libbacktrace",
+    "namespace": "libbacktrace",
+    "published": {},
+    "resource_view": [
+      "libbacktrace/backtrace.qv"
+    ],
+    "version": "0.1.0"
+  },
+  "functions": [
+    {
+      "arity": 4,
+      "function": "backtrace_create_state",
+      "module": "libbacktrace/backtrace.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "i32",
+        "fnptr",
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 5,
+      "function": "backtrace_full",
+      "module": "libbacktrace/backtrace.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32",
+        "fnptr",
+        "fnptr",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 5,
+      "function": "backtrace_pcinfo",
+      "module": "libbacktrace/backtrace.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "usize",
+        "fnptr",
+        "fnptr",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "backtrace_print",
+      "module": "libbacktrace/backtrace.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32",
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 5,
+      "function": "backtrace_simple",
+      "module": "libbacktrace/backtrace.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32",
+        "fnptr",
+        "fnptr",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 5,
+      "function": "backtrace_syminfo",
+      "module": "libbacktrace/backtrace.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "usize",
+        "fnptr",
+        "fnptr",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    }
+  ],
+  "overrides": [],
+  "provider_class": "repository_provider",
+  "schema_version": 1
+}

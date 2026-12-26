@@ -1,0 +1,200 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Intrusive red-black tree (`lib/rbtree`) resource-custody contracts
+// (`resource_contract_v1`).
+//
+// Audited against Fluent Bit's vendored `lib/rbtree`
+// (`da48bebbd878116853252914d9766491449e770f`: `lib/rbtree/rbtree.h`,
+// `lib/rbtree/rbtree.c`).
+//
+// `lib/rbtree` is an intrusive red-black tree that performs no dynamic memory
+// allocation or deallocation: callers supply and retain ownership of the
+// `struct rb_tree` handle, every `struct rb_tree_node`, and every key.
+//
+// Omissions:
+// - `rb_tree_destroy` (`rbtree.h:241`, `rbtree.c:101-110`): omitted here to
+//   avoid a duplicate symbol collision with
+//   `providers/qcore-provider-libevent/contracts/monkey/rbtree.qv`.
+// - `rb_tree_new` (`rbtree.h:229`, `rbtree.c:92-99`): deliberately omitted
+//   (fail-closed). Delegates to
+//   `rb_tree_new_ex(tree, __rb_tree_cmp_mapper, (void *)compare)`, storing a
+//   static trampoline in `tree->compare` and casting the 2-argument `compare`
+//   function pointer to `void *` in `tree->state`, which is unmodeled in
+//   `resource_contract_v1`.
+// - `rb_tree_find` (`rbtree.h:262`, `rbtree.c:124-166`) and
+//   `rb_tree_find_or_insert` (`rbtree.h:304`, `rbtree.c:437-506`):
+//   deliberately omitted (fail-closed). Both invoke the registered callback
+//   `tree->compare(tree->state, ...)` and write a derived pointer into
+//   `*value`; `resource_contract_v1` (§C04.19) forbids combining callback
+//   clauses with `resource_out_derived` in the same declaration.
+
+// `rbtree.c:75-90` (`rbtree.h:216`): NULL-guards `tree` and `compare` via
+// `RB_ASSERT_ARG`, initializes `tree->root = NULL`, `tree->compare = compare`,
+// `tree->state = state`, `tree->rightmost = NULL`, and returns `RB_OK` (`0`)
+// or `RB_BAD_ARG` (`2`). Registers `compare` and retains `state` on `tree`.
+extern fn rb_tree_new_ex(
+    tree: ptr<mut, u8>,
+    compare: fnptr,
+    state: ptr<mut, u8>
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tree);
+    ensures normal resource_borrowed(compare);
+    ensures normal resource_borrowed(state);
+    ensures normal resource_callback_registered(compare, tree);
+    ensures normal resource_retained_by(state, tree);
+    ensures normal resource_return_none();
+};
+
+// `rbtree.c:112-122` (`rbtree.h:251`): NULL-guards `tree` and `is_empty` via
+// `RB_ASSERT_ARG`; on `RB_OK` (`0`) writes `*is_empty = !!(tree->root == NULL)`.
+// Pure read of `tree`; no allocation, deallocation, or callback invocation.
+extern fn rb_tree_empty(
+    tree: ptr<mut, u8>,
+    is_empty: ptr<mut, u8>
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tree);
+    ensures normal resource_borrowed(is_empty);
+    ensures normal resource_on_return(eq, 0, resource_written(is_empty));
+    ensures normal resource_return_none();
+};
+
+// `rbtree.c:366-435` (`rbtree.h:274`): NULL-guards `tree` and `node` via
+// `RB_ASSERT_ARG`, links `node` (with `node->key = key`) into `tree`, invokes
+// `tree->compare(tree->state, node->key, nd->key)` zero or more times during
+// BST traversal, and rebalances via pointer rotations. Retains `node` and
+// `key` in `tree`; no allocation or deallocation.
+extern fn rb_tree_insert(
+    tree: ptr<mut, u8>,
+    key: ptr<const, u8>,
+    node: ptr<mut, u8>
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tree);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(node);
+    ensures normal resource_retained_by(node, tree);
+    ensures normal resource_retained_by(key, tree);
+    ensures normal resource_callback_registry_invoked(tree, supplied_nullable, key, supplied_nullable);
+    ensures normal resource_return_none();
+};
+
+// `rbtree.c:663-736` (`rbtree.h:286`): NULL-guards `tree` and `node` via
+// `RB_ASSERT_ARG`, splices `node` out of `tree`, rebalances via pointer
+// rotations only (never invokes `tree->compare`), clears `node`'s links, and
+// returns `RB_OK` (`0`) or `RB_BAD_ARG` (`2`). Caller retains custody of both
+// `tree` and `node`.
+extern fn rb_tree_remove(
+    tree: ptr<mut, u8>,
+    node: ptr<mut, u8>
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tree);
+    ensures normal resource_borrowed(node);
+    ensures normal resource_return_none();
+};
+
+// --- Header `static inline` traversal helpers (`rbtree.h:335-449`) ---
+
+// `rbtree.h:335-346` (`static inline`): returns `RB_BAD_ARG` (`2`) if `tree`
+// or `rightmost` is NULL; otherwise stores `*rightmost = tree->rightmost`
+// (which may be NULL when empty) and returns `RB_OK` (`0`).
+extern fn rb_tree_get_rightmost(
+    tree: ptr<mut, u8>,
+    rightmost: ptr<mut, ptr<mut, u8>>
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tree);
+    ensures normal resource_borrowed(rightmost);
+    ensures normal resource_on_return(eq, 0, resource_written(rightmost));
+    ensures normal resource_out_derived(rightmost, tree, nullable);
+    ensures normal resource_return_none();
+};
+
+// `rbtree.h:352-365` (`static inline`): walks `x->left` from `root`, stores
+// `*min = x`, and returns `RB_OK` (`0`). No callback or allocation.
+extern fn __rb_tree_find_minimum(
+    root: ptr<mut, u8>,
+    min: ptr<mut, ptr<mut, u8>>
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(root);
+    ensures normal resource_borrowed(min);
+    ensures normal resource_on_return(eq, 0, resource_written(min));
+    ensures normal resource_out_derived(min, root, nullable);
+    ensures normal resource_return_none();
+};
+
+// `rbtree.h:371-384` (`static inline`): walks `x->right` from `root`, stores
+// `*max = x`, and returns `RB_OK` (`0`). No callback or allocation.
+extern fn __rb_tree_find_maximum(
+    root: ptr<mut, u8>,
+    max: ptr<mut, ptr<mut, u8>>
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(root);
+    ensures normal resource_borrowed(max);
+    ensures normal resource_on_return(eq, 0, resource_written(max));
+    ensures normal resource_out_derived(max, root, nullable);
+    ensures normal resource_return_none();
+};
+
+// `rbtree.h:390-416` (`static inline`): NULL-guards `tree`, `node`, and
+// `successor` via `RB_ASSERT_ARG`; walks `right`/`left`/`parent` links (no
+// callback invocation), stores the successor node (or NULL) in `*successor`,
+// and returns `RB_OK` (`0`).
+extern fn rb_tree_find_successor(
+    tree: ptr<mut, u8>,
+    node: ptr<mut, u8>,
+    successor: ptr<mut, ptr<mut, u8>>
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tree);
+    ensures normal resource_borrowed(node);
+    ensures normal resource_borrowed(successor);
+    ensures normal resource_on_return(eq, 0, resource_written(successor));
+    ensures normal resource_out_derived(successor, tree, nullable);
+    ensures normal resource_return_none();
+};
+
+// `rbtree.h:422-449` (`static inline`): NULL-guards `tree`, `node`, and `pred`
+// via `RB_ASSERT_ARG`; walks `left`/`right`/`parent` links (no callback
+// invocation), stores the predecessor node (or NULL) in `*pred`, and returns
+// `RB_OK` (`0`).
+extern fn rb_tree_find_predecessor(
+    tree: ptr<mut, u8>,
+    node: ptr<mut, u8>,
+    pred: ptr<mut, ptr<mut, u8>>
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tree);
+    ensures normal resource_borrowed(node);
+    ensures normal resource_borrowed(pred);
+    ensures normal resource_on_return(eq, 0, resource_written(pred));
+    ensures normal resource_out_derived(pred, tree, nullable);
+    ensures normal resource_return_none();
+};

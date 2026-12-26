@@ -779,3 +779,23 @@ contract {
     ensures normal resource_borrowed(src);
     ensures normal resource_return_none();
 };
+
+// Card AQ10-OpenSSL-Wave-23. EVP_PKEY_asn1_add_alias:
+// https://docs.openssl.org/1.1.1/man3/EVP_PKEY_ASN1_METHOD/ (also 3.0, 3.5;
+// in `doc-snapshots.json`). No HISTORY version names its introduction, so the
+// bound is `documented "1.1.1"`. DESCRIPTION (3.5): registers an ASN.1 method
+// alias mapping NID `to` to NID `from` in the application table, returning 1
+// on success or 0 on failure. Allocates only an internal `EVP_PKEY_ASN1_METHOD`
+// (no ex_data class); borrows `to` and `from`, transfers or returns no custody,
+// invokes no callbacks.
+// Pinned prototype: `int EVP_PKEY_asn1_add_alias(int to, int from)`
+// (openssl/evp.h).
+extern fn EVP_PKEY_asn1_add_alias(to: i32, from: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(to);
+    ensures normal resource_borrowed(from);
+    ensures normal resource_return_none();
+};

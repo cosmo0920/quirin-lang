@@ -1,0 +1,177 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+#import std.contract.bounds;
+
+// Jansson (2.14) array-bounds refinement contracts (`c.array.refinement.v1`).
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/jansson-e23f558/src/jansson.h`, `load.c`, `dump.c`, `value.c`,
+// `hashtable.c`).
+//
+// Notes (fail-closed):
+// - `json_dumpb` returns `buf.used` (the total required byte count, which may
+//   exceed `size`, or `0` on error), while only writing into `buffer` when
+//   `buf.used + chunk <= size`; therefore `ret_le #size` is intentionally
+//   omitted.
+// - `json_array_get(const json_t *array, size_t index) -> json_t *` is
+//   intentionally omitted: `array` is an opaque container handle (not a flat
+//   byte buffer of length `index`) and its return value is a heap `json_t *`
+//   pointer (not a bounded integer or interior pointer into `array`), so no
+//   `array_bounds_contract_v1` clause soundly refines it.
+
+// --- Buffer Decoding & Encoding (`load.c`, `dump.c`) ---
+
+extern fn json_loadb(
+    buffer: ptr<const, u8>,
+    buflen: usize,
+    flags: usize,
+    err: ptr<mut, u8>
+) -> ptr<mut, u8>
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds extent #buffer >= #buflen;
+};
+
+extern fn json_dumpb(
+    json: ptr<const, u8>,
+    buffer: ptr<mut, u8>,
+    size: usize,
+    flags: usize
+) -> usize
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds extent #buffer >= #size;
+};
+
+// --- Length-Delimited String Construction & Mutation (`value.c`) ---
+
+extern fn json_stringn(value: ptr<const, u8>, len: usize) -> ptr<mut, u8>
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds extent #value >= #len;
+};
+
+extern fn json_stringn_nocheck(value: ptr<const, u8>, len: usize) -> ptr<mut, u8>
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds extent #value >= #len;
+};
+
+extern fn json_string_setn(
+    string: ptr<mut, u8>,
+    value: ptr<const, u8>,
+    len: usize
+) -> i32
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds {
+        extent #value >= #len;
+        ret_range -1..0;
+    };
+};
+
+extern fn json_string_setn_nocheck(
+    string: ptr<mut, u8>,
+    value: ptr<const, u8>,
+    len: usize
+) -> i32
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds {
+        extent #value >= #len;
+        ret_range -1..0;
+    };
+};
+
+// --- Length-Delimited Object Key Lookup, Insertion & Deletion (`value.c`, `hashtable.c`) ---
+
+extern fn json_object_getn(
+    object: ptr<const, u8>,
+    key: ptr<const, u8>,
+    key_len: usize
+) -> ptr<mut, u8>
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds extent #key >= #key_len;
+};
+
+extern fn json_object_setn_new(
+    object: ptr<mut, u8>,
+    key: ptr<const, u8>,
+    key_len: usize,
+    value: ptr<mut, u8>
+) -> i32
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds {
+        extent #key >= #key_len;
+        ret_range -1..0;
+    };
+};
+
+extern fn json_object_setn_new_nocheck(
+    object: ptr<mut, u8>,
+    key: ptr<const, u8>,
+    key_len: usize,
+    value: ptr<mut, u8>
+) -> i32
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds {
+        extent #key >= #key_len;
+        ret_range -1..0;
+    };
+};
+
+extern fn json_object_deln(
+    object: ptr<mut, u8>,
+    key: ptr<const, u8>,
+    key_len: usize
+) -> i32
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds {
+        extent #key >= #key_len;
+        ret_range -1..0;
+    };
+};
+
+// --- Indexed Array Mutation (`value.c`) ---
+
+extern fn json_array_set_new(
+    array: ptr<mut, u8>,
+    index: usize,
+    value: ptr<mut, u8>
+) -> i32
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds ret_range -1..0;
+};
+
+extern fn json_array_insert_new(
+    array: ptr<mut, u8>,
+    index: usize,
+    value: ptr<mut, u8>
+) -> i32
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds ret_range -1..0;
+};
+
+extern fn json_array_remove(array: ptr<mut, u8>, index: usize) -> i32
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds ret_range -1..0;
+};

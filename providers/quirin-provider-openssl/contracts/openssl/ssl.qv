@@ -1324,3 +1324,43 @@ contract {
     ensures normal resource_borrowed(num_exts);
     ensures normal resource_return_none();
 };
+
+// Card AQ10-OpenSSL-Wave-23. SSL_add1_to_CA_list:
+// https://docs.openssl.org/1.1.1/man3/SSL_CTX_set0_CA_list/ (also 3.5; in
+// `doc-snapshots.json`). No HISTORY version names its introduction, so the
+// bound is `documented "1.1.1"`. DESCRIPTION (3.5): extracts and duplicates
+// the subject `X509_NAME` from `x` and appends it to the CA list on `ssl`,
+// returning 1 on success or 0 on failure. Borrows `ssl` and `x` without
+// retaining `x` or changing its reference count; `X509_NAME` is no ex_data
+// class; invokes no callbacks.
+// Pinned prototype: `int SSL_add1_to_CA_list(SSL *ssl, const X509 *x)`
+// (openssl/ssl.h).
+extern fn SSL_add1_to_CA_list(ssl: ptr<mut, u8>, x: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(ssl);
+    ensures normal resource_borrowed(x);
+    ensures normal resource_return_none();
+};
+
+// Card AQ10-OpenSSL-Wave-23. SSL_add_client_CA:
+// https://docs.openssl.org/1.1.1/man3/SSL_CTX_set0_CA_list/ (also 3.5; in
+// `doc-snapshots.json`). No HISTORY version names its introduction, so the
+// bound is `documented "1.1.1"`. DESCRIPTION (3.5): extracts and duplicates
+// the subject `X509_NAME` from `x` and appends it to the client CA list on
+// `ssl`, returning 1 on success or 0 on failure. Borrows `ssl` and `x` without
+// retaining `x` or changing its reference count; `X509_NAME` is no ex_data
+// class; invokes no callbacks.
+// Pinned prototype: `int SSL_add_client_CA(SSL *ssl, X509 *x)`
+// (openssl/ssl.h).
+extern fn SSL_add_client_CA(ssl: ptr<mut, u8>, x: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(ssl);
+    ensures normal resource_borrowed(x);
+    ensures normal resource_return_none();
+};

@@ -908,3 +908,42 @@ contract {
     ensures normal resource_borrowed(xs);
     ensures normal resource_return_none();
 };
+
+// Card AQ10-OpenSSL-Wave-23. X509_STORE_CTX_set_current_cert:
+// https://docs.openssl.org/1.1.1/man3/X509_STORE_CTX_get_error/ (also 3.5; in
+// `doc-snapshots.json`). No HISTORY version names its introduction, so the
+// bound is `documented "1.1.1"`. DESCRIPTION (3.5): sets the current
+// certificate pointer on `ctx` to `x` without incrementing `x`'s reference
+// count (`ctx` retains `x` while caller keeps custody of `x`). Invokes no
+// callbacks.
+// Pinned prototype: `void X509_STORE_CTX_set_current_cert(X509_STORE_CTX *ctx, X509 *x)`
+// (openssl/x509_vfy.h).
+extern fn X509_STORE_CTX_set_current_cert(ctx: ptr<mut, u8>, x: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(x);
+    ensures normal resource_retained_by(x, ctx);
+    ensures normal resource_return_none();
+};
+
+// Card AQ10-OpenSSL-Wave-23. X509_STORE_set1_param:
+// https://docs.openssl.org/1.1.1/man3/X509_STORE_get0_param/ (also 3.5; in
+// `doc-snapshots.json`). No HISTORY version names its introduction, so the
+// bound is `documented "1.1.1"`. DESCRIPTION (3.5): copies the verification
+// parameters from `pm` into `xs`, returning 1 on success or 0 on failure.
+// Borrows `xs` and `pm` without retaining `pm`; `X509_VERIFY_PARAM` is no
+// ex_data class; invokes no callbacks.
+// Pinned prototype: `int X509_STORE_set1_param(X509_STORE *xs, const X509_VERIFY_PARAM *pm)`
+// (openssl/x509_vfy.h).
+extern fn X509_STORE_set1_param(xs: ptr<mut, u8>, pm: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(xs);
+    ensures normal resource_borrowed(pm);
+    ensures normal resource_return_none();
+};

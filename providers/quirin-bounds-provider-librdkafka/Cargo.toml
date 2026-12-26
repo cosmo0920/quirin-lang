@@ -1,0 +1,8 @@
+[package]
+name = "quirin-bounds-provider-librdkafka"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "librdkafka Kafka topic-based array-bounds refinement contract provider (c.array.refinement.v1)"
+
+[dependencies]

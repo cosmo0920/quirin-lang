@@ -1,0 +1,50 @@
+{
+  "plugin_id": "tutf8e.contract_check",
+  "package_version": "0.1.0",
+  "protocol_versions": [
+    1
+  ],
+  "evidence_versions": [
+    2
+  ],
+  "entrypoint": {
+    "kind": "executable",
+    "path": "quirin-tutf8e-check"
+  },
+  "package_digest": "4d10995524b23d58ff277090e7f77adbd5b5c3f1bc4c9e7494a3a17e5ad93d60",
+  "targets": [
+    {
+      "library": "tutf8e",
+      "revisions": [
+        "0.1.0"
+      ],
+      "profiles": [
+        "user-contract"
+      ],
+      "dialects": [
+        "qcore-resource-v1"
+      ],
+      "platforms": [
+        "*"
+      ],
+      "backends": [
+        "quirin-audit"
+      ]
+    }
+  ],
+  "capabilities": [
+    "resource_contracts"
+  ],
+  "required_foreign_summaries": [],
+  "required_observation_hooks": [],
+  "filesystem_inputs": [],
+  "network_access": false,
+  "limits": {
+    "timeout_ms": 10000,
+    "memory_bytes": 268435456,
+    "output_bytes": 4194304
+  },
+  "trust_class": "third_party",
+  "certificate_checker": "tutf8e.contract_check.claims_only",
+  "lean_theorem_family": "QCore.ResourceCalls"
+}

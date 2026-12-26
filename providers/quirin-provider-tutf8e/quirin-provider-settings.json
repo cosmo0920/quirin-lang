@@ -1,0 +1,162 @@
+{
+  "checkers": [
+    {
+      "functions": [
+        "tutf8e_buffer_encode",
+        "tutf8e_buffer_length",
+        "tutf8e_encoder",
+        "tutf8e_encoder_buffer_encode",
+        "tutf8e_encoder_buffer_length",
+        "tutf8e_encoder_string_encode",
+        "tutf8e_encoder_string_length",
+        "tutf8e_string_encode",
+        "tutf8e_string_length"
+      ],
+      "module": "tutf8e/tutf8e.qv",
+      "package": "checkers/tutf8e-check"
+    }
+  ],
+  "crate": {
+    "contracts": "contracts",
+    "dependencies": [],
+    "modules": [
+      "tutf8e/tutf8e.qv"
+    ],
+    "name": "quirin-provider-tutf8e",
+    "namespace": "tutf8e",
+    "published": {},
+    "resource_view": [
+      "tutf8e/tutf8e.qv"
+    ],
+    "version": "0.1.0"
+  },
+  "functions": [
+    {
+      "arity": 6,
+      "function": "tutf8e_buffer_encode",
+      "module": "tutf8e/tutf8e.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "ptr<const, u8>",
+        "usize",
+        "ptr<const, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 5,
+      "function": "tutf8e_buffer_length",
+      "module": "tutf8e/tutf8e.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "ptr<const, u8>",
+        "usize",
+        "ptr<const, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "tutf8e_encoder",
+      "module": "tutf8e/tutf8e.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 6,
+      "function": "tutf8e_encoder_buffer_encode",
+      "module": "tutf8e/tutf8e.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "usize",
+        "ptr<const, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 5,
+      "function": "tutf8e_encoder_buffer_length",
+      "module": "tutf8e/tutf8e.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "ptr<const, u8>",
+        "usize",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 5,
+      "function": "tutf8e_encoder_string_encode",
+      "module": "tutf8e/tutf8e.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "ptr<const, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 5,
+      "function": "tutf8e_encoder_string_length",
+      "module": "tutf8e/tutf8e.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "ptr<const, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 5,
+      "function": "tutf8e_string_encode",
+      "module": "tutf8e/tutf8e.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "ptr<const, u8>",
+        "ptr<const, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 5,
+      "function": "tutf8e_string_length",
+      "module": "tutf8e/tutf8e.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "ptr<const, u8>",
+        "ptr<const, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    }
+  ],
+  "overrides": [],
+  "provider_class": "repository_provider",
+  "schema_version": 1
+}

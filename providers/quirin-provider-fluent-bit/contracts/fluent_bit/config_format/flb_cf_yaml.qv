@@ -338,3 +338,101 @@ contract {
     ensures normal resource_on_return(eq, 0, resource_written(state));
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AQ9,
+// `src/config_format/flb_cf_yaml.c`, single `static` definitions across the
+// tree):
+// - `state_move_into_config_group` (`:793-864`): moves kvpairs from
+//   `state->keyvals` into a fresh `cfl_kvlist` appended to
+//   `cf_group->properties` (destroying temporary `arr`/`copy`/`value` on every
+//   error path), returning `enum status` (`u32`). Borrows `state` and
+//   `cf_group`.
+// - `state_copy_into_properties` (`:866-967`): copies/moves `state->keyvals`
+//   entries into `properties` on `conf` (destroying temporary `value` on
+//   failure), returning `enum status` (`u32`). Borrows `state`, `conf`, and
+//   `properties`.
+// - `compose_append` (`:3472-3492`): grows `parent->children` if needed and
+//   appends `composition`-owned node pointer `child` into `parent->children`,
+//   returning `0` or `-1`. Borrows `composition`, `parent`, and `child`;
+//   retains `child` on `parent`.
+// - `compose_merge` (`:3759-3781`): merges key/value node pointers from
+//   `source` into `result` via `compose_append`, returning `0` or `-1`.
+//   Borrows `composition`, `result`, and `source`; retains `source` on
+//   `result`.
+// - `compose_resolve` (`:3783-3880`): recursively resolves aliases and merge
+//   keys in `node` within `composition`, replacing `node->children` on success
+//   and freeing temporary `result.children` on every exit path, returning `0`
+//   or `-1`. Borrows `composition`, `node`, and `depth`.
+// - `compose_shadowed` (`:3887-3925`): scans `map->children` for a shadowed
+//   mapping key (optionally caching `key->service_key` on `key`), returning
+//   `-1`, `0`, or `1`. Borrows all five arguments.
+
+extern fn state_move_into_config_group(state: ptr<mut, u8>,
+                                       cf_group: ptr<mut, u8>) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(state);
+    ensures normal resource_borrowed(cf_group);
+    ensures normal resource_return_none();
+};
+
+extern fn state_copy_into_properties(state: ptr<mut, u8>,
+                                     conf: ptr<mut, u8>,
+                                     properties: ptr<mut, u8>) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(state);
+    ensures normal resource_borrowed(conf);
+    ensures normal resource_borrowed(properties);
+    ensures normal resource_return_none();
+};
+
+extern fn compose_append(composition: ptr<mut, u8>,
+                         parent: ptr<mut, u8>,
+                         child: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(composition);
+    ensures normal resource_borrowed(parent);
+    ensures normal resource_borrowed(child);
+    ensures normal resource_retained_by(child, parent);
+    ensures normal resource_return_none();
+};
+
+extern fn compose_merge(composition: ptr<mut, u8>,
+                        merged: ptr<mut, u8>,
+                        source: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(composition);
+    ensures normal resource_borrowed(merged);
+    ensures normal resource_borrowed(source);
+    ensures normal resource_retained_by(source, merged);
+    ensures normal resource_return_none();
+};
+
+extern fn compose_resolve(composition: ptr<mut, u8>,
+                          node: ptr<mut, u8>,
+                          depth: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(composition);
+    ensures normal resource_borrowed(node);
+    ensures normal resource_borrowed(depth);
+    ensures normal resource_return_none();
+};
+
+extern fn compose_shadowed(conf: ptr<mut, u8>,
+                           composition: ptr<mut, u8>,
+                           map: ptr<mut, u8>,
+                           index: usize,
+                           service: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(conf);
+    ensures normal resource_borrowed(composition);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(index);
+    ensures normal resource_borrowed(service);
+    ensures normal resource_return_none();
+};

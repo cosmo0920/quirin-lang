@@ -221,3 +221,32 @@ contract {
     ensures normal resource_borrowed(ffd);
     ensures normal resource_return_borrowed_from(ctx, nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AQ9,
+// `src/flb_lib.c:608-643`, external, unique):
+// - `flb_output_set_test_with_ctx_callback`: looks up output instance `o_ins`
+//   by `ffd` in `ctx`, and when `test_name` is `"formatter"`, stores unowned
+//   `out_callback`, `out_callback_data`, `test_ctx`, and `test_ctx_callback`
+//   on `o_ins->test_formatter` without invoking any callback, returning `0` or
+//   `-1`. Borrows all seven arguments; retains `out_callback_data` and
+//   `test_ctx` on `ctx`.
+extern fn flb_output_set_test_with_ctx_callback(ctx: ptr<mut, u8>,
+                                                ffd: i32,
+                                                test_name: ptr<mut, u8>,
+                                                out_callback: fnptr,
+                                                out_callback_data: ptr<mut, u8>,
+                                                test_ctx: ptr<mut, u8>,
+                                                test_ctx_callback: fnptr) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(ffd);
+    ensures normal resource_borrowed(test_name);
+    ensures normal resource_borrowed(out_callback);
+    ensures normal resource_borrowed(out_callback_data);
+    ensures normal resource_borrowed(test_ctx);
+    ensures normal resource_borrowed(test_ctx_callback);
+    ensures normal resource_retained_by(out_callback_data, ctx);
+    ensures normal resource_retained_by(test_ctx, ctx);
+    ensures normal resource_return_none();
+};

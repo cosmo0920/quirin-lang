@@ -65,3 +65,43 @@ contract {
     ensures normal resource_borrowed(sequence_entry);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AQ9):
+// - `flb_signal_init` (`src/fluent-bit.c:775-790`, `static`, unique): installs
+//   process signal handlers via `signal(...)` (or `SetConsoleCtrlHandler` on
+//   Windows); no arguments, no heap allocations, no synchronous callbacks.
+// - `flb_service_conf_path_set` (`src/fluent-bit.c:822-847`, `static`, unique):
+//   resolves `file` via `realpath(file, NULL)`, frees `path` on all exit paths,
+//   copies the directory prefix into `config->conf_path` (`flb_strdup`) and
+//   `file` into `config->conf_path_file` (`flb_sds_create`), returning `0` or
+//   `-1`. Borrows `config` and `file`.
+// - `generate_yaml_config` (`src/fluent-bit.c:1280-1372`, `static`, unique):
+//   renders `cf` and `config` as YAML onto `stream`, flushes `stream`, and
+//   returns `0` or `-1` without closing `stream` or transferring custody.
+//   Borrows `stream`, `cf`, and `config`.
+
+extern fn flb_signal_init() -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+extern fn flb_service_conf_path_set(config: ptr<mut, u8>,
+                                    file: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(file);
+    ensures normal resource_return_none();
+};
+
+extern fn generate_yaml_config(stream: ptr<mut, u8>,
+                               cf: ptr<mut, u8>,
+                               config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_borrowed(cf);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

@@ -346,3 +346,25 @@ contract {
     ensures normal resource_borrowed(session);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AQ9,
+// `src/http_server/flb_http_server.c:977-1017`, `static`, unique):
+// - `flb_http_server_handoff_attach`: validates `worker_id`, creates
+//   `slot->channel` pipe, registers `&slot->event` on `server->event_loop`
+//   (destroying the pipe on failure), cross-links `slot->server = server`,
+//   `server->balancer = balancer`, and `server->handoff = slot`, marks
+//   `slot->ready = FLB_TRUE`, and returns `0` or `-1`. Borrows `server`,
+//   `balancer`, and `worker_id`; retains `balancer` on `server` and `server`
+//   on `balancer`.
+extern fn flb_http_server_handoff_attach(server: ptr<mut, u8>,
+                                         balancer: ptr<mut, u8>,
+                                         worker_id: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(server);
+    ensures normal resource_borrowed(balancer);
+    ensures normal resource_borrowed(worker_id);
+    ensures normal resource_retained_by(balancer, server);
+    ensures normal resource_retained_by(server, balancer);
+    ensures normal resource_return_none();
+};

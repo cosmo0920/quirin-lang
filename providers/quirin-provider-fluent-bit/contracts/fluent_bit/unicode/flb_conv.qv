@@ -201,3 +201,31 @@ contract {
     ensures normal resource_written(b4);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AQ9,
+// `src/unicode/flb_conv.c:312-366`, `static`, unique):
+// - `try_combined_conversion_from_utf8`: checks whether `*utf_ptr` and its
+//   following UTF-8 character match a combined-character entry in `cmap` via
+//   `bsearch(..., compare3)`; on match, writes the encoded code via
+//   `store_coded_char`, advances `*iso_ptr` and `*utf_ptr`, decrements
+//   `*len_ptr`, and returns the consumed byte count (> 0); otherwise returns
+//   `0` or `-1` on invalid UTF-8. No heap allocation, release, or retention;
+//   borrows all seven arguments.
+extern fn try_combined_conversion_from_utf8(utf_ptr: ptr<mut, ptr<const, u8>>,
+                                            len_ptr: ptr<mut, u8>,
+                                            iso_ptr: ptr<mut, ptr<mut, u8>>,
+                                            first_char_code: u32,
+                                            cmap: ptr<const, u8>,
+                                            cmapsize: i32,
+                                            no_error: bool) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(utf_ptr);
+    ensures normal resource_borrowed(len_ptr);
+    ensures normal resource_borrowed(iso_ptr);
+    ensures normal resource_borrowed(first_char_code);
+    ensures normal resource_borrowed(cmap);
+    ensures normal resource_borrowed(cmapsize);
+    ensures normal resource_borrowed(no_error);
+    ensures normal resource_return_none();
+};

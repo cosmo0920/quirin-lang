@@ -1,0 +1,141 @@
+{
+  "checkers": [
+    {
+      "functions": [
+        "__rb_tree_find_maximum",
+        "__rb_tree_find_minimum",
+        "rb_tree_empty",
+        "rb_tree_find_predecessor",
+        "rb_tree_find_successor",
+        "rb_tree_get_rightmost",
+        "rb_tree_insert",
+        "rb_tree_new_ex",
+        "rb_tree_remove"
+      ],
+      "module": "rbtree/rbtree.qv",
+      "package": "checkers/rbtree-check"
+    }
+  ],
+  "crate": {
+    "contracts": "contracts",
+    "dependencies": [],
+    "modules": [
+      "rbtree/rbtree.qv"
+    ],
+    "name": "quirin-provider-rbtree",
+    "namespace": "rbtree",
+    "published": {},
+    "resource_view": [
+      "rbtree/rbtree.qv"
+    ],
+    "version": "0.1.0"
+  },
+  "functions": [
+    {
+      "arity": 2,
+      "function": "__rb_tree_find_maximum",
+      "module": "rbtree/rbtree.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, ptr<mut, u8>>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "__rb_tree_find_minimum",
+      "module": "rbtree/rbtree.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, ptr<mut, u8>>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "rb_tree_empty",
+      "module": "rbtree/rbtree.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "rb_tree_find_predecessor",
+      "module": "rbtree/rbtree.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, ptr<mut, u8>>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "rb_tree_find_successor",
+      "module": "rbtree/rbtree.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, ptr<mut, u8>>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "rb_tree_get_rightmost",
+      "module": "rbtree/rbtree.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, ptr<mut, u8>>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "rb_tree_insert",
+      "module": "rbtree/rbtree.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "rb_tree_new_ex",
+      "module": "rbtree/rbtree.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "rb_tree_remove",
+      "module": "rbtree/rbtree.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    }
+  ],
+  "overrides": [],
+  "provider_class": "repository_provider",
+  "schema_version": 1
+}

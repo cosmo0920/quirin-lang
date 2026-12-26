@@ -163,3 +163,21 @@ contract {
     ensures normal resource_borrowed(session);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AQ9,
+// `src/http_server/flb_http_server_http1.c:49-58`, `static`, unique):
+// - `dummy_mk_http_request_init`: releases `&request->stream` when
+//   `request->stream.channel != NULL`, zeroes `request`, and initializes it via
+//   `mk_http_request_init(session, request, session->server)` (which stores
+//   unowned `request->session = session` and `session->channel` on
+//   `request->stream`). Borrows `session` and `request`; retains `session` on
+//   `request`.
+extern fn dummy_mk_http_request_init(session: ptr<mut, u8>,
+                                     request: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(session);
+    ensures normal resource_borrowed(request);
+    ensures normal resource_retained_by(session, request);
+    ensures normal resource_return_none();
+};

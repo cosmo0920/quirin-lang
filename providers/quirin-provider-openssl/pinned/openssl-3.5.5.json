@@ -431,12 +431,28 @@
    "declaration": "void ENGINE_set_table_flags(unsigned int flags)",
    "header": "/usr/include/openssl/engine.h"
   },
+  "ENGINE_unregister_DH": {
+   "declaration": "void ENGINE_unregister_DH(ENGINE *e)",
+   "header": "/usr/include/openssl/engine.h"
+  },
   "ENGINE_unregister_DSA": {
    "declaration": "void ENGINE_unregister_DSA(ENGINE *e)",
    "header": "/usr/include/openssl/engine.h"
   },
+  "ENGINE_unregister_RAND": {
+   "declaration": "void ENGINE_unregister_RAND(ENGINE *e)",
+   "header": "/usr/include/openssl/engine.h"
+  },
   "ENGINE_unregister_RSA": {
    "declaration": "void ENGINE_unregister_RSA(ENGINE *e)",
+   "header": "/usr/include/openssl/engine.h"
+  },
+  "ENGINE_unregister_ciphers": {
+   "declaration": "void ENGINE_unregister_ciphers(ENGINE *e)",
+   "header": "/usr/include/openssl/engine.h"
+  },
+  "ENGINE_unregister_digests": {
+   "declaration": "void ENGINE_unregister_digests(ENGINE *e)",
    "header": "/usr/include/openssl/engine.h"
   },
   "ERR_clear_error": {
@@ -679,6 +695,10 @@
    "declaration": "int EVP_MD_xof(const EVP_MD *md)",
    "header": "/usr/include/openssl/evp.h"
   },
+  "EVP_PKEY_asn1_add_alias": {
+   "declaration": "int EVP_PKEY_asn1_add_alias(int to, int from)",
+   "header": "/usr/include/openssl/evp.h"
+  },
   "EVP_PKEY_asn1_copy": {
    "declaration": "void EVP_PKEY_asn1_copy(EVP_PKEY_ASN1_METHOD *dst, const EVP_PKEY_ASN1_METHOD *src)",
    "header": "/usr/include/openssl/evp.h"
@@ -887,6 +907,14 @@
    "declaration": "int RSA_meth_set_flags(RSA_METHOD *meth, int flags)",
    "header": "/usr/include/openssl/rsa.h"
   },
+  "SSL_CTX_add1_to_CA_list": {
+   "declaration": "int SSL_CTX_add1_to_CA_list(SSL_CTX *ctx, const X509 *x)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
+  "SSL_CTX_add_client_CA": {
+   "declaration": "int SSL_CTX_add_client_CA(SSL_CTX *ctx, X509 *x)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
   "SSL_CTX_add_client_custom_ext": {
    "declaration": "int SSL_CTX_add_client_custom_ext(SSL_CTX *ctx, unsigned int ext_type, custom_ext_add_cb add_cb, custom_ext_free_cb free_cb, void *add_arg, custom_ext_parse_cb parse_cb, void *parse_arg)",
    "header": "/usr/include/openssl/ssl.h"
@@ -933,6 +961,10 @@
   },
   "SSL_CTX_get_cert_store": {
    "declaration": "X509_STORE *SSL_CTX_get_cert_store(const SSL_CTX *)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
+  "SSL_CTX_get_client_CA_list": {
+   "declaration": "struct stack_st_X509_NAME *SSL_CTX_get_client_CA_list(const SSL_CTX *s)",
    "header": "/usr/include/openssl/ssl.h"
   },
   "SSL_CTX_get_default_passwd_cb": {
@@ -1209,6 +1241,14 @@
   },
   "SSL_SESSION_set_max_early_data": {
    "declaration": "int SSL_SESSION_set_max_early_data(SSL_SESSION *s, uint32_t max_early_data)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
+  "SSL_add1_to_CA_list": {
+   "declaration": "int SSL_add1_to_CA_list(SSL *ssl, const X509 *x)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
+  "SSL_add_client_CA": {
+   "declaration": "int SSL_add_client_CA(SSL *ssl, X509 *x)",
    "header": "/usr/include/openssl/ssl.h"
   },
   "SSL_check_private_key": {
@@ -1639,6 +1679,10 @@
    "declaration": "X509_STORE_CTX_verify_fn X509_STORE_CTX_get_verify(const X509_STORE_CTX *ctx)",
    "header": "/usr/include/openssl/x509_vfy.h"
   },
+  "X509_STORE_CTX_set_current_cert": {
+   "declaration": "void X509_STORE_CTX_set_current_cert(X509_STORE_CTX *ctx, X509 *x)",
+   "header": "/usr/include/openssl/x509_vfy.h"
+  },
   "X509_STORE_CTX_set_error": {
    "declaration": "void X509_STORE_CTX_set_error(X509_STORE_CTX *ctx, int s)",
    "header": "/usr/include/openssl/x509_vfy.h"
@@ -1713,6 +1757,10 @@
   },
   "X509_STORE_lock": {
    "declaration": "int X509_STORE_lock(X509_STORE *xs)",
+   "header": "/usr/include/openssl/x509_vfy.h"
+  },
+  "X509_STORE_set1_param": {
+   "declaration": "int X509_STORE_set1_param(X509_STORE *xs, const X509_VERIFY_PARAM *pm)",
    "header": "/usr/include/openssl/x509_vfy.h"
   },
   "X509_STORE_set_cert_crl": {

@@ -360,7 +360,19 @@ name = "quirin-bounds-provider-fluent-bit"
 version = "0.1.0"
 
 [[package]]
+name = "quirin-bounds-provider-jansson"
+version = "0.1.0"
+
+[[package]]
+name = "quirin-bounds-provider-jsmn"
+version = "0.1.0"
+
+[[package]]
 name = "quirin-bounds-provider-libc"
+version = "0.1.0"
+
+[[package]]
+name = "quirin-bounds-provider-librdkafka"
 version = "0.1.0"
 
 [[package]]
@@ -368,7 +380,19 @@ name = "quirin-bounds-provider-miniz"
 version = "0.1.0"
 
 [[package]]
+name = "quirin-bounds-provider-mpack"
+version = "0.1.0"
+
+[[package]]
+name = "quirin-bounds-provider-msgpack"
+version = "0.1.0"
+
+[[package]]
 name = "quirin-bounds-provider-snappy"
+version = "0.1.0"
+
+[[package]]
+name = "quirin-bounds-provider-yyjson"
 version = "0.1.0"
 
 [[package]]
@@ -543,6 +567,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "quirin-provider-libbacktrace"
+version = "0.1.0"
+dependencies = [
+ "qcore-schemas",
+ "quirin-provider-plugin",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "quirin-provider-libc"
 version = "0.1.0"
 dependencies = [
@@ -644,6 +678,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "quirin-provider-rbtree"
+version = "0.1.0"
+dependencies = [
+ "qcore-schemas",
+ "quirin-provider-plugin",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "quirin-provider-shared"
 version = "0.1.0"
 dependencies = [
@@ -672,6 +716,16 @@ dependencies = [
 
 [[package]]
 name = "quirin-provider-sqlite"
+version = "0.1.0"
+dependencies = [
+ "qcore-schemas",
+ "quirin-provider-plugin",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "quirin-provider-tutf8e"
 version = "0.1.0"
 dependencies = [
  "qcore-schemas",

@@ -1,0 +1,218 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// TUTF8E (Tiny UTF-8 Encoder) resource-custody contracts
+// (`resource_contract_v1`).
+//
+// Audited against Fluent Bit's vendored `lib/tutf8e`
+// (`da48bebbd878116853252914d9766491449e770f`:
+// `lib/tutf8e/include/tutf8e.h`, `lib/tutf8e/src/tutf8e.c`).
+//
+// TUTF8E performs no dynamic memory allocation or deallocation and retains no
+// caller pointers: `tutf8e_encoder` returns a non-owning pointer to one of 24
+// static `const uint16_t[256]` lookup tables (or `NULL`), and all encoding and
+// length-computation functions operate purely on caller-supplied buffers.
+//
+// ABI projections (`tutf8e.h:12-104`):
+// - `typedef void *TUTF8encoder;` (`const TUTF8encoder` param -> `void *`)
+//   -> `ptr<mut, u8>`
+// - `const uint16_t *`, `const char *` -> `ptr<const, u8>`
+// - `char *`, `size_t *` -> `ptr<mut, u8>`
+// - `size_t` -> `usize`
+// - `int` -> `i32`
+
+// --- Internal API (`tutf8e.h:12-18`, `tutf8e.c:6-143`) ---
+
+// `tutf8e.c:6-32` (`tutf8e.h:12`): scans NUL-terminated `input` against
+// `table` (and optional `invalid` replacement), accumulating byte counts into
+// `*input_length` and `*output_length` in place (untouched if `input` is
+// empty). Returns `TUTF8E_OK` (`0`) or `TUTF8E_INVALID` (`1`).
+extern fn tutf8e_string_length(
+    table: ptr<const, u8>,
+    input: ptr<const, u8>,
+    invalid: ptr<const, u8>,
+    input_length: ptr<mut, u8>,
+    output_length: ptr<mut, u8>
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(table);
+    ensures normal resource_borrowed(input);
+    ensures normal resource_borrowed(invalid);
+    ensures normal resource_borrowed(input_length);
+    ensures normal resource_borrowed(output_length);
+    ensures normal resource_return_none();
+};
+
+// `tutf8e.c:34-52` (`tutf8e.h:13`): computes encoded length via
+// `tutf8e_string_length`, checks `encoded_length + 1 <= *output_length`,
+// delegates to `tutf8e_buffer_encode`, and NUL-terminates `output`. Returns
+// `TUTF8E_OK` (`0`), `TUTF8E_INVALID` (`1`), or `TUTF8E_TOOLONG` (`2`).
+extern fn tutf8e_string_encode(
+    table: ptr<const, u8>,
+    input: ptr<const, u8>,
+    invalid: ptr<const, u8>,
+    output: ptr<mut, u8>,
+    output_length: ptr<mut, u8>
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(table);
+    ensures normal resource_borrowed(input);
+    ensures normal resource_borrowed(invalid);
+    ensures normal resource_borrowed(output);
+    ensures normal resource_borrowed(output_length);
+    ensures normal resource_return_none();
+};
+
+// `tutf8e.c:54-88` (`tutf8e.h:17`): scans `input_length` bytes of `input`
+// against `table` (and optional `invalid` replacement), accumulating the UTF-8
+// byte length into `*output_length` in place (untouched if `input_length == 0`).
+// Returns `TUTF8E_OK` (`0`) or `TUTF8E_INVALID` (`1`).
+extern fn tutf8e_buffer_length(
+    table: ptr<const, u8>,
+    input: ptr<const, u8>,
+    input_length: usize,
+    invalid: ptr<const, u8>,
+    output_length: ptr<mut, u8>
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(table);
+    ensures normal resource_borrowed(input);
+    ensures normal resource_borrowed(input_length);
+    ensures normal resource_borrowed(invalid);
+    ensures normal resource_borrowed(output_length);
+    ensures normal resource_return_none();
+};
+
+// `tutf8e.c:90-143` (`tutf8e.h:18`): encodes `input_length` bytes of `input`
+// into `output` (capacity `*output_length`), updating `*output_length` to the
+// bytes written on `TUTF8E_OK` (`0`). Returns `TUTF8E_OK` (`0`),
+// `TUTF8E_INVALID` (`1`), or `TUTF8E_TOOLONG` (`2`).
+extern fn tutf8e_buffer_encode(
+    table: ptr<const, u8>,
+    input: ptr<const, u8>,
+    input_length: usize,
+    invalid: ptr<const, u8>,
+    output: ptr<mut, u8>,
+    output_length: ptr<mut, u8>
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(table);
+    ensures normal resource_borrowed(input);
+    ensures normal resource_borrowed(input_length);
+    ensures normal resource_borrowed(invalid);
+    ensures normal resource_borrowed(output);
+    ensures normal resource_borrowed(output_length);
+    ensures normal resource_return_none();
+};
+
+// --- Public API (`tutf8e.h:28-104`, `tutf8e.c:651-680`) ---
+
+// `tutf8e.c:651-680` (`tutf8e.h:28`): matches `encoding` via `strcmp` against
+// 24 supported character-set names and returns a non-owning pointer to a static
+// `const uint16_t[256]` lookup table, or `NULL` if unsupported. Callers must
+// never free the returned handle.
+extern fn tutf8e_encoder(encoding: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(encoding);
+    ensures normal resource_return_none();
+};
+
+// `tutf8e.h:45-48` (`static inline`): forwards directly to
+// `tutf8e_string_length((const uint16_t *) encoder, input, invalid,
+// input_length, output_length)`.
+extern fn tutf8e_encoder_string_length(
+    encoder: ptr<mut, u8>,
+    input: ptr<const, u8>,
+    invalid: ptr<const, u8>,
+    input_length: ptr<mut, u8>,
+    output_length: ptr<mut, u8>
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(encoder);
+    ensures normal resource_borrowed(input);
+    ensures normal resource_borrowed(invalid);
+    ensures normal resource_borrowed(input_length);
+    ensures normal resource_borrowed(output_length);
+    ensures normal resource_return_none();
+};
+
+// `tutf8e.h:64-67` (`static inline`): forwards directly to
+// `tutf8e_string_encode((const uint16_t *) encoder, input, invalid, output,
+// output_length)`.
+extern fn tutf8e_encoder_string_encode(
+    encoder: ptr<mut, u8>,
+    input: ptr<const, u8>,
+    invalid: ptr<const, u8>,
+    output: ptr<mut, u8>,
+    output_length: ptr<mut, u8>
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(encoder);
+    ensures normal resource_borrowed(input);
+    ensures normal resource_borrowed(invalid);
+    ensures normal resource_borrowed(output);
+    ensures normal resource_borrowed(output_length);
+    ensures normal resource_return_none();
+};
+
+// `tutf8e.h:82-85` (`static inline`): forwards directly to
+// `tutf8e_buffer_length((const uint16_t *) encoder, input, input_length,
+// invalid, length)` (note `invalid` precedes `input_length` in this wrapper).
+extern fn tutf8e_encoder_buffer_length(
+    encoder: ptr<mut, u8>,
+    input: ptr<const, u8>,
+    invalid: ptr<const, u8>,
+    input_length: usize,
+    length: ptr<mut, u8>
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(encoder);
+    ensures normal resource_borrowed(input);
+    ensures normal resource_borrowed(invalid);
+    ensures normal resource_borrowed(input_length);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_return_none();
+};
+
+// `tutf8e.h:101-104` (`static inline`): forwards directly to
+// `tutf8e_buffer_encode((const uint16_t *) encoder, input, input_length,
+// invalid, output, output_length)`.
+extern fn tutf8e_encoder_buffer_encode(
+    encoder: ptr<mut, u8>,
+    input: ptr<const, u8>,
+    input_length: usize,
+    invalid: ptr<const, u8>,
+    output: ptr<mut, u8>,
+    output_length: ptr<mut, u8>
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(encoder);
+    ensures normal resource_borrowed(input);
+    ensures normal resource_borrowed(input_length);
+    ensures normal resource_borrowed(invalid);
+    ensures normal resource_borrowed(output);
+    ensures normal resource_borrowed(output_length);
+    ensures normal resource_return_none();
+};

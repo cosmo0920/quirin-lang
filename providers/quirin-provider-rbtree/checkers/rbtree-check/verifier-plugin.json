@@ -1,0 +1,50 @@
+{
+  "plugin_id": "rbtree.contract_check",
+  "package_version": "0.1.0",
+  "protocol_versions": [
+    1
+  ],
+  "evidence_versions": [
+    2
+  ],
+  "entrypoint": {
+    "kind": "executable",
+    "path": "quirin-rbtree-check"
+  },
+  "package_digest": "bc8aab3328c285ed63451268e570895ed34fd1fd34fde82525a3d5238abf52b5",
+  "targets": [
+    {
+      "library": "rbtree",
+      "revisions": [
+        "0.1.0"
+      ],
+      "profiles": [
+        "user-contract"
+      ],
+      "dialects": [
+        "qcore-resource-v1"
+      ],
+      "platforms": [
+        "*"
+      ],
+      "backends": [
+        "quirin-audit"
+      ]
+    }
+  ],
+  "capabilities": [
+    "resource_contracts"
+  ],
+  "required_foreign_summaries": [],
+  "required_observation_hooks": [],
+  "filesystem_inputs": [],
+  "network_access": false,
+  "limits": {
+    "timeout_ms": 10000,
+    "memory_bytes": 268435456,
+    "output_bytes": 4194304
+  },
+  "trust_class": "third_party",
+  "certificate_checker": "rbtree.contract_check.claims_only",
+  "lean_theorem_family": "QCore.ResourceCalls"
+}

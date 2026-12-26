@@ -1,0 +1,42 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+#import std.contract.bounds;
+
+// jsmn (`lib/jsmn/jsmn.h`, `lib/jsmn/jsmn.c`) array-bounds refinement
+// contracts (`c.array.refinement.v1`), audited against Fluent Bit
+// `da48bebbd878116853252914d9766491449e770f` (Wave AQ Card AQ6).
+
+// `jsmn.h:99-100`, `jsmn.h:269-462`:
+// Reads `js` only at indices `parser->pos < len` and, when `tokens != NULL`,
+// allocates and indexes `tokens` only at indices `< num_tokens` (guarded by
+// `parser->toknext >= num_tokens` in `jsmn_alloc_token`). Note: when
+// `tokens == NULL`, `jsmn_parse` counts all tokens without bounding by
+// `num_tokens`, and on error it may return `-1`, `-2`, or `-3`, so no
+// `ret_le` / `ret_signed_le` clause is claimed.
+extern fn jsmn_parse(
+    parser: ptr<mut, u8>,
+    js: ptr<const, u8>,
+    len: usize,
+    tokens: ptr<mut, u8>,
+    num_tokens: u32
+) -> i32
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds {
+        extent #js >= #len;
+        extent #tokens >= #num_tokens;
+    };
+};

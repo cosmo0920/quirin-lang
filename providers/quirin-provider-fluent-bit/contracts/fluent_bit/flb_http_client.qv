@@ -801,3 +801,20 @@ contract {
     ensures normal resource_borrowed(c);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AQ9,
+// `src/flb_http_client.c:1612-1635`, `static`, unique):
+// - `http_client_bind_connection`: binds unowned `c->u_conn = u_conn` and
+//   temporarily redirects `u_conn->net = &c->request_net_setup` (updating
+//   socket timeout via `http_client_update_connection_io_timeout`). Borrows
+//   `c` and `u_conn`; retains `u_conn` on `c` and `c` on `u_conn`.
+extern fn http_client_bind_connection(c: ptr<mut, u8>,
+                                      u_conn: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_borrowed(u_conn);
+    ensures normal resource_retained_by(u_conn, c);
+    ensures normal resource_retained_by(c, u_conn);
+    ensures normal resource_return_none();
+};

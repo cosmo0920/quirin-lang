@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "checkers": [
+    {
+      "functions": [
+        "tutf8e_buffer_encode",
+        "tutf8e_buffer_length",
+        "tutf8e_encoder",
+        "tutf8e_encoder_buffer_encode",
+        "tutf8e_encoder_buffer_length",
+        "tutf8e_encoder_string_encode",
+        "tutf8e_encoder_string_length",
+        "tutf8e_string_encode",
+        "tutf8e_string_length"
+      ],
+      "module": "tutf8e/tutf8e.qv",
+      "package": "checkers/tutf8e-check"
+    }
+  ],
+  "overrides": []
+}

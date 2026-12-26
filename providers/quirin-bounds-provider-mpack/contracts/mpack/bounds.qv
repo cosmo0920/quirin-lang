@@ -1,0 +1,207 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+#import std.contract.bounds;
+
+// MPack (mpack-amalgamation 1.1.1) array-bounds refinement contracts
+// (`c.array.refinement.v1`). Audited against Fluent Bit
+// da48bebbd878116853252914d9766491449e770f
+// (`lib/mpack-amalgamation-1.1.1/src/mpack/mpack.h` and `mpack.c`).
+
+// --- Reader & Writer Initialization ---
+
+extern fn mpack_reader_init_data(
+    reader: ptr<mut, u8>,
+    data: ptr<const, u8>,
+    count: usize
+) -> unit
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds extent #data >= #count;
+};
+
+extern fn mpack_reader_init(
+    reader: ptr<mut, u8>,
+    buffer: ptr<mut, u8>,
+    size: usize,
+    count: usize
+) -> unit
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds {
+        extent #buffer >= #size;
+        extent #buffer >= #count;
+    };
+};
+
+extern fn mpack_writer_init(
+    writer: ptr<mut, u8>,
+    buffer: ptr<mut, u8>,
+    size: usize
+) -> unit
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds extent #buffer >= #size;
+};
+
+// --- Reader Buffer & String Extraction ---
+
+extern fn mpack_read_bytes(
+    reader: ptr<mut, u8>,
+    p: ptr<mut, u8>,
+    count: usize
+) -> unit
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds extent #p >= #count;
+};
+
+extern fn mpack_read_utf8(
+    reader: ptr<mut, u8>,
+    p: ptr<mut, u8>,
+    byte_count: usize
+) -> unit
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds extent #p >= #byte_count;
+};
+
+// Note (fail-closed): `byte_count` is checked against `buffer_size` inside
+// `mpack_read_cstr_unchecked` (`mpack_error_too_big` if `byte_count >= buffer_size`),
+// so only `extent #buf >= #buffer_size` is required of the caller's buffer.
+extern fn mpack_read_cstr(
+    reader: ptr<mut, u8>,
+    buf: ptr<mut, u8>,
+    buffer_size: usize,
+    byte_count: usize
+) -> unit
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds extent #buf >= #buffer_size;
+};
+
+// Returns `(size_t)(reader->end - reader->data)` or `0` on error.
+extern fn mpack_reader_remaining(
+    reader: ptr<mut, u8>,
+    data: ptr<mut, ptr<const, u8>>
+) -> usize
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds ret_range 0..18446744073709551615;
+};
+
+// --- Writer Buffer & Payload Encoding ---
+
+extern fn mpack_write_bytes(
+    writer: ptr<mut, u8>,
+    data: ptr<const, u8>,
+    count: usize
+) -> unit
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds extent #data >= #count;
+};
+
+extern fn mpack_write_str(
+    writer: ptr<mut, u8>,
+    str_: ptr<const, u8>,
+    length: u32
+) -> unit
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds extent #str_ >= #length;
+};
+
+extern fn mpack_write_utf8(
+    writer: ptr<mut, u8>,
+    str_: ptr<const, u8>,
+    length: u32
+) -> unit
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds extent #str_ >= #length;
+};
+
+extern fn mpack_write_bin(
+    writer: ptr<mut, u8>,
+    data: ptr<const, u8>,
+    count: u32
+) -> unit
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds extent #data >= #count;
+};
+
+extern fn mpack_write_object_bytes(
+    writer: ptr<mut, u8>,
+    data: ptr<const, u8>,
+    bytes: usize
+) -> unit
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds extent #data >= #bytes;
+};
+
+// --- Expect Buffer API ---
+
+// `mpack.c:4557-4575`: returns `0` on error or `length > bufsize`, otherwise
+// copies `length <= bufsize` bytes into `buf` and returns `length`.
+extern fn mpack_expect_str_buf(
+    reader: ptr<mut, u8>,
+    buf: ptr<mut, u8>,
+    bufsize: usize
+) -> usize
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds {
+        extent #buf >= #bufsize;
+        ret_le #bufsize;
+    };
+};
+
+extern fn mpack_expect_cstr(
+    reader: ptr<mut, u8>,
+    buf: ptr<mut, u8>,
+    size: usize
+) -> unit
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds extent #buf >= #size;
+};
+
+// `mpack.c:4598-4613`: returns `0` on error or `binsize > bufsize`, otherwise
+// copies `binsize <= bufsize` bytes into `buf` and returns `binsize`.
+extern fn mpack_expect_bin_buf(
+    reader: ptr<mut, u8>,
+    buf: ptr<mut, u8>,
+    size: usize
+) -> usize
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds {
+        extent #buf >= #size;
+        ret_le #size;
+    };
+};
+
+extern fn mpack_expect_bin_size_buf(
+    reader: ptr<mut, u8>,
+    buf: ptr<mut, u8>,
+    size: u32
+) -> unit
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds extent #buf >= #size;
+};

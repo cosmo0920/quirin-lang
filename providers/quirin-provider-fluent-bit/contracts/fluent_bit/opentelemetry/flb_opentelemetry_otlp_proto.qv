@@ -239,3 +239,51 @@ contract {
     ensures normal resource_retained_by(arena, scope);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AQ9,
+// `src/opentelemetry/flb_opentelemetry_otlp_proto.c`, single `static`
+// definitions across the tree):
+// - `log_record_set_body_and_attributes` (`:853-902`): populates `record->body`
+//   and optional `record->attributes` from `event->body` using allocations in
+//   `arena` (`msgpack_object_to_otlp_any_value`,
+//   `msgpack_map_to_otlp_kvarray_filtered`, `append_kvarrays`), returning `0`
+//   or `-1`. Borrows all six arguments; `arena` is retained by `record`.
+// - `log_record_to_proto` (`:1243-1354`): populates timestamps, severity,
+//   attributes, trace/span IDs, and body on `record` from `event` using
+//   allocations in `arena`, returning `0` or `-1`. Borrows all six arguments;
+//   `arena` is retained by `record`.
+extern fn log_record_set_body_and_attributes(arena: ptr<mut, u8>,
+                                             record: ptr<mut, u8>,
+                                             event: ptr<mut, u8>,
+                                             logs_body_keys: ptr<mut, ptr<const, u8>>,
+                                             logs_body_key_count: usize,
+                                             logs_body_key_attributes: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(arena);
+    ensures normal resource_borrowed(record);
+    ensures normal resource_borrowed(event);
+    ensures normal resource_borrowed(logs_body_keys);
+    ensures normal resource_borrowed(logs_body_key_count);
+    ensures normal resource_borrowed(logs_body_key_attributes);
+    ensures normal resource_retained_by(arena, record);
+    ensures normal resource_return_none();
+};
+
+extern fn log_record_to_proto(arena: ptr<mut, u8>,
+                              record: ptr<mut, u8>,
+                              event: ptr<mut, u8>,
+                              logs_body_keys: ptr<mut, ptr<const, u8>>,
+                              logs_body_key_count: usize,
+                              logs_body_key_attributes: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(arena);
+    ensures normal resource_borrowed(record);
+    ensures normal resource_borrowed(event);
+    ensures normal resource_borrowed(logs_body_keys);
+    ensures normal resource_borrowed(logs_body_key_count);
+    ensures normal resource_borrowed(logs_body_key_attributes);
+    ensures normal resource_retained_by(arena, record);
+    ensures normal resource_return_none();
+};

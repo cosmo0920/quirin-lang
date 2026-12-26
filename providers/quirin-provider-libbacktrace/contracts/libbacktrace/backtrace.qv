@@ -1,0 +1,169 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Wave AQ Card AQ8: audited `resource_contract_v1` contracts for the public
+// libbacktrace API (`lib/libbacktrace-b9e4006/backtrace.h`, `state.c`,
+// `backtrace.c`, `simple.c`, `print.c`, `fileline.c`, `alloc.c`, `mmap.c`) at
+// Fluent Bit `da48bebbd878116853252914d9766491449e770f`.
+//
+// Callback signatures from `backtrace.h`:
+// - `backtrace_error_callback`:
+//     `void (*)(void *data, const char *msg, int errnum)`
+// - `backtrace_full_callback`:
+//     `int (*)(void *data, uintptr_t pc, const char *filename, int lineno, const char *function)`
+//     (`filename` and `function` may be NULL when unavailable -> `supplied_nullable`)
+// - `backtrace_simple_callback`:
+//     `int (*)(void *data, uintptr_t pc)`
+// - `backtrace_syminfo_callback`:
+//     `void (*)(void *data, uintptr_t pc, const char *symname, uintptr_t symval, uintptr_t symsize)`
+//     (`symname` may be NULL when symbol is not found -> `supplied_nullable`)
+//
+// Note: `pcinfo.c` and `syminfo.c` do not exist in `libbacktrace-b9e4006`;
+// both `backtrace_pcinfo` and `backtrace_syminfo` are implemented in
+// `fileline.c:356-383`.
+
+// `backtrace_create_state` (`backtrace.h:85-87`, `state.c:45-72`):
+// Allocates a `struct backtrace_state` via `backtrace_alloc` (`mmap` or
+// `malloc`) and returns it, or `NULL` on failure (permanent state; there is no
+// `backtrace_free_state`). Copies `filename` into `state->filename` without
+// duplicating it (`backtrace.h:69-70`: must point to a permanent buffer),
+// retaining `filename` for the lifetime of `result` when non-null. May invoke
+// `error_callback(data, msg, errnum)` synchronously on error without retaining
+// `error_callback` or `data`.
+extern fn backtrace_create_state(filename: ptr<const, u8>,
+                                 threaded: i32,
+                                 error_callback: fnptr,
+                                 data: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(filename);
+    ensures normal resource_borrowed(threaded);
+    ensures normal resource_borrowed(error_callback);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_retained_by(filename, result, nullable);
+    ensures normal resource_callback_invoked(error_callback, data, _, _);
+    ensures normal resource_return_owned(nullable);
+};
+
+// `backtrace_full` (`backtrace.h:111-114`, `backtrace.c:98-129`):
+// Unwinds the stack skipping `skip + 1` frames using stack-local
+// `struct backtrace_data`, temporarily probing `backtrace_alloc`/`backtrace_free`
+// (4096 bytes), and synchronously invokes `callback(data, pc, filename, lineno,
+// function)` (with `filename` and `function` possibly NULL) and/or
+// `error_callback(data, msg, errnum)` via `backtrace_pcinfo`. Retains none of
+// its arguments; borrows all parameters and returns the callback status (`i32`).
+extern fn backtrace_full(state: ptr<mut, u8>,
+                         skip: i32,
+                         callback: fnptr,
+                         error_callback: fnptr,
+                         data: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(state);
+    ensures normal resource_borrowed(skip);
+    ensures normal resource_borrowed(callback);
+    ensures normal resource_borrowed(error_callback);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_callback_invoked(callback, data, _, supplied_nullable, _, supplied_nullable);
+    ensures normal resource_callback_invoked(error_callback, data, _, _);
+    ensures normal resource_return_none();
+};
+
+// `backtrace_simple` (`backtrace.h:131-134`, `simple.c:94-108`):
+// Unwinds the stack skipping `skip + 1` frames using stack-local
+// `struct backtrace_simple_data` and synchronously invokes `callback(data, pc)`
+// (or `error_callback(data, msg, errnum)` on platforms without unwind support).
+// Retains none of its arguments; borrows all parameters and returns `i32`.
+extern fn backtrace_simple(state: ptr<mut, u8>,
+                           skip: i32,
+                           callback: fnptr,
+                           error_callback: fnptr,
+                           data: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(state);
+    ensures normal resource_borrowed(skip);
+    ensures normal resource_borrowed(callback);
+    ensures normal resource_borrowed(error_callback);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_callback_invoked(callback, data, _);
+    ensures normal resource_callback_invoked(error_callback, data, _, _);
+    ensures normal resource_return_none();
+};
+
+// `backtrace_print` (`backtrace.h:141`, `print.c:108-117`):
+// Formats the current backtrace to `f` (`FILE *`) using internal static
+// callbacks (`print_callback`, `error_callback`) over a stack-local
+// `struct print_data`. Never closes or retains `f` or `state`; borrows all
+// parameters and returns `unit`.
+extern fn backtrace_print(state: ptr<mut, u8>,
+                          skip: i32,
+                          f: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(state);
+    ensures normal resource_borrowed(skip);
+    ensures normal resource_borrowed(f);
+    ensures normal resource_return_none();
+};
+
+// `backtrace_pcinfo` (`backtrace.h:152-155`, `fileline.c:356-367`):
+// Lazily initializes `state` file/line metadata via `fileline_initialize` and
+// dispatches `state->fileline_fn` for `pc` (`uintptr_t` -> `usize`),
+// synchronously invoking `callback(data, pc, filename, lineno, function)` (with
+// `filename` and `function` possibly NULL) and/or `error_callback(data, msg,
+// errnum)`. Retains none of its arguments; borrows all parameters and returns
+// `i32`.
+extern fn backtrace_pcinfo(state: ptr<mut, u8>,
+                           pc: usize,
+                           callback: fnptr,
+                           error_callback: fnptr,
+                           data: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(state);
+    ensures normal resource_borrowed(pc);
+    ensures normal resource_borrowed(callback);
+    ensures normal resource_borrowed(error_callback);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_callback_invoked(callback, data, _, supplied_nullable, _, supplied_nullable);
+    ensures normal resource_callback_invoked(error_callback, data, _, _);
+    ensures normal resource_return_none();
+};
+
+// `backtrace_syminfo` (`backtrace.h:177-180`, `fileline.c:371-383`):
+// Lazily initializes `state` symbol metadata via `fileline_initialize` and
+// dispatches `state->syminfo_fn` for `addr` (`uintptr_t` -> `usize`),
+// synchronously invoking `callback(data, pc, symname, symval, symsize)` (with
+// `symname` possibly NULL) or `error_callback(data, msg, errnum)`. Retains none
+// of its arguments; borrows all parameters and returns `1` on success or `0` on
+// failure (`i32`).
+extern fn backtrace_syminfo(state: ptr<mut, u8>,
+                            addr: usize,
+                            callback: fnptr,
+                            error_callback: fnptr,
+                            data: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(state);
+    ensures normal resource_borrowed(addr);
+    ensures normal resource_borrowed(callback);
+    ensures normal resource_borrowed(error_callback);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_callback_invoked(callback, data, _, supplied_nullable, _, _);
+    ensures normal resource_callback_invoked(error_callback, data, _, _);
+    ensures normal resource_return_none();
+};

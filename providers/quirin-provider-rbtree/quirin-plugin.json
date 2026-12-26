@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "checkers": [
+    {
+      "functions": [
+        "__rb_tree_find_maximum",
+        "__rb_tree_find_minimum",
+        "rb_tree_empty",
+        "rb_tree_find_predecessor",
+        "rb_tree_find_successor",
+        "rb_tree_get_rightmost",
+        "rb_tree_insert",
+        "rb_tree_new_ex",
+        "rb_tree_remove"
+      ],
+      "module": "rbtree/rbtree.qv",
+      "package": "checkers/rbtree-check"
+    }
+  ],
+  "overrides": []
+}

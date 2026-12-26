@@ -1,0 +1,8 @@
+[package]
+name = "quirin-bounds-provider-jsmn"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "jsmn JSON tokenizer array-bounds refinement contract provider (c.array.refinement.v1)"
+
+[dependencies]

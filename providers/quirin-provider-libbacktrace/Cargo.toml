@@ -1,0 +1,19 @@
+[package]
+name = "quirin-provider-libbacktrace"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Quirin resource-custody contract plugin for libbacktrace (stack backtraces)"
+
+[package.metadata.quirin]
+load-path = "user"
+
+[dependencies]
+qcore-schemas = { workspace = true }
+quirin-provider-plugin.workspace = true
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[[bin]]
+name = "quirin-libbacktrace-check"
+path = "src/bin/libbacktrace_check.rs"

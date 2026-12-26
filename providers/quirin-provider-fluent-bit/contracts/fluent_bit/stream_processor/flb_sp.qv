@@ -277,3 +277,19 @@ contract {
     ensures normal resource_borrowed(query);
     ensures normal resource_return_borrowed_from(sp, nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AQ9,
+// `src/stream_processor/flb_sp.c:146-172`, `static`, unique):
+// - `sp_task_to_instance`: walks `&sp->config->inputs` looking up
+//   `task->cmd->source_name`, stores unowned `task->source_instance = in` on
+//   match and returns `0`, or returns `-1` if unmatched or not a stream source.
+//   Borrows `task` and `sp`; retains `sp` on `task`.
+extern fn sp_task_to_instance(task: ptr<mut, u8>,
+                              sp: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(task);
+    ensures normal resource_borrowed(sp);
+    ensures normal resource_retained_by(sp, task);
+    ensures normal resource_return_none();
+};

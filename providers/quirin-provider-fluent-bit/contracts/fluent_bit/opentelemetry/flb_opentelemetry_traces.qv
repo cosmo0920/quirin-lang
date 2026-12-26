@@ -104,3 +104,24 @@ contract {
     ensures normal resource_on_return(ne, 0, resource_written(error_status));
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AQ9,
+// `src/opentelemetry/flb_opentelemetry_traces.c:496-760`, `static`, unique):
+// - `process_spans`: iterates `spans->via.array`, creates `ctr`-owned spans on
+//   `scope_span` via `ctr_span_create`, deep-copies IDs, attributes, events,
+//   links, schema URL, and status (destroying all temporary `cfl_sds_t`
+//   strings on every path), writes `*error_status` (when non-NULL) on `-1`
+//   return, and returns `0` or `-1`. Borrows all four arguments.
+extern fn process_spans(ctr: ptr<mut, u8>,
+                        scope_span: ptr<mut, u8>,
+                        spans: ptr<mut, u8>,
+                        error_status: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctr);
+    ensures normal resource_borrowed(scope_span);
+    ensures normal resource_borrowed(spans);
+    ensures normal resource_borrowed(error_status);
+    ensures normal resource_on_return(ne, 0, resource_written(error_status));
+    ensures normal resource_return_none();
+};

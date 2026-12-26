@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "checkers": [
+    {
+      "functions": [
+        "backtrace_create_state",
+        "backtrace_full",
+        "backtrace_pcinfo",
+        "backtrace_print",
+        "backtrace_simple",
+        "backtrace_syminfo"
+      ],
+      "module": "libbacktrace/backtrace.qv",
+      "package": "checkers/libbacktrace-check"
+    }
+  ],
+  "overrides": []
+}

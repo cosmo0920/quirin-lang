@@ -662,3 +662,30 @@ contract {
     ensures normal resource_borrowed(span);
     ensures normal resource_return_borrowed_from(doc, nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AQ9,
+// `src/opentelemetry/flb_opentelemetry_otlp_json.c:1368-1384`, `static`, unique):
+// - `extract_log_body_value`: selects a candidate msgpack value via
+//   `find_log_body_candidate` (optionally writing `*matched_key` with an
+//   element from `logs_body_keys` and `*matched_key_length` with its length)
+//   and converts it into a `doc`-owned mutable JSON value via
+//   `msgpack_object_to_otlp_any_value(doc, candidate)`. Borrows all six
+//   arguments; derives nullable `*matched_key` from `logs_body_keys`; returns
+//   a nullable pointer borrowed from `doc`.
+extern fn extract_log_body_value(doc: ptr<mut, u8>,
+                                 body: ptr<mut, u8>,
+                                 logs_body_keys: ptr<const, u8>,
+                                 logs_body_key_count: usize,
+                                 matched_key: ptr<mut, ptr<const, u8>>,
+                                 matched_key_length: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(doc);
+    ensures normal resource_borrowed(body);
+    ensures normal resource_borrowed(logs_body_keys);
+    ensures normal resource_borrowed(logs_body_key_count);
+    ensures normal resource_borrowed(matched_key);
+    ensures normal resource_out_derived(matched_key, logs_body_keys, nullable);
+    ensures normal resource_borrowed(matched_key_length);
+    ensures normal resource_return_borrowed_from(doc, nullable);
+};

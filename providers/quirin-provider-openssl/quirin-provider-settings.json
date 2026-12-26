@@ -532,8 +532,12 @@
         "ENGINE_get_table_flags",
         "ENGINE_set_flags",
         "ENGINE_set_table_flags",
+        "ENGINE_unregister_DH",
         "ENGINE_unregister_DSA",
-        "ENGINE_unregister_RSA"
+        "ENGINE_unregister_RAND",
+        "ENGINE_unregister_RSA",
+        "ENGINE_unregister_ciphers",
+        "ENGINE_unregister_digests"
       ],
       "module": "openssl/engine.qv",
       "package": "checkers/openssl-check"
@@ -669,6 +673,7 @@
         "EVP_CIPHER_meth_set_flags",
         "EVP_CIPHER_meth_set_impl_ctx_size",
         "EVP_CIPHER_meth_set_iv_length",
+        "EVP_PKEY_asn1_add_alias",
         "EVP_PKEY_asn1_copy",
         "EVP_PKEY_asn1_free",
         "EVP_PKEY_asn1_new",
@@ -712,6 +717,7 @@
         "EVP_CIPHER_meth_set_flags",
         "EVP_CIPHER_meth_set_impl_ctx_size",
         "EVP_CIPHER_meth_set_iv_length",
+        "EVP_PKEY_asn1_add_alias",
         "EVP_PKEY_asn1_copy",
         "EVP_PKEY_asn1_free",
         "EVP_PKEY_asn1_new",
@@ -755,6 +761,7 @@
         "EVP_CIPHER_meth_set_flags",
         "EVP_CIPHER_meth_set_impl_ctx_size",
         "EVP_CIPHER_meth_set_iv_length",
+        "EVP_PKEY_asn1_add_alias",
         "EVP_PKEY_asn1_copy",
         "EVP_PKEY_asn1_free",
         "EVP_PKEY_asn1_new",
@@ -798,6 +805,7 @@
         "EVP_CIPHER_meth_set_flags",
         "EVP_CIPHER_meth_set_impl_ctx_size",
         "EVP_CIPHER_meth_set_iv_length",
+        "EVP_PKEY_asn1_add_alias",
         "EVP_PKEY_asn1_copy",
         "EVP_PKEY_asn1_free",
         "EVP_PKEY_asn1_new",
@@ -841,6 +849,7 @@
         "EVP_CIPHER_meth_set_flags",
         "EVP_CIPHER_meth_set_impl_ctx_size",
         "EVP_CIPHER_meth_set_iv_length",
+        "EVP_PKEY_asn1_add_alias",
         "EVP_PKEY_asn1_copy",
         "EVP_PKEY_asn1_free",
         "EVP_PKEY_asn1_new",
@@ -2120,6 +2129,8 @@
         "SSL_SESSION_get_max_early_data",
         "SSL_SESSION_set1_ticket_appdata",
         "SSL_SESSION_set_max_early_data",
+        "SSL_add1_to_CA_list",
+        "SSL_add_client_CA",
         "SSL_check_private_key",
         "SSL_clear_options",
         "SSL_client_hello_get0_legacy_version",
@@ -2183,6 +2194,8 @@
         "SSL_SESSION_get_max_early_data",
         "SSL_SESSION_set1_ticket_appdata",
         "SSL_SESSION_set_max_early_data",
+        "SSL_add1_to_CA_list",
+        "SSL_add_client_CA",
         "SSL_check_private_key",
         "SSL_clear_options",
         "SSL_client_hello_get0_legacy_version",
@@ -2246,6 +2259,8 @@
         "SSL_SESSION_get_max_early_data",
         "SSL_SESSION_set1_ticket_appdata",
         "SSL_SESSION_set_max_early_data",
+        "SSL_add1_to_CA_list",
+        "SSL_add_client_CA",
         "SSL_check_private_key",
         "SSL_clear_options",
         "SSL_client_hello_get0_legacy_version",
@@ -2309,6 +2324,8 @@
         "SSL_SESSION_get_max_early_data",
         "SSL_SESSION_set1_ticket_appdata",
         "SSL_SESSION_set_max_early_data",
+        "SSL_add1_to_CA_list",
+        "SSL_add_client_CA",
         "SSL_check_private_key",
         "SSL_clear_options",
         "SSL_client_hello_get0_legacy_version",
@@ -2372,6 +2389,8 @@
         "SSL_SESSION_get_max_early_data",
         "SSL_SESSION_set1_ticket_appdata",
         "SSL_SESSION_set_max_early_data",
+        "SSL_add1_to_CA_list",
+        "SSL_add_client_CA",
         "SSL_check_private_key",
         "SSL_clear_options",
         "SSL_client_hello_get0_legacy_version",
@@ -2435,6 +2454,8 @@
         "SSL_SESSION_get_max_early_data",
         "SSL_SESSION_set1_ticket_appdata",
         "SSL_SESSION_set_max_early_data",
+        "SSL_add1_to_CA_list",
+        "SSL_add_client_CA",
         "SSL_check_private_key",
         "SSL_clear_options",
         "SSL_client_hello_get0_legacy_version",
@@ -2498,6 +2519,8 @@
         "SSL_SESSION_get_max_early_data",
         "SSL_SESSION_set1_ticket_appdata",
         "SSL_SESSION_set_max_early_data",
+        "SSL_add1_to_CA_list",
+        "SSL_add_client_CA",
         "SSL_check_private_key",
         "SSL_clear_options",
         "SSL_client_hello_get0_legacy_version",
@@ -2561,6 +2584,8 @@
         "SSL_SESSION_get_max_early_data",
         "SSL_SESSION_set1_ticket_appdata",
         "SSL_SESSION_set_max_early_data",
+        "SSL_add1_to_CA_list",
+        "SSL_add_client_CA",
         "SSL_check_private_key",
         "SSL_clear_options",
         "SSL_client_hello_get0_legacy_version",
@@ -2624,6 +2649,8 @@
         "SSL_SESSION_get_max_early_data",
         "SSL_SESSION_set1_ticket_appdata",
         "SSL_SESSION_set_max_early_data",
+        "SSL_add1_to_CA_list",
+        "SSL_add_client_CA",
         "SSL_check_private_key",
         "SSL_clear_options",
         "SSL_client_hello_get0_legacy_version",
@@ -2687,6 +2714,8 @@
         "SSL_SESSION_get_max_early_data",
         "SSL_SESSION_set1_ticket_appdata",
         "SSL_SESSION_set_max_early_data",
+        "SSL_add1_to_CA_list",
+        "SSL_add_client_CA",
         "SSL_check_private_key",
         "SSL_clear_options",
         "SSL_client_hello_get0_legacy_version",
@@ -2750,6 +2779,8 @@
         "SSL_SESSION_get_max_early_data",
         "SSL_SESSION_set1_ticket_appdata",
         "SSL_SESSION_set_max_early_data",
+        "SSL_add1_to_CA_list",
+        "SSL_add_client_CA",
         "SSL_check_private_key",
         "SSL_clear_options",
         "SSL_client_hello_get0_legacy_version",
@@ -2813,6 +2844,8 @@
         "SSL_SESSION_get_max_early_data",
         "SSL_SESSION_set1_ticket_appdata",
         "SSL_SESSION_set_max_early_data",
+        "SSL_add1_to_CA_list",
+        "SSL_add_client_CA",
         "SSL_check_private_key",
         "SSL_clear_options",
         "SSL_client_hello_get0_legacy_version",
@@ -2876,6 +2909,8 @@
         "SSL_SESSION_get_max_early_data",
         "SSL_SESSION_set1_ticket_appdata",
         "SSL_SESSION_set_max_early_data",
+        "SSL_add1_to_CA_list",
+        "SSL_add_client_CA",
         "SSL_check_private_key",
         "SSL_clear_options",
         "SSL_client_hello_get0_legacy_version",
@@ -2939,6 +2974,8 @@
         "SSL_SESSION_get_max_early_data",
         "SSL_SESSION_set1_ticket_appdata",
         "SSL_SESSION_set_max_early_data",
+        "SSL_add1_to_CA_list",
+        "SSL_add_client_CA",
         "SSL_check_private_key",
         "SSL_clear_options",
         "SSL_client_hello_get0_legacy_version",
@@ -3002,6 +3039,8 @@
         "SSL_SESSION_get_max_early_data",
         "SSL_SESSION_set1_ticket_appdata",
         "SSL_SESSION_set_max_early_data",
+        "SSL_add1_to_CA_list",
+        "SSL_add_client_CA",
         "SSL_check_private_key",
         "SSL_clear_options",
         "SSL_client_hello_get0_legacy_version",
@@ -3065,6 +3104,8 @@
         "SSL_SESSION_get_max_early_data",
         "SSL_SESSION_set1_ticket_appdata",
         "SSL_SESSION_set_max_early_data",
+        "SSL_add1_to_CA_list",
+        "SSL_add_client_CA",
         "SSL_check_private_key",
         "SSL_clear_options",
         "SSL_client_hello_get0_legacy_version",
@@ -3128,6 +3169,8 @@
         "SSL_SESSION_get_max_early_data",
         "SSL_SESSION_set1_ticket_appdata",
         "SSL_SESSION_set_max_early_data",
+        "SSL_add1_to_CA_list",
+        "SSL_add_client_CA",
         "SSL_check_private_key",
         "SSL_clear_options",
         "SSL_client_hello_get0_legacy_version",
@@ -3186,6 +3229,8 @@
     },
     {
       "functions": [
+        "SSL_CTX_add1_to_CA_list",
+        "SSL_CTX_add_client_CA",
         "SSL_CTX_check_private_key",
         "SSL_CTX_clear_options",
         "SSL_CTX_ct_is_enabled",
@@ -3194,6 +3239,7 @@
         "SSL_CTX_get0_privatekey",
         "SSL_CTX_get0_security_ex_data",
         "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_client_CA_list",
         "SSL_CTX_get_default_passwd_cb",
         "SSL_CTX_get_default_passwd_cb_userdata",
         "SSL_CTX_get_keylog_callback",
@@ -3239,6 +3285,8 @@
     },
     {
       "functions": [
+        "SSL_CTX_add1_to_CA_list",
+        "SSL_CTX_add_client_CA",
         "SSL_CTX_check_private_key",
         "SSL_CTX_clear_options",
         "SSL_CTX_ct_is_enabled",
@@ -3247,6 +3295,7 @@
         "SSL_CTX_get0_privatekey",
         "SSL_CTX_get0_security_ex_data",
         "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_client_CA_list",
         "SSL_CTX_get_default_passwd_cb",
         "SSL_CTX_get_default_passwd_cb_userdata",
         "SSL_CTX_get_keylog_callback",
@@ -3292,6 +3341,8 @@
     },
     {
       "functions": [
+        "SSL_CTX_add1_to_CA_list",
+        "SSL_CTX_add_client_CA",
         "SSL_CTX_check_private_key",
         "SSL_CTX_clear_options",
         "SSL_CTX_ct_is_enabled",
@@ -3300,6 +3351,7 @@
         "SSL_CTX_get0_privatekey",
         "SSL_CTX_get0_security_ex_data",
         "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_client_CA_list",
         "SSL_CTX_get_default_passwd_cb",
         "SSL_CTX_get_default_passwd_cb_userdata",
         "SSL_CTX_get_keylog_callback",
@@ -3345,6 +3397,8 @@
     },
     {
       "functions": [
+        "SSL_CTX_add1_to_CA_list",
+        "SSL_CTX_add_client_CA",
         "SSL_CTX_check_private_key",
         "SSL_CTX_clear_options",
         "SSL_CTX_ct_is_enabled",
@@ -3353,6 +3407,7 @@
         "SSL_CTX_get0_privatekey",
         "SSL_CTX_get0_security_ex_data",
         "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_client_CA_list",
         "SSL_CTX_get_default_passwd_cb",
         "SSL_CTX_get_default_passwd_cb_userdata",
         "SSL_CTX_get_keylog_callback",
@@ -3398,6 +3453,8 @@
     },
     {
       "functions": [
+        "SSL_CTX_add1_to_CA_list",
+        "SSL_CTX_add_client_CA",
         "SSL_CTX_check_private_key",
         "SSL_CTX_clear_options",
         "SSL_CTX_ct_is_enabled",
@@ -3406,6 +3463,7 @@
         "SSL_CTX_get0_privatekey",
         "SSL_CTX_get0_security_ex_data",
         "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_client_CA_list",
         "SSL_CTX_get_default_passwd_cb",
         "SSL_CTX_get_default_passwd_cb_userdata",
         "SSL_CTX_get_keylog_callback",
@@ -3451,6 +3509,8 @@
     },
     {
       "functions": [
+        "SSL_CTX_add1_to_CA_list",
+        "SSL_CTX_add_client_CA",
         "SSL_CTX_check_private_key",
         "SSL_CTX_clear_options",
         "SSL_CTX_ct_is_enabled",
@@ -3459,6 +3519,7 @@
         "SSL_CTX_get0_privatekey",
         "SSL_CTX_get0_security_ex_data",
         "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_client_CA_list",
         "SSL_CTX_get_default_passwd_cb",
         "SSL_CTX_get_default_passwd_cb_userdata",
         "SSL_CTX_get_keylog_callback",
@@ -3504,6 +3565,8 @@
     },
     {
       "functions": [
+        "SSL_CTX_add1_to_CA_list",
+        "SSL_CTX_add_client_CA",
         "SSL_CTX_check_private_key",
         "SSL_CTX_clear_options",
         "SSL_CTX_ct_is_enabled",
@@ -3512,6 +3575,7 @@
         "SSL_CTX_get0_privatekey",
         "SSL_CTX_get0_security_ex_data",
         "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_client_CA_list",
         "SSL_CTX_get_default_passwd_cb",
         "SSL_CTX_get_default_passwd_cb_userdata",
         "SSL_CTX_get_keylog_callback",
@@ -3557,6 +3621,8 @@
     },
     {
       "functions": [
+        "SSL_CTX_add1_to_CA_list",
+        "SSL_CTX_add_client_CA",
         "SSL_CTX_check_private_key",
         "SSL_CTX_clear_options",
         "SSL_CTX_ct_is_enabled",
@@ -3565,6 +3631,7 @@
         "SSL_CTX_get0_privatekey",
         "SSL_CTX_get0_security_ex_data",
         "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_client_CA_list",
         "SSL_CTX_get_default_passwd_cb",
         "SSL_CTX_get_default_passwd_cb_userdata",
         "SSL_CTX_get_keylog_callback",
@@ -3610,6 +3677,8 @@
     },
     {
       "functions": [
+        "SSL_CTX_add1_to_CA_list",
+        "SSL_CTX_add_client_CA",
         "SSL_CTX_check_private_key",
         "SSL_CTX_clear_options",
         "SSL_CTX_ct_is_enabled",
@@ -3618,6 +3687,7 @@
         "SSL_CTX_get0_privatekey",
         "SSL_CTX_get0_security_ex_data",
         "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_client_CA_list",
         "SSL_CTX_get_default_passwd_cb",
         "SSL_CTX_get_default_passwd_cb_userdata",
         "SSL_CTX_get_keylog_callback",
@@ -3663,6 +3733,8 @@
     },
     {
       "functions": [
+        "SSL_CTX_add1_to_CA_list",
+        "SSL_CTX_add_client_CA",
         "SSL_CTX_check_private_key",
         "SSL_CTX_clear_options",
         "SSL_CTX_ct_is_enabled",
@@ -3671,6 +3743,7 @@
         "SSL_CTX_get0_privatekey",
         "SSL_CTX_get0_security_ex_data",
         "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_client_CA_list",
         "SSL_CTX_get_default_passwd_cb",
         "SSL_CTX_get_default_passwd_cb_userdata",
         "SSL_CTX_get_keylog_callback",
@@ -3716,6 +3789,8 @@
     },
     {
       "functions": [
+        "SSL_CTX_add1_to_CA_list",
+        "SSL_CTX_add_client_CA",
         "SSL_CTX_check_private_key",
         "SSL_CTX_clear_options",
         "SSL_CTX_ct_is_enabled",
@@ -3724,6 +3799,7 @@
         "SSL_CTX_get0_privatekey",
         "SSL_CTX_get0_security_ex_data",
         "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_client_CA_list",
         "SSL_CTX_get_default_passwd_cb",
         "SSL_CTX_get_default_passwd_cb_userdata",
         "SSL_CTX_get_keylog_callback",
@@ -3769,6 +3845,8 @@
     },
     {
       "functions": [
+        "SSL_CTX_add1_to_CA_list",
+        "SSL_CTX_add_client_CA",
         "SSL_CTX_check_private_key",
         "SSL_CTX_clear_options",
         "SSL_CTX_ct_is_enabled",
@@ -3777,6 +3855,7 @@
         "SSL_CTX_get0_privatekey",
         "SSL_CTX_get0_security_ex_data",
         "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_client_CA_list",
         "SSL_CTX_get_default_passwd_cb",
         "SSL_CTX_get_default_passwd_cb_userdata",
         "SSL_CTX_get_keylog_callback",
@@ -3822,6 +3901,8 @@
     },
     {
       "functions": [
+        "SSL_CTX_add1_to_CA_list",
+        "SSL_CTX_add_client_CA",
         "SSL_CTX_check_private_key",
         "SSL_CTX_clear_options",
         "SSL_CTX_ct_is_enabled",
@@ -3830,6 +3911,7 @@
         "SSL_CTX_get0_privatekey",
         "SSL_CTX_get0_security_ex_data",
         "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_client_CA_list",
         "SSL_CTX_get_default_passwd_cb",
         "SSL_CTX_get_default_passwd_cb_userdata",
         "SSL_CTX_get_keylog_callback",
@@ -3875,6 +3957,8 @@
     },
     {
       "functions": [
+        "SSL_CTX_add1_to_CA_list",
+        "SSL_CTX_add_client_CA",
         "SSL_CTX_check_private_key",
         "SSL_CTX_clear_options",
         "SSL_CTX_ct_is_enabled",
@@ -3883,6 +3967,7 @@
         "SSL_CTX_get0_privatekey",
         "SSL_CTX_get0_security_ex_data",
         "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_client_CA_list",
         "SSL_CTX_get_default_passwd_cb",
         "SSL_CTX_get_default_passwd_cb_userdata",
         "SSL_CTX_get_keylog_callback",
@@ -3928,6 +4013,8 @@
     },
     {
       "functions": [
+        "SSL_CTX_add1_to_CA_list",
+        "SSL_CTX_add_client_CA",
         "SSL_CTX_check_private_key",
         "SSL_CTX_clear_options",
         "SSL_CTX_ct_is_enabled",
@@ -3936,6 +4023,7 @@
         "SSL_CTX_get0_privatekey",
         "SSL_CTX_get0_security_ex_data",
         "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_client_CA_list",
         "SSL_CTX_get_default_passwd_cb",
         "SSL_CTX_get_default_passwd_cb_userdata",
         "SSL_CTX_get_keylog_callback",
@@ -3981,6 +4069,8 @@
     },
     {
       "functions": [
+        "SSL_CTX_add1_to_CA_list",
+        "SSL_CTX_add_client_CA",
         "SSL_CTX_check_private_key",
         "SSL_CTX_clear_options",
         "SSL_CTX_ct_is_enabled",
@@ -3989,6 +4079,7 @@
         "SSL_CTX_get0_privatekey",
         "SSL_CTX_get0_security_ex_data",
         "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_client_CA_list",
         "SSL_CTX_get_default_passwd_cb",
         "SSL_CTX_get_default_passwd_cb_userdata",
         "SSL_CTX_get_keylog_callback",
@@ -4034,6 +4125,8 @@
     },
     {
       "functions": [
+        "SSL_CTX_add1_to_CA_list",
+        "SSL_CTX_add_client_CA",
         "SSL_CTX_check_private_key",
         "SSL_CTX_clear_options",
         "SSL_CTX_ct_is_enabled",
@@ -4042,6 +4135,7 @@
         "SSL_CTX_get0_privatekey",
         "SSL_CTX_get0_security_ex_data",
         "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_client_CA_list",
         "SSL_CTX_get_default_passwd_cb",
         "SSL_CTX_get_default_passwd_cb_userdata",
         "SSL_CTX_get_keylog_callback",
@@ -4087,6 +4181,8 @@
     },
     {
       "functions": [
+        "SSL_CTX_add1_to_CA_list",
+        "SSL_CTX_add_client_CA",
         "SSL_CTX_check_private_key",
         "SSL_CTX_clear_options",
         "SSL_CTX_ct_is_enabled",
@@ -4095,6 +4191,7 @@
         "SSL_CTX_get0_privatekey",
         "SSL_CTX_get0_security_ex_data",
         "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_client_CA_list",
         "SSL_CTX_get_default_passwd_cb",
         "SSL_CTX_get_default_passwd_cb_userdata",
         "SSL_CTX_get_keylog_callback",
@@ -4140,6 +4237,8 @@
     },
     {
       "functions": [
+        "SSL_CTX_add1_to_CA_list",
+        "SSL_CTX_add_client_CA",
         "SSL_CTX_check_private_key",
         "SSL_CTX_clear_options",
         "SSL_CTX_ct_is_enabled",
@@ -4148,6 +4247,7 @@
         "SSL_CTX_get0_privatekey",
         "SSL_CTX_get0_security_ex_data",
         "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_client_CA_list",
         "SSL_CTX_get_default_passwd_cb",
         "SSL_CTX_get_default_passwd_cb_userdata",
         "SSL_CTX_get_keylog_callback",
@@ -4193,6 +4293,8 @@
     },
     {
       "functions": [
+        "SSL_CTX_add1_to_CA_list",
+        "SSL_CTX_add_client_CA",
         "SSL_CTX_check_private_key",
         "SSL_CTX_clear_options",
         "SSL_CTX_ct_is_enabled",
@@ -4201,6 +4303,7 @@
         "SSL_CTX_get0_privatekey",
         "SSL_CTX_get0_security_ex_data",
         "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_client_CA_list",
         "SSL_CTX_get_default_passwd_cb",
         "SSL_CTX_get_default_passwd_cb_userdata",
         "SSL_CTX_get_keylog_callback",
@@ -4246,6 +4349,8 @@
     },
     {
       "functions": [
+        "SSL_CTX_add1_to_CA_list",
+        "SSL_CTX_add_client_CA",
         "SSL_CTX_check_private_key",
         "SSL_CTX_clear_options",
         "SSL_CTX_ct_is_enabled",
@@ -4254,6 +4359,7 @@
         "SSL_CTX_get0_privatekey",
         "SSL_CTX_get0_security_ex_data",
         "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_client_CA_list",
         "SSL_CTX_get_default_passwd_cb",
         "SSL_CTX_get_default_passwd_cb_userdata",
         "SSL_CTX_get_keylog_callback",
@@ -4299,6 +4405,8 @@
     },
     {
       "functions": [
+        "SSL_CTX_add1_to_CA_list",
+        "SSL_CTX_add_client_CA",
         "SSL_CTX_check_private_key",
         "SSL_CTX_clear_options",
         "SSL_CTX_ct_is_enabled",
@@ -4307,6 +4415,7 @@
         "SSL_CTX_get0_privatekey",
         "SSL_CTX_get0_security_ex_data",
         "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_client_CA_list",
         "SSL_CTX_get_default_passwd_cb",
         "SSL_CTX_get_default_passwd_cb_userdata",
         "SSL_CTX_get_keylog_callback",
@@ -4352,6 +4461,8 @@
     },
     {
       "functions": [
+        "SSL_CTX_add1_to_CA_list",
+        "SSL_CTX_add_client_CA",
         "SSL_CTX_check_private_key",
         "SSL_CTX_clear_options",
         "SSL_CTX_ct_is_enabled",
@@ -4360,6 +4471,7 @@
         "SSL_CTX_get0_privatekey",
         "SSL_CTX_get0_security_ex_data",
         "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_client_CA_list",
         "SSL_CTX_get_default_passwd_cb",
         "SSL_CTX_get_default_passwd_cb_userdata",
         "SSL_CTX_get_keylog_callback",
@@ -4405,6 +4517,8 @@
     },
     {
       "functions": [
+        "SSL_CTX_add1_to_CA_list",
+        "SSL_CTX_add_client_CA",
         "SSL_CTX_check_private_key",
         "SSL_CTX_clear_options",
         "SSL_CTX_ct_is_enabled",
@@ -4413,6 +4527,7 @@
         "SSL_CTX_get0_privatekey",
         "SSL_CTX_get0_security_ex_data",
         "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_client_CA_list",
         "SSL_CTX_get_default_passwd_cb",
         "SSL_CTX_get_default_passwd_cb_userdata",
         "SSL_CTX_get_keylog_callback",
@@ -4458,6 +4573,8 @@
     },
     {
       "functions": [
+        "SSL_CTX_add1_to_CA_list",
+        "SSL_CTX_add_client_CA",
         "SSL_CTX_check_private_key",
         "SSL_CTX_clear_options",
         "SSL_CTX_ct_is_enabled",
@@ -4466,6 +4583,7 @@
         "SSL_CTX_get0_privatekey",
         "SSL_CTX_get0_security_ex_data",
         "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_client_CA_list",
         "SSL_CTX_get_default_passwd_cb",
         "SSL_CTX_get_default_passwd_cb_userdata",
         "SSL_CTX_get_keylog_callback",
@@ -4511,6 +4629,8 @@
     },
     {
       "functions": [
+        "SSL_CTX_add1_to_CA_list",
+        "SSL_CTX_add_client_CA",
         "SSL_CTX_check_private_key",
         "SSL_CTX_clear_options",
         "SSL_CTX_ct_is_enabled",
@@ -4519,6 +4639,7 @@
         "SSL_CTX_get0_privatekey",
         "SSL_CTX_get0_security_ex_data",
         "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_client_CA_list",
         "SSL_CTX_get_default_passwd_cb",
         "SSL_CTX_get_default_passwd_cb_userdata",
         "SSL_CTX_get_keylog_callback",
@@ -6489,6 +6610,7 @@
         "X509_STORE_CTX_get_error",
         "X509_STORE_CTX_get_error_depth",
         "X509_STORE_CTX_get_verify",
+        "X509_STORE_CTX_set_current_cert",
         "X509_STORE_CTX_set_error",
         "X509_STORE_CTX_set_error_depth",
         "X509_STORE_add_cert",
@@ -6508,6 +6630,7 @@
         "X509_STORE_get_lookup_crls",
         "X509_STORE_get_verify_cb",
         "X509_STORE_lock",
+        "X509_STORE_set1_param",
         "X509_STORE_set_depth",
         "X509_STORE_set_flags",
         "X509_STORE_set_purpose",
@@ -6541,6 +6664,7 @@
         "X509_STORE_CTX_get_error",
         "X509_STORE_CTX_get_error_depth",
         "X509_STORE_CTX_get_verify",
+        "X509_STORE_CTX_set_current_cert",
         "X509_STORE_CTX_set_error",
         "X509_STORE_CTX_set_error_depth",
         "X509_STORE_add_cert",
@@ -6560,6 +6684,7 @@
         "X509_STORE_get_lookup_crls",
         "X509_STORE_get_verify_cb",
         "X509_STORE_lock",
+        "X509_STORE_set1_param",
         "X509_STORE_set_depth",
         "X509_STORE_set_flags",
         "X509_STORE_set_purpose",
@@ -6593,6 +6718,7 @@
         "X509_STORE_CTX_get_error",
         "X509_STORE_CTX_get_error_depth",
         "X509_STORE_CTX_get_verify",
+        "X509_STORE_CTX_set_current_cert",
         "X509_STORE_CTX_set_error",
         "X509_STORE_CTX_set_error_depth",
         "X509_STORE_add_cert",
@@ -6612,6 +6738,7 @@
         "X509_STORE_get_lookup_crls",
         "X509_STORE_get_verify_cb",
         "X509_STORE_lock",
+        "X509_STORE_set1_param",
         "X509_STORE_set_depth",
         "X509_STORE_set_flags",
         "X509_STORE_set_purpose",
@@ -6645,6 +6772,7 @@
         "X509_STORE_CTX_get_error",
         "X509_STORE_CTX_get_error_depth",
         "X509_STORE_CTX_get_verify",
+        "X509_STORE_CTX_set_current_cert",
         "X509_STORE_CTX_set_error",
         "X509_STORE_CTX_set_error_depth",
         "X509_STORE_add_cert",
@@ -6664,6 +6792,7 @@
         "X509_STORE_get_lookup_crls",
         "X509_STORE_get_verify_cb",
         "X509_STORE_lock",
+        "X509_STORE_set1_param",
         "X509_STORE_set_depth",
         "X509_STORE_set_flags",
         "X509_STORE_set_purpose",
@@ -6697,6 +6826,7 @@
         "X509_STORE_CTX_get_error",
         "X509_STORE_CTX_get_error_depth",
         "X509_STORE_CTX_get_verify",
+        "X509_STORE_CTX_set_current_cert",
         "X509_STORE_CTX_set_error",
         "X509_STORE_CTX_set_error_depth",
         "X509_STORE_add_cert",
@@ -6716,6 +6846,7 @@
         "X509_STORE_get_lookup_crls",
         "X509_STORE_get_verify_cb",
         "X509_STORE_lock",
+        "X509_STORE_set1_param",
         "X509_STORE_set_depth",
         "X509_STORE_set_flags",
         "X509_STORE_set_purpose",
@@ -6749,6 +6880,7 @@
         "X509_STORE_CTX_get_error",
         "X509_STORE_CTX_get_error_depth",
         "X509_STORE_CTX_get_verify",
+        "X509_STORE_CTX_set_current_cert",
         "X509_STORE_CTX_set_error",
         "X509_STORE_CTX_set_error_depth",
         "X509_STORE_add_cert",
@@ -6768,6 +6900,7 @@
         "X509_STORE_get_lookup_crls",
         "X509_STORE_get_verify_cb",
         "X509_STORE_lock",
+        "X509_STORE_set1_param",
         "X509_STORE_set_depth",
         "X509_STORE_set_flags",
         "X509_STORE_set_purpose",
@@ -6801,6 +6934,7 @@
         "X509_STORE_CTX_get_error",
         "X509_STORE_CTX_get_error_depth",
         "X509_STORE_CTX_get_verify",
+        "X509_STORE_CTX_set_current_cert",
         "X509_STORE_CTX_set_error",
         "X509_STORE_CTX_set_error_depth",
         "X509_STORE_add_cert",
@@ -6820,6 +6954,7 @@
         "X509_STORE_get_lookup_crls",
         "X509_STORE_get_verify_cb",
         "X509_STORE_lock",
+        "X509_STORE_set1_param",
         "X509_STORE_set_depth",
         "X509_STORE_set_flags",
         "X509_STORE_set_purpose",
@@ -6853,6 +6988,7 @@
         "X509_STORE_CTX_get_error",
         "X509_STORE_CTX_get_error_depth",
         "X509_STORE_CTX_get_verify",
+        "X509_STORE_CTX_set_current_cert",
         "X509_STORE_CTX_set_error",
         "X509_STORE_CTX_set_error_depth",
         "X509_STORE_add_cert",
@@ -6872,6 +7008,7 @@
         "X509_STORE_get_lookup_crls",
         "X509_STORE_get_verify_cb",
         "X509_STORE_lock",
+        "X509_STORE_set1_param",
         "X509_STORE_set_depth",
         "X509_STORE_set_flags",
         "X509_STORE_set_purpose",
@@ -6905,6 +7042,7 @@
         "X509_STORE_CTX_get_error",
         "X509_STORE_CTX_get_error_depth",
         "X509_STORE_CTX_get_verify",
+        "X509_STORE_CTX_set_current_cert",
         "X509_STORE_CTX_set_error",
         "X509_STORE_CTX_set_error_depth",
         "X509_STORE_add_cert",
@@ -6924,6 +7062,7 @@
         "X509_STORE_get_lookup_crls",
         "X509_STORE_get_verify_cb",
         "X509_STORE_lock",
+        "X509_STORE_set1_param",
         "X509_STORE_set_depth",
         "X509_STORE_set_flags",
         "X509_STORE_set_purpose",
@@ -6957,6 +7096,7 @@
         "X509_STORE_CTX_get_error",
         "X509_STORE_CTX_get_error_depth",
         "X509_STORE_CTX_get_verify",
+        "X509_STORE_CTX_set_current_cert",
         "X509_STORE_CTX_set_error",
         "X509_STORE_CTX_set_error_depth",
         "X509_STORE_add_cert",
@@ -6976,6 +7116,7 @@
         "X509_STORE_get_lookup_crls",
         "X509_STORE_get_verify_cb",
         "X509_STORE_lock",
+        "X509_STORE_set1_param",
         "X509_STORE_set_depth",
         "X509_STORE_set_flags",
         "X509_STORE_set_purpose",
@@ -7009,6 +7150,7 @@
         "X509_STORE_CTX_get_error",
         "X509_STORE_CTX_get_error_depth",
         "X509_STORE_CTX_get_verify",
+        "X509_STORE_CTX_set_current_cert",
         "X509_STORE_CTX_set_error",
         "X509_STORE_CTX_set_error_depth",
         "X509_STORE_add_cert",
@@ -7028,6 +7170,7 @@
         "X509_STORE_get_lookup_crls",
         "X509_STORE_get_verify_cb",
         "X509_STORE_lock",
+        "X509_STORE_set1_param",
         "X509_STORE_set_depth",
         "X509_STORE_set_flags",
         "X509_STORE_set_purpose",
@@ -7061,6 +7204,7 @@
         "X509_STORE_CTX_get_error",
         "X509_STORE_CTX_get_error_depth",
         "X509_STORE_CTX_get_verify",
+        "X509_STORE_CTX_set_current_cert",
         "X509_STORE_CTX_set_error",
         "X509_STORE_CTX_set_error_depth",
         "X509_STORE_add_cert",
@@ -7080,6 +7224,7 @@
         "X509_STORE_get_lookup_crls",
         "X509_STORE_get_verify_cb",
         "X509_STORE_lock",
+        "X509_STORE_set1_param",
         "X509_STORE_set_depth",
         "X509_STORE_set_flags",
         "X509_STORE_set_purpose",
@@ -7113,6 +7258,7 @@
         "X509_STORE_CTX_get_error",
         "X509_STORE_CTX_get_error_depth",
         "X509_STORE_CTX_get_verify",
+        "X509_STORE_CTX_set_current_cert",
         "X509_STORE_CTX_set_error",
         "X509_STORE_CTX_set_error_depth",
         "X509_STORE_add_cert",
@@ -7132,6 +7278,7 @@
         "X509_STORE_get_lookup_crls",
         "X509_STORE_get_verify_cb",
         "X509_STORE_lock",
+        "X509_STORE_set1_param",
         "X509_STORE_set_depth",
         "X509_STORE_set_flags",
         "X509_STORE_set_purpose",
@@ -7165,6 +7312,7 @@
         "X509_STORE_CTX_get_error",
         "X509_STORE_CTX_get_error_depth",
         "X509_STORE_CTX_get_verify",
+        "X509_STORE_CTX_set_current_cert",
         "X509_STORE_CTX_set_error",
         "X509_STORE_CTX_set_error_depth",
         "X509_STORE_add_cert",
@@ -7184,6 +7332,7 @@
         "X509_STORE_get_lookup_crls",
         "X509_STORE_get_verify_cb",
         "X509_STORE_lock",
+        "X509_STORE_set1_param",
         "X509_STORE_set_depth",
         "X509_STORE_set_flags",
         "X509_STORE_set_purpose",
@@ -7217,6 +7366,7 @@
         "X509_STORE_CTX_get_error",
         "X509_STORE_CTX_get_error_depth",
         "X509_STORE_CTX_get_verify",
+        "X509_STORE_CTX_set_current_cert",
         "X509_STORE_CTX_set_error",
         "X509_STORE_CTX_set_error_depth",
         "X509_STORE_add_cert",
@@ -7236,6 +7386,7 @@
         "X509_STORE_get_lookup_crls",
         "X509_STORE_get_verify_cb",
         "X509_STORE_lock",
+        "X509_STORE_set1_param",
         "X509_STORE_set_depth",
         "X509_STORE_set_flags",
         "X509_STORE_set_purpose",
@@ -7269,6 +7420,7 @@
         "X509_STORE_CTX_get_error",
         "X509_STORE_CTX_get_error_depth",
         "X509_STORE_CTX_get_verify",
+        "X509_STORE_CTX_set_current_cert",
         "X509_STORE_CTX_set_error",
         "X509_STORE_CTX_set_error_depth",
         "X509_STORE_add_cert",
@@ -7288,6 +7440,7 @@
         "X509_STORE_get_lookup_crls",
         "X509_STORE_get_verify_cb",
         "X509_STORE_lock",
+        "X509_STORE_set1_param",
         "X509_STORE_set_depth",
         "X509_STORE_set_flags",
         "X509_STORE_set_purpose",
@@ -8513,6 +8666,16 @@
     },
     {
       "arity": 1,
+      "function": "ENGINE_unregister_DH",
+      "module": "openssl/engine.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
       "function": "ENGINE_unregister_DSA",
       "module": "openssl/engine.qv",
       "parameters": [
@@ -8523,7 +8686,37 @@
     },
     {
       "arity": 1,
+      "function": "ENGINE_unregister_RAND",
+      "module": "openssl/engine.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
       "function": "ENGINE_unregister_RSA",
+      "module": "openssl/engine.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ENGINE_unregister_ciphers",
+      "module": "openssl/engine.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ENGINE_unregister_digests",
       "module": "openssl/engine.qv",
       "parameters": [
         "ptr<mut, u8>"
@@ -9164,6 +9357,17 @@
     },
     {
       "arity": 2,
+      "function": "EVP_PKEY_asn1_add_alias",
+      "module": "openssl/evp.qv",
+      "parameters": [
+        "i32",
+        "i32"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
       "function": "EVP_PKEY_asn1_copy",
       "module": "openssl/evp.qv",
       "parameters": [
@@ -9702,6 +9906,28 @@
       "variadic": false
     },
     {
+      "arity": 2,
+      "function": "SSL_CTX_add1_to_CA_list",
+      "module": "openssl/ssl_ctx.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "SSL_CTX_add_client_CA",
+      "module": "openssl/ssl_ctx.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
       "arity": 7,
       "function": "SSL_CTX_add_client_custom_ext",
       "module": "openssl/ssl_handshake.qv",
@@ -9834,6 +10060,16 @@
     {
       "arity": 1,
       "function": "SSL_CTX_get_cert_store",
+      "module": "openssl/ssl_ctx.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "SSL_CTX_get_client_CA_list",
       "module": "openssl/ssl_ctx.qv",
       "parameters": [
         "ptr<const, u8>"
@@ -10602,6 +10838,28 @@
       "parameters": [
         "ptr<mut, u8>",
         "u32"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "SSL_add1_to_CA_list",
+      "module": "openssl/ssl.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "SSL_add_client_CA",
+      "module": "openssl/ssl.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
       ],
       "result": "i32",
       "variadic": false
@@ -11735,6 +11993,17 @@
     },
     {
       "arity": 2,
+      "function": "X509_STORE_CTX_set_current_cert",
+      "module": "openssl/x509_store.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
       "function": "X509_STORE_CTX_set_error",
       "module": "openssl/x509_store.qv",
       "parameters": [
@@ -11923,6 +12192,17 @@
       "module": "openssl/x509_store.qv",
       "parameters": [
         "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "X509_STORE_set1_param",
+      "module": "openssl/x509_store.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>"
       ],
       "result": "i32",
       "variadic": false

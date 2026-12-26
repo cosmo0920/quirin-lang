@@ -9,6 +9,7 @@
     "quirin-provider-flb-libco/quirin-provider-settings.json",
     "quirin-provider-flb-simd/quirin-provider-settings.json",
     "quirin-provider-jansson/quirin-provider-settings.json",
+    "quirin-provider-libbacktrace/quirin-provider-settings.json",
     "quirin-provider-libcurl/quirin-provider-settings.json",
     "quirin-provider-luajit/quirin-provider-settings.json",
     "quirin-provider-lwrb/quirin-provider-settings.json",
@@ -16,8 +17,10 @@
     "quirin-provider-nghttp2/quirin-provider-settings.json",
     "quirin-provider-onigmo/quirin-provider-settings.json",
     "quirin-provider-openssl/quirin-provider-settings.json",
+    "quirin-provider-rbtree/quirin-provider-settings.json",
     "quirin-provider-snappy/quirin-provider-settings.json",
     "quirin-provider-sqlite/quirin-provider-settings.json",
+    "quirin-provider-tutf8e/quirin-provider-settings.json",
     "quirin-provider-wamr/quirin-provider-settings.json",
     "quirin-provider-yyjson/quirin-provider-settings.json",
     "quirin-provider-zstd/quirin-provider-settings.json"
