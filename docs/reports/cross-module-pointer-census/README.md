@@ -178,3 +178,8 @@ Two `analyse` runs with different hash seeds wrote identical files.
 Retired: CROSS-MODULE-POINTER-CENSUS. Registered: CROSS-MODULE-POINTER-CENSUS-CORE-ROWS (the same join
 on an audit that covers Fluent Bit's own units). Amended with these figures: FRAGMENT-PARTIAL-LINK,
 FRAGMENT-SYMBOL-TABLE, CROSS-MODULE-POINTER-LINK.
+
+## Gate
+
+`scripts/gate_scope.py --base 6812d2c8d` at `2555f520a`: exit 0, 3 steps (submodules, fmt, and the Python suite
+with 939 tests, none skipped). It selected no crate, provider or Lean work. Record: [gate.json](gate.json).
