@@ -134,6 +134,7 @@ fn link_standing_admits_matching_external_signature() {
             unit_label: "helper.c".into(),
             config_id: "cfg-a".into(),
             external_linkage: true,
+            binding: None,
             defined_signature: Some(sig.clone()),
         },
     );
@@ -176,6 +177,7 @@ fn link_standing_refuses_signature_mismatch_fail_closed() {
             unit_label: "helper.c".into(),
             config_id: "cfg-a".into(),
             external_linkage: true,
+            binding: None,
             defined_signature: Some(defined),
         },
     );
@@ -221,6 +223,7 @@ fn link_standing_refuses_config_mismatch_fail_closed() {
             unit_label: "helper.c".into(),
             config_id: "cfg-home".into(),
             external_linkage: true,
+            binding: None,
             defined_signature: Some(sig.clone()),
         },
     );

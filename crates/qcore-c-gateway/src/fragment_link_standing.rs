@@ -35,14 +35,39 @@
 //!    types (modulo C11 6.7.6.3p15 top-level parameter qualifier adjustment
 //!    and canonical whitespace), and variadic status.
 //!
+//! Card **FUNCTION-LINKER-CONTRACTS-WITHOUT-TARGET** adds, from rule 40 and
+//! for every edge ([`check_linked_call`]):
+//!
+//! 5. **Binding:** the definition is a plain strong definition of its own name
+//!    with default visibility (rule 40 conditions (6) and (7)).
+//! 6. **One definition:** no other unit of the link defines the name with
+//!    external linkage (condition (8)).
+//! 7. **Record layouts:** each tagged record the signature names has one
+//!    layout where both units complete it (condition (15)).
+//! 8. **One target:** the caller's and the home's unit have the same target.
+//!    This one holds even where the other conditions are not enforced, because
+//!    the home's summary was inferred under its own target's declarations.
+//!
 //! Any missing premise, internal linkage, configuration mismatch, missing
 //! signature, or signature mismatch refuses the cross-unit import fail-closed.
 //! All metadata types derive `Serialize` and `Deserialize` so they embed
 //! directly inside binary `.qc` `UnitFragmentManifest` frames.
 
+use std::collections::BTreeMap;
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
+
+/// How one unit lays out a tagged record that a signature names.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum RecordLayout {
+    /// The unit does not complete the record, so it cannot read its members.
+    Incomplete,
+    /// SHA-256 of Clang's canonical layout.
+    Complete(String),
+    /// The unit lays the name out more than once, differently.
+    Ambiguous,
+}
 
 /// Canonical C function signature carried in `.qc` unit manifests for rule 40
 /// cross-unit link-standing checks.
@@ -54,6 +79,11 @@ pub struct FragmentCallSignature {
     pub param_types: Vec<String>,
     /// Whether the prototype accepts trailing variadic arguments (`...`).
     pub variadic: bool,
+    /// The prototype's other attributes as Clang states them (calling
+    /// convention and the like).
+    pub attributes: String,
+    /// Every tagged record the signature names, by tag.
+    pub records: BTreeMap<String, RecordLayout>,
 }
 
 impl FragmentCallSignature {
@@ -71,6 +101,8 @@ impl FragmentCallSignature {
                 .map(|param| normalize_param_type(param.as_ref()))
                 .collect(),
             variadic,
+            attributes: String::new(),
+            records: BTreeMap::new(),
         }
     }
 
@@ -89,7 +121,38 @@ impl FragmentCallSignature {
                 .map(|param| normalize_param_type(param))
                 .collect(),
             variadic: self.variadic,
+            attributes: self.attributes.clone(),
+            records: self.records.clone(),
         }
+    }
+
+    /// The first record whose layout differs from `other`'s, or that either
+    /// side lays out more than once. A record only one side completes is
+    /// opaque to the other, which cannot read its members (rule 40).
+    fn differing_record<'a>(&'a self, other: &'a Self) -> Option<&'a str> {
+        self.records
+            .iter()
+            .chain(&other.records)
+            .find(
+                |(name, _)| match (self.records.get(*name), other.records.get(*name)) {
+                    (Some(RecordLayout::Complete(left)), Some(RecordLayout::Complete(right))) => {
+                        left != right
+                    }
+                    (Some(RecordLayout::Ambiguous), _) | (_, Some(RecordLayout::Ambiguous)) => true,
+                    (Some(_), Some(_)) => false,
+                    (None, _) | (_, None) => true,
+                },
+            )
+            .map(|(name, _)| name.as_str())
+    }
+
+    /// Equal types, record layouts aside.
+    fn same_type(&self, other: &Self) -> bool {
+        let (left, right) = (self.normalized(), other.normalized());
+        left.return_type == right.return_type
+            && left.param_types == right.param_types
+            && left.variadic == right.variadic
+            && left.attributes == right.attributes
     }
 
     /// Returns `true` iff the return type and every listed parameter type are
@@ -150,6 +213,9 @@ pub struct CalleeExportStanding {
     pub config_id: String,
     /// `true` iff the definition has external linkage (not `static`).
     pub external_linkage: bool,
+    /// Why the symbol is not a plain strong definition of its own name (weak,
+    /// inline, renamed, hidden, ...); `None` when Clang shows no such reason.
+    pub binding: Option<String>,
     /// Defining unit's C function signature for `symbol`, if known.
     pub defined_signature: Option<FragmentCallSignature>,
 }
@@ -202,12 +268,44 @@ pub enum LinkStandingVerdict {
         declared: FragmentCallSignature,
         defined: FragmentCallSignature,
     },
+    /// The home's symbol is not a plain strong definition of its own name.
+    RefusedBinding {
+        callee: String,
+        home_unit: String,
+        binding: String,
+    },
+    /// Another unit also defines `callee` with external linkage.
+    RefusedDuplicateDefinition { callee: String, units: Vec<String> },
+    /// The two units were analysed for different targets, or one's is unknown.
+    RefusedTargetMismatch {
+        callee: String,
+        caller_target: Option<String>,
+        home_target: Option<String>,
+    },
+    /// Equal types that name a record the two units lay out differently.
+    RefusedRecordLayout { callee: String, record: String },
 }
 
 impl LinkStandingVerdict {
     /// Returns `true` iff cross-unit summary import is admitted.
     pub fn is_admitted(&self) -> bool {
         matches!(self, Self::Admitted)
+    }
+
+    /// The function a refusal is about.
+    pub fn callee(&self) -> Option<&str> {
+        match self {
+            Self::Admitted => None,
+            Self::RefusedUnpremised { callee, .. }
+            | Self::RefusedInternalLinkage { callee, .. }
+            | Self::RefusedConfigMismatch { callee, .. }
+            | Self::RefusedMissingSignature { callee, .. }
+            | Self::RefusedSignatureMismatch { callee, .. }
+            | Self::RefusedBinding { callee, .. }
+            | Self::RefusedDuplicateDefinition { callee, .. }
+            | Self::RefusedTargetMismatch { callee, .. }
+            | Self::RefusedRecordLayout { callee, .. } => Some(callee),
+        }
     }
 
     /// Returns a human-readable refusal reason for non-admitted verdicts.
@@ -239,6 +337,34 @@ impl LinkStandingVerdict {
                 defined,
             } => Some(format!(
                 "cross-unit call `{callee}` signature mismatch: caller declared `{declared}` != home defined `{defined}`"
+            )),
+            Self::RefusedBinding {
+                callee,
+                home_unit,
+                binding,
+            } => Some(format!(
+                "cross-unit call `{callee}`: `{home_unit}` gives it no plain strong definition ({binding})"
+            )),
+            Self::RefusedDuplicateDefinition { callee, units } => Some(format!(
+                "cross-unit call `{callee}` has more than one external definition: {}",
+                units.join(", ")
+            )),
+            Self::RefusedTargetMismatch {
+                callee,
+                caller_target,
+                home_target,
+            } => {
+                let spelled = |target: &Option<String>| {
+                    target.clone().unwrap_or_else(|| "unknown".to_owned())
+                };
+                Some(format!(
+                    "cross-unit call `{callee}` target mismatch: caller `{}` != home `{}`",
+                    spelled(caller_target),
+                    spelled(home_target)
+                ))
+            }
+            Self::RefusedRecordLayout { callee, record } => Some(format!(
+                "cross-unit call `{callee}`: `{record}` has no one layout in the two units"
             )),
         }
     }
@@ -309,6 +435,14 @@ pub fn check_cross_unit_link_standing(
         };
     }
 
+    if let Some(binding) = &export.binding {
+        return LinkStandingVerdict::RefusedBinding {
+            callee: expectation.callee.clone(),
+            home_unit: premised_home.to_string(),
+            binding: binding.clone(),
+        };
+    }
+
     if expectation.config_id.is_empty()
         || export.config_id.is_empty()
         || expectation.config_id != export.config_id
@@ -351,7 +485,7 @@ pub fn check_cross_unit_link_standing(
         }
     };
 
-    if declared.normalized() != defined.normalized() {
+    if !declared.same_type(defined) {
         return LinkStandingVerdict::RefusedSignatureMismatch {
             callee: expectation.callee.clone(),
             declared: declared.clone(),
@@ -359,7 +493,63 @@ pub fn check_cross_unit_link_standing(
         };
     }
 
+    if let Some(record) = declared.differing_record(defined) {
+        return LinkStandingVerdict::RefusedRecordLayout {
+            callee: expectation.callee.clone(),
+            record: record.to_owned(),
+        };
+    }
+
     LinkStandingVerdict::Admitted
+}
+
+/// One premised cross-unit call as the linker sees it.
+#[derive(Clone, Copy, Debug)]
+pub struct LinkedCall<'a> {
+    pub caller_unit: &'a str,
+    pub caller_target: Option<&'a str>,
+    pub expectation: &'a CallerLinkExpectation,
+    pub home_unit: Option<&'a str>,
+    pub home_target: Option<&'a str>,
+    pub export: Option<&'a CalleeExportStanding>,
+    /// Every unit that defines the callee with external linkage.
+    pub definitions: &'a [String],
+}
+
+/// Decide one cross-unit import. The targets must agree always; the rest of
+/// rule 40's conditions are decided when `enforce` holds
+/// (`QCore.FragmentLinkStanding.standing`).
+#[must_use]
+pub fn check_linked_call(call: &LinkedCall<'_>, enforce: bool) -> LinkStandingVerdict {
+    let callee = &call.expectation.callee;
+    if call.caller_target != call.home_target {
+        return LinkStandingVerdict::RefusedTargetMismatch {
+            callee: callee.clone(),
+            caller_target: call.caller_target.map(str::to_owned),
+            home_target: call.home_target.map(str::to_owned),
+        };
+    }
+    if !enforce {
+        return LinkStandingVerdict::Admitted;
+    }
+    // A home without an external definition is refused below for that reason.
+    if call.export.is_some_and(|export| export.external_linkage)
+        && call
+            .definitions
+            .iter()
+            .any(|unit| Some(unit.as_str()) != call.home_unit)
+    {
+        return LinkStandingVerdict::RefusedDuplicateDefinition {
+            callee: callee.clone(),
+            units: call.definitions.to_vec(),
+        };
+    }
+    check_cross_unit_link_standing(
+        call.caller_unit,
+        call.expectation,
+        call.home_unit,
+        call.export,
+    )
 }
 
 /// Normalize ASCII whitespace and pointer/punctuation spacing in a C type
@@ -473,6 +663,8 @@ mod tests {
             return_type: "int".to_string(),
             param_types: vec!["const char *".to_string(), "unsigned long".to_string()],
             variadic: false,
+            attributes: String::new(),
+            records: BTreeMap::new(),
         }
     }
 
@@ -493,6 +685,7 @@ mod tests {
             unit_label: "src/flb_sds.c".to_string(),
             config_id: "linux-x86_64-c11-lp64".to_string(),
             external_linkage,
+            binding: None,
             defined_signature: sig,
         }
     }
@@ -523,11 +716,15 @@ mod tests {
                 "const unsigned int".to_string(),
             ],
             variadic: false,
+            attributes: String::new(),
+            records: BTreeMap::new(),
         };
         let defined = FragmentCallSignature {
             return_type: "void *".to_string(),
             param_types: vec!["const char *".to_string(), "unsigned int".to_string()],
             variadic: false,
+            attributes: String::new(),
+            records: BTreeMap::new(),
         };
         let expectation = sample_expectation(Some(declared));
         let export = sample_export(true, Some(defined));
@@ -833,6 +1030,8 @@ mod tests {
             return_type: "   ".to_string(),
             param_types: vec!["int".to_string()],
             variadic: false,
+            attributes: String::new(),
+            records: BTreeMap::new(),
         };
         let incomplete_caller = sample_expectation(Some(blank_return));
         let valid_export = sample_export(true, Some(sample_signature()));

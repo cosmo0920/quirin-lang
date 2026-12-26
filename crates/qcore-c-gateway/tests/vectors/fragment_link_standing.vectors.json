@@ -1,0 +1,733 @@
+{
+  "lean_audit": "AuditFragmentLinkStanding.lean",
+  "lean_module": "QCore.FragmentLinkStanding",
+  "module": "fragment_link_standing",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 11,
+      "fields": [
+        {
+          "lean_kind": "list_enum",
+          "lean_type": "List Target",
+          "name": "units"
+        }
+      ],
+      "lean_fn": "componentTarget",
+      "lean_output_type": "Target",
+      "name": "component_target",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "unknown",
+          "id": "t_none",
+          "input": {
+            "units": []
+          }
+        },
+        {
+          "expected": "linux",
+          "id": "t_linux",
+          "input": {
+            "units": [
+              "linux"
+            ]
+          }
+        },
+        {
+          "expected": "windows",
+          "id": "t_windows",
+          "input": {
+            "units": [
+              "windows"
+            ]
+          }
+        },
+        {
+          "expected": "unknown",
+          "id": "t_unknown",
+          "input": {
+            "units": [
+              "unknown"
+            ]
+          }
+        },
+        {
+          "expected": "windows",
+          "id": "t_windows_windows",
+          "input": {
+            "units": [
+              "windows",
+              "windows"
+            ]
+          }
+        },
+        {
+          "expected": "unknown",
+          "id": "t_linux_windows",
+          "input": {
+            "units": [
+              "linux",
+              "windows"
+            ]
+          }
+        },
+        {
+          "expected": "unknown",
+          "id": "t_windows_linux",
+          "input": {
+            "units": [
+              "windows",
+              "linux"
+            ]
+          }
+        },
+        {
+          "expected": "unknown",
+          "id": "t_unknown_windows",
+          "input": {
+            "units": [
+              "unknown",
+              "windows"
+            ]
+          }
+        },
+        {
+          "expected": "unknown",
+          "id": "t_windows_unknown",
+          "input": {
+            "units": [
+              "windows",
+              "unknown"
+            ]
+          }
+        },
+        {
+          "expected": "unknown",
+          "id": "t_windows_windows_linux",
+          "input": {
+            "units": [
+              "windows",
+              "windows",
+              "linux"
+            ]
+          }
+        },
+        {
+          "expected": "unknown",
+          "id": "t_unknown_unknown",
+          "input": {
+            "units": [
+              "unknown",
+              "unknown"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 12,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "Target",
+          "name": "target"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "has_default"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "has_windows"
+        }
+      ],
+      "lean_fn": "declarationRead",
+      "lean_output_type": "Read",
+      "name": "declaration_read",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "none",
+          "id": "d_unknown_no_default_no_windows",
+          "input": {
+            "has_default": false,
+            "has_windows": false,
+            "target": "unknown"
+          }
+        },
+        {
+          "expected": "default",
+          "id": "d_unknown_default_no_windows",
+          "input": {
+            "has_default": true,
+            "has_windows": false,
+            "target": "unknown"
+          }
+        },
+        {
+          "expected": "none",
+          "id": "d_unknown_no_default_windows",
+          "input": {
+            "has_default": false,
+            "has_windows": true,
+            "target": "unknown"
+          }
+        },
+        {
+          "expected": "none",
+          "id": "d_unknown_default_windows",
+          "input": {
+            "has_default": true,
+            "has_windows": true,
+            "target": "unknown"
+          }
+        },
+        {
+          "expected": "none",
+          "id": "d_linux_no_default_no_windows",
+          "input": {
+            "has_default": false,
+            "has_windows": false,
+            "target": "linux"
+          }
+        },
+        {
+          "expected": "default",
+          "id": "d_linux_default_no_windows",
+          "input": {
+            "has_default": true,
+            "has_windows": false,
+            "target": "linux"
+          }
+        },
+        {
+          "expected": "none",
+          "id": "d_linux_no_default_windows",
+          "input": {
+            "has_default": false,
+            "has_windows": true,
+            "target": "linux"
+          }
+        },
+        {
+          "expected": "default",
+          "id": "d_linux_default_windows",
+          "input": {
+            "has_default": true,
+            "has_windows": true,
+            "target": "linux"
+          }
+        },
+        {
+          "expected": "none",
+          "id": "d_windows_no_default_no_windows",
+          "input": {
+            "has_default": false,
+            "has_windows": false,
+            "target": "windows"
+          }
+        },
+        {
+          "expected": "default",
+          "id": "d_windows_default_no_windows",
+          "input": {
+            "has_default": true,
+            "has_windows": false,
+            "target": "windows"
+          }
+        },
+        {
+          "expected": "platform",
+          "id": "d_windows_no_default_windows",
+          "input": {
+            "has_default": false,
+            "has_windows": true,
+            "target": "windows"
+          }
+        },
+        {
+          "expected": "platform",
+          "id": "d_windows_default_windows",
+          "input": {
+            "has_default": true,
+            "has_windows": true,
+            "target": "windows"
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 22,
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "enforce"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "exported"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "external"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "strong"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "others"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "Target",
+          "name": "caller_target"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "Target",
+          "name": "home_target"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "caller_config"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "home_config"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "declared"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "defined"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "Layouts",
+          "name": "layouts"
+        }
+      ],
+      "lean_fn": "standing",
+      "lean_output_type": "Standing",
+      "name": "standing",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "admitted",
+          "id": "s_every_condition",
+          "input": {
+            "caller_config": 1,
+            "caller_target": "linux",
+            "declared": 1,
+            "defined": 1,
+            "enforce": true,
+            "exported": true,
+            "external": true,
+            "home_config": 1,
+            "home_target": "linux",
+            "layouts": "agree",
+            "others": false,
+            "strong": true
+          }
+        },
+        {
+          "expected": "admitted",
+          "id": "s_windows_pair",
+          "input": {
+            "caller_config": 1,
+            "caller_target": "windows",
+            "declared": 1,
+            "defined": 1,
+            "enforce": true,
+            "exported": true,
+            "external": true,
+            "home_config": 1,
+            "home_target": "windows",
+            "layouts": "agree",
+            "others": false,
+            "strong": true
+          }
+        },
+        {
+          "expected": "admitted",
+          "id": "s_not_enforced",
+          "input": {
+            "caller_config": 1,
+            "caller_target": "linux",
+            "declared": 0,
+            "defined": 1,
+            "enforce": false,
+            "exported": true,
+            "external": true,
+            "home_config": 1,
+            "home_target": "linux",
+            "layouts": "agree",
+            "others": false,
+            "strong": false
+          }
+        },
+        {
+          "expected": "admitted",
+          "id": "s_not_enforced_unknown_pair",
+          "input": {
+            "caller_config": 1,
+            "caller_target": "unknown",
+            "declared": 1,
+            "defined": 1,
+            "enforce": false,
+            "exported": true,
+            "external": true,
+            "home_config": 1,
+            "home_target": "unknown",
+            "layouts": "agree",
+            "others": false,
+            "strong": true
+          }
+        },
+        {
+          "expected": "targetMismatch",
+          "id": "s_not_enforced_other_target",
+          "input": {
+            "caller_config": 1,
+            "caller_target": "linux",
+            "declared": 1,
+            "defined": 1,
+            "enforce": false,
+            "exported": true,
+            "external": true,
+            "home_config": 1,
+            "home_target": "windows",
+            "layouts": "agree",
+            "others": false,
+            "strong": true
+          }
+        },
+        {
+          "expected": "targetMismatch",
+          "id": "s_not_enforced_unknown_home",
+          "input": {
+            "caller_config": 1,
+            "caller_target": "linux",
+            "declared": 1,
+            "defined": 1,
+            "enforce": false,
+            "exported": true,
+            "external": true,
+            "home_config": 1,
+            "home_target": "unknown",
+            "layouts": "agree",
+            "others": false,
+            "strong": true
+          }
+        },
+        {
+          "expected": "targetMismatch",
+          "id": "s_other_target",
+          "input": {
+            "caller_config": 1,
+            "caller_target": "linux",
+            "declared": 1,
+            "defined": 1,
+            "enforce": true,
+            "exported": true,
+            "external": true,
+            "home_config": 1,
+            "home_target": "windows",
+            "layouts": "agree",
+            "others": false,
+            "strong": true
+          }
+        },
+        {
+          "expected": "targetMismatch",
+          "id": "s_unknown_caller",
+          "input": {
+            "caller_config": 1,
+            "caller_target": "unknown",
+            "declared": 1,
+            "defined": 1,
+            "enforce": true,
+            "exported": true,
+            "external": true,
+            "home_config": 1,
+            "home_target": "linux",
+            "layouts": "agree",
+            "others": false,
+            "strong": true
+          }
+        },
+        {
+          "expected": "configMismatch",
+          "id": "s_unknown_pair",
+          "input": {
+            "caller_config": 1,
+            "caller_target": "unknown",
+            "declared": 1,
+            "defined": 1,
+            "enforce": true,
+            "exported": true,
+            "external": true,
+            "home_config": 1,
+            "home_target": "unknown",
+            "layouts": "agree",
+            "others": false,
+            "strong": true
+          }
+        },
+        {
+          "expected": "unpremised",
+          "id": "s_missing_home",
+          "input": {
+            "caller_config": 1,
+            "caller_target": "linux",
+            "declared": 1,
+            "defined": 1,
+            "enforce": true,
+            "exported": false,
+            "external": true,
+            "home_config": 1,
+            "home_target": "linux",
+            "layouts": "agree",
+            "others": false,
+            "strong": true
+          }
+        },
+        {
+          "expected": "unpremised",
+          "id": "s_missing_home_defined_elsewhere",
+          "input": {
+            "caller_config": 1,
+            "caller_target": "linux",
+            "declared": 1,
+            "defined": 1,
+            "enforce": true,
+            "exported": false,
+            "external": true,
+            "home_config": 1,
+            "home_target": "linux",
+            "layouts": "agree",
+            "others": true,
+            "strong": true
+          }
+        },
+        {
+          "expected": "internalLinkage",
+          "id": "s_static",
+          "input": {
+            "caller_config": 1,
+            "caller_target": "linux",
+            "declared": 1,
+            "defined": 1,
+            "enforce": true,
+            "exported": true,
+            "external": false,
+            "home_config": 1,
+            "home_target": "linux",
+            "layouts": "agree",
+            "others": false,
+            "strong": true
+          }
+        },
+        {
+          "expected": "internalLinkage",
+          "id": "s_static_defined_elsewhere",
+          "input": {
+            "caller_config": 1,
+            "caller_target": "linux",
+            "declared": 1,
+            "defined": 1,
+            "enforce": true,
+            "exported": true,
+            "external": false,
+            "home_config": 1,
+            "home_target": "linux",
+            "layouts": "agree",
+            "others": true,
+            "strong": true
+          }
+        },
+        {
+          "expected": "duplicateDefinition",
+          "id": "s_duplicate",
+          "input": {
+            "caller_config": 1,
+            "caller_target": "linux",
+            "declared": 1,
+            "defined": 1,
+            "enforce": true,
+            "exported": true,
+            "external": true,
+            "home_config": 1,
+            "home_target": "linux",
+            "layouts": "agree",
+            "others": true,
+            "strong": true
+          }
+        },
+        {
+          "expected": "binding",
+          "id": "s_weak",
+          "input": {
+            "caller_config": 1,
+            "caller_target": "linux",
+            "declared": 1,
+            "defined": 1,
+            "enforce": true,
+            "exported": true,
+            "external": true,
+            "home_config": 1,
+            "home_target": "linux",
+            "layouts": "agree",
+            "others": false,
+            "strong": false
+          }
+        },
+        {
+          "expected": "configMismatch",
+          "id": "s_other_configuration",
+          "input": {
+            "caller_config": 1,
+            "caller_target": "linux",
+            "declared": 1,
+            "defined": 1,
+            "enforce": true,
+            "exported": true,
+            "external": true,
+            "home_config": 2,
+            "home_target": "linux",
+            "layouts": "agree",
+            "others": false,
+            "strong": true
+          }
+        },
+        {
+          "expected": "missingSignature",
+          "id": "s_unread_caller_type",
+          "input": {
+            "caller_config": 1,
+            "caller_target": "linux",
+            "declared": 0,
+            "defined": 1,
+            "enforce": true,
+            "exported": true,
+            "external": true,
+            "home_config": 1,
+            "home_target": "linux",
+            "layouts": "agree",
+            "others": false,
+            "strong": true
+          }
+        },
+        {
+          "expected": "missingSignature",
+          "id": "s_unread_home_type",
+          "input": {
+            "caller_config": 1,
+            "caller_target": "linux",
+            "declared": 1,
+            "defined": 0,
+            "enforce": true,
+            "exported": true,
+            "external": true,
+            "home_config": 1,
+            "home_target": "linux",
+            "layouts": "agree",
+            "others": false,
+            "strong": true
+          }
+        },
+        {
+          "expected": "missingSignature",
+          "id": "s_unread_types",
+          "input": {
+            "caller_config": 1,
+            "caller_target": "linux",
+            "declared": 0,
+            "defined": 0,
+            "enforce": true,
+            "exported": true,
+            "external": true,
+            "home_config": 1,
+            "home_target": "linux",
+            "layouts": "agree",
+            "others": false,
+            "strong": true
+          }
+        },
+        {
+          "expected": "signatureMismatch",
+          "id": "s_other_type",
+          "input": {
+            "caller_config": 1,
+            "caller_target": "linux",
+            "declared": 1,
+            "defined": 2,
+            "enforce": true,
+            "exported": true,
+            "external": true,
+            "home_config": 1,
+            "home_target": "linux",
+            "layouts": "agree",
+            "others": false,
+            "strong": true
+          }
+        },
+        {
+          "expected": "recordLayout",
+          "id": "s_other_layout",
+          "input": {
+            "caller_config": 1,
+            "caller_target": "linux",
+            "declared": 1,
+            "defined": 1,
+            "enforce": true,
+            "exported": true,
+            "external": true,
+            "home_config": 1,
+            "home_target": "linux",
+            "layouts": "differ",
+            "others": false,
+            "strong": true
+          }
+        },
+        {
+          "expected": "recordLayout",
+          "id": "s_two_layouts",
+          "input": {
+            "caller_config": 1,
+            "caller_target": "linux",
+            "declared": 1,
+            "defined": 1,
+            "enforce": true,
+            "exported": true,
+            "external": true,
+            "home_config": 1,
+            "home_target": "linux",
+            "layouts": "ambiguous",
+            "others": false,
+            "strong": true
+          }
+        }
+      ]
+    }
+  ]
+}

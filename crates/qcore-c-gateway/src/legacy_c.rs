@@ -3173,6 +3173,25 @@ fn census_frontend_flags(options: &[CPreprocessorOption]) -> Vec<String> {
         .collect()
 }
 
+/// The target of a unit prepared under `options`: its explicit `--target`,
+/// else the frontend's default. `None` when neither can be read.
+#[must_use]
+pub fn unit_target(options: &[CPreprocessorOption]) -> Option<String> {
+    options
+        .iter()
+        .find_map(|option| match option {
+            CPreprocessorOption::FrontendFlag(CFrontendFlag::Target(target)) => {
+                Some(target.spelled().to_owned())
+            }
+            _ => None,
+        })
+        .or_else(|| {
+            crate::clang::ClangIdentity::capture()
+                .ok()
+                .map(|identity| identity.target().to_owned())
+        })
+}
+
 /// The contract environment a unit prepared under `options` is analysed with:
 /// `contracts` specialised to the unit's target (its explicit `--target`, else
 /// the frontend's default), or `contracts` itself when no declaration states a
@@ -3189,19 +3208,7 @@ pub fn contracts_for_unit_target<'a>(
     if contracts.platform_functions().is_empty() {
         return Cow::Borrowed(contracts);
     }
-    let target = options
-        .iter()
-        .find_map(|option| match option {
-            CPreprocessorOption::FrontendFlag(CFrontendFlag::Target(target)) => {
-                Some(target.spelled().to_owned())
-            }
-            _ => None,
-        })
-        .or_else(|| {
-            crate::clang::ClangIdentity::capture()
-                .ok()
-                .map(|identity| identity.target().to_owned())
-        });
+    let target = unit_target(options);
     let triple = target.as_deref();
     Cow::Owned(contracts.specialize_for_target(triple.unwrap_or(ResourceContracts::UNKNOWN_TARGET)))
 }

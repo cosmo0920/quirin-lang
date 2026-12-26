@@ -1686,6 +1686,7 @@ fn run_function_linker_route(
                                     sync_facts: None,
                                     link_exports: BTreeMap::new(),
                                     caller_expectations: BTreeMap::new(),
+                                    link_unit: Default::default(),
                                 };
                                 let id = store.write_manifest(&manifest)?;
                                 let manifest = store.read_manifest(&id)?;
@@ -1725,6 +1726,7 @@ fn run_function_linker_route(
                                     sync_facts: None,
                                     link_exports: BTreeMap::new(),
                                     caller_expectations: BTreeMap::new(),
+                                    link_unit: Default::default(),
                                 };
                                 let id = store.write_manifest(&manifest)?;
                                 let manifest = store.read_manifest(&id)?;
@@ -1743,13 +1745,16 @@ fn run_function_linker_route(
                         let raw_sha256 = qcore_schemas::sha256_hex(source.as_bytes());
                         let task_digest = qcore_schemas::sha256_hex(
                             format!(
-                                "{}\0{}\0{:?}\0{:?}\0{:?}\0{:?}\0{gate_digest}\0{phase_digest}",
+                                "{}\0{}\0{:?}\0{:?}\0{:?}\0{:?}\0{gate_digest}\0{phase_digest}\0{:?}",
                                 spelled,
                                 entry.directory.display(),
                                 opts.dialect,
                                 opts.include_paths,
                                 opts.definitions,
                                 opts.preprocessor_options,
+                                qcore_c_gateway::legacy_c::unit_target(
+                                    &opts.preprocessor_options
+                                ),
                             )
                             .as_bytes(),
                         );
@@ -1826,6 +1831,7 @@ fn run_function_linker_route(
                                     sync_facts: None,
                                     link_exports: BTreeMap::new(),
                                     caller_expectations: BTreeMap::new(),
+                                    link_unit: Default::default(),
                                 };
                                 let id = store.write_manifest(&manifest)?;
                                 let manifest = store.read_manifest(&id)?;
@@ -1915,6 +1921,7 @@ fn run_function_linker_route(
                             sync_facts: None,
                             link_exports: BTreeMap::new(),
                             caller_expectations: BTreeMap::new(),
+                            link_unit: Default::default(),
                         };
                         let id = store.write_manifest(&manifest)?;
                         let manifest = store.read_manifest(&id)?;
@@ -1945,6 +1952,7 @@ fn run_function_linker_route(
                             sync_facts: None,
                             link_exports: BTreeMap::new(),
                             caller_expectations: BTreeMap::new(),
+                            link_unit: Default::default(),
                         };
                         let id = store.write_manifest(&manifest)?;
                         let manifest = store.read_manifest(&id)?;

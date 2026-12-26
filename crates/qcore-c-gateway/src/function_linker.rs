@@ -43,9 +43,9 @@ use crate::audit_ir::{AuditPlan, FunctionId};
 use crate::audit_ir_store::ObjectId;
 use crate::diagnostic_presentation::{DiagnosticPresentation, LineSpace, diagnostic_description};
 use crate::fragment_link_standing::{
-    CalleeExportStanding, CallerLinkExpectation, LinkStandingVerdict,
-    check_cross_unit_link_standing,
+    CalleeExportStanding, CallerLinkExpectation, LinkStandingVerdict, LinkedCall, check_linked_call,
 };
+use crate::fragment_link_target::{TargetContracts, component_target};
 use crate::function_fragment::{
     BinaryFragmentStore, FragmentToken, FunctionFragment, FunctionLinkage, UnitFragmentManifest,
     UnitIdentity,
@@ -79,6 +79,8 @@ pub struct PlannedFunction {
     pub definition_line: usize,
     pub direct_callees: Vec<String>,
     pub fragment_id: ObjectId,
+    /// The unit's target (card FUNCTION-LINKER-CONTRACTS-WITHOUT-TARGET).
+    pub target: Option<String>,
 }
 
 /// Manifest-only link plan built over a set of translation units.
@@ -91,6 +93,9 @@ pub struct LinkPlan {
     /// (used for surgical caller-only relinking when a declared contract is refuted).
     symbol_callers: BTreeMap<String, Vec<usize>>,
     unit_count: usize,
+    /// Card FUNCTION-LINKER-CONTRACTS-WITHOUT-TARGET: every premised
+    /// cross-unit call the plan has no edge for, by caller, with its reason.
+    link_refusals: BTreeMap<String, Vec<LinkStandingVerdict>>,
 }
 
 impl LinkPlan {
@@ -99,6 +104,18 @@ impl LinkPlan {
     pub fn from_manifests(
         manifests: &[UnitFragmentManifest],
         premise: &ExternalLinkPremise,
+    ) -> Result<Self, String> {
+        Self::with_context(manifests, premise, &LinkContext::default())
+    }
+
+    /// [`Self::from_manifests`] with an edge only for a cross-unit call whose
+    /// link standing `ctx` admits. The check precedes the plan because the
+    /// members of one component are analysed together, by name: a refused edge
+    /// may neither import a summary nor join two units into one component.
+    pub fn with_context(
+        manifests: &[UnitFragmentManifest],
+        premise: &ExternalLinkPremise,
+        ctx: &LinkContext,
     ) -> Result<Self, String> {
         let mut functions = BTreeMap::new();
         let mut unit_defs: BTreeMap<&str, BTreeMap<&str, String>> = BTreeMap::new();
@@ -127,11 +144,23 @@ impl LinkPlan {
                         definition_line: entry.definition_line,
                         direct_callees: entry.direct_callees.clone(),
                         fragment_id: entry.fragment_id.clone(),
+                        target: manifest.link_unit.target.clone(),
                     },
                 );
             }
         }
 
+        let definitions = external_definitions(manifests);
+        let targets = manifests
+            .iter()
+            .map(|manifest| {
+                (
+                    manifest.unit_identity.unit_label.as_str(),
+                    manifest.link_unit.target.as_deref(),
+                )
+            })
+            .collect::<BTreeMap<_, _>>();
+        let mut link_refusals: BTreeMap<String, Vec<LinkStandingVerdict>> = BTreeMap::new();
         let mut graph: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
         for (qualified, planned) in &functions {
             let mut edges = BTreeSet::new();
@@ -142,12 +171,49 @@ impl LinkPlan {
                     edges.insert(target.clone());
                     continue;
                 }
-                // 2. Cross-unit edge ONLY when explicitly named by the link premise
-                //    and exported with external linkage by that home unit.
-                if let Some(home_unit) = premise.home_for(callee)
-                    && let Some(target) = external_defs.get(&(home_unit, callee.as_str()))
-                {
-                    edges.insert(target.clone());
+                // 2. Cross-unit edge ONLY when explicitly named by the link premise,
+                //    exported with external linkage by that home unit, and
+                //    admitted by the caller's link standing.
+                let Some(home_unit) = premise.home_for(callee) else {
+                    continue;
+                };
+                let home = external_defs.get(&(home_unit, callee.as_str()));
+                if home.is_none() && !ctx.enforce_link_standing {
+                    continue;
+                }
+                let unread = CallerLinkExpectation {
+                    callee: callee.clone(),
+                    declared_signature: None,
+                    config_id: String::new(),
+                };
+                let caller_target = planned.target.as_deref();
+                let standing = check_linked_call(
+                    &LinkedCall {
+                        caller_unit: &planned.unit_label,
+                        caller_target,
+                        expectation: ctx
+                            .caller_expectations
+                            .get(&(planned.unit_label.clone(), callee.clone()))
+                            .unwrap_or(&unread),
+                        home_unit: Some(home_unit),
+                        // A home no unit is has no target of its own to differ.
+                        home_target: targets.get(home_unit).copied().unwrap_or(caller_target),
+                        export: ctx
+                            .link_exports
+                            .get(&(home_unit.to_owned(), callee.clone())),
+                        definitions: definitions.get(callee).map_or(&[], Vec::as_slice),
+                    },
+                    ctx.enforce_link_standing,
+                );
+                match home {
+                    Some(home) if standing.is_admitted() => {
+                        edges.insert(home.clone());
+                    }
+                    _ if standing.is_admitted() => {}
+                    _ => link_refusals
+                        .entry(qualified.clone())
+                        .or_default()
+                        .push(standing),
                 }
             }
             graph.insert(qualified.clone(), edges);
@@ -186,6 +252,7 @@ impl LinkPlan {
             component_of,
             symbol_callers,
             unit_count: manifests.len(),
+            link_refusals,
         })
     }
 
@@ -236,6 +303,36 @@ impl LinkPlan {
         // order, so `BTreeSet` iteration yields valid topological relink order.
         visited.into_iter().collect()
     }
+}
+
+/// The units that define each symbol with external linkage, by symbol.
+fn external_definitions(manifests: &[UnitFragmentManifest]) -> BTreeMap<String, Vec<String>> {
+    let mut definitions: BTreeMap<String, BTreeSet<&str>> = BTreeMap::new();
+    for manifest in manifests {
+        let unit = manifest.unit_identity.unit_label.as_str();
+        let external = manifest
+            .functions
+            .iter()
+            .filter(|entry| {
+                entry.linkage == FunctionLinkage::External
+                    && !manifest.link_exports.contains_key(&entry.function)
+            })
+            .map(|entry| &entry.function)
+            .chain(
+                manifest
+                    .link_exports
+                    .iter()
+                    .filter(|(_, export)| export.external_linkage)
+                    .map(|(symbol, _)| symbol),
+            );
+        for symbol in external {
+            definitions.entry(symbol.clone()).or_default().insert(unit);
+        }
+    }
+    definitions
+        .into_iter()
+        .map(|(symbol, units)| (symbol, units.into_iter().map(str::to_owned).collect()))
+        .collect()
 }
 
 /// Compact diagnostic retained per audited function (no CFG or AST retained).
@@ -381,8 +478,9 @@ pub struct LinkContext {
     pub link_exports: BTreeMap<(String, String), CalleeExportStanding>,
     /// Per-`(caller_unit, callee_symbol)` declared expectation metadata for Rule 40.
     pub caller_expectations: BTreeMap<(String, String), CallerLinkExpectation>,
-    /// When `true`, every cross-unit summary import must pass
-    /// [`check_cross_unit_link_standing`] or be refused fail-closed.
+    /// When `true`, every cross-unit summary import must pass all of
+    /// [`check_linked_call`]'s conditions or be refused fail-closed. Without
+    /// it only the units' targets must agree.
     pub enforce_link_standing: bool,
 }
 
@@ -452,7 +550,15 @@ pub fn link_context_from_manifests(
             link_exports.insert((unit_label.clone(), sym.clone()), export.clone());
         }
         for exp in manifest.caller_expectations.values().flatten() {
-            caller_expectations.insert((unit_label.clone(), exp.callee.clone()), exp.clone());
+            caller_expectations
+                .entry((unit_label.clone(), exp.callee.clone()))
+                // Two callers of one unit that do not read one type agree on none.
+                .and_modify(|known: &mut CallerLinkExpectation| {
+                    if known != exp {
+                        known.declared_signature = None;
+                    }
+                })
+                .or_insert_with(|| exp.clone());
         }
     }
 
@@ -529,7 +635,13 @@ pub fn link_audit_with_context(
     verbose: bool,
 ) -> Result<LinkAuditReport, String> {
     let plan_started = std::time::Instant::now();
-    let link_plan = LinkPlan::from_manifests(manifests, premise)?;
+    let link_plan = LinkPlan::with_context(manifests, premise, ctx)?;
+    let contracts = TargetContracts::new(
+        base_contracts,
+        manifests
+            .iter()
+            .map(|manifest| manifest.link_unit.target.as_deref()),
+    );
     let total_components = link_plan.component_count();
     if verbose {
         eprintln!(
@@ -550,7 +662,7 @@ pub fn link_audit_with_context(
     let mut inferred_summaries: BTreeMap<String, ResourceFunctionContract> = BTreeMap::new();
     let mut refutation_table = RefutationTable::new();
     let mut newly_refuted_symbols: Vec<String> = Vec::new();
-    let mut cross_unit_link_refusals: BTreeMap<String, Vec<LinkStandingVerdict>> = BTreeMap::new();
+    let cross_unit_link_refusals = reported_refusals(&link_plan, &contracts);
 
     // Pass 1: Callee-before-caller SCC order, loading ONLY one SCC's `.qc`
     // fragments at a time and dropping them immediately after auditing.
@@ -561,13 +673,11 @@ pub fn link_audit_with_context(
             store,
             &link_plan,
             comp_idx,
-            base_contracts,
-            premise,
+            &contracts,
             ctx,
             &refutation_table,
             &inferred_summaries,
             &mut results,
-            &mut cross_unit_link_refusals,
             &mut stats,
         )?;
         if verbose {
@@ -639,13 +749,11 @@ pub fn link_audit_with_context(
                 store,
                 &link_plan,
                 comp_idx,
-                base_contracts,
-                premise,
+                &contracts,
                 ctx,
                 &refutation_table,
                 &inferred_summaries,
                 &mut results,
-                &mut cross_unit_link_refusals,
                 &mut stats,
             )?;
             if verbose {
@@ -785,18 +893,42 @@ struct ComponentAuditOutcome {
     refutations: Vec<(String, Vec<ContractRefutation>)>,
 }
 
+/// The plan's refused calls without those to a function the caller has a
+/// declared contract for: that contract is used whatever the link says.
+fn reported_refusals(
+    link_plan: &LinkPlan,
+    contracts: &TargetContracts<'_>,
+) -> BTreeMap<String, Vec<LinkStandingVerdict>> {
+    link_plan
+        .link_refusals
+        .iter()
+        .filter_map(|(caller, refusals)| {
+            let target = link_plan.functions.get(caller)?.target.as_deref();
+            let declared = contracts.of(target).functions();
+            let kept = refusals
+                .iter()
+                .filter(|refusal| {
+                    refusal
+                        .callee()
+                        .is_none_or(|callee| !declared.contains_key(callee))
+                })
+                .cloned()
+                .collect::<Vec<_>>();
+            (!kept.is_empty()).then(|| (caller.clone(), kept))
+        })
+        .collect()
+}
+
 #[allow(clippy::too_many_arguments)]
 fn audit_single_component(
     store: &BinaryFragmentStore,
     link_plan: &LinkPlan,
     comp_idx: usize,
-    base_contracts: &ResourceContracts,
-    premise: &ExternalLinkPremise,
+    contracts: &TargetContracts<'_>,
     ctx: &LinkContext,
     refutation_table: &RefutationTable,
     inferred_summaries: &BTreeMap<String, ResourceFunctionContract>,
     results: &mut BTreeMap<String, LinkedFunctionVerdict>,
-    cross_unit_link_refusals: &mut BTreeMap<String, Vec<LinkStandingVerdict>>,
     stats: &mut LinkAuditStats,
 ) -> Result<ComponentAuditOutcome, String> {
     let component = &link_plan.audit_plan().components()[comp_idx];
@@ -821,6 +953,15 @@ fn audit_single_component(
         planned_members.push(planned);
     }
 
+    // Card FUNCTION-LINKER-CONTRACTS-WITHOUT-TARGET: everything below reads the
+    // declarations in force for the component's one target.
+    let target = component_target(
+        planned_members
+            .iter()
+            .map(|planned| planned.target.as_deref()),
+    );
+    let base_contracts = contracts.of(target);
+
     let mut callee_imports = BTreeMap::new();
     let mut has_cross_unit_import = false;
     for &member in members {
@@ -837,38 +978,9 @@ fn audit_single_component(
                         .functions()
                         .contains_key(&planned_callee.function)
                 {
+                    // The plan holds an edge to another unit only where the
+                    // caller's link standing admits it.
                     if member_unit != Some(planned_callee.unit_label.as_str()) {
-                        if ctx.enforce_link_standing {
-                            let caller_unit = member_unit.unwrap_or_default();
-                            let default_exp = CallerLinkExpectation {
-                                callee: planned_callee.function.clone(),
-                                declared_signature: None,
-                                config_id: String::new(),
-                            };
-                            let expectation = ctx
-                                .caller_expectations
-                                .get(&(caller_unit.to_owned(), planned_callee.function.clone()))
-                                .unwrap_or(&default_exp);
-                            let export = ctx.link_exports.get(&(
-                                planned_callee.unit_label.clone(),
-                                planned_callee.function.clone(),
-                            ));
-                            let standing = check_cross_unit_link_standing(
-                                caller_unit,
-                                expectation,
-                                premise.home_for(&planned_callee.function),
-                                export,
-                            );
-                            if !standing.is_admitted() {
-                                if let Some(qname) = member_qname {
-                                    cross_unit_link_refusals
-                                        .entry(qname.to_owned())
-                                        .or_default()
-                                        .push(standing);
-                                }
-                                continue;
-                            }
-                        }
                         has_cross_unit_import = true;
                     }
                     callee_imports.insert(planned_callee.function.clone(), summary.clone());
@@ -901,6 +1013,7 @@ fn audit_single_component(
         })
         .transpose()?;
     let cache_key = component_cache_key(
+        target,
         &planned_members,
         &consulted_symbols,
         base_contracts,
@@ -956,10 +1069,13 @@ fn audit_single_component(
         && !has_run_facts
         && !any_consulted_refuted
         && loaded.iter().all(|(planned, fragment)| {
-            let expected_digest = crate::function_fragment::function_contracts_digest(
-                &planned.function,
-                &planned.direct_callees,
-                base_contracts,
+            let expected_digest = crate::function_fragment::for_target(
+                &crate::function_fragment::function_contracts_digest(
+                    &planned.function,
+                    &planned.direct_callees,
+                    contracts.base(),
+                ),
+                target,
             );
             fragment
                 .typed_audit
@@ -1213,6 +1329,7 @@ fn audit_single_component(
 
 #[allow(clippy::too_many_arguments)]
 fn component_cache_key(
+    target: Option<&str>,
     planned_members: &[&PlannedFunction],
     consulted_symbols: &BTreeSet<String>,
     base_contracts: &ResourceContracts,
@@ -1237,13 +1354,15 @@ fn component_cache_key(
                 base_contracts.retaining().get(sym),
                 base_contracts.owned_unless(sym),
                 base_contracts.written_on_return(sym),
+                base_contracts.platform_functions().get(sym),
                 refutation_table.get(sym),
                 callee_imports.get(sym),
             )
         })
         .collect();
     let encoded = serde_json::to_vec(&(
-        16u32,
+        crate::function_fragment::FRAGMENT_SCHEMA_VERSION,
+        target,
         enforce_link_standing,
         member_facts_digest,
         sync_facts_digest,

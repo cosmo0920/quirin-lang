@@ -19506,13 +19506,41 @@ published in both (`tests/cross_unit_elements_released/forget_published.rs`).
     route publishes none of them.
 
     (5) **Reuse.** The gate's version and its inputs are part of every task
-    digest. `FRAGMENT_SCHEMA_VERSION` 4
-    refuses every older `.qc` object.
+    digest. A `.qc` object of another `FRAGMENT_SCHEMA_VERSION` is refused.
+
+    (6) **Targets and link standing.** Card
+    FUNCTION-LINKER-CONTRACTS-WITHOUT-TARGET (`fragment_link_facts.rs`,
+    `fragment_link_target.rs`, `fragment_link_standing.rs`). The unit
+    manifest states the unit's target. A component is analysed with the
+    declarations of the one target its units share. With no known target, or
+    with several, a function that has a platform declaration has no
+    contract, its default included. The summaries a component exports are
+    inferred under the same declarations. The target is part of every
+    contract digest and of the component cache key.
+
+    A premised cross-unit call gets an edge in the link plan only when these
+    hold, and otherwise neither imports a summary nor joins two units into
+    one component: the two units have the same known target; no other unit of
+    the link defines the callee with external linkage; the home defines it
+    with external linkage, as a plain strong definition of its own name with
+    default visibility; the link configurations agree (target, dialect,
+    options that change the ABI or a predefined macro, and the final state of
+    every `-D` and `-U`); Clang gives the callee's type in both units; the
+    types are equal; and each tagged record they name has one layout where
+    both units complete it. Equal targets are required even where
+    `enforce_link_standing` is off. The configuration condition is in
+    addition to rule 40's types, because this route has no artifact that
+    shows one executable links both units. It does not replace
+    `compile_task_sha256`, which stays each unit's identity. An admitted
+    import still cannot improve the Stage 1 row (clause (3)).
 
     **Do not** admit a linked verdict above the standard row, read a missing
     run fact as closed, let a token-only re-analysis or a cross-unit import
     raise a typed floor, or silently omit a property the standard route
-    would publish. The change is orchestration only. No modelled function
+    would publish. Do not compare signatures as token text, read a default
+    declaration for a component whose target is mixed or unknown, or take an
+    option for harmless because it is not listed. Clauses (1) to (5) are
+    orchestration only. No modelled function
     computes anything new, so no Lean definition changes; the verdict join
     is `QCore`'s existing lattice join. Report:
     [FB plugin and chunk lifecycle audit](../reports/fb-plugin-chunk-lifecycle-audit/README.md).
@@ -19524,6 +19552,15 @@ published in both (`tests/cross_unit_elements_released/forget_published.rs`).
     `relink_never_promotes`, `relink_ge_row`, and `linked_unit_ge_unit_gate`,
     bound to `linker_parity.rs` and `Verdict::join` via
     `crates/qcore-audit/tests/vectors/function_linker_parity.vectors.json`.
+    Clause (6): `QCore.FragmentLinkStanding`
+    (`AuditFragmentLinkStanding.lean`): `enforced_admission_iff`,
+    `a_failed_condition_refuses`, `different_targets_refuse`,
+    `enforced_admission_is_no_weaker`,
+    `an_admitted_import_reads_the_callers_declarations`,
+    `an_unknown_target_reads_no_varied_declaration` and
+    `a_known_component_target_is_each_units`, bound by
+    `crates/qcore-c-gateway/tests/vectors/fragment_link_standing.vectors.json`.
+    Report: [Function linker targets](../reports/function-linker-contracts-without-target/README.md).
 
 <a id="constraint-111"></a>
 

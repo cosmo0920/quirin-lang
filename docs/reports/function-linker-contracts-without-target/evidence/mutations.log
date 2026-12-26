@@ -1,0 +1,21 @@
+link stage reads the loaded contracts | 101 | a_component_and_its_summaries_read_the_target_s_declaration, an_unknown_target_reads_no_varied_declaration, stored_results_are_bound_to_the_target
+mixed units take the first target | 101 | a_component_of_several_targets_has_none, decisions_match_the_lean_model
+unknown target reads the loaded contracts | 101 | a_component_of_several_targets_has_none, an_unknown_target_reads_no_varied_declaration, decisions_match_the_lean_model
+digests leave the target out | 101 | stored_results_are_bound_to_the_target
+targets not compared | 101 | a_different_configuration_refuses_the_import, a_summary_does_not_cross_targets, decisions_match_the_lean_model
+duplicate definitions not refused | 101 | a_second_external_definition_refuses_the_import, decisions_match_the_lean_model
+binding not refused | 101 | decisions_match_the_lean_model, each_failed_condition_refuses_the_import
+record layouts not compared | 101 | decisions_match_the_lean_model, each_failed_condition_refuses_the_import
+types not compared | 101 | a_refused_call_does_not_join_two_units_into_one_component, decisions_match_the_lean_model, each_failed_condition_refuses_the_import
+unknown target has a configuration | 101 | a_different_configuration_refuses_the_import, an_unknown_target_reads_no_varied_declaration, decisions_match_the_lean_model
+macros left out | 101 | a_different_configuration_refuses_the_import
+options left out | 101 | a_different_configuration_refuses_the_import
+dialect left out | 101 | a_different_configuration_refuses_the_import
+earlier static declaration ignored | 101 | each_failed_condition_refuses_the_import
+alias definition ignored | 101 | a_second_external_definition_refuses_the_import
+refused edge stays in the plan | 101 | a_different_configuration_refuses_the_import, a_hidden_callee_refuses_the_import, a_refused_call_does_not_join_two_units_into_one_component, a_second_external_definition_refuses_the_import, a_summary_does_not_cross_targets, an_unknown_target_reads_no_varied_declaration, each_failed_condition_refuses_the_import
+caller renaming ignored | 101 | each_failed_condition_refuses_the_import
+hidden callee ignored | 101 | a_hidden_callee_refuses_the_import
+last caller of a unit wins | 101 | a_hidden_callee_refuses_the_import
+compatibility unit states any target | 101 | link_audit::tests::a_compatibility_unit_states_no_target_it_was_not_analysed_for
+compatibility unit states no fact | 101 | link_audit::tests::a_compatibility_unit_states_no_target_it_was_not_analysed_for

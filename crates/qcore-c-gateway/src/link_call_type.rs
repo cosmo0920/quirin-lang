@@ -119,6 +119,14 @@ pub fn read(
 
 /// Steps 1 and 2 over the filtered dump.
 pub(crate) fn from_declarations(values: &[Value], name: &str) -> Result<CallType, String> {
+    let mut records = BTreeSet::new();
+    let signature = canonical(prototype_node(values, name)?, &mut records)?;
+    Ok(CallType { signature, records })
+}
+
+/// Step 1: the prototype of the one type every file-scope declaration of
+/// `name` spells.
+fn prototype_node<'a>(values: &'a [Value], name: &str) -> Result<&'a Value, String> {
     let probe = format!("{PROBE_PREFIX}{name}");
     let declarations = values
         .iter()
@@ -159,7 +167,6 @@ pub(crate) fn from_declarations(values: &[Value], name: &str) -> Result<CallType
             "{TYPE_UNAVAILABLE}: the type probe has no type tree"
         ));
     };
-    let mut records = BTreeSet::new();
     let function = strip_sugar(tree)?;
     if kind(function) != "FunctionProtoType" {
         return Err(format!(
@@ -167,8 +174,102 @@ pub(crate) fn from_declarations(values: &[Value], name: &str) -> Result<CallType
             kind(function)
         ));
     }
-    let signature = canonical(function, &mut records)?;
-    Ok(CallType { signature, records })
+    Ok(function)
+}
+
+/// Card FUNCTION-LINKER-CONTRACTS-WITHOUT-TARGET: a prototype's canonical
+/// parts, as [`CallType::signature`] renders them in one text.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Prototype {
+    pub(crate) result: String,
+    pub(crate) parameters: Vec<String>,
+    /// The prototype's own attributes (`variadic`, `cc`, ...).
+    pub(crate) attributes: String,
+    pub(crate) variadic: bool,
+    pub(crate) records: BTreeSet<String>,
+}
+
+/// Steps 1 and 2 for many callees of one unit, with one launch: every probe is
+/// appended to the unit and the dump is filtered by the probes' prefix.
+/// `declarations` holds each callee's `FunctionDecl`s, read from the unit's
+/// own typed AST.
+pub(crate) fn read_prototypes(
+    text: &str,
+    request: &LegacyCertificateRequest,
+    dialect: CCompilerDialect,
+    declarations: &BTreeMap<String, Vec<Value>>,
+) -> Result<BTreeMap<String, Result<Prototype, String>>, String> {
+    if declarations.is_empty() {
+        return Ok(BTreeMap::new());
+    }
+    let mut source = format!("{text}\n");
+    for name in declarations.keys() {
+        source.push_str(&format!(
+            "typedef __typeof__({name}) {PROBE_PREFIX}{name};\n"
+        ));
+    }
+    let unit = view(&source, request, dialect);
+    let mut probes = BTreeMap::<String, Vec<Value>>::new();
+    for value in crate::typed_c_ast::filtered_declarations_uncached(&source, &unit, PROBE_PREFIX)
+        .map_err(|error| format!("{TYPE_UNAVAILABLE}: {error}"))?
+    {
+        if let Some(name) = value["name"]
+            .as_str()
+            .and_then(|name| name.strip_prefix(PROBE_PREFIX))
+        {
+            probes.entry(name.to_owned()).or_default().push(value);
+        }
+    }
+    Ok(declarations
+        .iter()
+        .map(|(name, known)| {
+            let mut values = known.clone();
+            values.extend(probes.remove(name).unwrap_or_default());
+            let read = prototype_node(&values, name).and_then(|node| {
+                let mut records = BTreeSet::new();
+                prototype(node, &mut records).map(|read| Prototype { records, ..read })
+            });
+            (name.clone(), read)
+        })
+        .collect())
+}
+
+/// Render a `FunctionProtoType`'s parts; records named are collected.
+fn prototype(node: &Value, records: &mut BTreeSet<String>) -> Result<Prototype, String> {
+    let (result, inner) = children(node)
+        .split_first()
+        .ok_or_else(|| format!("{TYPE_UNAVAILABLE}: prototype without a result"))?;
+    let result = canonical(result, records)?;
+    let mut parameters = Vec::with_capacity(inner.len());
+    for parameter in inner {
+        // C11 6.7.6.3p15: a parameter's own qualifiers are not part of the
+        // function type.
+        let parameter = strip_sugar(parameter)?;
+        let parameter = if kind(parameter) == "QualType" {
+            first(parameter)?
+        } else {
+            parameter
+        };
+        parameters.push(canonical(parameter, records)?);
+    }
+    let mut attributes = node
+        .as_object()
+        .map(|object| {
+            object
+                .iter()
+                .filter(|(key, _)| !matches!(key.as_str(), "id" | "kind" | "type" | "inner"))
+                .map(|(key, value)| format!("{key}={value}"))
+                .collect::<Vec<_>>()
+        })
+        .unwrap_or_default();
+    attributes.sort();
+    Ok(Prototype {
+        result,
+        parameters,
+        attributes: attributes.join(" "),
+        variadic: node["variadic"].as_bool().unwrap_or(false),
+        records: BTreeSet::new(),
+    })
 }
 
 /// The first node under `node` that is not sugar.
@@ -264,36 +365,10 @@ fn canonical(node: &Value, records: &mut BTreeSet<String>) -> Result<String, Str
         }
         "IncompleteArrayType" => format!("array({})", canonical(first(node)?, records)?),
         "FunctionProtoType" => {
-            let inner = children(node);
-            let (result, parameters) = inner
-                .split_first()
-                .ok_or_else(|| format!("{TYPE_UNAVAILABLE}: prototype without a result"))?;
-            let mut rendered = vec![canonical(result, records)?];
-            for parameter in parameters {
-                // C11 6.7.6.3p15: a parameter's own qualifiers are not part
-                // of the function type.
-                let parameter = strip_sugar(parameter)?;
-                let parameter = if kind(parameter) == "QualType" {
-                    first(parameter)?
-                } else {
-                    parameter
-                };
-                rendered.push(canonical(parameter, records)?);
-            }
-            let mut attributes = node
-                .as_object()
-                .map(|object| {
-                    object
-                        .iter()
-                        .filter(|(key, _)| {
-                            !matches!(key.as_str(), "id" | "kind" | "type" | "inner")
-                        })
-                        .map(|(key, value)| format!("{key}={value}"))
-                        .collect::<Vec<_>>()
-                })
-                .unwrap_or_default();
-            attributes.sort();
-            format!("fn({}; {})", rendered.join(", "), attributes.join(" "))
+            let read = prototype(node, records)?;
+            let mut rendered = vec![read.result];
+            rendered.extend(read.parameters);
+            format!("fn({}; {})", rendered.join(", "), read.attributes)
         }
         other => {
             return Err(format!(
