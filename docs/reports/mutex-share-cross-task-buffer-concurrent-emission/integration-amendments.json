@@ -2,7 +2,7 @@
  "schema": "quirin-amendments/2",
  "card": "MUTEX-SHARE-CROSS-TASK-BUFFER-CONCURRENT-EMISSION",
  "base": "376d81b6d",
- "measured_tip": "163898f47",
+ "measured_tip": "b335b4e6c",
  "profiles": [],
  "increment_paragraph": "**MUTEX-SHARE-CROSS-TASK-BUFFER-CONCURRENT-EMISSION** ([report](../../reports/mutex-share-cross-task-buffer-concurrent-emission/README.md)). source.task-mutex.v1 has a second emission without the turn protocol, qcore_core::task_mutex_interleaving::emit_task_mutex_concurrent_c11. It enumerates every interleaving of every checked path (a child starts after its spawn, a lock finds its generation free, a join follows the completion), hands each to the unedited check_task_mutex_share, and refuses on one refusal, on a stuck point and past 20,000 interleavings. CT46 has 5, a module with two workers and a reading creator 469. On Linux, plain, ASan/UBSan and ThreadSanitizer runs with the mutex bound to pthread make one task hold the generation until another has failed to take it, each task first in turn; every run replays to one of the enumerated interleavings, the serial program under the same harness never contends, and ThreadSanitizer reports the race when a lock is removed. These are observations of those schedules; that C performs only the enumerated orders is a premise. The serial program is unchanged and is still what compile_files publishes. Lean: QCore.TaskMutexInterleaving (everyInterleavingIsExplored, everyInterleavingIsAdmitted, aReachablePointIsNotStuck, acquisitionsAreSeparatedByARelease, CT46's orders). One Lean audit added. No route, verdict or CT stage moves.",
  "status_edits": [],

@@ -202,4 +202,22 @@ control now also calls the coverage gate directly.
 
 ## Gate
 
-Pending.
+Scoped gate, `scripts/gate_scope.py --base 376d81b6d`, on `b335b4e6c` (full
+scope, because the diff reaches `qcore-core`). Private log: `private/gate.log`.
+
+| Step | Exit | Counts |
+|---|---|---|
+| submodules, fmt, Clippy | 0 | |
+| Lean audits | 0 | 745 |
+| Python | 0 | 939 tests |
+| Rust suite | 0 | 12,784 passed, 0 failed, 28 ignored, 871 units |
+| reevaluation probes | 0 | |
+
+An earlier gate was stopped while it waited for the Rust suite, to initialize
+the thread handles; its other steps had passed. Windows-target Clippy exits 0
+on `qcore-core` at the tip and on the two task-mutex test targets, whose files
+have not changed since. No program was compiled by MSVC.
+
+The LLP64 scan exits 1 with eight `host-include` hits, in the native harness
+text of the new test and of the moved support file. That text is compiled and
+run natively and never analysed. There is no type-spelling hit.
