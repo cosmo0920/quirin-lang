@@ -84,9 +84,9 @@ pub struct LockTotals {
     pub relational: usize,
     pub retaining: usize,
     pub owned_unless: usize,
-    /// Function-map declarations beside another of the same name, told apart
-    /// by disjoint `[[quant #platform ...]]` scopes: loaded into the
-    /// platform-override table, not the function map.
+    /// Declarations with a `[[quant #platform ...]]` scope, whatever their
+    /// `resource_table`: loaded into the platform table, and counted in no
+    /// other (card PLATFORM-ONLY-DECLARATION-SCOPE).
     pub platform_overrides: usize,
 }
 
@@ -174,7 +174,7 @@ pub fn try_lock_totals(repository: &Path) -> Result<LockTotals, String> {
 /// `ResourceFunctionContract` of a `functions` declaration), by function name,
 /// panicking on a lock [`try_lock_totals`] refuses. A function-map name in
 /// two locked modules is refused too, unless their platform scopes admit no
-/// common host; the unscoped declaration is then the function map's.
+/// common host; the function map holds the unscoped declaration alone.
 pub fn function_modes(repository: &Path) -> BTreeMap<String, Value> {
     try_lock_contents(repository)
         .map(|(_, modes)| modes)
@@ -282,35 +282,35 @@ pub fn try_lock_contents(
                             "{name}:{logical}: {function} is in the function map twice"
                         ));
                     }
-                    let first = !*has_default && others.is_empty();
                     if unscoped {
                         *has_default = true;
+                        modes.insert(function.to_owned(), mode.clone());
                     } else {
                         others.push(hosts);
                     }
-                    if first || unscoped {
-                        modes.insert(function.to_owned(), mode.clone());
-                    }
-                    if !first {
-                        totals.platform_overrides += 1;
-                    }
                 }
-                tables.push(table);
+                tables.push((table, !declaration["platform_scope"].is_null()));
             }
             let others = strings(&file["other_declarations"], "other_declarations")?.len();
-            let accepted = !tables.is_empty() && tables.iter().all(Option::is_some) && others == 0;
+            let accepted = !tables.is_empty()
+                && tables.iter().all(|(table, _)| table.is_some())
+                && others == 0;
             if view.contains(logical.as_str()) != accepted {
                 return Err(format!(
                     "{name}:{logical}: resource-view membership and resource tables disagree"
                 ));
             }
             totals.rejected_declarations += others;
-            for table in tables {
+            for (table, scoped) in tables {
                 let Some(table) = table else {
                     totals.rejected_declarations += 1;
                     continue;
                 };
                 totals.v1_declarations += 1;
+                if scoped {
+                    totals.platform_overrides += 1;
+                    continue;
+                }
                 *match table {
                     "functions" => &mut totals.functions,
                     "pending_review" => &mut totals.pending_review,
@@ -321,7 +321,5 @@ pub fn try_lock_contents(
             }
         }
     }
-    // An override is a `functions` declaration, but not a second name in the map.
-    totals.functions -= totals.platform_overrides;
     Ok((totals, modes))
 }

@@ -59,12 +59,16 @@ use qcore_frontend::{
     contract_inclusion::scan_contract_inclusion,
     frontend::{DeclarationKind, parse_source_program},
 };
+use qcore_schemas::contract::PlatformScope;
 use serde_json::{Value, json};
 
 const BINDING_MARKER: &str = "// qcore-premise-binding-manifest-v1 ";
 
 /// A declaration's resource table and, in the function map, its mode.
 type TableAndMode = (&'static str, Value);
+
+/// Those of a module's declarations, by name and platform scope.
+type Tables = BTreeMap<(String, PlatformScope), TableAndMode>;
 
 /// Card CONTRACT-COUNT-PINS-FROM-LOCKS: the resource-contract table each
 /// `extern fn` of a module lands in when the resource-contract v1 loader loads
@@ -75,15 +79,36 @@ type TableAndMode = (&'static str, Value);
 fn resource_tables(
     logical: &str,
     text: &str,
-    names: &[String],
-) -> Result<Option<BTreeMap<String, TableAndMode>>, String> {
+    names: &[(String, PlatformScope)],
+) -> Result<Option<Tables>, String> {
     let Ok(contracts) =
         load_resource_contract_sources(&BTreeMap::from([(logical.to_owned(), text.to_owned())]))
     else {
         return Ok(None);
     };
     let mut tables = BTreeMap::new();
-    for name in names {
+    for (name, scope) in names {
+        // Card PLATFORM-ONLY-DECLARATION-SCOPE: a scoped declaration stands in
+        // no table before its target is known; its record says which it takes.
+        if !scope.is_unrestricted() {
+            let variant = contracts
+                .platform_functions()
+                .get(name)
+                .into_iter()
+                .flatten()
+                .find(|variant| variant.scope == *scope)
+                .ok_or_else(|| format!("{name} [{}] is not recorded", scope.label()))?;
+            let row = if variant.relational.is_some() {
+                ("relational", Value::Null)
+            } else if variant.retaining.is_some() {
+                ("retaining", Value::Null)
+            } else {
+                let mode = serde_json::to_value(&variant.contract).map_err(|e| e.to_string())?;
+                ("functions", mode)
+            };
+            tables.insert((name.clone(), scope.clone()), row);
+            continue;
+        }
         let found = [
             ("functions", contracts.functions().contains_key(name)),
             (
@@ -110,7 +135,7 @@ fn resource_tables(
             Some(contract) => serde_json::to_value(contract).map_err(|e| e.to_string())?,
             None => Value::Null,
         };
-        tables.insert(name.clone(), (table, mode));
+        tables.insert((name.clone(), scope.clone()), (table, mode));
     }
     Ok(Some(tables))
 }
@@ -150,14 +175,17 @@ fn module_record(
     }
     let names = declarations
         .iter()
-        .map(|(name, _, _)| name.clone())
+        .map(|(name, _, scope)| (name.clone(), scope.clone()))
         .collect::<Vec<_>>();
     let tables = resource_tables(logical, &text, &names).map_err(at)?;
     let declarations = declarations
         .into_iter()
         .map(|(name, clauses, scope)| {
             let (table, mode) = match tables.as_ref() {
-                Some(tables) => (Some(tables[&name].0), tables[&name].1.clone()),
+                Some(tables) => {
+                    let (table, mode) = &tables[&(name.clone(), scope.clone())];
+                    (Some(*table), mode.clone())
+                }
                 None => (None, Value::Null),
             };
             let mut record = json!({

@@ -191,18 +191,34 @@ fn tree_record(logical: &str, path: &Path) -> Value {
                 .function_contract
                 .as_ref()
                 .unwrap_or_else(|| panic!("{logical}: {} has no contract", d.value.name));
-            let mode = loaded
-                .as_ref()
-                .and_then(|contracts| contracts.functions().get(&d.value.name))
-                .map(|contract| serde_json::to_value(contract).unwrap())
-                .unwrap_or(Value::Null);
+            // Card PLATFORM-ONLY-DECLARATION-SCOPE: a scoped declaration is
+            // recorded in the platform table alone, with the table it takes
+            // under a target its scope admits.
+            let scope = qcore_contract::contract_loader::platform_scope_of(&d.value);
+            let (table, mode) = match &loaded {
+                Some(contracts) if !scope.is_unrestricted() => {
+                    let variant = contracts.platform_functions()[&d.value.name]
+                        .iter()
+                        .find(|variant| variant.scope == scope)
+                        .unwrap_or_else(|| panic!("{logical}: {} not recorded", d.value.name));
+                    match (&variant.relational, &variant.retaining) {
+                        (Some(_), _) => (Some("relational"), None),
+                        (None, Some(_)) => (Some("retaining"), None),
+                        (None, None) => (Some("functions"), Some(&variant.contract)),
+                    }
+                }
+                Some(contracts) => (
+                    table_of(&d.value.name),
+                    contracts.functions().get(&d.value.name),
+                ),
+                None => (None, None),
+            };
             let mut record = json!({
                 "clauses": contract.clauses.len(),
                 "name": d.value.name,
-                "resource_mode": mode,
-                "resource_table": table_of(&d.value.name),
+                "resource_mode": mode.map(|contract| serde_json::to_value(contract).unwrap()),
+                "resource_table": table,
             });
-            let scope = qcore_contract::contract_loader::platform_scope_of(&d.value);
             if !scope.is_unrestricted() {
                 record["platform_scope"] = serde_json::to_value(&scope).unwrap();
             }

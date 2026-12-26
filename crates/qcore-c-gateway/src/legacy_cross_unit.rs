@@ -91,6 +91,11 @@ pub fn export_homes(
     if requested.is_empty() {
         return Ok(Vec::new());
     }
+    // Card PLATFORM-ONLY-DECLARATION-SCOPE: a home is analysed under the
+    // declarations of its own unit's target, as every other unit is.
+    let environment =
+        super::contracts_for_unit_target(prepared.preprocessor_options(), environment);
+    let environment = environment.as_ref();
     if prepared.function_scope() != LegacyFunctionScope::MainSourceDefinitions
         || !environment.inferred_lifetimes().is_empty()
         || !environment.inferred_imports().is_empty()
@@ -747,6 +752,14 @@ pub(super) fn check_imports(
         if digest_environment(&home.environment)? != home.environment_sha256 {
             return Err(format!(
                 "cross-unit `{}` home environment identity differs",
+                home.function
+            ));
+        }
+        if *super::contracts_for_unit_target(&home.request.preprocessor_options, &home.environment)
+            != home.environment
+        {
+            return Err(format!(
+                "cross-unit `{}` home contracts are not those of its unit's target",
                 home.function
             ));
         }

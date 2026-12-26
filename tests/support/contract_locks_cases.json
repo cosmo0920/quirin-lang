@@ -118,6 +118,33 @@
                   "nt"
                 ]
               }
+            },
+            {
+              "name": "w",
+              "clauses": 2,
+              "resource_table": "functions",
+              "resource_mode": {
+                "parameters": [
+                  "borrowed"
+                ],
+                "result": "none"
+              },
+              "platform_scope": {
+                "platforms": [
+                  "nt"
+                ]
+              }
+            },
+            {
+              "name": "v",
+              "clauses": 2,
+              "resource_table": "relational",
+              "resource_mode": null,
+              "platform_scope": {
+                "platforms": [
+                  "nt"
+                ]
+              }
             }
           ],
           "other_declarations": []
@@ -131,14 +158,14 @@
     "qcore_provider_modules": 1,
     "quirin_provider_modules": 2,
     "resource_view_modules": 2,
-    "v1_declarations": 6,
+    "v1_declarations": 8,
     "rejected_declarations": 3,
     "functions": 2,
     "pending_review": 1,
     "relational": 1,
     "retaining": 1,
     "owned_unless": 0,
-    "platform_overrides": 1
+    "platform_overrides": 3
   },
   "refusals": [
     {

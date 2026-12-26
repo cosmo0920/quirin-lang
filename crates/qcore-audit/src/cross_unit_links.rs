@@ -148,6 +148,9 @@ impl LinkMap {
                     .get(name)
                     .is_some_and(|rows| rows == std::slice::from_ref(unit))
                 && !loaded.functions().contains_key(name)
+                // Card PLATFORM-ONLY-DECLARATION-SCOPE: a declaration for
+                // some platform is still never replaced by an inference.
+                && !loaded.platform_functions().contains_key(name)
                 // Card CROSS-UNIT-RELATIONAL-IMPORT: a declared disposition
                 // in force wins as a declared contract does.
                 && loaded.relational_contract(name).is_none()

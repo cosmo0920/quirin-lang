@@ -989,9 +989,14 @@ pub fn extract_source_unit(
 /// Stable SHA-256 of the contract set in force, used when a caller needs a
 /// global contracts digest.
 pub fn contracts_digest(contracts: &ResourceContracts) -> String {
-    serde_json::to_vec(contracts.functions())
-        .map(|bytes| qcore_schemas::sha256_hex(&bytes))
-        .unwrap_or_default()
+    let symbols = contracts.platform_functions().keys();
+    with_platform_declarations(
+        serde_json::to_vec(contracts.functions()),
+        &symbols.map(String::as_str).collect(),
+        contracts,
+    )
+    .map(|bytes| qcore_schemas::sha256_hex(&bytes))
+    .unwrap_or_default()
 }
 
 /// Symbol-scoped SHA-256 over ONLY the contracts for `symbols`.
@@ -1000,7 +1005,7 @@ fn symbols_contracts_digest(symbols: &BTreeSet<&str>, contracts: &ResourceContra
         .iter()
         .map(|&sym| (sym, contracts.functions().get(sym)))
         .collect();
-    serde_json::to_vec(&slice)
+    with_platform_declarations(serde_json::to_vec(&slice), symbols, contracts)
         .map(|bytes| qcore_schemas::sha256_hex(&bytes))
         .unwrap_or_default()
 }
@@ -1037,8 +1042,8 @@ pub fn unit_contracts_digest(
     // Stage 1's initialization observations consult both the ordinary and the
     // return-code-specific out modes. Neither kind may survive a changed callee.
     let selected: Vec<_> = symbols
-        .into_iter()
-        .map(|symbol| {
+        .iter()
+        .map(|&symbol| {
             (
                 symbol,
                 contracts.functions().get(symbol),
@@ -1046,7 +1051,28 @@ pub fn unit_contracts_digest(
             )
         })
         .collect();
-    qcore_schemas::sha256_hex(&serde_json::to_vec(&selected).expect("serializable contracts"))
+    let selected = with_platform_declarations(serde_json::to_vec(&selected), &symbols, contracts);
+    qcore_schemas::sha256_hex(&selected.expect("serializable contracts"))
+}
+
+/// Card PLATFORM-ONLY-DECLARATION-SCOPE: `selected` followed by the
+/// platform-scoped declarations of `symbols`. A unit's analysis reads the one
+/// its target admits, which no other table shows. Without any the bytes, and
+/// so the digest, are what they were.
+fn with_platform_declarations(
+    selected: serde_json::Result<Vec<u8>>,
+    symbols: &BTreeSet<&str>,
+    contracts: &ResourceContracts,
+) -> serde_json::Result<Vec<u8>> {
+    let mut bytes = selected?;
+    let scoped: Vec<_> = symbols
+        .iter()
+        .filter_map(|&symbol| contracts.platform_functions().get_key_value(symbol))
+        .collect();
+    if !scoped.is_empty() {
+        bytes.extend(serde_json::to_vec(&scoped)?);
+    }
+    Ok(bytes)
 }
 
 fn run_typed_unit_analysis(

@@ -1519,6 +1519,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [pipe-drop-stage](archive/language-and-tooling/pipe-drop-stage/README.md) | PIPE-DROP-STAGE — the releasing pipeline stage (wave 23) |
 
+| [platform-only-declaration-scope](platform-only-declaration-scope/README.md) | PLATFORM-ONLY-DECLARATION-SCOPE: a scoped declaration applies only in its scope |
+
 | [plugin-package-build-write](archive/language-and-tooling/plugin-package-build-write/README.md) | PLUGIN-PACKAGE-BUILD-WRITES-EXECUTABLE-IN-PROCESS: `package::build` holds no write descriptor on the executable |
 
 | [plugin-premise-decomposition](plugin-premise-decomposition/README.md) | PLUGIN-PREMISE-DECOMPOSITION |

@@ -531,14 +531,17 @@ theorem a_trusted_flexible_contract_is_a_listed_assumption (env : List (Declarat
 Card **CONTRACT-PIN-PER-PLATFORM**. A function may have a base declaration and
 `[[quant #platform ...]]` overrides, each a `Declaration` with its own text and
 its own reviewed identities. Under a target the applicable one is the unique
-matching override, else the base; it is admitted by its own pin alone
+matching override, else the base; it is admitted by its own pin alone. Card
+**PLATFORM-ONLY-DECLARATION-SCOPE**: the base may be absent, and then the
+function has no contract where no override matches; and where the target is not
+known, a function with an override has none at all
 (`ResourceContracts::specialize_for_target`,
 `qcore_audit::contract_revision::declaration_standing`). -/
 
-/-- The declarations of one function: the base one, and each override with the
-targets its platform scope matches. -/
+/-- The declarations of one function: the base one if it states one, and each
+override with the targets its platform scope matches. -/
 structure Platforms (O I T : Type) where
-  base : Declaration O I
+  base : Option (Declaration O I)
   overrides : List ((T → Bool) × Declaration O I)
 
 namespace Platforms
@@ -548,19 +551,33 @@ variable {T : Type}
 /-- The declaration that applies under `t`; none when two overrides match. -/
 def applicable (f : Platforms O I T) (t : T) : Option (Declaration O I) :=
   match f.overrides.filter (·.1 t) with
-  | [] => some f.base
+  | [] => f.base
   | [o] => some o.2
   | _ => none
 
 /-- Whether the function has a contract in force under `t`. -/
 def admitted (f : Platforms O I T) (t : T) : Bool := (f.applicable t).any (·.inForce)
 
+/-- The same where the target may be unknown (`none`,
+`ResourceContracts::UNKNOWN_TARGET`): nobody knows whether an override applies,
+so only a function without one keeps its base declaration. -/
+def admittedUnder (f : Platforms O I T) : Option T → Bool
+  | some t => f.admitted t
+  | none => f.overrides.isEmpty && f.base.any (·.inForce)
+
+/-- The refused reading: with no base declaration, an override stood in its
+place under every target. -/
+def admittedAsBase (f : Platforms O I T) (t : T) : Bool :=
+  match f.overrides.filter (·.1 t), f.base, f.overrides with
+  | [], none, o :: _ => o.2.inForce
+  | _, _, _ => f.admitted t
+
 /-- The refused key: one pin for the name, the last declaration's, read for
 whichever declaration applies. -/
 def admittedByName (f : Platforms O I T) : Bool :=
   match f.overrides.getLast? with
   | some o => o.2.inForce
-  | none => f.base.inForce
+  | none => f.base.any (·.inForce)
 
 end Platforms
 
@@ -589,7 +606,8 @@ every override's declaration changes nothing. -/
 theorem an_override_decides_nothing_where_it_does_not_apply (f : Platforms O I T) (t : T)
     (none : f.overrides.filter (·.1 t) = []) (g : Declaration O I → Declaration O I) :
     ({ f with overrides := f.overrides.map (fun o => (o.1, g o.2)) } :
-      Platforms O I T).admitted t = f.base.inForce ∧ f.admitted t = f.base.inForce := by
+      Platforms O I T).admitted t = f.base.any (·.inForce) ∧
+      f.admitted t = f.base.any (·.inForce) := by
   have mapped : (f.overrides.map (fun o => (o.1, g o.2))).filter (·.1 t) = [] := by
     rw [List.filter_eq_nil_iff] at none ⊢
     intro o member
@@ -604,7 +622,7 @@ theorem an_override_decides_nothing_where_it_does_not_apply (f : Platforms O I T
 its match admits the override nor its mismatch withholds it. -/
 theorem the_base_decides_nothing_where_an_override_applies (f : Platforms O I T) (t : T)
     (o : (T → Bool) × Declaration O I) (one : f.overrides.filter (·.1 t) = [o])
-    (base : Declaration O I) :
+    (base : Option (Declaration O I)) :
     ({ f with base := base } : Platforms O I T).admitted t = o.2.inForce ∧
       f.admitted t = o.2.inForce := by
   simp [Platforms.admitted, Platforms.applicable, one]
@@ -614,6 +632,39 @@ theorem two_matching_overrides_admit_nothing (f : Platforms O I T) (t : T)
     (a b : (T → Bool) × Declaration O I) (rest : List ((T → Bool) × Declaration O I))
     (two : f.overrides.filter (·.1 t) = a :: b :: rest) : f.admitted t = false := by
   simp [Platforms.admitted, Platforms.applicable, two]
+
+/-- **A declaration applies only under targets its scope admits**: a function
+that states no base declaration is admitted only where some override's scope
+matches, and only by such an override. -/
+theorem a_platform_only_function_is_admitted_only_in_scope (f : Platforms O I T) (t : T)
+    (only : f.base = none) (admitted : f.admitted t = true) :
+    ∃ o ∈ f.overrides, o.1 t = true ∧ o.2.inForce = true := by
+  have found : ∀ os, f.overrides.filter (·.1 t) = os →
+      ∃ o ∈ f.overrides, o.1 t = true ∧ o.2.inForce = true := by
+    intro os same
+    match os with
+    | [] => simp [Platforms.admitted, Platforms.applicable, same, only] at admitted
+    | [o] =>
+      have member : o ∈ f.overrides.filter (·.1 t) := by simp [same]
+      rw [List.mem_filter] at member
+      exact ⟨o, member.1, member.2,
+        by simpa [Platforms.admitted, Platforms.applicable, same] using admitted⟩
+    | _ :: _ :: _ => simp [Platforms.admitted, Platforms.applicable, same] at admitted
+  exact found _ rfl
+
+/-- Outside every scope such a function has no contract, whatever its pins. -/
+theorem a_platform_only_function_has_no_contract_elsewhere (f : Platforms O I T) (t : T)
+    (only : f.base = none) (outside : f.overrides.filter (·.1 t) = []) :
+    f.applicable t = none ∧ f.admitted t = false := by
+  simp [Platforms.admitted, Platforms.applicable, outside, only]
+
+/-- Where the target is not known, no function with an override has a contract,
+its base declaration included. -/
+theorem an_unknown_target_admits_no_scoped_function (f : Platforms O I T)
+    (overridden : f.overrides ≠ []) : f.admittedUnder none = false := by
+  cases h : f.overrides with
+  | nil => exact absurd h overridden
+  | cons _ _ => simp [Platforms.admittedUnder, h]
 
 /-- The entry a lock holds for one declaration: absent, taken for another
 text, or a matching review. -/
@@ -634,7 +685,12 @@ def Entry.declaration (e : Entry) : Declaration Unit Nat where
 
 /-- A base declaration and one override that applies under `true` alone. -/
 def Entry.pair (base override : Entry) : Platforms Unit Nat Bool where
-  base := base.declaration
+  base := some base.declaration
+  overrides := [(id, override.declaration)]
+
+/-- One declaration that applies under `true` alone, and no base one. -/
+def Entry.only (override : Entry) : Platforms Unit Nat Bool where
+  base := none
   overrides := [(id, override.declaration)]
 
 /-- **A pin kept by name is unsound**: the override's review alone admits, by
@@ -662,6 +718,27 @@ theorem platform_vectors_hold :
     platformVectors.all (fun v =>
       (Entry.pair v.1 v.2.1).admitted false == v.2.2.1 &&
         (Entry.pair v.1 v.2.1).admitted true == v.2.2.2) = true := by decide
+
+/-- **An override taken for the base is unsound**: a reviewed Windows-only
+declaration stood under a target its scope excludes. -/
+theorem an_override_taken_for_the_base_is_admitted_elsewhere :
+    (Entry.only .good).admittedAsBase false = true ∧
+      (Entry.only .good).admitted false = false := by decide
+
+/-- `platformOnlyVectors`, read by the same Rust test: `(entry, admitted where
+its scope does not apply, admitted where it does, admitted where the target is
+not known)` of a function with one scoped declaration and no base one. -/
+def platformOnlyVectors : List (Entry × Bool × Bool × Bool) := [
+  (.good, false, true, false),
+  (.changed, false, false, false),
+  (.missing, false, false, false)
+]
+
+theorem platform_only_vectors_hold :
+    platformOnlyVectors.all (fun v =>
+      (Entry.only v.1).admittedUnder (some false) == v.2.1 &&
+        (Entry.only v.1).admittedUnder (some true) == v.2.2.1 &&
+        (Entry.only v.1).admittedUnder none == v.2.2.2) = true := by decide
 
 end Platforms
 

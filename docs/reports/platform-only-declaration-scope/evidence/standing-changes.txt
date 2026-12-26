@@ -1,0 +1,71 @@
+Declarations whose standing changes, base 8d1b6b17a against this card, by the example
+contract_standing_by_target. The lists for the prepared Fluent Bit sources of 1a9b0d532 and
+046accf6 are identical: 7,188 lines before, 7,122 after, 66 fewer, none added.
+TARGET NAME BEFORE -> AFTER. in-force: in the function map, or as marked beside the name.
+
+linux _errno in-force -> no contract
+linux _open_osfhandle in-force -> no contract
+linux _snprintf in-force -> no contract
+linux _wcsnicmp in-force -> no contract
+linux CloseEventLog in-force -> no contract
+linux CloseHandle in-force -> no contract
+linux closesocket in-force -> no contract
+linux EvtClose in-force -> no contract
+linux FreeLibrary in-force -> no contract
+linux GetFileInformationByHandleEx in-force -> no contract
+linux GetFileType in-force -> no contract
+linux GetFullPathNameW in-force (retention clauses) -> no contract
+linux GetLastError in-force -> no contract
+linux GetProcAddress in-force -> no contract
+linux GetProcessHeap in-force -> no contract
+linux HeapAlloc in-force -> no contract
+linux HeapFree in-force -> no contract
+linux inet_ntop in-force -> no contract
+linux ioctlsocket in-force -> no contract
+linux LoadLibraryA in-force -> no contract
+linux LocalAlloc in-force -> no contract
+linux LocalFree in-force -> no contract
+linux MultiByteToWideChar in-force -> no contract
+linux NtCreateFile in-force (return-code disposition) -> no contract
+linux ntohs in-force -> no contract
+linux NtSetInformationFile in-force -> no contract
+linux PdhCloseQuery in-force -> no contract
+linux PdhCollectQueryData in-force -> no contract
+linux PdhOpenQueryW in-force -> no contract
+linux PdhParseCounterPathW in-force -> no contract
+linux PdhRemoveCounter in-force -> no contract
+linux RegCloseKey in-force -> no contract
+linux RegOpenKeyExA in-force -> no contract
+linux RegQueryValueExA in-force -> no contract
+linux RtlNtStatusToDosError in-force -> no contract
+linux SetFileInformationByHandle in-force -> no contract
+linux SetLastError in-force -> no contract
+linux WaitForSingleObject in-force -> no contract
+linux wcschr in-force -> no contract
+linux wcscmp in-force -> no contract
+linux wcscspn in-force -> no contract
+linux wcslen in-force -> no contract
+linux wcsncmp in-force -> no contract
+linux wcspbrk in-force -> no contract
+linux wcsrchr in-force -> no contract
+linux WideCharToMultiByte in-force -> no contract
+linux WSACleanup in-force -> no contract
+linux WSAGetLastError in-force -> no contract
+linux WSAPoll in-force -> no contract
+linux WSASetLastError in-force -> no contract
+linux WSAStartup in-force -> no contract
+linux evutil_closesocket withheld (source-changed) -> no contract
+linux evutil_make_socket_nonblocking withheld (source-changed) -> no contract
+linux evutil_socket_geterror withheld (source-changed) -> no contract
+linux flb_wsa_get_last_error_print withheld (source-changed) -> no contract
+linux winevtlog_close withheld (source-changed) -> no contract
+linux winevtlog_close_all withheld (source-changed) -> no contract
+linux winevtlog_event_template_cache_destroy withheld (source-changed) -> no contract
+linux winevtlog_open withheld (source-changed) -> no contract
+linux winevtlog_open_all withheld (source-changed) -> no contract
+linux winevtlog_read withheld (source-changed) -> no contract
+linux winevtlog_sqlite_load withheld (source-changed) -> no contract
+linux winevtlog_sqlite_save withheld (source-changed) -> no contract
+linux winevtlog_try_reconnect withheld (source-changed) -> no contract
+windows __xpg_basename in-force -> no contract
+windows basename in-force -> no contract

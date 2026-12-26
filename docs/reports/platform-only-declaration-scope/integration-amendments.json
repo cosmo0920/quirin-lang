@@ -1,0 +1,41 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "PLATFORM-ONLY-DECLARATION-SCOPE",
+ "base": "8d1b6b17a7fcf649af8a62b7c3897116d497784b",
+ "measured_tip": "e28d4d074",
+ "increment_paragraph": "**PLATFORM-ONLY-DECLARATION-SCOPE** (contract specification C06.2, Lean `QCore.ContractRevisionMode` amended; [report](../../reports/platform-only-declaration-scope/README.md)). A `[[quant #platform ...]]` declaration now applies only under targets its scope admits. The loader had put a function's first declaration in the function map without its scope, so one with no default, `winevtlog_open` or libc's `ntohs`, was in force for Linux too, and a Linux unit could be Safe by a Windows contract. Scoped declarations are now kept apart with their scope, and only specialisation to a target puts one in force. Without a target none is; with an unknown target a function that has one has no contract, its default included. Certificates, cross-unit homes, the null projection and a unit's report rows use the unit's own target. Over the prepared sources of `1a9b0d532` and `046accf6`, 64 names lose their standing under Linux and two under Windows; no other standing changes. In 21 units whose text calls such a name, one of 588 rows moves: `get_server_port` (`plugins/in_event_test/event_test.c:246`), Safe to Unknown.",
+ "status_edits": [],
+ "profiles": [],
+ "ledger": [
+  {
+   "id": "PLATFORM-ONLY-DECLARATION-IN-FORCE-ELSEWHERE",
+   "operation": "retire",
+   "source": "docs/reports/platform-only-declaration-scope/README.md",
+   "why": "DISCHARGE (PLATFORM-ONLY-DECLARATION-SCOPE): a scoped declaration is recorded with its scope and is in force only after specialisation to a target the scope admits; elsewhere the function has no contract (Unknown). Controls run one fixture under a Linux and a Windows target, and through the union, a second provider, an unknown target, certificate replay, a cross-unit home and the null projection; all fail on base 8d1b6b17a. Lean: a_platform_only_function_is_admitted_only_in_scope, a_platform_only_function_has_no_contract_elsewhere, an_unknown_target_admits_no_scoped_function, an_override_taken_for_the_base_is_admitted_elsewhere, with vectors the Rust evaluation reads. evidence/standing-changes.txt lists the 66 standings that change on the prepared sources of 1a9b0d532 and 046accf6. The defect did affect a verdict: get_server_port (plugins/in_event_test/event_test.c:246) was Safe under Linux by libc's Windows-only ntohs contract."
+  },
+  {
+   "id": "BOUNDS-VIEW-IGNORES-PLATFORM-SCOPE",
+   "operation": "register",
+   "source": "docs/reports/platform-only-declaration-scope/README.md",
+   "recorded_by": "PLATFORM-ONLY-DECLARATION-SCOPE",
+   "title": "A bounds declaration under a platform scope is in force under every target",
+   "text": "Reported by PLATFORM-ONLY-DECLARATION-SCOPE (base 8d1b6b17a), not introduced by it: load_bounds_contract_sources accepts a [[quant #platform Windows]] declaration and records it with no scope, so it applies under Linux too (probed with a one-function module). The array-bounds, parallel, depends-on and outer loaders do not read the scope either (source reading, not probed). No shipped module states a platform scope on such a contract: all seven modules with a scope are resource_contract_v1. DISCHARGE: each of these loaders keeps the scope and applies it per target, or refuses a scoped declaration, with a control under both targets."
+  },
+  {
+   "id": "FUNCTION-LINKER-CONTRACTS-WITHOUT-TARGET",
+   "operation": "register",
+   "source": "docs/reports/platform-only-declaration-scope/README.md",
+   "recorded_by": "PLATFORM-ONLY-DECLARATION-SCOPE",
+   "title": "The function linker analyses a component without a target",
+   "text": "Reported by PLATFORM-ONLY-DECLARATION-SCOPE (base 8d1b6b17a), not introduced by it: function_linker.rs re-analyses a component from fragment tokens with the loaded contracts, specialised to no target. A platform-scoped declaration is then in force nowhere (fail-closed), but where a function has a default and a Windows declaration the default is used for a Windows component too. The verdict is joined with the fragment's own, which is read under its target, so it does not rise above that one; the inferred summary a component hands to its callers is not covered by that join. DISCHARGE: the link manifest carries the unit's target and the component reads the declarations of that target, or a component without a known target reads none that has a platform declaration, with a control where default and Windows declaration differ."
+  },
+  {
+   "id": "POSIX-NAMES-DECLARED-FOR-WINDOWS-ONLY",
+   "operation": "register",
+   "source": "docs/reports/platform-only-declaration-scope/README.md",
+   "recorded_by": "PLATFORM-ONLY-DECLARATION-SCOPE",
+   "title": "Twelve functions Linux also has are declared for Windows only",
+   "text": "Reported by PLATFORM-ONLY-DECLARATION-SCOPE (base 8d1b6b17a). quirin-provider-libc declares ntohs, inet_ntop, wcslen, wcscmp, wcsncmp, wcschr, wcsrchr, wcscspn and wcspbrk only under [[quant #platform Windows]], although POSIX or ISO C define them; qcore-provider-libevent does the same for evutil_closesocket, evutil_make_socket_nonblocking and evutil_socket_geterror. Linux callers were read by the Windows text until this card and now have no contract. One audited row lost Safe for it: get_server_port, plugins/in_event_test/event_test.c:246, by ntohs. DISCHARGE: audited default (or Linux) declarations for these names with their own pins, beside the Windows ones, and the Linux rows that move listed."
+  }
+ ]
+}

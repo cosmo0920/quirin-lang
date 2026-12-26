@@ -21,7 +21,7 @@
 //! Loads the contract manifest (default `cycle19-resource-contracts.json`),
 //! compares every pin with `SOURCE_ROOT` as an audit does, and prints one
 //! line per name and target: `TARGET NAME in-force CONTRACT` or `TARGET NAME
-//! REASON DETAIL`. No unit is analysed.
+//! REASON DETAIL`. A name in neither is without a contract there. No unit is analysed.
 
 use std::path::PathBuf;
 
@@ -54,6 +54,12 @@ fn main() -> Result<(), String> {
         for (name, contract) in environment.functions() {
             let contract = serde_json::to_string(contract).map_err(|error| error.to_string())?;
             println!("{target} {name} in-force {contract}");
+        }
+        for name in environment.relational().keys() {
+            println!("{target} {name} in-force return-code disposition");
+        }
+        for name in environment.retaining().keys() {
+            println!("{target} {name} in-force retention clauses");
         }
         for (name, withheld) in environment.pin_mismatch() {
             println!(

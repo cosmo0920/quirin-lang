@@ -401,7 +401,7 @@ fn a_withheld_declaration_is_withheld_where_it_applies() {
     }
     // A name no table holds (withdrawn for another reason) stays out.
     let mut withdrawn = loaded.clone();
-    withdrawn.remove_contract("h_close");
+    withdrawn.withdraw_declaration("h_close");
     let target = withdrawn.specialize_for_target("x86_64-pc-windows-msvc");
     assert!(!target.functions().contains_key("h_close"));
     assert!(!target.pin_mismatch().contains_key("h_close"));
