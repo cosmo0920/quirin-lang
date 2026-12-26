@@ -1,0 +1,24 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "CONF-NESTED-WORKERS-STD-IO",
+  "base": "376d81b6d",
+  "measured_tip": "f541dbb7d",
+  "increment_paragraph": "**CONF-NESTED-WORKERS-STD-IO** (base `376d81b6d`; [report](../../reports/conf-nested-workers-std-io/README.md)). The composed std-io route (`source.std-io-tasks.v1`) admits workers that create workers, to the profile's depth of four, and a line may stand in a worker at any depth. A nested line stays in the root's window, and inside it carries its chain of creators: the point it was written at on its writer's own steps and, per non-root creator above it, the interval from creation to join. A native stream that writes a line before one its creators put first is refused (`CreatorOrder`); by windows alone it was admitted. `QCore.NestedObsReordering` proves the order holds in every schedule that respects program order, creation and join, and that the relation is the old one where workers create nothing. Two programs run natively under ASan with UBSan, freely and with two delayed schedules, and once each under ThreadSanitizer; an edited native program whose nested line escapes its join is refused on every run. The composed-epoch route stays refused. No pinned verdict, digest, lock or CT stage moves.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "CONF-NESTED-WORKERS-STD-IO",
+      "operation": "retire",
+      "source": "docs/reports/conf-nested-workers-std-io/README.md",
+      "why": "DISCHARGED by CONF-NESTED-WORKERS-STD-IO (base 376d81b6d). Each clause: a line's window at any depth is derived from its chain of creators (ComposedTaskObservation::address_of); nested collect points are recorded (nested_collects); the order is proved for non-root creators (QCore.NestedObsReordering.precedes_is_performed_order, inversion_is_refused); native streams are compared under it to depth four, with a native control whose nested line escapes its join and is refused (compiler/tests/obs_reordering/nested.rs)."
+    },
+    {
+      "id": "OBS-REORDERING-SPAWN-RECORD",
+      "operation": "register",
+      "recorded_by": "CONF-NESTED-WORKERS-STD-IO",
+      "source": "docs/reports/conf-nested-workers-std-io/README.md",
+      "title": "A worker's stdout line can precede the creation record the relation calls a barrier",
+      "text": "Found by CONF-NESTED-WORKERS-STD-IO; the defect is older and also affects leaf-only programs. ComposedTaskObservation::merged gives a root creation's QCORE_TASK_SPAWN record a window of its own when nothing is live, but qcore_task_start logs it after thrd_create returns, so the new worker may already have written to stdout. Measured with a 20 ms delay after creation on a worker that does `x |> print dec`: the native stdout starts with the worker's line and compare_stream refuses it as Residue. This is a false refusal of a correct run, never a false acceptance. DISCHARGE: put the creation record inside the new child's window (the child is live before the record is written) or log it before thrd_create, with a delayed native control, and re-check every pinned stdout relation that moves."
+    }
+  ]
+}

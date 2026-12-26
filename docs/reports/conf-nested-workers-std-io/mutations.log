@@ -1,0 +1,12 @@
+observed-order-not-checked: caught (exit 101) by nested::a_line_outside_its_window_is_caught, nested::a_native_line_moved_past_its_join_is_refused, obs_reordering::tests::an_address_admits_exactly_the_orders_its_creators_leave_open
+declared-order-not-checked: caught (exit 101) by obs_reordering::tests::a_declaration_that_breaks_its_own_addresses_is_refused
+creators-not-compared: caught (exit 101) by nested::a_failed_nested_creation_keeps_the_order_of_what_ran, nested::a_line_outside_its_window_is_caught, nested::a_native_line_moved_past_its_join_is_refused, nested::a_nested_line_is_addressed_by_its_chain_of_creators, nested::nested_lines_run_clean_under_thread_sanitizer, nested::nested_native_streams_are_admitted_under_their_creators_order, nested_line_order_vectors_match_lean, obs_reordering::tests::an_address_admits_exactly_the_orders_its_creators_leave_open
+join-step-counted-as-after: caught (exit 101) by nested_line_order_vectors_match_lean
+strictness-ignores-addresses: caught (exit 101) by obs_reordering::tests::a_window_its_creators_order_fully_is_strict
+chain-stops-at-the-writer: caught (exit 101) by nested::a_line_outside_its_window_is_caught, nested::a_native_line_moved_past_its_join_is_refused, nested::a_nested_line_is_addressed_by_its_chain_of_creators
+chain-stops-at-one-creator: caught (exit 101) by nested::a_line_outside_its_window_is_caught, nested::a_nested_line_is_addressed_by_its_chain_of_creators
+replayed-creation-opens-a-window: caught (exit 101) by nested::a_line_outside_its_window_is_caught, nested::a_nested_line_is_addressed_by_its_chain_of_creators
+unreached-spawner-counts: caught (exit 101) by composed_tasks::tests::a_worker_is_one_the_entry_reaches_by_creation, nested::refusals_around_nested_lines_are_unchanged
+creation-is-no-step: caught (exit 101) by nested::a_line_outside_its_window_is_caught, nested::a_nested_line_is_addressed_by_its_chain_of_creators
+join-is-no-step: caught (exit 101) by nested::a_line_outside_its_window_is_caught, nested::a_native_line_moved_past_its_join_is_refused, nested::a_nested_line_is_addressed_by_its_chain_of_creators
+baseline after the last restore: exit 0

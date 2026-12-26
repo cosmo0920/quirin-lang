@@ -91,7 +91,7 @@ are recorded faithfully is tested, not proved. None of this is a refinement
 theorem, and no CT case is mapped.
 
 **Mutations.** [`scripts/mutate.py`](scripts/mutate.py) breaks each new check in
-turn ([log](mutations.log)): MUTATION_RESULT
+turn ([log](mutations.log)): all 11 are caught, and the baseline after the last restore is green.
 
 ## Verdict movement
 
@@ -105,7 +105,15 @@ when every existing check passes.
   line and a child's, are compared by window only, as before this card. A root
   child joined while its sibling lives has an order the relation does not check.
   That is weaker checking, never a false refusal. Not registered as work.
-PROBE_RESULT
+- **OBS-REORDERING-SPAWN-RECORD** (new, not caused by this card). The window
+  derivation makes the first `QCORE_TASK_SPAWN` record a barrier, but the runtime
+  logs it after `thrd_create` returns. A worker that writes to `stdout` can
+  therefore write before it. Measured on a leaf-only program whose worker does
+  `x |> print dec`, with a 20 ms delay after creation: the native stream starts
+  `5`, `QCORE_TASK_SPAWN 1 0`, and `compare_stream` refuses it as `Residue`. The
+  effect is a false refusal of a correct run, never a false acceptance. The
+  programs here write their worker lines on `stderr`, where no trace record stands.
+
 ## Row edit for the integrator (not applied)
 
 R02 `remaining_boundary`, in `acceptance_matrix.json` and `acceptance.json`:

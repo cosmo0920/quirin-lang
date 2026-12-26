@@ -349,37 +349,6 @@ fn a_native_line_moved_past_its_join_is_refused() {
     }
 }
 
-#[test]
-fn probe_spawn_record() {
-    let module = compiled(
-        r#"
-fn w(x: i32) -> i32 effects { io } { x |> print dec; return x; }
-fn main() -> i32 effects { io, throws<SpawnError>, spawn, join, may_block } {
-    let x = 5;
-    thread scope s { let h = spawn s w(copy x)?; let r = join move h?; return r; }
-}
-"#,
-    );
-    let built = build_text(
-        "probe",
-        &format!(
-            "{}{}",
-            r#"
-#include <threads.h>
-#include <time.h>
-static int late(int status) { thrd_sleep(&(struct timespec){.tv_nsec = 20000000}, NULL); return status; }
-#define QCORE_TASK_CREATE(t, s, r) late(thrd_create((t), (s), (r)))
-"#,
-            native_text(&module)
-        ),
-    );
-    let (out, _) = run(&built);
-    println!(
-        "PROBE {out:?} {:?}",
-        reference(&module).compare_stream(Stream::Out, &out)
-    );
-}
-
 /// A nested creation that fails takes the worker's own error edge, and the
 /// reference run of that script orders what is written.
 #[test]

@@ -14,8 +14,8 @@
 # limitations under the License.
 """Mutate each new check of this card; the controls must catch it.
 
-Run from the repository root, through the toolchain environment and one build
-slot. Each mutation edits one source file, runs the controls and restores the
+Run from the repository root, through the toolchain environment; each suite takes
+its own build slot. Each mutation edits one source file, runs the controls and restores the
 file's bytes; a green baseline runs last. Writes mutations.log.
 """
 from pathlib import Path
@@ -53,6 +53,7 @@ MUTATIONS = [
     ("join-is-no-step", REFERENCE,
      "let collected = self.next_step(task);", "let collected = u64::MAX;"),
 ]
+SLOT = [sys.executable, "scripts/gate_slot.py", "build", "--"]
 SUITES = [
     ["cargo", "test", "-p", "qcore-core", "--lib", "--",
      "obs_reordering", "composed_tasks", "--test-threads", "2"],
@@ -65,7 +66,7 @@ SUITES = [
 def suite() -> tuple[int, str]:
     code, failed = 0, set()
     for command in SUITES:
-        run = subprocess.run(command, capture_output=True, text=True, check=False)
+        run = subprocess.run(SLOT + command, capture_output=True, text=True, check=False)
         text = run.stdout + run.stderr
         if "test result:" not in text:
             return run.returncode or 1, "DID NOT BUILD"
