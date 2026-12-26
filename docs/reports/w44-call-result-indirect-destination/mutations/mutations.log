@@ -1,0 +1,12 @@
+unmutated: pass
+hook removed (the base's answer): caught by a_callee_that_releases_the_record_is_never_safe, an_owned_result_nothing_tracks_is_never_safe, an_owned_result_stored_through_a_defining_alias_is_linked, an_uncontracted_callee_stays_refused, overwriting_a_member_that_holds_an_owned_result_is_a_leak
+object-alias premise dropped: caught by defined_alias_member::tests::decision_vectors_hold, defined_alias_member::tests::every_other_member_reads_nothing_new
+one-star premise dropped: caught by a_member_that_is_not_one_pointer_keeps_the_refusal, defined_alias_member::tests::decision_vectors_hold, defined_alias_member::tests::every_other_member_reads_nothing_new
+qualifier premise dropped: caught by defined_alias_member::tests::decision_vectors_hold
+only-where-Opaque premise dropped: caught by defined_alias_member::tests::every_other_member_reads_nothing_new
+defining-alias arm dropped: caught by an_owned_result_stored_through_a_defining_alias_is_linked, defined_alias_member::tests::a_member_through_a_defining_alias_is_one_pointer
+forward-and-defining arm dropped: caught by an_owned_result_stored_through_a_defining_alias_is_linked, defined_alias_member::tests::a_member_through_a_defining_alias_is_one_pointer
+disagreeing heads accepted: caught by defined_alias_member::tests::every_other_member_reads_nothing_new
+both second-definition guards dropped: caught by defined_alias_member::tests::every_other_member_reads_nothing_new
+survived: 0
+exit 0

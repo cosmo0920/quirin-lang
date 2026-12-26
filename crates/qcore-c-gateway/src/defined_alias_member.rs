@@ -83,6 +83,7 @@ mod tests {
             "typedef struct l { int n ; } l_t ; struct r { l_t * f [ 2 ] ; } ;",
             "typedef struct l { int n ; } l_t ; struct r { l_t f ; } ;",
             "typedef struct l { int n ; } l_t ; struct r { volatile l_t * f ; } ;",
+            "typedef struct l { int n ; } l_t ; struct r { l_t * volatile f ; } ;",
             // An alias of a pointer, a function or an array type.
             "typedef struct l { int n ; } * l_t ; struct r { l_t * f ; } ;",
             "typedef int l_t ( int ) ; struct r { l_t * f ; } ;",

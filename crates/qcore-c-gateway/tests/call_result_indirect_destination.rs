@@ -32,6 +32,9 @@ use qcore_c_gateway::legacy_c::{
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 const GATE: &str = "indirect memory access is outside the resource projection";
 
 const CONTRACTS: &str = "\
@@ -273,4 +276,100 @@ fn a_scalar_result_is_rule_14as_store() {
     assert_not_safe("int w(rec_t *r) { r->n = next_index(0); return 0; }");
     assert_not_safe("int w(rec_t *r, int i) { r->rows[i].cnt = next_index(&i); return 0; }");
     assert_not_safe("int w(rec_t *r) { rec_free(r); r->n = list_len(0); return 0; }");
+}
+
+/// The rows the lock pins; the tests above say why each one holds.
+const LOCKED: &[(&str, &str)] = &[
+    (
+        "p01_owned_result_struct_alias",
+        "rec_t *w(const list_t *s) { rec_t *r; r = rec_new(); r->list = list_copy(s); return r; }",
+    ),
+    (
+        "p02_owned_result_spelled_twin",
+        "rec_t *w(const list_t *s) { rec_t *r; r = rec_new(); r->spelled = list_copy(s); return r; }",
+    ),
+    (
+        "p03_owned_result_enum_alias",
+        "rec_t *w(const list_t *s) { rec_t *r; r = rec_new(); r->kinds = list_copy(s); return r; }",
+    ),
+    (
+        "p04_owned_result_union_alias",
+        "rec_t *w(const list_t *s) { rec_t *r; r = rec_new(); r->cells = list_copy(s); return r; }",
+    ),
+    (
+        "p05_owned_result_forward_and_defining_alias",
+        "rec_t *w(const list_t *s) { rec_t *r; r = rec_new(); r->fwd = list_copy(s); return r; }",
+    ),
+    (
+        "p06_owned_result_const_pointee",
+        "rec_t *w(const list_t *s) { rec_t *r; r = rec_new(); r->view = list_copy(s); return r; }",
+    ),
+    (
+        "p07_released_through_the_link",
+        "void w(const list_t *s) { rec_t *r; r = rec_new(); r->list = list_copy(s); list_free(r->list); rec_free(r); }",
+    ),
+    (
+        "n01_two_stars",
+        "rec_t *w(const list_t *s) { rec_t *r; r = rec_new(); r->slots = list_copy(s); return r; }",
+    ),
+    (
+        "n02_uncontracted_callee",
+        "rec_t *w(const list_t *s) { rec_t *r; r = rec_new(); r->list = mystery(s); return r; }",
+    ),
+    (
+        "n03_overwritten_owned_result",
+        "rec_t *w(const list_t *s) { rec_t *r; r = rec_new(); r->list = list_copy(s); r->list = list_copy(s); return r; }",
+    ),
+    (
+        "n04_record_released_with_link",
+        "void w(const list_t *s) { rec_t *r; r = rec_new(); r->list = list_copy(s); rec_free(r); }",
+    ),
+    (
+        "n05_callee_releases_the_record",
+        "void w(void) { rec_t *r; r = rec_new(); r->list = list_of_rec(r); }",
+    ),
+    (
+        "n06_released_record",
+        "void w(const list_t *s) { rec_t *r; r = rec_new(); rec_free(r); r->list = list_copy(s); }",
+    ),
+    (
+        "n07_aliased_record",
+        "rec_t *w(const list_t *s) { rec_t *r; rec_t *q; r = rec_new(); q = r; r->list = list_copy(s); return q; }",
+    ),
+    (
+        "n08_untracked_element",
+        "void w(const list_t *s, int i) { rec_t rs[4]; rs[i].list = list_copy(s); }",
+    ),
+    (
+        "n09_index_changed_by_the_call",
+        "int w(rec_t *r, int i) { r->rows[i].cnt = next_index(&i); return 0; }",
+    ),
+];
+
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let contracts_sha = verdict_lock::canonical_contracts_sha256(&[(
+        "call_result_indirect_destination.qv",
+        CONTRACTS,
+    )]);
+    let mut session = verdict_lock::VerdictLockSession::new("call_result_indirect_destination");
+    for (id, body) in LOCKED {
+        let (status, diagnostics) = row(body);
+        session.record(
+            *id,
+            "w",
+            "call_result_indirect_destination",
+            &contracts_sha,
+            &format!("{DECLARATIONS}\n{body}"),
+            &format!("{status:?}"),
+            diagnostics,
+        );
+    }
+    assert_eq!(session.len(), LOCKED.len());
+    session.verify_or_emit(include_str!(
+        "locks/call_result_indirect_destination.verdicts.lock"
+    ));
 }
