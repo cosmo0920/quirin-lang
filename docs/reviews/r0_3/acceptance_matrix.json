@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1192
+  "named_followups": 1193
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -853,7 +853,7 @@
    "prior_evidence": [
     "docs/reports/w4-indirect-access/README.md"
    ],
-   "remaining_boundary": "Premise 8 (the base must be a name the projection never binds) is what keeps a use-after-free read from becoming custody-neutral. Two premises are assumed, not proved: declaration completeness and C effective types. The reader is still a hand-written declaration reader over the preprocessed token stream, not Clang's parser, beside a Clang-typed statement fallback added by later gateway rules. C02-P landed (crates/qcore-c-gateway/src/borrowed_actual.rs, tests/borrowed_field_actuals.rs, proof/QCore/BorrowedActual.lean) with residuals in C02-P-ALIAS-O. The four archived 185-unit artifacts were re-measured by CORPUS-REPIN (23 functions Unknown -> Safe from this classification, no unit promoted at that pin); the corpus figures since are the live baselines in docs/STATUS.md. The CMetrics observation is a frozen profile and was not re-measured here.",
+   "remaining_boundary": "Premise 8 (the base must be a name the projection never binds) is what keeps a use-after-free read from becoming custody-neutral. Two premises are assumed, not proved: declaration completeness and C effective types. The reader is still a hand-written declaration reader over the preprocessed token stream, not Clang's parser, beside a Clang-typed statement fallback added by later gateway rules. C02-P landed (crates/qcore-c-gateway/src/borrowed_actual.rs, tests/borrowed_field_actuals.rs, proof/QCore/BorrowedActual.lean) with residuals in C02-P-ALIAS-O. The four archived 185-unit artifacts were re-measured by CORPUS-REPIN (23 functions Unknown -> Safe from this classification, no unit promoted at that pin); the corpus figures since are the live baselines in docs/STATUS.md. The CMetrics observation is a frozen profile and was not re-measured here. A statement that is one parenthesised plain write of a protected name's scalar member (`((p)->f = v);`) is read as its unparenthesised statement (rule 41, FORMAL-MUTATION-PARENTHESISED-MEMBER-WRITE); a pointer member, a longer path and `*p` in that spelling keep the formal-mutation refusal.",
    "reconciled_2026_12_17": {
     "card": "CONFORMANCE-RECONCILIATION",
     "report": "docs/reports/conformance-reconciliation/README.md",
@@ -12449,8 +12449,8 @@
   {
    "id": "OP-STATE-FOLD-PER-ROW-READS",
    "title": "The result-state fold demotes every row resting on a constructor, not only rows that read a state",
-   "why": "Registered by OP-CONSTRUCTOR-DECLARATIONS (corpus 66910c10 527a4cad 935/9/3,890 -> ec4ccfeb 936/9/3,889 (one Unknown -> Safe, read by hand), binary 47492b59, system 93/4/351 and slice 52/1/347/4 Pending, no row moves, null verdicts identical; base main a7e7e8cee). Rule 14e's run fold (qcore_audit::callback_member_fold, constructed_states) demotes a Safe or Pending row whose contract dependencies name a constructor whose stated member the run's stores do not keep, whether or not the row read the per-path state: sound and conservative. On this run both stated members (rd_kafka_op_s.rko_op_cb, rd_kafka_op_s.rko_type) are kept and nothing is demoted; on the a3 build (before the sub-object and null-rebinding classification) one row, ut_create_fetch_op_with_offset, which reads no state, was demoted this way. DISCHARGE: the unit records which rows a per-path state decided (by declaration and member), and the fold demotes exactly those, with a Lean statement that a row reading no state is unaffected by the member's stability, measured.",
-   "source": "docs/reports/archive/language-and-tooling/op-constructor-declarations/README.md",
+   "why": "Registered by OP-CONSTRUCTOR-DECLARATIONS (corpus 66910c10 527a4cad 935/9/3,890 -> ec4ccfeb 936/9/3,889 (one Unknown -> Safe, read by hand), binary 47492b59, system 93/4/351 and slice 52/1/347/4 Pending, no row moves, null verdicts identical; base main a7e7e8cee). Rule 14e's run fold (qcore_audit::callback_member_fold, constructed_states) demotes a Safe or Pending row whose contract dependencies name a constructor whose stated member the run's stores do not keep, whether or not the row read the per-path state: sound and conservative. On this run both stated members (rd_kafka_op_s.rko_op_cb, rd_kafka_op_s.rko_type) are kept and nothing is demoted; on the a3 build (before the sub-object and null-rebinding classification) one row, ut_create_fetch_op_with_offset, which reads no state, was demoted this way. DISCHARGE: the unit records which rows a per-path state decided (by declaration and member), and the fold demotes exactly those, with a Lean statement that a row reading no state is unaffected by the member's stability, measured. Since FORMAL-MUTATION-PARENTHESISED-MEMBER-WRITE this fold is the only leaf of rd_kafka_broker_wakeup (rdkafka_broker.c:6040) and rd_kafka_broker_schedule_connection (:6366), measured over five librdkafka units at Fluent Bit 1a9b0d532. Both call rd_kafka_op_new0 and neither reads rko_op_cb.",
+   "source": "docs/reports/archive/language-and-tooling/op-constructor-declarations/README.md, docs/reports/formal-mutation-parenthesised-member-write/README.md",
    "recorded_by": "OP-CONSTRUCTOR-DECLARATIONS"
   },
   {
@@ -15997,13 +15997,6 @@
    "recorded_by": "LOOP-SUMMARY-EMISSION"
   },
   {
-   "id": "FORMAL-MUTATION-PARENTHESISED-MEMBER-WRITE",
-   "title": "A parenthesised plain write of a protected name's member keeps the formal-mutation refusal",
-   "why": "`((rko)->rko_prio = prio);`, the expansion of librdkafka's rd_kafka_op_set_prio, is refused by classify_simple_base's nested-assignment test, although it writes the pointee and not rko. The last opt-in audit (1a9b0d532) has 9 such leaves in 8 functions; it is the only leaf of rd_kafka_broker_wakeup (rdkafka_broker.c:6042) and rd_kafka_broker_schedule_connection (rdkafka_broker.c:6369). DISCHARGE: read a statement that is one parenthesised plain assignment to P->F as the unparenthesised statement, decided on Clang's node as protected_pointee_step.rs does, with controls for ((p) = q), (p->next = q) and an assignment used as a value, Lean parity and a measured re-pin.",
-   "source": "docs/reports/w43-indirect-protected-formal-increment/README.md",
-   "recorded_by": "W43-INDIRECT-PROTECTED-FORMAL-INCREMENT"
-  },
-  {
    "id": "FORMAL-MUTATION-POINTER-TO-POINTER-STEP",
    "title": "A step of a cursor behind a protected pointer-to-pointer formal keeps the formal-mutation refusal",
    "why": "`(*pp)++` and `++(*input)` over T ** step a pointer the caller owns. They change an identity, not a scalar, so rule 41 refuses them by type and the gate's refusal stands. In the last opt-in audit (1a9b0d532): lz4.c:1785 and :1921, cJSON.c:2864, :2877 and :2893, rdkafka_sasl_oauthbearer.c:526 and :531. DISCHARGE: a derived-pointer transfer for the slot *pp (the caller's slot stays an interior pointer of the same object), or a measured statement that the summary cannot carry it.",
@@ -16128,6 +16121,20 @@
    "why": "Row R02, task route. QCore.SourceTaskFailures.Script has allocation and creation decisions; TaskExecutionScript.join_outcomes (CTP-7) also lets a backend join fail, which aborts the run with no root result and leaves Buffers and children unsettled. DISCHARGE: the script gains join decisions, a monitor over QCore.TaskTraceJoinFailure's alphabet admits the terminal joinFailed event, its order check is proved 0 for every accepted program and script, and vectors compare the aborted reference run, with a mutation caught.",
    "source": "docs/reports/task-trace-failure-scripts/README.md",
    "recorded_by": "TASK-TRACE-FAILURE-SCRIPTS"
+  },
+  {
+   "id": "PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE",
+   "title": "A write spelled (p)->f escapes the counted-user pass and the descriptor-cell protocol, giving a wrong Safe",
+   "why": "SOUNDNESS. legacy_counted_users.rs::counter_write and legacy_descriptor_cells.rs::member_place read the tokens P->F only. Measured on fixtures at 376d81b6d's behaviour: `(t)->users = 5;` over a declared user counter is Safe where `t->users = 5;` is Unknown; `(t)->users++;` under a restored clause is Safe where `t->users++;` is Unsafe; `(s)->on = 1;` over a protocol guard is Safe where `s->on = 1;` is Unknown. A macro that parenthesises its argument spells the first form. Rule 41's parenthesised-member hook refuses the spelling itself (hides_a_declared_member), so it adds no such case. DISCHARGE: both readers see through the base's parentheses, with these three rows as controls, and a census of the other token readers of P->F.",
+   "source": "docs/reports/formal-mutation-parenthesised-member-write/README.md",
+   "recorded_by": "FORMAL-MUTATION-PARENTHESISED-MEMBER-WRITE"
+  },
+  {
+   "id": "FORMAL-MUTATION-MEMBER-WRITE-REDECLARED-NAME",
+   "title": "A parenthesised member write of a name two blocks declare keeps the formal-mutation refusal",
+   "why": "rd_kafka_cgrp_propagate_commit_result (rdkafka_cgrp.c:4357 and :4376, Fluent Bit 1a9b0d532) declares rko_reply in two sibling blocks, so protected_pointee_step.rs::declared_once refuses both `((rko_reply)->rko_prio = v);` statements: the projection names objects by spelling. The function has 15 other leaves. DISCHARGE: admit a name whose declarations stand in disjoint scopes, by the reference's own declaration id, or a measured statement that the projection cannot tell them apart.",
+   "source": "docs/reports/formal-mutation-parenthesised-member-write/README.md",
+   "recorded_by": "FORMAL-MUTATION-PARENTHESISED-MEMBER-WRITE"
   }
  ],
  "updated": "Completed plugin premise integration; exact hand-maintained union retains810followups, borrowed measured-source8419Rust/354Lean/freshcard133provider, exact source equivalence checked; authoritative root committed-matrix Python confirmation in integration receipt. CMetrics map/opts API model specifications added at the explicit user request. Eight declared-model API contracts remain outside interpreted views, with CMT-MAP-OPTS-CONTRACT-ADOPTION and CMT-LABELED-HASH-ZERO-STATIC-STORAGE Open. No trusted API coverage is claimed; the source gate is recorded by this card alongside its separate initializer native checkpoint. W48-CMT-TRACKED-INTERIOR-SELF-INIT implements rule 36b's checked initializer effect transport for an exact live owned root or embedded record, retaining actual self writes, invalidating aliased member facts and preserving resource obligations; nondefault custody frames refuse and no ordinary summary is exported. The canonical CFL intrusive_list.qv declares matching audit preconditions/effects; two CMetrics .qv modules add six map and two opts lifecycle models, including transitive ownership, partial failure, borrowed results and uncleared cleanup fields. All remain outside interpreted views; checked API adoption and labeled zero-hash storage accounting have named Open follow-ups. Fresh BASE/planner precedes prediction f18d96065 and implementation; the later contract amendment 08da23123 precedes .qv edits. Native corpus BASE/TIP Safe/Unknown/Pending/provisional-Unsafe: 1009 / 3816 / 0 / 9 to 1011 / 3814 / 0 / 9; full system/slice, 5781 NULL dictionaries and runtime projections are compared, 241 semantic leaves accounted, zero unexplained leaves and no prior Safe loss. Gate 8654 Rust / 370 Lean / 374 Python, provider 133 Rust / 25 Python and all five package verifies pass. The actual deep source reader uses 328 KiB below 1 MiB. Full getter closure remains Open; W48-CMT-SELF-INIT-DISJOINT-FRAMES tracks the next bounded frame extension, and W48-EXACT-RETURN-WITNESS-PRECISION is unchanged. Native evidence is isolated to measured e92d8aef35a8bd14550e90219d19a56eb3b196e7; later source gate 2d0d85299b830aa24d7f200d63a308653582363f validates the added declared API models separately; see docs/reports/w48-cmt-tracked-interior-self-init/README.md."
