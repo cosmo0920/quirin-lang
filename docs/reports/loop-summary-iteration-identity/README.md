@@ -137,4 +137,20 @@ same boundary sentence and lists the follow-up id.
 
 ## Gate
 
-@GATE@
+`scripts/gate_scope.py --base 376d81b6d` on `cdcf57de0`: 8 steps passed, exit
+0. The later commit changes this file only.
+
+| step | exit | count |
+|---|---|---|
+| submodules, fmt, clippy (host, all targets) | 0 | |
+| Lean audits | 0 | 745 |
+| Python suite | 0 | 939 |
+| Rust suite | 0 | 12781 passed, 0 failed, 28 ignored, 870 units |
+| two re-evaluation probes | 0 | |
+| clippy, `x86_64-pc-windows-msvc`, the two changed crates and `qcore-compiler` | 0 | |
+| LLP64 scan of the changed tests | 0 | 0 found |
+| `gen_decision_vectors.py --check` | 0 | 95 files |
+
+The Windows tests were linted and not run. The provider workspace was not
+tested: the scoped gate leaves it to the landing gate, although
+`qcore-provider-conformance` depends on `qcore-core`.
