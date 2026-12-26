@@ -52,3 +52,17 @@ contract {
     ensures normal resource_borrowed(fleet);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `pipeline_property_is_sensitive` (`plugins/custom_calyptia/calyptia.c:50-61`):
+//   scans `map` for `key` to check `FLB_CONFIG_MAP_SENSITIVE`; borrows `map`
+//   and `key`, returns a boolean flag (`FLB_TRUE` or `0`/`1`).
+
+extern fn pipeline_property_is_sensitive(map: ptr<const, u8>,
+                                         key: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_return_none();
+};

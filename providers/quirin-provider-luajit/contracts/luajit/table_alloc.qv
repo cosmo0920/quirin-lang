@@ -212,3 +212,40 @@ contract {
     ensures normal resource_borrowed(n);
     ensures normal resource_return_none();
 };
+
+// `lj_api.c:295-327`: compares stack values at `idx1` and `idx2` for equality
+// (may invoke `__eq` metamethod).
+extern fn lua_equal(L: ptr<mut, u8>, idx1: i32, idx2: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(idx1);
+    ensures normal resource_borrowed(idx2);
+    ensures normal resource_return_none();
+};
+
+// `lj_api.c:329-351`: compares stack values at `idx1` and `idx2` for `<`
+// (may invoke `__lt` metamethod).
+extern fn lua_lessthan(L: ptr<mut, u8>, idx1: i32, idx2: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(idx1);
+    ensures normal resource_borrowed(idx2);
+    ensures normal resource_return_none();
+};
+
+// `lj_api.c:930-940`: checks whether stack slot `idx` is userdata with
+// metatable `tname` and returns interior pointer owned by `L` (or NULL).
+extern fn luaL_testudata(
+    L: ptr<mut, u8>,
+    idx: i32,
+    tname: ptr<const, u8>
+) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(idx);
+    ensures normal resource_borrowed(tname);
+    ensures normal resource_return_interior(L, nullable);
+};

@@ -437,3 +437,46 @@ contract {
     ensures normal resource_borrowed(map);
     ensures normal resource_return_borrowed_from(doc, nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AJ4,
+// `src/opentelemetry/flb_opentelemetry_otlp_json.c`, single `static`
+// definitions across the tree):
+// - `json_add_uint64_string` (`:386-400`) and `json_add_int64_string`
+//   (`:402-416`): format `value` into a stack buffer and call
+//   `flb_json_mut_obj_add_strncpy(doc, obj, key, buffer, length)` (which copies
+//   both `key` via `flb_sds_create_len` and `buffer` into `doc`), returning `0`
+//   or `-1`. Borrow all arguments.
+// - `valid_sds_reference` (`:503-506`): pure pointer-range check
+//   `((uintptr_t) value) > 1`. Borrows `value`.
+extern fn json_add_uint64_string(doc: ptr<mut, u8>,
+                                 obj: ptr<mut, u8>,
+                                 key: ptr<const, u8>,
+                                 value: u64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(doc);
+    ensures normal resource_borrowed(obj);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};
+
+extern fn json_add_int64_string(doc: ptr<mut, u8>,
+                                obj: ptr<mut, u8>,
+                                key: ptr<const, u8>,
+                                value: i64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(doc);
+    ensures normal resource_borrowed(obj);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};
+
+extern fn valid_sds_reference(value: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};

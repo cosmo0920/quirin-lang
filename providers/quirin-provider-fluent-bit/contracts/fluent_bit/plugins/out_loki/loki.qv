@@ -306,3 +306,85 @@ contract {
     ensures normal resource_borrowed(remove_mpa_list);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `pack_kv` (`plugins/out_loki/loki.c:359-428`): iterates `list`, packs
+//   key/value entries into `mp_pck`/`mh`, and destroys any temporary `ra_val`
+//   SDS on every iteration; borrows all arguments.
+// - `pack_maps` (`plugins/out_loki/loki.c:437-519`): iterates `list`, packs
+//   map entries into `mp_pck`/`mh`, and frees any temporary JSON string via
+//   `flb_free`; borrows all arguments.
+// - `load_label_map_path` (`plugins/out_loki/loki.c:811-833`): reads
+//   msgpack label map via `read_label_map_path_file`, creates entries on
+//   `ctx`, and frees `msgpack_buf` on all paths; borrows all arguments.
+// - `parse_labels` (`plugins/out_loki/loki.c:890-980`): parses configured
+//   labels and structured metadata into `ctx` lists and optional `ctx->ra_k8s`
+//   (all released by `loki_config_destroy`); borrows `ctx`.
+// - `prepare_remove_keys` (`plugins/out_loki/loki.c:998-1061`): builds
+//   `ctx->remove_keys_derived` and `ctx->remove_mpa`, freeing any temporary
+//   `tmp` buffer on every path; borrows `ctx`.
+
+extern fn pack_kv(ctx: ptr<mut, u8>,
+                  mp_pck: ptr<mut, u8>,
+                  tag: ptr<mut, u8>,
+                  tag_len: i32,
+                  map: ptr<mut, u8>,
+                  mh: ptr<mut, u8>,
+                  list: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(mp_pck);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(mh);
+    ensures normal resource_borrowed(list);
+    ensures normal resource_return_none();
+};
+
+extern fn pack_maps(ctx: ptr<mut, u8>,
+                    mp_pck: ptr<mut, u8>,
+                    tag: ptr<mut, u8>,
+                    tag_len: i32,
+                    map: ptr<mut, u8>,
+                    mh: ptr<mut, u8>,
+                    list: ptr<mut, u8>,
+                    config: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(mp_pck);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(mh);
+    ensures normal resource_borrowed(list);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};
+
+extern fn load_label_map_path(ctx: ptr<mut, u8>,
+                              path: ptr<mut, u8>,
+                              ra_used: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(path);
+    ensures normal resource_borrowed(ra_used);
+    ensures normal resource_return_none();
+};
+
+extern fn parse_labels(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn prepare_remove_keys(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};

@@ -642,3 +642,25 @@ contract {
     ensures normal resource_borrowed(str_output_data_size);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AJ2):
+// - `net_address_unix_socket_peer_pid_str` (`src/flb_network.c:2196-2238`,
+//   static, unique, under `FLB_HAVE_UNIX_SOCKET`): queries peer PID via
+//   `net_address_unix_socket_peer_pid_raw`, formats it into `output_buffer`,
+//   and writes `*output_data_size` on every `return 0` path (`:2232`).
+//   Borrows all arguments; returns `0` or `-1`.
+extern fn net_address_unix_socket_peer_pid_str(fd: i32,
+                                               address: ptr<mut, u8>,
+                                               output_buffer: ptr<mut, u8>,
+                                               output_buffer_size: i32,
+                                               output_data_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_borrowed(address);
+    ensures normal resource_borrowed(output_buffer);
+    ensures normal resource_borrowed(output_buffer_size);
+    ensures normal resource_borrowed(output_data_size);
+    ensures normal resource_on_return(eq, 0, resource_written(output_data_size));
+    ensures normal resource_return_none();
+};

@@ -1395,6 +1395,10 @@
    "declaration": "int X509_STORE_CTX_get_error_depth(const X509_STORE_CTX *ctx)",
    "header": "/usr/include/openssl/x509_vfy.h"
   },
+  "X509_STORE_CTX_get_verify": {
+   "declaration": "X509_STORE_CTX_verify_fn X509_STORE_CTX_get_verify(const X509_STORE_CTX *ctx)",
+   "header": "/usr/include/openssl/x509_vfy.h"
+  },
   "X509_STORE_CTX_set_error": {
    "declaration": "void X509_STORE_CTX_set_error(X509_STORE_CTX *ctx, int s)",
    "header": "/usr/include/openssl/x509_vfy.h"
@@ -1421,6 +1425,50 @@
   },
   "X509_STORE_get0_param": {
    "declaration": "X509_VERIFY_PARAM *X509_STORE_get0_param(const X509_STORE *xs)",
+   "header": "/usr/include/openssl/x509_vfy.h"
+  },
+  "X509_STORE_get_cert_crl": {
+   "declaration": "X509_STORE_CTX_cert_crl_fn X509_STORE_get_cert_crl(const X509_STORE *xs)",
+   "header": "/usr/include/openssl/x509_vfy.h"
+  },
+  "X509_STORE_get_check_crl": {
+   "declaration": "X509_STORE_CTX_check_crl_fn X509_STORE_get_check_crl(const X509_STORE *xs)",
+   "header": "/usr/include/openssl/x509_vfy.h"
+  },
+  "X509_STORE_get_check_issued": {
+   "declaration": "X509_STORE_CTX_check_issued_fn X509_STORE_get_check_issued(const X509_STORE *s)",
+   "header": "/usr/include/openssl/x509_vfy.h"
+  },
+  "X509_STORE_get_check_policy": {
+   "declaration": "X509_STORE_CTX_check_policy_fn X509_STORE_get_check_policy(const X509_STORE *s)",
+   "header": "/usr/include/openssl/x509_vfy.h"
+  },
+  "X509_STORE_get_check_revocation": {
+   "declaration": "X509_STORE_CTX_check_revocation_fn X509_STORE_get_check_revocation(const X509_STORE *xs)",
+   "header": "/usr/include/openssl/x509_vfy.h"
+  },
+  "X509_STORE_get_cleanup": {
+   "declaration": "X509_STORE_CTX_cleanup_fn X509_STORE_get_cleanup(const X509_STORE *xs)",
+   "header": "/usr/include/openssl/x509_vfy.h"
+  },
+  "X509_STORE_get_get_crl": {
+   "declaration": "X509_STORE_CTX_get_crl_fn X509_STORE_get_get_crl(const X509_STORE *xs)",
+   "header": "/usr/include/openssl/x509_vfy.h"
+  },
+  "X509_STORE_get_get_issuer": {
+   "declaration": "X509_STORE_CTX_get_issuer_fn X509_STORE_get_get_issuer(const X509_STORE *xs)",
+   "header": "/usr/include/openssl/x509_vfy.h"
+  },
+  "X509_STORE_get_lookup_certs": {
+   "declaration": "X509_STORE_CTX_lookup_certs_fn X509_STORE_get_lookup_certs(const X509_STORE *s)",
+   "header": "/usr/include/openssl/x509_vfy.h"
+  },
+  "X509_STORE_get_lookup_crls": {
+   "declaration": "X509_STORE_CTX_lookup_crls_fn X509_STORE_get_lookup_crls(const X509_STORE *xs)",
+   "header": "/usr/include/openssl/x509_vfy.h"
+  },
+  "X509_STORE_get_verify_cb": {
+   "declaration": "X509_STORE_CTX_verify_cb X509_STORE_get_verify_cb(const X509_STORE *xs)",
    "header": "/usr/include/openssl/x509_vfy.h"
   },
   "X509_STORE_lock": {

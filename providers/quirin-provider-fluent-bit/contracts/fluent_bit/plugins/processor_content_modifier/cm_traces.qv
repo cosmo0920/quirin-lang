@@ -119,3 +119,115 @@ contract {
     ensures normal resource_borrowed(new_name);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `span_extract_attributes` (`plugins/processor_content_modifier/cm_traces.c:204-262`):
+//   copies the target string attribute into a temporary `cfl_sds_t`, runs
+//   `flb_regex_do`/`flb_regex_parse` over the copy, destroys the temporary on
+//   every path, and returns `FLB_TRUE` or `FLB_FALSE`; borrows all arguments.
+// - `traces_context_hash_attribute` (`:281-299`),
+//   `traces_context_remove_attribute` (`:301-319`),
+//   `traces_context_update_attribute` (`:321-340`),
+//   `traces_context_insert_attribute` (`:342-361`),
+//   `traces_context_upsert_attribute` (`:363-388`),
+//   `traces_context_rename_attributes` (`:390-416`),
+//   `traces_context_convert_attribute` (`:418-436`),
+//   `traces_context_extract_attribute` (`:438-459`):
+//   iterate `traces_context->span_list` and apply the corresponding per-span
+//   attribute mutation in place; borrow all arguments and return `FLB_TRUE`
+//   or `FLB_FALSE`.
+
+extern fn span_extract_attributes(span: ptr<mut, u8>,
+                                  key: ptr<mut, u8>,
+                                  regex: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(span);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(regex);
+    ensures normal resource_return_none();
+};
+
+extern fn traces_context_hash_attribute(traces_context: ptr<mut, u8>,
+                                        name: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(traces_context);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_none();
+};
+
+extern fn traces_context_remove_attribute(traces_context: ptr<mut, u8>,
+                                          name: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(traces_context);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_none();
+};
+
+extern fn traces_context_update_attribute(traces_context: ptr<mut, u8>,
+                                          name: ptr<mut, u8>,
+                                          value: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(traces_context);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};
+
+extern fn traces_context_insert_attribute(traces_context: ptr<mut, u8>,
+                                          name: ptr<mut, u8>,
+                                          value: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(traces_context);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};
+
+extern fn traces_context_upsert_attribute(traces_context: ptr<mut, u8>,
+                                          name: ptr<mut, u8>,
+                                          value: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(traces_context);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};
+
+extern fn traces_context_rename_attributes(traces_context: ptr<mut, u8>,
+                                           name: ptr<mut, u8>,
+                                           value: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(traces_context);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};
+
+extern fn traces_context_convert_attribute(traces_context: ptr<mut, u8>,
+                                           key: ptr<mut, u8>,
+                                           new_type: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(traces_context);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(new_type);
+    ensures normal resource_return_none();
+};
+
+extern fn traces_context_extract_attribute(traces_context: ptr<mut, u8>,
+                                           key: ptr<mut, u8>,
+                                           regex: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(traces_context);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(regex);
+    ensures normal resource_return_none();
+};

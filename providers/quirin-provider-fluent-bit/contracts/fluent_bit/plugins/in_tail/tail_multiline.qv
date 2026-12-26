@@ -90,3 +90,46 @@ contract {
     ensures normal resource_borrowed(context);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `tail_mult_append` (`plugins/in_tail/tail_multiline.c:29-43`): allocates
+//   a `struct flb_tail_mult` node storing a non-owning pointer to `parser` and
+//   appends it to `ctx->mult_parsers`; borrows `parser` and `ctx`, returns `0`
+//   or `-1`.
+// - `flb_tail_mult_append_raw` (`plugins/in_tail/tail_multiline.c:188-195`):
+//   packs `buf` (`size` bytes) into `file->mult_pck`; borrows all arguments.
+// - `flb_tail_mult_pack_line_body` (`plugins/in_tail/tail_multiline.c:332-480`):
+//   unpacks `file->mult_sbuf` into `context`, destroys temporary unpackers and
+//   `file->mult_sbuf`, and resets multiline state on `file`; borrows `context`
+//   and `file`, returns an encoder status code.
+
+extern fn tail_mult_append(parser: ptr<mut, u8>,
+                           ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(parser);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_tail_mult_append_raw(buf: ptr<mut, u8>,
+                                   size: i32,
+                                   file: ptr<mut, u8>,
+                                   config: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_borrowed(file);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_tail_mult_pack_line_body(context: ptr<mut, u8>,
+                                       file: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(file);
+    ensures normal resource_return_none();
+};

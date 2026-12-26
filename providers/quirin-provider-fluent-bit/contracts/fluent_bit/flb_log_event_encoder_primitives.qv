@@ -292,3 +292,128 @@ contract {
     ensures normal resource_borrowed(value);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AJ1):
+// Thin primitive encoder wrappers in `src/flb_log_event_encoder_primitives.c`
+// (`include/fluent-bit/flb_log_event_encoder_primitives.h`) forwarding to
+// `flb_log_event_encoder_append_value` (or `append_ext_length` +
+// `append_ext_body`): each packs by copy into `context`'s target field sbuffer
+// without retaining or freeing any argument and invokes no callbacks; all
+// borrow every parameter and return an `int` status:
+// - `flb_log_event_encoder_append_binary_length` (`:162-171`)
+// - `flb_log_event_encoder_append_binary_body` (`:173-183`)
+// - `flb_log_event_encoder_append_ext_length` (`:185-195`)
+// - `flb_log_event_encoder_append_ext_body` (`:197-207`)
+// - `flb_log_event_encoder_append_int8` (`:231-240`)
+// - `flb_log_event_encoder_append_int16` (`:242-251`)
+// - `flb_log_event_encoder_append_uint8` (`:275-284`)
+// - `flb_log_event_encoder_append_uint16` (`:286-295`)
+// - `flb_log_event_encoder_append_ext` (`:410-434`)
+extern fn flb_log_event_encoder_append_binary_length(context: ptr<mut, u8>,
+                                                     target_field: i32,
+                                                     length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(target_field);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_log_event_encoder_append_binary_body(context: ptr<mut, u8>,
+                                                   target_field: i32,
+                                                   value: ptr<mut, u8>,
+                                                   length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(target_field);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_log_event_encoder_append_ext_length(context: ptr<mut, u8>,
+                                                  target_field: i32,
+                                                  ext_type: i8,
+                                                  length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(target_field);
+    ensures normal resource_borrowed(ext_type);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_log_event_encoder_append_ext_body(context: ptr<mut, u8>,
+                                                target_field: i32,
+                                                value: ptr<mut, u8>,
+                                                length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(target_field);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_log_event_encoder_append_int8(context: ptr<mut, u8>,
+                                            target_field: i32,
+                                            value: i8) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(target_field);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_log_event_encoder_append_int16(context: ptr<mut, u8>,
+                                             target_field: i32,
+                                             value: i16) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(target_field);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_log_event_encoder_append_uint8(context: ptr<mut, u8>,
+                                             target_field: i32,
+                                             value: u8) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(target_field);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_log_event_encoder_append_uint16(context: ptr<mut, u8>,
+                                              target_field: i32,
+                                              value: u16) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(target_field);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_log_event_encoder_append_ext(context: ptr<mut, u8>,
+                                           target_field: i32,
+                                           ext_type: i8,
+                                           value: ptr<mut, u8>,
+                                           length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(target_field);
+    ensures normal resource_borrowed(ext_type);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_return_none();
+};

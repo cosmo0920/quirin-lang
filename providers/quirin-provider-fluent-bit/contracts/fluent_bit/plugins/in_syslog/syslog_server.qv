@@ -25,3 +25,15 @@ contract {
     quant live #ctx: flb_syslog.downstream |-> #released;
     quant live #ctx: flb_syslog.port |-> {#released, #kept};
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `syslog_server_net_create` (`plugins/in_syslog/syslog_server.c:232-279`):
+//   creates the TCP/UDP `ctx->downstream` owned by `ctx` and configures
+//   socket buffer/nonblocking mode; borrows `ctx`, returns `0` or `-1`.
+
+extern fn syslog_server_net_create(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};

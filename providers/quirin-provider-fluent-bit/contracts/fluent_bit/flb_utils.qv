@@ -505,3 +505,57 @@ contract {
     ensures normal resource_on_return(ge, 0, resource_written(out_size));
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AJ3):
+// File-static UTF-8 and URL/host string helpers (`src/flb_utils.c`, unique
+// across the tree):
+// - `flb_utf8_validate_char` (`:1261-1318`, `static inline`): validates a
+//   single UTF-8 sequence starting at `str` within `max_len` bytes, returning
+//   its byte length `1..4` or `0` on invalid/truncated input. Pure read;
+//   borrows `str` and `max_len`.
+// - `flb_copy_host` (`:1488-1499`, `static`): returns a freshly allocated
+//   substring via `mk_string_copy_substr` (stripping IPv6 `[...]` brackets) or
+//   `NULL` on malformed bracket / OOM. Borrows `string`, `pos_init`, `pos_end`.
+// - `flb_utils_copy_host_sds` (`:1501-1512`, `static`): returns a freshly
+//   allocated `flb_sds_t` via `flb_sds_create_len` (stripping IPv6 `[...]`
+//   brackets) or `NULL` on malformed bracket / OOM. Borrows all arguments.
+// - `create_uri_with_slash` (`:1558-1583`, `static`): returns a freshly
+//   allocated `char *` (`flb_strdup` / `flb_malloc`) with leading `'/'` when
+//   `uri_part` starts with `'?'`/`'#'` or is empty/NULL, or `NULL` on OOM.
+//   Borrows `uri_part`.
+extern fn flb_utf8_validate_char(str: ptr<const, u8>, max_len: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(str);
+    ensures normal resource_borrowed(max_len);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_copy_host(string: ptr<const, u8>,
+                        pos_init: i32,
+                        pos_end: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(string);
+    ensures normal resource_borrowed(pos_init);
+    ensures normal resource_borrowed(pos_end);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_utils_copy_host_sds(string: ptr<const, u8>,
+                                  pos_init: i32,
+                                  pos_end: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(string);
+    ensures normal resource_borrowed(pos_init);
+    ensures normal resource_borrowed(pos_end);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn create_uri_with_slash(uri_part: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(uri_part);
+    ensures normal resource_return_owned(nullable);
+};

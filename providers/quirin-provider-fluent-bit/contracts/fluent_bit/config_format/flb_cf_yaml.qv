@@ -268,3 +268,28 @@ contract {
     ensures normal resource_borrowed(composition);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AJ4,
+// `src/config_format/flb_cf_yaml.c`, single `static` definitions across the
+// tree):
+// - `compose_error` (`:3455-3462`): logs a YAML composition error via
+//   `flb_error` and returns `-1`. Borrows `node` and `message`.
+// - `compose_scalar_is` (`:3533-3537`): checks whether `node` is a scalar YAML
+//   event whose value matches `value` via `strcmp`. Borrows `node` and `value`.
+extern fn compose_error(node: ptr<mut, u8>,
+                        message: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(node);
+    ensures normal resource_borrowed(message);
+    ensures normal resource_return_none();
+};
+
+extern fn compose_scalar_is(node: ptr<mut, u8>,
+                            value: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(node);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};

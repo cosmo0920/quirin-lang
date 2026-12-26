@@ -31,3 +31,28 @@ contract {
     quant live #config: flb_tail_config.ignored_file_sizes |-> #released;
     quant live #config: flb_tail_config.aged_out_file_inodes |-> #released;
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `adjust_buffer_for_2bytes_alignments` (`plugins/in_tail/tail_config.c:79-90`):
+//   rounds `ctx->buf_max_size` and `ctx->buf_chunk_size` for 2-byte alignment;
+//   borrows `ctx`.
+// - `flb_tail_config_create` (`plugins/in_tail/tail_config.c:92-555`):
+//   allocates `struct flb_tail_config` via `flb_calloc`, frees or destroys
+//   partial allocations on every error path and returns `NULL`, or returns a
+//   fresh heap-owned `ctx` on success; borrows `ins` and `config`.
+
+extern fn adjust_buffer_for_2bytes_alignments(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_tail_config_create(ins: ptr<mut, u8>,
+                                 config: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_owned(nullable);
+};

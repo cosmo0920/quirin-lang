@@ -12,3 +12,56 @@ contract {
     ensures normal resource_borrowed(tm);
     ensures normal resource_return_interior(buf, nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AJ3):
+// File-static `strptime` parsing helpers (`src/flb_strptime.c`, unique across
+// the tree). None allocates, frees, or retains pointers:
+// - `_conv_num` (`:820-841`): parses a bounded decimal `int` advancing `*buf`;
+//   writes `*dest` and returns `1` on match, else returns `0`.
+// - `_conv_num64` (`:843-879`): parses a bounded decimal `int64_t` advancing
+//   `*buf`; writes `*dest` and returns `1` on match, else returns `0`.
+// - `_find_string` (`:881-901`): matches `bp` case-insensitively against string
+//   tables `n1`/`n2` (length `c`), writing `*tgt` and returning interior
+//   pointer `bp + len` on match, or `NULL` when absent.
+extern fn _conv_num(buf: ptr<mut, ptr<const, u8>>,
+                    dest: ptr<mut, u8>,
+                    llim: i32,
+                    ulim: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(dest);
+    ensures normal resource_on_return(eq, 1, resource_written(dest));
+    ensures normal resource_borrowed(llim);
+    ensures normal resource_borrowed(ulim);
+    ensures normal resource_return_none();
+};
+
+extern fn _conv_num64(buf: ptr<mut, ptr<const, u8>>,
+                      dest: ptr<mut, u8>,
+                      llim: i64,
+                      ulim: i64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(dest);
+    ensures normal resource_on_return(eq, 1, resource_written(dest));
+    ensures normal resource_borrowed(llim);
+    ensures normal resource_borrowed(ulim);
+    ensures normal resource_return_none();
+};
+
+extern fn _find_string(bp: ptr<const, u8>,
+                       tgt: ptr<mut, u8>,
+                       n1: ptr<const, u8>,
+                       n2: ptr<const, u8>,
+                       c: i32) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(bp);
+    ensures normal resource_borrowed(tgt);
+    ensures normal resource_borrowed(n1);
+    ensures normal resource_borrowed(n2);
+    ensures normal resource_borrowed(c);
+    ensures normal resource_return_interior(bp, nullable);
+};

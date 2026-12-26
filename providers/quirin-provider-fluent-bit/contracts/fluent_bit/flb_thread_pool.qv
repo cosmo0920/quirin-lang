@@ -81,3 +81,14 @@ contract {
     ensures normal resource_borrowed(id);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AJ3):
+// - `flb_tp_thread_get_id` (`src/flb_thread_pool.c:27-30`, `static`, unique
+//   across the tree): returns `mk_list_size(&tp->list_threads)`. Pure read;
+//   borrows `tp`.
+extern fn flb_tp_thread_get_id(tp: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tp);
+    ensures normal resource_return_none();
+};

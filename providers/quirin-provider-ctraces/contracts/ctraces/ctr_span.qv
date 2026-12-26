@@ -473,3 +473,25 @@ contract {
     ensures normal resource_on_return(ne, 0, resource_owned(attr, nullable));
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/ctraces/src/ctr_span.c:27-90`):
+// - `ctr_span_create`: validates `ctx`, `scope_span`, `name`, and
+//   `scope_span->resource_span->ctx == ctx`, allocates `struct ctrace_span`,
+//   copies `name` via `cfl_sds_create`, allocates `span->attr` (cleaning up
+//   and returning `NULL` on failure), optionally copies `parent->span_id`,
+//   links `&span->_head` into `&scope_span->spans` and `&span->_head_global`
+//   into `&ctx->span_list`, and returns the `ctx`-owned `struct ctrace_span *`
+//   or `NULL`. Borrows all parameters.
+extern fn ctr_span_create(ctx: ptr<mut, u8>,
+                          scope_span: ptr<mut, u8>,
+                          name: ptr<mut, u8>,
+                          parent: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(scope_span);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(parent);
+    ensures normal resource_return_borrowed_from(ctx, nullable);
+};

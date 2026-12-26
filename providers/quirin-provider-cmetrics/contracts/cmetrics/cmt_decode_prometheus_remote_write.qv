@@ -164,3 +164,16 @@ contract {
     ensures normal resource_borrowed(field);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_decode_prometheus_remote_write.c:67-93`, static,
+// unique definition across the tree):
+// - `cmt_metric_name_from_labels`: NULL-guards `ts` and `ts->labels`, scans
+//   `ts->labels[0..ts->n_labels)` for `"__name__"`, and returns the interior
+//   `ts->labels[i]->value` pointer borrowed from `ts`, or `NULL`. Borrows `ts`.
+extern fn cmt_metric_name_from_labels(ts: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ts);
+    ensures normal resource_return_borrowed_from(ts, nullable);
+};

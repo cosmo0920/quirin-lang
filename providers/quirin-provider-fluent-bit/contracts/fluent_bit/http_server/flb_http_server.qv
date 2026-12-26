@@ -289,3 +289,28 @@ contract {
     ensures normal resource_borrowed(balancer);
     ensures normal resource_return_borrowed_from(balancer, nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AJ4,
+// `src/http_server/flb_http_server.c`, single `static` definitions across the
+// tree):
+// - `flb_http_server_counter_add` (`:150-165`): atomically adds `delta` to
+//   `*counter` (with underflow guard) via CAS loop. `counter` (`uint64_t *`)
+//   is spelled `ptr<mut, u8>` for LLP64 parity. Borrows `counter` and `delta`.
+// - `flb_http_server_connection_slot_release` (`:190-211`): atomically
+//   decrements `server->connection_counter` when `max_connections != 0` via
+//   CAS loop without allocating or freeing. Borrows `server`.
+extern fn flb_http_server_counter_add(counter: ptr<mut, u8>,
+                                      delta: i64) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(counter);
+    ensures normal resource_borrowed(delta);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_server_connection_slot_release(server: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(server);
+    ensures normal resource_return_none();
+};

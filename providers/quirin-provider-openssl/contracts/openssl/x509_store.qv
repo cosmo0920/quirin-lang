@@ -691,3 +691,220 @@ contract {
     ensures normal resource_borrowed(name);
     ensures normal resource_return_none();
 };
+
+// Card AJ10-OpenSSL-Wave-17. X509_STORE_CTX_get_verify:
+// https://docs.openssl.org/3.5/man3/X509_STORE_set_verify_cb_func/ (in
+// `doc-snapshots.json`). HISTORY (3.5): "The functions ...
+// X509_STORE_CTX_get_verify() ... were added in OpenSSL 1.1.0." DESCRIPTION
+// (3.5): returns the verification function pointer assigned on `ctx`, or NULL
+// if none has been assigned. Borrows `ctx`, returns a function pointer
+// (`fnptr`), transfers or returns no custody, invokes no callbacks.
+// Pinned prototype: `X509_STORE_CTX_verify_fn X509_STORE_CTX_get_verify(const X509_STORE_CTX *ctx)`
+// (openssl/x509_vfy.h).
+extern fn X509_STORE_CTX_get_verify(ctx: ptr<const, u8>) -> fnptr
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+// Card AJ10-OpenSSL-Wave-17. X509_STORE_get_cert_crl:
+// https://docs.openssl.org/3.5/man3/X509_STORE_set_verify_cb_func/ (in
+// `doc-snapshots.json`). HISTORY (3.5): "The functions ...
+// X509_STORE_get_cert_crl() ... were added in OpenSSL 1.1.0." DESCRIPTION
+// (3.5): returns the `cert_crl` callback function pointer assigned on `xs`, or
+// NULL if none has been assigned. Borrows `xs`, returns a function pointer
+// (`fnptr`), transfers or returns no custody, invokes no callbacks.
+// Pinned prototype: `X509_STORE_CTX_cert_crl_fn X509_STORE_get_cert_crl(const X509_STORE *xs)`
+// (openssl/x509_vfy.h).
+extern fn X509_STORE_get_cert_crl(xs: ptr<const, u8>) -> fnptr
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_borrowed(xs);
+    ensures normal resource_return_none();
+};
+
+// Card AJ10-OpenSSL-Wave-17. X509_STORE_get_check_crl:
+// https://docs.openssl.org/3.5/man3/X509_STORE_set_verify_cb_func/ (in
+// `doc-snapshots.json`). HISTORY (3.5): "The functions ...
+// X509_STORE_get_check_crl() ... were added in OpenSSL 1.1.0." DESCRIPTION
+// (3.5): returns the `check_crl` callback function pointer assigned on `xs`,
+// or NULL if none has been assigned. Borrows `xs`, returns a function pointer
+// (`fnptr`), transfers or returns no custody, invokes no callbacks.
+// Pinned prototype: `X509_STORE_CTX_check_crl_fn X509_STORE_get_check_crl(const X509_STORE *xs)`
+// (openssl/x509_vfy.h).
+extern fn X509_STORE_get_check_crl(xs: ptr<const, u8>) -> fnptr
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_borrowed(xs);
+    ensures normal resource_return_none();
+};
+
+// Card AJ10-OpenSSL-Wave-17. X509_STORE_get_check_issued:
+// https://docs.openssl.org/3.5/man3/X509_STORE_set_verify_cb_func/ (in
+// `doc-snapshots.json`). HISTORY (3.5): "The functions ...
+// X509_STORE_get_check_issued() ... were added in OpenSSL 1.1.0." DESCRIPTION
+// (3.5): returns the `check_issued` callback function pointer assigned on `s`,
+// or NULL if none has been assigned. Borrows `s`, returns a function pointer
+// (`fnptr`), transfers or returns no custody, invokes no callbacks.
+// Pinned prototype: `X509_STORE_CTX_check_issued_fn X509_STORE_get_check_issued(const X509_STORE *s)`
+// (openssl/x509_vfy.h).
+extern fn X509_STORE_get_check_issued(s: ptr<const, u8>) -> fnptr
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_borrowed(s);
+    ensures normal resource_return_none();
+};
+
+// Card AJ10-OpenSSL-Wave-17. X509_STORE_get_check_policy:
+// https://docs.openssl.org/3.5/man3/X509_STORE_set_verify_cb_func/ (in
+// `doc-snapshots.json`). HISTORY (3.5): "The functions ...
+// X509_STORE_get_check_policy() ... were added in OpenSSL 1.1.0." DESCRIPTION
+// (3.5): returns the `check_policy` callback function pointer assigned on `s`,
+// or NULL if none has been assigned. Borrows `s`, returns a function pointer
+// (`fnptr`), transfers or returns no custody, invokes no callbacks.
+// Pinned prototype: `X509_STORE_CTX_check_policy_fn X509_STORE_get_check_policy(const X509_STORE *s)`
+// (openssl/x509_vfy.h).
+extern fn X509_STORE_get_check_policy(s: ptr<const, u8>) -> fnptr
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_borrowed(s);
+    ensures normal resource_return_none();
+};
+
+// Card AJ10-OpenSSL-Wave-17. X509_STORE_get_check_revocation:
+// https://docs.openssl.org/3.5/man3/X509_STORE_set_verify_cb_func/ (in
+// `doc-snapshots.json`). HISTORY (3.5): "The functions ...
+// X509_STORE_get_check_revocation() ... were added in OpenSSL 1.1.0."
+// DESCRIPTION (3.5): returns the `check_revocation` callback function pointer
+// assigned on `xs`, or NULL if none has been assigned. Borrows `xs`, returns a
+// function pointer (`fnptr`), transfers or returns no custody, invokes no
+// callbacks.
+// Pinned prototype: `X509_STORE_CTX_check_revocation_fn X509_STORE_get_check_revocation(const X509_STORE *xs)`
+// (openssl/x509_vfy.h).
+extern fn X509_STORE_get_check_revocation(xs: ptr<const, u8>) -> fnptr
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_borrowed(xs);
+    ensures normal resource_return_none();
+};
+
+// Card AJ10-OpenSSL-Wave-17. X509_STORE_get_cleanup:
+// https://docs.openssl.org/3.5/man3/X509_STORE_set_verify_cb_func/ (in
+// `doc-snapshots.json`). HISTORY (3.5): "The functions ...
+// X509_STORE_get_cleanup() were added in OpenSSL 1.1.0." DESCRIPTION (3.5):
+// returns the `cleanup` callback function pointer assigned on `xs`, or NULL if
+// none has been assigned. Borrows `xs`, returns a function pointer (`fnptr`),
+// transfers or returns no custody, invokes no callbacks.
+// Pinned prototype: `X509_STORE_CTX_cleanup_fn X509_STORE_get_cleanup(const X509_STORE *xs)`
+// (openssl/x509_vfy.h).
+extern fn X509_STORE_get_cleanup(xs: ptr<const, u8>) -> fnptr
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_borrowed(xs);
+    ensures normal resource_return_none();
+};
+
+// Card AJ10-OpenSSL-Wave-17. X509_STORE_get_get_crl:
+// https://docs.openssl.org/3.5/man3/X509_STORE_set_verify_cb_func/ (in
+// `doc-snapshots.json`). HISTORY (3.5): "The functions ...
+// X509_STORE_get_get_crl() ... were added in OpenSSL 1.1.0." DESCRIPTION
+// (3.5): returns the `get_crl` callback function pointer assigned on `xs`, or
+// NULL if none has been assigned. Borrows `xs`, returns a function pointer
+// (`fnptr`), transfers or returns no custody, invokes no callbacks.
+// Pinned prototype: `X509_STORE_CTX_get_crl_fn X509_STORE_get_get_crl(const X509_STORE *xs)`
+// (openssl/x509_vfy.h).
+extern fn X509_STORE_get_get_crl(xs: ptr<const, u8>) -> fnptr
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_borrowed(xs);
+    ensures normal resource_return_none();
+};
+
+// Card AJ10-OpenSSL-Wave-17. X509_STORE_get_get_issuer:
+// https://docs.openssl.org/3.5/man3/X509_STORE_set_verify_cb_func/ (in
+// `doc-snapshots.json`). HISTORY (3.5): "The functions ...
+// X509_STORE_get_get_issuer() ... were added in OpenSSL 1.1.0." DESCRIPTION
+// (3.5): returns the `get_issuer` callback function pointer assigned on `xs`,
+// or NULL if none has been assigned. Borrows `xs`, returns a function pointer
+// (`fnptr`), transfers or returns no custody, invokes no callbacks.
+// Pinned prototype: `X509_STORE_CTX_get_issuer_fn X509_STORE_get_get_issuer(const X509_STORE *xs)`
+// (openssl/x509_vfy.h).
+extern fn X509_STORE_get_get_issuer(xs: ptr<const, u8>) -> fnptr
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_borrowed(xs);
+    ensures normal resource_return_none();
+};
+
+// Card AJ10-OpenSSL-Wave-17. X509_STORE_get_lookup_certs:
+// https://docs.openssl.org/3.5/man3/X509_STORE_set_verify_cb_func/ (in
+// `doc-snapshots.json`). HISTORY (3.5): "The functions ...
+// X509_STORE_get_lookup_certs() ... were added in OpenSSL 1.1.0." DESCRIPTION
+// (3.5): returns the `lookup_certs` callback function pointer assigned on `s`,
+// or NULL if none has been assigned. Borrows `s`, returns a function pointer
+// (`fnptr`), transfers or returns no custody, invokes no callbacks.
+// Pinned prototype: `X509_STORE_CTX_lookup_certs_fn X509_STORE_get_lookup_certs(const X509_STORE *s)`
+// (openssl/x509_vfy.h).
+extern fn X509_STORE_get_lookup_certs(s: ptr<const, u8>) -> fnptr
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_borrowed(s);
+    ensures normal resource_return_none();
+};
+
+// Card AJ10-OpenSSL-Wave-17. X509_STORE_get_lookup_crls:
+// https://docs.openssl.org/3.5/man3/X509_STORE_set_verify_cb_func/ (in
+// `doc-snapshots.json`). HISTORY (3.5): "The functions ...
+// X509_STORE_get_lookup_crls() ... were added in OpenSSL 1.1.0." DESCRIPTION
+// (3.5): returns the `lookup_crls` callback function pointer assigned on `xs`,
+// or NULL if none has been assigned. Borrows `xs`, returns a function pointer
+// (`fnptr`), transfers or returns no custody, invokes no callbacks.
+// Pinned prototype: `X509_STORE_CTX_lookup_crls_fn X509_STORE_get_lookup_crls(const X509_STORE *xs)`
+// (openssl/x509_vfy.h).
+extern fn X509_STORE_get_lookup_crls(xs: ptr<const, u8>) -> fnptr
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_borrowed(xs);
+    ensures normal resource_return_none();
+};
+
+// Card AJ10-OpenSSL-Wave-17. X509_STORE_get_verify_cb:
+// https://docs.openssl.org/3.5/man3/X509_STORE_set_verify_cb_func/ (in
+// `doc-snapshots.json`). HISTORY (3.5): "The functions ...
+// X509_STORE_get_verify_cb() ... were added in OpenSSL 1.1.0." DESCRIPTION
+// (3.5): returns the verification callback function pointer assigned on `xs`,
+// or NULL if none has been assigned. Borrows `xs`, returns a function pointer
+// (`fnptr`), transfers or returns no custody, invokes no callbacks.
+// Pinned prototype: `X509_STORE_CTX_verify_cb X509_STORE_get_verify_cb(const X509_STORE *xs)`
+// (openssl/x509_vfy.h).
+extern fn X509_STORE_get_verify_cb(xs: ptr<const, u8>) -> fnptr
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_borrowed(xs);
+    ensures normal resource_return_none();
+};

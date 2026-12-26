@@ -72,3 +72,15 @@ contract {
     ensures normal resource_borrowed(ml_parser);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AJ4,
+// `src/multiline/flb_ml_rule.c:33-46`, external, unique):
+// - `get_start_state`: walks `list` comparing `e->str` against `"start_state"`
+//   via `strcmp`, returning the matching `struct flb_slist_entry *` borrowed
+//   from `list` or `NULL`. Borrows `list`.
+extern fn get_start_state(list: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(list);
+    ensures normal resource_return_borrowed_from(list, nullable);
+};

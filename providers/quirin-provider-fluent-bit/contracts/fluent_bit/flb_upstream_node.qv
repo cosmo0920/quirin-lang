@@ -70,3 +70,28 @@ contract {
     ensures normal resource_borrowed(config);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AJ3):
+// Header-inline `struct flb_upstream_node` user-data accessors
+// (`include/fluent-bit/flb_upstream_node.h`, unique across the tree):
+// - `flb_upstream_node_set_data` (`:82-86`, `static inline`): stores
+//   `node->data = data` without freeing prior data. Borrows `node` and `data`,
+//   retaining `data` in `node`.
+// - `flb_upstream_node_get_data` (`:88-91`, `static inline`): returns
+//   `node->data` (borrowed from `node`, nullable). Borrows `node`.
+extern fn flb_upstream_node_set_data(data: ptr<mut, u8>,
+                                     node: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(data);
+    ensures normal resource_retained_by(data, node);
+    ensures normal resource_borrowed(node);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_upstream_node_get_data(node: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(node);
+    ensures normal resource_return_borrowed_from(node, nullable);
+};

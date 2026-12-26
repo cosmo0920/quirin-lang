@@ -1835,8 +1835,8 @@
       "sha256": "75f226c126b1a6684948d30d27776277d84d355e37b43b99a54073da5e022281"
     },
     "monkey/mk_thread_channel.qv": {
-      "clause_count": 22,
-      "declaration_count": 8,
+      "clause_count": 27,
+      "declaration_count": 10,
       "declarations": [
         {
           "clauses": 3,
@@ -1937,17 +1937,37 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 2,
+          "name": "mk_thread_yield",
+          "resource_mode": {
+            "parameters": [],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "mk_thread_resume",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "4cb9ce8df59e66344ac75598975bac34f789bc0929b6d3655bba529a9492df69"
+      "sha256": "4d3b9a28c3082c0a45c571c4936d0d071af4895100eca8721c151065e7100284"
     },
     "monkey/mk_utils.qv": {
-      "clause_count": 26,
-      "declaration_count": 9,
+      "clause_count": 33,
+      "declaration_count": 11,
       "declarations": [
         {
           "clauses": 3,
@@ -2043,13 +2063,35 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "mk_utils_libc_warn",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 2,
+          "name": "mk_utils_set_daemon",
+          "resource_mode": {
+            "parameters": [],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "ca513f9deff36971bcf48d52ec2bf153578f0108c16417265a0825ca95405d78"
+      "sha256": "5c5443e7ce1cd03cd1577684f0462adccca4fa1e5c97f66d316a6e7ec06a950b"
     },
     "monkey/native_platform_matrix.qv": {
       "clause_count": 70,

@@ -368,3 +368,36 @@ contract {
     ensures normal resource_borrowed(obj);
     ensures normal resource_return_none();
 };
+
+// `yyjson.h:5383-5385`: returns true if `val` is non-NULL and a raw JSON value.
+extern fn yyjson_is_raw(val: ptr<const, u8>) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
+
+// `yyjson.h:5403-5405`: returns true if `val` is non-NULL and an unsigned integer.
+extern fn yyjson_is_uint(val: ptr<const, u8>) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
+
+// `yyjson.h:5407-5409`: returns true if `val` is non-NULL and a signed integer.
+extern fn yyjson_is_sint(val: ptr<const, u8>) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
+
+// `yyjson.h:5435-5437`: returns true if `val` is non-NULL and a container
+// (JSON array or object).
+extern fn yyjson_is_ctn(val: ptr<const, u8>) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};

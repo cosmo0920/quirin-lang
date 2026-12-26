@@ -226,3 +226,35 @@ contract {
     ensures normal resource_borrowed(input_index);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AJ2):
+// - `parse_condition_rule_context` (`src/flb_router_config.c:527-583`, static,
+//   unique): parses context string `value` into `*out_context`
+//   (`enum record_context_type *`, typed `ptr<mut, u8>` per LLP64 rule),
+//   returning `0` on match or `-1` otherwise. Borrows both arguments; writes
+//   `out_context` on `return 0`.
+// - `parse_condition_rule` (`src/flb_router_config.c:585-726`, static,
+//   unique): allocates a fresh `struct flb_route_condition_rule` via
+//   `flb_calloc`, copies `field`/`op`/`value`/`values` from `variant`, frees
+//   all partial allocations on every error path, optionally writes a static
+//   literal to `*error` on validation failure, and returns the caller-owned
+//   nullable rule (released by `route_condition_rule_destroy`). Borrows
+//   `variant` and `error`.
+extern fn parse_condition_rule_context(value: ptr<const, u8>,
+                                       out_context: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(out_context);
+    ensures normal resource_on_return(eq, 0, resource_written(out_context));
+    ensures normal resource_return_none();
+};
+
+extern fn parse_condition_rule(variant: ptr<mut, u8>,
+                               error: ptr<mut, ptr<const, u8>>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(variant);
+    ensures normal resource_borrowed(error);
+    ensures normal resource_return_owned(nullable);
+};

@@ -121,3 +121,33 @@ contract {
     ensures normal resource_borrowed(session);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AJ4,
+// `src/http_server/flb_http_server_http1.c`, external, unique):
+// - `flb_http1_response_begin` (`:377-392`): initializes embedded
+//   `&stream->response` via `flb_http_response_init`, sets its back-pointer to
+//   `stream`, and returns `&stream->response` (borrowed from `stream`, or
+//   `NULL` on init failure). Borrows `session` and `stream`.
+// - `flb_http1_server_session_ingest` (`:629-776`): scans headers and invokes
+//   the HTTP/1 parser over `session->parent->incoming_data`, returning a
+//   status code without transferring custody of arguments. Borrows `session`,
+//   `buffer`, and `length`.
+extern fn flb_http1_response_begin(session: ptr<mut, u8>,
+                                   stream: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(session);
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_return_borrowed_from(stream, nullable);
+};
+
+extern fn flb_http1_server_session_ingest(session: ptr<mut, u8>,
+                                          buffer: ptr<mut, u8>,
+                                          length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(session);
+    ensures normal resource_borrowed(buffer);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_return_none();
+};

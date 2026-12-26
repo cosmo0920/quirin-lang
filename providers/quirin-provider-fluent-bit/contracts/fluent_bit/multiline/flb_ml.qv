@@ -334,3 +334,33 @@ contract {
     ensures normal resource_borrowed(object);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AJ4,
+// `src/multiline/flb_ml.c`, unique definitions across the tree):
+// - `match_negate` (`:36-56`, `static inline`): pure read of
+//   `ml_parser->negate` combined with `matched`, returning `FLB_TRUE` or
+//   `FLB_FALSE`. Borrows `ml_parser` and `matched`.
+// - `flb_ml_flush_metadata_buffer` (`:1542-1624`, external): iterates
+//   `group->metadata_objects`, optionally deduplicating via a stack-local
+//   `deduplication_list` purged before return, encodes metadata into
+//   `mst->ml->log_event_encoder`, and returns status. Borrows `mst`, `group`,
+//   and `deduplicate_metadata`.
+extern fn match_negate(ml_parser: ptr<mut, u8>,
+                       matched: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ml_parser);
+    ensures normal resource_borrowed(matched);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_ml_flush_metadata_buffer(mst: ptr<mut, u8>,
+                                       group: ptr<mut, u8>,
+                                       deduplicate_metadata: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mst);
+    ensures normal resource_borrowed(group);
+    ensures normal resource_borrowed(deduplicate_metadata);
+    ensures normal resource_return_none();
+};

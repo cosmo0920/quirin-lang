@@ -215,3 +215,19 @@ contract {
     ensures normal resource_borrowed(depth);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/ctraces/src/ctr_decode_opentelemetry.c:524-539`, static, unique
+// definition across the tree):
+// - `resource_set_data`: converts `otel_resource->attributes` into fresh
+//   `struct ctrace_attributes *` via `convert_otel_attrs`, attaches them to
+//   `resource` via `ctr_resource_set_attributes`, sets dropped attribute
+//   count, and returns `0` or `-1`. Borrows `resource` and `otel_resource`.
+extern fn resource_set_data(resource: ptr<mut, u8>,
+                            otel_resource: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(resource);
+    ensures normal resource_borrowed(otel_resource);
+    ensures normal resource_return_none();
+};

@@ -67,3 +67,33 @@ contract {
     ensures normal resource_borrowed(request);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AJ1):
+// - `flb_http1_client_session_process_headers` (`src/flb_http_client_http1.c:95-215`,
+//   static, unique across tree): parses HTTP/1.x status line and headers from
+//   `session->incoming_data` into `response`, shifts consumed bytes out of
+//   `session->incoming_data`, and advances `response->stream->status`; borrows
+//   `session` and `response`, invokes no callbacks, returns `0` or `-1`.
+// - `flb_http1_client_session_process_data` (`src/flb_http_client_http1.c:217-367`,
+//   static, unique across tree): parses fixed-length or chunked HTTP/1.x body
+//   data from `session->incoming_data`, appends copies to `response->body` via
+//   `flb_http_response_append_to_body`, and shifts consumed bytes out of
+//   `session->incoming_data`; borrows `session` and `response`, invokes no
+//   callbacks, returns `0` or `-1`.
+extern fn flb_http1_client_session_process_headers(session: ptr<mut, u8>,
+                                                   response: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(session);
+    ensures normal resource_borrowed(response);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http1_client_session_process_data(session: ptr<mut, u8>,
+                                                response: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(session);
+    ensures normal resource_borrowed(response);
+    ensures normal resource_return_none();
+};

@@ -895,3 +895,34 @@ contract {
     ensures normal resource_borrowed(packer);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AJ2):
+// - `insert_by_subkey_count` (`src/flb_mp.c:1725-1760`, static, unique):
+//   allocates `struct flb_mp_accessor_ra` via `flb_calloc`; on OOM returns
+//   `-1` leaving `ra` owned by the caller; on `0` stores `ra` in `mp_ra->ra`
+//   and links `mp_ra` into `&mpa->ra_list` (destroyed by
+//   `flb_mp_accessor_destroy`). Borrows `mpa`.
+// - `accessor_key_find_matches` (`src/flb_mp.c:1859-1884`, static inline,
+//   unique): scans `mpa->matches` for entries matching `key`, writes matching
+//   indices into `matched_indexes`, and returns the match count. Borrows all
+//   three arguments (`matched_indexes` typed `ptr<mut, u8>` per LLP64 rule).
+extern fn insert_by_subkey_count(ra: ptr<mut, u8>,
+                                 mpa: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_on_return(eq, 0, resource_consumed(ra, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_owned(ra, nonnull));
+    ensures normal resource_borrowed(mpa);
+    ensures normal resource_return_none();
+};
+
+extern fn accessor_key_find_matches(mpa: ptr<mut, u8>,
+                                    key: ptr<mut, u8>,
+                                    matched_indexes: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mpa);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(matched_indexes);
+    ensures normal resource_return_none();
+};

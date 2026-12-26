@@ -210,3 +210,18 @@ contract {
     ensures normal resource_on_return(eq, 0, resource_written(out));
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AJ2):
+// - `get_otel_attributes_variant` (`src/flb_router_condition.c:79-107`,
+//   static, unique): read-only lookup of `"attributes"` inside the `"resource"`
+//   or `"scope"` container of `record`, returning a borrowed
+//   `struct cfl_variant *` owned by `record` or `NULL`. Borrows `record` and
+//   `context_type` (`enum record_context_type` -> `u32`).
+extern fn get_otel_attributes_variant(record: ptr<mut, u8>,
+                                      context_type: u32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(record);
+    ensures normal resource_borrowed(context_type);
+    ensures normal resource_return_borrowed_from(record, nullable);
+};

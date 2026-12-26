@@ -408,3 +408,15 @@ contract {
     ensures normal resource_borrowed(log);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AJ1):
+// - `flb_log_metrics_create` (`src/flb_log.c:931-1014`, external linkage):
+//   allocates `struct flb_log_metrics` via `flb_calloc`, creates its `cmt`
+//   context and counters, destroys partial state via `flb_log_metrics_destroy`
+//   and returns `NULL` on any error, else returns the caller-owned pointer
+//   (released by `flb_log_metrics_destroy`).
+extern fn flb_log_metrics_create() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_owned(nullable);
+};

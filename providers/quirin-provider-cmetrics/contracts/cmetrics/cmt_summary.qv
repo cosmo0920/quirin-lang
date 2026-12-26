@@ -62,3 +62,35 @@ contract {
     ensures normal resource_released(summary, nonnull);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_summary.c:38-110`):
+// - `cmt_summary_create`: validates `ns`, `subsystem`, `name`, `help`,
+//   allocates `struct cmt_summary` via `calloc`, links `&s->_head` into
+//   `&cmt->summaries`, initializes `opts`, creates `s->map`, copies
+//   `quantiles[0..quantiles_count]` into a fresh `s->quantiles` buffer
+//   (calling `cmt_summary_destroy(s)` and returning `NULL` on any failure),
+//   and returns the `cmt`-owned `struct cmt_summary *` or `NULL`. Borrows
+//   all parameters.
+extern fn cmt_summary_create(cmt: ptr<mut, u8>,
+                             ns: ptr<mut, u8>,
+                             subsystem: ptr<mut, u8>,
+                             name: ptr<mut, u8>,
+                             help: ptr<mut, u8>,
+                             quantiles_count: usize,
+                             quantiles: ptr<mut, u8>,
+                             label_count: i32,
+                             label_keys: ptr<mut, ptr<mut, u8>>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmt);
+    ensures normal resource_borrowed(ns);
+    ensures normal resource_borrowed(subsystem);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(help);
+    ensures normal resource_borrowed(quantiles_count);
+    ensures normal resource_borrowed(quantiles);
+    ensures normal resource_borrowed(label_count);
+    ensures normal resource_borrowed(label_keys);
+    ensures normal resource_return_borrowed_from(cmt, nullable);
+};

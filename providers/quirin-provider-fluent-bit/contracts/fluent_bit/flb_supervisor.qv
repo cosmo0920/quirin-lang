@@ -140,3 +140,44 @@ contract {
     ensures normal resource_on_return(lt, 0, resource_borrowed(out_argv));
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AJ3):
+// File-static supervisor helpers (`src/flb_supervisor.c`, unique across the
+// tree). None allocates, frees, or retains pointers:
+// - `supervisor_reset_timeout` (`:93-100`): resets file-static timeout/grace
+//   scalars to defaults.
+// - `supervisor_child_notice_fd` (`:213-236`): parses `FLB_SUPERVISOR_NOTIFY_FD`
+//   once into `sv_child_notify_fd` and returns the cached fd or `-1`.
+// - `supervisor_child_send_notice` (`:238-266`): writes a stack-local
+//   `struct flb_supervisor_notice` to `supervisor_child_notice_fd()`.
+// - `supervisor_translate_status` (`:448-465`): translates a `waitpid` status
+//   word into an exit code (logging via `supervisor_log` if signaled).
+extern fn supervisor_reset_timeout() -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+extern fn supervisor_child_notice_fd() -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+extern fn supervisor_child_send_notice(command: u32,
+                                       grace: i32,
+                                       grace_input: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(command);
+    ensures normal resource_borrowed(grace);
+    ensures normal resource_borrowed(grace_input);
+    ensures normal resource_return_none();
+};
+
+extern fn supervisor_translate_status(status: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(status);
+    ensures normal resource_return_none();
+};

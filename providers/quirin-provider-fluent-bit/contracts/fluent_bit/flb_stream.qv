@@ -157,3 +157,31 @@ contract {
     ensures normal resource_borrowed(stream);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AJ3):
+// - `flb_stream_setup` (`include/fluent-bit/flb_stream.h:58-77`,
+//   `static inline`, unique across the tree): initializes scalar fields and
+//   `stream->net` (copying `*net_setup` by value when non-NULL, else
+//   `flb_net_setup_init`), and stores non-owning `stream->tls_context =
+//   tls_context` and `stream->config = config`. Borrows all arguments and
+//   retains `tls_context` and `config` in `stream`.
+extern fn flb_stream_setup(stream: ptr<mut, u8>,
+                           type_id: i32,
+                           transport: i32,
+                           flags: i32,
+                           tls_context: ptr<mut, u8>,
+                           config: ptr<mut, u8>,
+                           net_setup: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_borrowed(type_id);
+    ensures normal resource_borrowed(transport);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_borrowed(tls_context);
+    ensures normal resource_retained_by(tls_context, stream);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_retained_by(config, stream);
+    ensures normal resource_borrowed(net_setup);
+    ensures normal resource_return_none();
+};

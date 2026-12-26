@@ -131,3 +131,16 @@ contract {
     ensures normal resource_borrowed(hostname);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AJ4,
+// `src/tls/openssl.c:1909-1929`, `static`, unique):
+// - `tls_log_io_error`: formats OpenSSL/errno diagnostics into a stack buffer
+//   and logs via `flb_error`. Borrows `ssl_error` and `saved_errno`.
+extern fn tls_log_io_error(ssl_error: i32,
+                           saved_errno: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ssl_error);
+    ensures normal resource_borrowed(saved_errno);
+    ensures normal resource_return_none();
+};

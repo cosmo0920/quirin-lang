@@ -199,3 +199,45 @@ contract {
     ensures normal resource_confined_writes(exec_env);
     ensures normal resource_return_interior(exec_env, nullable);
 };
+
+// `wasm_runtime_common.c:2309-2312`: returns `exec_env->attachment` (interior
+// attachment pointer associated with `exec_env`, never freed by caller).
+extern fn wasm_runtime_get_function_attachment(
+    exec_env: ptr<mut, u8>
+) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(exec_env);
+    ensures normal resource_confined_writes(exec_env);
+    ensures normal resource_return_interior(exec_env, nullable);
+};
+
+// `wasm_runtime_common.c:2315-2318`: stores `user_data` into
+// `exec_env->user_data` without transferring ownership.
+extern fn wasm_runtime_set_user_data(
+    exec_env: ptr<mut, u8>,
+    user_data: ptr<mut, u8>
+) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(exec_env);
+    ensures normal resource_confined_writes(exec_env);
+    ensures normal resource_borrowed(user_data);
+    ensures normal resource_retained_by(user_data, exec_env);
+    ensures normal resource_return_none();
+};
+
+// `wasm_runtime_common.c:2327-2331`: stores `native_stack_boundary` into
+// `exec_env->user_native_stack_boundary` without transferring ownership.
+extern fn wasm_runtime_set_native_stack_boundary(
+    exec_env: ptr<mut, u8>,
+    native_stack_boundary: ptr<mut, u8>
+) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(exec_env);
+    ensures normal resource_confined_writes(exec_env);
+    ensures normal resource_borrowed(native_stack_boundary);
+    ensures normal resource_retained_by(native_stack_boundary, exec_env);
+    ensures normal resource_return_none();
+};

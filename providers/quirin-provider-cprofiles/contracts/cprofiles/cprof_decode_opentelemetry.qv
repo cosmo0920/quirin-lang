@@ -112,3 +112,83 @@ contract {
     ensures normal resource_borrowed(dictionary);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cprofiles/src/cprof_decode_opentelemetry.c`, static OTLP entry
+// decoder helpers with unique definitions across the tree):
+// - `decode_profile_sample_entry` (`:123-208`): validates stack/location/
+//   attribute/link indices against `dictionary` and appends scalars into
+//   `sample` via `cprof_sample_add_*`. Borrows `sample`, `input_sample`, and
+//   `dictionary`.
+// - `decode_mapping_entry` (`:213-238`): copies scalar fields from
+//   `input_mapping` into `mapping` and appends attribute indices via
+//   `cprof_mapping_add_attribute`. Borrows `mapping` and `input_mapping`.
+// - `decode_line_entry` (`:240-256`): validates `function_index` against
+//   `dictionary` and copies scalar fields into `line`. Borrows `line`,
+//   `input_line`, and `dictionary`.
+// - `decode_function_entry` (`:300-310`): copies scalar string indices and
+//   `start_line` from `input_function` into `function`. Borrows `function`
+//   and `input_function`.
+// - `decode_keyvalueandunit_entry` (`:312-319`): copies `key_strindex` and
+//   `unit_strindex` from `input_kv` into `attribute_unit`. Borrows
+//   `attribute_unit` and `input_kv`.
+// - `decode_link_table_entry` (`:321-347`): copies bounded `trace_id` and
+//   `span_id` bytes from `input_link` into `link`'s fixed-size arrays.
+//   Borrows `link` and `input_link`.
+extern fn decode_profile_sample_entry(sample: ptr<mut, u8>,
+                                      input_sample: ptr<mut, u8>,
+                                      dictionary: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(sample);
+    ensures normal resource_borrowed(input_sample);
+    ensures normal resource_borrowed(dictionary);
+    ensures normal resource_return_none();
+};
+
+extern fn decode_mapping_entry(mapping: ptr<mut, u8>,
+                               input_mapping: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mapping);
+    ensures normal resource_borrowed(input_mapping);
+    ensures normal resource_return_none();
+};
+
+extern fn decode_line_entry(line: ptr<mut, u8>,
+                            input_line: ptr<mut, u8>,
+                            dictionary: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(line);
+    ensures normal resource_borrowed(input_line);
+    ensures normal resource_borrowed(dictionary);
+    ensures normal resource_return_none();
+};
+
+extern fn decode_function_entry(function: ptr<mut, u8>,
+                                input_function: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(function);
+    ensures normal resource_borrowed(input_function);
+    ensures normal resource_return_none();
+};
+
+extern fn decode_keyvalueandunit_entry(attribute_unit: ptr<mut, u8>,
+                                       input_kv: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(attribute_unit);
+    ensures normal resource_borrowed(input_kv);
+    ensures normal resource_return_none();
+};
+
+extern fn decode_link_table_entry(link: ptr<mut, u8>,
+                                  input_link: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(link);
+    ensures normal resource_borrowed(input_link);
+    ensures normal resource_return_none();
+};

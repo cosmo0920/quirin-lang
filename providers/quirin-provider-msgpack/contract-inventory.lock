@@ -388,8 +388,8 @@
       "sha256": "dca42445a4aef614e727e7dbc2abf5038c6855f124ba2f831ebba802dcf8506f"
     },
     "msgpack/unpack.qv": {
-      "clause_count": 72,
-      "declaration_count": 21,
+      "clause_count": 86,
+      "declaration_count": 25,
       "declarations": [
         {
           "clauses": 3,
@@ -655,13 +655,73 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "msgpack_zone_destroy",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "msgpack_zone_clear",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "msgpack_zone_malloc_expand",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "borrowed",
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "msgpack_zone_malloc",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "borrowed",
+                "nullable": true,
+                "parameter": 0
+              }
+            }
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "0af112d7dc9401a3802ea8e0e3b309cf7f92a7dc1727aa81fe1f6c8f4b6b5cfa"
+      "sha256": "4571bf17a58a420743bcd4e10d9625bde780b86e1f486d08e2abd8947f36c8bd"
     }
   },
   "outer_view": [],

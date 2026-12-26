@@ -6334,6 +6334,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         DOC_1_0_2,
         Plain,
     ),
+    // Card AJ10-OpenSSL-Wave-17.
+    entry(
+        "X509_STORE_CTX_get_verify",
+        "X509_STORE_set_verify_cb_func",
+        "3.5",
+        SINCE_1_1_0,
+        Plain,
+    ),
     entry(
         "X509_STORE_CTX_set_error",
         "X509_STORE_CTX_get_error",
@@ -6388,6 +6396,94 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         "3.5",
         SINCE_1_1_0,
         BorrowedResult(0, Nullable),
+    ),
+    // Card AJ10-OpenSSL-Wave-17.
+    entry(
+        "X509_STORE_get_cert_crl",
+        "X509_STORE_set_verify_cb_func",
+        "3.5",
+        SINCE_1_1_0,
+        Plain,
+    ),
+    // Card AJ10-OpenSSL-Wave-17.
+    entry(
+        "X509_STORE_get_check_crl",
+        "X509_STORE_set_verify_cb_func",
+        "3.5",
+        SINCE_1_1_0,
+        Plain,
+    ),
+    // Card AJ10-OpenSSL-Wave-17.
+    entry(
+        "X509_STORE_get_check_issued",
+        "X509_STORE_set_verify_cb_func",
+        "3.5",
+        SINCE_1_1_0,
+        Plain,
+    ),
+    // Card AJ10-OpenSSL-Wave-17.
+    entry(
+        "X509_STORE_get_check_policy",
+        "X509_STORE_set_verify_cb_func",
+        "3.5",
+        SINCE_1_1_0,
+        Plain,
+    ),
+    // Card AJ10-OpenSSL-Wave-17.
+    entry(
+        "X509_STORE_get_check_revocation",
+        "X509_STORE_set_verify_cb_func",
+        "3.5",
+        SINCE_1_1_0,
+        Plain,
+    ),
+    // Card AJ10-OpenSSL-Wave-17.
+    entry(
+        "X509_STORE_get_cleanup",
+        "X509_STORE_set_verify_cb_func",
+        "3.5",
+        SINCE_1_1_0,
+        Plain,
+    ),
+    // Card AJ10-OpenSSL-Wave-17.
+    entry(
+        "X509_STORE_get_get_crl",
+        "X509_STORE_set_verify_cb_func",
+        "3.5",
+        SINCE_1_1_0,
+        Plain,
+    ),
+    // Card AJ10-OpenSSL-Wave-17.
+    entry(
+        "X509_STORE_get_get_issuer",
+        "X509_STORE_set_verify_cb_func",
+        "3.5",
+        SINCE_1_1_0,
+        Plain,
+    ),
+    // Card AJ10-OpenSSL-Wave-17.
+    entry(
+        "X509_STORE_get_lookup_certs",
+        "X509_STORE_set_verify_cb_func",
+        "3.5",
+        SINCE_1_1_0,
+        Plain,
+    ),
+    // Card AJ10-OpenSSL-Wave-17.
+    entry(
+        "X509_STORE_get_lookup_crls",
+        "X509_STORE_set_verify_cb_func",
+        "3.5",
+        SINCE_1_1_0,
+        Plain,
+    ),
+    // Card AJ10-OpenSSL-Wave-17.
+    entry(
+        "X509_STORE_get_verify_cb",
+        "X509_STORE_set_verify_cb_func",
+        "3.5",
+        SINCE_1_1_0,
+        Plain,
     ),
     // Card Y10-OpenSSL-Wave-6.
     entry(

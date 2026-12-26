@@ -185,3 +185,54 @@ contract {
     ensures normal resource_borrowed(th_ins);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AJ2):
+// - `flb_output_thread_post_dispatch_result` (`src/flb_output_thread.c:36-66`):
+//   posts `result` via `flb_output_dispatch_post_result` to the worker or
+//   parent pipe, returning `0` while leaving `dispatch` owned by the caller
+//   (callers destroy `dispatch` on `ret == 0`, `:317-341`); if both pipes fail,
+//   links `&dispatch->_head` onto `&result_fallbacks` (consuming `dispatch`)
+//   and returns `1`. Borrows `th_ins` and `result`.
+// - `output_thread_dispatch_release` (`src/flb_output_thread.c:98-107`,
+//   static, unique): unqueues the task route, decrements task users if
+//   unqueued, and calls `flb_output_dispatch_destroy(dispatch)`. Releases
+//   nonnull `dispatch`.
+// - `output_thread_wakeup_consume` (`src/flb_output_thread.c:253-262`, static,
+//   unique): drains up to 64 bytes from `fd` via `flb_pipe_r` into a stack
+//   buffer without closing `fd`. Borrows `fd`.
+// - `output_thread_dispatch_queue_is_empty` (`src/flb_output_thread.c:284-294`,
+//   static, unique): locks `th_ins->dispatch_mutex`, checks
+//   `mk_list_is_empty(&th_ins->dispatch_queue)`, unlocks, and returns the
+//   boolean result. Borrows `th_ins`.
+extern fn flb_output_thread_post_dispatch_result(th_ins: ptr<mut, u8>,
+                                                 dispatch: ptr<mut, u8>,
+                                                 result: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(th_ins);
+    ensures normal resource_on_return(eq, 0, resource_owned(dispatch, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_consumed(dispatch, nonnull));
+    ensures normal resource_borrowed(result);
+    ensures normal resource_return_none();
+};
+
+extern fn output_thread_dispatch_release(dispatch: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(dispatch, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn output_thread_wakeup_consume(fd: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_return_none();
+};
+
+extern fn output_thread_dispatch_queue_is_empty(th_ins: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(th_ins);
+    ensures normal resource_return_none();
+};

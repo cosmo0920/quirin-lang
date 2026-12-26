@@ -182,3 +182,15 @@ contract {
     ensures normal resource_borrowed(len);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AJ4,
+// `src/record_accessor/flb_ra_parser.c:202-222`, `static`, unique):
+// - `flb_ra_parser_create`: allocates `struct flb_ra_parser` via `flb_calloc`
+//   and `rp->slist` via `flb_malloc` (freeing `rp` and returning `NULL` on
+//   OOM), returning the fresh caller-owned parser handle (released by
+//   `flb_ra_parser_destroy`).
+extern fn flb_ra_parser_create() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_owned(nullable);
+};

@@ -569,3 +569,51 @@ contract {
     ensures normal resource_borrowed(conf);
     ensures normal resource_return_none();
 };
+
+// Card AJ7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/librdkafka-2.15.0/src/rdkafka_conf.c`, public prototypes in
+// `lib/librdkafka-2.15.0/src/rdkafka.h`):
+// - `rd_kafka_default_topic_conf_dup` (`rdkafka_conf.c:2975-2980`,
+//   `rdkafka.h:2853`): duplicates `rk->rk_conf.topic_conf` via
+//   `rd_kafka_topic_conf_dup` if set, otherwise creates a fresh one via
+//   `rd_kafka_topic_conf_new`, returning an owned nullable
+//   `rd_kafka_topic_conf_t *` released by `rd_kafka_topic_conf_destroy`.
+//   Borrows `rk`.
+// - `rd_kafka_conf_set_events` (`rdkafka_conf.c:2982-2986`): formats `events`
+//   into a stack buffer and writes `"enabled_events"` into `conf` via
+//   `rd_kafka_anyconf_set_internal`. Borrows `conf` and `events`.
+// - `rd_kafka_conf_enable_sasl_queue` (`rdkafka_conf.c:3097-3100`): sets
+//   `"enable_sasl_queue"` in `conf` via `rd_kafka_anyconf_set_internal`.
+//   Borrows `conf` and `enable`.
+// - `rd_kafka_conf_get_default_topic_conf` (`rdkafka_conf.c:3189-3192`,
+//   `rdkafka.h:2737`): returns `conf->topic_conf`, a nullable pointer owned
+//   by and borrowed from `conf`. Borrows `conf`.
+extern fn rd_kafka_default_topic_conf_dup(rk: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(rk);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn rd_kafka_conf_set_events(conf: ptr<mut, u8>, events: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(conf);
+    ensures normal resource_borrowed(events);
+    ensures normal resource_return_none();
+};
+
+extern fn rd_kafka_conf_enable_sasl_queue(conf: ptr<mut, u8>, enable: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(conf);
+    ensures normal resource_borrowed(enable);
+    ensures normal resource_return_none();
+};
+
+extern fn rd_kafka_conf_get_default_topic_conf(conf: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(conf);
+    ensures normal resource_return_borrowed_from(conf, nullable);
+};

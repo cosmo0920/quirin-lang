@@ -530,3 +530,48 @@ contract {
     ensures normal resource_borrowed(c);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AJ1):
+// - `flb_http_client_session_read` (`src/flb_http_client.c:3007-3038`, static,
+//   unique across tree): arms timeout via `flb_http_client_session_arm_timeout`,
+//   reads from `session->connection` into `session->parent->temporary_buffer`
+//   via `flb_io_net_read`, checks deadline, ingests bytes via
+//   `flb_http_client_session_ingest`, and marks connection non-recyclable on
+//   ingest error; borrows `session`, invokes no callbacks, returns `0`/`-1`/`-2`.
+// - `flb_http_client_request_begin` (`src/flb_http_client.c:2806-2850`,
+//   `include/fluent-bit/flb_http_client.h`): creates a `flb_http_stream`,
+//   initializes its request via `flb_http1_request_begin` /
+//   `flb_http2_request_begin` (destroying `stream` and returning `NULL` on
+//   error), links `stream` into `session->streams`, and returns
+//   `&stream->request` borrowed from `session` (nullable).
+// - `flb_http_add_auth_header` (`src/flb_http_client.c:1765-1826`,
+//   `include/fluent-bit/flb_http_client.h`): formats `user:passwd` into a
+//   temporary heap buffer `p`, base64-encodes into stack `tmp`, frees `p` on
+//   every path, and appends the header copy to `c` via `flb_http_add_header`;
+//   borrows all arguments and returns `i32`.
+extern fn flb_http_client_session_read(session: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(session);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_client_request_begin(session: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(session);
+    ensures normal resource_return_borrowed_from(session, nullable);
+};
+
+extern fn flb_http_add_auth_header(c: ptr<mut, u8>,
+                                   user: ptr<const, u8>,
+                                   passwd: ptr<const, u8>,
+                                   header: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_borrowed(user);
+    ensures normal resource_borrowed(passwd);
+    ensures normal resource_borrowed(header);
+    ensures normal resource_return_none();
+};

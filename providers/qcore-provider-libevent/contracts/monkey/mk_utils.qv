@@ -100,3 +100,29 @@ contract {
     ensures normal resource_borrowed(n);
     ensures normal resource_return_none();
 };
+
+// Card AJ7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/monkey/include/monkey/mk_core/mk_utils.h:97-101`,
+// `lib/monkey/mk_core/mk_utils.c:331-364`):
+// - `mk_utils_libc_warn` (`mk_core/mk_utils.h:97-101`): static inline sibling
+//   of `mk_utils_libc_error` formatting `errno` into a stack buffer and
+//   logging via `mk_warn` (`mk_print(MK_WARN, ...)`). Allocates, frees, and
+//   retains nothing; borrows `caller`, `file`, and `line`.
+// - `mk_utils_set_daemon` (`mk_core/mk_utils.c:331-364`, `mk_utils.h:108`):
+//   forks to daemonize the process, sets umask/session/chdir, logs, closes
+//   stderr/stdout, and returns `0` or `-1`. Allocates, frees, and retains no
+//   caller resources.
+extern fn mk_utils_libc_warn(caller: ptr<mut, u8>, file: ptr<mut, u8>, line: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(caller);
+    ensures normal resource_borrowed(file);
+    ensures normal resource_borrowed(line);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_utils_set_daemon() -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};

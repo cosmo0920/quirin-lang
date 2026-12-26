@@ -69,6 +69,7 @@
         "cmt_decode_prometheus_remote_write_create",
         "cmt_decode_prometheus_remote_write_create_with_budget",
         "cmt_decode_prometheus_remote_write_destroy",
+        "cmt_metric_name_from_labels",
         "create_map_label",
         "decode_histogram_time_series",
         "decode_numerical_time_series",
@@ -124,11 +125,15 @@
     },
     {
       "functions": [
+        "append_original_payload",
         "batch_add_resource",
+        "batch_add_scope",
         "batch_ensure_resource",
         "batch_ensure_scope",
         "batches_append",
+        "cmt_encode_opentelemetry_create_batches",
         "cmt_encode_opentelemetry_destroy_batches",
+        "cmt_encode_opentelemetry_split_payload",
         "metric_view_destroy",
         "metrics_batch_view_destroy"
       ],
@@ -300,6 +305,7 @@
     {
       "functions": [
         "cmt_summary_count_set",
+        "cmt_summary_create",
         "cmt_summary_destroy",
         "cmt_summary_quantile_set",
         "cmt_summary_set_default",
@@ -644,8 +650,32 @@
       "variadic": false
     },
     {
+      "arity": 4,
+      "function": "append_original_payload",
+      "module": "cmetrics/cmt_encode_opentelemetry_batch.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "usize",
+        "usize"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
       "arity": 2,
       "function": "batch_add_resource",
+      "module": "cmetrics/cmt_encode_opentelemetry_batch.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "batch_add_scope",
       "module": "cmetrics/cmt_encode_opentelemetry_batch.qv",
       "parameters": [
         "ptr<mut, u8>",
@@ -1191,6 +1221,18 @@
       "variadic": false
     },
     {
+      "arity": 3,
+      "function": "cmt_encode_opentelemetry_create_batches",
+      "module": "cmetrics/cmt_encode_opentelemetry_batch.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "usize",
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
       "arity": 1,
       "function": "cmt_encode_opentelemetry_destroy",
       "module": "cmetrics/cmt_encode_opentelemetry.qv",
@@ -1208,6 +1250,19 @@
         "ptr<mut, u8>"
       ],
       "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 4,
+      "function": "cmt_encode_opentelemetry_split_payload",
+      "module": "cmetrics/cmt_encode_opentelemetry_batch.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "usize",
+        "usize",
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
       "variadic": false
     },
     {
@@ -2093,6 +2148,16 @@
       "variadic": false
     },
     {
+      "arity": 1,
+      "function": "cmt_metric_name_from_labels",
+      "module": "cmetrics/cmt_decode_prometheus_remote_write.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
       "arity": 3,
       "function": "cmt_metric_set",
       "module": "cmetrics/resource_metrics.qv",
@@ -2393,6 +2458,24 @@
         "u64"
       ],
       "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 9,
+      "function": "cmt_summary_create",
+      "module": "cmetrics/cmt_summary.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "usize",
+        "ptr<mut, u8>",
+        "i32",
+        "ptr<mut, ptr<mut, u8>>"
+      ],
+      "result": "ptr<mut, u8>",
       "variadic": false
     },
     {

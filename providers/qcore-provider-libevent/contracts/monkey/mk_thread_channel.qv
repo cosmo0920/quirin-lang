@@ -87,3 +87,27 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_return_none();
 };
+
+// Card AJ7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/monkey/mk_core/mk_thread.c`, prototypes in
+// `lib/monkey/include/monkey/mk_core/mk_thread.h:41-42`):
+// - `mk_thread_yield` (`mk_thread.c:243-258`, `mk_thread.h:41`): reads the
+//   thread-local scheduler, sets `dt->status = MK_THREAD_SUSPEND` and
+//   `sch->running_id = -1`, and swaps context back to `&sch->main`. Allocates,
+//   frees, and retains nothing.
+// - `mk_thread_resume` (`mk_thread.c:267-318`, `mk_thread.h:42`): reads the
+//   thread-local scheduler, updates thread status/context fields in place, and
+//   swaps context to `sch->dt[id]`. Allocates, frees, and retains nothing;
+//   borrows `id`.
+extern fn mk_thread_yield() -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+extern fn mk_thread_resume(id: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(id);
+    ensures normal resource_return_none();
+};

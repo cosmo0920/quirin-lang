@@ -259,3 +259,87 @@ contract {
     ensures normal resource_borrowed(payload_size);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `entity_add_key_attributes`
+//   (`plugins/out_cloudwatch_logs/cloudwatch_api.c:243-292`): formats entity
+//   key attributes into `buf->out_buf` advancing `*offset`; borrows all
+//   arguments.
+// - `entity_add_attributes`
+//   (`plugins/out_cloudwatch_logs/cloudwatch_api.c:294-411`): formats entity
+//   attributes into `buf->out_buf` advancing `*offset`; borrows all arguments.
+// - `escape_stream_names`
+//   (`plugins/out_cloudwatch_logs/cloudwatch_api.c:413-433`): escapes
+//   `stream->group` and `stream->name` via `flb_utils_write_str_buf`; on `0`
+//   writes non-NULL owned buffers to `*group_name` and `*stream_name`; on `-1`
+//   frees any allocated `*group_name` and leaves both outputs unowned.
+// - `stream_time_span`
+//   (`plugins/out_cloudwatch_logs/cloudwatch_api.c:585-601`): pure timestamp
+//   span calculation; borrows `stream` and `event`.
+// - `truncate_log`
+//   (`plugins/out_cloudwatch_logs/cloudwatch_api.c:631-651`): clamps
+//   `*written` to `MAX_EVENT_LEN` (trimming unpaired trailing backslash);
+//   borrows all arguments.
+
+extern fn entity_add_key_attributes(ctx: ptr<mut, u8>,
+                                    buf: ptr<mut, u8>,
+                                    stream: ptr<mut, u8>,
+                                    offset: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_borrowed(offset);
+    ensures normal resource_return_none();
+};
+
+extern fn entity_add_attributes(ctx: ptr<mut, u8>,
+                                buf: ptr<mut, u8>,
+                                stream: ptr<mut, u8>,
+                                offset: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_borrowed(offset);
+    ensures normal resource_return_none();
+};
+
+extern fn escape_stream_names(stream: ptr<mut, u8>,
+                              group_name: ptr<mut, ptr<mut, u8>>,
+                              group_name_size: ptr<mut, u8>,
+                              stream_name: ptr<mut, ptr<mut, u8>>,
+                              stream_name_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_on_return(eq, 0, resource_out(group_name, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(group_name));
+    ensures normal resource_borrowed(group_name_size);
+    ensures normal resource_on_return(eq, 0, resource_out(stream_name, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(stream_name));
+    ensures normal resource_borrowed(stream_name_size);
+    ensures normal resource_return_none();
+};
+
+extern fn stream_time_span(stream: ptr<mut, u8>,
+                           event: ptr<mut, u8>) -> u64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_borrowed(event);
+    ensures normal resource_return_none();
+};
+
+extern fn truncate_log(ctx: ptr<const, u8>,
+                       log_buffer: ptr<const, u8>,
+                       written: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(log_buffer);
+    ensures normal resource_borrowed(written);
+    ensures normal resource_return_none();
+};

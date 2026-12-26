@@ -21,6 +21,7 @@
         "wasm_runtime_instantiate",
         "wasm_runtime_is_built_in_module",
         "wasm_runtime_is_import_func_linked",
+        "wasm_runtime_is_import_global_linked",
         "wasm_runtime_is_wasi_mode",
         "wasm_runtime_is_xip_file",
         "wasm_runtime_load",
@@ -53,6 +54,7 @@
         "wasm_runtime_instantiate",
         "wasm_runtime_is_built_in_module",
         "wasm_runtime_is_import_func_linked",
+        "wasm_runtime_is_import_global_linked",
         "wasm_runtime_is_wasi_mode",
         "wasm_runtime_is_xip_file",
         "wasm_runtime_load",
@@ -85,6 +87,7 @@
         "wasm_runtime_instantiate",
         "wasm_runtime_is_built_in_module",
         "wasm_runtime_is_import_func_linked",
+        "wasm_runtime_is_import_global_linked",
         "wasm_runtime_is_wasi_mode",
         "wasm_runtime_is_xip_file",
         "wasm_runtime_load",
@@ -117,6 +120,7 @@
         "wasm_runtime_instantiate",
         "wasm_runtime_is_built_in_module",
         "wasm_runtime_is_import_func_linked",
+        "wasm_runtime_is_import_global_linked",
         "wasm_runtime_is_wasi_mode",
         "wasm_runtime_is_xip_file",
         "wasm_runtime_load",
@@ -149,6 +153,7 @@
         "wasm_runtime_instantiate",
         "wasm_runtime_is_built_in_module",
         "wasm_runtime_is_import_func_linked",
+        "wasm_runtime_is_import_global_linked",
         "wasm_runtime_is_wasi_mode",
         "wasm_runtime_is_xip_file",
         "wasm_runtime_load",
@@ -181,6 +186,7 @@
         "wasm_runtime_instantiate",
         "wasm_runtime_is_built_in_module",
         "wasm_runtime_is_import_func_linked",
+        "wasm_runtime_is_import_global_linked",
         "wasm_runtime_is_wasi_mode",
         "wasm_runtime_is_xip_file",
         "wasm_runtime_load",
@@ -213,6 +219,7 @@
         "wasm_runtime_instantiate",
         "wasm_runtime_is_built_in_module",
         "wasm_runtime_is_import_func_linked",
+        "wasm_runtime_is_import_global_linked",
         "wasm_runtime_is_wasi_mode",
         "wasm_runtime_is_xip_file",
         "wasm_runtime_load",
@@ -245,6 +252,7 @@
         "wasm_runtime_instantiate",
         "wasm_runtime_is_built_in_module",
         "wasm_runtime_is_import_func_linked",
+        "wasm_runtime_is_import_global_linked",
         "wasm_runtime_is_wasi_mode",
         "wasm_runtime_is_xip_file",
         "wasm_runtime_load",
@@ -277,6 +285,7 @@
         "wasm_runtime_instantiate",
         "wasm_runtime_is_built_in_module",
         "wasm_runtime_is_import_func_linked",
+        "wasm_runtime_is_import_global_linked",
         "wasm_runtime_is_wasi_mode",
         "wasm_runtime_is_xip_file",
         "wasm_runtime_load",
@@ -309,6 +318,7 @@
         "wasm_runtime_instantiate",
         "wasm_runtime_is_built_in_module",
         "wasm_runtime_is_import_func_linked",
+        "wasm_runtime_is_import_global_linked",
         "wasm_runtime_is_wasi_mode",
         "wasm_runtime_is_xip_file",
         "wasm_runtime_load",
@@ -341,6 +351,7 @@
         "wasm_runtime_instantiate",
         "wasm_runtime_is_built_in_module",
         "wasm_runtime_is_import_func_linked",
+        "wasm_runtime_is_import_global_linked",
         "wasm_runtime_is_wasi_mode",
         "wasm_runtime_is_xip_file",
         "wasm_runtime_load",
@@ -373,6 +384,7 @@
         "wasm_runtime_instantiate",
         "wasm_runtime_is_built_in_module",
         "wasm_runtime_is_import_func_linked",
+        "wasm_runtime_is_import_global_linked",
         "wasm_runtime_is_wasi_mode",
         "wasm_runtime_is_xip_file",
         "wasm_runtime_load",
@@ -405,6 +417,7 @@
         "wasm_runtime_instantiate",
         "wasm_runtime_is_built_in_module",
         "wasm_runtime_is_import_func_linked",
+        "wasm_runtime_is_import_global_linked",
         "wasm_runtime_is_wasi_mode",
         "wasm_runtime_is_xip_file",
         "wasm_runtime_load",
@@ -428,10 +441,13 @@
         "wasm_runtime_clear_exception",
         "wasm_runtime_get_exception",
         "wasm_runtime_get_exec_env_singleton",
+        "wasm_runtime_get_function_attachment",
         "wasm_runtime_get_module_inst",
         "wasm_runtime_get_user_data",
         "wasm_runtime_lookup_function",
-        "wasm_runtime_set_exception"
+        "wasm_runtime_set_exception",
+        "wasm_runtime_set_native_stack_boundary",
+        "wasm_runtime_set_user_data"
       ],
       "module": "wamr/exec.qv",
       "package": "checkers/wamr-check"
@@ -448,10 +464,13 @@
         "wasm_runtime_clear_exception",
         "wasm_runtime_get_exception",
         "wasm_runtime_get_exec_env_singleton",
+        "wasm_runtime_get_function_attachment",
         "wasm_runtime_get_module_inst",
         "wasm_runtime_get_user_data",
         "wasm_runtime_lookup_function",
-        "wasm_runtime_set_exception"
+        "wasm_runtime_set_exception",
+        "wasm_runtime_set_native_stack_boundary",
+        "wasm_runtime_set_user_data"
       ],
       "module": "wamr/exec.qv",
       "package": "checkers/wamr-check"
@@ -468,10 +487,13 @@
         "wasm_runtime_clear_exception",
         "wasm_runtime_get_exception",
         "wasm_runtime_get_exec_env_singleton",
+        "wasm_runtime_get_function_attachment",
         "wasm_runtime_get_module_inst",
         "wasm_runtime_get_user_data",
         "wasm_runtime_lookup_function",
-        "wasm_runtime_set_exception"
+        "wasm_runtime_set_exception",
+        "wasm_runtime_set_native_stack_boundary",
+        "wasm_runtime_set_user_data"
       ],
       "module": "wamr/exec.qv",
       "package": "checkers/wamr-check"
@@ -488,10 +510,13 @@
         "wasm_runtime_clear_exception",
         "wasm_runtime_get_exception",
         "wasm_runtime_get_exec_env_singleton",
+        "wasm_runtime_get_function_attachment",
         "wasm_runtime_get_module_inst",
         "wasm_runtime_get_user_data",
         "wasm_runtime_lookup_function",
-        "wasm_runtime_set_exception"
+        "wasm_runtime_set_exception",
+        "wasm_runtime_set_native_stack_boundary",
+        "wasm_runtime_set_user_data"
       ],
       "module": "wamr/exec.qv",
       "package": "checkers/wamr-check"
@@ -508,10 +533,13 @@
         "wasm_runtime_clear_exception",
         "wasm_runtime_get_exception",
         "wasm_runtime_get_exec_env_singleton",
+        "wasm_runtime_get_function_attachment",
         "wasm_runtime_get_module_inst",
         "wasm_runtime_get_user_data",
         "wasm_runtime_lookup_function",
-        "wasm_runtime_set_exception"
+        "wasm_runtime_set_exception",
+        "wasm_runtime_set_native_stack_boundary",
+        "wasm_runtime_set_user_data"
       ],
       "module": "wamr/exec.qv",
       "package": "checkers/wamr-check"
@@ -528,10 +556,13 @@
         "wasm_runtime_clear_exception",
         "wasm_runtime_get_exception",
         "wasm_runtime_get_exec_env_singleton",
+        "wasm_runtime_get_function_attachment",
         "wasm_runtime_get_module_inst",
         "wasm_runtime_get_user_data",
         "wasm_runtime_lookup_function",
-        "wasm_runtime_set_exception"
+        "wasm_runtime_set_exception",
+        "wasm_runtime_set_native_stack_boundary",
+        "wasm_runtime_set_user_data"
       ],
       "module": "wamr/exec.qv",
       "package": "checkers/wamr-check"
@@ -548,10 +579,13 @@
         "wasm_runtime_clear_exception",
         "wasm_runtime_get_exception",
         "wasm_runtime_get_exec_env_singleton",
+        "wasm_runtime_get_function_attachment",
         "wasm_runtime_get_module_inst",
         "wasm_runtime_get_user_data",
         "wasm_runtime_lookup_function",
-        "wasm_runtime_set_exception"
+        "wasm_runtime_set_exception",
+        "wasm_runtime_set_native_stack_boundary",
+        "wasm_runtime_set_user_data"
       ],
       "module": "wamr/exec.qv",
       "package": "checkers/wamr-check"
@@ -568,10 +602,13 @@
         "wasm_runtime_clear_exception",
         "wasm_runtime_get_exception",
         "wasm_runtime_get_exec_env_singleton",
+        "wasm_runtime_get_function_attachment",
         "wasm_runtime_get_module_inst",
         "wasm_runtime_get_user_data",
         "wasm_runtime_lookup_function",
-        "wasm_runtime_set_exception"
+        "wasm_runtime_set_exception",
+        "wasm_runtime_set_native_stack_boundary",
+        "wasm_runtime_set_user_data"
       ],
       "module": "wamr/exec.qv",
       "package": "checkers/wamr-check"
@@ -588,10 +625,13 @@
         "wasm_runtime_clear_exception",
         "wasm_runtime_get_exception",
         "wasm_runtime_get_exec_env_singleton",
+        "wasm_runtime_get_function_attachment",
         "wasm_runtime_get_module_inst",
         "wasm_runtime_get_user_data",
         "wasm_runtime_lookup_function",
-        "wasm_runtime_set_exception"
+        "wasm_runtime_set_exception",
+        "wasm_runtime_set_native_stack_boundary",
+        "wasm_runtime_set_user_data"
       ],
       "module": "wamr/exec.qv",
       "package": "checkers/wamr-check"
@@ -608,10 +648,13 @@
         "wasm_runtime_clear_exception",
         "wasm_runtime_get_exception",
         "wasm_runtime_get_exec_env_singleton",
+        "wasm_runtime_get_function_attachment",
         "wasm_runtime_get_module_inst",
         "wasm_runtime_get_user_data",
         "wasm_runtime_lookup_function",
-        "wasm_runtime_set_exception"
+        "wasm_runtime_set_exception",
+        "wasm_runtime_set_native_stack_boundary",
+        "wasm_runtime_set_user_data"
       ],
       "module": "wamr/exec.qv",
       "package": "checkers/wamr-check"
@@ -1102,6 +1145,16 @@
     },
     {
       "arity": 1,
+      "function": "wasm_runtime_get_function_attachment",
+      "module": "wamr/exec.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
       "function": "wasm_runtime_get_module",
       "module": "wamr/runtime.qv",
       "parameters": [
@@ -1207,6 +1260,17 @@
     {
       "arity": 2,
       "function": "wasm_runtime_is_import_func_linked",
+      "module": "wamr/runtime.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "ptr<const, u8>"
+      ],
+      "result": "bool",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "wasm_runtime_is_import_global_linked",
       "module": "wamr/runtime.qv",
       "parameters": [
         "ptr<const, u8>",
@@ -1323,6 +1387,28 @@
       "parameters": [
         "ptr<mut, u8>",
         "ptr<const, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "wasm_runtime_set_native_stack_boundary",
+      "module": "wamr/exec.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "wasm_runtime_set_user_data",
+      "module": "wamr/exec.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
       ],
       "result": "unit",
       "variadic": false

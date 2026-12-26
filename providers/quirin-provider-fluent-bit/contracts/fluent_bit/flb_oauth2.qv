@@ -395,3 +395,35 @@ contract {
     ensures normal resource_borrowed(ctx);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AJ2):
+// - `oauth2_append_kv` (`src/flb_oauth2.c:606-645`, static, unique): encodes
+//   `value` into a temporary `flb_sds_t` (destroyed on every path) and appends
+//   `[&]key=encoded_value` into `*buffer` via `flb_sds_cat_safe` (reallocating
+//   `*buffer` in place as `resource_slot_moved(buffer, nonnull)`). Borrows all
+//   arguments; returns `0` or `-1`.
+// - `oauth2_http_request` (`src/flb_oauth2.c:1079-1161`, static, unique):
+//   acquires an upstream connection from `ctx->u`, builds and executes an HTTP
+//   POST with `body`, parses a 200 JSON response into `ctx`, destroys the HTTP
+//   client and releases the upstream connection on every path, and returns `0`
+//   or `-1`. Borrows `ctx` and `body`.
+extern fn oauth2_append_kv(buffer: ptr<mut, ptr<mut, u8>>,
+                           key: ptr<const, u8>,
+                           value: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buffer);
+    ensures normal resource_slot_moved(buffer, nonnull);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};
+
+extern fn oauth2_http_request(ctx: ptr<mut, u8>,
+                              body: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(body);
+    ensures normal resource_return_none();
+};

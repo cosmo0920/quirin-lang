@@ -148,3 +148,81 @@ contract {
     ensures normal resource_borrowed(api);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `gcs_get_md5_base64` (`plugins/out_gcs/gcs.c:213-231`): hashes
+//   `buf[0..buf_size]` into a stack buffer and base64-encodes into
+//   caller-supplied `md5_str[0..md5_str_size]`; borrows all arguments.
+// - `random_hex_suffix` (`plugins/out_gcs/gcs.c:233-249`): fills 4 random
+//   bytes on stack and formats 8 hex characters into `buf[0..buf_size]`;
+//   borrows `buf` and `buf_size`.
+// - `flb_gcs_read_credentials_file` (`plugins/out_gcs/gcs.c:296-443`): reads
+//   and parses JSON credentials into `c`, freeing temporary `buf`, `tokens`,
+//   and `tmp` on all paths; borrows `ctx`, `creds`, and `c`.
+// - `gcs_get_metadata_token` (`plugins/out_gcs/gcs.c:710-734`): allocates a
+//   temporary `payload` SDS, fetches and parses metadata token into `ctx->o`,
+//   and destroys `payload` on all paths; borrows `ctx`.
+// - `gcs_get_oauth2_token` (`plugins/out_gcs/gcs.c:736-777`): encodes a JWT
+//   via `gcs_jwt_encode`, appends OAuth2 payload fields to `ctx->o`, and
+//   destroys `sig_data` on all paths; borrows `ctx`.
+// - `gcs_read_identity_token` (`plugins/out_gcs/gcs.c:780-814`): reads and
+//   trims `ctx->identity_token_file` (freeing temporary `buf` on all paths);
+//   on `0` writes a non-NULL owned `flb_sds_t` into `*out_token`; on `-1`
+//   leaves `*out_token` unwritten.
+
+extern fn gcs_get_md5_base64(buf: ptr<mut, u8>,
+                             buf_size: usize,
+                             md5_str: ptr<mut, u8>,
+                             md5_str_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(buf_size);
+    ensures normal resource_borrowed(md5_str);
+    ensures normal resource_borrowed(md5_str_size);
+    ensures normal resource_return_none();
+};
+
+extern fn random_hex_suffix(buf: ptr<mut, u8>,
+                            buf_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(buf_size);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_gcs_read_credentials_file(ctx: ptr<mut, u8>,
+                                        creds: ptr<mut, u8>,
+                                        c: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(creds);
+    ensures normal resource_borrowed(c);
+    ensures normal resource_return_none();
+};
+
+extern fn gcs_get_metadata_token(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn gcs_get_oauth2_token(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn gcs_read_identity_token(ctx: ptr<mut, u8>,
+                                  out_token: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_on_return(eq, 0, resource_out(out_token, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_token));
+    ensures normal resource_return_none();
+};

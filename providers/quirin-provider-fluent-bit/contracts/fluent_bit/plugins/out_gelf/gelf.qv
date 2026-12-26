@@ -99,3 +99,19 @@ contract {
     ensures normal resource_borrowed(count);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `gelf_send_udp_pckt` (`plugins/out_gelf/gelf.c:200-208`): dispatches to
+//   `gelf_send_udp_chunked` or `gelf_send_udp_datagram`; borrows all
+//   arguments.
+
+extern fn gelf_send_udp_pckt(ctx: ptr<mut, u8>,
+                             msg: ptr<mut, u8>,
+                             msg_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(msg);
+    ensures normal resource_borrowed(msg_size);
+    ensures normal resource_return_none();
+};

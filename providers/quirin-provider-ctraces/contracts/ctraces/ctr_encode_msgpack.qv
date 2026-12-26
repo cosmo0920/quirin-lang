@@ -113,3 +113,52 @@ contract {
     ensures normal resource_borrowed(attr);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/ctraces/src/ctr_encode_msgpack.c`, static msgpack list packers with
+// unique definitions across the tree):
+// - `pack_events` (`:222-268`): walks `events` list and serializes each
+//   `struct ctrace_span_event` into `writer`. Borrows `writer` and `events`.
+// - `pack_links` (`:270-324`): walks `links` list and serializes each
+//   `struct ctrace_link` into `writer`. Borrows `writer` and `links`.
+// - `pack_spans` (`:440-455`): walks `spans` list and serializes each
+//   `struct ctrace_span` into `writer` via `pack_span`. Borrows `writer` and
+//   `spans`.
+// - `pack_scope_spans` (`:457-498`): walks `scope_spans` list and serializes
+//   each `struct ctrace_scope_span` into `writer`. Borrows `writer` and
+//   `scope_spans`.
+extern fn pack_events(writer: ptr<mut, u8>,
+                      events: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(writer);
+    ensures normal resource_borrowed(events);
+    ensures normal resource_return_none();
+};
+
+extern fn pack_links(writer: ptr<mut, u8>,
+                     links: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(writer);
+    ensures normal resource_borrowed(links);
+    ensures normal resource_return_none();
+};
+
+extern fn pack_spans(writer: ptr<mut, u8>,
+                     spans: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(writer);
+    ensures normal resource_borrowed(spans);
+    ensures normal resource_return_none();
+};
+
+extern fn pack_scope_spans(writer: ptr<mut, u8>,
+                           scope_spans: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(writer);
+    ensures normal resource_borrowed(scope_spans);
+    ensures normal resource_return_none();
+};

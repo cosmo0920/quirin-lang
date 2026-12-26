@@ -371,3 +371,29 @@ contract {
     ensures normal resource_borrowed(key);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AJ1):
+// - `flb_input_channel_init` (`src/flb_input.c:2381-2398`,
+//   `include/fluent-bit/flb_input.h`): verifies `ins->channel[0..1]` are
+//   uninitialized and creates the pipe pair via `flb_pipe_create(ins->channel)`
+//   (resetting both descriptors to `FLB_UNINITIALIZED_SOCKET` on error);
+//   borrows `ins`, returns `0` or `-1`.
+// - `flb_input_collector_get_event` (`src/flb_input.c:3179-3191`,
+//   `include/fluent-bit/flb_input.h`): looks up `coll_id` in `ins->collectors`
+//   via `get_collector` and returns `&collector->event` borrowed from `ins`
+//   (or `NULL` if not found); borrows `coll_id` and `ins`.
+extern fn flb_input_channel_init(ins: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_collector_get_event(coll_id: i32,
+                                        ins: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(coll_id);
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_borrowed_from(ins, nullable);
+};

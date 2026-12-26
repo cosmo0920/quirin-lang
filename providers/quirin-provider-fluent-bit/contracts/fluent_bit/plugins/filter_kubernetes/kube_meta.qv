@@ -68,3 +68,116 @@ contract {
     ensures normal resource_borrowed(config);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `expose_k8s_meta` (`plugins/filter_kubernetes/kube_meta.c:275-289`):
+//   publishes `k8s.*` entries into `ctx->config->env` via `flb_env_set`;
+//   borrows `ctx`.
+// - `get_local_pod_info` (`plugins/filter_kubernetes/kube_meta.c:292-337`):
+//   reads `ctx->namespace_file` into `ctx->namespace`, duplicates the local
+//   hostname into `ctx->podname`, refreshes the HTTP auth header, and calls
+//   `expose_k8s_meta`; borrows `ctx`, returns `FLB_TRUE` or `FLB_FALSE`.
+// - `get_pods_from_kubelet` (`plugins/filter_kubernetes/kube_meta.c:499-534`),
+//   `get_api_server_configmap` (`:537-571`),
+//   `get_namespace_api_server_info` (`:574-612`),
+//   `get_pod_api_server_info` (`:615-654`):
+//   initialize `*out_buf = NULL` and `*out_size = 0`, fetch JSON metadata and
+//   pack it into a fresh heap buffer written to `*out_buf` (nullable) with its
+//   length in `*out_size`, and return `0` or `-1`; borrow all other arguments.
+// - `flb_kubelet_network_init` (`plugins/filter_kubernetes/kube_meta.c:2316-2374`):
+//   creates `ctx->kubelet_tls` and `ctx->kubelet_upstream` owned by `ctx`;
+//   borrows `ctx` and `config`, returns `0` or `-1`.
+// - `flb_kube_network_init` (`plugins/filter_kubernetes/kube_meta.c:2376-2434`):
+//   creates `ctx->tls`, `ctx->kube_api_upstream`, and delegates to
+//   `flb_kube_pod_association_init` and `flb_kubelet_network_init`; borrows
+//   `ctx` and `config`, returns `0` or `-1`.
+
+extern fn expose_k8s_meta(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn get_local_pod_info(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn get_pods_from_kubelet(ctx: ptr<mut, u8>,
+                                namespace: ptr<const, u8>,
+                                podname: ptr<const, u8>,
+                                out_buf: ptr<mut, ptr<mut, u8>>,
+                                out_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(namespace);
+    ensures normal resource_borrowed(podname);
+    ensures normal resource_out(out_buf, nullable);
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_return_none();
+};
+
+extern fn get_api_server_configmap(ctx: ptr<mut, u8>,
+                                   namespace: ptr<const, u8>,
+                                   configmap: ptr<const, u8>,
+                                   out_buf: ptr<mut, ptr<mut, u8>>,
+                                   out_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(namespace);
+    ensures normal resource_borrowed(configmap);
+    ensures normal resource_out(out_buf, nullable);
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_return_none();
+};
+
+extern fn get_namespace_api_server_info(ctx: ptr<mut, u8>,
+                                        namespace: ptr<const, u8>,
+                                        out_buf: ptr<mut, ptr<mut, u8>>,
+                                        out_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(namespace);
+    ensures normal resource_out(out_buf, nullable);
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_return_none();
+};
+
+extern fn get_pod_api_server_info(ctx: ptr<mut, u8>,
+                                  namespace: ptr<const, u8>,
+                                  podname: ptr<const, u8>,
+                                  out_buf: ptr<mut, ptr<mut, u8>>,
+                                  out_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(namespace);
+    ensures normal resource_borrowed(podname);
+    ensures normal resource_out(out_buf, nullable);
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_kubelet_network_init(ctx: ptr<mut, u8>,
+                                   config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_kube_network_init(ctx: ptr<mut, u8>,
+                                config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

@@ -485,3 +485,52 @@ contract {
     ensures normal resource_borrowed(max_value);
     ensures normal resource_return_none();
 };
+
+// Card AJ7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/mpack-amalgamation-1.1.1/src/mpack/mpack.c` and
+// `lib/cmetrics/lib/mpack/src/mpack/mpack.c`, prototypes in
+// `lib/mpack-amalgamation-1.1.1/src/mpack/mpack.h`), on the same callback-free
+// reader boundary as the declarations above:
+// - `mpack_expect_map` (`mpack.c:4403-4409` / `:3651-3657`, `mpack.h:5916`):
+//   reads one tag via `mpack_read_tag(reader)`, returns `var.v.n` (`uint32_t`)
+//   on `mpack_type_map`, otherwise flags `mpack_error_type` and returns `0`.
+//   Borrows `reader`.
+// - `mpack_expect_map_match` (`mpack.c:4411-4414` / `:3659-3662`,
+//   `mpack.h:5973`): calls `mpack_expect_map(reader)` and flags
+//   `mpack_error_type` if `!= count`. Borrows `reader` and `count`.
+// - `mpack_expect_array_match` (`mpack.c:4454-4457` / `:3702-3705`,
+//   `mpack.h:6075`): calls `mpack_expect_array(reader)` and flags
+//   `mpack_error_type` if `!= count`. Borrows `reader` and `count`.
+// - `mpack_expect_uint_match` (`mpack.c:4344-4347` / `:3592-3595`): calls
+//   `mpack_expect_u64(reader)` and flags `mpack_error_type` if `!= value`.
+//   Borrows `reader` and `value`.
+extern fn mpack_expect_map(reader: ptr<mut, u8>) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_return_none();
+};
+
+extern fn mpack_expect_map_match(reader: ptr<mut, u8>, count: u32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_return_none();
+};
+
+extern fn mpack_expect_array_match(reader: ptr<mut, u8>, count: u32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_return_none();
+};
+
+extern fn mpack_expect_uint_match(reader: ptr<mut, u8>, value: u64) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};

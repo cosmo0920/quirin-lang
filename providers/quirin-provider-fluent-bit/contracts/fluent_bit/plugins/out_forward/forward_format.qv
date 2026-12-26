@@ -170,3 +170,35 @@ contract {
     ensures normal resource_borrowed(attributes);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `flb_forward_format_message_mode`
+//   (`plugins/out_forward/forward_format.c:251-377`): borrows `ctx`, `fc`,
+//   `ff`, `tag`, `tag_len`, `data`, `bytes`, and `out_size`; on `>= 0`
+//   destroys `log_decoder` and transfers owned nullable `mp_sbuf.data` to
+//   `*out_buf` and its length to `*out_size`; on `< 0` (`-1`) destroys
+//   `log_decoder` and `mp_sbuf` and leaves `*out_buf` unwritten.
+
+extern fn flb_forward_format_message_mode(ctx: ptr<mut, u8>,
+                                          fc: ptr<mut, u8>,
+                                          ff: ptr<mut, u8>,
+                                          tag: ptr<const, u8>,
+                                          tag_len: i32,
+                                          data: ptr<const, u8>,
+                                          bytes: usize,
+                                          out_buf: ptr<mut, ptr<mut, u8>>,
+                                          out_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(fc);
+    ensures normal resource_borrowed(ff);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_on_return(ge, 0, resource_out(out_buf, nullable));
+    ensures normal resource_on_return(lt, 0, resource_borrowed(out_buf));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_return_none();
+};

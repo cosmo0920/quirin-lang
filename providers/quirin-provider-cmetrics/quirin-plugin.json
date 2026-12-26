@@ -70,6 +70,7 @@
         "cmt_decode_prometheus_remote_write_create",
         "cmt_decode_prometheus_remote_write_create_with_budget",
         "cmt_decode_prometheus_remote_write_destroy",
+        "cmt_metric_name_from_labels",
         "create_map_label",
         "decode_histogram_time_series",
         "decode_numerical_time_series",
@@ -125,11 +126,15 @@
     },
     {
       "functions": [
+        "append_original_payload",
         "batch_add_resource",
+        "batch_add_scope",
         "batch_ensure_resource",
         "batch_ensure_scope",
         "batches_append",
+        "cmt_encode_opentelemetry_create_batches",
         "cmt_encode_opentelemetry_destroy_batches",
+        "cmt_encode_opentelemetry_split_payload",
         "metric_view_destroy",
         "metrics_batch_view_destroy"
       ],
@@ -301,6 +306,7 @@
     {
       "functions": [
         "cmt_summary_count_set",
+        "cmt_summary_create",
         "cmt_summary_destroy",
         "cmt_summary_quantile_set",
         "cmt_summary_set_default",

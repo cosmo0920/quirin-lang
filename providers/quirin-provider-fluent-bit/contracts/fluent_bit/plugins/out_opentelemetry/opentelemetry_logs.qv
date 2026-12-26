@@ -244,3 +244,41 @@ contract {
     ensures normal resource_borrowed(scope);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `log_record_set_body`
+//   (`plugins/out_opentelemetry/opentelemetry_logs.c:319-360`): converts the
+//   matched body key (or full record) into an OTLP `AnyValue` stored on
+//   `log_records->body` and writes the borrowed matching `ra` (or `NULL`) to
+//   `*out_ra_match`; borrows all arguments.
+// - `log_record_set_attributes`
+//   (`plugins/out_opentelemetry/opentelemetry_logs.c:362-484`): allocates and
+//   attaches an OTLP `KeyValue **` array to `log_record->attributes` (freeing
+//   it via `otlp_kvarray_destroy` on error) and frees any temporary `out_buf`
+//   from `flb_mp_accessor_keys_remove` on all paths; borrows all arguments.
+
+extern fn log_record_set_body(ctx: ptr<mut, u8>,
+                              log_records: ptr<mut, u8>,
+                              event: ptr<mut, u8>,
+                              out_ra_match: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(log_records);
+    ensures normal resource_borrowed(event);
+    ensures normal resource_borrowed(out_ra_match);
+    ensures normal resource_return_none();
+};
+
+extern fn log_record_set_attributes(ctx: ptr<mut, u8>,
+                                    log_record: ptr<mut, u8>,
+                                    event: ptr<mut, u8>,
+                                    ra_match: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(log_record);
+    ensures normal resource_borrowed(event);
+    ensures normal resource_borrowed(ra_match);
+    ensures normal resource_return_none();
+};

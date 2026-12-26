@@ -309,3 +309,29 @@ contract {
     ensures normal resource_borrowed(session);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AJ4,
+// `src/tls/flb_tls.c`, single `static` definitions across the tree):
+// - `tls_file_status_get` (`:244-277`): zeroes caller-owned `*status`, runs
+//   `stat(path, &st)` when `path != NULL`, populates metadata fields, and
+//   returns `0` or `-1`. Borrows `path` and `status`.
+// - `tls_file_status_changed` (`:279-294`): pure scalar comparison of fields
+//   in `*current` and `*previous`, returning `FLB_TRUE` or `FLB_FALSE`.
+//   Borrows `current` and `previous`.
+extern fn tls_file_status_get(path: ptr<const, u8>,
+                              status: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(path);
+    ensures normal resource_borrowed(status);
+    ensures normal resource_return_none();
+};
+
+extern fn tls_file_status_changed(current: ptr<mut, u8>,
+                                  previous: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(current);
+    ensures normal resource_borrowed(previous);
+    ensures normal resource_return_none();
+};

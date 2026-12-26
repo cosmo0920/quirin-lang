@@ -149,3 +149,64 @@ contract {
     ensures normal resource_borrowed(cache);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AJ2):
+// - `oauth2_jwks_key_destroy` (`src/flb_oauth2_jwt.c:113-132`, static,
+//   unique): returns early if `!key`, destroys `kid`/`modulus`/`exponent` via
+//   `flb_sds_destroy`, and calls `flb_free(key)`. Releases nullable `key`.
+// - `oauth2_jwks_cache_init` (`src/flb_oauth2_jwt.c:203-219`, static, unique):
+//   allocates `cache->entries` via `flb_hash_table_create`, initializes
+//   `last_refresh`/`refresh_interval`, and returns `0` or `-1`. Borrows
+//   `cache` and `refresh_interval`.
+// - `oauth2_jwt_destroy_claims` (`src/flb_oauth2_jwt.c:221-245`, static,
+//   unique): returns early if `!claims`; destroys interior `flb_sds_t` claim
+//   fields without freeing `claims` itself. Borrows `claims`.
+// - `oauth2_jwks_fetch_keys` (`src/flb_oauth2_jwt.c:998-1192`, static,
+//   unique): fetches JWKS over HTTP/HTTPS, updates `ctx->jwks_cache`, frees
+//   all temporary `jwks_json`/`c`/`u_conn`/`u`/`tls`/`protocol`/`host`/
+//   `port_str`/`uri` resources on every path, and returns `0` or `-1`.
+//   Borrows `ctx`.
+// - `oauth2_jwt_check_audience` (`src/flb_oauth2_jwt.c:1194-1286`, static,
+//   unique): packs `json[0..json_len]` to msgpack, checks the `aud` claim
+//   against `allowed_audience`, frees `mp_buf` and destroys `msgpack_unpacked`
+//   on every path, and returns `0` or `1`. Borrows all three arguments.
+extern fn oauth2_jwks_key_destroy(key: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(key, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn oauth2_jwks_cache_init(cache: ptr<mut, u8>,
+                                 refresh_interval: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cache);
+    ensures normal resource_borrowed(refresh_interval);
+    ensures normal resource_return_none();
+};
+
+extern fn oauth2_jwt_destroy_claims(claims: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(claims);
+    ensures normal resource_return_none();
+};
+
+extern fn oauth2_jwks_fetch_keys(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn oauth2_jwt_check_audience(json: ptr<const, u8>,
+                                    json_len: usize,
+                                    allowed_audience: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(json);
+    ensures normal resource_borrowed(json_len);
+    ensures normal resource_borrowed(allowed_audience);
+    ensures normal resource_return_none();
+};

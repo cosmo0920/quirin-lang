@@ -359,3 +359,50 @@ contract {
     ensures normal resource_borrowed(p2);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `create_buffer_path` (`plugins/out_s3/s3.c:944-973`): borrows `ctx`,
+//   builds a fresh `flb_sds_t` store directory path via `concat_path` (or
+//   `flb_sds_printf` on Windows, destroying on error), and returns owned
+//   `flb_sds_t` or `NULL`.
+// - `s3_get_retry_exhausted_action` (`plugins/out_s3/s3.c:2974-2988`): pure
+//   string classification of retry-exhausted policy; borrows `value`.
+// - `s3_upload_queue_retry_cancel` (`plugins/out_s3/s3.c:2990-3004`):
+//   invalidates `ctx->upload_queue_retry_timer` when owned by the current
+//   worker scheduler and clears the pointer; borrows `ctx`.
+// - `s3_format_event_chunk` (`plugins/out_s3/s3.c:5716-5768`): borrows
+//   `ctx`, `event_chunk`, and `config`; formats chunk into a fresh owned
+//   `flb_sds_t` payload (OTLP JSON, log-key extraction, or JSON lines) or
+//   returns `NULL`.
+
+extern fn create_buffer_path(ctx: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn s3_get_retry_exhausted_action(value: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};
+
+extern fn s3_upload_queue_retry_cancel(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn s3_format_event_chunk(ctx: ptr<mut, u8>,
+                                event_chunk: ptr<mut, u8>,
+                                config: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(event_chunk);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_owned(nullable);
+};

@@ -101,3 +101,73 @@ contract {
     ensures normal resource_released(metric, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_encode_opentelemetry_batch.c`, unique definitions
+// across the tree):
+// - `batch_add_scope` (`:216-254`, static): allocates a shallow copy of
+//   `*source`, appends it to `batch->active_resource->scope_metrics`, records
+//   `batch->source_scope = source` (retaining `source` in `batch`), and frees
+//   temporary allocation on error. Borrows `batch` and `source`.
+// - `append_original_payload` (`:559-581`, static): copies
+//   `payload[0..payload_size)` into a fresh `cfl_sds_t` and moves it into
+//   `batches` via `batches_append` (destroying the copy on error). Borrows
+//   `batches`, `payload`, `payload_size`, and `data_point_count`.
+// - `cmt_encode_opentelemetry_split_payload` (`:584-755`): validates
+//   `payload`, allocates `struct cmt_opentelemetry_batches`, unpacks and
+//   splits `payload[0..payload_size)` into batches of at most
+//   `max_data_points`, frees the unpacked request, writes `*result` if
+//   non-NULL, destroys `batches` on any error and returns `NULL`, or returns
+//   the owned nullable `struct cmt_opentelemetry_batches *`. Borrows all
+//   parameters.
+// - `cmt_encode_opentelemetry_create_batches` (`:773-805`): encodes `context`
+//   to OTLP protobuf, splits via `cmt_encode_opentelemetry_split_payload`
+//   (or returns `empty_batches_create(result)` when empty), destroys the
+//   intermediate payload, and returns the owned nullable
+//   `struct cmt_opentelemetry_batches *`. Borrows all parameters.
+extern fn batch_add_scope(batch: ptr<mut, u8>,
+                          source: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(batch);
+    ensures normal resource_borrowed(source);
+    ensures normal resource_retained_by(source, batch);
+    ensures normal resource_return_none();
+};
+
+extern fn append_original_payload(batches: ptr<mut, u8>,
+                                  payload: ptr<const, u8>,
+                                  payload_size: usize,
+                                  data_point_count: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(batches);
+    ensures normal resource_borrowed(payload);
+    ensures normal resource_borrowed(payload_size);
+    ensures normal resource_borrowed(data_point_count);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_encode_opentelemetry_split_payload(payload: ptr<const, u8>,
+                                                 payload_size: usize,
+                                                 max_data_points: usize,
+                                                 result: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(payload);
+    ensures normal resource_borrowed(payload_size);
+    ensures normal resource_borrowed(max_data_points);
+    ensures normal resource_borrowed(result);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn cmt_encode_opentelemetry_create_batches(context: ptr<mut, u8>,
+                                                  max_data_points: usize,
+                                                  result: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(max_data_points);
+    ensures normal resource_borrowed(result);
+    ensures normal resource_return_owned(nullable);
+};

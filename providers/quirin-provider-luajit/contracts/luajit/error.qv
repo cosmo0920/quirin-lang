@@ -127,3 +127,19 @@ contract {
     ensures normal resource_borrowed(msg);
     ensures normal resource_return_none();
 };
+
+// `lj_api.c:942-947`: checks whether stack slot `idx` is userdata with
+// metatable `tname` (raises via `lj_err_argtype` if not) and returns interior
+// pointer owned by `L`.
+extern fn luaL_checkudata(
+    L: ptr<mut, u8>,
+    idx: i32,
+    tname: ptr<const, u8>
+) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(idx);
+    ensures normal resource_borrowed(tname);
+    ensures normal resource_return_interior(L, nullable);
+};

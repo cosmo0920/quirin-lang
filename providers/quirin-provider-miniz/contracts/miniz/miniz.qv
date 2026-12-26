@@ -506,3 +506,56 @@ contract {
     ensures normal resource_borrowed(flags);
     ensures normal resource_return_none();
 };
+
+// `miniz_zip.c:4746-4751`: returns `pZip->m_pState->m_file_archive_start_ofs`
+// (`mz_uint64`), or 0 if `pZip` or `pZip->m_pState` is NULL.
+extern fn mz_zip_get_archive_file_start_offset(pZip: ptr<mut, u8>) -> u64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pZip);
+    ensures normal resource_return_none();
+};
+
+// `miniz_zip.c:4753-4758`: returns interior `MZ_FILE *` (`pZip->m_pState->m_pFile`)
+// associated with `pZip` (NULL if `pZip` or `pZip->m_pState` is NULL).
+extern fn mz_zip_get_cfile(pZip: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pZip);
+    ensures normal resource_return_interior(pZip, nullable);
+};
+
+// `miniz_zip.c:4789-4792` (`mz_zip_file_stat_internal:1201-1318`): populates
+// caller-owned `*pStat` from `pZip`'s central directory for `file_index`,
+// returning `MZ_TRUE`/`MZ_FALSE` (`mz_bool` = `int`).
+extern fn mz_zip_reader_file_stat(
+    pZip: ptr<mut, u8>,
+    file_index: u32,
+    pStat: ptr<mut, u8>
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pZip);
+    ensures normal resource_borrowed(file_index);
+    ensures normal resource_borrowed(pStat);
+    ensures normal resource_return_none();
+};
+
+// `miniz_zip.c:1623-1626`: extracts archive entry `file_index` into caller-owned
+// buffer `pBuf` (`buf_size` bytes), returning `MZ_TRUE`/`MZ_FALSE` (`mz_bool` = `int`).
+extern fn mz_zip_reader_extract_to_mem(
+    pZip: ptr<mut, u8>,
+    file_index: u32,
+    pBuf: ptr<mut, u8>,
+    buf_size: usize,
+    flags: u32
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pZip);
+    ensures normal resource_borrowed(file_index);
+    ensures normal resource_borrowed(pBuf);
+    ensures normal resource_borrowed(buf_size);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_return_none();
+};

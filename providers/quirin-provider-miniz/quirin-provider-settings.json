@@ -23,9 +23,13 @@
         "mz_uncompress",
         "mz_uncompress2",
         "mz_version",
+        "mz_zip_get_archive_file_start_offset",
         "mz_zip_get_archive_size",
         "mz_zip_get_central_dir_size",
+        "mz_zip_get_cfile",
         "mz_zip_is_zip64",
+        "mz_zip_reader_extract_to_mem",
+        "mz_zip_reader_file_stat",
         "mz_zip_reader_get_filename",
         "mz_zip_reader_get_num_files",
         "mz_zip_reader_is_file_a_directory",
@@ -58,7 +62,7 @@
     "name": "quirin-provider-miniz",
     "namespace": "miniz",
     "published": {
-      "miniz/miniz.qv": "da053f6337e05afd282238336b08005834d3f7e084c3b7898d6b21e4bd39f0c8"
+      "miniz/miniz.qv": "278807928d5a300dd4c259ef803e71f3b59d6d4638f1a11ee1ddf4b9a70a591d"
     },
     "resource_view": [
       "miniz/miniz.qv"
@@ -303,6 +307,16 @@
     },
     {
       "arity": 1,
+      "function": "mz_zip_get_archive_file_start_offset",
+      "module": "miniz/miniz.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "u64",
+      "variadic": false
+    },
+    {
+      "arity": 1,
       "function": "mz_zip_get_archive_size",
       "module": "miniz/miniz.qv",
       "parameters": [
@@ -323,9 +337,45 @@
     },
     {
       "arity": 1,
+      "function": "mz_zip_get_cfile",
+      "module": "miniz/miniz.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
       "function": "mz_zip_is_zip64",
       "module": "miniz/miniz.qv",
       "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 5,
+      "function": "mz_zip_reader_extract_to_mem",
+      "module": "miniz/miniz.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u32",
+        "ptr<mut, u8>",
+        "usize",
+        "u32"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "mz_zip_reader_file_stat",
+      "module": "miniz/miniz.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u32",
         "ptr<mut, u8>"
       ],
       "result": "i32",

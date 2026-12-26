@@ -601,3 +601,69 @@ contract {
     ensures normal resource_borrowed(budget);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AJ1):
+// - `flb_http_request_compress_body` (`src/flb_http_common.c:353-430`,
+//   `include/fluent-bit/http_server/flb_http_server.h`): compresses
+//   `request->body` using the encoding named by `content_encoding_header_value`,
+//   copies the compressed bytes into a fresh `cfl_sds_t`, frees the temporary
+//   compression buffer, replaces `request->body`, and updates headers; borrows
+//   both arguments, returns `0` or `-1`.
+// - `flb_http_request_create` (`src/flb_http_common.c:118-140`,
+//   `include/fluent-bit/http_server/flb_http_server.h`): allocates a
+//   `struct flb_http_request` via `flb_calloc`, initializes it with
+//   `flb_http_request_init`, destroys and returns `NULL` on failure, else
+//   returns the caller-owned pointer.
+// - `flb_http_response_create` (`src/flb_http_common.c:1040-1062`,
+//   `include/fluent-bit/http_server/flb_http_server.h`): allocates a
+//   `struct flb_http_response` via `flb_calloc`, initializes it with
+//   `flb_http_response_init`, destroys and returns `NULL` on failure, else
+//   returns the caller-owned pointer.
+// - `flb_http_response_compress_body` (`src/flb_http_common.c:1392-1473`,
+//   `include/fluent-bit/http_server/flb_http_server.h`): compresses
+//   `response->body` in place, freeing the temporary compression buffer and
+//   updating `content-encoding`/`content-length` headers; borrows both
+//   arguments, returns `0` or `-1`.
+// - `flb_http_response_uncompress_body` (`src/flb_http_common.c:1475-1524`,
+//   `include/fluent-bit/http_server/flb_http_server.h`): inflates
+//   `response->body` in place via `http_uncompress_body`, destroying the old
+//   `response->body` and updating headers when inflated; borrows `response`
+//   and `budget`, returns `0` or negative error code.
+extern fn flb_http_request_compress_body(request: ptr<mut, u8>,
+                                         content_encoding_header_value: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(request);
+    ensures normal resource_borrowed(content_encoding_header_value);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_request_create() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_http_response_create() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_http_response_compress_body(response: ptr<mut, u8>,
+                                          content_encoding_header_value: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(response);
+    ensures normal resource_borrowed(content_encoding_header_value);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_response_uncompress_body(response: ptr<mut, u8>,
+                                            budget: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(response);
+    ensures normal resource_borrowed(budget);
+    ensures normal resource_return_none();
+};

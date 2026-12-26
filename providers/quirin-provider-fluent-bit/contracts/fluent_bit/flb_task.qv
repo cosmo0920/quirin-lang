@@ -292,3 +292,52 @@ contract {
     ensures normal resource_borrowed(o_ins);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AJ3):
+// - `flb_task_clear_route_retry_context` (`include/fluent-bit/flb_task.h:411-416`,
+//   `static FLB_INLINE`, unique across the tree): delegates to
+//   `flb_task_set_route_retry_context(task, o_ins, NULL, NULL, 0, 0)`, clearing
+//   any stored retry context on the matching route without releasing or
+//   retaining `task` or `o_ins`; returns `0` or `-1`.
+// - `task_route_init` (`src/flb_task.c:41-53`, `static`, unique across the
+//   tree): initializes scalar fields and `_deferred_head` on `route`, and
+//   retains non-owning `route->out = out` and `route->task = task`. Borrows
+//   all arguments.
+// - `task_output_is_registered` (`src/flb_task.c:943-956`, `static`, unique
+//   across the tree): scans `&task->config->outputs` for `output` and returns
+//   `FLB_TRUE`/`FLB_FALSE`. No allocations, frees, or retention; borrows `task`
+//   and `output`.
+extern fn flb_task_clear_route_retry_context(task: ptr<mut, u8>,
+                                             o_ins: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(task);
+    ensures normal resource_borrowed(o_ins);
+    ensures normal resource_return_none();
+};
+
+extern fn task_route_init(route: ptr<mut, u8>,
+                          task: ptr<mut, u8>,
+                          out: ptr<mut, u8>,
+                          records: i32,
+                          bytes: usize) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(route);
+    ensures normal resource_borrowed(task);
+    ensures normal resource_retained_by(task, route);
+    ensures normal resource_borrowed(out);
+    ensures normal resource_retained_by(out, route);
+    ensures normal resource_borrowed(records);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_return_none();
+};
+
+extern fn task_output_is_registered(task: ptr<mut, u8>,
+                                    output: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(task);
+    ensures normal resource_borrowed(output);
+    ensures normal resource_return_none();
+};

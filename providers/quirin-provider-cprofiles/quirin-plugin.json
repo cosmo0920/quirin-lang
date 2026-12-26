@@ -39,9 +39,15 @@
       "functions": [
         "cprof_decode_opentelemetry_create",
         "cprof_decode_opentelemetry_destroy",
+        "decode_function_entry",
+        "decode_keyvalueandunit_entry",
+        "decode_line_entry",
+        "decode_link_table_entry",
         "decode_location_entry",
+        "decode_mapping_entry",
         "decode_profile_entry",
         "decode_profile_into_scope",
+        "decode_profile_sample_entry",
         "decode_resource_profiles_entry",
         "decode_scope_profiles_entry"
       ],
@@ -52,9 +58,15 @@
       "functions": [
         "cprof_decode_opentelemetry_create",
         "cprof_decode_opentelemetry_destroy",
+        "decode_function_entry",
+        "decode_keyvalueandunit_entry",
+        "decode_line_entry",
+        "decode_link_table_entry",
         "decode_location_entry",
+        "decode_mapping_entry",
         "decode_profile_entry",
         "decode_profile_into_scope",
+        "decode_profile_sample_entry",
         "decode_resource_profiles_entry",
         "decode_scope_profiles_entry"
       ],

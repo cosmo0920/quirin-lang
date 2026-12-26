@@ -103,3 +103,20 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AJ2):
+// - `check_option` (`src/flb_regex.c:60-115`, static, unique): parses trailing
+//   `/m`/`/i`/`/x` option flags in `[start, end)`, writes `*new_end` when
+//   all three pointers are non-NULL (interior pointer into `start` or `NULL`),
+//   and returns `OnigOptionType` (`unsigned int` -> `u32`). Borrows all three
+//   arguments; no custody transfer.
+extern fn check_option(start: ptr<const, u8>,
+                       end: ptr<const, u8>,
+                       new_end: ptr<mut, ptr<mut, u8>>) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(start);
+    ensures normal resource_borrowed(end);
+    ensures normal resource_borrowed(new_end);
+    ensures normal resource_return_none();
+};

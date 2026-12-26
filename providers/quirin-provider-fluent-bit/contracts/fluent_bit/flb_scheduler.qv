@@ -283,3 +283,39 @@ contract {
     ensures normal resource_borrowed(tries);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AJ3):
+// - `backoff_full_jitter` (`src/flb_scheduler.c:259-265`, `static`, unique
+//   across the tree): computes capped exponential backoff with uniform jitter
+//   from integer inputs; no allocations, frees, or pointer operations.
+// - `sched_timer_coro_get_id` (`src/flb_scheduler.c:415-442`, `static inline`,
+//   unique across the tree): scans `&sched->timer_coro_list` for an unused
+//   `uint32_t` id and returns it. Borrows `sched`.
+// - `sched_timer_coro_get_by_id` (`src/flb_scheduler.c:444-460`,
+//   `static inline`, unique across the tree): scans `&sched->timer_coro_list`
+//   and returns the `sched`-owned `struct flb_sched_timer_coro *` matching
+//   `id`, or `NULL` when absent. Borrows `sched` and `id`.
+extern fn backoff_full_jitter(base: i32, cap: i32, n: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(base);
+    ensures normal resource_borrowed(cap);
+    ensures normal resource_borrowed(n);
+    ensures normal resource_return_none();
+};
+
+extern fn sched_timer_coro_get_id(sched: ptr<mut, u8>) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(sched);
+    ensures normal resource_return_none();
+};
+
+extern fn sched_timer_coro_get_by_id(sched: ptr<mut, u8>,
+                                     id: u32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(sched);
+    ensures normal resource_borrowed(id);
+    ensures normal resource_return_borrowed_from(sched, nullable);
+};

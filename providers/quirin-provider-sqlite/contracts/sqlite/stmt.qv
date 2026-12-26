@@ -305,3 +305,50 @@ contract {
     ensures normal resource_borrowed(resetFlag);
     ensures normal resource_return_none();
 };
+
+// `vdbeapi.c:1491-1499`: returns interior `sqlite3_value *` into `pStmt`'s
+// current result row for column `iCol` (valid until next step/reset/finalize).
+extern fn sqlite3_column_value(pStmt: ptr<mut, u8>, iCol: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pStmt);
+    ensures normal resource_borrowed(iCol);
+    ensures normal resource_return_interior(pStmt, nullable);
+};
+
+// `vdbeapi.c:2002-2016`: binds a zero-filled blob of `n` bytes to parameter
+// `idx` in `pStmt` without changing ownership.
+extern fn sqlite3_bind_zeroblob(pStmt: ptr<mut, u8>, idx: i32, n: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pStmt);
+    ensures normal resource_borrowed(idx);
+    ensures normal resource_borrowed(n);
+    ensures normal resource_return_none();
+};
+
+// `vdbeapi.c:2017-2034`: binds a zero-filled blob of `n` (`sqlite3_uint64`)
+// bytes to parameter `idx` in `pStmt` without changing ownership.
+extern fn sqlite3_bind_zeroblob64(pStmt: ptr<mut, u8>, idx: i32, n: u64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pStmt);
+    ensures normal resource_borrowed(idx);
+    ensures normal resource_borrowed(n);
+    ensures normal resource_return_none();
+};
+
+// `vdbeapi.c:1969-2001`: copies/binds `pValue` (`SQLITE_TRANSIENT` for
+// blob/text) to parameter `idx` in `pStmt`; borrows both `pStmt` and `pValue`.
+extern fn sqlite3_bind_value(
+    pStmt: ptr<mut, u8>,
+    idx: i32,
+    pValue: ptr<const, u8>
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pStmt);
+    ensures normal resource_borrowed(idx);
+    ensures normal resource_borrowed(pValue);
+    ensures normal resource_return_none();
+};

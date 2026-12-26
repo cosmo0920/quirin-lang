@@ -55,7 +55,8 @@
         "ctr_decode_opentelemetry_destroy",
         "ctr_scope_span_set_scope",
         "ctr_span_set_links",
-        "decode_opentelemetry_error"
+        "decode_opentelemetry_error",
+        "resource_set_data"
       ],
       "module": "ctraces/ctr_decode_opentelemetry.qv",
       "package": "checkers/ctraces-check"
@@ -65,10 +66,14 @@
         "ctr_encode_msgpack_create",
         "ctr_encode_msgpack_destroy",
         "pack_attributes",
+        "pack_events",
         "pack_id",
         "pack_instrumentation_scope",
         "pack_kvlist",
+        "pack_links",
+        "pack_scope_spans",
         "pack_span",
+        "pack_spans",
         "pack_variant"
       ],
       "module": "ctraces/ctr_encode_msgpack.qv",
@@ -154,6 +159,7 @@
     },
     {
       "functions": [
+        "ctr_span_create",
         "ctr_span_end",
         "ctr_span_end_ts",
         "ctr_span_event_add",

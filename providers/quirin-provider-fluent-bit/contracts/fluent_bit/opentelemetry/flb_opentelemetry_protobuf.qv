@@ -33,3 +33,18 @@ contract {
     ensures normal resource_borrowed(size);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AJ4,
+// `src/opentelemetry/flb_opentelemetry_protobuf.c:53-60`, `static`, unique):
+// - `charge_budget`: checks `amount > *remaining`, subtracts `amount` from
+//   `*remaining`, and returns `0` or `FLB_OTEL_PROTOBUF_LIMIT_EXCEEDED`.
+//   `remaining` (`size_t *`) is spelled `ptr<mut, u8>` for LLP64 parity.
+//   Borrows `remaining` and `amount`.
+extern fn charge_budget(remaining: ptr<mut, u8>,
+                        amount: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(remaining);
+    ensures normal resource_borrowed(amount);
+    ensures normal resource_return_none();
+};
