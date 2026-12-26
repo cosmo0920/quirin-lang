@@ -959,3 +959,96 @@ fn join_failure_aborts_without_quiescence_reclamation_or_result() {
         .is_err()
     );
 }
+
+/// Card `CONF-LIFETIME-SOURCE-LOWERING`: the generation-liveness obligation
+/// decides the module by itself. `check_task_module` refuses the stale read
+/// first, with its own diagnostic, so the obligation is driven directly here.
+#[test]
+fn the_generation_liveness_obligation_refuses_a_stale_read_by_itself() {
+    let instruction = |kind| TaskInstruction {
+        span: TaskSpan { start: 3, end: 9 },
+        kind,
+    };
+    let terminator = |kind| TaskTerminator {
+        span: TaskSpan { start: 3, end: 9 },
+        kind,
+    };
+    let module = |after_drop: Vec<TaskInstruction>| {
+        let mut instructions = vec![instruction(TaskInstructionKind::DropBuffer { buffer: 1 })];
+        instructions.extend(after_drop);
+        TaskModule {
+            entry: 0,
+            functions: BTreeMap::from([(
+                0,
+                TaskFunction {
+                    name: "main".into(),
+                    parameters: vec![],
+                    result: ScalarType::I32,
+                    errors: BTreeSet::from([ALLOC_ERROR.to_owned()]),
+                    error_payloads: BTreeSet::new(),
+                    declared_effects: TaskEffects {
+                        alloc: true,
+                        ..TaskEffects::default()
+                    },
+                    entry: 0,
+                    blocks: BTreeMap::from([
+                        (
+                            0,
+                            TaskBlock {
+                                instructions: vec![],
+                                terminator: terminator(TaskTerminatorKind::TryAllocateBuffer {
+                                    initial: ScalarOperand::I32(7),
+                                    value_slot: 1,
+                                    success: 1,
+                                    allocation_error: 2,
+                                }),
+                            },
+                        ),
+                        (
+                            1,
+                            TaskBlock {
+                                instructions,
+                                terminator: terminator(TaskTerminatorKind::Return {
+                                    value: ScalarOperand::I32(0),
+                                }),
+                            },
+                        ),
+                        (
+                            2,
+                            TaskBlock {
+                                instructions: vec![],
+                                terminator: terminator(TaskTerminatorKind::Raise {
+                                    error: ErrorOperand::Tag(ALLOC_ERROR.into()),
+                                    payload: None,
+                                }),
+                            },
+                        ),
+                    ]),
+                    span: TaskSpan { start: 3, end: 9 },
+                },
+            )]),
+            source_len: 10,
+            target: None,
+            records: BTreeMap::new(),
+        }
+    };
+    let clean = check_task_module(&module(vec![])).unwrap();
+    assert!(matches!(
+        clean.generation_liveness(),
+        GenerationLiveness::Checked(evidence) if evidence.paths().len() == 2
+    ));
+
+    let stale = module(vec![instruction(TaskInstructionKind::ReadBuffer {
+        buffer: 1,
+        value_slot: 2,
+    })]);
+    let refused = generation_liveness_obligation(&stale).unwrap_err();
+    assert_eq!(refused.len(), 1);
+    assert_eq!(refused[0].span, TaskSpan { start: 3, end: 9 });
+    assert!(
+        refused[0].message.contains("DeadResource"),
+        "{}",
+        refused[0].message
+    );
+    assert!(check_task_module(&stale).is_err());
+}

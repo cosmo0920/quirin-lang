@@ -297,6 +297,7 @@ import QCore.FunctionPointerDeclarators
 import QCore.FunctionPointerFormal
 import QCore.FunctionTypedefAbi
 import QCore.FunctionTypedefPointer
+import QCore.GenerationLiveness
 import QCore.GenericSelection
 import QCore.GnuBuiltinReader
 import QCore.GuardCorrelatedCensus
@@ -821,6 +822,7 @@ import QCore.Vectors.EventLoopConcurrencyVectors
 import QCore.Vectors.FieldInvarianceAcrossCallVectors
 import QCore.Vectors.FunctionLinkerParityVectors
 import QCore.Vectors.FunctionTypedefAbiVectors
+import QCore.Vectors.GenerationLivenessVectors
 import QCore.Vectors.IndexTraversalVectors
 import QCore.Vectors.IntrusiveListHeadInitVectors
 import QCore.Vectors.LedgerSignednessVectors

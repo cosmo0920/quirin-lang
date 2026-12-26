@@ -36,6 +36,7 @@
 //! raises them and holds nothing — and the task entry declares none, because it
 //! has no external custodian. Several payloads, borrowed payloads, scalar
 //! payloads and payload-carrying rethrow of a bound error stay outside.
+use crate::generation_liveness::GenerationLiveness;
 use crate::scalar_types::{self as st, ArithmeticError, RecordedTarget};
 use crate::scalar_values::{self, Decider, ValueRefusal};
 pub use crate::scoped_tasks::{FULL_READ_AUTHORITY, LeaseRange, MAX_READERS, MAX_WRITERS, ScopeId};
@@ -535,8 +536,17 @@ pub struct CheckedTaskModule {
     buffer_payloads: BTreeMap<(FunctionId, SlotId), st::ScalarType>,
     /// The recorded target, exactly when the module names `isize` or `usize`.
     target_assumption: Option<RecordedTarget>,
+    /// Card `CONF-LIFETIME-SOURCE-LOWERING`: every path's Buffer generations
+    /// checked by `check_concurrent`, or why no such claim is made.
+    generation_liveness: GenerationLiveness,
 }
 impl CheckedTaskModule {
+    /// The generation-liveness evidence of this module (card
+    /// `CONF-LIFETIME-SOURCE-LOWERING`). An obligation beside the custody
+    /// ledger's: a module a path of which it refuses is never constructed.
+    pub fn generation_liveness(&self) -> &GenerationLiveness {
+        &self.generation_liveness
+    }
     /// The checked payload type of a Buffer, loan or lease slot (card
     /// `W48-QR-SCALAR-TYPES-R6`), or `None` for a slot that holds none.
     pub fn buffer_payload(&self, function: FunctionId, slot: SlotId) -> Option<st::ScalarType> {
@@ -3397,6 +3407,20 @@ fn nested_spawn_refusal(module: &TaskModule) -> Option<TaskDiagnostic> {
     None
 }
 
+/// Card `CONF-LIFETIME-SOURCE-LOWERING`: the additional obligation, decided from
+/// the module alone.
+fn generation_liveness_obligation(
+    module: &TaskModule,
+) -> Result<GenerationLiveness, Vec<TaskDiagnostic>> {
+    crate::generation_liveness::check_module(module).map_err(|refused| {
+        let span = module
+            .functions
+            .get(&module.entry)
+            .map_or_else(TaskSpan::default, |entry| entry.span);
+        vec![problem(module.entry, span, refused.refusal.to_string())]
+    })
+}
+
 pub fn check_task_module(module: &TaskModule) -> Result<CheckedTaskModule, Vec<TaskDiagnostic>> {
     if !module.functions.contains_key(&module.entry) {
         return Err(vec![problem(
@@ -3446,7 +3470,9 @@ pub fn check_task_module(module: &TaskModule) -> Result<CheckedTaskModule, Vec<T
         None
     };
     if errors.is_empty() {
+        let generation_liveness = generation_liveness_obligation(module)?;
         Ok(CheckedTaskModule {
+            generation_liveness,
             module: module.clone(),
             slot_types: summaries
                 .iter()

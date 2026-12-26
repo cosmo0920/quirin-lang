@@ -230,6 +230,10 @@ pub mod region_task_credit;
 
 pub mod scoped_tasks;
 
+// Card CONF-LIFETIME-SOURCE-LOWERING: the task route's Buffer generations on
+// `check_concurrent`.
+pub mod generation_liveness;
+
 pub mod task_c_emit;
 pub mod task_execution;
 pub mod task_trace_relation;

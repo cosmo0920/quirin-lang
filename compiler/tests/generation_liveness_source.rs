@@ -1,0 +1,720 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+//! Card `CONF-LIFETIME-SOURCE-LOWERING` (requirement row R01): a source program
+//! reaches `check_concurrent`, the generation-liveness checker, and a native
+//! run's observed generation events are checked by it too.
+//!
+//! The admitted shape is on the scoped-task route: a creator owns one or more
+//! `i32` Buffers one after another, lends each to leaf readers that run at the
+//! same time, joins them and destroys the Buffer. `case.qr` lends generation 1
+//! to two readers, destroys it, creates generation 2 and lends that.
+//!
+//! The three negative sources are refused twice: by the task checker, whose
+//! diagnostics are unchanged, and by the liveness obligation run on the same
+//! unchecked module, which is what shows the obligation decides by itself.
+//!
+//! The native runs place both generations at **one address**
+//! (`reused_slot.h`). They say nothing about allocators, about schedules other
+//! than those run, or about programs outside the shape; and a run rendered at
+//! the joins is not a clock across threads.
+
+use qcore_compiler::{CompileOptions, CompiledModule, SourceFile, compile_files};
+use qcore_core::concurrency::ConcurrencyDiagnostic as Diagnostic;
+use qcore_core::generation_liveness::{
+    GenerationLiveness, LivenessEvidence, LivenessFact, LivenessRefusal, PathChoice,
+    RefusedLivenessPath, ShapeBoundary, check_facts, check_module,
+};
+use qcore_core::task_execution::TaskModule;
+
+#[path = "../../crates/qcore-c-gateway/tests/support/decision_vectors.rs"]
+mod decision_vectors;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+#[path = "../../tests/support/diagnostic_sink.rs"]
+mod diagnostic_sink;
+#[cfg(target_os = "linux")]
+#[allow(dead_code)]
+#[path = "../../tests/support/thread_sanitizer.rs"]
+mod thread_sanitizer;
+
+const CASE: &str = include_str!("fixtures/generation_liveness/case.qr");
+const ACCESS_AFTER_DESTROY: &str =
+    include_str!("fixtures/generation_liveness/access_after_destroy.qr");
+const DESTROY_WITHOUT_QUIESCENCE: &str =
+    include_str!("fixtures/generation_liveness/destroy_without_quiescence.qr");
+const STALE_GENERATION: &str = include_str!("fixtures/generation_liveness/stale_generation.qr");
+
+fn compile(source: &str) -> Result<CompiledModule, Vec<(String, String)>> {
+    compile_files(
+        &[SourceFile::new("case.qr", source)],
+        &CompileOptions::default(),
+    )
+    .map_err(|errors| {
+        errors
+            .into_iter()
+            .map(|error| (error.code.to_string(), error.message))
+            .collect()
+    })
+}
+
+/// The route's own lowering, before any checker.
+fn lowered(source: &str) -> TaskModule {
+    let parsed = qcore_frontend::frontend::parse_source_program(source).unwrap();
+    let typed = qcore_frontend::frontend::elaborate_source(&parsed).unwrap();
+    qcore_frontend::source_tasks::lower_source_tasks(&parsed, &typed, "main").unwrap()
+}
+
+fn liveness(module: &CompiledModule) -> &GenerationLiveness {
+    module
+        .checked
+        .as_scoped_tasks()
+        .expect("the scoped-task route")
+        .generation_liveness()
+}
+
+fn evidence(module: &CompiledModule) -> &LivenessEvidence {
+    match liveness(module) {
+        GenerationLiveness::Checked(evidence) => evidence,
+        GenerationLiveness::NotClaimed(boundary) => panic!("no liveness claim: {boundary:?}"),
+    }
+}
+
+/* ------------------------------------------------- the Lean twin's vocabulary */
+
+fn fact(symbol: &str) -> LivenessFact {
+    let digits = symbol
+        .bytes()
+        .filter(u8::is_ascii_digit)
+        .map(|digit| u64::from(digit - b'0'))
+        .collect::<Vec<_>>();
+    let name = symbol.trim_end_matches(|c: char| c.is_ascii_digit() || c == 'g');
+    // `lend1g2` trims to `lend1`: the word is everything before the first digit.
+    let word = name.split(|c: char| c.is_ascii_digit()).next().unwrap();
+    match (word, digits.as_slice()) {
+        ("create", &[generation]) => LivenessFact::Create { generation },
+        ("spawn", &[child]) => LivenessFact::Spawn { child },
+        ("join", &[child]) => LivenessFact::Join { child },
+        ("lend", &[borrower, generation]) => LivenessFact::Lend {
+            borrower,
+            generation,
+        },
+        ("read", &[task, generation]) => LivenessFact::Access { task, generation },
+        ("return", &[borrower, generation]) => LivenessFact::Return {
+            borrower,
+            generation,
+        },
+        ("destroy", &[task, generation]) => LivenessFact::Destroy { task, generation },
+        other => panic!("unknown Symbol `{symbol}`: {other:?}"),
+    }
+}
+
+fn verdict(facts: &[LivenessFact]) -> &'static str {
+    match check_facts(facts) {
+        Ok(_) => "admitted",
+        Err(LivenessRefusal::ReusedGeneration(_)) => "reusedGeneration",
+        Err(LivenessRefusal::UncreatedGeneration(_)) => "uncreatedGeneration",
+        Err(LivenessRefusal::LendOutsideWindow { .. }) => "lendOutsideWindow",
+        Err(LivenessRefusal::Concurrency(_)) => "concurrencyRefused",
+        Err(LivenessRefusal::UndestroyedGeneration(_)) => "undestroyedGeneration",
+        Err(LivenessRefusal::IdentityOutOfRange) => "identityOutOfRange",
+    }
+}
+
+const FLAGSHIP: &str = "create1 spawn1 lend1g1 spawn2 lend2g1 read0g1 read1g1 join1 return1g1 \
+     read2g1 join2 return2g1 destroy0g1 create2 spawn3 lend3g2 read3g2 join3 return3g2 destroy0g2";
+
+fn flagship() -> Vec<LivenessFact> {
+    FLAGSHIP.split_whitespace().map(fact).collect()
+}
+
+#[test]
+fn liveness_vectors_match_lean() {
+    let file = decision_vectors::VectorFile::from_json(include_str!(
+        "../../crates/qcore-core/tests/vectors/generation_liveness.vectors.json"
+    ));
+    assert_eq!(file.lean_module, "QCore.GenerationLiveness");
+    let mut harness = file.harness();
+    harness.assert_table(
+        "decide_symbols",
+        |row| {
+            let facts = row
+                .str_list("facts")
+                .into_iter()
+                .map(fact)
+                .collect::<Vec<_>>();
+            verdict(&facts).to_owned()
+        },
+        |row| row.expected_str().to_owned(),
+    );
+    harness.finish();
+}
+
+/* --------------------------------------------------------- source to checker */
+
+/// The positive control: every path of the program, the failing allocation and
+/// creation branches included, is one checked trace, and the success path is
+/// the fact list the Lean vector `flagship_success_path` admits.
+#[test]
+fn every_path_of_the_source_program_is_checked() {
+    let module = compile(CASE).unwrap();
+    let evidence = evidence(&module);
+    let mut choices = evidence
+        .paths()
+        .iter()
+        .map(|checked| checked.path.choices.clone())
+        .collect::<Vec<_>>();
+    choices.sort_by_key(|path| (path.len(), format!("{path:?}")));
+    use PathChoice::{Allocation as A, Creation as C};
+    assert_eq!(
+        choices,
+        [
+            vec![A(false)],
+            vec![A(true), C(false)],
+            vec![A(true), C(true), C(false)],
+            vec![A(true), C(true), C(true), A(false)],
+            vec![A(true), C(true), C(true), A(true), C(false)],
+            vec![A(true), C(true), C(true), A(true), C(true)],
+        ]
+    );
+    let success = evidence.path_of(&flagship()).expect("the success path");
+    assert_eq!(success.path.facts, flagship());
+    assert_eq!(success.certificate.destroyed_resources, [1, 2]);
+    assert_eq!(success.certificate.completed_tasks, [1, 2, 3]);
+    for checked in evidence.paths() {
+        assert_eq!(
+            check_facts(&checked.path.facts).unwrap(),
+            checked.certificate
+        );
+    }
+}
+
+fn refused(source: &str) -> Box<RefusedLivenessPath> {
+    check_module(&lowered(source)).expect_err("the liveness obligation must refuse")
+}
+
+fn diagnostics(refused: &RefusedLivenessPath) -> &[Diagnostic] {
+    match &refused.refusal {
+        LivenessRefusal::Concurrency(diagnostics) => diagnostics,
+        other => panic!("expected the concurrency checker's refusal, got {other:?}"),
+    }
+}
+
+/// Negative controls. The task checker's `Q600` is what it was; the liveness
+/// checker, on the same module, refuses for its own reason.
+#[test]
+fn access_after_destroy_is_refused_by_both_checkers() {
+    assert_eq!(
+        compile(ACCESS_AFTER_DESTROY).unwrap_err(),
+        [(
+            "Q600".to_owned(),
+            "slot 4 is not an initialized owned buffer".to_owned()
+        )]
+    );
+    let refused = refused(ACCESS_AFTER_DESTROY);
+    assert!(matches!(
+        diagnostics(&refused),
+        [Diagnostic::DeadResource { resource: 1, .. }]
+    ));
+}
+
+#[test]
+fn destroy_without_quiescence_is_refused_by_both_checkers() {
+    assert_eq!(
+        compile(DESTROY_WITHOUT_QUIESCENCE).unwrap_err(),
+        [(
+            "Q600".to_owned(),
+            "LoanOutstanding { resource: 1, outstanding: 512, borrowers: [3] }".to_owned()
+        )]
+    );
+    let refused = refused(DESTROY_WITHOUT_QUIESCENCE);
+    assert!(matches!(
+        diagnostics(&refused),
+        [Diagnostic::NonquiescentDestruction { resource: 1, .. }]
+    ));
+}
+
+#[test]
+fn a_stale_generation_is_refused_by_both_checkers_while_its_successor_lives() {
+    assert_eq!(
+        compile(STALE_GENERATION).unwrap_err(),
+        [(
+            "Q600".to_owned(),
+            "slot 4 is not an initialized owned buffer".to_owned()
+        )]
+    );
+    let refused = refused(STALE_GENERATION);
+    // The successor exists on the refused path, and it is the old generation,
+    // not the successor, that the stale read names.
+    assert!(
+        refused
+            .path
+            .facts
+            .contains(&LivenessFact::Create { generation: 2 })
+    );
+    assert!(matches!(
+        diagnostics(&refused),
+        [Diagnostic::DeadResource { resource: 1, .. }]
+    ));
+}
+
+/// Outside the shape nothing changes: the module is admitted as before and
+/// says that no liveness claim is made.
+#[test]
+fn a_program_outside_the_shape_keeps_its_verdict_and_makes_no_claim() {
+    // A payload write.
+    let written = compile(include_str!("fixtures/ct/CT03/case.qr")).unwrap();
+    assert_eq!(
+        *liveness(&written),
+        GenerationLiveness::NotClaimed(ShapeBoundary::Entry("instruction"))
+    );
+    // A Buffer moved into a worker, not lent.
+    let moved = compile(include_str!("fixtures/ct/CT01/case.qr")).unwrap();
+    assert!(matches!(
+        liveness(&moved),
+        GenerationLiveness::NotClaimed(_)
+    ));
+    // No Buffer at all.
+    let scalars = compile(
+        "#import std.concurrency; concurrency checked;
+fn worker(n: i32) -> i32 { return n; }
+fn main() -> i32 effects { spawn, join, may_block } {
+    let one = 1;
+    thread scope s {
+        match spawn s worker(copy one) {
+            Result::Ok { value: child } => { let a = join move child?; return a; }
+            Result::Err { error: refused } => { return 0; }
+        }
+    }
+}",
+    )
+    .unwrap();
+    assert_eq!(
+        *liveness(&scalars),
+        GenerationLiveness::NotClaimed(ShapeBoundary::NoGeneration)
+    );
+}
+
+/// The enumeration bound gives up the claim, never the check: a program with
+/// too many paths is admitted without one.
+#[test]
+fn the_path_bound_gives_up_the_claim() {
+    let program = |buffers: usize| {
+        let body = (0..buffers)
+            .map(|n| format!("    let b{n} = qcore_buffer_new(1)?;\n    drop b{n};\n"))
+            .collect::<String>();
+        format!(
+            "#import std.concurrency;\nconcurrency checked;
+fn main() -> i32 effects {{ alloc, throws<AllocError> }} {{\n{body}    return 0;\n}}"
+        )
+    };
+    // One path per failing allocation, and the one where none fails.
+    let within = compile(&program(100)).unwrap();
+    assert_eq!(evidence(&within).paths().len(), 101);
+    let beyond = compile(&program(300)).unwrap();
+    assert_eq!(
+        *liveness(&beyond),
+        GenerationLiveness::NotClaimed(ShapeBoundary::Budget)
+    );
+}
+
+/* ---------------------------------------------------------- native liveness */
+
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+mod native {
+    use super::*;
+    use qcore_core::generation_liveness::facts_of_trace;
+    use qcore_core::task_execution::{TaskExecutionScript, execute_task_module};
+    use qcore_core::task_trace_relation::{AdmittedCausalOrder, parse_observed_trace, relate};
+    use std::fs;
+    use std::process::{Command, Output};
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    const REUSED_SLOT: &str = include_str!("fixtures/generation_liveness/reused_slot.h");
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+
+    fn run(c_source: &str, extra: &str, sanitize: bool) -> Output {
+        let directory = std::env::temp_dir().join(format!(
+            "qcore-generation-liveness-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        fs::create_dir(&directory).unwrap();
+        let c = directory.join("module.c");
+        let header = directory.join("harness.h");
+        let executable = directory.join("module");
+        fs::write(&c, diagnostic_sink::instrument(c_source)).unwrap();
+        fs::write(&header, format!("{REUSED_SLOT}\n{extra}")).unwrap();
+        let mut compiler =
+            Command::new(std::env::var("QCORE_CLANG").unwrap_or_else(|_| "clang".into()));
+        compiler.args([
+            "-std=c11",
+            "-pthread",
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-g",
+            "-O0",
+            "-fno-omit-frame-pointer",
+        ]);
+        if sanitize {
+            compiler.arg("-fsanitize=address,undefined");
+        }
+        if cfg!(target_os = "macos") {
+            compiler.arg("-I").arg(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/tests/fixtures/apple-threads"
+            ));
+        }
+        let built = compiler
+            .arg("-include")
+            .arg(&header)
+            .arg(&c)
+            .arg("-o")
+            .arg(&executable)
+            .output()
+            .unwrap();
+        assert!(
+            built.status.success(),
+            "{}",
+            String::from_utf8_lossy(&built.stderr)
+        );
+        let output = Command::new(&executable)
+            .env(
+                "ASAN_OPTIONS",
+                if cfg!(target_os = "macos") {
+                    "detect_leaks=0:halt_on_error=1"
+                } else {
+                    "detect_leaks=1:halt_on_error=1"
+                },
+            )
+            .env("UBSAN_OPTIONS", "halt_on_error=1:print_stacktrace=1")
+            .output()
+            .unwrap();
+        fs::remove_dir_all(directory).unwrap();
+        output
+    }
+
+    fn observed(output: &Output) -> Vec<LivenessFact> {
+        let stdout = String::from_utf8(output.stdout.clone()).unwrap();
+        facts_of_trace(&parse_observed_trace(&stdout).unwrap()).unwrap()
+    }
+
+    /// The allocator's own record: `(verb, generation, address)`. The harness
+    /// numbers placements itself and reads the generation at release, so this
+    /// does not come from the emitted program's log.
+    fn placements(output: &Output) -> Vec<(String, u64, String)> {
+        String::from_utf8_lossy(&output.stderr)
+            .lines()
+            .filter(|line| line.starts_with("PLACE ") || line.starts_with("RELEASE "))
+            .map(|line| {
+                let words = line.split(' ').collect::<Vec<_>>();
+                (
+                    words[0].to_owned(),
+                    words[1].parse().unwrap(),
+                    words[2].to_owned(),
+                )
+            })
+            .collect()
+    }
+
+    fn replaced(source: &str, from: &str, to: &str) -> String {
+        assert_eq!(source.matches(from).count(), 1, "mutation anchor {from:?}");
+        source.replace(from, to)
+    }
+
+    /// The emitted release of generation 1 on the success path, and the
+    /// creation of generation 2 that follows it.
+    const RELEASE_THEN_CREATE: &str =
+        "    qcore_buffer_drop(s_4.value.buffer, context); s_4.value.buffer = NULL;
+    s_11.value.buffer = qcore_buffer_new(INT32_C(42), context);
+";
+
+    /// Generation 1 destroyed before the second reader is joined. The return's
+    /// own log line is given the generation as a literal, so the only use of
+    /// the dead object left is the reader's.
+    fn with_early_destroy(emitted: &str) -> String {
+        const COLLECT: &str = "        s_19.result = qcore_task_collect(s_7.handle);
+        s_7.handle = NULL;
+        qcore_diagnostic_log(QCORE_LOG_TRACE, QCORE_DIAG_TASK_RETURN, borrower, s_4.value.buffer->generation,";
+        let early = replaced(
+            emitted,
+            COLLECT,
+            &format!(
+                "        qcore_buffer_drop(s_4.value.buffer, context);\n{}",
+                COLLECT.replace("s_4.value.buffer->generation", "UINT64_C(1)")
+            ),
+        );
+        replaced(
+            &early,
+            RELEASE_THEN_CREATE,
+            "    s_4.value.buffer = NULL;
+    s_11.value.buffer = qcore_buffer_new(INT32_C(42), context);
+",
+        )
+    }
+
+    /// The positive control, sanitized: two real generations at one address,
+    /// read by real threads. The observed facts pass the liveness checker, are
+    /// one of the source program's checked paths, and agree with the
+    /// allocator's own record. The older F02 relation still holds beside it.
+    #[test]
+    fn the_native_run_is_a_checked_path_over_a_reused_address() {
+        let module = compile(CASE).unwrap();
+        let output = run(module.c_source.as_ref().unwrap(), "", true);
+        assert!(output.status.success(), "{output:?}");
+
+        let placed = placements(&output);
+        let address = placed[0].2.clone();
+        assert_eq!(
+            placed,
+            [("PLACE", 1), ("RELEASE", 1), ("PLACE", 2), ("RELEASE", 2)]
+                .map(|(verb, generation)| (verb.to_owned(), generation, address.clone())),
+            "both generations occupy one address, one after the other"
+        );
+
+        let facts = observed(&output);
+        let certificate = check_facts(&facts).unwrap();
+        assert_eq!(certificate.destroyed_resources, [1, 2]);
+        let path = evidence(&module).path_of(&facts).expect("a checked path");
+        assert_eq!(path.certificate, certificate);
+        let lifetimes = facts
+            .iter()
+            .filter_map(|fact| match *fact {
+                LivenessFact::Create { generation } => Some(("PLACE", generation)),
+                LivenessFact::Destroy { generation, .. } => Some(("RELEASE", generation)),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(
+            lifetimes,
+            placed
+                .iter()
+                .map(|(verb, generation, _)| (verb.as_str(), *generation))
+                .collect::<Vec<_>>()
+        );
+
+        let reference = execute_task_module(
+            module.checked.as_scoped_tasks().unwrap(),
+            &TaskExecutionScript::default(),
+        )
+        .unwrap();
+        let order = AdmittedCausalOrder::derive(&reference).unwrap();
+        let events = parse_observed_trace(std::str::from_utf8(&output.stdout).unwrap()).unwrap();
+        relate(&order, &events).unwrap();
+
+        // The address is not the identity: read by address, the same clean run
+        // is one lifetime created twice, and refused.
+        let by_address = facts
+            .iter()
+            .map(|fact| match *fact {
+                LivenessFact::Create { .. } => LivenessFact::Create { generation: 9 },
+                LivenessFact::Lend { borrower, .. } => LivenessFact::Lend {
+                    borrower,
+                    generation: 9,
+                },
+                LivenessFact::Access { task, .. } => LivenessFact::Access {
+                    task,
+                    generation: 9,
+                },
+                LivenessFact::Return { borrower, .. } => LivenessFact::Return {
+                    borrower,
+                    generation: 9,
+                },
+                LivenessFact::Destroy { task, .. } => LivenessFact::Destroy {
+                    task,
+                    generation: 9,
+                },
+                other => other,
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(
+            check_facts(&by_address),
+            Err(LivenessRefusal::ReusedGeneration(9))
+        );
+    }
+
+    /// Each creation failure takes a different real path, and each is one of
+    /// the checked ones.
+    #[test]
+    fn native_creation_failures_take_the_other_checked_paths() {
+        let module = compile(CASE).unwrap();
+        for (failing, joined, destroyed) in [
+            (1usize, vec![], vec![1]),
+            (2, vec![1], vec![1]),
+            (3, vec![1, 2], vec![1, 2]),
+        ] {
+            let header = format!(
+                "#include <threads.h>
+static int attempts = 0;
+static int refuse_one_create(thrd_t *thread, thrd_start_t worker, void *argument) {{
+    if (++attempts == {failing}) return thrd_error;
+    return thrd_create(thread, worker, argument);
+}}
+#define QCORE_TASK_CREATE refuse_one_create
+"
+            );
+            let output = run(module.c_source.as_ref().unwrap(), &header, true);
+            assert!(output.status.success(), "{failing}: {output:?}");
+            let facts = observed(&output);
+            let path = evidence(&module)
+                .path_of(&facts)
+                .unwrap_or_else(|| panic!("creation {failing} left the checked paths: {facts:?}"));
+            assert_eq!(path.path.choices.last(), Some(&PathChoice::Creation(false)));
+            let certificate = check_facts(&facts).unwrap();
+            assert_eq!(certificate.completed_tasks, joined, "{failing}");
+            assert_eq!(certificate.destroyed_resources, destroyed, "{failing}");
+        }
+    }
+
+    /// Native access after destroy. The observed events alone refuse it, and
+    /// AddressSanitizer agrees while the cell is dead.
+    #[test]
+    fn a_native_access_after_destroy_is_refused() {
+        let module = compile(CASE).unwrap();
+        let mutant = replaced(
+            module.c_source.as_ref().unwrap(),
+            RELEASE_THEN_CREATE,
+            "    qcore_buffer_drop(s_4.value.buffer, context);
+    (void)qcore_buffer_read(s_4.value.buffer, context);
+    s_4.value.buffer = NULL;
+    s_11.value.buffer = qcore_buffer_new(INT32_C(42), context);
+",
+        );
+        let output = run(&mutant, "", false);
+        assert!(output.status.success(), "{output:?}");
+        let facts = observed(&output);
+        assert!(matches!(
+            check_facts(&facts),
+            Err(LivenessRefusal::Concurrency(diagnostics))
+                if matches!(diagnostics[..], [Diagnostic::DeadResource { resource: 1, .. }])
+        ));
+        assert!(evidence(&module).path_of(&facts).is_none());
+
+        let sanitized = run(&mutant, "", true);
+        assert!(!sanitized.status.success());
+        assert!(
+            String::from_utf8_lossy(&sanitized.stderr).contains("use-after-poison"),
+            "{sanitized:?}"
+        );
+    }
+
+    /// Native destruction while the second reader is not joined. The run is
+    /// silent: nothing in it says the reader had already finished. The ledger
+    /// refuses it from the order of the events.
+    #[test]
+    fn a_native_destroy_without_quiescence_is_refused() {
+        let module = compile(CASE).unwrap();
+        let mutant = with_early_destroy(module.c_source.as_ref().unwrap());
+        let output = run(&mutant, "", false);
+        assert!(output.status.success(), "{output:?}");
+        let facts = observed(&output);
+        assert!(matches!(
+            check_facts(&facts),
+            Err(LivenessRefusal::Concurrency(diagnostics))
+                if matches!(diagnostics[..], [Diagnostic::NonquiescentDestruction { resource: 1, .. }])
+        ));
+        assert!(evidence(&module).path_of(&facts).is_none());
+    }
+
+    /// Native use of a stale handle after its address was reused, sanitized.
+    /// AddressSanitizer has nothing to report: the address is live again.
+    #[test]
+    fn a_native_stale_handle_after_address_reuse_is_refused() {
+        let module = compile(CASE).unwrap();
+        let emitted = module.c_source.as_ref().unwrap();
+        // The emitted read takes the generation from memory, which now holds
+        // the successor's. The events pass the checker; the run is still not
+        // one of the program's checked paths.
+        let through_memory = replaced(
+            emitted,
+            RELEASE_THEN_CREATE,
+            "    struct qcore_buffer *stale = s_4.value.buffer;
+    qcore_buffer_drop(s_4.value.buffer, context); s_4.value.buffer = NULL;
+    s_11.value.buffer = qcore_buffer_new(INT32_C(42), context);
+    (void)qcore_buffer_read(stale, context);
+",
+        );
+        let output = run(&through_memory, "", true);
+        assert!(output.status.success(), "{output:?}");
+        let facts = observed(&output);
+        assert!(check_facts(&facts).is_ok());
+        assert!(evidence(&module).path_of(&facts).is_none());
+
+        // The same read, logged under the generation the handle was given.
+        let through_handle = replaced(
+            emitted,
+            RELEASE_THEN_CREATE,
+            "    struct qcore_buffer *stale = s_4.value.buffer;
+    uint64_t stale_generation = stale->generation;
+    qcore_buffer_drop(s_4.value.buffer, context); s_4.value.buffer = NULL;
+    s_11.value.buffer = qcore_buffer_new(INT32_C(42), context);
+    qcore_buffer_event(context, 2, stale_generation, stale->payload);
+",
+        );
+        let output = run(&through_handle, "", true);
+        assert!(output.status.success(), "{output:?}");
+        let facts = observed(&output);
+        assert!(matches!(
+            check_facts(&facts),
+            Err(LivenessRefusal::Concurrency(diagnostics))
+                if matches!(diagnostics[..], [Diagnostic::DeadResource { resource: 1, .. }])
+        ));
+        assert!(evidence(&module).path_of(&facts).is_none());
+    }
+
+    /// ThreadSanitizer over the unmodified emission, unforced and under both
+    /// forced schedules, and over the early destruction as its control. These
+    /// rows use the ordinary allocator, so they are about the threads and not
+    /// about address reuse.
+    #[cfg(target_os = "linux")]
+    mod threads {
+        use super::*;
+
+        use super::super::thread_sanitizer::{Row, Sanitized, Schedule};
+
+        fn row(tag: &str, c_source: &str, schedule: Schedule) -> Sanitized {
+            Row {
+                tag,
+                source: &diagnostic_sink::instrument(c_source),
+                schedule,
+                ..Row::default()
+            }
+            .execute()
+            .unwrap()
+        }
+
+        #[test]
+        fn the_readers_and_the_destruction_do_not_race() {
+            let module = compile(CASE).unwrap();
+            let emitted = module.c_source.as_ref().unwrap();
+            for schedule in Schedule::ALL {
+                let run = row("liveness-case", emitted, schedule);
+                assert_eq!((run.races, run.clean), (0, true), "{}", run.stderr);
+                let facts = facts_of_trace(&parse_observed_trace(&run.stdout).unwrap()).unwrap();
+                assert!(check_facts(&facts).is_ok());
+                assert!(evidence(&module).path_of(&facts).is_some());
+            }
+            // Unforced: the forcing header's own exit barrier orders one
+            // reader before the other's join, which hides this race. Whichever
+            // side runs first, the detector names the reader's own read.
+            let run = row(
+                "liveness-early-destroy",
+                &with_early_destroy(emitted),
+                Schedule::Unforced,
+            );
+            assert!(!run.clean, "{}", run.stderr);
+            assert!(run.stderr.contains("qcore_buffer_read"), "{}", run.stderr);
+        }
+    }
+}

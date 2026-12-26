@@ -1,0 +1,574 @@
+{
+  "lean_audit": "AuditGenerationLiveness.lean",
+  "lean_module": "QCore.GenerationLiveness",
+  "module": "generation_liveness",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 35,
+      "fields": [
+        {
+          "lean_kind": "list_enum",
+          "lean_type": "List Symbol",
+          "name": "facts"
+        }
+      ],
+      "lean_fn": "decideSymbols",
+      "lean_output_type": "Verdict",
+      "name": "decide_symbols",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "admitted",
+          "id": "flagship_success_path",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "lend1g1",
+              "spawn2",
+              "lend2g1",
+              "read0g1",
+              "read1g1",
+              "join1",
+              "return1g1",
+              "read2g1",
+              "join2",
+              "return2g1",
+              "destroy0g1",
+              "create2",
+              "spawn3",
+              "lend3g2",
+              "read3g2",
+              "join3",
+              "return3g2",
+              "destroy0g2"
+            ]
+          }
+        },
+        {
+          "expected": "admitted",
+          "id": "first_creation_fails",
+          "input": {
+            "facts": [
+              "create1",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "admitted",
+          "id": "second_creation_fails",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "lend1g1",
+              "read1g1",
+              "join1",
+              "return1g1",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "admitted",
+          "id": "second_allocation_fails",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "lend1g1",
+              "spawn2",
+              "lend2g1",
+              "read0g1",
+              "read1g1",
+              "join1",
+              "return1g1",
+              "read2g1",
+              "join2",
+              "return2g1",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "admitted",
+          "id": "no_generation",
+          "input": {
+            "facts": []
+          }
+        },
+        {
+          "expected": "concurrencyRefused",
+          "id": "access_after_destroy",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "lend1g1",
+              "spawn2",
+              "lend2g1",
+              "read0g1",
+              "read1g1",
+              "join1",
+              "return1g1",
+              "read2g1",
+              "join2",
+              "return2g1",
+              "destroy0g1",
+              "read0g1",
+              "create2",
+              "spawn3",
+              "lend3g2",
+              "read3g2",
+              "join3",
+              "return3g2",
+              "destroy0g2"
+            ]
+          }
+        },
+        {
+          "expected": "concurrencyRefused",
+          "id": "destroy_without_quiescence",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "lend1g1",
+              "spawn2",
+              "lend2g1",
+              "read0g1",
+              "read1g1",
+              "join1",
+              "return1g1",
+              "destroy0g1",
+              "read2g1",
+              "join2",
+              "return2g1",
+              "create2",
+              "spawn3",
+              "lend3g2",
+              "read3g2",
+              "join3",
+              "return3g2",
+              "destroy0g2"
+            ]
+          }
+        },
+        {
+          "expected": "concurrencyRefused",
+          "id": "destroy_before_any_join",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "lend1g1",
+              "spawn2",
+              "lend2g1",
+              "destroy0g1",
+              "read1g1",
+              "join1",
+              "return1g1",
+              "read2g1",
+              "join2",
+              "return2g1",
+              "destroy0g1",
+              "create2",
+              "spawn3",
+              "lend3g2",
+              "read3g2",
+              "join3",
+              "return3g2",
+              "destroy0g2"
+            ]
+          }
+        },
+        {
+          "expected": "concurrencyRefused",
+          "id": "stale_read_after_successor",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "lend1g1",
+              "spawn2",
+              "lend2g1",
+              "read0g1",
+              "read1g1",
+              "join1",
+              "return1g1",
+              "read2g1",
+              "join2",
+              "return2g1",
+              "destroy0g1",
+              "create2",
+              "read0g1",
+              "spawn3",
+              "lend3g2",
+              "read3g2",
+              "join3",
+              "return3g2",
+              "destroy0g2"
+            ]
+          }
+        },
+        {
+          "expected": "concurrencyRefused",
+          "id": "stale_lend_after_successor",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "lend1g1",
+              "spawn2",
+              "lend2g1",
+              "read0g1",
+              "read1g1",
+              "join1",
+              "return1g1",
+              "read2g1",
+              "join2",
+              "return2g1",
+              "destroy0g1",
+              "create2",
+              "spawn3",
+              "lend3g1",
+              "lend3g2",
+              "read3g2",
+              "join3",
+              "return3g2",
+              "destroy0g2"
+            ]
+          }
+        },
+        {
+          "expected": "concurrencyRefused",
+          "id": "stale_return_after_successor",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "lend1g1",
+              "join1",
+              "destroy0g1",
+              "create2",
+              "return1g1",
+              "destroy0g2"
+            ]
+          }
+        },
+        {
+          "expected": "concurrencyRefused",
+          "id": "stale_destroy_after_successor",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "lend1g1",
+              "spawn2",
+              "lend2g1",
+              "read0g1",
+              "read1g1",
+              "join1",
+              "return1g1",
+              "read2g1",
+              "join2",
+              "return2g1",
+              "destroy0g1",
+              "create2",
+              "destroy0g1",
+              "spawn3",
+              "lend3g2",
+              "read3g2",
+              "join3",
+              "return3g2",
+              "destroy0g2"
+            ]
+          }
+        },
+        {
+          "expected": "reusedGeneration",
+          "id": "address_used_as_identity",
+          "input": {
+            "facts": [
+              "create1",
+              "destroy0g1",
+              "create1",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "reusedGeneration",
+          "id": "created_twice_while_live",
+          "input": {
+            "facts": [
+              "create1",
+              "create1",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "uncreatedGeneration",
+          "id": "read_before_creation",
+          "input": {
+            "facts": [
+              "read0g1",
+              "create1",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "uncreatedGeneration",
+          "id": "destroy_without_creation",
+          "input": {
+            "facts": [
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "uncreatedGeneration",
+          "id": "lend_without_creation",
+          "input": {
+            "facts": [
+              "spawn1",
+              "lend1g1",
+              "join1"
+            ]
+          }
+        },
+        {
+          "expected": "uncreatedGeneration",
+          "id": "return_without_creation",
+          "input": {
+            "facts": [
+              "spawn1",
+              "join1",
+              "return1g1"
+            ]
+          }
+        },
+        {
+          "expected": "lendOutsideWindow",
+          "id": "lend_before_spawn",
+          "input": {
+            "facts": [
+              "create1",
+              "lend1g1",
+              "spawn1",
+              "join1",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "lendOutsideWindow",
+          "id": "lend_after_join",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "join1",
+              "lend1g1",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "lendOutsideWindow",
+          "id": "lend_after_borrower_acted",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "lend1g1",
+              "read1g1",
+              "lend1g1",
+              "join1",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "lendOutsideWindow",
+          "id": "return_before_join",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "lend1g1",
+              "return1g1",
+              "join1",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "lendOutsideWindow",
+          "id": "return_never_lent",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "join1",
+              "return1g1",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "concurrencyRefused",
+          "id": "read_without_a_lend",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "read1g1",
+              "join1",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "concurrencyRefused",
+          "id": "read_after_own_join",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "lend1g1",
+              "join1",
+              "read1g1",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "concurrencyRefused",
+          "id": "borrower_never_joined",
+          "input": {
+            "facts": [
+              "create1",
+              "destroy0g1",
+              "spawn1"
+            ]
+          }
+        },
+        {
+          "expected": "concurrencyRefused",
+          "id": "lent_borrower_never_joined",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "lend1g1",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "concurrencyRefused",
+          "id": "borrower_destroys",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "lend1g1",
+              "destroy1g1",
+              "join1"
+            ]
+          }
+        },
+        {
+          "expected": "concurrencyRefused",
+          "id": "spawned_twice",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "spawn1",
+              "join1",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "concurrencyRefused",
+          "id": "joined_twice",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "join1",
+              "join1",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "concurrencyRefused",
+          "id": "join_without_spawn",
+          "input": {
+            "facts": [
+              "create1",
+              "join1",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "concurrencyRefused",
+          "id": "destroyed_twice",
+          "input": {
+            "facts": [
+              "create1",
+              "destroy0g1",
+              "destroy0g1"
+            ]
+          }
+        },
+        {
+          "expected": "undestroyedGeneration",
+          "id": "never_destroyed",
+          "input": {
+            "facts": [
+              "create1",
+              "read0g1"
+            ]
+          }
+        },
+        {
+          "expected": "undestroyedGeneration",
+          "id": "second_never_destroyed",
+          "input": {
+            "facts": [
+              "create1",
+              "destroy0g1",
+              "create2",
+              "read0g2"
+            ]
+          }
+        },
+        {
+          "expected": "admitted",
+          "id": "lend_never_exercised",
+          "input": {
+            "facts": [
+              "create1",
+              "spawn1",
+              "lend1g1",
+              "join1",
+              "return1g1",
+              "destroy0g1"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
