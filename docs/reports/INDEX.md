@@ -1046,6 +1046,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [fragment-function-link](fragment-function-link/README.md) | Fragment Function-Linker Architecture & Wiring Plan (Card FFL5) |
 
+| [fragment-symbol-table](fragment-symbol-table/README.md) | FRAGMENT-SYMBOL-TABLE: what each fragment defines, uses and waits for |
+
 | [frame-holder-shadowed-name](archive/language-and-tooling/frame-holder-shadowed-name/README.md) | FRAME-HOLDER-SHADOWED-NAME |
 
 | [ft-1-followup-triage](ft-1-followup-triage/README.md) | FT-1: Follow-up triage (indices 0–292) |
