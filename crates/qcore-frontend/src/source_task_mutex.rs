@@ -25,6 +25,7 @@
 //! [`check_task_mutex_share`]. The module is admitted only when every path is.
 //!
 //! ```text
+//! module     ::= one "concurrency checked;" marker, one entry, and workers the entry spawns
 //! entry      ::= "fn" NAME "(" ")" "->" ("i32" | "unit") [effects] "{" stmt* [return] "}"
 //! stmt       ::= "let" B "=" "qcore_buffer_new" "(" INT ")" "?" ";"   -- fallible: AllocError
 //!              | "let" M "=" "mutex" "guards" B ";"                     -- Protect
@@ -516,9 +517,24 @@ fn lower(source: &SourceProgram, entry: &str) -> Result<LoweredTaskMutexModule, 
         .declarations
         .first()
         .map_or(Span { start: 0, end: 0 }, |declaration| declaration.span);
+    // The task route's own rule: a module that spawns carries one marker.
+    let markers = source
+        .declarations
+        .iter()
+        .filter(|declaration| declaration.value.kind == DeclarationKind::ConcurrencyProfile)
+        .count();
+    if markers != 1 {
+        return Err(failure(
+            module_span,
+            "the task-mutex lowering requires exactly one `concurrency checked;` marker",
+        ));
+    }
     let mut entry_declaration = None;
     let mut workers = BTreeMap::new();
     for declaration in &source.declarations {
+        if declaration.value.kind == DeclarationKind::Function {
+            plain_function(source, declaration)?;
+        }
         match declaration.value.kind {
             DeclarationKind::ConcurrencyProfile => {}
             DeclarationKind::Function if declaration.value.name == entry => {
@@ -545,11 +561,6 @@ fn lower(source: &SourceProgram, entry: &str) -> Result<LoweredTaskMutexModule, 
             format!("entry function `{entry}` has no source body in this module"),
         ));
     };
-    if let Some(refusal) =
-        crate::source_contract_gate::first_refusal(declaration.value.function_contract.as_ref())
-    {
-        return Err(refusal);
-    }
     if !declaration.value.parameters.is_empty() {
         return Err(failure(
             declaration.span,
@@ -625,6 +636,18 @@ fn lower(source: &SourceProgram, entry: &str) -> Result<LoweredTaskMutexModule, 
         ));
     }
 
+    // A path contains the entry and every worker it spawns. A function no path
+    // contains would be published unchecked.
+    if let Some((worker, declaration)) = workers
+        .iter()
+        .find(|(worker, _)| !state.functions.contains(*worker))
+    {
+        return Err(failure(
+            declaration.span,
+            format!("`{worker}` is never spawned, so no checked path contains its body"),
+        ));
+    }
+
     let paths = path_plan(&state.fallible_sites)
         .map(|(exit, schedule)| emit_path(&state.steps, exit, schedule))
         .collect();
@@ -651,13 +674,59 @@ fn i32_literal(token: Option<&Token>, span: Span) -> Result<i32, SourceDiagnosti
     .ok_or_else(|| failure(span, "a literal on this route is a decimal `i32`"))
 }
 
+/// A function of this grammar starts `fn NAME (`, so it has no generic
+/// parameters, and carries no contract, attribute or alias; its name is not
+/// one the owned-buffer profile reserves.
+fn plain_function(
+    source: &SourceProgram,
+    declaration: &Located<SourceDeclaration>,
+) -> Result<(), SourceDiagnostic> {
+    let value = &declaration.value;
+    if let Some(refusal) =
+        crate::source_contract_gate::first_refusal(value.function_contract.as_ref())
+    {
+        return Err(refusal);
+    }
+    let tokens = header_tokens(source, declaration.span);
+    let reserved = matches!(
+        value.name.as_str(),
+        "qcore_buffer_new"
+            | "qcore_buffer_read"
+            | "qcore_buffer_write"
+            | "qcore_stack_local"
+            | "qcore_stack_read"
+            | "qcore_raw_ptr"
+            | "qcore_error_payload"
+            | "AllocError"
+            | "ArithmeticError"
+    );
+    if !word(tokens.first(), "fn")
+        || name(tokens.get(1)) != Some(value.name.as_str())
+        || !symbol(tokens.get(2), Symbol::LeftParen)
+        || value.function_contract.is_some()
+        || value.c_ffi.is_some()
+        || value.platform_span.is_some()
+        || value.alias_of.is_some()
+        || reserved
+    {
+        return Err(failure(
+            declaration.span,
+            "a task-mutex function is `fn NAME(…)` with no generic parameter, contract, \
+             attribute, alias or reserved name",
+        ));
+    }
+    Ok(())
+}
+
 /// The entry's effect row: the names this route's statements require, and no
-/// other.
+/// other. It directly follows the result type.
 fn entry_effects(header: &[Token], span: Span) -> Result<EntryEffects, SourceDiagnostic> {
     let mut effects = EntryEffects::default();
-    let Some(start) = header.iter().position(|token| word(Some(token), "effects")) else {
+    // `fn NAME ( ) -> TYPE` is six tokens.
+    let start = 6;
+    if header.len() <= start {
         return Ok(effects);
-    };
+    }
     let bad = || {
         failure(
             span,
@@ -665,7 +734,8 @@ fn entry_effects(header: &[Token], span: Span) -> Result<EntryEffects, SourceDia
              throws<AllocError> and throws<SpawnError> only",
         )
     };
-    if !symbol(header.get(start + 1), Symbol::LeftBrace)
+    if !word(header.get(start), "effects")
+        || !symbol(header.get(start + 1), Symbol::LeftBrace)
         || !symbol(header.last(), Symbol::RightBrace)
     {
         return Err(bad());

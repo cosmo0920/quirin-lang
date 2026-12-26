@@ -187,7 +187,7 @@ fn the_child_runs_its_own_section_on_its_own_thread() {
     let (definitions, main) = c.split_once("int main(void)").expect("one entry");
     assert_eq!(c_program::entry_definitions(&c).len(), 1);
     assert!(definitions.contains("static int qcore_task_mutex_child_1(void *qcore_task_arg)"));
-    assert!(definitions.contains("*b1 = INT32_C(7);"));
+    assert!(definitions.contains("*b1 = INT32_C(1006);"));
     assert!(!main.contains("QCORE_DIAG_RESOURCE_WRITE"));
     let create = main.find("QCORE_TASK_CREATE(").expect("a real thread");
     let wait = main

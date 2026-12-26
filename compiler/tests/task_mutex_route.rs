@@ -456,6 +456,62 @@ fn a_module_without_a_spawn_keeps_the_mutex_route() {
     assert_eq!(compile(&no_spawn).expect_err("refused")[0].0, "Q600");
 }
 
+/// Nothing in a selected module goes unchecked: a function no path contains,
+/// a missing or repeated profile marker, and anything extra in a function's
+/// header are each outside the grammar, so the module keeps the mutex route.
+#[test]
+fn an_unchecked_part_of_a_module_keeps_the_mutex_route() {
+    let mut admitted = Vec::new();
+    for (what, from, to) in [
+        (
+            "a function no path contains",
+            "fn main()",
+            "fn idle(cell: shared<Buffer>) -> unit {\n    write cell;\n}\n\nfn main()",
+        ),
+        (
+            "an unspawned function that returns a value",
+            "fn main()",
+            "fn helper(x: i32) -> i32 { return x; }\n\nfn main()",
+        ),
+        ("no profile marker", "concurrency checked;", ""),
+        (
+            "a repeated profile marker",
+            "concurrency checked;",
+            "concurrency checked;\nconcurrency checked;",
+        ),
+        ("a generic worker", "fn painter(", "fn painter<T>("),
+        ("a generic entry", "fn main(", "fn main<T>("),
+        ("a reserved worker name", "painter", "qcore_stack_read"),
+        (
+            "a platform-scoped worker",
+            "fn painter(",
+            "[[quant #platform linux]]\nfn painter(",
+        ),
+        (
+            "a worker contract",
+            "fn painter(cell: shared<Buffer>) -> unit {",
+            "fn painter(cell: shared<Buffer>) -> unit\n    requires true\n{",
+        ),
+        (
+            "an entry contract",
+            "throws<SpawnError>, spawn, join, may_block } {",
+            "throws<SpawnError>, spawn, join, may_block }\n    ensures true\n{",
+        ),
+    ] {
+        let control = CT46.replace(from, to);
+        assert_ne!(control, CT46, "{what}");
+        let outcome = compile(&control);
+        println!(
+            "{what}: {:?}",
+            outcome.as_ref().map(|m| m.execution_profile)
+        );
+        if outcome.is_ok() || selected_source_route(&files(&control)) == Some(ROUTE) {
+            admitted.push(what);
+        }
+    }
+    assert!(admitted.is_empty(), "{admitted:?}");
+}
+
 /// A module with a spawn and one thing outside the grammar keeps the mutex
 /// route and that route's refusal.
 #[test]
