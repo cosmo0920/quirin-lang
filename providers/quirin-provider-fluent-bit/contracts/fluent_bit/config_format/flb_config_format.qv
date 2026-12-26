@@ -292,3 +292,15 @@ contract {
     ensures normal resource_borrowed(len);
     ensures normal resource_return_borrowed_from(cf, nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AI4,
+// `src/config_format/flb_config_format.c:55-79`, `static`, unique):
+// - `cf_include_char_type`: pure read-only classification of `*p` (and `p[1]`
+//   for backslash quoting), returning a `CF_INCLUDE_*` enum scalar. Borrows
+//   `p`.
+extern fn cf_include_char_type(p: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(p);
+    ensures normal resource_return_none();
+};

@@ -45,3 +45,45 @@ contract {
     ensures normal resource_borrowed(chan);
     ensures normal resource_return_none();
 };
+
+// Card AI7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/monkey/mk_core/mk_thread.c`, prototypes in
+// `lib/monkey/include/monkey/mk_core/mk_thread.h:36-43`):
+// - `mk_thread_open` (`mk_thread.c:102-121`, `mk_thread.h:36`): allocates a
+//   `struct mk_thread_scheduler` via `mk_mem_alloc` and `sch->dt` via
+//   `mk_mem_alloc_z` (freeing `sch` and returning `NULL` if `sch->dt` fails);
+//   returns the owned nullable scheduler handle released by `mk_thread_close`.
+// - `mk_thread_close` (`mk_thread.c:123-138`, `mk_thread.h:37`): dereferences
+//   `sch->cap` without a leading NULL guard (`nonnull`), releases each live
+//   thread in `sch->dt`, frees `sch->dt`, and calls `mk_mem_free(sch)`.
+// - `mk_thread_status` (`mk_thread.c:225-234`, `mk_thread.h:40`): reads the
+//   thread-local scheduler and returns `MK_THREAD_DEAD` or `sch->dt[id]->status`.
+//   Allocates, frees, and retains nothing; borrows `id`.
+// - `mk_thread_running` (`mk_thread.c:327-334`, `mk_thread.h:43`): reads the
+//   thread-local scheduler and returns `sch->running_id`. Allocates, frees,
+//   and retains nothing.
+extern fn mk_thread_open() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn mk_thread_close(sch: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(sch, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_thread_status(id: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(id);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_thread_running() -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};

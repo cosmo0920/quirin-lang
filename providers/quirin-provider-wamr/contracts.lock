@@ -1003,6 +1003,64 @@
       ]
     },
     {
+      "function": "wasm_runtime_get_file_package_type",
+      "module": "wamr/runtime.qv",
+      "contract_sha256": "b3ca73f9515d47aad07b5dbf96c731231e9808c1eb916d607a6ba794f4c6c6e1",
+      "pinned_at": "2026-12-26T00:48:50Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/wasm-micro-runtime-WAMR-2.4.1/core/iwasm/common/wasm_runtime_common.c",
+              "kind": "definition",
+              "declaration_sha256": "5775fa25ac0cc6a4eb1fd3add603e9a92abd7f51fc26c8746cd175a8545f8947",
+              "body_sha256": "0622cfcbbcdd52524cf40c0724cc0fd1762da9b756c5d96a35e87c0cae8d74e8"
+            },
+            {
+              "path": "lib/wasm-micro-runtime-WAMR-2.4.1/core/iwasm/include/wasm_export.h",
+              "kind": "declaration",
+              "declaration_sha256": "02665874f43434b40cca7c123c3d4b0a7840d63b45cea520042158487fad1fd7"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "wasm_runtime_get_file_package_version",
+      "module": "wamr/runtime.qv",
+      "contract_sha256": "844c293348a5978d81393fa4e6c1df0c784b83033bd182f70ea5c1c616212369",
+      "pinned_at": "2026-12-26T00:48:50Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/wasm-micro-runtime-WAMR-2.4.1/core/iwasm/common/wasm_runtime_common.c",
+              "kind": "definition",
+              "declaration_sha256": "d6576a1a391e2aeff89f9ab08fa1fdd5220ba32badaf7e5b9d408ed441e7d009",
+              "body_sha256": "4f82b72548226b5143bf0bc815afeebe829a6e8c6a138e2d07694e87f22a9f39"
+            },
+            {
+              "path": "lib/wasm-micro-runtime-WAMR-2.4.1/core/iwasm/include/wasm_export.h",
+              "kind": "declaration",
+              "declaration_sha256": "463b71e050a8391f9bae206fe5bb6e4b5cb03ae1a51a8269ad2fd750e9042b0f"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "wasm_runtime_get_module",
       "module": "wamr/runtime.qv",
       "contract_sha256": "a857fb4b8674b73b210af7cc165c5d5a064fef00a4bd15c651554c25fe79f037",
@@ -1065,6 +1123,64 @@
               "path": "lib/wasm-micro-runtime-WAMR-2.4.1/core/iwasm/include/wasm_export.h",
               "kind": "declaration",
               "declaration_sha256": "8f4a9dd35956ec3e5675ec02a36f6397330ac00337a08f6cee523f7605b19a4b"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "wasm_runtime_get_module_package_type",
+      "module": "wamr/runtime.qv",
+      "contract_sha256": "4a5362e2c1f68b4a1d7a2530f04052f533ca3970042e6ef599cb497d4db44425",
+      "pinned_at": "2026-12-26T00:48:50Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/wasm-micro-runtime-WAMR-2.4.1/core/iwasm/common/wasm_runtime_common.c",
+              "kind": "definition",
+              "declaration_sha256": "a9f49fffb36db083c40be62cdf4149ea7f4c763e0bbed5cd45a85f323e66d2f4",
+              "body_sha256": "2ffbf30d3412490b12c06029b2bca0c3ad8988ca8eb7f3e5657e6aecd3aa795a"
+            },
+            {
+              "path": "lib/wasm-micro-runtime-WAMR-2.4.1/core/iwasm/include/wasm_export.h",
+              "kind": "declaration",
+              "declaration_sha256": "9314b433524262cf8dc2274ccb786248e0c73903b4fc54e588dbcb9b94d7c58a"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "wasm_runtime_get_module_package_version",
+      "module": "wamr/runtime.qv",
+      "contract_sha256": "0b9fcf154a07e6d06f4ae6c3413a2579445173f0db915a193ab7c2b424e6dc41",
+      "pinned_at": "2026-12-26T00:48:50Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/wasm-micro-runtime-WAMR-2.4.1/core/iwasm/common/wasm_runtime_common.c",
+              "kind": "definition",
+              "declaration_sha256": "c4acb3349d0fdff2ff96bccc1b0e24207ea9cad8cb998487584aa0b9b5cf85b0",
+              "body_sha256": "e71e840d57b0f2db0b3790563b50153d403deeddbd5dda8ede12edaa4afa8fa7"
+            },
+            {
+              "path": "lib/wasm-micro-runtime-WAMR-2.4.1/core/iwasm/include/wasm_export.h",
+              "kind": "declaration",
+              "declaration_sha256": "bf0d625ecc843bc9b3518eb93a11e7b70a88f4b61d37415dce7394dd0cba8969"
             }
           ]
         }

@@ -173,3 +173,45 @@ contract {
     ensures normal resource_borrowed(val);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/ctraces/src/ctr_decode_opentelemetry.c`, static composite
+// value-conversion helpers with unique definitions across the tree):
+// - `convert_array_value` (`:161-232`): allocates a temporary wrapper and
+//   `cfl_array`, converts each `otel_arr->values[i]` via `convert_any_value`,
+//   destroys the array on failure or transfers it into `ctr_val` on success,
+//   and frees the wrapper before returning status `i32`. Borrows all params.
+// - `convert_kvlist_value` (`:234-310`): allocates a temporary wrapper and
+//   `cfl_kvlist`, converts each entry of `otel_kvlist` via
+//   `convert_any_value`, destroys the kvlist on failure or transfers it into
+//   `ctr_val` on success, and frees the wrapper before returning status `i32`.
+//   Borrows all params.
+extern fn convert_array_value(ctr_val: ptr<mut, u8>,
+                              value_type: u32,
+                              key: ptr<mut, u8>,
+                              otel_arr: ptr<mut, u8>,
+                              depth: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctr_val);
+    ensures normal resource_borrowed(value_type);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(otel_arr);
+    ensures normal resource_borrowed(depth);
+    ensures normal resource_return_none();
+};
+
+extern fn convert_kvlist_value(ctr_val: ptr<mut, u8>,
+                               value_type: u32,
+                               key: ptr<mut, u8>,
+                               otel_kvlist: ptr<mut, u8>,
+                               depth: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctr_val);
+    ensures normal resource_borrowed(value_type);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(otel_kvlist);
+    ensures normal resource_borrowed(depth);
+    ensures normal resource_return_none();
+};

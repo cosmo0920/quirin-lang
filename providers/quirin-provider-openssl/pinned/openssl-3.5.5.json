@@ -767,12 +767,20 @@
    "declaration": "void *SSL_CTX_get_default_passwd_cb_userdata(SSL_CTX *ctx)",
    "header": "/usr/include/openssl/ssl.h"
   },
+  "SSL_CTX_get_max_early_data": {
+   "declaration": "uint32_t SSL_CTX_get_max_early_data(const SSL_CTX *ctx)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
   "SSL_CTX_get_options": {
    "declaration": "uint64_t SSL_CTX_get_options(const SSL_CTX *ctx)",
    "header": "/usr/include/openssl/ssl.h"
   },
   "SSL_CTX_get_record_padding_callback_arg": {
    "declaration": "void *SSL_CTX_get_record_padding_callback_arg(const SSL_CTX *ctx)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
+  "SSL_CTX_get_recv_max_early_data": {
+   "declaration": "uint32_t SSL_CTX_get_recv_max_early_data(const SSL_CTX *ctx)",
    "header": "/usr/include/openssl/ssl.h"
   },
   "SSL_CTX_get_security_level": {
@@ -797,6 +805,10 @@
   },
   "SSL_CTX_sess_set_remove_cb": {
    "declaration": "void SSL_CTX_sess_set_remove_cb(SSL_CTX *ctx, void (*remove_session_cb)(struct ssl_ctx_st *ctx, SSL_SESSION *sess))",
+   "header": "/usr/include/openssl/ssl.h"
+  },
+  "SSL_CTX_set0_security_ex_data": {
+   "declaration": "void SSL_CTX_set0_security_ex_data(SSL_CTX *ctx, void *ex)",
    "header": "/usr/include/openssl/ssl.h"
   },
   "SSL_CTX_set_allow_early_data_cb": {
@@ -883,6 +895,10 @@
    "declaration": "void SSL_CTX_set_keylog_callback(SSL_CTX *ctx, SSL_CTX_keylog_cb_func cb)",
    "header": "/usr/include/openssl/ssl.h"
   },
+  "SSL_CTX_set_max_early_data": {
+   "declaration": "int SSL_CTX_set_max_early_data(SSL_CTX *ctx, uint32_t max_early_data)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
   "SSL_CTX_set_msg_callback": {
    "declaration": "void SSL_CTX_set_msg_callback(SSL_CTX *ctx, void (*cb)(int write_p, int version, int content_type, const void *buf, size_t len, SSL *ssl, void *arg))",
    "header": "/usr/include/openssl/ssl.h"
@@ -929,6 +945,10 @@
   },
   "SSL_CTX_set_record_padding_callback_arg": {
    "declaration": "void SSL_CTX_set_record_padding_callback_arg(SSL_CTX *ctx, void *arg)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
+  "SSL_CTX_set_recv_max_early_data": {
+   "declaration": "int SSL_CTX_set_recv_max_early_data(SSL_CTX *ctx, uint32_t recv_max_early_data)",
    "header": "/usr/include/openssl/ssl.h"
   },
   "SSL_CTX_set_security_callback": {
@@ -989,6 +1009,14 @@
   },
   "SSL_CTX_use_certificate_chain_file": {
    "declaration": "int SSL_CTX_use_certificate_chain_file(SSL_CTX *ctx, const char *file)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
+  "SSL_SESSION_get_max_early_data": {
+   "declaration": "uint32_t SSL_SESSION_get_max_early_data(const SSL_SESSION *s)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
+  "SSL_SESSION_set_max_early_data": {
+   "declaration": "int SSL_SESSION_set_max_early_data(SSL_SESSION *s, uint32_t max_early_data)",
    "header": "/usr/include/openssl/ssl.h"
   },
   "SSL_check_private_key": {
@@ -1071,6 +1099,10 @@
    "declaration": "int SSL_get_error(const SSL *s, int ret_code)",
    "header": "/usr/include/openssl/ssl.h"
   },
+  "SSL_get_max_early_data": {
+   "declaration": "uint32_t SSL_get_max_early_data(const SSL *s)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
   "SSL_get_options": {
    "declaration": "uint64_t SSL_get_options(const SSL *s)",
    "header": "/usr/include/openssl/ssl.h"
@@ -1081,6 +1113,10 @@
   },
   "SSL_get_record_padding_callback_arg": {
    "declaration": "void *SSL_get_record_padding_callback_arg(const SSL *ssl)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
+  "SSL_get_recv_max_early_data": {
+   "declaration": "uint32_t SSL_get_recv_max_early_data(const SSL *s)",
    "header": "/usr/include/openssl/ssl.h"
   },
   "SSL_get_security_level": {
@@ -1121,6 +1157,10 @@
   },
   "SSL_rstate_string_long": {
    "declaration": "const char *SSL_rstate_string_long(const SSL *s)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
+  "SSL_set0_security_ex_data": {
+   "declaration": "void SSL_set0_security_ex_data(SSL *s, void *ex)",
    "header": "/usr/include/openssl/ssl.h"
   },
   "SSL_set_accept_state": {
@@ -1175,6 +1215,10 @@
    "declaration": "void SSL_set_info_callback(SSL *ssl, void (*cb)(const SSL *ssl, int type, int val))",
    "header": "/usr/include/openssl/ssl.h"
   },
+  "SSL_set_max_early_data": {
+   "declaration": "int SSL_set_max_early_data(SSL *s, uint32_t max_early_data)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
   "SSL_set_msg_callback": {
    "declaration": "void SSL_set_msg_callback(SSL *ssl, void (*cb)(int write_p, int version, int content_type, const void *buf, size_t len, SSL *ssl, void *arg))",
    "header": "/usr/include/openssl/ssl.h"
@@ -1209,6 +1253,10 @@
   },
   "SSL_set_record_padding_callback_arg": {
    "declaration": "void SSL_set_record_padding_callback_arg(SSL *ssl, void *arg)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
+  "SSL_set_recv_max_early_data": {
+   "declaration": "int SSL_set_recv_max_early_data(SSL *s, uint32_t recv_max_early_data)",
    "header": "/usr/include/openssl/ssl.h"
   },
   "SSL_set_security_callback": {

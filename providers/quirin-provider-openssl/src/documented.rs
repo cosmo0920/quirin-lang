@@ -5144,6 +5144,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         SINCE_1_1_0,
         BorrowedResult(0, Nullable),
     ),
+    // Card AI10-OpenSSL-Wave-16.
+    entry(
+        "SSL_CTX_get_max_early_data",
+        "SSL_read_early_data",
+        "3.5",
+        SINCE_1_1_1,
+        Plain,
+    ),
     // Card S6-OpenSSL-Batch.
     entry(
         "SSL_CTX_get_options",
@@ -5159,6 +5167,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         "3.5",
         SINCE_1_1_1,
         BorrowedResult(0, Nullable),
+    ),
+    // Card AI10-OpenSSL-Wave-16.
+    entry(
+        "SSL_CTX_get_recv_max_early_data",
+        "SSL_read_early_data",
+        "3.5",
+        SINCE_1_1_1,
+        Plain,
     ),
     // Card T6-OpenSSL-Batch.
     entry(
@@ -5204,6 +5220,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         "1.0.2",
         DOC_1_0_2,
         registers(1, "ssl_ctx_st.remove_session_cb"),
+    ),
+    // Card AI10-OpenSSL-Wave-16.
+    entry(
+        "SSL_CTX_set0_security_ex_data",
+        "SSL_CTX_set_security_level",
+        "3.5",
+        SINCE_1_1_0,
+        Retains { item: 1, holder: 0 },
     ),
     entry(
         "SSL_CTX_set_allow_early_data_cb",
@@ -5368,6 +5392,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         DOC_1_1_1,
         registers(1, "ssl_ctx_st.keylog_callback"),
     ),
+    // Card AI10-OpenSSL-Wave-16.
+    entry(
+        "SSL_CTX_set_max_early_data",
+        "SSL_read_early_data",
+        "3.5",
+        SINCE_1_1_1,
+        Plain,
+    ),
     entry(
         "SSL_CTX_set_msg_callback",
         "SSL_CTX_set_msg_callback",
@@ -5453,6 +5485,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         "3.5",
         SINCE_1_1_1,
         Retains { item: 1, holder: 0 },
+    ),
+    // Card AI10-OpenSSL-Wave-16.
+    entry(
+        "SSL_CTX_set_recv_max_early_data",
+        "SSL_read_early_data",
+        "3.5",
+        SINCE_1_1_1,
+        Plain,
     ),
     entry(
         "SSL_CTX_set_security_callback",
@@ -5612,6 +5652,22 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
             KEY_FREED[10],
         ],
     ),
+    // Card AI10-OpenSSL-Wave-16.
+    entry(
+        "SSL_SESSION_get_max_early_data",
+        "SSL_read_early_data",
+        "3.5",
+        SINCE_1_1_1,
+        Plain,
+    ),
+    // Card AI10-OpenSSL-Wave-16.
+    entry(
+        "SSL_SESSION_set_max_early_data",
+        "SSL_read_early_data",
+        "3.5",
+        SINCE_1_1_1,
+        Plain,
+    ),
     // Card Z10-OpenSSL-Wave-7.
     entry(
         "SSL_check_private_key",
@@ -5765,6 +5821,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         Plain,
     ),
     entry("SSL_get_error", "SSL_get_error", "1.0.2", DOC_1_0_2, Plain),
+    // Card AI10-OpenSSL-Wave-16.
+    entry(
+        "SSL_get_max_early_data",
+        "SSL_read_early_data",
+        "3.5",
+        SINCE_1_1_1,
+        Plain,
+    ),
     // Card T6-OpenSSL-Batch.
     entry(
         "SSL_get_options",
@@ -5788,6 +5852,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         "3.5",
         SINCE_1_1_1,
         BorrowedResult(0, Nullable),
+    ),
+    // Card AI10-OpenSSL-Wave-16.
+    entry(
+        "SSL_get_recv_max_early_data",
+        "SSL_read_early_data",
+        "3.5",
+        SINCE_1_1_1,
+        Plain,
     ),
     // Card T6-OpenSSL-Batch.
     entry(
@@ -5861,6 +5933,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         "1.0.2",
         DOC_1_0_2,
         Plain,
+    ),
+    // Card AI10-OpenSSL-Wave-16.
+    entry(
+        "SSL_set0_security_ex_data",
+        "SSL_CTX_set_security_level",
+        "3.5",
+        SINCE_1_1_0,
+        Retains { item: 1, holder: 0 },
     ),
     with(
         "SSL_set_accept_state",
@@ -5961,6 +6041,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         DOC_1_0_2,
         registers(1, "ssl_ctx_st.info_callback"),
     ),
+    // Card AI10-OpenSSL-Wave-16.
+    entry(
+        "SSL_set_max_early_data",
+        "SSL_read_early_data",
+        "3.5",
+        SINCE_1_1_1,
+        Plain,
+    ),
     entry(
         "SSL_set_msg_callback",
         "SSL_CTX_set_msg_callback",
@@ -6026,6 +6114,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         "3.5",
         SINCE_1_1_1,
         Retains { item: 1, holder: 0 },
+    ),
+    // Card AI10-OpenSSL-Wave-16.
+    entry(
+        "SSL_set_recv_max_early_data",
+        "SSL_read_early_data",
+        "3.5",
+        SINCE_1_1_1,
+        Plain,
     ),
     entry(
         "SSL_set_security_callback",

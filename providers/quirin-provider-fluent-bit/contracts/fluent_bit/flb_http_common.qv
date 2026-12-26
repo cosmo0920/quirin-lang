@@ -564,3 +564,40 @@ contract {
     ensures normal resource_borrowed(compression_algorithm);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AI1):
+// - `http_uncompress_body` (`src/flb_http_common.c:433-534`, static, unique
+//   across tree): initializes `*output = NULL` (`:449`); for supported
+//   encodings (`gzip`, `zstd`, `snappy`), inflates `body` within `budget`
+//   using a temporary `flb_decompression_context` (always destroyed before
+//   return). Returns `1` after storing the newly allocated non-null `cfl_sds_t`
+//   into `*output` (`:527-528`), or `0`/negative error code after destroying
+//   any partial `inflated` buffer (`:530-533`). Borrows `body`, `encoding`,
+//   and `budget`.
+// - `flb_http_request_uncompress_body` (`src/flb_http_common.c:536-596`,
+//   `include/fluent-bit/http_server/flb_http_server.h`): inflates
+//   `request->body` in place via `http_uncompress_body`, destroying the old
+//   `request->body` and updating `Content-Encoding`/`Content-Length` headers
+//   when inflated; borrows `request` and `budget`.
+extern fn http_uncompress_body(body: ptr<mut, u8>,
+                               encoding: ptr<const, u8>,
+                               budget: usize,
+                               output: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(body);
+    ensures normal resource_borrowed(encoding);
+    ensures normal resource_borrowed(budget);
+    ensures normal resource_on_return(eq, 1, resource_out(output, nonnull));
+    ensures normal resource_on_return(ne, 1, resource_borrowed(output));
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_request_uncompress_body(request: ptr<mut, u8>,
+                                           budget: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(request);
+    ensures normal resource_borrowed(budget);
+    ensures normal resource_return_none();
+};

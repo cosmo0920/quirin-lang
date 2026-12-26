@@ -168,3 +168,58 @@ contract {
     ensures normal resource_borrowed(n2);
     ensures normal resource_return_none();
 };
+
+// `lj_api.c:908-915` (`[-0, +0, -]`): returns a unique identifier pointer
+// into `L`'s closure upvalue `n` at stack index `idx`.
+extern fn lua_upvalueid(L: ptr<mut, u8>, idx: i32, n: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(idx);
+    ensures normal resource_borrowed(n);
+    ensures normal resource_return_interior(L, nullable);
+};
+
+// `lj_load.c:168-171`: loads NUL-terminated Lua chunk `s` into `L` via
+// `luaL_loadbuffer`.
+extern fn luaL_loadstring(L: ptr<mut, u8>, s: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(s);
+    ensures normal resource_return_none();
+};
+
+// `lj_load.c:153-160`: loads Lua chunk from `buf[0..size)` into `L` with
+// explicit `mode`.
+extern fn luaL_loadbufferx(
+    L: ptr<mut, u8>,
+    buf: ptr<const, u8>,
+    size: usize,
+    name: ptr<const, u8>,
+    mode: ptr<const, u8>
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(mode);
+    ensures normal resource_return_none();
+};
+
+// `lj_load.c:98-131`: loads Lua chunk from `filename` (or stdin if NULL) into
+// `L` with explicit `mode`.
+extern fn luaL_loadfilex(
+    L: ptr<mut, u8>,
+    filename: ptr<const, u8>,
+    mode: ptr<const, u8>
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(filename);
+    ensures normal resource_borrowed(mode);
+    ensures normal resource_return_none();
+};

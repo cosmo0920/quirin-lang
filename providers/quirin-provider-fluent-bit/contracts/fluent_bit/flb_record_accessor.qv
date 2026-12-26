@@ -289,3 +289,18 @@ contract {
     ensures normal resource_borrowed(map);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AI2):
+// - `ra_parse_buffer` (`src/flb_record_accessor.c:74-230`, static, unique):
+//   parses `$key`, `$0..$9`, `$TAG`, and `$TAG[n]` segments from `buf`,
+//   linking freshly allocated `struct flb_ra_parser` nodes onto `&ra->list`
+//   (destroying temporary `rp` on OOM), and returns `0` or `-1`. Borrows `ra`
+//   and `buf`.
+extern fn ra_parse_buffer(ra: ptr<mut, u8>,
+                          buf: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ra);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_return_none();
+};

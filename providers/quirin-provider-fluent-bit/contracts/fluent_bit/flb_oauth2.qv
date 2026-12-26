@@ -328,3 +328,70 @@ contract {
     ensures normal resource_written(cfg);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AI2):
+// - `oauth2_setup_upstream` (`src/flb_oauth2.c:361-457`, static, unique):
+//   splits `auth_url` into temporary strings freed on every path via
+//   `free_temporary_buffers()`, populates `ctx->host`/`port`/`uri`/`tls`/`u`
+//   using `ins->tls_verify_hostname` and `ins->config`, and returns `0` or
+//   `-1`. Borrows `ctx`, `ins`, and `auth_url`.
+// - `oauth2_private_key_jwt_thumbprint` (`src/flb_oauth2.c:695-795`, static,
+//   unique): reads `certificate_file`, parses the X509 certificate, computes
+//   the digest, frees all temporary `file_buf`/`bio`/`cert` on every path,
+//   and writes a fresh non-NULL `flb_sds_t` into `*thumbprint` on `return 0`
+//   (leaving `*thumbprint` unowned on `-1`). Borrows `certificate_file` and
+//   `header_name`.
+// - `oauth2_private_key_jwt_sign` (`src/flb_oauth2.c:797-837`, static,
+//   unique): reads `private_key_file` (freed on every path), hashes and signs
+//   `data[0..data_len]`, and delegates to `oauth2_base64_url_encode`, writing
+//   a fresh non-NULL `flb_sds_t` into `*signature` on `return 0` (leaving
+//   `*signature` unowned on `-1`). Borrows `private_key_file`, `data`, and
+//   `data_len`.
+// - `oauth2_private_key_jwt_create_assertion` (`src/flb_oauth2.c:839-983`,
+//   static, unique): builds a signed JWT assertion `flb_sds_t`, destroying all
+//   temporary `flb_sds_t` buffers on every path (including `assertion` on
+//   error), and returns the fresh caller-owned `flb_sds_t` or `NULL`. Borrows
+//   `ctx`.
+extern fn oauth2_setup_upstream(ctx: ptr<mut, u8>,
+                                ins: ptr<mut, u8>,
+                                auth_url: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(auth_url);
+    ensures normal resource_return_none();
+};
+
+extern fn oauth2_private_key_jwt_thumbprint(certificate_file: ptr<const, u8>,
+                                            header_name: ptr<const, u8>,
+                                            thumbprint: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(certificate_file);
+    ensures normal resource_borrowed(header_name);
+    ensures normal resource_on_return(eq, 0, resource_out(thumbprint, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(thumbprint));
+    ensures normal resource_return_none();
+};
+
+extern fn oauth2_private_key_jwt_sign(private_key_file: ptr<const, u8>,
+                                      data: ptr<const, u8>,
+                                      data_len: usize,
+                                      signature: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(private_key_file);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(data_len);
+    ensures normal resource_on_return(eq, 0, resource_out(signature, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(signature));
+    ensures normal resource_return_none();
+};
+
+extern fn oauth2_private_key_jwt_create_assertion(ctx: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_owned(nullable);
+};

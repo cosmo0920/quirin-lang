@@ -33,3 +33,82 @@ contract {
     ensures normal resource_released(context, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cprofiles/src/cprof_decode_opentelemetry.c`, static OTLP decoder
+// helpers with unique definitions across the tree):
+// - `decode_location_entry` (`:258-297`): validates `mapping_index` against
+//   `dictionary`, populates scalar fields on `location`, appends lines via
+//   `cprof_line_create(location)` and attribute indices via
+//   `cprof_location_add_attribute(location, ...)`. Borrows all parameters.
+// - `decode_profile_entry` (`:350-597`): copies dictionary string/mapping/
+//   location/function/attribute/link tables and profile samples/fields into
+//   `profile`-owned storage (freeing temporary variants on insert error).
+//   Borrows `profile`, `input_profile`, and `dictionary`.
+// - `decode_profile_into_scope` (`:599-651`): creates a fresh `cprof_profile`,
+//   populates it via `decode_profile_entry`, destroys it on error, or links it
+//   into `scope_profiles->profiles` on success. Borrows `scope_profiles`,
+//   `input_profile`, and `dictionary`.
+// - `decode_scope_profiles_entry` (`:653-698`): creates a `cprof_scope_profiles`
+//   attached to `resource_profiles`, decodes its scope and profiles (destroying
+//   on scope error), and returns status `i32`. Borrows `resource_profiles`,
+//   `input_scope_profiles`, and `dictionary`.
+// - `decode_resource_profiles_entry` (`:700-747`): creates a
+//   `cprof_resource_profiles`, decodes its resource and scope profiles,
+//   destroys it on error, or attaches it to `context` via
+//   `cprof_resource_profiles_add`. Borrows `context`, `resource_profile`, and
+//   `dictionary`.
+extern fn decode_location_entry(location: ptr<mut, u8>,
+                                input_location: ptr<mut, u8>,
+                                dictionary: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(location);
+    ensures normal resource_borrowed(input_location);
+    ensures normal resource_borrowed(dictionary);
+    ensures normal resource_return_none();
+};
+
+extern fn decode_profile_entry(profile: ptr<mut, u8>,
+                               input_profile: ptr<mut, u8>,
+                               dictionary: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(profile);
+    ensures normal resource_borrowed(input_profile);
+    ensures normal resource_borrowed(dictionary);
+    ensures normal resource_return_none();
+};
+
+extern fn decode_profile_into_scope(scope_profiles: ptr<mut, u8>,
+                                    input_profile: ptr<mut, u8>,
+                                    dictionary: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(scope_profiles);
+    ensures normal resource_borrowed(input_profile);
+    ensures normal resource_borrowed(dictionary);
+    ensures normal resource_return_none();
+};
+
+extern fn decode_scope_profiles_entry(resource_profiles: ptr<mut, u8>,
+                                      input_scope_profiles: ptr<mut, u8>,
+                                      dictionary: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(resource_profiles);
+    ensures normal resource_borrowed(input_scope_profiles);
+    ensures normal resource_borrowed(dictionary);
+    ensures normal resource_return_none();
+};
+
+extern fn decode_resource_profiles_entry(context: ptr<mut, u8>,
+                                         resource_profile: ptr<mut, u8>,
+                                         dictionary: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(resource_profile);
+    ensures normal resource_borrowed(dictionary);
+    ensures normal resource_return_none();
+};

@@ -228,3 +228,18 @@ contract {
     ensures normal resource_borrowed(value);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_otlp_metadata.c:1137-1154`, static, unique definition
+// across the tree):
+// - `prune_legacy_family`: removes empty `"datapoints"` and `map->opts->fqname`
+//   kvlist entries owned by `context->external_metadata` without freeing
+//   `context` or `map`. Borrows `context` and `map`; returns void.
+extern fn prune_legacy_family(context: ptr<mut, u8>,
+                              map: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_return_none();
+};

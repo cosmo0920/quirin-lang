@@ -160,3 +160,28 @@ contract {
     ensures normal resource_borrowed(ins);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AI2):
+// - `upstream_thread_create` (`src/flb_output_thread.c:204-225`, static,
+//   unique): iterates `&ins->upstreams`, allocating per-thread
+//   `struct flb_upstream` wrappers linked onto `&th_ins->upstreams`, and
+//   returns `0` or `-1`. Borrows `th_ins` and `ins`.
+// - `output_thread_unstarted_destroy` (`src/flb_output_thread.c:378-401`,
+//   static, unique): destroys notification/parent event channels, per-thread
+//   upstreams (`upstream_thread_destroy`), `th_ins->evl`, and
+//   `th_ins->evl_bktq` without freeing `th_ins` itself. Borrows `th_ins`.
+extern fn upstream_thread_create(th_ins: ptr<mut, u8>,
+                                 ins: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(th_ins);
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_none();
+};
+
+extern fn output_thread_unstarted_destroy(th_ins: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(th_ins);
+    ensures normal resource_return_none();
+};

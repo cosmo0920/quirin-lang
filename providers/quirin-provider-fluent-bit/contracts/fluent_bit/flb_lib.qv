@@ -67,3 +67,25 @@ contract {
     ensures normal resource_retained_by(ctx, global);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AI1):
+// - `flb_init_env` (`src/flb_lib.c:130-145`, `include/fluent-bit/flb_lib.h:111`):
+//   initializes TLS, coroutine, upstream, downstream, output, TLS keys, and
+//   cmetrics subsystems; no parameters and no custody transfer.
+// - `flb_cf_context_set` (`src/flb_lib.c:1084-1087`,
+//   `include/fluent-bit/flb_lib.h:133`): stores unowned `cf` into thread-local
+//   `flb_lib_active_cf_context` (`FLB_TLS_SET`, twin of `flb_context_set`);
+//   borrows `cf` and retains it in global/TLS state.
+extern fn flb_init_env() -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+extern fn flb_cf_context_set(cf: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cf);
+    ensures normal resource_retained_by(cf, global);
+    ensures normal resource_return_none();
+};

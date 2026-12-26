@@ -4,10 +4,10 @@
   "contracts": {
     "contracts/ctraces/builders_otel.qv": "9987a107e2eaa06722ad2fab592c88f24f70732946479579332e084bd145696f",
     "contracts/ctraces/context_lifetime.qv": "445a80e5afec23f80401a60f2ae6f3114e30f4f73806097c0400d917a1dcbe2a",
-    "contracts/ctraces/ctr_decode_opentelemetry.qv": "e45ac0d33ce2f1b732b5e25263525511b9a48f0476c3ba3cb7a36271c333ba46",
+    "contracts/ctraces/ctr_decode_opentelemetry.qv": "f3db16c88d24a4b50de655ef7fad33805094ed4d33c02df6f3698e57ebc07a29",
     "contracts/ctraces/ctr_encode_msgpack.qv": "b405a8d5f385b2467530d766bbad3850f0736bd20d9a297f4fb458748cfacbe0",
     "contracts/ctraces/ctr_encode_opentelemetry.qv": "2ff53d52f354d16863bffba53a1f97697f603c024a420454a9794b1810268e5d",
-    "contracts/ctraces/ctr_encode_text.qv": "092e3070db85fb90e0cf6db4e1cd554be593e946ac02fdddb886fe107fc537d7",
+    "contracts/ctraces/ctr_encode_text.qv": "140bd97e58712ccf57992e25252d07a563c12fa83b87ee923a6c951b21752bd2",
     "contracts/ctraces/ctr_id.qv": "8e5ca2dbb2c2124732d28f9d816a9645e86bde127e346a31f92d577b8d4f7980",
     "contracts/ctraces/ctr_random.qv": "c9a9d799d873c70e98469273a7946162e0ba80a01d6b17d89bfd34264ed4abc2",
     "contracts/ctraces/ctr_resource.qv": "9e3ac4405ad71343662405de9db78e1ca72604b053751183e322fcdea78f581e",

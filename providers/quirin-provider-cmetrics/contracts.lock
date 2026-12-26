@@ -6489,6 +6489,78 @@
       ]
     },
     {
+      "function": "metric_labels_match",
+      "module": "cmetrics/resource_map.qv",
+      "contract_sha256": "e134990935aa74f2eef72f2ded48602413c9d0984d39f47666f3342cb18ac5de",
+      "pinned_at": "2026-12-26T00:48:50Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/src/cmt_map.c",
+              "kind": "definition",
+              "declaration_sha256": "ebef75585672805964642e8259dc013cf9aa1581fe3c43e039186d9eb6f5c37d",
+              "body_sha256": "4059624ea0835d335fb24a106ab4302b6c91c3445faa34e5bdf03bb34e150839"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "metric_prepare_storage",
+      "module": "cmetrics/resource_map.qv",
+      "contract_sha256": "1d14b21190bdf3d6d00291e34f691bc24e81b95a636306e812dacf57c002dc5a",
+      "pinned_at": "2026-12-26T00:48:50Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/src/cmt_map.c",
+              "kind": "definition",
+              "declaration_sha256": "686c9e82250da0cc55e240edf678cfeec58acd6139858b81bad68661be773252",
+              "body_sha256": "933d78e385ae51e5e121235085a02de9e7fd4d97de6513e6ffa0c87afb4c4bce"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "metric_view_destroy",
+      "module": "cmetrics/cmt_encode_opentelemetry_batch.qv",
+      "contract_sha256": "4ab44832f97ec970d16591a9408db82fffcac26cb20accfbca63042b3003e77d",
+      "pinned_at": "2026-12-26T00:48:50Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/src/cmt_encode_opentelemetry_batch.c",
+              "kind": "definition",
+              "declaration_sha256": "b006e70510d67429eb75baedfbfb07adea6434773a400e62da7fae72c0acbc5e",
+              "body_sha256": "9f295dde3e5c882078543ce2e6026aeef8052ccea57ca8f2bbd63e1febc5457a"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "metrics_batch_view_destroy",
       "module": "cmetrics/cmt_encode_opentelemetry_batch.qv",
       "contract_sha256": "57c4d0a006c050ae580972b6b55cbc11acd432e83d9327d51d4d25e603fe0068",
@@ -6561,6 +6633,30 @@
       ]
     },
     {
+      "function": "next_field",
+      "module": "cmetrics/cmt_decode_prometheus_remote_write.qv",
+      "contract_sha256": "b21815c37d3ebe9fe0968849b4988e203527ccfcda723f00074118e4529f11b1",
+      "pinned_at": "2026-12-26T00:48:50Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/src/cmt_decode_prometheus_remote_write.c",
+              "kind": "definition",
+              "declaration_sha256": "a0c93ab22e384bf654a9021ffb362afcfff19e6f75c29e85c88fa048b743d006",
+              "body_sha256": "f9b9b43a6a2f1eae2070ea3a646f130709bed837d71417e3591a8323d96b265f"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "pack_basic_metric_sample",
       "module": "cmetrics/cmt_encode_prometheus_remote_write.qv",
       "contract_sha256": "59cc192a31a481950efa3f415cacc31475d13304c76e1df4d3f84967d6f1e523",
@@ -6579,6 +6675,30 @@
               "kind": "definition",
               "declaration_sha256": "d8d67efa0642111ffd7966579c57eef65e3283dcc27da407f9d2a8ce98f2ca09",
               "body_sha256": "b33787b0f44f63d4ad6da9b3fda8d9d987c8f8fd0a658c0897f890764c5d212a"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "pack_complex_type",
+      "module": "cmetrics/cmt_encode_prometheus_remote_write.qv",
+      "contract_sha256": "92c8ab97054246d901663b4cc106433bc5b246a29f5e9b3e03a838d38483568c",
+      "pinned_at": "2026-12-26T00:48:50Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/src/cmt_encode_prometheus_remote_write.c",
+              "kind": "definition",
+              "declaration_sha256": "2b3e9358290aabf0df8e2c6339ad32993daee8177b1b632079f0d8a302fdc82b",
+              "body_sha256": "d20fd190fc45bc767b9dcdd70f9d6728b8fe4105b62ded8b6dfbad63ea24b670"
             }
           ]
         }
@@ -7065,6 +7185,30 @@
               "kind": "definition",
               "declaration_sha256": "eafd045aecc07c52ef865b0e77c57fecf959234f83ecc40660d4dc046f783d6f",
               "body_sha256": "0d27867a78cbef7489dc2f65f715b3d6445f0f4c7af6f285b07ae28367b852ac"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "prune_legacy_family",
+      "module": "cmetrics/cmt_otlp_metadata.qv",
+      "contract_sha256": "61394220f74c772a571a1c7579aac6d1d9ae88b473aa11af71208932d002b5da",
+      "pinned_at": "2026-12-26T00:48:50Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/src/cmt_otlp_metadata.c",
+              "kind": "definition",
+              "declaration_sha256": "6c570c63abd5f5d03262f85c59d8acd64362197a7a808c1c253c930b65fe1b0b",
+              "body_sha256": "df8ca3b3a682983549646c97b31121671d48c7f8e247d11447b5a9bcd4d3892d"
             }
           ]
         }

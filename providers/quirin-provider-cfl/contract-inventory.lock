@@ -2764,8 +2764,8 @@
       "sha256": "e0ad87ddc2776df603fc49604bcc7a2c1b4896b4b275977a052f5a89bf8ea75e"
     },
     "cfl/xxhash.qv": {
-      "clause_count": 42,
-      "declaration_count": 11,
+      "clause_count": 62,
+      "declaration_count": 15,
       "declarations": [
         {
           "clauses": 4,
@@ -2903,13 +2903,65 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 7,
+          "name": "XXH_INLINE_XXH3_64bits_withSecretandSeed",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "XXH_INLINE_XXH3_128bits_reset_withSeed",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "XXH_INLINE_XXH3_128bits_update",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "XXH_INLINE_XXH128_cmp",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "3af750cb99b71c6de2cc1aa611e95878abdd46a2d998871266bc999c26a32ac6"
+      "sha256": "fde1b741c8095121dc5ffbaaad24efa0f873271d4c274f6d2d7319b8dc1bcdf9"
     }
   },
   "outer_view": [],

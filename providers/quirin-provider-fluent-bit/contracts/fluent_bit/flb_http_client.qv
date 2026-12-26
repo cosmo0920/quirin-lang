@@ -501,3 +501,32 @@ contract {
     ensures normal resource_borrowed(length);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AI1):
+// - `raw_header_lookup` (`src/flb_http_client.c:500-550`, static, unique
+//   across tree): read-only CRLF-delimited scan of `buf[0..len]` for header
+//   `key[0..key_len]`; returns a newly allocated `flb_sds_t` via
+//   `flb_sds_create_len` on match or `NULL` on miss/allocation failure.
+//   Borrows all arguments.
+// - `http_client_response_reset` (`src/flb_http_client.c:282-299`, static
+//   inline, unique across tree): resets scalar and borrowed response fields on
+//   `c->resp` and frees `c->resp.trailer_buf` if non-null; borrows `c`.
+extern fn raw_header_lookup(buf: ptr<const, u8>,
+                            len: usize,
+                            key: ptr<const, u8>,
+                            key_len: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(key_len);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn http_client_response_reset(c: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_return_none();
+};

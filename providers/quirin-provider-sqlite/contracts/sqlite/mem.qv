@@ -43,3 +43,11 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_return_none();
 };
+
+// `malloc.c:208-212`: queries high-water SQLite heap usage via `sqlite3_status64`.
+extern fn sqlite3_memory_highwater(resetFlag: i32) -> i64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(resetFlag);
+    ensures normal resource_return_none();
+};

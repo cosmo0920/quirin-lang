@@ -388,3 +388,21 @@ contract {
     ensures normal resource_borrowed(config);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AI2):
+// - `multiline_load_regex_rules` (`src/flb_parser.c:1441-1559`, static,
+//   unique): parses YAML groups and classic `rule` properties from `section`,
+//   registers rules on `ml_parser` via `multiline_rule_create`, destroys the
+//   temporary `flb_slist` on every path, initializes `ml_parser` via
+//   `flb_ml_parser_init`, and returns `0` or `-1`. Borrows `ml_parser`,
+//   `section`, and `config`.
+extern fn multiline_load_regex_rules(ml_parser: ptr<mut, u8>,
+                                     section: ptr<mut, u8>,
+                                     config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ml_parser);
+    ensures normal resource_borrowed(section);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

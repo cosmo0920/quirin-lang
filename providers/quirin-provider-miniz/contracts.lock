@@ -711,6 +711,93 @@
       ]
     },
     {
+      "function": "mz_zip_get_archive_size",
+      "module": "miniz/miniz.qv",
+      "contract_sha256": "596b73bf5c6826899a4088e9f6c78b83062c7aebea626184337669d8177bd0ba",
+      "pinned_at": "2026-12-26T00:48:50Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/miniz/miniz_zip.c",
+              "kind": "definition",
+              "declaration_sha256": "17d089b07038d439f3a951ae41842c6aaa51d192738d027f7e3c2995fba8bdfa",
+              "body_sha256": "020e6c11795ba8b256ffba3910036385dccfead3a7b49c9f520d15315a99771e"
+            },
+            {
+              "path": "lib/miniz/miniz_zip.h",
+              "kind": "declaration",
+              "declaration_sha256": "3ba154c3c989eeb717a9da792321fa3fd9026e360163381da6ea79c10d5d0f9a"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "mz_zip_get_central_dir_size",
+      "module": "miniz/miniz.qv",
+      "contract_sha256": "103504f8805576eb5a20bc95149fbd07beb7b3b16449ed6cd19a409c139f67d7",
+      "pinned_at": "2026-12-26T00:48:50Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/miniz/miniz_zip.c",
+              "kind": "definition",
+              "declaration_sha256": "3b767843ce02ff2b05dba089032b2817b7fd1fd7e19ae8ca82d2ec5df87662a9",
+              "body_sha256": "06d7694d9c753f3a496ddb6f90fac6a645e1669eb7fd1ad2c7bf7a90515ba5e8"
+            },
+            {
+              "path": "lib/miniz/miniz_zip.h",
+              "kind": "declaration",
+              "declaration_sha256": "6f7dc9e568e626be084c67ed4c6f3625167755f262738b5bf8eaa4b99b2b9247"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "mz_zip_is_zip64",
+      "module": "miniz/miniz.qv",
+      "contract_sha256": "f698315167d1c1c65e92ac7381adb0d04de779334e8a7a82b787ea31c6c7b103",
+      "pinned_at": "2026-12-26T00:48:50Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/miniz/miniz_zip.c",
+              "kind": "definition",
+              "declaration_sha256": "794bdb6718b2b7b4bc58533a5c60f780dbaf899d25b09e651fdf91a8367488ce",
+              "body_sha256": "1406a48992c66fcb3ab7a9867c1f93880c16e423d1bfce6901a698c7036ad96f"
+            },
+            {
+              "path": "lib/miniz/miniz_zip.h",
+              "kind": "declaration",
+              "declaration_sha256": "d952c277cf32d8379a10f35fe8ec95f0b1beecca9cd77cd43262241897c97138"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "mz_zip_reader_get_filename",
       "module": "miniz/miniz.qv",
       "contract_sha256": "3d0c79def33ccd8126de89725fc81640de9268dd5eba0ca477753a81e0725cea",
@@ -850,6 +937,35 @@
               "path": "lib/miniz/miniz_zip.h",
               "kind": "declaration",
               "declaration_sha256": "98002f5d0ecfd2a6393d52755b7ea3c08d8edc9126a0195478a1f0cb0a135f88"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "mz_zip_reader_locate_file",
+      "module": "miniz/miniz.qv",
+      "contract_sha256": "84149b02035a277463a3d3d5ce8c0b716d9581d549b70e5a690540cda802f57c",
+      "pinned_at": "2026-12-26T00:48:50Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/miniz/miniz_zip.c",
+              "kind": "definition",
+              "declaration_sha256": "91dba40249bcf8d00ef800bcb91141f9b9767418c81246bd61fd5c5afd20524f",
+              "body_sha256": "135b597fa495e89b0fdc472780de4b439931fea1eb7320d1dd422f08d76130d0"
+            },
+            {
+              "path": "lib/miniz/miniz_zip.h",
+              "kind": "declaration",
+              "declaration_sha256": "1680481e28ac648b5f3cb4e70037081a79712938661971e813fc643c6343b16c"
             }
           ]
         }

@@ -27,7 +27,7 @@
     "contracts/monkey/mk_socket.qv": "21124b7a867edfed84c485e8ba595313e5d61342957c454331c89406a80f3876",
     "contracts/monkey/mk_stream.qv": "6428b2ac36533408c53a79bcb30c71de8eac302098d92c987c72c16c2fb5ff3c",
     "contracts/monkey/mk_string.qv": "75f226c126b1a6684948d30d27776277d84d355e37b43b99a54073da5e022281",
-    "contracts/monkey/mk_thread_channel.qv": "770e38280814f8f15b7858abac697145f9be3a4b3feabfa0251947dc96d4083d",
+    "contracts/monkey/mk_thread_channel.qv": "4cb9ce8df59e66344ac75598975bac34f789bc0929b6d3655bba529a9492df69",
     "contracts/monkey/mk_utils.qv": "ca513f9deff36971bcf48d52ec2bf153578f0108c16417265a0825ca95405d78",
     "contracts/monkey/native_platform_matrix.qv": "461ffc45eca5cfe826fc6ba00c66a10c7e240a04f58453603a218814c7755659",
     "contracts/monkey/rbtree.qv": "3ba562840f83c3d6240bbbe65734e4451941f37fa8675baed16c40212f040dc5",

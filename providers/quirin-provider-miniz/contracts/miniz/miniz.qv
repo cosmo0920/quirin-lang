@@ -462,3 +462,47 @@ contract {
     ensures normal resource_written(pIndex);
     ensures normal resource_return_none();
 };
+
+// `miniz_zip.c:4718-4724`: returns `pZip->m_pState->m_zip64` (`mz_bool` = `int`),
+// or `MZ_FALSE` if `pZip` or `pZip->m_pState` is NULL.
+extern fn mz_zip_is_zip64(pZip: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pZip);
+    ensures normal resource_return_none();
+};
+
+// `miniz_zip.c:4726-4732`: returns `pZip->m_pState->m_central_dir.m_size`
+// (`size_t`), or 0 if `pZip` or `pZip->m_pState` is NULL.
+extern fn mz_zip_get_central_dir_size(pZip: ptr<mut, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pZip);
+    ensures normal resource_return_none();
+};
+
+// `miniz_zip.c:4739-4744`: returns `pZip ? pZip->m_archive_size : 0`
+// (`mz_uint64`).
+extern fn mz_zip_get_archive_size(pZip: ptr<mut, u8>) -> u64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pZip);
+    ensures normal resource_return_none();
+};
+
+// `miniz_zip.c:1389-1396`: searches `pZip`'s central directory for `pName`
+// via `mz_zip_reader_locate_file_v2`, returning file index or -1 if not found.
+extern fn mz_zip_reader_locate_file(
+    pZip: ptr<mut, u8>,
+    pName: ptr<const, u8>,
+    pComment: ptr<const, u8>,
+    flags: u32
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pZip);
+    ensures normal resource_borrowed(pName);
+    ensures normal resource_borrowed(pComment);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_return_none();
+};

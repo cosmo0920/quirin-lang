@@ -64,3 +64,15 @@ contract {
     ensures normal resource_released(ctx, nonnull);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AI2):
+// - `path_to_plugin_name` (`src/flb_plugin.c:110-172`, static, unique):
+//   validates the `basename(path)` prefix/extension, allocates the derived
+//   plugin symbol name via `flb_malloc` (freeing it on invalid plugin type),
+//   and returns the fresh caller-owned `char *` or `NULL`. Borrows `path`.
+extern fn path_to_plugin_name(path: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(path);
+    ensures normal resource_return_owned(nullable);
+};

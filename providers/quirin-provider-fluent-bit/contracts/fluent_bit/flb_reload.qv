@@ -53,3 +53,28 @@ contract {
     ensures normal resource_borrowed(dest_cf);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AI2):
+// - `flb_input_propery_check_all` (`src/flb_reload.c:49-102`, static, unique;
+//   note upstream spelling `propery`): iterates `&config->inputs`, validates
+//   net/plugin/oauth2_jwt properties, destroys and NULLs temporary
+//   `ins->net_config_map`/`ins->config_map`, invokes no plugin callbacks, and
+//   returns `0` or `-1`. Borrows `config`.
+// - `flb_output_propery_check_all` (`src/flb_reload.c:104-141`, static,
+//   unique; note upstream spelling `propery`): iterates `&config->outputs`,
+//   validates net/plugin properties, destroys and NULLs temporary
+//   `ins->net_config_map`/`ins->config_map`, invokes no plugin callbacks, and
+//   returns `0` or `-1`. Borrows `config`.
+extern fn flb_input_propery_check_all(config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_output_propery_check_all(config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

@@ -339,3 +339,25 @@ contract {
     ensures normal resource_borrowed(index);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cprofiles/src/cprof_encode_text.c:296-326`, static, unique definition
+// across the tree):
+// - `encode_string`: appends optional indentation, `prefix`, `value`, and
+//   `suffix` into `context->output_buffer` via `cfl_sds_printf`, returning
+//   `CPROF_ENCODE_TEXT_SUCCESS` or `CPROF_ENCODE_TEXT_ALLOCATION_ERROR`.
+//   Borrows `context`, `indent`, `prefix`, `suffix`, and `value`.
+extern fn encode_string(context: ptr<mut, u8>,
+                        indent: i32,
+                        prefix: ptr<mut, u8>,
+                        suffix: ptr<mut, u8>,
+                        value: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(indent);
+    ensures normal resource_borrowed(prefix);
+    ensures normal resource_borrowed(suffix);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};

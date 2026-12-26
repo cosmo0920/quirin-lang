@@ -276,3 +276,16 @@ contract {
     ensures normal resource_borrowed(length);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AI4,
+// `src/http_server/flb_http_server.c:696-727`, `static`, unique):
+// - `flb_http_server_balancer_pick`: scans `balancer->slots[0..workers]`
+//   atomically to find the least-loaded ready slot and returns `&balancer->slots[index]`
+//   (or `NULL` if none ready). Borrows `balancer` and returns a nullable
+//   interior pointer borrowed from `balancer`.
+extern fn flb_http_server_balancer_pick(balancer: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(balancer);
+    ensures normal resource_return_borrowed_from(balancer, nullable);
+};

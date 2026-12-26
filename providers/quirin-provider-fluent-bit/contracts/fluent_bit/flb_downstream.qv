@@ -127,3 +127,13 @@ contract {
     ensures normal resource_borrowed(list);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AI1):
+// - `flb_downstream_init` (`src/flb_downstream.c:317-320`,
+//   `include/fluent-bit/flb_downstream.h:69`): empty no-op initializer;
+//   no parameters and no custody effects.
+extern fn flb_downstream_init() -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};

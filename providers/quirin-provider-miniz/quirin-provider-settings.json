@@ -23,11 +23,15 @@
         "mz_uncompress",
         "mz_uncompress2",
         "mz_version",
+        "mz_zip_get_archive_size",
+        "mz_zip_get_central_dir_size",
+        "mz_zip_is_zip64",
         "mz_zip_reader_get_filename",
         "mz_zip_reader_get_num_files",
         "mz_zip_reader_is_file_a_directory",
         "mz_zip_reader_is_file_encrypted",
         "mz_zip_reader_is_file_supported",
+        "mz_zip_reader_locate_file",
         "mz_zip_reader_locate_file_v2",
         "mz_zip_zero_struct",
         "tdefl_compress_mem_to_heap",
@@ -54,7 +58,7 @@
     "name": "quirin-provider-miniz",
     "namespace": "miniz",
     "published": {
-      "miniz/miniz.qv": "c8a81fcc748c1ba07f1695b95e6231db061311a4730d9a9842c6583d7f095f9b"
+      "miniz/miniz.qv": "da053f6337e05afd282238336b08005834d3f7e084c3b7898d6b21e4bd39f0c8"
     },
     "resource_view": [
       "miniz/miniz.qv"
@@ -298,6 +302,36 @@
       "variadic": false
     },
     {
+      "arity": 1,
+      "function": "mz_zip_get_archive_size",
+      "module": "miniz/miniz.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "u64",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "mz_zip_get_central_dir_size",
+      "module": "miniz/miniz.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "usize",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "mz_zip_is_zip64",
+      "module": "miniz/miniz.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
       "arity": 4,
       "function": "mz_zip_reader_get_filename",
       "module": "miniz/miniz.qv",
@@ -348,6 +382,19 @@
       "module": "miniz/miniz.qv",
       "parameters": [
         "ptr<mut, u8>",
+        "u32"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 4,
+      "function": "mz_zip_reader_locate_file",
+      "module": "miniz/miniz.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "ptr<const, u8>",
         "u32"
       ],
       "result": "i32",

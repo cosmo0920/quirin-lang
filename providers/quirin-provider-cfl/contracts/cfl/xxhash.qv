@@ -163,3 +163,58 @@ contract {
     ensures normal resource_borrowed(statePtr);
     ensures normal resource_return_none();
 };
+
+// Card AI7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cfl/lib/xxhash/xxhash.h`, namespace-prefixed via
+// `lib/cfl/include/cfl/cfl_hash.h:26` -> `xxh3.h:54` `#define XXH_INLINE_ALL`
+// -> `xxhash.h:487,506,509,512` `XXH_NAMESPACE = XXH_INLINE_`):
+// - `XXH_INLINE_XXH3_64bits_withSecretandSeed` (`xxhash.h:6301-6306`): pure
+//   read-only 64-bit hash over `input[0..length]` with `secret[0..secretSize]`
+//   and `seed`; allocates, frees, mutates, and retains nothing. Borrows all
+//   arguments; returns scalar `XXH64_hash_t` (`u64`).
+// - `XXH_INLINE_XXH3_128bits_reset_withSeed` (`xxhash.h:7166-7170`): delegates
+//   directly to `XXH3_64bits_reset_withSeed(statePtr, seed)`; initializes
+//   `*statePtr` in place with `seed` without allocating, freeing, or retaining
+//   `statePtr`. Borrows `statePtr` and `seed`; returns `XXH_errorcode` (`u32`).
+// - `XXH_INLINE_XXH3_128bits_update` (`xxhash.h:7180-7184`): delegates directly
+//   to `XXH3_update_regular(state, input, len)`; updates `*state` in place from
+//   `input[0..len]` without allocating, freeing, or retaining either pointer.
+//   Borrows all arguments; returns `XXH_errorcode` (`u32`).
+// - `XXH_INLINE_XXH128_cmp` (`xxhash.h:7216-7225`): pure read-only comparison
+//   of two `XXH128_hash_t` values by pointer; allocates, frees, mutates, and
+//   retains nothing. Borrows `h128_1` and `h128_2`; returns `i32`.
+extern fn XXH_INLINE_XXH3_64bits_withSecretandSeed(input: ptr<const, u8>, length: usize, secret: ptr<const, u8>, secretSize: usize, seed: u64) -> u64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(input);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_borrowed(secret);
+    ensures normal resource_borrowed(secretSize);
+    ensures normal resource_borrowed(seed);
+    ensures normal resource_return_none();
+};
+
+extern fn XXH_INLINE_XXH3_128bits_reset_withSeed(statePtr: ptr<mut, u8>, seed: u64) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(statePtr);
+    ensures normal resource_borrowed(seed);
+    ensures normal resource_return_none();
+};
+
+extern fn XXH_INLINE_XXH3_128bits_update(state: ptr<mut, u8>, input: ptr<const, u8>, len: usize) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(state);
+    ensures normal resource_borrowed(input);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+extern fn XXH_INLINE_XXH128_cmp(h128_1: ptr<const, u8>, h128_2: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(h128_1);
+    ensures normal resource_borrowed(h128_2);
+    ensures normal resource_return_none();
+};

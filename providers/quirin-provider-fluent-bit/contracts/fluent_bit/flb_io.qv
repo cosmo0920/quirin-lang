@@ -118,3 +118,28 @@ contract {
     ensures normal resource_borrowed(coro);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AI1):
+// - `net_io_restore_event` (`src/flb_io.c:389-420`, static inline, unique
+//   across tree): null-safe on `connection` and `backup`; removes
+//   `&connection->event` if registered and re-adds it with `backup`'s event
+//   fields if `backup` is registered; borrows `connection` and `backup`,
+//   returning `0` or `-1`.
+// - `net_io_propagate_critical_error` (`src/flb_io.c:263-279`, static, unique
+//   across tree): records critical `errno` values into scalar
+//   `connection->net_error`; borrows `connection`.
+extern fn net_io_restore_event(connection: ptr<mut, u8>,
+                               backup: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(connection);
+    ensures normal resource_borrowed(backup);
+    ensures normal resource_return_none();
+};
+
+extern fn net_io_propagate_critical_error(connection: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(connection);
+    ensures normal resource_return_none();
+};

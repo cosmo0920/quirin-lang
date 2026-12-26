@@ -329,7 +329,7 @@ pub fn contract_type(c_type: &str) -> Option<&'static str> {
         "int" => Some("i32"),
         // Card OPENSSL-UNDECLARED-HANDSHAKE-CALLBACKS: the custom extension
         // setters' `ext_type` and `context`.
-        "unsigned int" => Some("u32"),
+        "unsigned int" | "uint32_t" => Some("u32"),
         "long" => Some("i64"),
         "unsigned long" | "uint64_t" => Some("u64"),
         "size_t" => Some("usize"),

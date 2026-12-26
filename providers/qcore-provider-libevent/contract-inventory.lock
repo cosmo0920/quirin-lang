@@ -1835,8 +1835,8 @@
       "sha256": "75f226c126b1a6684948d30d27776277d84d355e37b43b99a54073da5e022281"
     },
     "monkey/mk_thread_channel.qv": {
-      "clause_count": 12,
-      "declaration_count": 4,
+      "clause_count": 22,
+      "declaration_count": 8,
       "declarations": [
         {
           "clauses": 3,
@@ -1889,13 +1889,61 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 2,
+          "name": "mk_thread_open",
+          "resource_mode": {
+            "parameters": [],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "mk_thread_close",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": false
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "mk_thread_status",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 2,
+          "name": "mk_thread_running",
+          "resource_mode": {
+            "parameters": [],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "770e38280814f8f15b7858abac697145f9be3a4b3feabfa0251947dc96d4083d"
+      "sha256": "4cb9ce8df59e66344ac75598975bac34f789bc0929b6d3655bba529a9492df69"
     },
     "monkey/mk_utils.qv": {
       "clause_count": 26,

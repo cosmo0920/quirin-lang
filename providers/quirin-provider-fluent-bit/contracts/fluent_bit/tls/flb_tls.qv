@@ -284,3 +284,28 @@ contract {
     ensures normal resource_borrowed(mask);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AI4,
+// `src/tls/flb_tls.c`, single `static` definitions across the tree):
+// - `tls_openssl_bio_progress` (`:983-1011`): walks at most 8 BIO layers via
+//   `BIO_method_type`/`BIO_get_ssl`/`BIO_next` and returns
+//   `BIO_number_written`/`BIO_number_read` as `uint64_t`. Borrows `bio` and
+//   `is_write`.
+// - `tls_session_io_progress` (`:1013-1041`): null-safe on `session`; locks
+//   `ctx->mutex`, sums `tls_openssl_bio_progress` for write and read BIOs,
+//   unlocks `ctx->mutex`, and returns `uint64_t`. Borrows `session`.
+extern fn tls_openssl_bio_progress(bio: ptr<mut, u8>,
+                                   is_write: i32) -> u64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(bio);
+    ensures normal resource_borrowed(is_write);
+    ensures normal resource_return_none();
+};
+
+extern fn tls_session_io_progress(session: ptr<mut, u8>) -> u64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(session);
+    ensures normal resource_return_none();
+};

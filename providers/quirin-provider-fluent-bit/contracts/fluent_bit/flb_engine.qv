@@ -146,3 +146,27 @@ contract {
     ensures normal resource_borrowed(config);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AI1):
+// - `flb_engine_cancel_pending_dispatches` (`src/flb_engine.c:1886-1929`,
+//   static, unique across tree): drains unstarted `flb_output_dispatch *`
+//   entries from `config->ch_self_events[0]` and releases each via
+//   `flb_task_route_unqueue`/`flb_task_users_dec`/`flb_output_dispatch_destroy`;
+//   borrows `config` and invokes no callbacks.
+// - `flb_engine_log_start` (`src/flb_engine.c:1211-1237`, static, unique
+//   across tree): starts the engine logger via `flb_log_create(config, type,
+//   level, config->log_file)` (which stores the logger in `config->log`);
+//   borrows `config` and returns `0` or `-1`.
+extern fn flb_engine_cancel_pending_dispatches(config: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_engine_log_start(config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

@@ -524,3 +524,48 @@ contract {
     ensures normal resource_borrowed(lock);
     ensures normal resource_return_none();
 };
+
+// Card AI7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/librdkafka-2.15.0/src/rdkafka_conf.c`, public prototypes in
+// `lib/librdkafka-2.15.0/src/rdkafka.h:2839,2847,2861`):
+// - `rd_kafka_topic_conf_new` (`rdkafka_conf.c:2532-2539`, `rdkafka.h:2839`):
+//   allocates a fresh `rd_kafka_topic_conf_t` via `rd_calloc(1, sizeof(*tconf))`,
+//   applies `_RK_TOPIC` defaults, and returns the owned pointer (released by
+//   `rd_kafka_topic_conf_destroy`).
+// - `rd_kafka_topic_conf_destroy` (`rdkafka_conf.c:2832-2835`, `rdkafka.h:2861`):
+//   calls `rd_kafka_anyconf_destroy(_RK_TOPIC, topic_conf)` (no leading NULL
+//   guard -> `nonnull`; skips global interceptor callbacks) and `rd_free(topic_conf)`.
+// - `rd_kafka_topic_conf_dup` (`rdkafka_conf.c:2967-2973`, `rdkafka.h:2847`):
+//   allocates a fresh `rd_kafka_topic_conf_t` via `rd_kafka_topic_conf_new()`,
+//   deep-copies `_RK_TOPIC` properties from `conf` via `rd_kafka_anyconf_copy`,
+//   and returns the owned pointer (released by `rd_kafka_topic_conf_destroy`).
+//   Borrows `conf`.
+// - `rd_kafka_conf_desensitize` (`rdkafka_conf.c:2734-2738`): overwrites
+//   sensitive string buffers in `conf` (and `conf->topic_conf` if set) in
+//   place without allocating, freeing, or retaining `conf`. Borrows `conf`.
+extern fn rd_kafka_topic_conf_new() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn rd_kafka_topic_conf_destroy(topic_conf: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(topic_conf, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn rd_kafka_topic_conf_dup(conf: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(conf);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn rd_kafka_conf_desensitize(conf: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(conf);
+    ensures normal resource_return_none();
+};

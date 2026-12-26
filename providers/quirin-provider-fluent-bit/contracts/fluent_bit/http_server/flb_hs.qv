@@ -190,3 +190,16 @@ contract {
     ensures normal resource_borrowed(hs);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AI4,
+// `src/http_server/flb_hs.c:412-443`, `static`, unique):
+// - `flb_hs_state_init`: initializes embedded `hs->metrics`, `hs->metrics_v2`,
+//   and `hs->storage_metrics` via `flb_hs_buf_init` and
+//   `hs->health_metrics_lock` via `pthread_mutex_init` (destroying prior
+//   mutexes on failure), returning `0` or `-1`. Borrows `hs`.
+extern fn flb_hs_state_init(hs: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(hs);
+    ensures normal resource_return_none();
+};

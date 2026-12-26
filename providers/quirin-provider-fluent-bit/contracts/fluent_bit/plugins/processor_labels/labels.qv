@@ -176,3 +176,70 @@ contract {
     ensures normal resource_borrowed(transformer);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `cmt_label_destroy` (`plugins/processor_labels/labels.c:80-97`): guards on
+//   `label != NULL`, unlinks `label->_head` if attached, destroys `label->key`
+//   and `label->val`, and calls `free(label)`. Releases nullable `label`.
+// - `cmt_map_label_create` (`plugins/processor_labels/labels.c:103-120`):
+//   allocates `struct cmt_map_label` via `calloc`, duplicates `name` with
+//   `cfl_sds_create` (freeing `label` on failure), and returns `label` or
+//   `NULL`; borrows `name`.
+// - `cmt_map_label_destroy` (`plugins/processor_labels/labels.c:122-135`):
+//   guards on `label != NULL`, unlinks `label->_head` if attached, destroys
+//   `label->name`, and calls `free(label)`. Releases nullable `label`.
+// - `map_metric_destroy` (`plugins/processor_labels/labels.c:179-202`):
+//   unconditionally dereferences `&metric->labels`, destroys all labels, frees
+//   `hist_buckets` and `sum_quantiles`, destroys `otlp_metadata`, unlinks
+//   `&metric->_head`, and calls `free(metric)`. Releases nonnull `metric`.
+// - `destroy_label_kv_list` (`plugins/processor_labels/labels.c:357-375`):
+//   destroys and frees every `struct label_kv` entry in `list` without freeing
+//   the `list` head itself; borrows `list`.
+// - `metrics_context_contains_static_label`
+//   (`plugins/processor_labels/labels.c:486-502`): scans
+//   `metrics_context->static_labels->list` for `label_name` and returns
+//   `FLB_TRUE` or `FLB_FALSE`; borrows `metrics_context` and `label_name`.
+
+extern fn cmt_label_destroy(label: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(label, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_map_label_create(name: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn cmt_map_label_destroy(label: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(label, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn map_metric_destroy(metric: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(metric, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn destroy_label_kv_list(list: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(list);
+    ensures normal resource_return_none();
+};
+
+extern fn metrics_context_contains_static_label(metrics_context: ptr<mut, u8>,
+                                                label_name: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(metrics_context);
+    ensures normal resource_borrowed(label_name);
+    ensures normal resource_return_none();
+};

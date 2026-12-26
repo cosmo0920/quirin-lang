@@ -55,3 +55,50 @@ contract {
     ensures normal resource_borrowed(i_ins);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `shutdown_flush_enabled` (`plugins/in_emitter/emitter.c:68-75`): checks
+//   `ctx->ins->config->is_shutting_down` and returns `FLB_TRUE` or
+//   `FLB_FALSE`; borrows `ctx`.
+// - `em_chunk_destroy` (`plugins/in_emitter/emitter.c:103-116`): adjusts
+//   `ctx->pending_bytes`, unlinks `ec->_head`, destroys `ec->tag` and
+//   `&ec->mp_sbuf`, and calls `flb_free(ec)`; borrows `ctx` and releases
+//   nonnull `ec`.
+// - `is_queue_overlimit` (`plugins/in_emitter/emitter.c:118-130`) and
+//   `is_owner_queue_overlimit` (`:132-150`): compare pending emitter queue
+//   bytes plus `append_size` against `ctx->ins->mem_buf_limit` and return
+//   `FLB_TRUE` or `FLB_FALSE`; borrow `ctx` and `append_size`.
+
+extern fn shutdown_flush_enabled(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn em_chunk_destroy(ctx: ptr<mut, u8>,
+                           ec: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_released(ec, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn is_queue_overlimit(ctx: ptr<mut, u8>,
+                             append_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(append_size);
+    ensures normal resource_return_none();
+};
+
+extern fn is_owner_queue_overlimit(ctx: ptr<mut, u8>,
+                                   append_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(append_size);
+    ensures normal resource_return_none();
+};

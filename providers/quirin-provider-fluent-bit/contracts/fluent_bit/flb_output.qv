@@ -301,3 +301,36 @@ contract {
     ensures normal resource_borrowed(ins);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AI2):
+// - `flb_output_enable_multi_threading` (`src/flb_output.c:1868-1889`):
+//   dereferences `ins->tp_workers` unconditionally (`nonnull`); when
+//   `tp_workers > 0` and `!ins->tp`, creates the thread pool via
+//   `flb_output_thread_pool_create(config, ins)` — on failure calls
+//   `flb_output_instance_destroy(ins)` and returns `-1`, otherwise starts the
+//   pool and returns `0`. Releases nonnull `ins` iff return != 0; borrows
+//   `config`.
+// - `flb_output_http_server_property_check` (`src/flb_output.c:1982-2008`,
+//   static, unique): lazily creates `ins->http_server_config_map` via
+//   `flb_http_server_get_config_map(config)` and validates
+//   `&ins->http_server_properties` via `flb_config_map_properties_check`;
+//   never frees `ins` or `config` and returns `0` or `-1`. Borrows `ins` and
+//   `config`.
+extern fn flb_output_enable_multi_threading(ins: ptr<mut, u8>,
+                                            config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_released_on_return(ins, ne, 0, nonnull);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_output_http_server_property_check(ins: ptr<mut, u8>,
+                                                config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

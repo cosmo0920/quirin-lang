@@ -22,6 +22,8 @@
       "functions": [
         "yyjson_mut_doc_free",
         "yyjson_mut_doc_new",
+        "yyjson_mut_doc_set_str_pool_size",
+        "yyjson_mut_doc_set_val_pool_size",
         "yyjson_mut_write_opts"
       ],
       "module": "yyjson/mut_doc.qv",
@@ -31,6 +33,8 @@
       "functions": [
         "yyjson_mut_doc_free",
         "yyjson_mut_doc_new",
+        "yyjson_mut_doc_set_str_pool_size",
+        "yyjson_mut_doc_set_val_pool_size",
         "yyjson_mut_write_opts"
       ],
       "module": "yyjson/mut_doc.qv",
@@ -40,6 +44,8 @@
       "functions": [
         "yyjson_mut_doc_free",
         "yyjson_mut_doc_new",
+        "yyjson_mut_doc_set_str_pool_size",
+        "yyjson_mut_doc_set_val_pool_size",
         "yyjson_mut_write_opts"
       ],
       "module": "yyjson/mut_doc.qv",
@@ -47,6 +53,8 @@
     },
     {
       "functions": [
+        "yyjson_alc_dyn_free",
+        "yyjson_alc_dyn_new",
         "yyjson_alc_pool_init"
       ],
       "module": "yyjson/alc.qv",
@@ -795,6 +803,24 @@
   },
   "functions": [
     {
+      "arity": 1,
+      "function": "yyjson_alc_dyn_free",
+      "module": "yyjson/alc.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 0,
+      "function": "yyjson_alc_dyn_new",
+      "module": "yyjson/alc.qv",
+      "parameters": [],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
       "arity": 3,
       "function": "yyjson_alc_pool_init",
       "module": "yyjson/alc.qv",
@@ -1128,6 +1154,28 @@
         "ptr<mut, u8>"
       ],
       "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "yyjson_mut_doc_set_str_pool_size",
+      "module": "yyjson/mut_doc.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "usize"
+      ],
+      "result": "bool",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "yyjson_mut_doc_set_val_pool_size",
+      "module": "yyjson/mut_doc.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "usize"
+      ],
+      "result": "bool",
       "variadic": false
     },
     {

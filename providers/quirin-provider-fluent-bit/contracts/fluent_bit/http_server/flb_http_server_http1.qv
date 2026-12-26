@@ -108,3 +108,16 @@ contract {
     ensures normal resource_borrowed(session);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AI4,
+// `src/http_server/flb_http_server_http1.c:125-180`, `static`, unique):
+// - `http1_evict_request`: compacts `session->parent->incoming_data` in place
+//   via `memmove`/`cfl_sds_set_len`/`http1_skip_empty_lines` without
+//   allocating, freeing, or retaining pointers; returns `0` or `-1`. Borrows
+//   `session`.
+extern fn http1_evict_request(session: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(session);
+    ensures normal resource_return_none();
+};

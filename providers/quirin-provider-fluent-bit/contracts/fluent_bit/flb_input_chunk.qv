@@ -528,3 +528,16 @@ contract {
     ensures normal resource_borrowed(chunk_size);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AI1):
+// - `get_input_chunk_record_count` (`src/flb_input_chunk.c:464-506`, static,
+//   unique across tree): temporarily brings `input_chunk->chunk` up if down,
+//   counts records via `flb_mp_count_log_records`/`flb_mp_count`, restores
+//   chunk down-state before returning, and returns the record count or `-1`;
+//   borrows `input_chunk`.
+extern fn get_input_chunk_record_count(input_chunk: ptr<mut, u8>) -> isize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(input_chunk);
+    ensures normal resource_return_none();
+};

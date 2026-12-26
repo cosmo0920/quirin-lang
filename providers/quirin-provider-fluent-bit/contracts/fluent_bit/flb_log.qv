@@ -346,3 +346,65 @@ contract {
     ensures normal resource_retained_by(out, config);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AI1):
+// - `flb_log_construct` (`src/flb_log.c:1179-1212`, static, unique across
+//   tree): populates `timestamp`, formats header and `vsnprintf` body into
+//   `body[0..body_size]`, and optionally writes `*ret_len`; borrows all
+//   parameters (`args` and `ret_len` spelled `ptr<mut, u8>`).
+// - `log_create_cleanup` (`src/flb_log.c:1023-1033`, static, unique across
+//   tree): unconditionally dereferences and tears down `log` (`metrics`,
+//   `ch_mng`, sink, mutexes, `evl`), frees `log` (`nonnull`), and sets
+//   `config->log = NULL`; releases `log` and borrows `config`.
+// - `log_create_worker_cleanup` (`src/flb_log.c:1040-1049`, static, unique
+//   across tree): destroys `worker->log_cache` if non-null, calls
+//   `flb_log_worker_destroy(worker)`, frees `worker` (`nonnull`), and clears
+//   TLS `flb_worker_ctx`; releases `worker`.
+// - `log_queue_report_drops` (`src/flb_log.c:487-512`, static, unique across
+//   tree): reads and resets `log->dropped_records` under `log->queue_mutex`
+//   and emits a stack-formatted drop message via `log_push`; borrows `log`.
+extern fn flb_log_construct(log_type: i32,
+                            file: ptr<const, u8>,
+                            line: i32,
+                            fmt: ptr<const, u8>,
+                            args: ptr<mut, u8>,
+                            timestamp: ptr<mut, u8>,
+                            body: ptr<mut, u8>,
+                            body_size: usize,
+                            ret_len: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(log_type);
+    ensures normal resource_borrowed(file);
+    ensures normal resource_borrowed(line);
+    ensures normal resource_borrowed(fmt);
+    ensures normal resource_borrowed(args);
+    ensures normal resource_borrowed(timestamp);
+    ensures normal resource_borrowed(body);
+    ensures normal resource_borrowed(body_size);
+    ensures normal resource_borrowed(ret_len);
+    ensures normal resource_return_none();
+};
+
+extern fn log_create_cleanup(log: ptr<mut, u8>,
+                             config: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(log, nonnull);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};
+
+extern fn log_create_worker_cleanup(worker: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(worker, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn log_queue_report_drops(log: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(log);
+    ensures normal resource_return_none();
+};

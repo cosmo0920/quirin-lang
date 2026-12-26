@@ -2661,8 +2661,8 @@
       "sha256": "ac4fadc5ffdf844d29450e291185165701b049115b41dc2b23089aec09833627"
     },
     "librdkafka/conf_poll_topic.qv": {
-      "clause_count": 141,
-      "declaration_count": 32,
+      "clause_count": 152,
+      "declaration_count": 36,
       "declarations": [
         {
           "clauses": 3,
@@ -3049,6 +3049,60 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 2,
+          "name": "rd_kafka_topic_conf_new",
+          "resource_mode": {
+            "parameters": [],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "rd_kafka_topic_conf_destroy",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": false
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "rd_kafka_topic_conf_dup",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "rd_kafka_conf_desensitize",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
@@ -3068,7 +3122,7 @@
           }
         ]
       },
-      "sha256": "3a81a5becbc39ab708bd4362b1ee2c45fd7f08560f47257cf801e274c5d574ed"
+      "sha256": "dcfb4a65f5f78cf6fe64c282cb77abc4de3674b8891800a22fc32c2c36d97db7"
     },
     "librdkafka/header_inlines.qv": {
       "clause_count": 253,

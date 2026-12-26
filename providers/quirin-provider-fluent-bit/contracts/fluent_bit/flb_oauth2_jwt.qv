@@ -108,3 +108,44 @@ contract {
     ensures normal resource_borrowed(authorization_header_len);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AI2):
+// - `oauth2_jwks_cache_clear` (`src/flb_oauth2_jwt.c:134-173`, static,
+//   unique): null-safe on `cache` and `cache->entries`; destroys all cached
+//   `struct flb_oauth2_jwks_key` entries, destroys and recreates
+//   `cache->entries` without freeing `cache`, and returns `0` or `-1`. Borrows
+//   `cache`.
+// - `oauth2_jwks_parse_key` (`src/flb_oauth2_jwt.c:747-844`, static, unique):
+//   parses RSA JWK fields from `key_obj`, allocates a fresh
+//   `struct flb_oauth2_jwks_key` via `flb_calloc`, cleans up partial strings
+//   on error (`return -1`), and writes the non-NULL caller-owned key to
+//   `*key_out` on `return 0`. Borrows `key_obj`.
+// - `oauth2_jwks_parse_json` (`src/flb_oauth2_jwt.c:846-946`, static, unique):
+//   converts `jwks_json` to msgpack, parses RSA keys into `cache->entries`,
+//   frees `mp_buf` and `msgpack_unpacked` on every path, and returns `0` or
+//   `-1`. Borrows `jwks_json` and `cache`.
+extern fn oauth2_jwks_cache_clear(cache: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cache);
+    ensures normal resource_return_none();
+};
+
+extern fn oauth2_jwks_parse_key(key_obj: ptr<mut, u8>,
+                                key_out: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(key_obj);
+    ensures normal resource_on_return(eq, 0, resource_out(key_out, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(key_out));
+    ensures normal resource_return_none();
+};
+
+extern fn oauth2_jwks_parse_json(jwks_json: ptr<mut, u8>,
+                                 cache: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(jwks_json);
+    ensures normal resource_borrowed(cache);
+    ensures normal resource_return_none();
+};

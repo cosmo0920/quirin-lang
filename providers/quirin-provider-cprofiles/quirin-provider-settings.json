@@ -37,7 +37,12 @@
     {
       "functions": [
         "cprof_decode_opentelemetry_create",
-        "cprof_decode_opentelemetry_destroy"
+        "cprof_decode_opentelemetry_destroy",
+        "decode_location_entry",
+        "decode_profile_entry",
+        "decode_profile_into_scope",
+        "decode_resource_profiles_entry",
+        "decode_scope_profiles_entry"
       ],
       "module": "cprofiles/cprof_decode_opentelemetry.qv",
       "package": "checkers/cprofiles-check"
@@ -45,7 +50,12 @@
     {
       "functions": [
         "cprof_decode_opentelemetry_create",
-        "cprof_decode_opentelemetry_destroy"
+        "cprof_decode_opentelemetry_destroy",
+        "decode_location_entry",
+        "decode_profile_entry",
+        "decode_profile_into_scope",
+        "decode_resource_profiles_entry",
+        "decode_scope_profiles_entry"
       ],
       "module": "cprofiles/cprof_decode_opentelemetry.qv",
       "package": "checkers/cprofiles-check"
@@ -291,6 +301,7 @@
         "encode_item_header",
         "encode_location_reference_array",
         "encode_section_header_with_count",
+        "encode_string",
         "encode_uint64_t",
         "increment_indentation_level",
         "print_profile",
@@ -318,6 +329,7 @@
         "encode_item_header",
         "encode_location_reference_array",
         "encode_section_header_with_count",
+        "encode_string",
         "encode_uint64_t",
         "increment_indentation_level",
         "print_profile",
@@ -345,6 +357,7 @@
         "encode_item_header",
         "encode_location_reference_array",
         "encode_section_header_with_count",
+        "encode_string",
         "encode_uint64_t",
         "increment_indentation_level",
         "print_profile",
@@ -372,6 +385,7 @@
         "encode_item_header",
         "encode_location_reference_array",
         "encode_section_header_with_count",
+        "encode_string",
         "encode_uint64_t",
         "increment_indentation_level",
         "print_profile",
@@ -399,6 +413,7 @@
         "encode_item_header",
         "encode_location_reference_array",
         "encode_section_header_with_count",
+        "encode_string",
         "encode_uint64_t",
         "increment_indentation_level",
         "print_profile",
@@ -426,6 +441,7 @@
         "encode_item_header",
         "encode_location_reference_array",
         "encode_section_header_with_count",
+        "encode_string",
         "encode_uint64_t",
         "increment_indentation_level",
         "print_profile",
@@ -1773,6 +1789,66 @@
       "variadic": false
     },
     {
+      "arity": 3,
+      "function": "decode_location_entry",
+      "module": "cprofiles/cprof_decode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "decode_profile_entry",
+      "module": "cprofiles/cprof_decode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "decode_profile_into_scope",
+      "module": "cprofiles/cprof_decode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "decode_resource_profiles_entry",
+      "module": "cprofiles/cprof_decode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "decode_scope_profiles_entry",
+      "module": "cprofiles/cprof_decode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
       "arity": 1,
       "function": "decrement_indentation_level",
       "module": "cprofiles/cprof_encode_text.qv",
@@ -2172,6 +2248,20 @@
         "ptr<mut, u8>",
         "ptr<const, u8>",
         "usize"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 5,
+      "function": "encode_string",
+      "module": "cprofiles/cprof_encode_text.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
       ],
       "result": "i32",
       "variadic": false

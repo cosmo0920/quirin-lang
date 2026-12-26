@@ -170,3 +170,22 @@ contract {
     ensures normal resource_borrowed(db);
     ensures normal resource_return_none();
 };
+
+// `main.c:1948-1958`: reads atomic `db->u1.isInterrupted` without changing
+// ownership.
+extern fn sqlite3_is_interrupted(db: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(db);
+    ensures normal resource_return_none();
+};
+
+// `main.c:5074-5084`: returns 1 if database `zDbName` on `db` is read-only,
+// 0 if read/write, or -1 if not found.
+extern fn sqlite3_db_readonly(db: ptr<mut, u8>, zDbName: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(db);
+    ensures normal resource_borrowed(zDbName);
+    ensures normal resource_return_none();
+};

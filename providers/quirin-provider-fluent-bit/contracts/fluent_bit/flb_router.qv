@@ -195,3 +195,16 @@ contract {
     ensures normal resource_borrowed(config);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AI2):
+// - `flb_router_io_set` (`src/flb_router.c:192-279`): iterates `&config->inputs`
+//   and `&config->outputs`, connecting matching instances via
+//   `flb_router_connect` and applying `&config->input_routes` via
+//   `flb_router_apply_config`; never frees `config`, invokes no plugin
+//   callbacks, and returns `0` or `-1`. Borrows `config`.
+extern fn flb_router_io_set(config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

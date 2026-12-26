@@ -388,8 +388,8 @@
       "sha256": "dca42445a4aef614e727e7dbc2abf5038c6855f124ba2f831ebba802dcf8506f"
     },
     "msgpack/unpack.qv": {
-      "clause_count": 59,
-      "declaration_count": 17,
+      "clause_count": 72,
+      "declaration_count": 21,
       "declarations": [
         {
           "clauses": 3,
@@ -602,13 +602,66 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "msgpack_zone_new",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "msgpack_zone_free",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": true
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "msgpack_zone_init",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "msgpack_zone_is_empty",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "c7635bad418108cfbac5767695ef2640461b6c7bb061eb581ce64358e1be1aa5"
+      "sha256": "0af112d7dc9401a3802ea8e0e3b309cf7f92a7dc1727aa81fe1f6c8f4b6b5cfa"
     }
   },
   "outer_view": [],

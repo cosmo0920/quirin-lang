@@ -183,3 +183,82 @@ contract {
     ensures normal resource_borrowed(condition);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `helper_pack_string` (`plugins/filter_modify/modify.c:126-139`): packs
+//   `str` (or nil when `str == NULL`) into `packer`; borrows all arguments.
+// - `helper_msgpack_object_matches_regex` (`plugins/filter_modify/modify.c:531-560`),
+//   `kv_key_matches_regex` (`:562-566`),
+//   `kv_val_matches_regex` (`:568-572`),
+//   `kv_key_matches_regex_rule_key` (`:574-578`),
+//   `kv_key_does_not_match_regex_rule_key` (`:580-586`),
+//   `map_count_keys_matching_regex` (`:588-600`):
+//   read-only regex matchers over msgpack objects/maps without allocating or
+//   freeing; borrow all arguments.
+
+extern fn helper_pack_string(ctx: ptr<mut, u8>,
+                             packer: ptr<mut, u8>,
+                             str: ptr<const, u8>,
+                             len: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(packer);
+    ensures normal resource_borrowed(str);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+extern fn helper_msgpack_object_matches_regex(obj: ptr<mut, u8>,
+                                              regex: ptr<mut, u8>) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(obj);
+    ensures normal resource_borrowed(regex);
+    ensures normal resource_return_none();
+};
+
+extern fn kv_key_matches_regex(kv: ptr<mut, u8>,
+                               regex: ptr<mut, u8>) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(kv);
+    ensures normal resource_borrowed(regex);
+    ensures normal resource_return_none();
+};
+
+extern fn kv_val_matches_regex(kv: ptr<mut, u8>,
+                               regex: ptr<mut, u8>) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(kv);
+    ensures normal resource_borrowed(regex);
+    ensures normal resource_return_none();
+};
+
+extern fn kv_key_matches_regex_rule_key(kv: ptr<mut, u8>,
+                                        rule: ptr<mut, u8>) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(kv);
+    ensures normal resource_borrowed(rule);
+    ensures normal resource_return_none();
+};
+
+extern fn kv_key_does_not_match_regex_rule_key(kv: ptr<mut, u8>,
+                                               rule: ptr<mut, u8>) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(kv);
+    ensures normal resource_borrowed(rule);
+    ensures normal resource_return_none();
+};
+
+extern fn map_count_keys_matching_regex(map: ptr<mut, u8>,
+                                        regex: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(regex);
+    ensures normal resource_return_none();
+};

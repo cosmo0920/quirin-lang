@@ -230,3 +230,41 @@ contract {
     ensures normal resource_retained_by(conf, state);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AI4,
+// `src/config_format/flb_cf_yaml.c`, single `static` definitions across the
+// tree):
+// - `parse_int64` (`:2948-2961`): parses base-10 signed 64-bit integer via
+//   `strtoll`; writes `*out` and returns `0` on full valid parse, else returns
+//   `-1`. `out` (`int64_t *`) is spelled `ptr<mut, u8>` for LLP64 parity.
+// - `get_file_identity` (`:3290-3310`): stats open `FILE *file` and writes
+//   `state->device`/`state->inode`, returning `0` or `-1`. Borrows `file` and
+//   `state`.
+// - `compose_destroy` (`:3970-3986`): frees all nodes in `composition->nodes`
+//   and `composition->root.children` without freeing caller-owned
+//   `composition`. Borrows `composition`.
+extern fn parse_int64(input: ptr<const, u8>,
+                      out: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(input);
+    ensures normal resource_borrowed(out);
+    ensures normal resource_on_return(eq, 0, resource_written(out));
+    ensures normal resource_return_none();
+};
+
+extern fn get_file_identity(file: ptr<mut, u8>,
+                            state: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(file);
+    ensures normal resource_borrowed(state);
+    ensures normal resource_return_none();
+};
+
+extern fn compose_destroy(composition: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(composition);
+    ensures normal resource_return_none();
+};

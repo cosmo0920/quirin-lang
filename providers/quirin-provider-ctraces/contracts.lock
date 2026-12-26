@@ -60,6 +60,30 @@
       ]
     },
     {
+      "function": "convert_array_value",
+      "module": "ctraces/ctr_decode_opentelemetry.qv",
+      "contract_sha256": "cad998e189e969fb9a7273be9be9a55073a35f2b02f9975485716ab211ed27ce",
+      "pinned_at": "2026-12-26T00:48:50Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/ctraces/src/ctr_decode_opentelemetry.c",
+              "kind": "definition",
+              "declaration_sha256": "cb06b75b31dd8de0970b0cfd20b7ca2134048c108b89a13268a1c07c81d29e09",
+              "body_sha256": "67efdefa9255e159013f9cf51e35a446289b0aeee7988827a0980e6a78fb0181"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "convert_bool_value",
       "module": "ctraces/ctr_decode_opentelemetry.qv",
       "contract_sha256": "300fb808fa41e77642c45255f4387b9f6ae548c8f9440d9f8ac822ec040f3ed3",
@@ -126,6 +150,30 @@
               "kind": "definition",
               "declaration_sha256": "1a51c59a52230da2870eb313683e99cf3c3e9fd56bcb1a2efd83e92fc7a6b842",
               "body_sha256": "4747301c7525db98cfb377eebf9c0e5bd0620df65833954150f6cd425711203f"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "convert_kvlist_value",
+      "module": "ctraces/ctr_decode_opentelemetry.qv",
+      "contract_sha256": "b8faaefc6e90ce02ee29ef1589e9b69d0c6e306b27b1a44f6286421a62b9d75d",
+      "pinned_at": "2026-12-26T00:48:50Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/ctraces/src/ctr_decode_opentelemetry.c",
+              "kind": "definition",
+              "declaration_sha256": "6eae640313696fa5dc42e6ee6c90086300425dd8fd88585ebdf62f1a2dc3f359",
+              "body_sha256": "5e72bf5556860b467f80d8fca112cf436cb5559d28ba1f6fe41db28d147ef588"
             }
           ]
         }
@@ -4408,6 +4456,102 @@
               "kind": "definition",
               "declaration_sha256": "834aadcd082b0d8805aecf3ce22864b8803e3cee1153e1ded7c5a49fd361279e",
               "body_sha256": "62512aacc838b53b4ec0cdf8739b1b3841b7c50e72d1265553ac8e888d292760"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "format_event",
+      "module": "ctraces/ctr_encode_text.qv",
+      "contract_sha256": "286dd9dde0c7c71c493e97af9dccf2044cba3a44311a1940ba1d257af1028126",
+      "pinned_at": "2026-12-26T00:48:50Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/ctraces/src/ctr_encode_text.c",
+              "kind": "definition",
+              "declaration_sha256": "ae9eab7027a2d34891fc2f59a1a2425351ff465cefd10203341240c4493f8f77",
+              "body_sha256": "c88058333307ef1ba0e31d926e51c18f73e9afef142f5e0c1b6edc4d9383fc67"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "format_instrumentation_scope",
+      "module": "ctraces/ctr_encode_text.qv",
+      "contract_sha256": "8938db81bcaa6007d2accf54d3da8818ae4700448bd6619eab1acd73563bef1a",
+      "pinned_at": "2026-12-26T00:48:50Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/ctraces/src/ctr_encode_text.c",
+              "kind": "definition",
+              "declaration_sha256": "02ee8f5400db6285054784e35751de8274addc44b7c25951337ac365ee03ee06",
+              "body_sha256": "77176751174feba8f3693f43b2acc9e5f3e4a6539b49a21c23af1d74f528706a"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "format_resource",
+      "module": "ctraces/ctr_encode_text.qv",
+      "contract_sha256": "7a325bf6635a293ac03011cabc23882abd30ec2ee3fef0b3fe7b0c70ac8c77d8",
+      "pinned_at": "2026-12-26T00:48:50Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/ctraces/src/ctr_encode_text.c",
+              "kind": "definition",
+              "declaration_sha256": "9d93bedf90d88a50f0df1387e853557e03fcfef9d362cc9cf7d30da042db6296",
+              "body_sha256": "0af428581e700ab3860ecec1ec5baee6da068724af18ff4365fcfe46b508d69e"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "format_scope_spans",
+      "module": "ctraces/ctr_encode_text.qv",
+      "contract_sha256": "484578eb5b79c5326af0228144c518fc6ee9ae991524ea3ef558165821d9e41f",
+      "pinned_at": "2026-12-26T00:48:50Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/ctraces/src/ctr_encode_text.c",
+              "kind": "definition",
+              "declaration_sha256": "7c715126ce3c48f476899a490471b5ddd7052a9c5996d7a737326ec1b3f80f08",
+              "body_sha256": "4acf06417c776ef834f8869e84318ed23f6c00875ce10caabd5ba37d9c26e2f5"
             }
           ]
         }

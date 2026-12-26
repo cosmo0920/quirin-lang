@@ -87,3 +87,17 @@ contract {
     ensures normal resource_released(batches, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_encode_opentelemetry_batch.c:50-78`, static, unique
+// definition across the tree):
+// - `metric_view_destroy`: leading `if (metric == NULL) return;` guard, frees
+//   the active data-union wrapper (`gauge`/`sum`/`histogram`/
+//   `exponential_histogram`/`summary`), and calls `free(metric)`. Releases
+//   `metric` (`nullable`).
+extern fn metric_view_destroy(metric: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(metric, nullable);
+    ensures normal resource_return_none();
+};

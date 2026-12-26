@@ -74,3 +74,25 @@ contract {
     ensures normal resource_borrowed(session);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AI1):
+// - `http2_is_ipv6_literal` (`src/flb_http_client_http2.c:94-133`, static,
+//   unique across tree): unconditionally stores `*host_for_authority = host`
+//   (`:103`, where `host` may be NULL), optionally copies the pre-zone prefix
+//   into `address_buffer`, and tests IPv6 syntax via `inet_pton`. Borrows all
+//   parameters, unconditionally writes `*host_for_authority` with a
+//   `host`-derived pointer (`nullable`), and returns `FLB_TRUE`/`FLB_FALSE`.
+extern fn http2_is_ipv6_literal(host: ptr<const, u8>,
+                                address_buffer: ptr<mut, u8>,
+                                address_buffer_size: usize,
+                                host_for_authority: ptr<mut, ptr<const, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(host);
+    ensures normal resource_borrowed(address_buffer);
+    ensures normal resource_borrowed(address_buffer_size);
+    ensures normal resource_borrowed(host_for_authority);
+    ensures normal resource_written(host_for_authority);
+    ensures normal resource_out_derived(host_for_authority, host, nullable);
+    ensures normal resource_return_none();
+};

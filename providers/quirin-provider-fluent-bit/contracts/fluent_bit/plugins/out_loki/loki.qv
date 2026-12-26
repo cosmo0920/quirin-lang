@@ -194,3 +194,115 @@ contract {
     ensures normal resource_borrowed(out_size);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `get_tenant_id_from_record` (`plugins/out_loki/loki.c:1332-1366`): borrows
+//   `ctx`, `map`, and `warn`; destroys temporary `rval` on all paths and
+//   returns a fresh owned `flb_sds_t` or `NULL`.
+// - `tenant_id_matches` (`plugins/out_loki/loki.c:1368-1387`): compares two
+//   nullable `flb_sds_t` strings without allocating or freeing; borrows `left`
+//   and `right`.
+// - `get_effective_tenant_id` (`plugins/out_loki/loki.c:1389-1407`): borrows
+//   `ctx`, `record`, and `warn`; returns a fresh owned `flb_sds_t` from
+//   `get_tenant_id_from_record` or `flb_sds_create_len` or `NULL`.
+// - `payload_release` (`plugins/out_loki/loki.c:1793-1801`): frees `payload`
+//   via `flb_free` when `compressed != 0` or `flb_sds_destroy` otherwise (both
+//   accept `NULL`). Releases nullable `payload` and borrows `compressed`.
+// - `tenant_groups_destroy` (`plugins/out_loki/loki.c:1819-1833`): unlinks and
+//   frees all `flb_loki_tenant_group` entries in `groups` without freeing
+//   `groups`; borrows `groups`.
+// - `collect_tenant_groups` (`plugins/out_loki/loki.c:1835-1884`): initializes
+//   and destroys a stack-local `flb_log_event_decoder` on all paths, linking
+//   fresh tenant groups into `groups` and freeing temporary `tenant_id` on
+//   error or duplicate; borrows all arguments.
+// - `tenant_group_flush_status` (`plugins/out_loki/loki.c:2082-2092`): pure
+//   status flag mapping; borrows `ret`.
+// - `tenant_group_flush_result` (`plugins/out_loki/loki.c:2094-2119`): pure
+//   return-code mapping reading `ctx->out_tenant_id_key_error_handling`;
+//   borrows `ctx` and `status`.
+// - `release_remove_mpa_entries` (`plugins/out_loki/loki.c:2226-2239`):
+//   destroys each entry in `remove_mpa_list` without freeing the list head;
+//   borrows `remove_mpa_list`.
+
+extern fn get_tenant_id_from_record(ctx: ptr<mut, u8>,
+                                    map: ptr<mut, u8>,
+                                    warn: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(warn);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn tenant_id_matches(left: ptr<mut, u8>,
+                            right: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(left);
+    ensures normal resource_borrowed(right);
+    ensures normal resource_return_none();
+};
+
+extern fn get_effective_tenant_id(ctx: ptr<mut, u8>,
+                                  record: ptr<mut, u8>,
+                                  warn: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(record);
+    ensures normal resource_borrowed(warn);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn payload_release(payload: ptr<mut, u8>,
+                          compressed: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(payload, nullable);
+    ensures normal resource_borrowed(compressed);
+    ensures normal resource_return_none();
+};
+
+extern fn tenant_groups_destroy(groups: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(groups);
+    ensures normal resource_return_none();
+};
+
+extern fn collect_tenant_groups(ctx: ptr<mut, u8>,
+                                data: ptr<const, u8>,
+                                bytes: usize,
+                                groups: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_borrowed(groups);
+    ensures normal resource_return_none();
+};
+
+extern fn tenant_group_flush_status(ret: i32) -> u64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ret);
+    ensures normal resource_return_none();
+};
+
+extern fn tenant_group_flush_result(ctx: ptr<mut, u8>,
+                                    status: u64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(status);
+    ensures normal resource_return_none();
+};
+
+extern fn release_remove_mpa_entries(remove_mpa_list: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(remove_mpa_list);
+    ensures normal resource_return_none();
+};

@@ -7,10 +7,61 @@
   "fluent_bit_revision": "da48bebbd878116853252914d9766491449e770f",
   "pinned": [
     {
+      "function": "XXH_INLINE_XXH128_cmp",
+      "module": "cfl/xxhash.qv",
+      "contract_sha256": "463327fde8f39c3667e21ef31b31f734686ea37c6d826eeb2321de246e46aa1b",
+      "pinned_at": "2026-12-26T00:48:35Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": []
+        }
+      ]
+    },
+    {
       "function": "XXH_INLINE_XXH3_128bits_reset",
       "module": "cfl/xxhash.qv",
       "contract_sha256": "c69ee6a32824e26d82bc2fd9ca68a5beaedb995485fb813d7a9e1221300787bc",
       "pinned_at": "2026-12-26T00:20:40Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": []
+        }
+      ]
+    },
+    {
+      "function": "XXH_INLINE_XXH3_128bits_reset_withSeed",
+      "module": "cfl/xxhash.qv",
+      "contract_sha256": "c0851c8736a746faceb403232f7fb9528f2648f1d8d1d655efa9550b6e11c042",
+      "pinned_at": "2026-12-26T00:48:35Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": []
+        }
+      ]
+    },
+    {
+      "function": "XXH_INLINE_XXH3_128bits_update",
+      "module": "cfl/xxhash.qv",
+      "contract_sha256": "0107d3516c8802e629bd75d7502e1c036b167ed84f5890786e0431ff9180c21a",
+      "pinned_at": "2026-12-26T00:48:35Z",
       "identities": [
         {
           "reviewed_at": [
@@ -113,6 +164,23 @@
       "module": "cfl/xxhash.qv",
       "contract_sha256": "8280b7b625797800cd2cc047e34199ab9e66fa2891d4a4cdbd6e1128c80248b3",
       "pinned_at": "2026-12-25T23:23:56Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": []
+        }
+      ]
+    },
+    {
+      "function": "XXH_INLINE_XXH3_64bits_withSecretandSeed",
+      "module": "cfl/xxhash.qv",
+      "contract_sha256": "85f4020600e84357c8d89747c633010b63293cc2bd1797131247cbaaee6a77a0",
+      "pinned_at": "2026-12-26T00:48:35Z",
       "identities": [
         {
           "reviewed_at": [

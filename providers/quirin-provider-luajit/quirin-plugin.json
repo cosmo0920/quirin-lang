@@ -1233,7 +1233,10 @@
       "module": "luajit/call_debug.qv",
       "functions": [
         "luaL_loadbuffer",
+        "luaL_loadbufferx",
         "luaL_loadfile",
+        "luaL_loadfilex",
+        "luaL_loadstring",
         "lua_call",
         "lua_gethook",
         "lua_gethookcount",
@@ -1246,6 +1249,7 @@
         "lua_sethook",
         "lua_setlocal",
         "lua_setupvalue",
+        "lua_upvalueid",
         "lua_upvaluejoin"
       ],
       "package": "checkers/luajit-check"
@@ -1254,7 +1258,10 @@
       "module": "luajit/call_debug.qv",
       "functions": [
         "luaL_loadbuffer",
+        "luaL_loadbufferx",
         "luaL_loadfile",
+        "luaL_loadfilex",
+        "luaL_loadstring",
         "lua_call",
         "lua_gethook",
         "lua_gethookcount",
@@ -1267,6 +1274,7 @@
         "lua_sethook",
         "lua_setlocal",
         "lua_setupvalue",
+        "lua_upvalueid",
         "lua_upvaluejoin"
       ],
       "package": "checkers/luajit-check"
@@ -1275,7 +1283,10 @@
       "module": "luajit/call_debug.qv",
       "functions": [
         "luaL_loadbuffer",
+        "luaL_loadbufferx",
         "luaL_loadfile",
+        "luaL_loadfilex",
+        "luaL_loadstring",
         "lua_call",
         "lua_gethook",
         "lua_gethookcount",
@@ -1288,6 +1299,7 @@
         "lua_sethook",
         "lua_setlocal",
         "lua_setupvalue",
+        "lua_upvalueid",
         "lua_upvaluejoin"
       ],
       "package": "checkers/luajit-check"
@@ -1296,7 +1308,10 @@
       "module": "luajit/call_debug.qv",
       "functions": [
         "luaL_loadbuffer",
+        "luaL_loadbufferx",
         "luaL_loadfile",
+        "luaL_loadfilex",
+        "luaL_loadstring",
         "lua_call",
         "lua_gethook",
         "lua_gethookcount",
@@ -1309,6 +1324,7 @@
         "lua_sethook",
         "lua_setlocal",
         "lua_setupvalue",
+        "lua_upvalueid",
         "lua_upvaluejoin"
       ],
       "package": "checkers/luajit-check"
@@ -1317,7 +1333,10 @@
       "module": "luajit/call_debug.qv",
       "functions": [
         "luaL_loadbuffer",
+        "luaL_loadbufferx",
         "luaL_loadfile",
+        "luaL_loadfilex",
+        "luaL_loadstring",
         "lua_call",
         "lua_gethook",
         "lua_gethookcount",
@@ -1330,6 +1349,7 @@
         "lua_sethook",
         "lua_setlocal",
         "lua_setupvalue",
+        "lua_upvalueid",
         "lua_upvaluejoin"
       ],
       "package": "checkers/luajit-check"
@@ -1338,7 +1358,10 @@
       "module": "luajit/call_debug.qv",
       "functions": [
         "luaL_loadbuffer",
+        "luaL_loadbufferx",
         "luaL_loadfile",
+        "luaL_loadfilex",
+        "luaL_loadstring",
         "lua_call",
         "lua_gethook",
         "lua_gethookcount",
@@ -1351,6 +1374,7 @@
         "lua_sethook",
         "lua_setlocal",
         "lua_setupvalue",
+        "lua_upvalueid",
         "lua_upvaluejoin"
       ],
       "package": "checkers/luajit-check"
@@ -1359,7 +1383,10 @@
       "module": "luajit/call_debug.qv",
       "functions": [
         "luaL_loadbuffer",
+        "luaL_loadbufferx",
         "luaL_loadfile",
+        "luaL_loadfilex",
+        "luaL_loadstring",
         "lua_call",
         "lua_gethook",
         "lua_gethookcount",
@@ -1372,6 +1399,7 @@
         "lua_sethook",
         "lua_setlocal",
         "lua_setupvalue",
+        "lua_upvalueid",
         "lua_upvaluejoin"
       ],
       "package": "checkers/luajit-check"

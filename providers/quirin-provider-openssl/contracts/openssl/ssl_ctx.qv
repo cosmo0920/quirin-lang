@@ -1000,3 +1000,95 @@ contract {
     ensures normal resource_retained_by(arg, ctx);
     ensures normal resource_return_none();
 };
+
+// Card AI10-OpenSSL-Wave-16. SSL_CTX_get_max_early_data:
+// https://docs.openssl.org/3.5/man3/SSL_read_early_data/ (in
+// `doc-snapshots.json`). HISTORY (3.5): "All of the functions described above
+// were added in OpenSSL 1.1.1." DESCRIPTION (3.5): returns the maximum number
+// of bytes of early data that will be sent or accepted on `ctx`. Borrows `ctx`,
+// returns a scalar `uint32_t`, transfers or returns no custody, invokes no
+// callbacks.
+// Pinned prototype: `uint32_t SSL_CTX_get_max_early_data(const SSL_CTX *ctx)`
+// (openssl/ssl.h).
+extern fn SSL_CTX_get_max_early_data(ctx: ptr<const, u8>) -> u32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.1");
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+// Card AI10-OpenSSL-Wave-16. SSL_CTX_set_max_early_data:
+// https://docs.openssl.org/3.5/man3/SSL_read_early_data/ (in
+// `doc-snapshots.json`). HISTORY (3.5): "All of the functions described above
+// were added in OpenSSL 1.1.1." DESCRIPTION (3.5): sets the maximum number of
+// bytes of early data for `ctx` and returns 1 on success or 0 on failure.
+// Borrows `ctx`, transfers or returns no custody, invokes no callbacks.
+// Pinned prototype: `int SSL_CTX_set_max_early_data(SSL_CTX *ctx, uint32_t max_early_data)`
+// (openssl/ssl.h).
+extern fn SSL_CTX_set_max_early_data(ctx: ptr<mut, u8>, max_early_data: u32) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.1");
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(max_early_data);
+    ensures normal resource_return_none();
+};
+
+// Card AI10-OpenSSL-Wave-16. SSL_CTX_get_recv_max_early_data:
+// https://docs.openssl.org/3.5/man3/SSL_read_early_data/ (in
+// `doc-snapshots.json`). HISTORY (3.5): "All of the functions described above
+// were added in OpenSSL 1.1.1." DESCRIPTION (3.5): returns the maximum number
+// of bytes of early data that a server will accept on `ctx`. Borrows `ctx`,
+// returns a scalar `uint32_t`, transfers or returns no custody, invokes no
+// callbacks.
+// Pinned prototype: `uint32_t SSL_CTX_get_recv_max_early_data(const SSL_CTX *ctx)`
+// (openssl/ssl.h).
+extern fn SSL_CTX_get_recv_max_early_data(ctx: ptr<const, u8>) -> u32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.1");
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+// Card AI10-OpenSSL-Wave-16. SSL_CTX_set_recv_max_early_data:
+// https://docs.openssl.org/3.5/man3/SSL_read_early_data/ (in
+// `doc-snapshots.json`). HISTORY (3.5): "All of the functions described above
+// were added in OpenSSL 1.1.1." DESCRIPTION (3.5): sets the maximum number of
+// bytes of early data that a server will accept on `ctx` and returns 1 on
+// success or 0 on failure. Borrows `ctx`, transfers or returns no custody,
+// invokes no callbacks.
+// Pinned prototype: `int SSL_CTX_set_recv_max_early_data(SSL_CTX *ctx, uint32_t recv_max_early_data)`
+// (openssl/ssl.h).
+extern fn SSL_CTX_set_recv_max_early_data(ctx: ptr<mut, u8>, recv_max_early_data: u32) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.1");
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(recv_max_early_data);
+    ensures normal resource_return_none();
+};
+
+// Card AI10-OpenSSL-Wave-16. SSL_CTX_set0_security_ex_data:
+// https://docs.openssl.org/3.5/man3/SSL_CTX_set_security_level/ (in
+// `doc-snapshots.json`). HISTORY (3.5): "These functions were added in OpenSSL
+// 1.1.0." DESCRIPTION (3.5): stores the extra data pointer `ex` on `ctx` for
+// later security callback invocations (`resource_retained_by(ex, ctx)`);
+// caller keeps custody of `ex`. Invokes no callbacks.
+// Pinned prototype: `void SSL_CTX_set0_security_ex_data(SSL_CTX *ctx, void *ex)`
+// (openssl/ssl.h).
+extern fn SSL_CTX_set0_security_ex_data(ctx: ptr<mut, u8>, ex: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(ex);
+    ensures normal resource_retained_by(ex, ctx);
+    ensures normal resource_return_none();
+};

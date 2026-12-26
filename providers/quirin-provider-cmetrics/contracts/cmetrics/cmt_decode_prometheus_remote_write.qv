@@ -146,3 +146,21 @@ contract {
     ensures normal resource_borrowed(size);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_decode_prometheus_remote_write.c:1076-1127`, static,
+// unique definition across the tree):
+// - `next_field`: parses the next protobuf wire field from `[*pos, end)`,
+//   advancing `*pos` and populating `field->number`, `field->data`, and
+//   `field->size` without allocating or releasing memory. Borrows `pos`,
+//   `end`, and `field`; returns `0` or `-1`.
+extern fn next_field(pos: ptr<mut, ptr<const, u8>>,
+                     end: ptr<const, u8>,
+                     field: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pos);
+    ensures normal resource_borrowed(end);
+    ensures normal resource_borrowed(field);
+    ensures normal resource_return_none();
+};

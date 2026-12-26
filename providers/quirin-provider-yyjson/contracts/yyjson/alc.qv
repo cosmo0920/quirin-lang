@@ -36,3 +36,20 @@ contract {
     ensures normal resource_retained_by(buf, alc);
     ensures normal resource_return_none();
 };
+
+// `yyjson.c:2528-2542`: allocates a dynamic allocator handle via
+// `YYJSON_DEFAULT_ALC`, owned by the caller (released by `yyjson_alc_dyn_free`).
+extern fn yyjson_alc_dyn_new() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_owned(nullable);
+};
+
+// `yyjson.c:2544-2559`: releases `alc` and its internal chunk lists via
+// `YYJSON_DEFAULT_ALC` (NULL is a harmless no-op).
+extern fn yyjson_alc_dyn_free(alc: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(alc, nullable);
+    ensures normal resource_return_none();
+};

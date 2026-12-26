@@ -34,3 +34,88 @@ contract {
     ensures normal resource_borrowed(attributes);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `span_contains_attribute` (`plugins/processor_content_modifier/cm_traces.c:31-39`),
+//   `span_remove_attribute` (`:41-49`),
+//   `span_update_attribute` (`:51-66`),
+//   `span_insert_attribute` (`:68-81`),
+//   `span_transform_attribute` (`:83-100`),
+//   `span_convert_attribute` (`:102-138`),
+//   `span_rename_attribute` (`:140-180`):
+//   inspect or mutate `span->attr->kv` in place without freeing `span` or any
+//   caller-supplied string/key/callback arguments; borrow all arguments and
+//   return `FLB_TRUE` or `FLB_FALSE`.
+
+extern fn span_contains_attribute(span: ptr<mut, u8>,
+                                  name: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(span);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_none();
+};
+
+extern fn span_remove_attribute(span: ptr<mut, u8>,
+                                name: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(span);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_none();
+};
+
+extern fn span_update_attribute(span: ptr<mut, u8>,
+                                name: ptr<mut, u8>,
+                                value: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(span);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};
+
+extern fn span_insert_attribute(span: ptr<mut, u8>,
+                                name: ptr<mut, u8>,
+                                value: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(span);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};
+
+extern fn span_transform_attribute(span: ptr<mut, u8>,
+                                   name: ptr<mut, u8>,
+                                   transformer: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(span);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(transformer);
+    ensures normal resource_return_none();
+};
+
+extern fn span_convert_attribute(span: ptr<mut, u8>,
+                                 key: ptr<mut, u8>,
+                                 new_type: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(span);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(new_type);
+    ensures normal resource_return_none();
+};
+
+extern fn span_rename_attribute(span: ptr<mut, u8>,
+                                key: ptr<mut, u8>,
+                                new_name: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(span);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(new_name);
+    ensures normal resource_return_none();
+};

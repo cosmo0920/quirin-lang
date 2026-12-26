@@ -202,3 +202,30 @@ contract {
     ensures normal resource_borrowed(buf_size);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AI1):
+// - `route_payload_list_destroy` (`src/flb_input_log.c:947-961`, static,
+//   unique across tree): null-safe on `payloads`; iterates `payloads` with
+//   `cfl_list_foreach_safe` and destroys each `struct flb_route_payload` entry
+//   via `route_payload_destroy` (unlinking and freeing `tag`, `data`, and
+//   `payload`), leaving the caller's list head `payloads` intact; borrows
+//   `payloads`.
+// - `encode_chunk_record` (`src/flb_input_log.c:356-438`, static, unique
+//   across tree): encodes `record` metadata and body into `encoder`, freeing
+//   each temporary msgpack buffer (`mp_buf`) before returning; borrows
+//   `encoder` and `record`, returning `0` or `-1`.
+extern fn route_payload_list_destroy(payloads: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(payloads);
+    ensures normal resource_return_none();
+};
+
+extern fn encode_chunk_record(encoder: ptr<mut, u8>,
+                              record: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(encoder);
+    ensures normal resource_borrowed(record);
+    ensures normal resource_return_none();
+};

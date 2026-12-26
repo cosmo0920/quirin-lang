@@ -166,3 +166,36 @@ contract {
     ensures normal resource_borrowed(label_list);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_map.c`, static helpers with unique definitions across
+// the tree):
+// - `metric_labels_match` (`:171-194`): walks `metric->labels` comparing each
+//   `label->name` against `labels_val[index]` via `strcmp`; no allocations or
+//   releases. Borrows `metric`, `labels_count`, and `labels_val`.
+// - `metric_prepare_storage` (`:196-237`): when `metric != NULL && write_op`,
+//   lazily allocates `metric->hist_buckets` or `metric->sum_quantiles` owned
+//   by `metric`, and returns `metric` (or `NULL` on error). Borrows `map`,
+//   `metric`, and `write_op`; returns a nullable pointer borrowed from
+//   `metric`.
+extern fn metric_labels_match(metric: ptr<mut, u8>,
+                              labels_count: i32,
+                              labels_val: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(metric);
+    ensures normal resource_borrowed(labels_count);
+    ensures normal resource_borrowed(labels_val);
+    ensures normal resource_return_none();
+};
+
+extern fn metric_prepare_storage(map: ptr<mut, u8>,
+                                 metric: ptr<mut, u8>,
+                                 write_op: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(metric);
+    ensures normal resource_borrowed(write_op);
+    ensures normal resource_return_borrowed_from(metric, nullable);
+};

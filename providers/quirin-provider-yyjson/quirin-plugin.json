@@ -24,6 +24,8 @@
       "functions": [
         "yyjson_mut_doc_free",
         "yyjson_mut_doc_new",
+        "yyjson_mut_doc_set_str_pool_size",
+        "yyjson_mut_doc_set_val_pool_size",
         "yyjson_mut_write_opts"
       ],
       "package": "checkers/yyjson-check"
@@ -33,6 +35,8 @@
       "functions": [
         "yyjson_mut_doc_free",
         "yyjson_mut_doc_new",
+        "yyjson_mut_doc_set_str_pool_size",
+        "yyjson_mut_doc_set_val_pool_size",
         "yyjson_mut_write_opts"
       ],
       "package": "checkers/yyjson-check"
@@ -42,6 +46,8 @@
       "functions": [
         "yyjson_mut_doc_free",
         "yyjson_mut_doc_new",
+        "yyjson_mut_doc_set_str_pool_size",
+        "yyjson_mut_doc_set_val_pool_size",
         "yyjson_mut_write_opts"
       ],
       "package": "checkers/yyjson-check"
@@ -49,6 +55,8 @@
     {
       "module": "yyjson/alc.qv",
       "functions": [
+        "yyjson_alc_dyn_free",
+        "yyjson_alc_dyn_new",
         "yyjson_alc_pool_init"
       ],
       "package": "checkers/yyjson-check"

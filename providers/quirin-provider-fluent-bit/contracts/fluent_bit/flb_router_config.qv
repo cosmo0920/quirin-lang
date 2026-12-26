@@ -196,3 +196,33 @@ contract {
     ensures normal resource_borrowed(config);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AI2):
+// - `parse_signal_key` (`src/flb_router_config.c:205-256`, static, unique):
+//   pure read-only parser of delimited signal names (`logs`, `metrics`,
+//   `traces`, `any`) returning a `u32` bitmask. Borrows `key`.
+// - `parse_input_section` (`src/flb_router_config.c:1158-1280`, static,
+//   unique): parses `routes` and `processors` from `section`, allocates a
+//   `struct flb_input_routes` linked into `input_routes` on `1` and destroys
+//   it via `input_routes_destroy` on error (`-1`) or skip (`0`), never freeing
+//   any parameter. Borrows `section`, `input_routes`, `config`, and
+//   `input_index`.
+extern fn parse_signal_key(key: ptr<const, u8>) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(key);
+    ensures normal resource_return_none();
+};
+
+extern fn parse_input_section(section: ptr<mut, u8>,
+                              input_routes: ptr<mut, u8>,
+                              config: ptr<mut, u8>,
+                              input_index: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(section);
+    ensures normal resource_borrowed(input_routes);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(input_index);
+    ensures normal resource_return_none();
+};

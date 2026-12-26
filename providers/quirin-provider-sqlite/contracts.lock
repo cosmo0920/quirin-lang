@@ -714,6 +714,35 @@
       ]
     },
     {
+      "function": "sqlite3_db_readonly",
+      "module": "sqlite/db.qv",
+      "contract_sha256": "03b8f9fb552dd9cd176dd1a09bc388270fdcf281146cd05d48a4f18d3e189f26",
+      "pinned_at": "2026-12-26T00:48:50Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/sqlite/sqlite3.h",
+              "kind": "declaration",
+              "declaration_sha256": "4d723ea8cc31ab79adb443347fbe1b5e9ee62eb844d00528094e1720c4ccb7c3"
+            },
+            {
+              "path": "lib/sqlite/src/main.c",
+              "kind": "definition",
+              "declaration_sha256": "7b5db01adeeaa0819e0b3b94c7340ec1586ac165dcd2ce54d8f90430ff2aed81",
+              "body_sha256": "5325223479cd8a954749821ae2f8fba82412e54f841ad1d633be7c030a03f9fb"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "sqlite3_errcode",
       "module": "sqlite/db.qv",
       "contract_sha256": "f8ae2f0b25726781155d63fb86d0bfd9f10adbb5551030328cc20a6179c60342",
@@ -991,6 +1020,35 @@
       ]
     },
     {
+      "function": "sqlite3_is_interrupted",
+      "module": "sqlite/db.qv",
+      "contract_sha256": "1c8ffa05432f333167d2531fb192e09e9633737fa0eb31f7451e761a864b3d35",
+      "pinned_at": "2026-12-26T00:48:50Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/sqlite/sqlite3.h",
+              "kind": "declaration",
+              "declaration_sha256": "d24bd4b25159ee05bf527793c5a34e7b5cc76e75aba1fcbb6e14af01c3ac72ad"
+            },
+            {
+              "path": "lib/sqlite/src/main.c",
+              "kind": "definition",
+              "declaration_sha256": "7cc9a96de50bd5eb8dffadbae9bdf10a54b36c874913bf7c89c4936045fefd3b",
+              "body_sha256": "d0bd4d27e4a24f9f3a26b5ef3a9af068cee8c7f4e273fe69c22202014bea50e3"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "sqlite3_last_insert_rowid",
       "module": "sqlite/db.qv",
       "contract_sha256": "d19146b75ad0ec173f1f3a5ee7ff1031e2dcb6ffe4b6d84bf2487eee0e662a41",
@@ -1109,6 +1167,35 @@
               "kind": "definition",
               "declaration_sha256": "5a8248c49a2d2df63a1f575e72fa78469775c45623f9e5e199789bf0b3fba269",
               "body_sha256": "0d3236b3b1ca43e202bd565c298bc74ff02cec2d998a999c81adc3d2e0f2db96"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "sqlite3_memory_highwater",
+      "module": "sqlite/mem.qv",
+      "contract_sha256": "4eadc374e533167fdf3161b07023593621246462b74cdb3d04ff67a5250c611a",
+      "pinned_at": "2026-12-26T00:48:50Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/sqlite/sqlite3.h",
+              "kind": "declaration",
+              "declaration_sha256": "454e26d9f35049eac971dcac76dbe370438dbf1ba388898087f4b1ff76f2792c"
+            },
+            {
+              "path": "lib/sqlite/src/malloc.c",
+              "kind": "definition",
+              "declaration_sha256": "63822f8e7f162be2992034c46f2eb0a52ea2df9f5e710480fb899ebb848618cf",
+              "body_sha256": "5061104a2b64292164f74f3e74e4d005c37b4f9bf3921a48877334253a9aafe7"
             }
           ]
         }
@@ -1415,6 +1502,35 @@
               "kind": "definition",
               "declaration_sha256": "d9a4bcb791b11576a0f442dbf88dbf0bf5e4c5749c0704ffa31ca7bcf137dac4",
               "body_sha256": "6cc08dbb4f40aaa9cb412aee449f738fa64a6e73a0c61431e887f2301e8a904d"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "sqlite3_stmt_status",
+      "module": "sqlite/stmt.qv",
+      "contract_sha256": "e5dedc66959294535fb220135506cbf077cf7efe6ff8332098a5dba00935b952",
+      "pinned_at": "2026-12-26T00:48:50Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/sqlite/sqlite3.h",
+              "kind": "declaration",
+              "declaration_sha256": "7d032f73dce0ab6b7d0ede22e130396f4ea86caac21829a62bb4aca6d5eeb181"
+            },
+            {
+              "path": "lib/sqlite/src/vdbeapi.c",
+              "kind": "definition",
+              "declaration_sha256": "c15e325a78ea3690f7143e24292db36c5e6ca6f6d99b6435566440839fe2d563",
+              "body_sha256": "0ec98315b38beb0797f8d9948f65fb7c2717b48fd56b6c661a7afd574addc595"
             }
           ]
         }

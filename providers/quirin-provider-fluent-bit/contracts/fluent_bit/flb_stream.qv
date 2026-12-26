@@ -100,3 +100,60 @@ contract {
     ensures normal resource_borrowed(stream);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AI3):
+// Remaining header-inline stream flag/keepalive/shutdown helpers
+// (`include/fluent-bit/flb_stream.h`, unique across the tree). None allocates,
+// frees, or retains pointers:
+// - `flb_stream_is_shutting_down` (`:53-56`): reads
+//   `stream->config->is_shutting_down`.
+// - `flb_stream_set_flags` (`:87-90`): assigns `stream->flags = flags`.
+// - `flb_stream_disable_flags` (`:102-105`): clears `flag` in `stream->flags`.
+// - `flb_stream_enable_keepalive` (`:122-125`): enables `FLB_IO_TCP_KA`.
+// - `flb_stream_disable_keepalive` (`:127-130`): clears `FLB_IO_TCP_KA`.
+// - `flb_stream_is_keepalive` (`:132-135`): tests `FLB_IO_TCP_KA`.
+extern fn flb_stream_is_shutting_down(stream: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_stream_set_flags(stream: ptr<mut, u8>,
+                               flags: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_stream_disable_flags(stream: ptr<mut, u8>,
+                                   flag: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_borrowed(flag);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_stream_enable_keepalive(stream: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_stream_disable_keepalive(stream: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_stream_is_keepalive(stream: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_return_none();
+};

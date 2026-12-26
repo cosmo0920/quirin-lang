@@ -319,3 +319,18 @@ contract {
     ensures normal resource_borrowed(hash);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AI4,
+// `src/multiline/flb_ml.c:1054-1138`, `static`, unique):
+// - `flb_msgpack_object_hash_internal`: recursively feeds `object`'s fields
+//   into `state` via `cfl_hash_64bits_update` without allocating, freeing, or
+//   retaining pointers; returns `0` (or nonzero on error). Borrows `state` and
+//   `object`.
+extern fn flb_msgpack_object_hash_internal(state: ptr<mut, u8>,
+                                           object: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(state);
+    ensures normal resource_borrowed(object);
+    ensures normal resource_return_none();
+};

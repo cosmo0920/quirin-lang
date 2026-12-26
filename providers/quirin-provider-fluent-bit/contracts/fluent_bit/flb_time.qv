@@ -211,3 +211,65 @@ contract {
     ensures normal resource_borrowed(reader);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AI3):
+// Header-inline `struct flb_time` helpers (`include/fluent-bit/flb_time.h`,
+// unique across the tree). None allocates, frees, or retains pointers:
+// - `flb_time_zero` (`:84-88`): zeroes `tm->tm.tv_sec` and `tm->tm.tv_nsec`;
+//   borrows `tm`.
+// - `flb_time_copy` (`:96-100`): copies `src->tm` fields into `dst->tm`;
+//   borrows `dst` and `src`.
+// - `flb_time_is_valid_eventtime` (`:102-111`): read-only range check on
+//   `tm->tm.tv_sec` and `tm->tm.tv_nsec`; borrows `tm`, returns `i32`.
+// - `flb_time_from_uint64` (`:113-146`): returns `-1` when `dst == NULL` or on
+//   `time_t` overflow; otherwise writes `dst->tm` and returns `0`.
+// - `flb_time_from_double` (`:148-152`): writes `dst->tm` from `d`; borrows
+//   `dst` and `d`.
+// - `flb_time_equal` (`:154-156`): read-only comparison of `t0->tm` and
+//   `t1->tm`; borrows `t0` and `t1`, returns `i32`.
+extern fn flb_time_zero(tm: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tm);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_time_copy(dst: ptr<mut, u8>, src: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(dst);
+    ensures normal resource_borrowed(src);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_time_is_valid_eventtime(tm: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tm);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_time_from_uint64(dst: ptr<mut, u8>, value: u64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(dst);
+    ensures normal resource_on_return(eq, 0, resource_written(dst));
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_time_from_double(dst: ptr<mut, u8>, d: f64) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(dst);
+    ensures normal resource_borrowed(d);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_time_equal(t0: ptr<mut, u8>, t1: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(t0);
+    ensures normal resource_borrowed(t1);
+    ensures normal resource_return_none();
+};

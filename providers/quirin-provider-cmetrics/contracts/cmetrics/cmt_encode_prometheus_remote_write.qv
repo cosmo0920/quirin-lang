@@ -208,3 +208,20 @@ contract {
     ensures normal resource_borrowed(value);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_encode_prometheus_remote_write.c:1208-1287`, unique
+// definition across the tree):
+// - `pack_complex_type`: temporarily links a stack-local `additional_label`
+//   onto `map->label_keys` for summary/histogram/exp-histogram maps, packs
+//   each sample via `pack_complex_metric_sample`, and unlinks
+//   `additional_label` before returning status `i32`. Borrows `context` and
+//   `map`.
+extern fn pack_complex_type(context: ptr<mut, u8>,
+                            map: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_return_none();
+};

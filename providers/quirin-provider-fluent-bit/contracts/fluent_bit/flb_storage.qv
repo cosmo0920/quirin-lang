@@ -257,3 +257,15 @@ contract {
     ensures normal resource_borrowed(ctx);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AI3):
+// - `flb_storage_get_type` (`include/fluent-bit/flb_storage.h:63-75`, unique
+//   across the tree): switches on `storage_type` and returns a static string
+//   literal or `NULL`. Allocates and frees nothing; returned pointer is not
+//   caller-owned.
+extern fn flb_storage_get_type(storage_type: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(storage_type);
+    ensures normal resource_return_none();
+};

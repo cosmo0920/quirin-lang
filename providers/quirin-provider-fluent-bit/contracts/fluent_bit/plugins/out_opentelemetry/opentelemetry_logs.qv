@@ -72,3 +72,175 @@ contract {
     ensures normal resource_borrowed(kind);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `get_otlp_group_identity_hashes`
+//   (`plugins/out_opentelemetry/opentelemetry_logs.c:303-317`): computes
+//   resource and scope hashes into `*resource_hash` and `*scope_hash` without
+//   allocating or freeing; borrows all arguments.
+// - `pack_trace_id` (`plugins/out_opentelemetry/opentelemetry_logs.c:486-534`),
+//   `pack_span_id` (`plugins/out_opentelemetry/opentelemetry_logs.c:536-585`):
+//   borrow all arguments; allocate `trace_id.data`/`span_id.data` owned by
+//   `log_record`, freeing and nulling on hex parse failure.
+// - `free_log_records`
+//   (`plugins/out_opentelemetry/opentelemetry_logs.c:882-918`): guards
+//   `if (logs == NULL)`, destroys each `logs[index]` entry and its interior
+//   fields without freeing `logs` itself; borrows `logs` and `log_count`.
+// - `release_sent_log_records`
+//   (`plugins/out_opentelemetry/opentelemetry_logs.c:925-948`): destroys sent
+//   log record elements inside each scope without freeing `export_logs`;
+//   borrows `export_logs`.
+// - `free_resource_logs`
+//   (`plugins/out_opentelemetry/opentelemetry_logs.c:950-1020`): guards
+//   `if (resource_logs == NULL)`, frees all nested resources, scopes, and log
+//   records, and calls `flb_free(resource_logs)`. Releases nullable
+//   `resource_logs` and borrows `resource_count`.
+// - `logs_flush_to_otel`
+//   (`plugins/out_opentelemetry/opentelemetry_logs.c:1021-1053`): allocates a
+//   temporary protobuf `body`, posts it via `opentelemetry_post`, and calls
+//   `flb_free(body)`; borrows all arguments.
+// - `set_resource_attributes` (`:1055-1080`),
+//   `set_resource_schema_url` (`:1082-1108`),
+//   `set_scope_schema_url` (`:1110-1136`),
+//   `set_scope_name` (`:1138-1161`),
+//   `set_scope_version` (`:1163-1186`),
+//   `set_scope_attributes` (`:1188-1213`): extract a temporary `flb_ra_value`,
+//   destroy it on every path, and populate interior fields owned by the target
+//   resource/scope struct; borrow all arguments.
+
+extern fn get_otlp_group_identity_hashes(group_body: ptr<mut, u8>,
+                                         resource_hash: ptr<mut, u8>,
+                                         scope_hash: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(group_body);
+    ensures normal resource_borrowed(resource_hash);
+    ensures normal resource_borrowed(scope_hash);
+    ensures normal resource_return_none();
+};
+
+extern fn pack_trace_id(ctx: ptr<mut, u8>,
+                        log_record: ptr<mut, u8>,
+                        ra_val: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(log_record);
+    ensures normal resource_borrowed(ra_val);
+    ensures normal resource_return_none();
+};
+
+extern fn pack_span_id(ctx: ptr<mut, u8>,
+                       log_record: ptr<mut, u8>,
+                       ra_val: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(log_record);
+    ensures normal resource_borrowed(ra_val);
+    ensures normal resource_return_none();
+};
+
+extern fn free_log_records(logs: ptr<mut, u8>,
+                           log_count: usize) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(logs);
+    ensures normal resource_borrowed(log_count);
+    ensures normal resource_return_none();
+};
+
+extern fn release_sent_log_records(export_logs: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(export_logs);
+    ensures normal resource_return_none();
+};
+
+extern fn free_resource_logs(resource_logs: ptr<mut, u8>,
+                             resource_count: usize) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(resource_logs, nullable);
+    ensures normal resource_borrowed(resource_count);
+    ensures normal resource_return_none();
+};
+
+extern fn logs_flush_to_otel(ctx: ptr<mut, u8>,
+                             event_chunk: ptr<mut, u8>,
+                             out_flush: ptr<mut, u8>,
+                             export_logs: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(event_chunk);
+    ensures normal resource_borrowed(out_flush);
+    ensures normal resource_borrowed(export_logs);
+    ensures normal resource_return_none();
+};
+
+extern fn set_resource_attributes(ra: ptr<mut, u8>,
+                                  map: ptr<mut, u8>,
+                                  resource: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ra);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(resource);
+    ensures normal resource_return_none();
+};
+
+extern fn set_resource_schema_url(ra: ptr<mut, u8>,
+                                  map: ptr<mut, u8>,
+                                  resource: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ra);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(resource);
+    ensures normal resource_return_none();
+};
+
+extern fn set_scope_schema_url(ra: ptr<mut, u8>,
+                               map: ptr<mut, u8>,
+                               scope_log: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ra);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(scope_log);
+    ensures normal resource_return_none();
+};
+
+extern fn set_scope_name(ra: ptr<mut, u8>,
+                         map: ptr<mut, u8>,
+                         scope: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ra);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(scope);
+    ensures normal resource_return_none();
+};
+
+extern fn set_scope_version(ra: ptr<mut, u8>,
+                            map: ptr<mut, u8>,
+                            scope: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ra);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(scope);
+    ensures normal resource_return_none();
+};
+
+extern fn set_scope_attributes(ra: ptr<mut, u8>,
+                               map: ptr<mut, u8>,
+                               scope: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ra);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(scope);
+    ensures normal resource_return_none();
+};

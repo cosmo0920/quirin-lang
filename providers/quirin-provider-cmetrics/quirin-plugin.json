@@ -73,6 +73,7 @@
         "create_map_label",
         "decode_histogram_time_series",
         "decode_numerical_time_series",
+        "next_field",
         "reserve_bytes"
       ],
       "module": "cmetrics/cmt_decode_prometheus_remote_write.qv",
@@ -129,6 +130,7 @@
         "batch_ensure_scope",
         "batches_append",
         "cmt_encode_opentelemetry_destroy_batches",
+        "metric_view_destroy",
         "metrics_batch_view_destroy"
       ],
       "module": "cmetrics/cmt_encode_opentelemetry_batch.qv",
@@ -156,6 +158,7 @@
         "destroy_prometheus_label_list",
         "destroy_prometheus_sample_list",
         "pack_basic_metric_sample",
+        "pack_complex_type",
         "pack_metric_metadata",
         "render_remote_write_context_to_sds"
       ],
@@ -287,6 +290,7 @@
         "legacy_child",
         "legacy_family",
         "legacy_type_root",
+        "prune_legacy_family",
         "restore_native_metadata",
         "sift_down",
         "visit_maps"
@@ -460,7 +464,9 @@
         "cmt_map_metrics_expire",
         "destroy_label_list",
         "map_metric_get_unlocked",
-        "metric_index_resize"
+        "metric_index_resize",
+        "metric_labels_match",
+        "metric_prepare_storage"
       ],
       "module": "cmetrics/resource_map.qv",
       "package": "checkers/cmetrics-check"

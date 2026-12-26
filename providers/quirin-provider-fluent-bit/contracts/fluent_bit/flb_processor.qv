@@ -313,3 +313,44 @@ contract {
     ensures normal resource_borrowed(config);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AI2):
+// - `processor_restore_variant_properties` (`src/flb_processor.c:50-59`,
+//   static, unique): walks `&ins->variant_properties`, restoring each
+//   `entry->property->val = (void *) entry->value`; allocates, frees, and
+//   retains nothing. Borrows `ins`.
+// - `evaluate_condition_for_log_event` (`src/flb_processor.c:514-537`, static,
+//   unique): converts `log_event->metadata` and `log_event->body` into
+//   temporary `cfl_object`s, evaluates `flb_condition_evaluate(condition,
+//   &record)`, destroys both temporary `cfl_object`s on every path, and
+//   returns `FLB_TRUE`/`FLB_FALSE`. Borrows `condition` and `log_event`.
+// - `input_group_flags` (`src/flb_processor.c:1929-1935`, static, unique):
+//   lazily scans `data[0..data_size]` via `flb_mp_log_group_boundaries` into
+//   `*cache` when `*cache < 0` and returns `*cache`. Borrows all arguments
+//   (`cache` typed `ptr<mut, u8>` per LLP64 int-out-param rule).
+extern fn processor_restore_variant_properties(ins: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_none();
+};
+
+extern fn evaluate_condition_for_log_event(condition: ptr<mut, u8>,
+                                           log_event: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(condition);
+    ensures normal resource_borrowed(log_event);
+    ensures normal resource_return_none();
+};
+
+extern fn input_group_flags(cache: ptr<mut, u8>,
+                            data: ptr<mut, u8>,
+                            data_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cache);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(data_size);
+    ensures normal resource_return_none();
+};

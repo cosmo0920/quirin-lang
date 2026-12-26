@@ -38,7 +38,12 @@
     {
       "functions": [
         "cprof_decode_opentelemetry_create",
-        "cprof_decode_opentelemetry_destroy"
+        "cprof_decode_opentelemetry_destroy",
+        "decode_location_entry",
+        "decode_profile_entry",
+        "decode_profile_into_scope",
+        "decode_resource_profiles_entry",
+        "decode_scope_profiles_entry"
       ],
       "module": "cprofiles/cprof_decode_opentelemetry.qv",
       "package": "checkers/cprofiles-check"
@@ -46,7 +51,12 @@
     {
       "functions": [
         "cprof_decode_opentelemetry_create",
-        "cprof_decode_opentelemetry_destroy"
+        "cprof_decode_opentelemetry_destroy",
+        "decode_location_entry",
+        "decode_profile_entry",
+        "decode_profile_into_scope",
+        "decode_resource_profiles_entry",
+        "decode_scope_profiles_entry"
       ],
       "module": "cprofiles/cprof_decode_opentelemetry.qv",
       "package": "checkers/cprofiles-check"
@@ -292,6 +302,7 @@
         "encode_item_header",
         "encode_location_reference_array",
         "encode_section_header_with_count",
+        "encode_string",
         "encode_uint64_t",
         "increment_indentation_level",
         "print_profile",
@@ -319,6 +330,7 @@
         "encode_item_header",
         "encode_location_reference_array",
         "encode_section_header_with_count",
+        "encode_string",
         "encode_uint64_t",
         "increment_indentation_level",
         "print_profile",
@@ -346,6 +358,7 @@
         "encode_item_header",
         "encode_location_reference_array",
         "encode_section_header_with_count",
+        "encode_string",
         "encode_uint64_t",
         "increment_indentation_level",
         "print_profile",
@@ -373,6 +386,7 @@
         "encode_item_header",
         "encode_location_reference_array",
         "encode_section_header_with_count",
+        "encode_string",
         "encode_uint64_t",
         "increment_indentation_level",
         "print_profile",
@@ -400,6 +414,7 @@
         "encode_item_header",
         "encode_location_reference_array",
         "encode_section_header_with_count",
+        "encode_string",
         "encode_uint64_t",
         "increment_indentation_level",
         "print_profile",
@@ -427,6 +442,7 @@
         "encode_item_header",
         "encode_location_reference_array",
         "encode_section_header_with_count",
+        "encode_string",
         "encode_uint64_t",
         "increment_indentation_level",
         "print_profile",

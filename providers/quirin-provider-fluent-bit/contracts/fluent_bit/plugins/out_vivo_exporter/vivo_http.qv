@@ -164,3 +164,22 @@ contract {
     ensures normal resource_borrowed(snapshot);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `stream_get_query_properties`
+//   (`plugins/out_vivo_exporter/vivo_http.c:45-108`): parses `from`, `to`,
+//   and `limit` integers from `request->query_string` into `*from`, `*to`,
+//   and `*limit` without allocating or freeing; borrows all arguments.
+
+extern fn stream_get_query_properties(request: ptr<mut, u8>,
+                                      from: ptr<mut, u8>,
+                                      to: ptr<mut, u8>,
+                                      limit: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(request);
+    ensures normal resource_borrowed(from);
+    ensures normal resource_borrowed(to);
+    ensures normal resource_borrowed(limit);
+    ensures normal resource_return_none();
+};

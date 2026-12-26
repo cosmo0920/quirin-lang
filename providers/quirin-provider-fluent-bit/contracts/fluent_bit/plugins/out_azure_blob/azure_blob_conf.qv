@@ -39,3 +39,22 @@ contract {
     ensures normal resource_borrowed(ctx);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `flb_azure_blob_process_remote_configuration_payload`
+//   (`plugins/out_azure_blob/azure_blob_conf.c:145-304`): packs JSON `payload`
+//   into temporary `msgpack_body`, unpacks into stack-local `unpacked_root`,
+//   updates overridden SDS fields owned by `context`, and destroys
+//   `unpacked_root` and frees `msgpack_body` on every path after packing;
+//   borrows all arguments.
+
+extern fn flb_azure_blob_process_remote_configuration_payload(context: ptr<mut, u8>,
+                                                              payload: ptr<mut, u8>,
+                                                              payload_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(payload);
+    ensures normal resource_borrowed(payload_size);
+    ensures normal resource_return_none();
+};

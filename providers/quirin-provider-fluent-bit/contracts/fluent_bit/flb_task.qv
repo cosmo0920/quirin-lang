@@ -199,3 +199,96 @@ contract {
     ensures normal resource_borrowed(ins);
     ensures normal resource_return_borrowed_from(task, nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AI3):
+// Header-inline `struct flb_task` lock, predicate, and route-status helpers
+// (`include/fluent-bit/flb_task.h`, unique across the tree). None allocates,
+// frees, or retains pointers:
+// - `flb_task_is_releasable` (`:206-210`): read-only check of `task->users`,
+//   `task->deferred_routes`, and `&task->retries`.
+// - `flb_task_acquire_lock` (`:237-240`): `pthread_mutex_lock(&task->lock)`.
+// - `flb_task_release_lock` (`:242-245`): `pthread_mutex_unlock(&task->lock)`.
+// - `flb_task_get_active_route_count` (`:247-264`): counts active entries in
+//   `&task->routes`.
+// - `flb_task_set_route_data` (`:307-325`): updates scalar `route->records`
+//   and `route->bytes` for the route matching `o_ins`.
+// - `flb_task_get_route_data` (`:327-350`): returns `-1` if `records == NULL`,
+//   `bytes == NULL`, or `o_ins` is absent; otherwise writes `*records` and
+//   `*bytes` and returns `0`.
+// - `flb_task_activate_route` (`:419-424`): sets matching route status to
+//   `FLB_TASK_ROUTE_ACTIVE`.
+// - `flb_task_deactivate_route` (`:426-431`): sets matching route status to
+//   `FLB_TASK_ROUTE_INACTIVE`.
+extern fn flb_task_is_releasable(task: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(task);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_task_acquire_lock(task: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(task);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_task_release_lock(task: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(task);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_task_get_active_route_count(task: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(task);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_task_set_route_data(task: ptr<mut, u8>,
+                                  o_ins: ptr<mut, u8>,
+                                  records: i32,
+                                  bytes: usize) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(task);
+    ensures normal resource_borrowed(o_ins);
+    ensures normal resource_borrowed(records);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_task_get_route_data(task: ptr<mut, u8>,
+                                  o_ins: ptr<mut, u8>,
+                                  records: ptr<mut, u8>,
+                                  bytes: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(task);
+    ensures normal resource_borrowed(o_ins);
+    ensures normal resource_borrowed(records);
+    ensures normal resource_on_return(eq, 0, resource_written(records));
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_on_return(eq, 0, resource_written(bytes));
+    ensures normal resource_return_none();
+};
+
+extern fn flb_task_activate_route(task: ptr<mut, u8>,
+                                  o_ins: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(task);
+    ensures normal resource_borrowed(o_ins);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_task_deactivate_route(task: ptr<mut, u8>,
+                                    o_ins: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(task);
+    ensures normal resource_borrowed(o_ins);
+    ensures normal resource_return_none();
+};

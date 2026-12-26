@@ -57,3 +57,23 @@ contract {
     ensures normal resource_borrowed(err);
     ensures normal resource_return_owned(nullable);
 };
+
+// `yyjson.c:2643-2648`: configures `doc->str_pool.chunk_size` without
+// allocating or changing ownership.
+extern fn yyjson_mut_doc_set_str_pool_size(doc: ptr<mut, u8>, len: usize) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(doc);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+// `yyjson.c:2650-2655`: configures `doc->val_pool.chunk_size` without
+// allocating or changing ownership.
+extern fn yyjson_mut_doc_set_val_pool_size(doc: ptr<mut, u8>, count: usize) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(doc);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_return_none();
+};

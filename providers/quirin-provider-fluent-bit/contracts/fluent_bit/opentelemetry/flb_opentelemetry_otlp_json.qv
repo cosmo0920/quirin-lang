@@ -347,3 +347,93 @@ contract {
     ensures normal resource_borrowed(pretty);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AI4,
+// `src/opentelemetry/flb_opentelemetry_otlp_json.c`, single `static`
+// definitions across the tree):
+// - `create_number_data_point_json` (`:2594-2643`): allocates a `doc`-owned
+//   mutable JSON object (`flb_json_mut_obj(doc)`), populates common fields and
+//   `asInt`/`asDouble` by value/copy from borrowed `cmt`/`map`/`sample`, and
+//   returns the `doc`-owned node or `NULL`.
+// - `create_summary_data_point_json` (`:2645-2690`): allocates a `doc`-owned
+//   mutable JSON object and quantile array from borrowed
+//   `cmt`/`map`/`sample`/`summary`, returning the `doc`-owned node or `NULL`.
+// - `create_histogram_data_point_json` (`:2692-2758`): allocates a `doc`-owned
+//   mutable JSON object and copied bucket/bound arrays from borrowed
+//   `cmt`/`map`/`sample`/`histogram`, returning the `doc`-owned node or `NULL`.
+// - `create_exp_histogram_data_point_json` (`:2760-2872`): obtains a local
+//   `struct cmt_exp_histogram_snapshot`, destroys it on every return path,
+//   populates a `doc`-owned mutable JSON object by value/copy from borrowed
+//   `cmt`/`map`/`sample`, and returns the `doc`-owned node or `NULL`.
+// - `create_metric_json` (`:2874-3038`): allocates a `doc`-owned mutable JSON
+//   metric object, copies `name`/`description`/`unit` via
+//   `flb_json_mut_obj_add_str[n]` (which delegate to
+//   `flb_json_mut_obj_add_strncpy` in `src/flb_json.c:1769-1799`), copies
+//   metadata and data points into `doc`, and returns the `doc`-owned node or
+//   `NULL`.
+extern fn create_number_data_point_json(doc: ptr<mut, u8>,
+                                        cmt: ptr<mut, u8>,
+                                        map: ptr<mut, u8>,
+                                        sample: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(doc);
+    ensures normal resource_borrowed(cmt);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(sample);
+    ensures normal resource_return_borrowed_from(doc, nullable);
+};
+
+extern fn create_summary_data_point_json(doc: ptr<mut, u8>,
+                                         cmt: ptr<mut, u8>,
+                                         map: ptr<mut, u8>,
+                                         sample: ptr<mut, u8>,
+                                         summary: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(doc);
+    ensures normal resource_borrowed(cmt);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(sample);
+    ensures normal resource_borrowed(summary);
+    ensures normal resource_return_borrowed_from(doc, nullable);
+};
+
+extern fn create_histogram_data_point_json(doc: ptr<mut, u8>,
+                                           cmt: ptr<mut, u8>,
+                                           map: ptr<mut, u8>,
+                                           sample: ptr<mut, u8>,
+                                           histogram: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(doc);
+    ensures normal resource_borrowed(cmt);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(sample);
+    ensures normal resource_borrowed(histogram);
+    ensures normal resource_return_borrowed_from(doc, nullable);
+};
+
+extern fn create_exp_histogram_data_point_json(doc: ptr<mut, u8>,
+                                               cmt: ptr<mut, u8>,
+                                               map: ptr<mut, u8>,
+                                               sample: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(doc);
+    ensures normal resource_borrowed(cmt);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(sample);
+    ensures normal resource_return_borrowed_from(doc, nullable);
+};
+
+extern fn create_metric_json(doc: ptr<mut, u8>,
+                             cmt: ptr<mut, u8>,
+                             map: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(doc);
+    ensures normal resource_borrowed(cmt);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_return_borrowed_from(doc, nullable);
+};

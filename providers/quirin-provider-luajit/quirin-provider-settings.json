@@ -1231,7 +1231,10 @@
     {
       "functions": [
         "luaL_loadbuffer",
+        "luaL_loadbufferx",
         "luaL_loadfile",
+        "luaL_loadfilex",
+        "luaL_loadstring",
         "lua_call",
         "lua_gethook",
         "lua_gethookcount",
@@ -1244,6 +1247,7 @@
         "lua_sethook",
         "lua_setlocal",
         "lua_setupvalue",
+        "lua_upvalueid",
         "lua_upvaluejoin"
       ],
       "module": "luajit/call_debug.qv",
@@ -1252,7 +1256,10 @@
     {
       "functions": [
         "luaL_loadbuffer",
+        "luaL_loadbufferx",
         "luaL_loadfile",
+        "luaL_loadfilex",
+        "luaL_loadstring",
         "lua_call",
         "lua_gethook",
         "lua_gethookcount",
@@ -1265,6 +1272,7 @@
         "lua_sethook",
         "lua_setlocal",
         "lua_setupvalue",
+        "lua_upvalueid",
         "lua_upvaluejoin"
       ],
       "module": "luajit/call_debug.qv",
@@ -1273,7 +1281,10 @@
     {
       "functions": [
         "luaL_loadbuffer",
+        "luaL_loadbufferx",
         "luaL_loadfile",
+        "luaL_loadfilex",
+        "luaL_loadstring",
         "lua_call",
         "lua_gethook",
         "lua_gethookcount",
@@ -1286,6 +1297,7 @@
         "lua_sethook",
         "lua_setlocal",
         "lua_setupvalue",
+        "lua_upvalueid",
         "lua_upvaluejoin"
       ],
       "module": "luajit/call_debug.qv",
@@ -1294,7 +1306,10 @@
     {
       "functions": [
         "luaL_loadbuffer",
+        "luaL_loadbufferx",
         "luaL_loadfile",
+        "luaL_loadfilex",
+        "luaL_loadstring",
         "lua_call",
         "lua_gethook",
         "lua_gethookcount",
@@ -1307,6 +1322,7 @@
         "lua_sethook",
         "lua_setlocal",
         "lua_setupvalue",
+        "lua_upvalueid",
         "lua_upvaluejoin"
       ],
       "module": "luajit/call_debug.qv",
@@ -1315,7 +1331,10 @@
     {
       "functions": [
         "luaL_loadbuffer",
+        "luaL_loadbufferx",
         "luaL_loadfile",
+        "luaL_loadfilex",
+        "luaL_loadstring",
         "lua_call",
         "lua_gethook",
         "lua_gethookcount",
@@ -1328,6 +1347,7 @@
         "lua_sethook",
         "lua_setlocal",
         "lua_setupvalue",
+        "lua_upvalueid",
         "lua_upvaluejoin"
       ],
       "module": "luajit/call_debug.qv",
@@ -1336,7 +1356,10 @@
     {
       "functions": [
         "luaL_loadbuffer",
+        "luaL_loadbufferx",
         "luaL_loadfile",
+        "luaL_loadfilex",
+        "luaL_loadstring",
         "lua_call",
         "lua_gethook",
         "lua_gethookcount",
@@ -1349,6 +1372,7 @@
         "lua_sethook",
         "lua_setlocal",
         "lua_setupvalue",
+        "lua_upvalueid",
         "lua_upvaluejoin"
       ],
       "module": "luajit/call_debug.qv",
@@ -1357,7 +1381,10 @@
     {
       "functions": [
         "luaL_loadbuffer",
+        "luaL_loadbufferx",
         "luaL_loadfile",
+        "luaL_loadfilex",
+        "luaL_loadstring",
         "lua_call",
         "lua_gethook",
         "lua_gethookcount",
@@ -1370,6 +1397,7 @@
         "lua_sethook",
         "lua_setlocal",
         "lua_setupvalue",
+        "lua_upvalueid",
         "lua_upvaluejoin"
       ],
       "module": "luajit/call_debug.qv",
@@ -1532,8 +1560,45 @@
       "variadic": false
     },
     {
+      "arity": 5,
+      "function": "luaL_loadbufferx",
+      "module": "luajit/call_debug.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "usize",
+        "ptr<const, u8>",
+        "ptr<const, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
       "arity": 2,
       "function": "luaL_loadfile",
+      "module": "luajit/call_debug.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "luaL_loadfilex",
+      "module": "luajit/call_debug.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "ptr<const, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "luaL_loadstring",
       "module": "luajit/call_debug.qv",
       "parameters": [
         "ptr<mut, u8>",
@@ -2422,6 +2487,18 @@
         "i32"
       ],
       "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "lua_upvalueid",
+      "module": "luajit/call_debug.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32",
+        "i32"
+      ],
+      "result": "ptr<mut, u8>",
       "variadic": false
     },
     {

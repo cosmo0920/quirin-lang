@@ -445,3 +445,14 @@ contract {
     ensures normal resource_borrowed(config);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AI3):
+// - `flb_upstream_is_shutting_down` (`include/fluent-bit/flb_upstream.h:94-97`,
+//   unique across the tree): delegates to `flb_stream_is_shutting_down(&u->base)`.
+//   No allocations, frees, or pointer retention; borrows `u`.
+extern fn flb_upstream_is_shutting_down(u: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(u);
+    ensures normal resource_return_none();
+};
