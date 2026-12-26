@@ -41,6 +41,16 @@ import QCore.Vectors.NestedTaskWorkersVectors
 #print axioms QCore.NestedTaskWorkers.encode_bound
 #print axioms QCore.NestedTaskWorkers.depth_four_fits_u32
 
+-- Card CONF-NESTED-WORKERS-SURFACE: the value surface (a stack cell or raw
+-- pointer refuses), and the ordered queue: its replay never depends on the
+-- values carried, and it never outgrows the emitted capacity.
+#print axioms QCore.NestedTaskWorkers.surfaceAdmitted_iff
+#print axioms QCore.NestedTaskWorkers.stack_cell_is_refused
+#print axioms QCore.NestedTaskWorkers.raw_pointer_is_refused
+#print axioms QCore.NestedTaskWorkers.position_bound_covers_spawn_and_join
+#print axioms QCore.NestedTaskWorkers.queue_map
+#print axioms QCore.NestedTaskWorkers.queue_within_bound
+
 -- The single-source decision vectors.
 #print axioms QCore.Vectors.NestedTaskWorkersVectors.can_complete_vectors_hold
 #print axioms QCore.Vectors.NestedTaskWorkersVectors.child_identity_vectors_hold
@@ -48,3 +58,7 @@ import QCore.Vectors.NestedTaskWorkersVectors
 #print axioms QCore.Vectors.NestedTaskWorkersVectors.can_complete_vectors_count
 #print axioms QCore.Vectors.NestedTaskWorkersVectors.child_identity_vectors_count
 #print axioms QCore.Vectors.NestedTaskWorkersVectors.ordinal_admitted_vectors_count
+#print axioms QCore.Vectors.NestedTaskWorkersVectors.surface_admitted_vectors_hold
+#print axioms QCore.Vectors.NestedTaskWorkersVectors.diagnostics_per_position_vectors_hold
+#print axioms QCore.Vectors.NestedTaskWorkersVectors.surface_admitted_vectors_count
+#print axioms QCore.Vectors.NestedTaskWorkersVectors.diagnostics_per_position_vectors_count

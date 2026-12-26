@@ -483,9 +483,6 @@ pub fn emit_task_c11_with_source_lines(
     // runtime. Every other module keeps every byte it had.
     let nested = crate::task_execution::has_nested_workers(module);
     for fragment in &mut fragments {
-        if nested && fragment.key == "task.runtime" {
-            fragment.text = nested_runtime(&fragment.text);
-        }
         if nested && fragment.key == "task.capacities" {
             writeln!(
                 fragment.text,
@@ -499,6 +496,13 @@ pub fn emit_task_c11_with_source_lines(
         }
         if !record_results.is_empty() && fragment.key == "task.runtime" {
             fragment.text = record_runtime(&fragment.text, &record_results);
+        }
+        // Card CONF-NESTED-WORKERS-SURFACE: the nested rewrite applies last,
+        // to whichever runtime the module's values chose, so every log call
+        // the fixed-width, typed-payload and record rewrites added enters the
+        // task's own queue too.
+        if nested && fragment.key == "task.runtime" {
+            fragment.text = nested_runtime(&fragment.text, !payloads.is_empty());
         }
         // A typed payload implies the fixed-width surface, and so does a
         // fixed-width result, so without a record result this is exactly the
@@ -1787,7 +1791,13 @@ fn replace_once(text: &str, old: &str, new: &str) -> String {
 ///    checker's `NESTED_ORDINAL_LIMIT` makes it unreachable.
 /// 3. **Collection names its collector.** `qcore_task_collect` and
 ///    `qcore_task_log_result` take the collecting context.
-fn nested_runtime(runtime: &str) -> String {
+///
+/// `runtime` is [`RUNTIME`] or its fixed-width, typed-payload or record form
+/// (card CONF-NESTED-WORKERS-SURFACE). Those forms keep every anchor below;
+/// `typed_payloads` says the runtime also carries the typed Buffer event's own
+/// dispatch, which must enter the same queue. A queued event is copied whole,
+/// so a value's bits and type name reach the root unchanged.
+fn nested_runtime(runtime: &str, typed_payloads: bool) -> String {
     let mut text = replace_once(
         runtime,
         "    struct qcore_buffer_event events[QCORE_BUFFER_EVENT_CAPACITY];
@@ -1818,6 +1828,19 @@ fn nested_runtime(runtime: &str) -> String {
     qcore_buffer_log_event(context, context->identity, event);
 ",
     );
+    if typed_payloads {
+        text = replace_once(
+            &text,
+            "    if (context->identity == 0) qcore_buffer_log_event(0, event);
+    else {
+        if (context->event_count >= QCORE_BUFFER_EVENT_CAPACITY) abort();
+        context->events[context->event_count++] = event;
+    }
+",
+            "    qcore_buffer_log_event(context, context->identity, event);
+",
+        );
+    }
     text = replace_once(
         &text,
         "static void qcore_task_log_result(uint64_t identity, struct qcore_task_result result) {",
@@ -1901,18 +1924,35 @@ fn nested_bodies(source: &str) -> String {
         .collect()
 }
 
+/// The most diagnostics one instruction or terminator of a nested module can
+/// queue (card CONF-NESTED-WORKERS-SURFACE), where `arguments` is the largest
+/// parameter count and `record_leaves` the largest record's leaf count: a
+/// creation logs itself and one line per loan or lease; a join logs a result
+/// (a record's header and one line per leaf), a join and one return per loan
+/// or lease. Bound to `QCore.NestedTaskWorkers.diagnosticsPerPosition` by
+/// `nested_task_workers.vectors.json`.
+pub fn nested_diagnostics_per_position(arguments: usize, record_leaves: usize) -> usize {
+    arguments + record_leaves + 2
+}
+
 /// The queue capacity of the nested runtime (card CONF-15): a bound on the
 /// diagnostics one non-root task's queue can hold — its own body's, at most
-/// `capacity + 2` per instruction or terminator (a creation logs itself and
-/// one line per loan or lease; a join logs a result, a join and one return per
-/// loan or lease), plus the whole queue of every child it can create, which it
+/// [`nested_diagnostics_per_position`] per instruction or terminator, plus the whole queue of every child it can create, which it
 /// replays at the join. The spawn graph is acyclic by then, so the recursion
 /// ends; an overflow at run time aborts rather than drop a line.
+/// `QCore.NestedTaskWorkers.queue_within_bound` is the model's statement.
 fn nested_diag_capacity(module: &crate::task_execution::TaskModule, capacity: usize) -> usize {
+    let leaves = module
+        .records
+        .values()
+        .map(|record| record.leaves.len())
+        .max()
+        .unwrap_or(0);
+    let per_position = nested_diagnostics_per_position(capacity, leaves);
     fn bound(
         id: usize,
         module: &crate::task_execution::TaskModule,
-        capacity: usize,
+        per_position: usize,
         memo: &mut BTreeMap<usize, usize>,
     ) -> usize {
         if let Some(known) = memo.get(&id) {
@@ -1922,7 +1962,7 @@ fn nested_diag_capacity(module: &crate::task_execution::TaskModule, capacity: us
         let own = function
             .blocks
             .values()
-            .map(|block| (block.instructions.len() + 1) * (capacity + 2))
+            .map(|block| (block.instructions.len() + 1) * per_position)
             .sum::<usize>();
         let children = function
             .blocks
@@ -1931,7 +1971,7 @@ fn nested_diag_capacity(module: &crate::task_execution::TaskModule, capacity: us
                 TerminatorKind::TrySpawn { worker, .. } => Some(worker),
                 _ => None,
             })
-            .map(|worker| bound(worker, module, capacity, memo))
+            .map(|worker| bound(worker, module, per_position, memo))
             .sum::<usize>();
         memo.insert(id, own + children);
         own + children
@@ -1941,7 +1981,7 @@ fn nested_diag_capacity(module: &crate::task_execution::TaskModule, capacity: us
         .functions
         .keys()
         .filter(|id| **id != module.entry)
-        .map(|id| bound(*id, module, capacity, &mut memo))
+        .map(|id| bound(*id, module, per_position, &mut memo))
         .max()
         .unwrap_or(1)
         .max(1)

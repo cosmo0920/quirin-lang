@@ -351,4 +351,107 @@ theorem depth_four_fits_u32 (path : List Nat) (admitted : admittedPath path)
   have : (256 : Nat) ^ 4 = 4294967296 := by decide
   omega
 
+/-! ## The value surface and the ordered queue (CONF-NESTED-WORKERS-SURFACE) -/
+
+/-- The value surface of a module with nested workers: a stack cell or a raw
+pointer refuses it, and nothing else about its value types does. Bound to
+`qcore_core::task_execution::nested_surface_admitted`. -/
+def surfaceAdmitted (stackCells rawPointers : Bool) : Bool :=
+  !stackCells && !rawPointers
+
+theorem surfaceAdmitted_iff (stackCells rawPointers : Bool) :
+    surfaceAdmitted stackCells rawPointers = true ↔
+      stackCells = false ∧ rawPointers = false := by
+  cases stackCells <;> cases rawPointers <;> simp [surfaceAdmitted]
+
+theorem stack_cell_is_refused (rawPointers : Bool) :
+    surfaceAdmitted true rawPointers = false := by
+  simp [surfaceAdmitted]
+
+theorem raw_pointer_is_refused (stackCells : Bool) :
+    surfaceAdmitted stackCells true = false := by
+  simp [surfaceAdmitted]
+
+/-- The most diagnostics one position of a task body queues: a spawn or a
+result header, a join, one line per loan or lease and one per record leaf.
+Bound to `qcore_core::task_c_emit::nested_diagnostics_per_position`. -/
+def diagnosticsPerPosition (arguments recordLeaves : Nat) : Nat :=
+  arguments + recordLeaves + 2
+
+/-- What a creation logs: itself and one line per loan or lease. -/
+def spawnLines (loans : Nat) : Nat := 1 + loans
+
+/-- What a join logs itself: the result (a header and one line per leaf), the
+join, and one return per loan or lease. -/
+def joinLines (loans leaves : Nat) : Nat := 1 + leaves + 1 + loans
+
+theorem position_bound_covers_spawn_and_join {arguments recordLeaves loans leaves : Nat}
+    (fewLoans : loans ≤ arguments) (fewLeaves : leaves ≤ recordLeaves) :
+    spawnLines loans ≤ diagnosticsPerPosition arguments recordLeaves ∧
+      joinLines loans leaves ≤ diagnosticsPerPosition arguments recordLeaves := by
+  unfold spawnLines joinLines diagnosticsPerPosition
+  omega
+
+/-- One task's run as its queue sees it: positions that log events, and
+collections, each replaying the child's whole queue before the join's own
+lines. The event type is a parameter: an `i32`, a fixed-width value's bits
+with its type name, and a record leaf are all events. -/
+inductive Body (α : Type) where
+  | done
+  | emit (events : List α) (rest : Body α)
+  | collect (child : Body α) (lines : List α) (rest : Body α)
+
+/-- The queue a task holds when it completes. -/
+def queue : Body α → List α
+  | .done => []
+  | .emit events rest => events ++ queue rest
+  | .collect child lines rest => queue child ++ (lines ++ queue rest)
+
+/-- Apply `f` to every event of a body and of its whole subtree. -/
+def Body.map (f : α → β) : Body α → Body β
+  | .done => .done
+  | .emit events rest => .emit (events.map f) (rest.map f)
+  | .collect child lines rest => .collect (child.map f) (lines.map f) (rest.map f)
+
+/-- **The replay is payload-agnostic.** Relabelling the events of a subtree and
+then replaying it is replaying it and then relabelling: which events reach the
+collector, and in which order, never depends on the values they carry. -/
+theorem queue_map (f : α → β) (body : Body α) :
+    queue (body.map f) = (queue body).map f := by
+  induction body with
+  | done => rfl
+  | emit events rest ih => simp [Body.map, queue, ih]
+  | collect child lines rest childIh restIh => simp [Body.map, queue, childIh, restIh]
+
+/-- Every position logs at most `bound` events. -/
+def Within (bound : Nat) : Body α → Prop
+  | .done => True
+  | .emit events rest => events.length ≤ bound ∧ Within bound rest
+  | .collect child lines rest => Within bound child ∧ lines.length ≤ bound ∧ Within bound rest
+
+/-- The capacity the emitter computes: `bound` per position, plus the child's
+whole capacity at each collection. -/
+def capacity (bound : Nat) : Body α → Nat
+  | .done => 0
+  | .emit _ rest => bound + capacity bound rest
+  | .collect child _ rest => capacity bound child + (bound + capacity bound rest)
+
+/-- **The queue never overflows its capacity**, so the runtime's overflow
+abort is unreachable for a body whose positions respect the bound. -/
+theorem queue_within_bound (bound : Nat) (body : Body α) (within : Within bound body) :
+    (queue body).length ≤ capacity bound body := by
+  induction body with
+  | done => simp [queue, capacity]
+  | emit events rest ih =>
+    have tail := ih within.2
+    have head := within.1
+    simp only [queue, capacity, List.length_append]
+    omega
+  | collect child lines rest childIh restIh =>
+    have below := childIh within.1
+    have head := within.2.1
+    have tail := restIh within.2.2
+    simp only [queue, capacity, List.length_append]
+    omega
+
 end QCore.NestedTaskWorkers

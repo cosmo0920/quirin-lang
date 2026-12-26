@@ -1351,8 +1351,9 @@ impl Runtime<'_> {
                             self.ledger
                                 .rollback(task, reservation)
                                 .map_err(|e| format!("{e:?}"))?;
-                            self.events
-                                .push(TaskEvent::CreateFailed { worker: *worker });
+                            // Card CONF-NESTED-WORKERS-SURFACE: a nested worker's failed
+                            // creation is an event of its own queue, in program order.
+                            self.buffer_event(task, TaskEvent::CreateFailed { worker: *worker });
                             block_id = *spawn_error;
                         }
                     }
