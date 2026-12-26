@@ -77,17 +77,20 @@
 //! [`check_task_mutex_share`], the judgment admits
 //! `(OwnedBuffer, ShareUnderMutex)` through `TransferClass`'s `mediated_under`
 //! direction, and [`crate::transfer::MUTEX_SHARING_GAP`] reads
-//! `requestable: true`. Its code is unchanged by that card. No C is
-//! emitted, no native run is made, and no statement is made about contention,
+//! `requestable: true`. Its code is unchanged by that card. Card
+//! `MUTEX-SHARE-CROSS-TASK-BUFFER-ROUTE` adds the certificate recheck
+//! ([`recheck_task_mutex_share_certificate`]) and renders the admitted traces
+//! in [`crate::task_mutex_c_emit`]. No statement is made about contention,
 //! data races or the C memory model. The Buffer's payload is one whole-payload
 //! atom ([`payload`]): the task route's Buffer has no extent and its reads and
 //! writes are whole-payload, so no finer footprint is representable.
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::mutex_invariant::{
-    AccessFootprint, AccessKind, FULL_ACCESS, GuardId, InvariantId, InvariantWitness, MutexId,
-    MutexInvariantCertificate, MutexInvariantDiagnostic, MutexInvariantEvent,
-    MutexInvariantProgram, ShareGrant, check_mutex_invariant_program,
+    AccessFootprint, AccessKind, CertificateRecheckError, FULL_ACCESS, GuardId, InvariantId,
+    InvariantWitness, MutexId, MutexInvariantCertificate, MutexInvariantDiagnostic,
+    MutexInvariantEvent, MutexInvariantProgram, ShareGrant, check_mutex_invariant_program,
+    recheck_mutex_invariant_certificate,
 };
 use crate::scoped_tasks::{
     Custodian, ROOT_TASK, ResourceState, ScopedTaskLedger, TaskLedgerError, TaskOutcome, TaskState,
@@ -737,6 +740,169 @@ pub fn check_task_mutex_share(
         shares,
         mediated_reaches,
     })
+}
+
+/// Why a published [`TaskMutexShareCertificate`] does not hold of its trace.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TaskMutexShareRecheckError {
+    /// The custody kernel refuses the event at this index.
+    KernelRefuses { event: usize },
+    /// The kernel ends with a Buffer in custody, a live generation or an
+    /// outstanding share.
+    KernelUnfinished,
+    /// A field of the certificate is not the one the kernel derives.
+    FieldMismatch { field: &'static str },
+    /// The mutex certificate does not recheck over the projection.
+    Mutex(Vec<CertificateRecheckError>),
+    /// The composed check refuses the trace.
+    Refused(TaskMutexShareRefusal),
+}
+
+/// Recheck a published certificate against its trace.
+///
+/// Two derivations are required to agree with it. The first is a second,
+/// separate implementation of the custody kernel — `QCore.TaskMutexShare.kstep`
+/// over association lists, sharing no state and no code with
+/// [`check_task_mutex_share`] except the three gates Lean binds — which
+/// derives the event count, the ledger acts, the shares and the mediated
+/// reaches. The second is the mutex model's own recheck over the projection.
+/// The ledger's scope and completion rules are not in the kernel, so the
+/// composed check is run again as well.
+pub fn recheck_task_mutex_share_certificate(
+    trace: &[ComposedEvent],
+    certificate: &TaskMutexShareCertificate,
+) -> Result<(), TaskMutexShareRecheckError> {
+    use TaskMutexShareRecheckError as Error;
+    let mut custody: Vec<(BufferId, ComposedTask)> = Vec::new();
+    let mut generations: Vec<(MutexId, BufferId)> = Vec::new();
+    let mut outstanding: Vec<(ComposedTask, MutexShare)> = Vec::new();
+    let mut ledger_acts = 0usize;
+    let mut shares = Vec::new();
+    let mut mediated = Vec::new();
+    for (index, event) in trace.iter().enumerate() {
+        let refuses = Error::KernelRefuses { event: index };
+        ledger_acts += match event {
+            ComposedEvent::Acquire { buffer } => {
+                custody.push((*buffer, ROOT_TASK as ComposedTask));
+                1
+            }
+            ComposedEvent::EnterScope { .. }
+            | ComposedEvent::ExitScope { .. }
+            | ComposedEvent::Complete { .. } => 1,
+            ComposedEvent::Protect {
+                task,
+                mutex,
+                buffer,
+                ..
+            } => {
+                if !custody.contains(&(*buffer, *task))
+                    || generations.iter().any(|(live, _)| live == mutex)
+                {
+                    return Err(refuses);
+                }
+                generations.push((*mutex, *buffer));
+                1
+            }
+            ComposedEvent::Spawn {
+                parent,
+                child,
+                shares: declared,
+                ..
+            } => {
+                for share in declared {
+                    let gate = share_gate(
+                        generations.iter().any(|(live, _)| *live == share.mutex),
+                        generations.contains(&(share.mutex, share.buffer)),
+                        custody.contains(&(share.buffer, *parent)),
+                    );
+                    if gate != ShareGate::Admit {
+                        return Err(refuses);
+                    }
+                    shares.push(AdmittedShare {
+                        event: index,
+                        parent: *parent,
+                        child: *child,
+                        share: *share,
+                    });
+                }
+                outstanding.extend(declared.iter().map(|share| (*child, *share)));
+                2
+            }
+            ComposedEvent::Lock { .. }
+            | ComposedEvent::OpenInvariant { .. }
+            | ComposedEvent::CloseInvariant { .. }
+            | ComposedEvent::Unlock { .. } => 0,
+            ComposedEvent::Access {
+                task,
+                buffer,
+                access,
+                guard,
+            } => match reach_gate(
+                custody.contains(&(*buffer, *task)),
+                outstanding
+                    .iter()
+                    .any(|(holder, share)| holder == task && share.buffer == *buffer),
+            ) {
+                ReachGate::Custodian => 1,
+                ReachGate::Mediated => {
+                    mediated.push(MediatedReach {
+                        event: index,
+                        task: *task,
+                        buffer: *buffer,
+                        access: *access,
+                        guard: *guard,
+                    });
+                    0
+                }
+                ReachGate::Undeclared => return Err(refuses),
+            },
+            ComposedEvent::Join { child, .. } => {
+                outstanding.retain(|(holder, _)| holder != child);
+                1
+            }
+            ComposedEvent::Unprotect { mutex, .. } => {
+                if !release_gate(outstanding.iter().any(|(_, share)| share.mutex == *mutex)) {
+                    return Err(refuses);
+                }
+                generations.retain(|(live, _)| live != mutex);
+                0
+            }
+            ComposedEvent::Drop { task, buffer } => {
+                if !release_gate(outstanding.iter().any(|(_, share)| share.buffer == *buffer))
+                    || !custody.contains(&(*buffer, *task))
+                {
+                    return Err(refuses);
+                }
+                custody.retain(|(live, _)| live != buffer);
+                1
+            }
+        };
+    }
+    if !(custody.is_empty() && generations.is_empty() && outstanding.is_empty()) {
+        return Err(Error::KernelUnfinished);
+    }
+    for (field, agrees) in [
+        (
+            "composed_events",
+            trace.len() == certificate.composed_events,
+        ),
+        ("ledger_acts", ledger_acts == certificate.ledger_acts),
+        ("shares", shares == certificate.shares),
+        ("mediated_reaches", mediated == certificate.mediated_reaches),
+    ] {
+        if !agrees {
+            return Err(Error::FieldMismatch { field });
+        }
+    }
+    recheck_mutex_invariant_certificate(&project_mutex_program(trace), &certificate.mutex)
+        .map_err(Error::Mutex)?;
+    match check_task_mutex_share(trace) {
+        Ok(derived) if derived == *certificate => Ok(()),
+        Ok(_) => Err(Error::FieldMismatch {
+            field: "certificate",
+        }),
+        Err(refusal) => Err(Error::Refused(refusal)),
+    }
 }
 
 #[cfg(test)]

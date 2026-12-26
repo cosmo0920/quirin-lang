@@ -36,6 +36,10 @@ guarded; a contract module is lowered only on the sequential route and a
 closure only on the two scoped-task routes. The Rust rows are pinned to
 `driverTable` by `source_routes::tests` (trust boundary 28).
 
+Card **MUTEX-SHARE-CROSS-TASK-BUFFER-ROUTE** (row 5, `source.task-mutex.v1`):
+a module the row does not select is dispatched as before the card, and the row
+takes modules from the mutex row only.
+
 Card **W48-QR-EXTERN-ROUTE-UNREAD-RECORD-DECLARATION**
 (`SourceRoute::records`, applied after the lowering by
 `refuse_unread_records`): a module declaring a record type is admitted only
@@ -83,6 +87,10 @@ The Rust rules are pinned to `driverRecordRules` by
 #print axioms QCore.RouteSelection.dispatch_and_socket_contract_names_socket
 #print axioms QCore.RouteSelection.restated_list_named_event
 #print axioms QCore.RouteSelection.dispatch_and_socket_executable_lowered
+#print axioms QCore.RouteSelection.an_unselected_row_changes_nothing
+#print axioms QCore.RouteSelection.outside_the_task_mutex_shape_nothing_moves
+#print axioms QCore.RouteSelection.later_rows_have_other_names
+#print axioms QCore.RouteSelection.the_task_mutex_row_takes_only_from_the_mutex_row
 #print axioms QCore.RouteSelection.record_admitted_only_where_read
 #print axioms QCore.RouteSelection.record_free_module_unmoved
 #print axioms QCore.RouteSelection.refused_lowering_unmoved

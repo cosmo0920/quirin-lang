@@ -63,6 +63,7 @@ use qcore_verifier_host::VerifierRegistry;
 
 mod loop_summary;
 mod source_routes;
+mod task_mutex_route;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SourceFile {
@@ -223,6 +224,10 @@ pub enum CheckedSourceModule {
     /// certificate is the evidence; the lowered program is retained beside it so
     /// a consumer can re-derive rather than believe it.
     CheckedMutexGuards(Box<CheckedMutexGuardModule>),
+    /// One entry function and its workers checked under
+    /// `source.task-mutex.v1`: every CFG path's composed trace, with one
+    /// certificate per path, each rechecked before publication.
+    TaskMutexShare(Box<qcore_frontend::source_task_mutex::CheckedTaskMutexModule>),
     /// One entry function checked under `FlatEpochBoundV1`. The certificate is
     /// the evidence; the lowered epoch is retained beside it so a consumer can
     /// re-derive rather than believe it.
@@ -564,6 +569,7 @@ impl CheckedSourceModule {
             Self::ScopedTasks(_)
             | Self::BitfieldTasks(_)
             | Self::CheckedMutexGuards(_)
+            | Self::TaskMutexShare(_)
             | Self::CheckedEpochBound(_)
             | Self::ComposedEpochTasks(_)
             | Self::ExternCalls(_)
@@ -591,6 +597,7 @@ impl CheckedSourceModule {
             | Self::Sequential(_)
             | Self::BitfieldTasks(_)
             | Self::CheckedMutexGuards(_)
+            | Self::TaskMutexShare(_)
             | Self::CheckedEpochBound(_)
             | Self::ComposedEpochTasks(_)
             | Self::ExternCalls(_)
@@ -615,6 +622,7 @@ impl CheckedSourceModule {
             | Self::Sequential(_)
             | Self::ScopedTasks(_)
             | Self::BitfieldTasks(_)
+            | Self::TaskMutexShare(_)
             | Self::CheckedEpochBound(_)
             | Self::ComposedEpochTasks(_)
             | Self::ExternCalls(_)
@@ -632,6 +640,16 @@ impl CheckedSourceModule {
         }
     }
 
+    /// The checked paths and certificates of a `source.task-mutex.v1` module.
+    pub fn as_task_mutex_share(
+        &self,
+    ) -> Option<&qcore_frontend::source_task_mutex::CheckedTaskMutexModule> {
+        match self {
+            Self::TaskMutexShare(module) => Some(module),
+            _ => None,
+        }
+    }
+
     /// The certificate of a module whose whole checked evidence is the flat
     /// epoch. A composed epoch answers `None` here for the same reason
     /// `as_scoped_tasks` does.
@@ -643,6 +661,7 @@ impl CheckedSourceModule {
             | Self::ScopedTasks(_)
             | Self::BitfieldTasks(_)
             | Self::CheckedMutexGuards(_)
+            | Self::TaskMutexShare(_)
             | Self::ComposedEpochTasks(_)
             | Self::ExternCalls(_)
             | Self::StandardIo(_)
@@ -667,6 +686,7 @@ impl CheckedSourceModule {
             | Self::ScopedTasks(_)
             | Self::BitfieldTasks(_)
             | Self::CheckedMutexGuards(_)
+            | Self::TaskMutexShare(_)
             | Self::CheckedEpochBound(_)
             | Self::ExternCalls(_)
             | Self::StandardIo(_)
@@ -691,6 +711,7 @@ impl CheckedSourceModule {
             | Self::ScopedTasks(_)
             | Self::BitfieldTasks(_)
             | Self::CheckedMutexGuards(_)
+            | Self::TaskMutexShare(_)
             | Self::CheckedEpochBound(_)
             | Self::ComposedEpochTasks(_)
             | Self::StandardIo(_)
@@ -715,6 +736,7 @@ impl CheckedSourceModule {
             | Self::ScopedTasks(_)
             | Self::BitfieldTasks(_)
             | Self::CheckedMutexGuards(_)
+            | Self::TaskMutexShare(_)
             | Self::CheckedEpochBound(_)
             | Self::ComposedEpochTasks(_)
             | Self::ExternCalls(_)
@@ -744,6 +766,7 @@ impl CheckedSourceModule {
             | Self::ScopedTasks(_)
             | Self::BitfieldTasks(_)
             | Self::CheckedMutexGuards(_)
+            | Self::TaskMutexShare(_)
             | Self::CheckedEpochBound(_)
             | Self::ComposedEpochTasks(_)
             | Self::ExternCalls(_)
@@ -774,6 +797,7 @@ impl CheckedSourceModule {
             | Self::ScopedTasks(_)
             | Self::BitfieldTasks(_)
             | Self::CheckedMutexGuards(_)
+            | Self::TaskMutexShare(_)
             | Self::CheckedEpochBound(_)
             | Self::ComposedEpochTasks(_)
             | Self::ExternCalls(_)
@@ -799,6 +823,7 @@ impl CheckedSourceModule {
             | Self::ScopedTasks(_)
             | Self::BitfieldTasks(_)
             | Self::CheckedMutexGuards(_)
+            | Self::TaskMutexShare(_)
             | Self::CheckedEpochBound(_)
             | Self::ComposedEpochTasks(_)
             | Self::ExternCalls(_)
@@ -829,6 +854,7 @@ impl CheckedSourceModule {
             | Self::ScopedTasks(_)
             | Self::BitfieldTasks(_)
             | Self::CheckedMutexGuards(_)
+            | Self::TaskMutexShare(_)
             | Self::CheckedEpochBound(_)
             | Self::ComposedEpochTasks(_)
             | Self::ExternCalls(_)
@@ -854,6 +880,7 @@ impl CheckedSourceModule {
             | Self::ScopedTasks(_)
             | Self::BitfieldTasks(_)
             | Self::CheckedMutexGuards(_)
+            | Self::TaskMutexShare(_)
             | Self::CheckedEpochBound(_)
             | Self::ComposedEpochTasks(_)
             | Self::ExternCalls(_)
@@ -879,6 +906,7 @@ impl CheckedSourceModule {
             | Self::ScopedTasks(_)
             | Self::BitfieldTasks(_)
             | Self::CheckedMutexGuards(_)
+            | Self::TaskMutexShare(_)
             | Self::CheckedEpochBound(_)
             | Self::ComposedEpochTasks(_)
             | Self::ExternCalls(_)
@@ -909,6 +937,9 @@ impl CheckedSourceModule {
             // One entry function is checked on this route; the profile admits
             // no calls, so the count is not a coverage claim about a module.
             Self::CheckedMutexGuards(_) => 1,
+            // The entry and every worker it spawns: their bodies are in the
+            // checked paths.
+            Self::TaskMutexShare(module) => module.lowered.functions.len(),
             // Likewise: the extern-call profile lowers exactly one entry, and
             // the declared callees have no checked body to count.
             Self::ExternCalls(_) => 1,
@@ -1008,6 +1039,12 @@ pub enum SourceExecutionProfile {
     /// `source.mutex.guard.v1`: a lexical guard over one fixed-shape
     /// `CheckedMutexInvariantV1` mutex generation, on one Linux thread.
     CheckedMutexGuardsV1,
+    /// `source.task-mutex.v1` (card `MUTEX-SHARE-CROSS-TASK-BUFFER-ROUTE`): the
+    /// task route's owned Buffer shared with spawned workers under a checked
+    /// mutex. Every CFG path is one trace the scoped-task ledger and the mutex
+    /// model both admit; the emitted program realises the checked order only
+    /// and is no evidence about contention.
+    TaskMutexShareV1,
     /// `source.extern-call.v1`: a flat sequential entry that calls declared
     /// extern functions through explicitly selected, admitted contracts.
     ExternCallsV1,

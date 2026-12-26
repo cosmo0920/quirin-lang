@@ -236,6 +236,7 @@ pub mod task_trace_relation;
 
 // Card CONF-10: the task route's Buffer under a checked mutex, both ledgers
 // checking one composed trace.
+pub mod task_mutex_c_emit;
 pub mod task_mutex_share;
 
 pub mod transfer;

@@ -579,6 +579,7 @@ def driverTable : List (String × Bool × Bool) :=
    ("source.bitfield-concurrency.v1", true, false),
    ("source.epoch.tasks.v1", true, false),
    ("source.epoch.bound.v1", true, false),
+   ("source.task-mutex.v1", true, false),
    ("source.mutex.guard.v1", true, false),
    ("source.std-io-tasks.v1", true, true),
    ("the scoped-task route", true, true),
@@ -621,7 +622,7 @@ theorem mem_entriesFrom {α : Type} (sel : Nat → α → Bool) :
     · rcases mem_entriesFrom sel (i + 1) rest e h with ⟨row, hrow, h1, h2, h3⟩
       exact ⟨row, List.mem_cons_of_mem _ hrow, h1, h2, h3⟩
 
-theorem driver_table_length : driverTable.length = 24 := by decide
+theorem driver_table_length : driverTable.length = 25 := by decide
 
 /-- Every row but the sequential route's is source-only. -/
 theorem driver_table_reads_contracts_only_on_sequential :
@@ -659,9 +660,9 @@ theorem driver_closure_lowered_only_on_task_routes {α : Type} (sel : Nat → α
 
 /-! ### Vector: a module that dispatches and sockets -/
 
-/-- Its selectors: the socket-and-event composition (row 10), the event route
-(row 11) and the sequential route (row 22) hold. -/
-def dispatchAndSocket (i : Nat) (_ : Unit) : Bool := i == 10 || i == 11 || i == 22
+/-- Its selectors: the socket-and-event composition (row 11), the event route
+(row 12) and the sequential route (row 24) hold. -/
+def dispatchAndSocket (i : Nat) (_ : Unit) : Bool := i == 11 || i == 12 || i == 24
 
 /-- The table names the route that would lower it. -/
 theorem dispatch_and_socket_contract_names_socket :
@@ -669,10 +670,10 @@ theorem dispatch_and_socket_contract_names_socket :
       .guardRefused "source.socket.v1" := rfl
 
 /-- The base's restated list (`route_selection::source_only_route`): the
-driver's rows without the composition (row 10) and without the sequential
+driver's rows without the composition (row 11) and without the sequential
 route, so its first match for the same module was the event route. -/
 def restatedList : List (Entry Unit) :=
-  (driverEntries dispatchAndSocket).eraseIdx 10 |>.dropLast
+  (driverEntries dispatchAndSocket).eraseIdx 11 |>.dropLast
 
 theorem restated_list_named_event :
     (choose restatedList ()).map Entry.name = some "source.event.v1" := rfl
@@ -682,6 +683,80 @@ theorem dispatch_and_socket_executable_lowered :
     (match dispatch (driverEntries dispatchAndSocket) false false () with
       | .lowered e => some e.name
       | _ => none) = some "source.socket.v1" := rfl
+
+/-! ### The task-mutex row (card MUTEX-SHARE-CROSS-TASK-BUFFER-ROUTE)
+
+Row 5, `source.task-mutex.v1`, was added ahead of the mutex row. Its selector
+(`source_task_mutex::selects_task_mutex_route`) is a conjunction whose first
+half is the mutex row's own selector; the other half is that some function of
+the module lowers in the route's grammar. So the row takes modules from the
+mutex row and from no other, and a module it does not select is dispatched as
+the table without it dispatches the module: same route, same guard, same
+refusal. Premise (trust boundary 28): the Rust selector is that conjunction,
+kept by review and by the controls of `compiler/tests/task_mutex_route.rs`.
+-/
+
+/-- The table before the card: the driver's rows without row 5. -/
+def withoutTaskMutex {α : Type} (sel : Nat → α → Bool) : List (Entry α) :=
+  (driverEntries sel).eraseIdx 5
+
+/-- An inserted row that does not select a module does not change what the
+table chooses for it, wherever it stands. -/
+theorem an_unselected_row_changes_nothing {α : Type} (pre post : List (Entry α))
+    (e : Entry α) (m : α) (h : e.selects m = false) :
+    choose (pre ++ e :: post) m = choose (pre ++ post) m := by
+  simp [choose, List.find?_append, h]
+
+/-- **Every module outside the task-mutex grammar is dispatched as before the
+card**: same row, same closure refusal, same contract guard. -/
+theorem outside_the_task_mutex_shape_nothing_moves {α : Type} (sel : Nat → α → Bool)
+    (contract closure : Bool) (m : α) (h : sel 5 m = false) :
+    dispatch (driverEntries sel) contract closure m =
+      dispatch (withoutTaskMutex sel) contract closure m := by
+  have same : choose (driverEntries sel) m = choose (withoutTaskMutex sel) m :=
+    an_unselected_row_changes_nothing ((driverEntries sel).take 5)
+      ((driverEntries sel).drop 6) ⟨"source.task-mutex.v1", sel 5, true, false⟩ m h
+  unfold dispatch
+  rw [same]
+
+/-- No other row carries row 5's name. -/
+theorem later_rows_have_other_names :
+    ∀ row ∈ driverTable.drop 6, row.1 ≠ "source.task-mutex.v1" := by decide
+
+/-- **The row takes only from the mutex row.** When its selector implies the
+mutex row's, a module it is chosen for was chosen by the mutex row before. -/
+theorem the_task_mutex_row_takes_only_from_the_mutex_row {α : Type}
+    (sel : Nat → α → Bool) (m : α) (implies : sel 5 m = true → sel 6 m = true)
+    (e : Entry α) (chosen : choose (driverEntries sel) m = some e)
+    (row : e.name = "source.task-mutex.v1") :
+    (choose (withoutTaskMutex sel) m).map Entry.name = some "source.mutex.guard.v1" := by
+  cases h5 : sel 5 m with
+  | false =>
+    -- Row 5 does not select, so the chosen row is another, with another name.
+    have same : choose (driverEntries sel) m = choose (withoutTaskMutex sel) m :=
+      an_unselected_row_changes_nothing ((driverEntries sel).take 5)
+        ((driverEntries sel).drop 6) ⟨"source.task-mutex.v1", sel 5, true, false⟩ m h5
+    rw [same] at chosen
+    have mem := choose_mem chosen
+    have split : withoutTaskMutex sel =
+        entriesFrom sel 0 (driverTable.take 5) ++ entriesFrom sel 6 (driverTable.drop 6) := rfl
+    rw [split] at mem
+    rcases List.mem_append.mp mem with mem | mem <;>
+      rcases mem_entriesFrom sel _ _ e mem with ⟨r, hr, hname, _⟩ <;>
+      rw [hname] at row
+    · exact absurd row ((by decide :
+        ∀ r ∈ driverTable.take 5, r.1 ≠ "source.task-mutex.v1") r hr)
+    · exact absurd row (later_rows_have_other_names r hr)
+  | true =>
+    have h6 := implies h5
+    cases h0 : sel 0 m <;> cases h1 : sel 1 m <;> cases h2 : sel 2 m <;>
+      cases h3 : sel 3 m <;> cases h4 : sel 4 m <;>
+      simp [choose, driverEntries, entriesFrom, driverTable,
+        h0, h1, h2, h3, h4, h5] at chosen <;>
+      first
+        | (subst chosen; simp at row; done)
+        | simp [choose, withoutTaskMutex, driverEntries, entriesFrom, driverTable,
+            h0, h1, h2, h3, h4, h6]
 
 /-! ### What a record declaration meets (card W48-QR-EXTERN-ROUTE-UNREAD-RECORD-DECLARATION)
 
@@ -756,7 +831,7 @@ theorem refusing_row_refuses_at_its_code (code : String) :
 rows are pinned by `source_routes::tests::RECORDS`. -/
 def driverRecordRules : List RecordRule :=
   [.refuses "Q020", .refuses "Q026", .reads, .refuses "Q500", .refuses "Q600",
-   .refuses "Q600", .reads, .reads, .refuses "Q043", .refuses "Q026",
+   .refuses "Q600", .refuses "Q600", .reads, .reads, .refuses "Q043", .refuses "Q026",
    .refuses "Q080", .refuses "Q058", .refuses "Q068", .refuses "Q020", .reads,
    .reads, .reads, .refuses "Q090", .refuses "Q068", .refuses "Q080", .reads,
    .refuses "Q030", .reads, .refuses "Q020"]
@@ -776,7 +851,7 @@ theorem driver_record_readers :
 /-- The six rows that admitted a record declaration unread before the card,
 with the code each now refuses at. -/
 theorem driver_formerly_unread_rows :
-    ([8, 9, 10, 11, 12, 13].map fun i =>
+    ([9, 10, 11, 12, 13, 14].map fun i =>
         ((driverTable[i]?).map (·.1), driverRecordRules[i]?)) =
       [(some "source.std-io-extern.v1", some (.refuses "Q043")),
        (some "source.extern-call.v1", some (.refuses "Q026")),
@@ -789,7 +864,7 @@ theorem driver_formerly_unread_rows :
 /-- The finding's vector: `extern_move.qr`, admitted by the extern route's
 lowering, declares a record and is refused at `Q026`. -/
 theorem extern_route_refuses_unread_record :
-    (driverRecordRules[9]?).map (fun rule => afterLowering rule true .admitted) =
+    (driverRecordRules[10]?).map (fun rule => afterLowering rule true .admitted) =
       some (.refused "Q026") := by
   decide
 

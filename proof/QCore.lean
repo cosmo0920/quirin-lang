@@ -730,6 +730,7 @@ import QCore.SymbolicOverlapAdmission
 import QCore.SyncRunFacts
 import QCore.Taint
 import QCore.TaskExecution
+import QCore.TaskMutexEmission
 import QCore.TaskMutexShare
 import QCore.TaskMutexShareSource
 import QCore.TaskRecordCaptures
