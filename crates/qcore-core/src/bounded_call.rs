@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-//! A direct call that passes fixed-width integers to a function whose loops
+//! A direct call that passes integers to a function whose loops
 //! are bounded by its parameters (card `LOOP-SUMMARY-EMISSION`, review row
 //! `R06`): the checked callee, the checked arguments, the reference trace and
 //! the emitted C.
@@ -35,6 +35,14 @@
 //! would overflow (`QCore.SourceLoopEmission.inclusive_loop_overflows_at_maximum`).
 //! A negative `n` runs no iteration.
 //!
+//! # `isize` and `usize`
+//!
+//! Their `T_MAX` is the builder's recorded target's (card
+//! `LOOP-SUMMARY-TARGET-WIDTH`): the argument is checked against that range,
+//! the counter is `ptrdiff_t` or `size_t`, and the emitted program asserts the
+//! recorded width, so a C compiler for another one refuses to build it. With no
+//! recorded target a function taking either has no emitted form.
+//!
 //! # What an identity in the trace means
 //!
 //! The same literal identity is acquired in every iteration. That is sound for
@@ -50,7 +58,7 @@ use std::sync::Arc;
 
 use crate::ResourceId;
 use crate::cfg::{TraceEvent, is_c_identifier};
-use crate::scalar_types::{ScalarType, c_literal, c_type};
+use crate::scalar_types::{RecordedTarget, ScalarType, c_literal, c_type};
 
 /// The most trace events one call may publish: the reference observation is
 /// exact, so a longer one is refused rather than truncated. It admits
@@ -88,7 +96,8 @@ pub enum BoundedStep {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum BoundedCallRefusal {
     InvalidCIdentifier(String),
-    /// A parameter that is not a fixed-width integer.
+    /// A parameter that is not an integer, or an `isize`/`usize` one with no
+    /// recorded target.
     ParameterType(ScalarType),
     /// No loop is bounded by a parameter.
     NoBoundedLoop,
@@ -148,19 +157,16 @@ impl std::error::Error for BoundedCallRefusal {}
 /// `QCore.SourceLoopEmission.iterations` is the same function.
 #[must_use]
 pub fn iterations(argument: i128) -> u64 {
-    // Every fixed-width integer's positive values fit `u64`.
+    // Every integer type's positive values fit `u64`.
     u64::try_from(argument.max(0)).unwrap_or(u64::MAX)
 }
 
-/// Whether a parameter of type `ty` can hold `value`. A target-width or
-/// non-integer type holds nothing here.
+/// Whether a parameter of type `ty` can hold `value` on `target`. A type that
+/// is not an integer holds nothing here, and neither does `isize` or `usize`
+/// with no recorded target.
 #[must_use]
-pub fn argument_admitted(ty: ScalarType, value: i128) -> bool {
-    fixed_width(ty) && ty.contains(value, None)
-}
-
-fn fixed_width(ty: ScalarType) -> bool {
-    ty.is_integer() && !ty.is_target_width()
+pub fn argument_admitted(ty: ScalarType, value: i128, target: Option<&RecordedTarget>) -> bool {
+    ty.is_integer() && ty.contains(value, target)
 }
 
 /// A function of straight-line custody events and parameter-bounded loops.
@@ -174,6 +180,9 @@ pub struct BoundedFunction {
     steps: Vec<BoundedStep>,
     /// Every identity, in acquisition-site order.
     resources: Vec<ResourceId>,
+    /// The recorded target; present exactly when a parameter is `isize` or
+    /// `usize`.
+    target: Option<RecordedTarget>,
 }
 
 impl BoundedFunction {
@@ -182,12 +191,13 @@ impl BoundedFunction {
         parameters: Vec<ScalarType>,
         error: Option<String>,
         steps: Vec<BoundedStep>,
+        target: Option<&RecordedTarget>,
     ) -> Result<Self, BoundedCallRefusal> {
         let name = name.into();
         if !is_c_identifier(&name) {
             return Err(BoundedCallRefusal::InvalidCIdentifier(name));
         }
-        if let Some(ty) = parameters.iter().find(|ty| !fixed_width(**ty)) {
+        if let Some(ty) = parameters.iter().find(|ty| ty.bits(target).is_err()) {
             return Err(BoundedCallRefusal::ParameterType(*ty));
         }
         let mut resources = Vec::new();
@@ -228,12 +238,16 @@ impl BoundedFunction {
         if error.is_some() == resources.is_empty() {
             return Err(BoundedCallRefusal::ErrorMismatch);
         }
+        let target = target
+            .filter(|_| parameters.iter().any(|ty| ty.is_target_width()))
+            .cloned();
         Ok(Self {
             name,
             parameters,
             error,
             steps,
             resources,
+            target,
         })
     }
 
@@ -255,6 +269,12 @@ impl BoundedFunction {
     #[must_use]
     pub fn resources(&self) -> &[ResourceId] {
         &self.resources
+    }
+
+    /// The recorded target the function's parameter ranges depend on.
+    #[must_use]
+    pub fn target(&self) -> Option<&RecordedTarget> {
+        self.target.as_ref()
     }
 
     /// The function's C11 definition. It returns `QERR_NONE`, or the tag of
@@ -380,7 +400,7 @@ impl BoundedCall {
             });
         }
         for (position, (ty, value)) in function.parameters.iter().zip(&arguments).enumerate() {
-            if !argument_admitted(*ty, *value) {
+            if !argument_admitted(*ty, *value, function.target()) {
                 return Err(BoundedCallRefusal::ArgumentOutOfRange {
                     position,
                     value: *value,

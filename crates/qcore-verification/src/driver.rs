@@ -40,7 +40,7 @@ use qcore_core::resource_flow::{Flow, Quantity, ResourceBounds};
 pub use qcore_core::scalar_types::RecordedTarget;
 use qcore_core::typed_errors::{Effect, EffectRow, ErrorDeclarations, ErrorLedger, ErrorOp};
 use qcore_core::usage::{Usage, UsageExpr};
-use qcore_core::{ExecutionObservation, emit_c11_with_log_level, extern_c_emit, extern_call};
+use qcore_core::{ExecutionObservation, emit_c11_for_target, extern_c_emit, extern_call};
 use qcore_core::{
     composed_std_io, composed_std_io_c_emit, composed_tasks, resource_calls, resource_calls_c_emit,
     std_buffer, std_buffer_c_emit, std_event, std_event_c_emit, std_http, std_http_c_emit, std_io,
@@ -1195,13 +1195,16 @@ impl CompiledModule {
     /// `Safe`. Routes with no declared premise return the empty slice, which is
     /// the honest answer for them and not a placeholder.
     #[must_use]
-    /// The recorded target a `source.scalar-calls.v1` result depends on (card
-    /// `W48-QR-SCALAR-TYPES`): present exactly when the program names `isize`
-    /// or `usize`, whose width only the builder's record supplies. It is a
+    /// The recorded target a result depends on (card `W48-QR-SCALAR-TYPES`):
+    /// present exactly when the program names `isize` or `usize`, whose width
+    /// only the builder's record supplies. It is a
     /// named assumption of the result, printed beside the declared ones.
     pub fn target_assumption(&self) -> Option<&RecordedTarget> {
         match &self.checked {
             CheckedSourceModule::ScalarCalls(checked) => checked.target_assumption(),
+            // Card `LOOP-SUMMARY-TARGET-WIDTH`: an `isize`/`usize` parameter,
+            // whose maximum bounds a summarized loop.
+            CheckedSourceModule::Sequential(checked) => checked.target_assumption.as_ref(),
             // Card `W48-QR-SCALAR-TYPES-R3`: a buffer-route program naming
             // `isize` or `usize` (a field type or a conversion) depends on it.
             CheckedSourceModule::StandardBuffer(module) => {
@@ -2079,6 +2082,20 @@ fn has_unmodeled_function(
         declaration.value.kind == DeclarationKind::Function && declaration.value.name != entry
     })
 }
+/// Whether a function parameter is spelled `isize` or `usize`, the only
+/// position of the sequential route that names either type.
+fn names_target_width_parameter(parsed: &SourceProgram) -> bool {
+    parsed
+        .declarations
+        .iter()
+        .filter(|declaration| declaration.value.kind == DeclarationKind::Function)
+        .flat_map(|declaration| &declaration.value.parameters)
+        .any(|parameter| {
+            qcore_core::scalar_types::ScalarType::parse(parameter.type_source.trim())
+                .is_some_and(|ty| ty.is_target_width())
+        })
+}
+
 /// The sequential cleanup route (§G02), extracted unchanged from
 /// `compile_files_with_registry_inner` so that card `W48-QR-SCALAR-TYPES-R2`
 /// can check its parameter annotations after it.
@@ -2088,6 +2105,7 @@ fn compile_sequential_source(
     mode: SourceModuleMode,
     options: &CompileOptions,
     ranges: &[FileRange],
+    target: Option<&RecordedTarget>,
 ) -> Result<CompiledModule, Vec<FileDiagnostic>> {
     let error_names = parsed
         .declarations
@@ -2100,14 +2118,14 @@ fn compile_sequential_source(
     } else {
         error_names
     };
-    let mut semantics = synthesize_semantics(parsed, typed, &error_names)
+    let mut semantics = synthesize_semantics(parsed, typed, &error_names, target)
         .map_err(|diagnostic| vec![map_diagnostic(diagnostic, ranges)])?;
     mark_recursive_contracts(&mut semantics);
     let semantic_calls = semantics
         .iter()
         .map(|function| (function.symbol, function.calls.clone()))
         .collect::<BTreeMap<_, _>>();
-    let checked = check_whole_program(
+    let mut checked = check_whole_program(
         typed,
         &ErrorDeclarations::new(error_names.iter().cloned()),
         semantics,
@@ -2118,6 +2136,11 @@ fn compile_sequential_source(
             .map(|diagnostic| map_diagnostic(diagnostic, ranges))
             .collect::<Vec<_>>()
     })?;
+
+    // A module naming `isize` or `usize` holds for the recorded width only.
+    checked.target_assumption = target
+        .filter(|_| names_target_width_parameter(parsed))
+        .cloned();
 
     let result_profile = SourceResultProfile {
         owned_buffer_results: std::collections::BTreeSet::new(),
@@ -2178,7 +2201,8 @@ fn compile_sequential_source(
         )]
     })?;
     let log_level = qcore_frontend::source_std_io::entry_log_level(parsed, &entry);
-    let raw_c = emit_c11_with_log_level(&function.cfg, log_level).map_err(|error| {
+    let raw_c = emit_c11_for_target(&function.cfg, log_level, checked.target_assumption.as_ref())
+        .map_err(|error| {
         vec![map_raw_diagnostic(
             "Q500",
             SemanticPass::CEmission,
@@ -2229,6 +2253,7 @@ fn synthesize_semantics(
     parsed: &SourceProgram,
     typed: &TypedSourceProgram,
     errors: &BTreeSet<String>,
+    target: Option<&RecordedTarget>,
 ) -> Result<Vec<FunctionSemantics>, SourceDiagnostic> {
     parsed
         .declarations
@@ -2240,7 +2265,14 @@ fn synthesize_semantics(
                 .iter()
                 .find(|candidate| candidate.name == declaration.value.name)
                 .expect("elaboration preserves declarations");
-            synthesize_function(parsed, declaration, typed_declaration, typed, errors)
+            synthesize_function(
+                parsed,
+                declaration,
+                typed_declaration,
+                typed,
+                errors,
+                target,
+            )
         })
         .collect()
 }
@@ -2306,6 +2338,7 @@ fn synthesize_function(
     typed_declaration: &TypedSourceDeclaration,
     typed: &TypedSourceProgram,
     errors: &BTreeSet<String>,
+    target: Option<&RecordedTarget>,
 ) -> Result<FunctionSemantics, SourceDiagnostic> {
     synthesize_function_with_loops(
         parsed,
@@ -2313,6 +2346,7 @@ fn synthesize_function(
         typed_declaration,
         typed,
         errors,
+        target,
         loop_call::Role::Declared,
     )
     .map(|(semantics, _)| semantics)
@@ -2327,6 +2361,7 @@ fn synthesize_function_with_loops(
     typed_declaration: &TypedSourceDeclaration,
     typed: &TypedSourceProgram,
     errors: &BTreeSet<String>,
+    target: Option<&RecordedTarget>,
     role: loop_call::Role,
 ) -> Result<(FunctionSemantics, Vec<loop_call::MaximumLoop>), SourceDiagnostic> {
     let annotation = typed_declaration.result_type.as_ref().ok_or_else(|| {
@@ -2365,6 +2400,7 @@ fn synthesize_function_with_loops(
         typed,
         typed_declaration,
         errors,
+        target,
         result_type,
         resources: Vec::new(),
         owners: BTreeMap::new(),
@@ -2553,6 +2589,9 @@ struct FunctionLowering<'a> {
     typed: &'a TypedSourceProgram,
     typed_declaration: &'a TypedSourceDeclaration,
     errors: &'a BTreeSet<String>,
+    /// The recorded target, which alone gives an `isize`/`usize` parameter a
+    /// maximum (card `LOOP-SUMMARY-TARGET-WIDTH`).
+    target: Option<&'a RecordedTarget>,
     result_type: ExecutableResultType,
     resources: Vec<ResourceId>,
     owners: BTreeMap<String, ResourceId>,

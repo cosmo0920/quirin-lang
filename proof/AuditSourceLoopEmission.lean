@@ -32,6 +32,11 @@ import QCore.Vectors.SourceLoopEmissionVectors
 #print axioms QCore.SourceLoopEmission.argument_below_minimum_refused
 #print axioms QCore.SourceLoopEmission.emitted_count_is_covered
 
+-- `isize`/`usize` at the recorded width (card LOOP-SUMMARY-TARGET-WIDTH).
+#print axioms QCore.SourceLoopEmission.width_maximum_is_type_maximum
+#print axioms QCore.SourceLoopEmission.unrecorded_target_admits_no_argument
+#print axioms QCore.SourceLoopEmission.emitted_target_count_is_covered
+
 -- Custody over every count.
 #print axioms QCore.SourceLoopEmission.replay_append
 #print axioms QCore.SourceLoopEmission.every_count_preserves_custody
@@ -40,5 +45,7 @@ import QCore.Vectors.SourceLoopEmissionVectors
 -- The Rust binding (`source_loop_emission.vectors.json`).
 #print axioms QCore.Vectors.SourceLoopEmissionVectors.argument_admitted_vectors_hold
 #print axioms QCore.Vectors.SourceLoopEmissionVectors.argument_admitted_vectors_count
+#print axioms QCore.Vectors.SourceLoopEmissionVectors.target_argument_admitted_vectors_hold
+#print axioms QCore.Vectors.SourceLoopEmissionVectors.target_argument_admitted_vectors_count
 #print axioms QCore.Vectors.SourceLoopEmissionVectors.iterations_vectors_hold
 #print axioms QCore.Vectors.SourceLoopEmissionVectors.iterations_vectors_count

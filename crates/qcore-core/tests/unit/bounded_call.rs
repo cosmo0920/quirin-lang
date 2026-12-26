@@ -21,7 +21,7 @@ fn function(
     ty: ScalarType,
     steps: Vec<BoundedStep>,
 ) -> Result<BoundedFunction, BoundedCallRefusal> {
-    BoundedFunction::new("helper", vec![ty], Some("Failure".to_owned()), steps)
+    BoundedFunction::new("helper", vec![ty], Some("Failure".to_owned()), steps, None)
 }
 
 fn churn(ty: ScalarType) -> Arc<BoundedFunction> {
@@ -59,7 +59,7 @@ fn an_argument_is_admitted_exactly_in_the_parameters_range() {
             (maximum, true),
             (maximum + 1, false),
         ] {
-            assert_eq!(argument_admitted(ty, value), admitted, "{ty} {value}");
+            assert_eq!(argument_admitted(ty, value, None), admitted, "{ty} {value}");
             if !admitted {
                 assert!(matches!(
                     BoundedCall::new(churn(ty), vec![value]),
@@ -75,7 +75,7 @@ fn an_argument_is_admitted_exactly_in_the_parameters_range() {
         ScalarType::F32,
         ScalarType::F64,
     ] {
-        assert!(!argument_admitted(ty, 1), "{ty}");
+        assert!(!argument_admitted(ty, 1, None), "{ty}");
         assert_eq!(
             function(
                 ty,
@@ -121,6 +121,7 @@ fn a_trace_above_the_ceiling_is_refused_and_not_truncated() {
             parameter: 0,
             body: Vec::new(),
         }],
+        None,
     )
     .unwrap();
     let call = BoundedCall::new(Arc::new(empty), vec![i128::from(u64::MAX)]).unwrap();
@@ -181,7 +182,8 @@ fn only_a_balanced_function_with_a_bounded_loop_is_built() {
             "helper",
             vec![ty],
             None,
-            vec![bounded(vec![Acquire(1), Release(1)])]
+            vec![bounded(vec![Acquire(1), Release(1)])],
+            None,
         ),
         Err(BoundedCallRefusal::ErrorMismatch)
     );
@@ -207,6 +209,103 @@ fn every_emitted_loop_counts_in_the_parameters_type_with_a_strict_test() {
         );
         assert!(output.contains(&expected), "{ty}:\n{output}");
         assert!(!output.contains("<="), "{output}");
+    }
+}
+
+// --- `isize` and `usize` at a recorded width. ------------------------------
+
+use crate::scalar_types::{PointerWidth, c_target_assertions};
+
+fn target(pointer_width: PointerWidth) -> RecordedTarget {
+    RecordedTarget {
+        pointer_width,
+        triple: "a recorded triple".into(),
+        compiler: "a recorded compiler".into(),
+    }
+}
+
+/// An empty loop, so that a count at the maximum publishes no event.
+fn empty(ty: ScalarType, target: &RecordedTarget) -> Arc<BoundedFunction> {
+    let steps = vec![Loop {
+        parameter: 0,
+        body: Vec::new(),
+    }];
+    Arc::new(BoundedFunction::new("helper", vec![ty], None, steps, Some(target)).unwrap())
+}
+
+#[test]
+fn a_target_width_argument_is_admitted_exactly_in_the_recorded_range() {
+    for width in [PointerWidth::W32, PointerWidth::W64] {
+        let target = target(width);
+        for ty in [ScalarType::Isize, ScalarType::Usize] {
+            let (minimum, maximum) = ty.range(Some(&target)).unwrap();
+            for (value, admitted) in [
+                (minimum - 1, false),
+                (minimum, true),
+                (0, true),
+                (maximum, true),
+                (maximum + 1, false),
+            ] {
+                assert_eq!(argument_admitted(ty, value, Some(&target)), admitted);
+                let call = BoundedCall::new(empty(ty, &target), vec![value]);
+                assert_eq!(call.is_ok(), admitted, "{ty} {width:?} {value}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_function_keeps_the_target_only_when_a_parameter_depends_on_it() {
+    let w32 = target(PointerWidth::W32);
+    assert_eq!(empty(ScalarType::Usize, &w32).target(), Some(&w32));
+    assert_eq!(empty(ScalarType::U32, &w32).target(), None);
+    // A record gives no other type a width.
+    assert_eq!(
+        BoundedFunction::new(
+            "helper",
+            vec![ScalarType::Bool],
+            None,
+            Vec::new(),
+            Some(&w32)
+        ),
+        Err(BoundedCallRefusal::ParameterType(ScalarType::Bool))
+    );
+}
+
+/// A graph emitted with no target of its own still asserts its callee's width.
+#[test]
+fn an_emitted_target_width_loop_brings_its_own_width_assertion() {
+    for (ty, c) in [
+        (ScalarType::Isize, "ptrdiff_t"),
+        (ScalarType::Usize, "size_t"),
+    ] {
+        for width in [PointerWidth::W32, PointerWidth::W64] {
+            let target = target(width);
+            let call = BoundedCall::new(empty(ty, &target), vec![3]).unwrap();
+            let program = SourceProgram::new(
+                "main",
+                Vec::new(),
+                ["Failure".to_owned()],
+                vec![SourceOp::BoundedCall(call), SourceOp::Return(0)],
+            )
+            .unwrap();
+            let cfg = lower_cleanup_cfg(&program).unwrap();
+            let emitted = crate::emit_c11(&cfg).unwrap();
+            let assertions = c_target_assertions(&target);
+            assert_eq!(emitted.matches(&assertions).count(), 1, "{emitted}");
+            assert_eq!(emitted.matches("#include <stddef.h>").count(), 1);
+            assert!(
+                emitted.contains(&format!(
+                    "    for ({c} q_i_0 = 0; q_i_0 < q_arg_0; q_i_0++) {{\n"
+                )),
+                "{emitted}"
+            );
+            // The same assertion given by the caller is not written twice.
+            assert_eq!(
+                crate::emit_c11_for_target(&cfg, None, Some(&target)).unwrap(),
+                emitted
+            );
+        }
     }
 }
 
@@ -281,6 +380,7 @@ fn a_shared_identity_and_a_call_after_a_transfer_are_refused() {
             parameter: 0,
             body: vec![Acquire(1), Release(1)],
         }],
+        None,
     )
     .unwrap();
     let shared = BoundedCall::new(Arc::new(shared), vec![1]).unwrap();

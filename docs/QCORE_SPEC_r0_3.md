@@ -1587,14 +1587,16 @@ decides the evidence, and the evidence is never declared:
   has no early exit; the identity models (cleanup lowering, ownership, typed
   errors, usage) check the unrolled body, and the summary must equal the
   unrolled flow;
-- a **parameter** of a fixed-width integer type is `AtMost(TYPE::MAX)`: the
-  loop runs `max(0, n)` times. A nonzero-net body is refused (`Q200`), one
+- a **parameter** of an integer type is `AtMost(TYPE::MAX)`: the
+  loop runs `max(0, n)` times. For `isize` and `usize` the maximum is the
+  recorded target's (32 or 64 bits), and that target is an assumption of the
+  result (§L14.0). A nonzero-net body is refused (`Q200`), one
   iteration must be the identity on custody (`Q099`), and the identity models
   check one representative iteration. The loop runs when an argument-passing
   call reaches it (below).
 
-A `bool`, float, `isize` or `usize` parameter, a count outside `1 ..= 4096`
-(`Q098`), any other body statement or exit form, a misplaced or malformed
+A `bool` or float parameter, an `isize` or `usize` parameter with no recorded
+target, a count outside `1 ..= 4096` (`Q098`), any other body statement or exit form, a misplaced or malformed
 attribute and a loop inside a branch arm (`Q097`) are refused. An unattributed
 `for` keeps the route's `Q500`. A body that acquires runs at most once under an
 exact count, because this route's resource identities are literals
@@ -1602,8 +1604,8 @@ exact count, because this route's resource identities are literals
 
 **Running a parameter-bounded loop (card `LOOP-SUMMARY-EMISSION`).** The entry
 takes no parameter, so such a loop runs only through a call `NAME(ARG, …);` at
-the top level of a body, where `NAME` returns `unit`, takes fixed-width
-integers only, calls nothing, has at least one parameter-bounded loop and is
+the top level of a body, where `NAME` returns `unit`, takes
+integers only (`isize` and `usize` with a recorded target), calls nothing, has at least one parameter-bounded loop and is
 otherwise succeeding acquisitions and drops that name at most one error.
 
 - An argument is an integer literal, which takes the parameter's type, or a
@@ -1618,7 +1620,9 @@ otherwise succeeding acquisitions and drops that name at most one error.
   `for (T i = 0; i < n; i++)`, the counter in the parameter's own type `T`.
   The increment runs only when `i < n`, and `n` is at most `T`'s maximum, so the
   counter never exceeds `n`: at `n = T_MAX` the loop runs `T_MAX` times and
-  ends. With `<=` it would overflow there.
+  ends. With `<=` it would overflow there. For `isize` and `usize`, `T` is
+  `ptrdiff_t` or `size_t`, `T_MAX` is the recorded width's, and the emitted C
+  asserts that width, so a compiler for another one refuses to build it.
 - An allocation the C library refuses takes the callee's cleanup, then the
   caller's, and raises the callee's one error.
 - The callee's identities must not be the caller's (`Q202`). A trace identity
@@ -1631,7 +1635,8 @@ Every other argument-passing call on this route keeps its `Q500`.
 > `crates/qcore-frontend/src/whole_program.rs`,
 > `crates/qcore-verification/src/driver/{loop_summary,loop_call}.rs`,
 > `proof/QCore/{Flow,SourceLoop,CountedLoopMeasure,SourceLoopSummary,SourceLoopEmission}.lean`;
-> review repair `R06`, cards `LOOP-V1`, `CONF-14`, `LOOP-SUMMARY-EMISSION`.
+> review repair `R06`, cards `LOOP-V1`, `CONF-14`, `LOOP-SUMMARY-EMISSION`,
+> `LOOP-SUMMARY-TARGET-WIDTH`.
 
 ---
 
@@ -3991,7 +3996,7 @@ Assumptions are stamped **conditionally and minimally**: an assumption appears o
 
 | Assumption Family | Trigger Condition | Rendered / Recorded Premise Contents | Admitting Routes & Cards | Omit-When-Unused & Tripwire Rules |
 |---|---|---|---|---|
-| **Recorded target (`recorded target: …`)** | Program names target-sized integers `isize` or `usize` (§L14.0). | Builder's recorded pointer width, target triple, and C compiler in `quirin check`'s declared-assumption list. | • **R3** (`W48-QR-SCALAR-TYPES-R3`): `source.scalar-calls.v1`, `source.buffer.v1`, `source.extern-call.v1`, `source.std-io-extern.v1`<br>• **R4** (`-R4`): `source.tasks.copy.v1` / `ScopedOwnedTasksV1`, `source.std-io-tasks.v1`<br>• **R5** (`-R5`): `source.loop.v1` byte-buffer loops with `isize`/`usize` index<br>• **R6** (`-R6`): `Buffer<isize\|usize>`, `protected isize\|usize` (`source.mutex.guard.v1`), `source.epoch.tasks.v1` task half, composed `source.string.v1` + `std.buffer` | Omitted whenever neither `isize` nor `usize` appears. Using `isize`/`usize` with no recorded target refuses (`Q020`, `Q024`, `Q043`, `Q051`, `Q098`, `Q600`). |
+| **Recorded target (`recorded target: …`)** | Program names target-sized integers `isize` or `usize` (§L14.0). | Builder's recorded pointer width, target triple, and C compiler in `quirin check`'s declared-assumption list. | • **R3** (`W48-QR-SCALAR-TYPES-R3`): `source.scalar-calls.v1`, `source.buffer.v1`, `source.extern-call.v1`, `source.std-io-extern.v1`<br>• **R4** (`-R4`): `source.tasks.copy.v1` / `ScopedOwnedTasksV1`, `source.std-io-tasks.v1`<br>• **R5** (`-R5`): `source.loop.v1` byte-buffer loops with `isize`/`usize` index<br>• **R6** (`-R6`): `Buffer<isize\|usize>`, `protected isize\|usize` (`source.mutex.guard.v1`), `source.epoch.tasks.v1` task half, composed `source.string.v1` + `std.buffer`<br>• `LOOP-SUMMARY-TARGET-WIDTH`: the sequential route's `isize`/`usize` parameters, whose maximum bounds a summarized loop | Omitted whenever neither `isize` nor `usize` appears. Using `isize`/`usize` with no recorded target refuses (`Q020`, `Q024`, `Q043`, `Q051`, `Q098`, `Q600`). |
 | **IEEE 754 floating point (`IEEE floating point: …`)** | Program holds an `f32` or `f64` value (§L14.0, §L14.0.5). | `binary32` and `binary64` evaluated at their own type width (no excess precision), round-to-nearest-ties-to-even, subnormals preserved, no fast-math, and no FMA contraction. | `W48-QR-FLOATING-POINT` (and float buffer payloads): scalar, extern, composed extern + I/O, C-FFI (`source.ffi.v1`), scoped-task, composed task + I/O, and composed epoch routes. | Compiling the emitted C discharges the compiler-flag subset; contraction and CPU rounding/denormal control-register modes remain runtime premises. Omitted when no float value is held. |
 | **File-wide unsafe FFI (`unsafe-ffi`)** | Source file writes `#import std.ffi.unsafe;` (§L14.6). | Every imported `struct!` type (with its verified C header `sha256` digest), every called `[| quant #c_ffi |]` contract function, and the recorded Clang compiler used to query field layouts. | `W48-QR-C-STRUCT-IMPORT`, `W48-QR-USABLE-RECORDS` (`source.ffi.v1`). | `quirin check` prints `"Safe under the … unsafe-ffi assumption(s)"` plus the assumption list; **never publishes plain `Safe`** (`Q035` tripwire). Preserved across all §L21.2 joins. |
 | **Generated binary linkage (`linked:NAME`)** | FFI module calls an external C function bound through a `.qrlib` v2 manifest (§L14.8). | One `linked:NAME` entry per called C function: exported binary symbol, pinned static archive/object file(s) + `sha256` (including every file named by a one-level GNU `ld` script), library bound via `extern library NAME;`, the four ABI premises, and—for dynamic linkage—the unpinned runtime shared library (`DT_SONAME`, Mach-O install name, or Windows DLL + OS build). | `W48-QRLIB-LINKAGE` (`source.ffi.v1` × `.qrlib` v2). | Replaces the generic *"the builder links the library that supplies each callee"* premise (leaving only header include paths to the builder). Missing `linked:NAME` premises refuse publication (`Q067`). |
@@ -4400,7 +4405,7 @@ Governs counted bounded loops `for NAME in 0..BOUND { … }` (using exact check-
     2. **Checked statement licence (`#bound < N`):** Refuses if `BOUND >= N`, if `N > 4097` (checked on the attribute alone before reading `BOUND`), or if `N <= 1` (`#bound < 1` / `< 0` licenses zero valid loops).
     3. **Absolute ceilings (`4096` iterations / `8192` unrolled events):** Single loop `BOUND > 4096` or nested-loop unrolled event product `> 8192`.
 * **`Q099` — Non-identity per-iteration custody:** A single iteration of the loop body leaves the ownership ledger with different live resources, bindings, or footprints than on entry (enforcing custody neutrality even at `BOUND = 1`, complementing multi-iteration `Q054` / `Q078` unrolled checks).
-* **`source.loop-summary.v1` (`CONF-14`, sequential route):** `Q097` for a `[| #summarize |]` clause list with anything after `summarize`, one not followed by a `for`, a summarized loop inside a branch arm, a header outside `for NAME in 0..BOUND`, and any body statement other than a succeeding acquisition or a `drop` (exits, checks, calls, moves, constants, nested blocks, shadowing bindings); `Q098` for a count outside `1 ..= 4096`, an unrolled body above 8192 events, a name that is neither a constant nor a parameter, and a `bool`, float, `isize` or `usize` parameter; `Q099` for a parameter-bounded body that is not the identity on custody and for an exact count above one over a body that acquires (`LOOP-SUMMARY-ITERATION-IDENTITY`). A nonzero-net body under a parameter bound is the model's `Q200`. An argument-passing call of such a function (`LOOP-SUMMARY-EMISSION`) is `Q020` for an argument its parameter cannot hold or a wrong argument count, `Q098` for a trace above 262144 events, and `Q500` for a callee, argument or position outside the admitted shape.
+* **`source.loop-summary.v1` (`CONF-14`, sequential route):** `Q097` for a `[| #summarize |]` clause list with anything after `summarize`, one not followed by a `for`, a summarized loop inside a branch arm, a header outside `for NAME in 0..BOUND`, and any body statement other than a succeeding acquisition or a `drop` (exits, checks, calls, moves, constants, nested blocks, shadowing bindings); `Q098` for a count outside `1 ..= 4096`, an unrolled body above 8192 events, a name that is neither a constant nor a parameter, a `bool` or float parameter, and an `isize` or `usize` parameter with no recorded target (`LOOP-SUMMARY-TARGET-WIDTH`); `Q099` for a parameter-bounded body that is not the identity on custody and for an exact count above one over a body that acquires (`LOOP-SUMMARY-ITERATION-IDENTITY`). A nonzero-net body under a parameter bound is the model's `Q200`. An argument-passing call of such a function (`LOOP-SUMMARY-EMISSION`) is `Q020` for an argument its parameter cannot hold or a wrong argument count, `Q098` for a trace above 262144 events, and `Q500` for a callee, argument or position outside the admitted shape.
 
 *Provenance:* Cards `PIPE-OPERATOR`, `PIPE-CHAIN`, `PIPE-SCALAR-RESULT`, `PIPE-INTRINSIC-STAGE`, `PIPE-DROP-STAGE`, `IF-STATEMENT`, `IF-ARMS`, `OR-AND-LOWERING`, `BITWISE-CONDITIONS`, `LOOP-V1`, `LOOP-UNROLL-BUDGET`, `W48-QR-SCALAR-TYPES-R5`, `W48-QR-FLOAT-BUFFER-PAYLOADS`, `W48-QR-CLOSURES`.
 

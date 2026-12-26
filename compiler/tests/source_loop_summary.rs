@@ -21,8 +21,9 @@
 //! for NAME in 0..BOUND { ( acquisition | drop )* }
 //! ```
 //!
-//! A count reaches `Exact`, a fixed-width integer parameter reaches `AtMost`
-//! with the type's maximum, and a nonzero-net body under a maximum is refused
+//! A count reaches `Exact`, an integer parameter reaches `AtMost` with the
+//! type's maximum (the recorded target's for `isize` and `usize`, card
+//! `LOOP-SUMMARY-TARGET-WIDTH`), and a nonzero-net body under a maximum is refused
 //! by the model at `Q200` — the same body the exact form admits. The decision
 //! is bound to `QCore.SourceLoopSummary` by
 //! `crates/qcore-core/tests/vectors/source_loop_summary.vectors.json`.
@@ -30,16 +31,31 @@
 #[path = "../../crates/qcore-c-gateway/tests/support/decision_vectors.rs"]
 mod decision_vectors;
 
-use qcore_compiler::{CheckedSourceModule, CompileOptions, SourceFile, compile_files};
+use qcore_compiler::{CheckedSourceModule, CompileOptions, SourceFile, compile_files_for_target};
 use qcore_core::resource_accounting::{LoopBoundEvidence, summarize_general_loop};
 use qcore_core::resource_flow::{Flow, Quantity};
-use qcore_core::scalar_types::ScalarType;
+use qcore_core::scalar_types::{PointerWidth, RecordedTarget, ScalarType};
 use qcore_core::source_loop_summary::{SummaryBound, SummaryBoundRefusal, summary_evidence};
 
 fn compile(
     source: &str,
 ) -> Result<qcore_compiler::CompiledModule, Vec<qcore_compiler::FileDiagnostic>> {
-    compile_files(
+    compile_for(source, None)
+}
+
+fn target(pointer_width: PointerWidth) -> RecordedTarget {
+    RecordedTarget {
+        pointer_width,
+        triple: "a recorded triple".into(),
+        compiler: "a recorded compiler".into(),
+    }
+}
+
+fn compile_for(
+    source: &str,
+    target: Option<&RecordedTarget>,
+) -> Result<qcore_compiler::CompiledModule, Vec<qcore_compiler::FileDiagnostic>> {
+    compile_files_for_target(
         &[SourceFile::new("loop_summary.qr", source)],
         &CompileOptions {
             entry: None,
@@ -47,6 +63,7 @@ fn compile(
             native_libraries: None,
             native_library_headers: None,
         },
+        target,
     )
 }
 
@@ -91,7 +108,7 @@ fn helper_flow(module: &qcore_compiler::CompiledModule) -> Flow {
 
 // --- The decision, bound to Lean. -----------------------------------------
 
-fn decision_name(result: Result<LoopBoundEvidence, SummaryBoundRefusal>) -> &'static str {
+fn decision_name(result: &Result<LoopBoundEvidence, SummaryBoundRefusal>) -> &'static str {
     match result {
         Ok(LoopBoundEvidence::Exact(_)) => "exact",
         Ok(LoopBoundEvidence::AtMost(_)) => "atMost",
@@ -104,14 +121,50 @@ fn decision_name(result: Result<LoopBoundEvidence, SummaryBoundRefusal>) -> &'st
     }
 }
 
-/// The class `QCore.SourceLoopSummary.ParameterClass` names for a type.
-fn parameter_class(ty: ScalarType) -> &'static str {
-    if !ty.is_integer() {
-        "notInteger"
-    } else if ty.is_target_width() {
-        "targetWidth"
-    } else {
-        "integer"
+/// The decision with the maximum it carries, `None` for every other one.
+fn decision(
+    result: Result<LoopBoundEvidence, SummaryBoundRefusal>,
+) -> (&'static str, Option<i128>) {
+    let maximum = match result {
+        Ok(LoopBoundEvidence::AtMost(maximum)) => Some(i128::from(maximum)),
+        _ => None,
+    };
+    (decision_name(&result), maximum)
+}
+
+/// The types a `QCore.SourceLoopSummary.ParameterClass` names, and the
+/// recorded target it carries.
+fn types_of_class(
+    class: decision_vectors::CtorValue<'_>,
+    id: &str,
+) -> (Vec<ScalarType>, Option<RecordedTarget>) {
+    let of =
+        |keep: &dyn Fn(ScalarType) -> bool| EVERY_TYPE.into_iter().filter(|ty| keep(*ty)).collect();
+    match class.ctor {
+        "notInteger" => (of(&|ty| !ty.is_integer()), None),
+        // `range` with no target answers for a fixed-width type only.
+        "integer" => {
+            let maximum = class.arg_int(0, id);
+            let fixed =
+                |ty: ScalarType| ty.is_integer() && ty.range(None).is_ok_and(|r| r.1 == maximum);
+            (of(&fixed), None)
+        }
+        "targetWidth" => {
+            let signed = class.arg_bool(0, id);
+            let recorded = class.arg_ctor(1, id);
+            let target = match recorded.ctor {
+                "none" => None,
+                "some" => Some(target(match recorded.arg_str(0, id) {
+                    "w32" => PointerWidth::W32,
+                    "w64" => PointerWidth::W64,
+                    other => panic!("no recorded width `{other}`"),
+                })),
+                other => panic!("no option `{other}`"),
+            };
+            let types = of(&|ty| ty.is_target_width() && ty.is_signed() == signed);
+            (types, target)
+        }
+        other => panic!("no parameter class `{other}`"),
     }
 }
 
@@ -157,26 +210,43 @@ fn the_source_loop_summary_decision_matches_lean() {
     let mut harness = file.harness();
     let counts = harness.assert_table(
         "count_decision",
-        |row| decision_name(summary_evidence(SummaryBound::Count(row.int("value")))).to_owned(),
+        |row| {
+            decision_name(&summary_evidence(
+                SummaryBound::Count(row.int("value")),
+                None,
+            ))
+            .to_owned()
+        },
         |row| row.expected_str().to_owned(),
     );
     assert_eq!(counts.len(), 8);
+    let mut covered = std::collections::BTreeSet::new();
     let parameters = harness.assert_table(
         "parameter_decision",
         |row| {
             // Every type of the class decides alike, and that is the row.
-            let class = row.str("class");
-            let decisions = EVERY_TYPE
-                .iter()
-                .filter(|ty| parameter_class(**ty) == class)
-                .map(|ty| decision_name(summary_evidence(SummaryBound::Parameter(*ty))))
+            let (types, target) = types_of_class(row.ctor("class"), &row.id);
+            covered.extend(types.iter().copied());
+            let decisions = types
+                .into_iter()
+                .map(|ty| {
+                    decision(summary_evidence(
+                        SummaryBound::Parameter(ty),
+                        target.as_ref(),
+                    ))
+                })
                 .collect::<std::collections::BTreeSet<_>>();
-            assert_eq!(decisions.len(), 1, "class {class} decides alike");
-            decisions.into_iter().next().unwrap().to_owned()
+            assert_eq!(decisions.len(), 1, "{} decides alike", row.id);
+            decisions.into_iter().next().unwrap()
         },
-        |row| row.expected_str().to_owned(),
+        |row| {
+            let expected = row.expected_ctor();
+            let maximum = (!expected.args.is_empty()).then(|| expected.arg_int(0, &row.id));
+            (expected.ctor, maximum)
+        },
     );
-    assert_eq!(parameters.len(), 3);
+    assert_eq!(parameters.len(), 15);
+    assert_eq!(covered, std::collections::BTreeSet::from(EVERY_TYPE));
     let outcomes = harness.assert_table(
         "summary_outcome",
         |row| {
@@ -359,7 +429,7 @@ fn a_zero_net_body_that_is_not_the_identity_is_refused() {
 }
 
 #[test]
-fn a_parameter_that_counts_nothing_or_needs_a_width_is_refused() {
+fn a_parameter_that_counts_nothing_or_needs_an_unrecorded_width_is_refused() {
     for ty in ["bool", "isize", "usize"] {
         assert_eq!(
             code(&helper(
@@ -369,6 +439,87 @@ fn a_parameter_that_counts_nothing_or_needs_a_width_is_refused() {
             "Q098",
             "{ty}"
         );
+    }
+}
+
+/// Card `LOOP-SUMMARY-TARGET-WIDTH`: the recorded target alone gives the
+/// maximum, the two widths give different ones, and the result says which
+/// target it holds for.
+#[test]
+fn a_target_width_parameter_is_the_recorded_targets_maximum() {
+    let churn = "    [| #summarize |]\n    for i in 0..n {\n        let y = qcore_acquire(2, true, Failure);\n        drop y;\n    }\n";
+    for (ty, width, allocations) in [
+        ("isize", PointerWidth::W32, 2_147_483_647_u64),
+        ("isize", PointerWidth::W64, 9_223_372_036_854_775_807),
+        ("usize", PointerWidth::W32, 4_294_967_295),
+        ("usize", PointerWidth::W64, u64::MAX),
+    ] {
+        let source = helper(&format!("n: {ty}"), churn);
+        let target = target(width);
+        let module = compile_for(&source, Some(&target))
+            .unwrap_or_else(|error| panic!("{ty} {width:?}: {error:?}"));
+        assert_eq!(
+            helper_flow(&module).total().get("allocations"),
+            allocations,
+            "{ty} {width:?}"
+        );
+        assert_eq!(module.target_assumption(), Some(&target));
+        let (code, message) = refusal(&source);
+        assert_eq!(code, "Q098", "{ty} with no recorded target");
+        assert!(message.contains("no recorded target"), "{message}");
+    }
+    // A program naming neither type does not depend on the record.
+    let module = compile_for(&helper("n: u32", churn), Some(&target(PointerWidth::W32))).unwrap();
+    assert_eq!(module.target_assumption(), None);
+}
+
+/// Two allocations an iteration fit the 32-bit `usize` maximum and overflow
+/// the 64-bit one: the width decides the verdict, so it is never guessed.
+#[test]
+fn one_body_is_admitted_at_32_bits_and_overflows_at_64() {
+    let source = helper(
+        "n: usize",
+        "    [| #summarize |]\n    for i in 0..n {\n        let y = qcore_acquire(2, true, Failure);\n        drop y;\n        let z = qcore_acquire(3, true, Failure);\n        drop z;\n    }\n",
+    );
+    let module = compile_for(&source, Some(&target(PointerWidth::W32))).unwrap();
+    assert_eq!(
+        helper_flow(&module).total().get("allocations"),
+        2 * 4_294_967_295
+    );
+    let refused = compile_for(&source, Some(&target(PointerWidth::W64)))
+        .map(|module| module.execution_profile)
+        .unwrap_err();
+    assert_eq!(refused[0].code, "Q200", "{refused:?}");
+}
+
+#[test]
+fn a_recorded_target_admits_no_nonzero_net_or_non_identity_body() {
+    for (body, expected) in [
+        ("        drop x;\n", "Q200"),
+        ("        let y = qcore_acquire(2, true, Failure);\n", "Q200"),
+        (
+            "        drop x;\n        let y = qcore_acquire(2, true, Failure);\n",
+            "Q099",
+        ),
+    ] {
+        for ty in ["isize", "usize"] {
+            for width in [PointerWidth::W32, PointerWidth::W64] {
+                let source = helper(
+                    &format!("n: {ty}"),
+                    &format!(
+                        "    let x = qcore_acquire(1, true, Failure);\n    [| #summarize |]\n    for i in 0..n {{\n{body}    }}\n"
+                    ),
+                );
+                let refused = compile_for(&source, Some(&target(width)))
+                    .map(|module| module.execution_profile)
+                    .unwrap_err();
+                // `x` and 2^64-1 more allocations overflow the total before
+                // the identity is looked at, as they do for `u64`.
+                let overflows = expected == "Q099" && ty == "usize" && width == PointerWidth::W64;
+                let expected = if overflows { "Q200" } else { expected };
+                assert_eq!(refused[0].code, expected, "{ty} {width:?}: {refused:?}");
+            }
+        }
     }
 }
 

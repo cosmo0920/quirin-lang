@@ -39,16 +39,28 @@ theorem count_decision_vectors_hold :
 theorem count_decision_vectors_count : countDecisionVectors.length = 8 := by decide
 
 def parameterDecisionVectors : List (ParameterClass × Decision) :=
-  [ (.integer, .atMost)
+  [ (.integer 127, .atMost 127)
+  , (.integer 32767, .atMost 32767)
+  , (.integer 2147483647, .atMost 2147483647)
+  , (.integer 9223372036854775807, .atMost 9223372036854775807)
+  , (.integer 255, .atMost 255)
+  , (.integer 65535, .atMost 65535)
+  , (.integer 4294967295, .atMost 4294967295)
+  , (.integer 18446744073709551615, .atMost 18446744073709551615)
   , (.notInteger, .refuseNotInteger)
-  , (.targetWidth, .refuseTargetWidth)
+  , (.targetWidth true .none, .refuseTargetWidth)
+  , (.targetWidth true (.some .w32), .atMost 2147483647)
+  , (.targetWidth true (.some .w64), .atMost 9223372036854775807)
+  , (.targetWidth false .none, .refuseTargetWidth)
+  , (.targetWidth false (.some .w32), .atMost 4294967295)
+  , (.targetWidth false (.some .w64), .atMost 18446744073709551615)
   ]
 
 theorem parameter_decision_vectors_hold :
     parameterDecisionVectors.all (fun (a0, expected) => parameterDecision a0 == expected) = true := by
   decide
 
-theorem parameter_decision_vectors_count : parameterDecisionVectors.length = 3 := by decide
+theorem parameter_decision_vectors_count : parameterDecisionVectors.length = 15 := by decide
 
 def summaryOutcomeVectors : List (Bool × Nat × Int × SummaryOutcome) :=
   [ (true, 0, (-2), .summarized)

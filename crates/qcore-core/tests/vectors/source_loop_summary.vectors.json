@@ -79,10 +79,10 @@
     },
     {
       "call_style": "args",
-      "expected_count": 3,
+      "expected_count": 15,
       "fields": [
         {
-          "lean_kind": "enum",
+          "lean_kind": "ctor",
           "lean_type": "ParameterClass",
           "name": "class"
         }
@@ -90,13 +90,142 @@
       "lean_fn": "parameterDecision",
       "lean_output_type": "Decision",
       "name": "parameter_decision",
-      "output_kind": "enum",
+      "output_kind": "ctor",
       "vectors": [
         {
-          "expected": "atMost",
-          "id": "parameter_integer",
+          "expected": {
+            "args": [
+              127
+            ],
+            "ctor": "atMost"
+          },
+          "id": "parameter_i8",
           "input": {
-            "class": "integer"
+            "class": {
+              "args": [
+                127
+              ],
+              "ctor": "integer"
+            }
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              32767
+            ],
+            "ctor": "atMost"
+          },
+          "id": "parameter_i16",
+          "input": {
+            "class": {
+              "args": [
+                32767
+              ],
+              "ctor": "integer"
+            }
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              2147483647
+            ],
+            "ctor": "atMost"
+          },
+          "id": "parameter_i32",
+          "input": {
+            "class": {
+              "args": [
+                2147483647
+              ],
+              "ctor": "integer"
+            }
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              9223372036854775807
+            ],
+            "ctor": "atMost"
+          },
+          "id": "parameter_i64",
+          "input": {
+            "class": {
+              "args": [
+                9223372036854775807
+              ],
+              "ctor": "integer"
+            }
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              255
+            ],
+            "ctor": "atMost"
+          },
+          "id": "parameter_u8",
+          "input": {
+            "class": {
+              "args": [
+                255
+              ],
+              "ctor": "integer"
+            }
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              65535
+            ],
+            "ctor": "atMost"
+          },
+          "id": "parameter_u16",
+          "input": {
+            "class": {
+              "args": [
+                65535
+              ],
+              "ctor": "integer"
+            }
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              4294967295
+            ],
+            "ctor": "atMost"
+          },
+          "id": "parameter_u32",
+          "input": {
+            "class": {
+              "args": [
+                4294967295
+              ],
+              "ctor": "integer"
+            }
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              18446744073709551615
+            ],
+            "ctor": "atMost"
+          },
+          "id": "parameter_u64",
+          "input": {
+            "class": {
+              "args": [
+                18446744073709551615
+              ],
+              "ctor": "integer"
+            }
           }
         },
         {
@@ -108,9 +237,120 @@
         },
         {
           "expected": "refuseTargetWidth",
-          "id": "parameter_targetWidth",
+          "id": "parameter_isize_no_target",
           "input": {
-            "class": "targetWidth"
+            "class": {
+              "args": [
+                true,
+                "none"
+              ],
+              "ctor": "targetWidth"
+            }
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              2147483647
+            ],
+            "ctor": "atMost"
+          },
+          "id": "parameter_isize_w32",
+          "input": {
+            "class": {
+              "args": [
+                true,
+                {
+                  "args": [
+                    "w32"
+                  ],
+                  "ctor": "some"
+                }
+              ],
+              "ctor": "targetWidth"
+            }
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              9223372036854775807
+            ],
+            "ctor": "atMost"
+          },
+          "id": "parameter_isize_w64",
+          "input": {
+            "class": {
+              "args": [
+                true,
+                {
+                  "args": [
+                    "w64"
+                  ],
+                  "ctor": "some"
+                }
+              ],
+              "ctor": "targetWidth"
+            }
+          }
+        },
+        {
+          "expected": "refuseTargetWidth",
+          "id": "parameter_usize_no_target",
+          "input": {
+            "class": {
+              "args": [
+                false,
+                "none"
+              ],
+              "ctor": "targetWidth"
+            }
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              4294967295
+            ],
+            "ctor": "atMost"
+          },
+          "id": "parameter_usize_w32",
+          "input": {
+            "class": {
+              "args": [
+                false,
+                {
+                  "args": [
+                    "w32"
+                  ],
+                  "ctor": "some"
+                }
+              ],
+              "ctor": "targetWidth"
+            }
+          }
+        },
+        {
+          "expected": {
+            "args": [
+              18446744073709551615
+            ],
+            "ctor": "atMost"
+          },
+          "id": "parameter_usize_w64",
+          "input": {
+            "class": {
+              "args": [
+                false,
+                {
+                  "args": [
+                    "w64"
+                  ],
+                  "ctor": "some"
+                }
+              ],
+              "ctor": "targetWidth"
+            }
           }
         }
       ]

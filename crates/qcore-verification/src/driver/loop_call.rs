@@ -21,8 +21,8 @@
 //!
 //! * The callee returns `unit`, and its body is acquisitions, drops,
 //!   summarized loops and the final `return;`. It calls nothing, it has at
-//!   least one parameter-bounded loop, and every parameter is a fixed-width
-//!   integer.
+//!   least one parameter-bounded loop, and every parameter is an integer;
+//!   `isize` and `usize` need the recorded target.
 //! * An argument is an integer literal, which takes the parameter's type, or a
 //!   constant `let`, which is an `i32` and is passed to an `i32` parameter
 //!   only. Either must be a value the parameter can hold (`Q020`); nothing is
@@ -206,9 +206,17 @@ impl FunctionLowering<'_> {
             typed_declaration,
             self.typed,
             self.errors,
+            self.target,
             Role::Callee,
         )?;
-        let function = bounded_function(span, declaration, typed_declaration, &semantics, &loops)?;
+        let function = bounded_function(
+            span,
+            declaration,
+            typed_declaration,
+            &semantics,
+            &loops,
+            self.target,
+        )?;
 
         let mut values = Vec::new();
         let mut demands = Vec::new();
@@ -317,6 +325,7 @@ fn bounded_function(
     typed_declaration: &TypedSourceDeclaration,
     semantics: &FunctionSemantics,
     loops: &[MaximumLoop],
+    target: Option<&RecordedTarget>,
 ) -> Result<BoundedFunction, SourceDiagnostic> {
     let name = &declaration.value.name;
     let refuse = |why: &str| unemittable(span, name, why);
@@ -333,7 +342,7 @@ fn bounded_function(
         let written = parameter.type_source.trim();
         parameters.push(ScalarType::parse(written).ok_or_else(|| {
             refuse(&format!(
-                "parameter `{}` is `{written}`, not a fixed-width integer",
+                "parameter `{}` is `{written}`, not an integer",
                 parameter.name.value
             ))
         })?);
@@ -388,6 +397,6 @@ fn bounded_function(
             "its acquisitions name more than one error, and one call has one cleanup edge",
         ));
     }
-    BoundedFunction::new(name.clone(), parameters, errors.pop_first(), steps)
+    BoundedFunction::new(name.clone(), parameters, errors.pop_first(), steps, target)
         .map_err(|refusal| refuse(&refusal.to_string()))
 }

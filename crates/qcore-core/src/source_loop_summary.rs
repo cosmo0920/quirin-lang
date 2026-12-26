@@ -30,10 +30,12 @@
 //!   route refuses every exit form in a body), so it runs exactly that many
 //!   times, which is the premise spec §L10's loop-summary rule 1 requires
 //!   before `F^n` may be produced.
-//! * **a function parameter of a fixed-width integer type** — a value the
-//!   checker does not know — establishes [`LoopBoundEvidence::AtMost`] with the
-//!   type's maximum. `for i in 0..n` runs `max(0, n)` times, which is at most
-//!   the type's maximum, and may be zero. The parameter's value is never read
+//! * **a function parameter of an integer type** — a value the checker does not
+//!   know — establishes [`LoopBoundEvidence::AtMost`] with the type's maximum.
+//!   The maximum of `isize` and `usize` is the builder's recorded target's
+//!   (card `LOOP-SUMMARY-TARGET-WIDTH`); with no recorded target such a
+//!   parameter establishes nothing. `for i in 0..n` runs `max(0, n)` times,
+//!   which is at most the type's maximum, and may be zero. The parameter's value is never read
 //!   as a count: an exact count is never derived from a non-constant bound.
 //!
 //! That is what makes the model's separation reachable from source. An
@@ -53,7 +55,7 @@ use crate::resource_accounting::{
     LoopBoundEvidence, LoopSummaryCertificate, LoopSummaryError, summarize_general_loop,
 };
 use crate::resource_flow::Flow;
-use crate::scalar_types::ScalarType;
+use crate::scalar_types::{RecordedTarget, ScalarType, WidthError};
 
 /// The largest exact count the construct admits. Equal to `source.loop.v1`'s
 /// ceiling: an exact loop's identity models are checked once per iteration, so
@@ -82,8 +84,8 @@ pub enum SummaryBoundRefusal {
     TooLarge { value: i128 },
     /// A parameter of a type that is not an integer (`bool`, `f32`, `f64`).
     NotAnInteger { ty: ScalarType },
-    /// An `isize`/`usize` parameter: its maximum depends on a recorded target
-    /// this route is not given, so it is refused rather than guessed.
+    /// An `isize`/`usize` parameter with no recorded target: only that record
+    /// states its maximum, so it is refused rather than guessed.
     TargetWidth { ty: ScalarType },
 }
 
@@ -106,14 +108,14 @@ impl std::fmt::Display for SummaryBoundRefusal {
             ),
             Self::NotAnInteger { ty } => write!(
                 f,
-                "a `{ty}` parameter counts nothing; a summarized loop's parameter bound is a \
-                 fixed-width integer"
+                "a `{ty}` parameter counts nothing; a summarized loop's parameter bound is an \
+                 integer"
             ),
             Self::TargetWidth { ty } => write!(
                 f,
-                "a `{ty}` parameter's maximum depends on the target's width, which this route \
-                 does not read, so the loop's maximum count is refused rather than guessed \
-                 (follow-on `LOOP-SUMMARY-TARGET-WIDTH`)"
+                "a `{ty}` parameter's maximum depends on the target's width, and no recorded \
+                 target was supplied, so the loop's maximum count is refused rather than guessed \
+                 (supply one with `--recorded-target FILE`)"
             ),
         }
     }
@@ -132,8 +134,12 @@ pub enum SourceLoopSummaryRefusal {
 ///
 /// Total, and the Rust twin of `QCore.SourceLoopSummary.evidence`: a count
 /// yields only `Exact`, a parameter only `AtMost`, and nothing yields
-/// `Terminating`, `Widened` or `Unbounded`.
-pub fn summary_evidence(bound: SummaryBound) -> Result<LoopBoundEvidence, SummaryBoundRefusal> {
+/// `Terminating`, `Widened` or `Unbounded`. `target` is read for an `isize` or
+/// `usize` parameter only.
+pub fn summary_evidence(
+    bound: SummaryBound,
+    target: Option<&RecordedTarget>,
+) -> Result<LoopBoundEvidence, SummaryBoundRefusal> {
     match bound {
         SummaryBound::Count(value) => {
             if value < 0 {
@@ -149,18 +155,18 @@ pub fn summary_evidence(bound: SummaryBound) -> Result<LoopBoundEvidence, Summar
             }
         }
         SummaryBound::Parameter(ty) => {
+            // `range` admits `bool` as `0..=1`, which counts nothing.
             if !ty.is_integer() {
                 return Err(SummaryBoundRefusal::NotAnInteger { ty });
             }
-            if ty.is_target_width() {
-                return Err(SummaryBoundRefusal::TargetWidth { ty });
-            }
-            let (_, maximum) = ty
-                .range(None)
-                .map_err(|_| SummaryBoundRefusal::TargetWidth { ty })?;
-            // Every fixed-width integer's maximum is positive and fits `u64`.
+            let (_, maximum) = ty.range(target).map_err(|error| match error {
+                WidthError::NotAnInteger => SummaryBoundRefusal::NotAnInteger { ty },
+                WidthError::NoRecordedTarget => SummaryBoundRefusal::TargetWidth { ty },
+            })?;
+            // Every integer type's maximum is positive and fits `u64`: a
+            // recorded target is 32 or 64 bits wide.
             Ok(LoopBoundEvidence::AtMost(
-                u64::try_from(maximum).expect("a fixed-width maximum fits u64"),
+                u64::try_from(maximum).expect("an integer type's maximum fits u64"),
             ))
         }
     }
@@ -170,8 +176,9 @@ pub fn summary_evidence(bound: SummaryBound) -> Result<LoopBoundEvidence, Summar
 pub fn summarize_source_loop(
     body: &Flow,
     bound: SummaryBound,
+    target: Option<&RecordedTarget>,
 ) -> Result<LoopSummaryCertificate, SourceLoopSummaryRefusal> {
-    let evidence = summary_evidence(bound).map_err(SourceLoopSummaryRefusal::Bound)?;
+    let evidence = summary_evidence(bound, target).map_err(SourceLoopSummaryRefusal::Bound)?;
     summarize_general_loop(body, evidence).map_err(SourceLoopSummaryRefusal::Model)
 }
 

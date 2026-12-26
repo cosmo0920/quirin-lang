@@ -979,6 +979,7 @@ pub(super) static SOURCE_ROUTES: [SourceRoute; 25] = [
                 input.mode,
                 input.options,
                 input.ranges,
+                input.target,
             )
             .and_then(|module| {
                 check_sequential_parameters(input.parsed, input.target, input.ranges)

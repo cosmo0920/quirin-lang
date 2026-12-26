@@ -36,6 +36,7 @@ namespace QCore.SourceLoopEmission
 
 open QCore.ResearchExtensions
 open QCore.SourceLoopSummary
+open QCore.ScalarTypes (Width)
 
 /-- What running a loop ends in: it ran `count` iterations, its counter would
 exceed the type's maximum, or the given fuel ran out first. -/
@@ -171,13 +172,50 @@ theorem emitted_count_is_covered {signed : Bool} {bits : Nat} {argument : Int}
     {body : LoopBody} {summary : LoopSummary}
     (admitted : argumentAdmitted signed bits argument = true)
     (accepted : summarizeSource body
-      (.parameter .integer (typeMaximum signed bits)) = some summary) :
+      (.parameter (.integer (typeMaximum signed bits))) = some summary) :
     runStrict (typeMaximum signed bits) argument (iterations argument + 1) 0 =
         .done (iterations argument) ∧
       iterations argument * body.total ≤ summary.total := by
   have held := ((argument_admitted_iff signed bits argument).mp admitted).2
   refine ⟨emitted_loop_runs_exact_count _ _ held, ?_⟩
-  exact source_maximum_covers_every_count accepted (by unfold iterations; omega)
+  exact source_maximum_covers_every_count accepted rfl (by unfold iterations; omega)
+
+/-! `isize` and `usize` (card LOOP-SUMMARY-TARGET-WIDTH). -/
+
+def widthBits : Width → Nat
+  | .w32 => 32
+  | .w64 => 64
+
+/-- `bounded_call::argument_admitted` at `isize`/`usize`: the recorded width's
+range, and nothing with no recorded target. -/
+def targetArgumentAdmitted (signed : Bool) : Option Width → Int → Bool
+  | none, _ => false
+  | some width, value => argumentAdmitted signed (widthBits width) value
+
+/-- The maximum the summary is checked at is the emitted counter type's. -/
+theorem width_maximum_is_type_maximum (signed : Bool) (width : Width) :
+    widthMaximum signed width = typeMaximum signed (widthBits width) := by
+  cases signed <;> cases width <;> decide
+
+/-- Fail-closed: with no recorded target no argument is admitted. -/
+theorem unrecorded_target_admits_no_argument (signed : Bool) (value : Int) :
+    targetArgumentAdmitted signed none value = false := rfl
+
+/-- `emitted_count_is_covered` at a recorded width: an admitted `isize`/`usize`
+argument runs the loop without overflow at that width, inside the summary
+checked at the same width. -/
+theorem emitted_target_count_is_covered {signed : Bool} {width : Width} {argument : Int}
+    {body : LoopBody} {summary : LoopSummary}
+    (admitted : targetArgumentAdmitted signed (some width) argument = true)
+    (accepted : summarizeSource body
+      (.parameter (.targetWidth signed (some width))) = some summary) :
+    runStrict (widthMaximum signed width) argument (iterations argument + 1) 0 =
+        .done (iterations argument) ∧
+      iterations argument * body.total ≤ summary.total := by
+  have held := ((argument_admitted_iff signed (widthBits width) argument).mp admitted).2
+  rw [← width_maximum_is_type_maximum] at held
+  refine ⟨emitted_loop_runs_exact_count _ _ held, ?_⟩
+  exact source_maximum_covers_every_count accepted rfl (by unfold iterations; omega)
 
 /-! Custody: what one iteration leaves, every count leaves. -/
 
