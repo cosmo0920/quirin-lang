@@ -799,3 +799,167 @@ contract {
     ensures normal resource_borrowed(u_conn);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AR6):
+// - `flb_net_server_unix` (`src/flb_network.c:1916-1985`,
+//   `include/fluent-bit/flb_network.h:168-169`, Linux `FLB_HAVE_UNIX_SOCKET`
+//   definition): creates a UNIX stream/dgram socket via `flb_net_socket_create`
+//   / `flb_net_socket_create_udp`, binds (and listens in stream mode) using
+//   `net_bind_unix_long` / `flb_net_bind` / `flb_net_bind_udp`, closes `fd` on
+//   every failure path, and returns the fresh caller-owned socket descriptor
+//   (`flb_sockfd_t` -> `i32` on Linux) or `-1`. Borrows all arguments.
+// - `flb_net_tcp_fd_connect` (`src/flb_network.c:1665-1688`,
+//   `include/fluent-bit/flb_network.h:164`): resolves `host`/`port` via
+//   `getaddrinfo`, calls `connect(fd, ...)`, frees `res` via `freeaddrinfo`,
+//   and returns `connect`'s status or `-1` without closing `fd` or retaining
+//   any pointer. Borrows all arguments.
+// - `flb_dns_ares_socket` (`src/flb_network.c:986-1050`, static, unique,
+//   Linux `ares_socket_t` is `int`): creates a socket via `socket(af, type,
+//   protocol)`, sets it non-blocking, registers `&lookup_context->response_event`
+//   on `lookup_context->event_loop` (closing `sockfd` on every error path), and
+//   returns the c-ares-owned descriptor or `-1`. Borrows all arguments.
+// - `flb_dns_ares_close` (`src/flb_network.c:1052-1069`, static, unique):
+//   unregisters `lookup_context->response_event` if registered and closes
+//   `sockfd` via `flb_socket_close`. Releases valid descriptor `sockfd` and
+//   borrows `userdata`.
+// - `flb_dns_ares_connect` (`src/flb_network.c:1071-1075`, static, unique):
+//   delegates directly to `connect(sockfd, addr, addrlen)`. Borrows all args.
+// - `flb_dns_ares_recvfrom` (`src/flb_network.c:1077-1083`, static, unique):
+//   delegates directly to `recvfrom(sockfd, data, data_len, flags, from,
+//   from_len)`. Borrows all arguments.
+// - `flb_dns_ares_send` (`src/flb_network.c:1085-1089`, static, unique):
+//   delegates directly to `writev(sockfd, vec, len)`. Borrows all arguments.
+// - `flb_net_getaddrinfo_event_handler` (`src/flb_network.c:936-956`, static,
+//   unique): drives `ares_process_fd` on `lookup_context->ares_channel` and
+//   calls `flb_net_dns_lookup_context_drop` when finished without freeing
+//   `lookup_context`. Borrows `arg`.
+// - `flb_net_getaddrinfo_timeout_handler` (`src/flb_network.c:958-984`,
+//   static, unique): marks `lookup_context->finished`, cancels the c-ares
+//   channel, records `ARES_ETIMEOUT`, and calls
+//   `flb_net_dns_lookup_context_drop` without freeing `lookup_context`.
+//   Borrows `config` and `data`.
+//
+// Omitted, fail-closed (Card AR6):
+// - `flb_net_tcp_connect` (`src/flb_network.c:1350-1589`): both stores the
+//   created socket descriptor into `u_conn->fd`/`u_conn->event.fd` and returns
+//   it to `flb_io_net_connect` (dual callee-stored + returned descriptor).
+// - `flb_net_dns_lookup_context_create` (`src/flb_network.c:1092-1162`):
+//   retains `dns_ctx`/`evl`/`coroutine` on the returned object and also has a
+//   parameter named `result` (`int *result`).
+// - `flb_net_getaddrinfo_callback` (`src/flb_network.c:904-934`): releases
+//   `res` via `ares_freeaddrinfo` only when `!finished && !dropped &&
+//   status == ARES_SUCCESS`.
+// - `flb_net_append_addrinfo_entry` (`:776-788`) /
+//   `flb_net_sort_addrinfo_list` (`:790-833`): intrusive `struct addrinfo`
+//   list pointer splicing/re-linking.
+// - `net_socket_get_local_address` (`:2097-2111`): compiled only under
+//   `FLB_COMPILE_UNUSED_FUNCTIONS`.
+extern fn flb_net_server_unix(listen_path: ptr<const, u8>,
+                              stream_mode: i32,
+                              backlog: i32,
+                              share_port: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(listen_path);
+    ensures normal resource_borrowed(stream_mode);
+    ensures normal resource_borrowed(backlog);
+    ensures normal resource_borrowed(share_port);
+    ensures normal resource_return_owned(sentinel);
+    ensures normal resource_return_kind(descriptor);
+};
+
+extern fn flb_net_tcp_fd_connect(fd: i32,
+                                 host: ptr<const, u8>,
+                                 port: u64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_borrowed(host);
+    ensures normal resource_borrowed(port);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_dns_ares_socket(af: i32,
+                              type: i32,
+                              protocol: i32,
+                              userdata: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(af);
+    ensures normal resource_borrowed(type);
+    ensures normal resource_borrowed(protocol);
+    ensures normal resource_borrowed(userdata);
+    ensures normal resource_return_owned(sentinel);
+    ensures normal resource_return_kind(descriptor);
+};
+
+extern fn flb_dns_ares_close(sockfd: i32,
+                             userdata: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(sockfd, valid);
+    ensures normal resource_kind(sockfd, descriptor);
+    ensures normal resource_borrowed(userdata);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_dns_ares_connect(sockfd: i32,
+                               addr: ptr<const, u8>,
+                               addrlen: u32,
+                               userdata: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(sockfd);
+    ensures normal resource_borrowed(addr);
+    ensures normal resource_borrowed(addrlen);
+    ensures normal resource_borrowed(userdata);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_dns_ares_recvfrom(sockfd: i32,
+                                data: ptr<mut, u8>,
+                                data_len: usize,
+                                flags: i32,
+                                from: ptr<mut, u8>,
+                                from_len: ptr<mut, u8>,
+                                userdata: ptr<mut, u8>) -> isize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(sockfd);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(data_len);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_borrowed(from);
+    ensures normal resource_borrowed(from_len);
+    ensures normal resource_borrowed(userdata);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_dns_ares_send(sockfd: i32,
+                            vec: ptr<const, u8>,
+                            len: i32,
+                            userdata: ptr<mut, u8>) -> isize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(sockfd);
+    ensures normal resource_borrowed(vec);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(userdata);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_net_getaddrinfo_event_handler(arg: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(arg);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_net_getaddrinfo_timeout_handler(config: ptr<mut, u8>,
+                                              data: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_return_none();
+};

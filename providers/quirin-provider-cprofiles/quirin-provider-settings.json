@@ -76,6 +76,7 @@
         "cprof_decode_opentelemetry_create",
         "cprof_decode_opentelemetry_destroy",
         "decode_function_entry",
+        "decode_instrumentation_scope",
         "decode_keyvalueandunit_entry",
         "decode_line_entry",
         "decode_link_table_entry",
@@ -84,8 +85,10 @@
         "decode_profile_entry",
         "decode_profile_into_scope",
         "decode_profile_sample_entry",
+        "decode_resource",
         "decode_resource_profiles_entry",
-        "decode_scope_profiles_entry"
+        "decode_scope_profiles_entry",
+        "minimum_size"
       ],
       "module": "cprofiles/cprof_decode_opentelemetry.qv",
       "package": "checkers/cprofiles-check"
@@ -96,6 +99,7 @@
         "cprof_decode_opentelemetry_create",
         "cprof_decode_opentelemetry_destroy",
         "decode_function_entry",
+        "decode_instrumentation_scope",
         "decode_keyvalueandunit_entry",
         "decode_line_entry",
         "decode_link_table_entry",
@@ -104,8 +108,10 @@
         "decode_profile_entry",
         "decode_profile_into_scope",
         "decode_profile_sample_entry",
+        "decode_resource",
         "decode_resource_profiles_entry",
-        "decode_scope_profiles_entry"
+        "decode_scope_profiles_entry",
+        "minimum_size"
       ],
       "module": "cprofiles/cprof_decode_opentelemetry.qv",
       "package": "checkers/cprofiles-check"
@@ -1948,6 +1954,18 @@
       "variadic": false
     },
     {
+      "arity": 3,
+      "function": "decode_instrumentation_scope",
+      "module": "cprofiles/cprof_decode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, ptr<mut, u8>>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
       "arity": 2,
       "function": "decode_keyvalueandunit_entry",
       "module": "cprofiles/cprof_decode_opentelemetry.qv",
@@ -2034,6 +2052,18 @@
       "module": "cprofiles/cprof_decode_opentelemetry.qv",
       "parameters": [
         "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "decode_resource",
+      "module": "cprofiles/cprof_decode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, ptr<mut, u8>>",
         "ptr<mut, u8>",
         "ptr<mut, u8>"
       ],
@@ -2596,6 +2626,17 @@
       "module": "cprofiles/cprof_encode_opentelemetry.qv",
       "parameters": [],
       "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "minimum_size",
+      "module": "cprofiles/cprof_decode_opentelemetry.qv",
+      "parameters": [
+        "usize",
+        "usize"
+      ],
+      "result": "usize",
       "variadic": false
     },
     {

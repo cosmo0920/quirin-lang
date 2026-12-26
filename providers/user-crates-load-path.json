@@ -2,6 +2,7 @@
   "schema_version": 1,
   "extends": "contract-load-path.json",
   "includes": [
+    "quirin-provider-avro/quirin-provider-settings.json",
     "quirin-provider-cares/quirin-provider-settings.json",
     "quirin-provider-cmetrics/quirin-provider-settings.json",
     "quirin-provider-cprofiles/quirin-provider-settings.json",

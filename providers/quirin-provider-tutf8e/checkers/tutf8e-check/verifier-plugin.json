@@ -11,7 +11,7 @@
     "kind": "executable",
     "path": "quirin-tutf8e-check"
   },
-  "package_digest": "4d10995524b23d58ff277090e7f77adbd5b5c3f1bc4c9e7494a3a17e5ad93d60",
+  "package_digest": "e3f76bf4ed116709d056ea7a475140e591bca16b9bfe78919f2c09dba8e1403f",
   "targets": [
     {
       "library": "tutf8e",

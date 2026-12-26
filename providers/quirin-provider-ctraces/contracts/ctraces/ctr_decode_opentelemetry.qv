@@ -231,3 +231,75 @@ contract {
     ensures normal resource_borrowed(otel_resource);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/ctraces/src/ctr_decode_opentelemetry.c`, static helpers with unique
+// definitions across the tree):
+// - `convert_string_value` (`:30-66`): NULL-guards `val`, dispatches on
+//   `value_type` (`u32`) to copy `val` into `ctr_val` via
+//   `ctr_attributes_set_string`, `cfl_array_append_string`, or
+//   `cfl_kvlist_insert_string`, and returns status `i32`. Borrows `ctr_val`,
+//   `value_type`, `key`, and `val`.
+// - `convert_bytes_value` (`:311-339`): dispatches on `value_type` (`u32`) to
+//   copy `buf[0..len)` with `CFL_FALSE` into `ctr_val` via
+//   `cfl_kvlist_insert_bytes` or `cfl_array_append_bytes`, and returns status
+//   `i32`. Borrows `ctr_val`, `value_type`, `key`, `buf`, and `len`.
+// - `span_set_attributes` (`:464-480`): converts `attributes[0..n_attributes)`
+//   into fresh `struct ctrace_attributes *` via `convert_otel_attrs`, destroys
+//   any prior `span->attr`, attaches the new attributes to `span->attr`, and
+//   returns `0` or `-1`. Borrows `span`, `n_attributes`, and `attributes`.
+// - `span_set_events` (`:482-522`): initializes `span->events`, iterates
+//   `events[0..n_events)` creating `span`-owned `ctr_event` entries via
+//   `ctr_span_event_add_ts`, optionally converts and attaches event attributes
+//   via `convert_otel_attrs` + `ctr_span_event_set_attributes`, sets dropped
+//   attribute counts, and returns `0` or `-1`. Borrows `span`, `n_events`, and
+//   `events`.
+extern fn convert_string_value(ctr_val: ptr<mut, u8>,
+                               value_type: u32,
+                               key: ptr<mut, u8>,
+                               val: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctr_val);
+    ensures normal resource_borrowed(value_type);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
+
+extern fn convert_bytes_value(ctr_val: ptr<mut, u8>,
+                              value_type: u32,
+                              key: ptr<mut, u8>,
+                              buf: ptr<mut, u8>,
+                              len: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctr_val);
+    ensures normal resource_borrowed(value_type);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+extern fn span_set_attributes(span: ptr<mut, u8>,
+                              n_attributes: usize,
+                              attributes: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(span);
+    ensures normal resource_borrowed(n_attributes);
+    ensures normal resource_borrowed(attributes);
+    ensures normal resource_return_none();
+};
+
+extern fn span_set_events(span: ptr<mut, u8>,
+                          n_events: usize,
+                          events: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(span);
+    ensures normal resource_borrowed(n_events);
+    ensures normal resource_borrowed(events);
+    ensures normal resource_return_none();
+};

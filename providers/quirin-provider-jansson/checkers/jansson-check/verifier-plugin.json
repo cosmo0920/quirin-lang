@@ -11,7 +11,7 @@
     "kind": "executable",
     "path": "quirin-jansson-check"
   },
-  "package_digest": "4d2fb258f302241231b197914f31280216901def7b998c8e7be4c83db1b4ceab",
+  "package_digest": "65b827febc00e3856c49acbef2a87b31e55d419bd9c9c30b3841c5c910727d1c",
   "targets": [
     {
       "library": "jansson",

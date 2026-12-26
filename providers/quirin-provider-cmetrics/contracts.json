@@ -6,7 +6,7 @@
     "contracts/cmetrics/cmt_cat.qv": "cd397da1dcdc6a64917f19fea423c89ec691adf9c1da43d142c11eb933dc8982",
     "contracts/cmetrics/cmt_counter.qv": "3c9f709d24b8aa1ccaeb3e99ad8aafd787c841c95277e2834e6b142c043783ea",
     "contracts/cmetrics/cmt_decode_msgpack.qv": "dc7ecd68cf3380c7d1191469c609d9ff7ae17271d8a70b705b4a55b273f160ad",
-    "contracts/cmetrics/cmt_decode_opentelemetry.qv": "992f402eb2a10ef70228ae037a0e42e8499711c8cf1fa7f630c6b2434d56235f",
+    "contracts/cmetrics/cmt_decode_opentelemetry.qv": "878ca6897ee7c4f616d9a04ec72f0ce08a35b6c96696810a692e86ad0ab12f93",
     "contracts/cmetrics/cmt_decode_prometheus.qv": "748bab461141c7de66f350ec5794836788a8f02f5e1316e400003fee96829ac5",
     "contracts/cmetrics/cmt_decode_prometheus_remote_write.qv": "2bb0579a3906f0c543853cd067ebdb1dad5f05fdfe8b6774a51cc6e0101d181f",
     "contracts/cmetrics/cmt_decode_statsd.qv": "b136c23fc67192c5edf748216442c115123a0b467faac1df3f80ed865edd87da",

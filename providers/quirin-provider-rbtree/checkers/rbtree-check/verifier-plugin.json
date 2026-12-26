@@ -11,7 +11,7 @@
     "kind": "executable",
     "path": "quirin-rbtree-check"
   },
-  "package_digest": "bc8aab3328c285ed63451268e570895ed34fd1fd34fde82525a3d5238abf52b5",
+  "package_digest": "940a56077d51ef6feeb5eddd36be2c59fe5a1b2525b2be6497c73d1c9068eea3",
   "targets": [
     {
       "library": "rbtree",

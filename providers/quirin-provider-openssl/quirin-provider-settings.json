@@ -7,6 +7,8 @@
         "BIO_get_callback_arg",
         "BIO_get_callback_ex",
         "BIO_get_new_index",
+        "BIO_meth_free",
+        "BIO_meth_new",
         "BIO_new_mem_buf",
         "BIO_s_dgram_mem",
         "BIO_s_file",
@@ -24,6 +26,8 @@
         "BIO_get_callback_arg",
         "BIO_get_callback_ex",
         "BIO_get_new_index",
+        "BIO_meth_free",
+        "BIO_meth_new",
         "BIO_new_mem_buf",
         "BIO_s_dgram_mem",
         "BIO_s_file",
@@ -41,6 +45,8 @@
         "BIO_get_callback_arg",
         "BIO_get_callback_ex",
         "BIO_get_new_index",
+        "BIO_meth_free",
+        "BIO_meth_new",
         "BIO_new_mem_buf",
         "BIO_s_dgram_mem",
         "BIO_s_file",
@@ -6402,6 +6408,14 @@
     },
     {
       "functions": [
+        "X509_ALGOR_free",
+        "X509_ALGOR_new",
+        "X509_EXTENSION_free",
+        "X509_EXTENSION_new",
+        "X509_LOOKUP_meth_free",
+        "X509_LOOKUP_meth_new",
+        "X509_NAME_free",
+        "X509_NAME_new",
         "X509_NAME_oneline",
         "X509_free"
       ],
@@ -6410,6 +6424,14 @@
     },
     {
       "functions": [
+        "X509_ALGOR_free",
+        "X509_ALGOR_new",
+        "X509_EXTENSION_free",
+        "X509_EXTENSION_new",
+        "X509_LOOKUP_meth_free",
+        "X509_LOOKUP_meth_new",
+        "X509_NAME_free",
+        "X509_NAME_new",
         "X509_NAME_oneline",
         "X509_free"
       ],
@@ -7843,6 +7865,27 @@
       "module": "openssl/bio.qv",
       "parameters": [],
       "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "BIO_meth_free",
+      "module": "openssl/bio.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "BIO_meth_new",
+      "module": "openssl/bio.qv",
+      "parameters": [
+        "i32",
+        "ptr<const, u8>"
+      ],
+      "result": "ptr<mut, u8>",
       "variadic": false
     },
     {
@@ -11706,6 +11749,24 @@
       "variadic": false
     },
     {
+      "arity": 1,
+      "function": "X509_ALGOR_free",
+      "module": "openssl/x509.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 0,
+      "function": "X509_ALGOR_new",
+      "module": "openssl/x509.qv",
+      "parameters": [],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
       "arity": 2,
       "function": "X509_CRL_cmp",
       "module": "openssl/x509_store.qv",
@@ -11746,6 +11807,34 @@
         "ptr<const, u8>"
       ],
       "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "X509_EXTENSION_free",
+      "module": "openssl/x509.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 0,
+      "function": "X509_EXTENSION_new",
+      "module": "openssl/x509.qv",
+      "parameters": [],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "X509_LOOKUP_meth_free",
+      "module": "openssl/x509.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
       "variadic": false
     },
     {
@@ -11796,6 +11885,16 @@
         "ptr<const, u8>"
       ],
       "result": "fnptr",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "X509_LOOKUP_meth_new",
+      "module": "openssl/x509.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "ptr<mut, u8>",
       "variadic": false
     },
     {
@@ -11906,6 +12005,24 @@
         "ptr<const, u8>"
       ],
       "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "X509_NAME_free",
+      "module": "openssl/x509.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 0,
+      "function": "X509_NAME_new",
+      "module": "openssl/x509.qv",
+      "parameters": [],
+      "result": "ptr<mut, u8>",
       "variadic": false
     },
     {

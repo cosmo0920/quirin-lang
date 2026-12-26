@@ -9,6 +9,8 @@
         "BIO_get_callback_arg",
         "BIO_get_callback_ex",
         "BIO_get_new_index",
+        "BIO_meth_free",
+        "BIO_meth_new",
         "BIO_new_mem_buf",
         "BIO_s_dgram_mem",
         "BIO_s_file",
@@ -26,6 +28,8 @@
         "BIO_get_callback_arg",
         "BIO_get_callback_ex",
         "BIO_get_new_index",
+        "BIO_meth_free",
+        "BIO_meth_new",
         "BIO_new_mem_buf",
         "BIO_s_dgram_mem",
         "BIO_s_file",
@@ -43,6 +47,8 @@
         "BIO_get_callback_arg",
         "BIO_get_callback_ex",
         "BIO_get_new_index",
+        "BIO_meth_free",
+        "BIO_meth_new",
         "BIO_new_mem_buf",
         "BIO_s_dgram_mem",
         "BIO_s_file",
@@ -6404,6 +6410,14 @@
     {
       "module": "openssl/x509.qv",
       "functions": [
+        "X509_ALGOR_free",
+        "X509_ALGOR_new",
+        "X509_EXTENSION_free",
+        "X509_EXTENSION_new",
+        "X509_LOOKUP_meth_free",
+        "X509_LOOKUP_meth_new",
+        "X509_NAME_free",
+        "X509_NAME_new",
         "X509_NAME_oneline",
         "X509_free"
       ],
@@ -6412,6 +6426,14 @@
     {
       "module": "openssl/x509.qv",
       "functions": [
+        "X509_ALGOR_free",
+        "X509_ALGOR_new",
+        "X509_EXTENSION_free",
+        "X509_EXTENSION_new",
+        "X509_LOOKUP_meth_free",
+        "X509_LOOKUP_meth_new",
+        "X509_NAME_free",
+        "X509_NAME_new",
         "X509_NAME_oneline",
         "X509_free"
       ],

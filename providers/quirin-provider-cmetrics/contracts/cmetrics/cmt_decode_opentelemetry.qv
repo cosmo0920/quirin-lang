@@ -215,3 +215,71 @@ contract {
     ensures normal resource_borrowed(map);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_decode_opentelemetry.c`, static helpers with unique
+// definitions across the tree):
+// - `decode_summary_data_point_list` (`:1033-1067`): initializes a stack-local
+//   `struct cmt_label_index`, iterates `data_point_list[0..data_point_count]`
+//   decoding each summary point into `map`-owned samples and metadata via
+//   `decode_summary_data_point` (`:885-1031`), and destroys the stack-local
+//   index before returning status `i32`. Borrows `cmt`, `map`,
+//   `data_point_count`, and `data_point_list`.
+// - `decode_histogram_data_point_list` (`:1236-1270`): initializes a
+//   stack-local `struct cmt_label_index`, iterates
+//   `data_point_list[0..data_point_count]` decoding each histogram point into
+//   `map`-owned samples and metadata via `decode_histogram_data_point`
+//   (`:1069-1234`), and destroys the stack-local index before returning status
+//   `i32`. Borrows `cmt`, `map`, `data_point_count`, and `data_point_list`.
+// - `decode_scope_metrics_metadata` (`:1958-1990`): ensures nested
+//   `scope_metrics`/`metadata` kvlists inside `external_metadata`, copies
+//   `scope_metrics->schema_url` if non-NULL via `cfl_kvlist_insert_string`,
+//   and returns status `i32`. Borrows `external_metadata` and `scope_metrics`.
+// - `decode_resource_metrics_metadata` (`:2109-2141`): ensures nested
+//   `resource_metrics`/`metadata` kvlists inside `external_metadata`, copies
+//   `resource_metrics->schema_url` if non-NULL via `cfl_kvlist_insert_string`,
+//   and returns status `i32`. Borrows `external_metadata` and
+//   `resource_metrics`.
+extern fn decode_summary_data_point_list(cmt: ptr<mut, u8>,
+                                         map: ptr<mut, u8>,
+                                         data_point_count: usize,
+                                         data_point_list: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmt);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(data_point_count);
+    ensures normal resource_borrowed(data_point_list);
+    ensures normal resource_return_none();
+};
+
+extern fn decode_histogram_data_point_list(cmt: ptr<mut, u8>,
+                                           map: ptr<mut, u8>,
+                                           data_point_count: usize,
+                                           data_point_list: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmt);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(data_point_count);
+    ensures normal resource_borrowed(data_point_list);
+    ensures normal resource_return_none();
+};
+
+extern fn decode_scope_metrics_metadata(external_metadata: ptr<mut, u8>,
+                                        scope_metrics: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(external_metadata);
+    ensures normal resource_borrowed(scope_metrics);
+    ensures normal resource_return_none();
+};
+
+extern fn decode_resource_metrics_metadata(external_metadata: ptr<mut, u8>,
+                                           resource_metrics: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(external_metadata);
+    ensures normal resource_borrowed(resource_metrics);
+    ensures normal resource_return_none();
+};

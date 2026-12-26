@@ -20,8 +20,11 @@ use std::collections::BTreeMap;
 pub const CRATE_NAME: &str = "quirin-bounds-provider-fluent-bit";
 pub const LOGICAL_PATH: &str = "bounds/fluent_bit/bounds.qv";
 pub const GZIP_LOGICAL_PATH: &str = "bounds/fluent_bit/gzip_bounds.qv";
+pub const PACK_UTF8_JSON_LOGICAL_PATH: &str = "bounds/fluent_bit/pack_utf8_json_bounds.qv";
 pub const FLUENT_BIT_BOUNDS_QV: &str = include_str!("../contracts/fluent_bit/bounds.qv");
 pub const FLUENT_BIT_GZIP_BOUNDS_QV: &str = include_str!("../contracts/fluent_bit/gzip_bounds.qv");
+pub const FLUENT_BIT_PACK_UTF8_JSON_BOUNDS_QV: &str =
+    include_str!("../contracts/fluent_bit/pack_utf8_json_bounds.qv");
 
 #[must_use]
 pub fn contract_sources() -> BTreeMap<String, String> {
@@ -30,6 +33,10 @@ pub fn contract_sources() -> BTreeMap<String, String> {
         (
             GZIP_LOGICAL_PATH.to_owned(),
             FLUENT_BIT_GZIP_BOUNDS_QV.to_owned(),
+        ),
+        (
+            PACK_UTF8_JSON_LOGICAL_PATH.to_owned(),
+            FLUENT_BIT_PACK_UTF8_JSON_BOUNDS_QV.to_owned(),
         ),
     ])
 }
@@ -41,5 +48,13 @@ mod tests {
     #[test]
     fn exposes_fluent_bit_bounds_module() {
         assert!(contract_sources().contains_key(LOGICAL_PATH));
+    }
+
+    #[test]
+    fn exposes_pack_utf8_json_bounds_module() {
+        let sources = contract_sources();
+        assert!(sources.contains_key(PACK_UTF8_JSON_LOGICAL_PATH));
+        assert!(sources[PACK_UTF8_JSON_LOGICAL_PATH].contains("flb_pack_json_ext"));
+        assert!(sources[PACK_UTF8_JSON_LOGICAL_PATH].contains("flb_utf8_decode"));
     }
 }

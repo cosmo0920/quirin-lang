@@ -77,6 +77,7 @@
         "cprof_decode_opentelemetry_create",
         "cprof_decode_opentelemetry_destroy",
         "decode_function_entry",
+        "decode_instrumentation_scope",
         "decode_keyvalueandunit_entry",
         "decode_line_entry",
         "decode_link_table_entry",
@@ -85,8 +86,10 @@
         "decode_profile_entry",
         "decode_profile_into_scope",
         "decode_profile_sample_entry",
+        "decode_resource",
         "decode_resource_profiles_entry",
-        "decode_scope_profiles_entry"
+        "decode_scope_profiles_entry",
+        "minimum_size"
       ],
       "module": "cprofiles/cprof_decode_opentelemetry.qv",
       "package": "checkers/cprofiles-check"
@@ -97,6 +100,7 @@
         "cprof_decode_opentelemetry_create",
         "cprof_decode_opentelemetry_destroy",
         "decode_function_entry",
+        "decode_instrumentation_scope",
         "decode_keyvalueandunit_entry",
         "decode_line_entry",
         "decode_link_table_entry",
@@ -105,8 +109,10 @@
         "decode_profile_entry",
         "decode_profile_into_scope",
         "decode_profile_sample_entry",
+        "decode_resource",
         "decode_resource_profiles_entry",
-        "decode_scope_profiles_entry"
+        "decode_scope_profiles_entry",
+        "minimum_size"
       ],
       "module": "cprofiles/cprof_decode_opentelemetry.qv",
       "package": "checkers/cprofiles-check"

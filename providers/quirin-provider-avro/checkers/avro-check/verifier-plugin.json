@@ -1,0 +1,50 @@
+{
+  "plugin_id": "avro.contract_check",
+  "package_version": "0.1.0",
+  "protocol_versions": [
+    1
+  ],
+  "evidence_versions": [
+    2
+  ],
+  "entrypoint": {
+    "kind": "executable",
+    "path": "quirin-avro-check"
+  },
+  "package_digest": "a783f1ae3f03eb1b8190a827be8781a5ae44efa77ada9b60d8711226bfd5bf3f",
+  "targets": [
+    {
+      "library": "avro",
+      "revisions": [
+        "0.1.0"
+      ],
+      "profiles": [
+        "user-contract"
+      ],
+      "dialects": [
+        "qcore-resource-v1"
+      ],
+      "platforms": [
+        "*"
+      ],
+      "backends": [
+        "quirin-audit"
+      ]
+    }
+  ],
+  "capabilities": [
+    "resource_contracts"
+  ],
+  "required_foreign_summaries": [],
+  "required_observation_hooks": [],
+  "filesystem_inputs": [],
+  "network_access": false,
+  "limits": {
+    "timeout_ms": 10000,
+    "memory_bytes": 268435456,
+    "output_bytes": 4194304
+  },
+  "trust_class": "third_party",
+  "certificate_checker": "avro.contract_check.claims_only",
+  "lean_theorem_family": "QCore.ResourceCalls"
+}

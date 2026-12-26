@@ -1,0 +1,272 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Resource-custody contracts for Apache Avro C (`lib/avro/src/`).
+// Audited against Fluent Bit revision da48bebbd878116853252914d9766491449e770f
+// (`avro/errors.h`, `avro/io.h`, `avro/schema.h`, `avro/value.h`,
+// `errors.c`, `io.c`, `schema.c`, `schema_equal.c`, `value-hash.c`,
+// `value-json.c`, `value-sizeof.c`, `value-write.c`).
+//
+// Type mappings:
+// - `avro_reader_t` (`struct avro_reader_t_ *`), `avro_writer_t`
+//   (`struct avro_writer_t_ *`), `avro_schema_t` (`struct avro_obj_t *`),
+//   `const avro_schema_t` (`struct avro_obj_t * const`), `avro_value_t *`,
+//   `void *`, `size_t *` -> `ptr<mut, u8>`
+// - `const char *`, `const avro_value_t *` -> `ptr<const, u8>`
+// - `char **` (mutable out-param) -> `ptr<mut, ptr<mut, u8>>`
+// - `int` -> `i32`, `uint32_t` -> `u32`, `int64_t` -> `i64`, `size_t` -> `usize`
+// - `void` -> `unit`
+//
+// Scope notes (fail-closed):
+// - Reference-count-conditional operations (`avro_schema_incref`,
+//   `avro_schema_decref`, `avro_value_incref`, `avro_value_decref`,
+//   `avro_value_copy_ref`) and constructors whose return can alias either a
+//   static primitive singleton or a refcounted heap object
+//   (`avro_schema_from_json*`, `avro_generic_class_from_schema`,
+//   `avro_generic_value_new`) are intentionally omitted fail-closed.
+// - File-backed reader/writer constructors (`avro_reader_file*`,
+//   `avro_writer_file*`) conditionally close `FILE *fp` depending on
+//   `should_close` and are omitted fail-closed.
+
+// `avro/errors.h:31`, `errors.c:157-160`:
+// Returns a pointer to the static or thread-local `AVRO_CURRENT_ERROR` buffer
+// inside `struct avro_error_data_t`; never caller-owned.
+extern fn avro_strerror() -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+// `avro/io.h:42`, `io.c:130-143`:
+// Allocates a `struct _avro_reader_memory_t` via `avro_new` (returning `NULL`
+// on allocation failure) and stores `buf` in `mem_reader->buf` without taking
+// ownership (`avro_reader_free` frees only the reader struct, never `buf`).
+extern fn avro_reader_memory(buf: ptr<const, u8>, len: i64) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_retained_by(buf, result, nullable);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_owned(nullable);
+};
+
+// `avro/io.h:43`, `io.c:156-169`:
+// Allocates a `struct _avro_writer_memory_t` via `avro_new` (returning `NULL`
+// on allocation failure) and stores `buf` in `mem_writer->buf` without taking
+// ownership (`avro_writer_free` frees only the writer struct, never `buf`).
+extern fn avro_writer_memory(buf: ptr<const, u8>, len: i64) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_retained_by(buf, result, nullable);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_owned(nullable);
+};
+
+// `avro/io.h:45-46`, `io.c:145-154`:
+// When `is_memory_io(reader)`, updates `mem_reader->buf = buf`, sets `len`,
+// and resets `read = 0`; retains `buf` in `reader` without taking ownership.
+extern fn avro_reader_memory_set_source(
+    reader: ptr<mut, u8>,
+    buf: ptr<const, u8>,
+    len: i64
+) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_retained_by(buf, reader);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+// `avro/io.h:48-49`, `io.c:171-180`:
+// When `is_memory_io(writer)`, updates `mem_writer->buf = buf`, sets `len`,
+// and resets `written = 0`; retains `buf` in `writer` without taking ownership.
+extern fn avro_writer_memory_set_dest(
+    writer: ptr<mut, u8>,
+    buf: ptr<const, u8>,
+    len: i64
+) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(writer);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_retained_by(buf, writer);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+// `avro/io.h:51`, `io.c:274-285` (`avro_read_memory:182-195`,
+// `avro_read_file:200-272`):
+// Copies `len` bytes from `reader` into caller-owned `buf`; borrows all
+// arguments without allocating, freeing, or retaining any pointer.
+extern fn avro_read(reader: ptr<mut, u8>, buf: ptr<mut, u8>, len: i64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+// `avro/io.h:52`, `io.c:322-332` (`avro_skip_memory:287-298`,
+// `avro_skip_file:300-320`):
+// Advances `reader` by `len` bytes without allocating, freeing, or retaining
+// any pointer.
+extern fn avro_skip(reader: ptr<mut, u8>, len: i64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+// `avro/io.h:53`, `io.c:366-377` (`avro_write_memory:334-348`,
+// `avro_write_file:350-364`):
+// Copies `len` bytes from `buf` into `writer`; borrows all arguments without
+// allocating, freeing, or retaining any pointer.
+extern fn avro_write(writer: ptr<mut, u8>, buf: ptr<mut, u8>, len: i64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(writer);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+// `avro/io.h:58`, `io.c:394-400`:
+// Returns `written` byte count for a memory writer (or `EINVAL` otherwise);
+// borrows `writer`.
+extern fn avro_writer_tell(writer: ptr<mut, u8>) -> i64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(writer);
+    ensures normal resource_return_none();
+};
+
+// `avro/io.h:65`, `io.c:414-424`:
+// Releases `reader` via `avro_freet` (and closes `fp` for file readers when
+// `should_close` is non-zero). `is_memory_io`/`is_file_io` (`io.c:72-73`)
+// guard `reader != NULL`, so `NULL` is a safe no-op (`nullable`).
+extern fn avro_reader_free(reader: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(reader, nullable);
+    ensures normal resource_return_none();
+};
+
+// `avro/io.h:66`, `io.c:426-436`:
+// Releases `writer` via `avro_freet` (and closes `fp` for file writers when
+// `should_close` is non-zero). `is_memory_io`/`is_file_io` (`io.c:72-73`)
+// guard `writer != NULL`, so `NULL` is a safe no-op (`nullable`).
+extern fn avro_writer_free(writer: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(writer, nullable);
+    ensures normal resource_return_none();
+};
+
+// `avro/io.h:86-87`, `value-sizeof.c:224-230` (`sizeof_value:114-222`):
+// Rejects `size == NULL` with `EINVAL`; otherwise zeroes `*size` and computes
+// the binary-encoded byte length of `src` into `*size`. Borrows `src` and
+// `size` without allocating, freeing, or retaining any pointer.
+extern fn avro_value_sizeof(src: ptr<mut, u8>, size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(src);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_on_return(eq, 0, resource_written(size));
+    ensures normal resource_return_none();
+};
+
+// `avro/io.h:79-80`, `value-write.c:112-209`:
+// Binary-encodes `src` into `writer`; borrows both arguments without
+// allocating, freeing, or retaining any pointer.
+extern fn avro_value_write(writer: ptr<mut, u8>, src: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(writer);
+    ensures normal resource_borrowed(src);
+    ensures normal resource_return_none();
+};
+
+// `avro/value.h:392-394`, `value-json.c:383-407`:
+// Serializes `value` into a newly allocated JSON string written to `*json_str`
+// via `json_dumps` (caller must release with standard `free()`), decrefs its
+// temporary `json_t *`, and returns `0` (`*json_str` is `nullable` because
+// `json_dumps` may return `NULL` on OOM). On non-zero return (`EINVAL` or
+// `ENOMEM`), `*json_str` is not written.
+extern fn avro_value_to_json(
+    value: ptr<const, u8>,
+    one_line: i32,
+    json_str: ptr<mut, ptr<mut, u8>>
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(one_line);
+    ensures normal resource_on_return(eq, 0, resource_out(json_str, nullable));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(json_str));
+    ensures normal resource_return_none();
+};
+
+// `avro/value.h:383-384`, `value-hash.c:289-294` (`avro_value_hash_fast:124-287`):
+// Computes a 32-bit MurmurHash3 of `value` without allocating, freeing, or
+// retaining any pointer.
+extern fn avro_value_hash(value: ptr<mut, u8>) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};
+
+// `avro/schema.h:73`, `schema.c:401-407`:
+// Returns the number of branches in `union_schema` (or `EINVAL` if invalid);
+// borrows `union_schema`.
+extern fn avro_schema_union_size(union_schema: ptr<mut, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(union_schema);
+    ensures normal resource_return_none();
+};
+
+// `avro/schema.h:76-77`, `schema.c:409-424`:
+// Looks up `branch_index` in `union_schema->branches` and returns a borrowed
+// `avro_schema_t` owned by `union_schema` (without incrementing refcount), or
+// `NULL` if no branch exists for `branch_index`.
+extern fn avro_schema_union_branch(
+    union_schema: ptr<mut, u8>,
+    branch_index: i32
+) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(union_schema);
+    ensures normal resource_borrowed(branch_index);
+    ensures normal resource_return_borrowed_from(union_schema, nullable);
+};
+
+// `avro/schema.h:108`, `schema_equal.c:167-204`:
+// Recursively compares `a` and `b` for structural equality, returning `1` if
+// equal and `0` otherwise (including when either argument is `NULL`); borrows
+// both schemas without allocating, freeing, or retaining any pointer.
+extern fn avro_schema_equal(a: ptr<mut, u8>, b: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(a);
+    ensures normal resource_borrowed(b);
+    ensures normal resource_return_none();
+};

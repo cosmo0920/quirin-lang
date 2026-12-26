@@ -108,6 +108,30 @@
       ]
     },
     {
+      "function": "convert_bytes_value",
+      "module": "ctraces/ctr_decode_opentelemetry.qv",
+      "contract_sha256": "907348f890de953c759974dff197df10fa28c6e5dbc72b8c5f26060229e87a10",
+      "pinned_at": "2026-12-26T06:15:17Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/ctraces/src/ctr_decode_opentelemetry.c",
+              "kind": "definition",
+              "declaration_sha256": "a769445799a110d9582c93a406b2399810cc317d5e9578261e849230f563e81e",
+              "body_sha256": "a50903e93a2d1213d4e0e88e67874ac3ae592caa21b3d97aa7fd55fd8b901c0c"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "convert_double_value",
       "module": "ctraces/ctr_decode_opentelemetry.qv",
       "contract_sha256": "35b60781ebeb3a8b926ab9e904b68e5e23cfe1315d353062f292d7fdc488972d",
@@ -198,6 +222,30 @@
               "kind": "definition",
               "declaration_sha256": "2c57d16894a0768cab0f50cb91c5873aa0dfe461c17a257fea8f3c6fab4140f7",
               "body_sha256": "28160028e5cc4e70a24dbcd8380be6f199b332fbde2950bc80a9f2bc7f6d743c"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "convert_string_value",
+      "module": "ctraces/ctr_decode_opentelemetry.qv",
+      "contract_sha256": "9fa95f98fb7883524fab5cfcad1dd82709ac74808a2259ddfc6dc25db2a4db6b",
+      "pinned_at": "2026-12-26T06:15:17Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/ctraces/src/ctr_decode_opentelemetry.c",
+              "kind": "definition",
+              "declaration_sha256": "2e23d567a734910ff678be66ab44d78ee326c06ae7da768f4834a6134ccbfb7a",
+              "body_sha256": "2bdf7ecc6a5d095b4daf04aab2f14b12f4e097081129dc7ca05146a908566c40"
             }
           ]
         }
@@ -5855,6 +5903,54 @@
               "kind": "definition",
               "declaration_sha256": "261506ec2b1d273a151f014834b328670558a7537510cfe2add31a2f8ecd0b6a",
               "body_sha256": "7f0f1cac1eef3fd270578ce0be45052e43ec8198956d4c41414ab499bee53b4a"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "span_set_attributes",
+      "module": "ctraces/ctr_decode_opentelemetry.qv",
+      "contract_sha256": "889227775770b01bcbe4a8ab39d2fee658d1257e2b6180be644c7c0603c15a51",
+      "pinned_at": "2026-12-26T06:15:17Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/ctraces/src/ctr_decode_opentelemetry.c",
+              "kind": "definition",
+              "declaration_sha256": "8e9d4f4c2b61c1e1dec69b71be8e41f043ca1a1dfdf20b801549967311459bcd",
+              "body_sha256": "6fc7919c2d4546daa3a0fc48e16a7c9dcc29d266fb7333c4af1c911b8c745108"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "span_set_events",
+      "module": "ctraces/ctr_decode_opentelemetry.qv",
+      "contract_sha256": "c403ba6f0579717eb05746f22840b461e5d900104338c3d61cf98036564920af",
+      "pinned_at": "2026-12-26T06:15:17Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/ctraces/src/ctr_decode_opentelemetry.c",
+              "kind": "definition",
+              "declaration_sha256": "acfa77e2397af0dd1289623156204150e72c6051c5b72c5468299a185e47ee55",
+              "body_sha256": "283e040243988813a73b673f89334b7842b2b3d6a12ccfcbe84b6ede730607ae"
             }
           ]
         }

@@ -247,3 +247,89 @@ contract {
     ensures normal resource_borrowed(status_code);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AR8):
+// - `flb_engine_evl_init_private` (`src/flb_engine.c:117-120`, static, unique
+//   across tree): initializes the thread-local key `flb_engine_evl` via
+//   `FLB_TLS_INIT`; no parameters, no custody transfer.
+// - `cb_engine_sched_timer` (`src/flb_engine.c:227-236`, static, unique across
+//   tree): ignores `data` and runs `flb_upstream_conn_timeouts(&ctx->upstreams)`
+//   and `flb_downstream_conn_timeouts(&ctx->downstreams)` (both borrow their
+//   list arguments and invoke no callbacks); borrows `ctx` and `data`.
+// - `handle_dispatch_result_fallback` (`src/flb_engine.c:979-991`, static
+//   inline, unique across tree): packs `result` with `dispatch->task->id` and
+//   `dispatch->out->id`, destroys `dispatch` via `flb_output_dispatch_destroy`
+//   (nonnull release), and delegates to `handle_output_event(cfl_time_now(),
+//   config, value)` (which invokes no plugin callbacks); releases `dispatch`
+//   (nonnull) and borrows `result` and `config`.
+// - `handle_dispatch_result_fallbacks` (`src/flb_engine.c:993-1005`, static
+//   inline, unique across tree): pops owned fallback dispatches via
+//   `flb_output_thread_result_fallback_pop(config)` and consumes each through
+//   `handle_dispatch_result_fallback`; borrows `config`.
+// - `handle_output_events` (`src/flb_engine.c:1007-1055`, static inline,
+//   unique across tree): reads a batch of `uint64_t` output status values from
+//   `fd` (`flb_pipefd_t` = `int` on Linux) via `flb_pipe_r` and processes each
+//   non-zero entry with `handle_output_event`; borrows `fd` and `config`.
+// - `flb_engine_started` (`src/flb_engine.c:1165-1176`, static, unique across
+//   tree): writes `FLB_ENGINE_STARTED` to `config->ch_notif[1]` via
+//   `flb_pipe_w` (peer of `flb_engine_failed`) and returns the write result or
+//   `-1`; borrows `config`.
+// - `flb_engine_drain_ring_buffer_signal_channel` (`src/flb_engine.c:1239-1244`,
+//   static, unique across tree): drains `fd` (`flb_pipefd_t` = `int` on Linux)
+//   into a static 512-byte buffer via `flb_pipe_r`; never closes `fd`, borrows
+//   `fd`.
+extern fn flb_engine_evl_init_private() -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+extern fn cb_engine_sched_timer(ctx: ptr<mut, u8>,
+                                data: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_return_none();
+};
+
+extern fn handle_dispatch_result_fallback(dispatch: ptr<mut, u8>,
+                                          result: i32,
+                                          config: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(dispatch, nonnull);
+    ensures normal resource_borrowed(result);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};
+
+extern fn handle_dispatch_result_fallbacks(config: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};
+
+extern fn handle_output_events(fd: i32,
+                               config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_engine_started(config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_engine_drain_ring_buffer_signal_channel(fd: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_return_none();
+};

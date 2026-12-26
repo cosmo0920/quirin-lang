@@ -11,7 +11,7 @@
     "kind": "executable",
     "path": "quirin-libbacktrace-check"
   },
-  "package_digest": "08dbd3fd014e03f1f62fb5c32cd02f3f463a9d282a646f8bbf72bc26ffd6f622",
+  "package_digest": "c313bc3732c2b3ecabfe02e2a7303e039adf92a5b79b3545bbc2008fd3db6a6f",
   "targets": [
     {
       "library": "libbacktrace",

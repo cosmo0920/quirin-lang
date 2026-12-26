@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "checkers": [
+    {
+      "functions": [
+        "avro_read",
+        "avro_reader_free",
+        "avro_reader_memory",
+        "avro_reader_memory_set_source",
+        "avro_schema_equal",
+        "avro_schema_union_branch",
+        "avro_schema_union_size",
+        "avro_skip",
+        "avro_strerror",
+        "avro_value_hash",
+        "avro_value_sizeof",
+        "avro_value_to_json",
+        "avro_value_write",
+        "avro_write",
+        "avro_writer_free",
+        "avro_writer_memory",
+        "avro_writer_memory_set_dest",
+        "avro_writer_tell"
+      ],
+      "module": "avro/avro.qv",
+      "package": "checkers/avro-check"
+    }
+  ],
+  "overrides": []
+}

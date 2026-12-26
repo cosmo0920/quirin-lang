@@ -1,0 +1,172 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+#import std.contract.bounds;
+
+// TUTF8E (Tiny UTF-8 Encoder) array-bounds refinement contracts
+// (`c.array.refinement.v1`).
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/tutf8e/include/tutf8e.h`, `lib/tutf8e/src/tutf8e.c`).
+//
+// Status return codes (`tutf8e.h:30-32`):
+//   TUTF8E_OK      = 0 (Success)
+//   TUTF8E_INVALID = 1 (Invalid input character when `invalid == NULL`)
+//   TUTF8E_TOOLONG = 2 (Insufficient output buffer)
+//
+// Note (fail-closed):
+// - `output` capacity in `*_encode` is passed in-out via `*output_length`
+//   (`size_t *`), not as a direct `usize` parameter, so no `extent #output`
+//   clause is claimed.
+// - `*output_length` / `*length` accumulates UTF-8 byte lengths (up to 3 bytes
+//   per input byte, or `strlen(invalid)` per invalid byte, plus any initial
+//   caller value in `*_length`), so no `out_le` against `input_length` is
+//   claimed.
+
+// --- Internal API (`tutf8e.h:12-18`, `tutf8e.c:6-143`) ---
+
+// `tutf8e.c:6-32` (`tutf8e.h:12`): scans NUL-terminated `input` against
+// `table`, accumulating into `*input_length` and `*output_length`.
+// Returns `TUTF8E_OK` (`0`) or `TUTF8E_INVALID` (`1`).
+extern fn tutf8e_string_length(
+    table: ptr<const, u8>,
+    input: ptr<const, u8>,
+    invalid: ptr<const, u8>,
+    input_length: ptr<mut, usize>,
+    output_length: ptr<mut, usize>
+) -> i32
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds ret_range 0..1;
+};
+
+// `tutf8e.c:34-52` (`tutf8e.h:13`): encodes NUL-terminated `input` into
+// `output` (capacity `*output_length`) with trailing NUL.
+// Returns `TUTF8E_OK` (`0`), `TUTF8E_INVALID` (`1`), or `TUTF8E_TOOLONG` (`2`).
+extern fn tutf8e_string_encode(
+    table: ptr<const, u8>,
+    input: ptr<const, u8>,
+    invalid: ptr<const, u8>,
+    output: ptr<mut, u8>,
+    output_length: ptr<mut, usize>
+) -> i32
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds ret_range 0..2;
+};
+
+// `tutf8e.c:54-88` (`tutf8e.h:17`): scans `input[0..input_length)` against
+// `table`, accumulating the UTF-8 byte length into `*output_length`.
+// Returns `TUTF8E_OK` (`0`) or `TUTF8E_INVALID` (`1`).
+extern fn tutf8e_buffer_length(
+    table: ptr<const, u8>,
+    input: ptr<const, u8>,
+    input_length: usize,
+    invalid: ptr<const, u8>,
+    output_length: ptr<mut, usize>
+) -> i32
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds {
+        extent #input >= #input_length;
+        ret_range 0..1;
+    };
+};
+
+// `tutf8e.c:90-143` (`tutf8e.h:18`): encodes `input[0..input_length)` into
+// `output` (capacity `*output_length`), updating `*output_length` on success.
+// Returns `TUTF8E_OK` (`0`), `TUTF8E_INVALID` (`1`), or `TUTF8E_TOOLONG` (`2`).
+extern fn tutf8e_buffer_encode(
+    table: ptr<const, u8>,
+    input: ptr<const, u8>,
+    input_length: usize,
+    invalid: ptr<const, u8>,
+    output: ptr<mut, u8>,
+    output_length: ptr<mut, usize>
+) -> i32
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds {
+        extent #input >= #input_length;
+        ret_range 0..2;
+    };
+};
+
+// --- Public `static inline` Wrapper API (`tutf8e.h:45-104`) ---
+
+// `tutf8e.h:45-48`: forwards directly to `tutf8e_string_length`.
+// Returns `TUTF8E_OK` (`0`) or `TUTF8E_INVALID` (`1`).
+extern fn tutf8e_encoder_string_length(
+    encoder: ptr<mut, u8>,
+    input: ptr<const, u8>,
+    invalid: ptr<const, u8>,
+    input_length: ptr<mut, usize>,
+    output_length: ptr<mut, usize>
+) -> i32
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds ret_range 0..1;
+};
+
+// `tutf8e.h:64-67`: forwards directly to `tutf8e_string_encode`.
+// Returns `TUTF8E_OK` (`0`), `TUTF8E_INVALID` (`1`), or `TUTF8E_TOOLONG` (`2`).
+extern fn tutf8e_encoder_string_encode(
+    encoder: ptr<mut, u8>,
+    input: ptr<const, u8>,
+    invalid: ptr<const, u8>,
+    output: ptr<mut, u8>,
+    output_length: ptr<mut, usize>
+) -> i32
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds ret_range 0..2;
+};
+
+// `tutf8e.h:82-85`: forwards directly to `tutf8e_buffer_length`
+// (note `invalid` precedes `input_length` in this wrapper).
+// Reads `input[0..input_length)`; returns `TUTF8E_OK` (`0`) or
+// `TUTF8E_INVALID` (`1`).
+extern fn tutf8e_encoder_buffer_length(
+    encoder: ptr<mut, u8>,
+    input: ptr<const, u8>,
+    invalid: ptr<const, u8>,
+    input_length: usize,
+    length: ptr<mut, usize>
+) -> i32
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds {
+        extent #input >= #input_length;
+        ret_range 0..1;
+    };
+};
+
+// `tutf8e.h:101-104`: forwards directly to `tutf8e_buffer_encode`.
+// Reads `input[0..input_length)`; returns `TUTF8E_OK` (`0`),
+// `TUTF8E_INVALID` (`1`), or `TUTF8E_TOOLONG` (`2`).
+extern fn tutf8e_encoder_buffer_encode(
+    encoder: ptr<mut, u8>,
+    input: ptr<const, u8>,
+    input_length: usize,
+    invalid: ptr<const, u8>,
+    output: ptr<mut, u8>,
+    output_length: ptr<mut, usize>
+) -> i32
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds {
+        extent #input >= #input_length;
+        ret_range 0..2;
+    };
+};

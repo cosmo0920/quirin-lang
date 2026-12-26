@@ -251,3 +251,37 @@ contract {
     ensures normal resource_retained_by(arg, b);
     ensures normal resource_return_none();
 };
+
+// Card AR10-OpenSSL-Wave-24. BIO_meth_new:
+// https://docs.openssl.org/3.5/man3/BIO_meth_new/ (also 1.1.1; in
+// `doc-snapshots.json`). HISTORY (3.5): "All the other functions described here
+// were added in OpenSSL 1.1.0." DESCRIPTION (3.5): allocates a fresh
+// `BIO_METHOD` structure (not reference-counted, not an ex_data class) copying
+// `name`, returning it or NULL on error; invokes no callbacks.
+// Pinned prototype: `BIO_METHOD *BIO_meth_new(int type, const char *name)`
+// (openssl/bio.h).
+extern fn BIO_meth_new(meth_type: i32, name: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_borrowed(meth_type);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_owned(nullable);
+};
+
+// Card AR10-OpenSSL-Wave-24. BIO_meth_free:
+// https://docs.openssl.org/3.5/man3/BIO_meth_new/ (also 1.1.1; in
+// `doc-snapshots.json`). DESCRIPTION (3.5): frees a `BIO_METHOD` structure and
+// its copied name ("If the argument is NULL, nothing is done."); not
+// reference-counted, not an ex_data class, invokes no callbacks. The 3.5 page
+// states the NULL behaviour, so the bound is `documented "3.5"`.
+// Pinned prototype: `void BIO_meth_free(BIO_METHOD *biom)` (openssl/bio.h).
+extern fn BIO_meth_free(biom: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "3.5");
+    ensures normal resource_released(biom, nullable);
+    ensures normal resource_return_none();
+};

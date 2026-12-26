@@ -47,15 +47,19 @@
         "convert_any_value",
         "convert_array_value",
         "convert_bool_value",
+        "convert_bytes_value",
         "convert_double_value",
         "convert_int_value",
         "convert_kvlist_value",
+        "convert_string_value",
         "ctr_decode_opentelemetry_create",
         "ctr_decode_opentelemetry_destroy",
         "ctr_scope_span_set_scope",
         "ctr_span_set_links",
         "decode_opentelemetry_error",
-        "resource_set_data"
+        "resource_set_data",
+        "span_set_attributes",
+        "span_set_events"
       ],
       "module": "ctraces/ctr_decode_opentelemetry.qv",
       "package": "checkers/ctraces-check"
@@ -372,6 +376,20 @@
       "variadic": false
     },
     {
+      "arity": 5,
+      "function": "convert_bytes_value",
+      "module": "ctraces/ctr_decode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u32",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "usize"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
       "arity": 4,
       "function": "convert_double_value",
       "module": "ctraces/ctr_decode_opentelemetry.qv",
@@ -420,6 +438,19 @@
         "ptr<mut, ptr<mut, u8>>"
       ],
       "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 4,
+      "function": "convert_string_value",
+      "module": "ctraces/ctr_decode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u32",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
       "variadic": false
     },
     {
@@ -2569,6 +2600,30 @@
         "ptr<mut, u8>"
       ],
       "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "span_set_attributes",
+      "module": "ctraces/ctr_decode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "usize",
+        "ptr<mut, ptr<mut, u8>>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "span_set_events",
+      "module": "ctraces/ctr_decode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "usize",
+        "ptr<mut, ptr<mut, u8>>"
+      ],
+      "result": "i32",
       "variadic": false
     },
     {

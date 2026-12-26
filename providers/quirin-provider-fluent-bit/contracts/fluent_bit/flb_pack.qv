@@ -806,3 +806,26 @@ contract {
     ensures normal resource_borrowed(fields);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AR5):
+// - `flb_msgpack_to_gelf` (`src/flb_pack_gelf.c:408-786`,
+//   `include/fluent-bit/flb_pack.h:156`, unique): formats msgpack map `o`
+//   into the caller-owned `flb_sds_t` slot `*s` using `flb_sds_cat`,
+//   `flb_sds_printf`, and the `flb_msgpack_gelf_*` helpers (freeing its
+//   temporary `prefix` allocation from `flb_calloc` on every path), updating
+//   `*s` on each successful growth and returning `*s` on success or `NULL` on
+//   validation/allocation failure (leaving `*s` owned by the caller to destroy
+//   via `flb_sds_destroy`). Borrows `s`, `o`, `tm`, and `fields`.
+extern fn flb_msgpack_to_gelf(s: ptr<mut, ptr<mut, u8>>,
+                              o: ptr<mut, u8>,
+                              tm: ptr<mut, u8>,
+                              fields: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(o);
+    ensures normal resource_borrowed(tm);
+    ensures normal resource_borrowed(fields);
+    ensures normal resource_slot_moved(s, nonnull);
+    ensures normal resource_return_slot_pointee(s);
+};

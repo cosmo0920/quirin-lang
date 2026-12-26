@@ -4,7 +4,7 @@
   "contracts": {
     "contracts/ctraces/builders_otel.qv": "9987a107e2eaa06722ad2fab592c88f24f70732946479579332e084bd145696f",
     "contracts/ctraces/context_lifetime.qv": "445a80e5afec23f80401a60f2ae6f3114e30f4f73806097c0400d917a1dcbe2a",
-    "contracts/ctraces/ctr_decode_opentelemetry.qv": "3783f0b9f6c241b79174818f4bd5ed6af10f96dd123393a65d18bf69942dd8ff",
+    "contracts/ctraces/ctr_decode_opentelemetry.qv": "37c9082715adcb47895d963dbb937c93134e1425897c9645d191d1496920788a",
     "contracts/ctraces/ctr_encode_msgpack.qv": "40011d121d06dbd5ef5e2d36453de234354c427bbc1de9bba633c18da3cf3077",
     "contracts/ctraces/ctr_encode_opentelemetry.qv": "9a5e89b8e03ed79993f274556676b5f36064adcdeae6d6f56c1297b0e6f80448",
     "contracts/ctraces/ctr_encode_text.qv": "51278d7336174b3e8127c4f44c30618944fa1336ab35e8d56981fc6c2c5d11dc",

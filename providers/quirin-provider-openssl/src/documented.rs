@@ -475,6 +475,14 @@ pub const FREE_AUDIT: &[(&str, Frees)] = &[
         },
     ),
     (
+        "BIO_meth_free",
+        // Card AR10-OpenSSL-Wave-24.
+        Frees::Nothing {
+            why: "frees the BIO_METHOD structure and its copied name only (bio_meth.c); \
+                  invokes no callbacks",
+        },
+    ),
+    (
         "BN_clear_free",
         // Card W4-OpenSSL-Batch.
         Frees::Nothing {
@@ -713,6 +721,37 @@ pub const FREE_AUDIT: &[(&str, Frees)] = &[
                   s3_lib.c), and the record layer's cipher contexts at a key change",
             slots: HANDSHAKE_TEARDOWN,
             left: &[],
+        },
+    ),
+    (
+        "X509_ALGOR_free",
+        // Card AR10-OpenSSL-Wave-24.
+        Frees::Nothing {
+            why: "frees the X509_ALGOR ASN.1 structure only; holds no method, provider or engine",
+        },
+    ),
+    (
+        "X509_EXTENSION_free",
+        // Card AR10-OpenSSL-Wave-24.
+        Frees::Nothing {
+            why: "frees the X509_EXTENSION ASN.1 structure only; holds no method, provider or \
+                  engine",
+        },
+    ),
+    (
+        "X509_LOOKUP_meth_free",
+        // Card AR10-OpenSSL-Wave-24.
+        Frees::Nothing {
+            why: "frees the X509_LOOKUP_METHOD structure and its copied name only (x509_lu.c); \
+                  invokes no callbacks",
+        },
+    ),
+    (
+        "X509_NAME_free",
+        // Card AR10-OpenSSL-Wave-24.
+        Frees::Nothing {
+            why: "frees the X509_NAME ASN.1 structure and its entries only; holds no method, \
+                  provider or engine",
         },
     ),
     (
@@ -1023,6 +1062,20 @@ pub const EX_DATA_AUDIT: &[(&str, ExData)] = &[
         ExData::Runs {
             classes: &["BIO"],
             how: "the last drop frees the BIO (and the BIOs chained to it)",
+        },
+    ),
+    (
+        "BIO_meth_free",
+        // Card AR10-OpenSSL-Wave-24.
+        ExData::NoClass {
+            why: "a BIO_METHOD is no ex_data class and holds no object of one",
+        },
+    ),
+    (
+        "BIO_meth_new",
+        // Card AR10-OpenSSL-Wave-24.
+        ExData::NoClass {
+            why: "a BIO_METHOD is no ex_data class and holds no object of one",
         },
     ),
     (
@@ -1502,6 +1555,62 @@ pub const EX_DATA_AUDIT: &[(&str, ExData)] = &[
                 "ENGINE",
             ],
             how: "a handshake it runs creates and frees sessions, peer certificates and keys",
+        },
+    ),
+    (
+        "X509_ALGOR_free",
+        // Card AR10-OpenSSL-Wave-24.
+        ExData::NoClass {
+            why: "an X509_ALGOR is no ex_data class and holds no object of one",
+        },
+    ),
+    (
+        "X509_ALGOR_new",
+        // Card AR10-OpenSSL-Wave-24.
+        ExData::NoClass {
+            why: "an X509_ALGOR is no ex_data class and holds no object of one",
+        },
+    ),
+    (
+        "X509_EXTENSION_free",
+        // Card AR10-OpenSSL-Wave-24.
+        ExData::NoClass {
+            why: "an X509_EXTENSION is no ex_data class and holds no object of one",
+        },
+    ),
+    (
+        "X509_EXTENSION_new",
+        // Card AR10-OpenSSL-Wave-24.
+        ExData::NoClass {
+            why: "an X509_EXTENSION is no ex_data class and holds no object of one",
+        },
+    ),
+    (
+        "X509_LOOKUP_meth_free",
+        // Card AR10-OpenSSL-Wave-24.
+        ExData::NoClass {
+            why: "an X509_LOOKUP_METHOD is no ex_data class and holds no object of one",
+        },
+    ),
+    (
+        "X509_LOOKUP_meth_new",
+        // Card AR10-OpenSSL-Wave-24.
+        ExData::NoClass {
+            why: "an X509_LOOKUP_METHOD is no ex_data class and holds no object of one",
+        },
+    ),
+    (
+        "X509_NAME_free",
+        // Card AR10-OpenSSL-Wave-24.
+        ExData::NoClass {
+            why: "an X509_NAME is no ex_data class and holds no object of one",
+        },
+    ),
+    (
+        "X509_NAME_new",
+        // Card AR10-OpenSSL-Wave-24.
+        ExData::NoClass {
+            why: "an X509_NAME is no ex_data class and holds no object of one",
         },
     ),
     (
@@ -4251,6 +4360,22 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
     ),
     // Card AE10-OpenSSL-Wave-12.
     entry("BIO_get_new_index", "BIO_meth_new", "3.5", SINCE_1_1_0, Plain),
+    // Card AR10-OpenSSL-Wave-24.
+    entry(
+        "BIO_meth_free",
+        "BIO_meth_new",
+        "3.5",
+        DOC_3_5,
+        Release(0, Nullable),
+    ),
+    // Card AR10-OpenSSL-Wave-24.
+    entry(
+        "BIO_meth_new",
+        "BIO_meth_new",
+        "3.5",
+        SINCE_1_1_0,
+        Constructor,
+    ),
     meth(
         "BIO_meth_set_callback_ctrl",
         "bio_method_st.meth_callback_ctrl",
@@ -6735,6 +6860,22 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         SINCE_1_1_0,
         Plain,
     ),
+    // Card AR10-OpenSSL-Wave-24.
+    entry(
+        "X509_ALGOR_free",
+        "X509_dup",
+        "3.5",
+        DOC_3_5,
+        Release(0, Nullable),
+    ),
+    // Card AR10-OpenSSL-Wave-24.
+    entry(
+        "X509_ALGOR_new",
+        "X509_dup",
+        "1.1.1",
+        DOC_1_1_1,
+        Constructor,
+    ),
     // Card AA10-OpenSSL-Wave-8.
     entry("X509_CRL_cmp", "X509_cmp", "1.1.1", DOC_1_1_1, Plain),
     // Card AA10-OpenSSL-Wave-8.
@@ -6754,6 +6895,30 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         "1.1.1",
         DOC_1_1_1,
         Plain,
+    ),
+    // Card AR10-OpenSSL-Wave-24.
+    entry(
+        "X509_EXTENSION_free",
+        "X509_dup",
+        "3.5",
+        DOC_3_5,
+        Release(0, Nullable),
+    ),
+    // Card AR10-OpenSSL-Wave-24.
+    entry(
+        "X509_EXTENSION_new",
+        "X509_dup",
+        "1.1.1",
+        DOC_1_1_1,
+        Constructor,
+    ),
+    // Card AR10-OpenSSL-Wave-24.
+    entry(
+        "X509_LOOKUP_meth_free",
+        "X509_LOOKUP_meth_new",
+        "3.0",
+        DOC_3_0,
+        Release(0, Nullable),
     ),
     // Card AK10-OpenSSL-Wave-18.
     entry(
@@ -6795,6 +6960,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         DOC_1_1_1,
         Plain,
     ),
+    // Card AR10-OpenSSL-Wave-24.
+    entry(
+        "X509_LOOKUP_meth_new",
+        "X509_LOOKUP_meth_new",
+        "1.1.1",
+        DOC_1_1_1,
+        Constructor,
+    ),
     // Card OPENSSL-FREE-INDIRECT-CALLBACKS: the lookup method table setters.
     lookup(
         "X509_LOOKUP_meth_set_ctrl",
@@ -6834,6 +7007,22 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
     ),
     // Card FL-03 (W44-CALLEE-NO-CORPUS-BODY).
     entry("X509_NAME_cmp", "X509_cmp", "1.1.1", DOC_1_1_1, Plain),
+    // Card AR10-OpenSSL-Wave-24.
+    entry(
+        "X509_NAME_free",
+        "X509_dup",
+        "3.5",
+        DOC_3_5,
+        Release(0, Nullable),
+    ),
+    // Card AR10-OpenSSL-Wave-24.
+    entry(
+        "X509_NAME_new",
+        "X509_dup",
+        "1.1.1",
+        DOC_1_1_1,
+        Constructor,
+    ),
     // Card FQ-35 (OPENSSL-NONNULL-ARGUMENT-PREMISE): the arm where `buf` is
     // not NULL, "at most size bytes will be written, including the ending
     // '\0', and buf is returned" (3.5); the 1.0.2 page states the split.

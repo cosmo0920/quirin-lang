@@ -61,8 +61,12 @@
         "cmt_decode_opentelemetry_set_resource_budget",
         "decode_data_point_labels",
         "decode_exponential_histogram_data_point_list",
+        "decode_histogram_data_point_list",
         "decode_metric_unit",
         "decode_numerical_data_point_list",
+        "decode_resource_metrics_metadata",
+        "decode_scope_metrics_metadata",
+        "decode_summary_data_point_list",
         "reset_static_data_point",
         "validate_resource_expansion"
       ],

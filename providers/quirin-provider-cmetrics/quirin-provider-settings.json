@@ -60,8 +60,12 @@
         "cmt_decode_opentelemetry_set_resource_budget",
         "decode_data_point_labels",
         "decode_exponential_histogram_data_point_list",
+        "decode_histogram_data_point_list",
         "decode_metric_unit",
         "decode_numerical_data_point_list",
+        "decode_resource_metrics_metadata",
+        "decode_scope_metrics_metadata",
+        "decode_summary_data_point_list",
         "reset_static_data_point",
         "validate_resource_expansion"
       ],
@@ -2887,6 +2891,19 @@
     },
     {
       "arity": 4,
+      "function": "decode_histogram_data_point_list",
+      "module": "cmetrics/cmt_decode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "usize",
+        "ptr<mut, ptr<mut, u8>>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 4,
       "function": "decode_histogram_time_series",
       "module": "cmetrics/cmt_decode_prometheus_remote_write.qv",
       "parameters": [
@@ -2970,6 +2987,41 @@
         "ptr<mut, u8>",
         "usize",
         "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "decode_resource_metrics_metadata",
+      "module": "cmetrics/cmt_decode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "decode_scope_metrics_metadata",
+      "module": "cmetrics/cmt_decode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 4,
+      "function": "decode_summary_data_point_list",
+      "module": "cmetrics/cmt_decode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "usize",
+        "ptr<mut, ptr<mut, u8>>"
       ],
       "result": "i32",
       "variadic": false

@@ -11,7 +11,7 @@
     "kind": "executable",
     "path": "quirin-snappy-check"
   },
-  "package_digest": "c83675e97deb206ca914616378b5e0ca57f7b69cd318c361fbf3d6c284a3783d",
+  "package_digest": "45f39ae35b8370c2007684779d2a9eaabdc922fee2af63d8cb1ef2f9a2eb7b6c",
   "targets": [
     {
       "library": "snappy",

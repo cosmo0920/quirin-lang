@@ -216,3 +216,55 @@ contract {
     ensures normal resource_borrowed(string_table_len);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cprofiles/src/cprof_decode_opentelemetry.c`, static helpers with
+// unique definitions across the tree):
+// - `minimum_size` (`:27-34`): pure scalar comparison returning the smaller of
+//   `first_size` and `second_size`. Borrows both parameters.
+// - `decode_resource` (`:36-84`): initializes `*output_resource = NULL`,
+//   allocates a fresh `struct cprof_resource *` (with decoded attributes when
+//   `input_resource != NULL`, destroying temporary `attributes` on failure),
+//   and on `0` (`CPROF_DECODE_OPENTELEMETRY_SUCCESS`) writes a fresh non-NULL
+//   owned pointer into `*output_resource`; on nonzero leaves `*output_resource`
+//   NULL. Borrows `input_resource` and `dictionary`.
+// - `decode_instrumentation_scope` (`:87-120`): initializes
+//   `*instrumentation_scope = NULL`, creates a fresh
+//   `struct cprof_instrumentation_scope *` via
+//   `cprof_instrumentation_scope_create`, decodes its attributes (destroying
+//   and clearing `*instrumentation_scope` on error), and on `0` writes a fresh
+//   non-NULL owned pointer into `*instrumentation_scope`; on nonzero leaves
+//   `*instrumentation_scope` NULL. Borrows `input_instrumentation_scope` and
+//   `dictionary`.
+extern fn minimum_size(first_size: usize,
+                       second_size: usize) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(first_size);
+    ensures normal resource_borrowed(second_size);
+    ensures normal resource_return_none();
+};
+
+extern fn decode_resource(output_resource: ptr<mut, ptr<mut, u8>>,
+                          input_resource: ptr<mut, u8>,
+                          dictionary: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_on_return(eq, 0, resource_out(output_resource, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(output_resource));
+    ensures normal resource_borrowed(input_resource);
+    ensures normal resource_borrowed(dictionary);
+    ensures normal resource_return_none();
+};
+
+extern fn decode_instrumentation_scope(instrumentation_scope: ptr<mut, ptr<mut, u8>>,
+                                       input_instrumentation_scope: ptr<mut, u8>,
+                                       dictionary: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_on_return(eq, 0, resource_out(instrumentation_scope, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(instrumentation_scope));
+    ensures normal resource_borrowed(input_instrumentation_scope);
+    ensures normal resource_borrowed(dictionary);
+    ensures normal resource_return_none();
+};

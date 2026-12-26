@@ -603,3 +603,116 @@ contract {
     ensures normal resource_borrowed(in_ins);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AR7):
+// - `sb_get_releasable_output_queue_space` (`src/flb_input_chunk.c:424-428`
+//   `#else` stub; real definition `plugins/in_storage_backlog/sb.c:488-524`):
+//   read-only walk over `&backlog->chunks` summing `chunk->size` up to
+//   `required_space` (or returning `0` in the `#else` stub). No allocations,
+//   frees, retention, or callbacks; borrows `output_plugin` and `required_space`.
+// - `get_input_chunk_source_name` (`src/flb_input_chunk.c:508-521`, static,
+//   unique across tree): returns `chunk->st->name` when `fs_backlog == FLB_TRUE`
+//   and present, otherwise `flb_input_name(input_chunk->in)`. Borrows
+//   `input_chunk` and returns a nullable borrowed string from `input_chunk`.
+// - `input_chunk_collect_output_references` (`src/flb_input_chunk.c:1224-1357`,
+//   static, unique across tree): returns `-1` on NULL arguments without writing;
+//   otherwise initializes `*out_matches = NULL; *out_count = 0;`, counts
+//   matching outputs in `&config->outputs`, and on `return 0` writes either
+//   `NULL` (when `count == 0`) or a freshly `flb_calloc`-allocated array of
+//   non-owning `struct flb_output_instance *` pointers to `*out_matches` and
+//   the count to `*out_count` (`size_t *`, spelled `ptr<mut, u8>`). On OOM
+//   returns `-1` leaving `*out_matches` unowned.
+// - `flb_input_chunk_create` (`src/flb_input_chunk.c:2569-2573`,
+//   `include/fluent-bit/flb_input_chunk.h:109`): delegates to
+//   `input_chunk_create(in, event_type, tag, tag_len, 0)`, which links the new
+//   chunk into `&in->chunks` and `in->ht_*_chunks` (owned by `in`) on non-NULL
+//   return and releases all temporary resources on `NULL`. Borrows all
+//   arguments; returned chunk is borrowed from `in_ins`.
+// - `input_chunk_get` (`src/flb_input_chunk.c:2763-2860`, static, unique
+//   across tree): looks up an available chunk in `in->ht_*_chunks` (discarding
+//   corrupted ones) or creates one via `input_chunk_create` (destroying it on
+//   up-force failure), conditionally writing `*set_down = FLB_TRUE` (`int *`,
+//   spelled `ptr<mut, u8>`), and returns the `in`-owned chunk or `NULL`.
+// - `destroy_chunk_raw` (`src/flb_input_chunk.c:3536-3547`, static, unique
+//   across tree): unconditionally dereferences `cr`, frees `cr->buf_data` and
+//   destroys `cr->tag` when non-NULL, and frees `cr`.
+//
+// Deliberately omitted (fail-closed):
+// - `flb_input_chunk_map` (`src/flb_input_chunk.c:1360-1692`): mixed ownership
+//   on `chunk` (closed on OOM at `:1414`, retained in `ic->chunk` on success,
+//   unclosed on other failure paths).
+// - `flb_input_chunk_protect` (`src/flb_input_chunk.c:2988-3039`): invokes
+//   `flb_input_pause` (plugin `cb_pause`/`cb_pause_checked` callbacks) and
+//   `flb_input_rate_gate_protect` (schedules async timer retaining `i`).
+// - `flb_input_chunk_ring_buffer_collector` (`:3667-3722`),
+//   `flb_input_chunk_append_raw` (`:3724-3747`), and
+//   `flb_input_chunk_append_raw_local` (`:3749-3756`): delegate to
+//   `input_chunk_append_raw` (open filter/stream-processor callbacks).
+
+extern fn sb_get_releasable_output_queue_space(output_plugin: ptr<mut, u8>,
+                                               required_space: usize) -> isize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(output_plugin);
+    ensures normal resource_borrowed(required_space);
+    ensures normal resource_return_none();
+};
+
+extern fn get_input_chunk_source_name(input_chunk: ptr<mut, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(input_chunk);
+    ensures normal resource_return_borrowed_from(input_chunk, nullable);
+};
+
+extern fn input_chunk_collect_output_references(config: ptr<mut, u8>,
+                                                route: ptr<const, u8>,
+                                                out_matches: ptr<mut, ptr<mut, u8>>,
+                                                out_count: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(route);
+    ensures normal resource_on_return(eq, 0, resource_out(out_matches, nullable));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_matches));
+    ensures normal resource_borrowed(out_count);
+    ensures normal resource_on_return(eq, 0, resource_written(out_count));
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_chunk_create(in_ins: ptr<mut, u8>,
+                                 event_type: i32,
+                                 tag: ptr<const, u8>,
+                                 tag_len: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(in_ins);
+    ensures normal resource_borrowed(event_type);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_return_borrowed_from(in_ins, nullable);
+};
+
+extern fn input_chunk_get(in_ins: ptr<mut, u8>,
+                          event_type: i32,
+                          tag: ptr<const, u8>,
+                          tag_len: i32,
+                          chunk_size: usize,
+                          set_down: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(in_ins);
+    ensures normal resource_borrowed(event_type);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_borrowed(chunk_size);
+    ensures normal resource_borrowed(set_down);
+    ensures normal resource_return_borrowed_from(in_ins, nullable);
+};
+
+extern fn destroy_chunk_raw(cr: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(cr, nonnull);
+    ensures normal resource_return_none();
+};

@@ -11,7 +11,7 @@
     "kind": "executable",
     "path": "quirin-cares-check"
   },
-  "package_digest": "54af1d4707baf1825fe868bbf803249f2f61ef279afd3633d5e9f485339282fd",
+  "package_digest": "2cc9f7c3fbec4dba037f9483d44d265c96acb9974f4883680ec44fe086caf613",
   "targets": [
     {
       "library": "cares",

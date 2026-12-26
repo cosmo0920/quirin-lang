@@ -11,7 +11,7 @@
     "kind": "executable",
     "path": "quirin-lwrb-check"
   },
-  "package_digest": "aa87891cc09b2ba656e3759058d694718f7b704656acf3148bbf5a9a23ee45c2",
+  "package_digest": "a8e8cc211d6d4da23a7b35dc54634b5ab949fb9791627f9f077ef65cffc2eb78",
   "targets": [
     {
       "library": "lwrb",

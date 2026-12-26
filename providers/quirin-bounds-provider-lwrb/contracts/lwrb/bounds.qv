@@ -1,0 +1,163 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+#import std.contract.bounds;
+
+// LwRB (Lightweight Ring Buffer) v2.0.3 array-bounds refinement contracts
+// (`c.array.refinement.v1`).
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/lwrb/lwrb/src/include/lwrb/lwrb.h`,
+//  `lib/lwrb/lwrb/src/lwrb/lwrb.c`).
+//
+// Notes (fail-closed):
+// - `lwrb_write_ex`, `lwrb_read_ex`, and `lwrb_find` do not exist in vendored
+//   LwRB v2.0.3 (`lwrb.h` / `lwrb.c`) and are not declared here.
+// - `lwrb_free`, `lwrb_reset`, and `lwrb_set_evt_fn` return `void` and take no
+//   buffer-length pairs, so they carry no bounds clauses.
+// - `lwrb_get_linear_block_read_address` and
+//   `lwrb_get_linear_block_write_address` return pointers into the backing
+//   `buff->buff` array (separate from the `lwrb_t` handle `buff`) and are
+//   intentionally omitted so callers remain fail-closed unless bounded
+//   explicitly.
+
+// --- Initialization & State ---
+
+// `lwrb.c:60-76` (`lwrb.h:103`): stores `buff->buff = buffdata` and
+// `buff->size = size` (subsequent ring-buffer operations index up to `size`
+// bytes in `buffdata`); returns `1` on success, `0` on invalid arguments.
+extern fn lwrb_init(
+    buff: ptr<mut, u8>,
+    buffdata: ptr<mut, u8>,
+    size: usize
+) -> u8
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds {
+        extent #buffdata >= #size;
+        ret_range 0..1;
+    };
+};
+
+// `lwrb.c:84-86` (`lwrb.h:104`): returns `BUF_IS_VALID(buff)` (`0` or `1`).
+extern fn lwrb_is_ready(buff: ptr<mut, u8>) -> u8
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds ret_range 0..1;
+};
+
+// --- Read / Write / Peek ---
+
+// `lwrb.c:125-167` (`lwrb.h:110`): copies `min(free, btw)` bytes from `data`
+// into `buff->buff` and returns the byte count written (`0` if invalid,
+// `data == NULL`, `btw == 0`, or full; always `<= btw`).
+extern fn lwrb_write(
+    buff: ptr<mut, u8>,
+    data: ptr<const, u8>,
+    btw: usize
+) -> usize
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds {
+        extent #data >= #btw;
+        ret_le #btw;
+    };
+};
+
+// `lwrb.c:179-221` (`lwrb.h:111`): copies `min(full, btr)` bytes from
+// `buff->buff` into `data` and returns the byte count read (`0` if invalid,
+// `data == NULL`, `btr == 0`, or empty; always `<= btr`).
+extern fn lwrb_read(
+    buff: ptr<mut, u8>,
+    data: ptr<mut, u8>,
+    btr: usize
+) -> usize
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds {
+        extent #data >= #btr;
+        ret_le #btr;
+    };
+};
+
+// `lwrb.c:232-271` (`lwrb.h:112`): copies `min(full - skip_count, btp)` bytes
+// into `data` without advancing `buff->r` (`0` if invalid, `data == NULL`,
+// `btp == 0`, or `skip_count >= full`; always `<= btp`).
+extern fn lwrb_peek(
+    buff: ptr<mut, u8>,
+    skip_count: usize,
+    data: ptr<mut, u8>,
+    btp: usize
+) -> usize
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds {
+        extent #data >= #btp;
+        ret_le #btp;
+    };
+};
+
+// --- Buffer Size Information ---
+
+// `lwrb.c:279-301` (`lwrb.h:115`): returns available free byte count (`0` if
+// `!BUF_IS_VALID(buff)`).
+extern fn lwrb_get_free(buff: ptr<mut, u8>) -> usize
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds ret_range 0..18446744073709551615;
+};
+
+// `lwrb.c:309-329` (`lwrb.h:116`): returns unread byte count (`0` if
+// `!BUF_IS_VALID(buff)`).
+extern fn lwrb_get_full(buff: ptr<mut, u8>) -> usize
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds ret_range 0..18446744073709551615;
+};
+
+// --- Read Data Block Management ---
+
+// `lwrb.c:364-384` (`lwrb.h:120`): returns contiguous readable byte count from
+// `buff->r` (`0` if `!BUF_IS_VALID(buff)`).
+extern fn lwrb_get_linear_block_read_length(buff: ptr<mut, u8>) -> usize
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds ret_range 0..18446744073709551615;
+};
+
+// `lwrb.c:395-413` (`lwrb.h:121`): advances `buff->r` by `min(len, full)` and
+// returns bytes skipped (`0` if invalid or `len == 0`; always `<= len`).
+extern fn lwrb_skip(buff: ptr<mut, u8>, len: usize) -> usize
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds ret_le #len;
+};
+
+// --- Write Data Block Management ---
+
+// `lwrb.c:433-464` (`lwrb.h:125`): returns contiguous writable byte count from
+// `buff->w` (`0` if `!BUF_IS_VALID(buff)`).
+extern fn lwrb_get_linear_block_write_length(buff: ptr<mut, u8>) -> usize
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds ret_range 0..18446744073709551615;
+};
+
+// `lwrb.c:475-495` (`lwrb.h:126`): advances `buff->w` by `min(len, free)` and
+// returns bytes advanced (`0` if invalid or `len == 0`; always `<= len`).
+extern fn lwrb_advance(buff: ptr<mut, u8>, len: usize) -> usize
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds ret_le #len;
+};

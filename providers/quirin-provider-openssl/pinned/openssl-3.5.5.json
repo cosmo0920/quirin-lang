@@ -123,6 +123,14 @@
    "declaration": "int BIO_get_new_index(void)",
    "header": "/usr/include/openssl/bio.h"
   },
+  "BIO_meth_free": {
+   "declaration": "void BIO_meth_free(BIO_METHOD *biom)",
+   "header": "/usr/include/openssl/bio.h"
+  },
+  "BIO_meth_new": {
+   "declaration": "BIO_METHOD *BIO_meth_new(int type, const char *name)",
+   "header": "/usr/include/openssl/bio.h"
+  },
   "BIO_meth_set_callback_ctrl": {
    "declaration": "int BIO_meth_set_callback_ctrl(BIO_METHOD *biom, long (*callback_ctrl)(BIO *, int, BIO_info_cb *))",
    "header": "/usr/include/openssl/bio.h"
@@ -1571,6 +1579,14 @@
    "declaration": "const SSL_METHOD *TLS_server_method(void)",
    "header": "/usr/include/openssl/ssl.h"
   },
+  "X509_ALGOR_free": {
+   "declaration": "void X509_ALGOR_free(X509_ALGOR *a)",
+   "header": "/usr/include/openssl/x509.h"
+  },
+  "X509_ALGOR_new": {
+   "declaration": "X509_ALGOR *X509_ALGOR_new(void)",
+   "header": "/usr/include/openssl/x509.h"
+  },
   "X509_CRL_cmp": {
    "declaration": "int X509_CRL_cmp(const X509_CRL *a, const X509_CRL *b)",
    "header": "/usr/include/openssl/x509.h"
@@ -1586,6 +1602,18 @@
   "X509_CRL_set_issuer_name": {
    "declaration": "int X509_CRL_set_issuer_name(X509_CRL *x, const X509_NAME *name)",
    "header": "/usr/include/openssl/x509.h"
+  },
+  "X509_EXTENSION_free": {
+   "declaration": "void X509_EXTENSION_free(X509_EXTENSION *a)",
+   "header": "/usr/include/openssl/x509.h"
+  },
+  "X509_EXTENSION_new": {
+   "declaration": "X509_EXTENSION *X509_EXTENSION_new(void)",
+   "header": "/usr/include/openssl/x509.h"
+  },
+  "X509_LOOKUP_meth_free": {
+   "declaration": "void X509_LOOKUP_meth_free(X509_LOOKUP_METHOD *method)",
+   "header": "/usr/include/openssl/x509_vfy.h"
   },
   "X509_LOOKUP_meth_get_ctrl": {
    "declaration": "X509_LOOKUP_ctrl_fn X509_LOOKUP_meth_get_ctrl(const X509_LOOKUP_METHOD *method)",
@@ -1605,6 +1633,10 @@
   },
   "X509_LOOKUP_meth_get_get_by_subject": {
    "declaration": "X509_LOOKUP_get_by_subject_fn X509_LOOKUP_meth_get_get_by_subject( const X509_LOOKUP_METHOD *method)",
+   "header": "/usr/include/openssl/x509_vfy.h"
+  },
+  "X509_LOOKUP_meth_new": {
+   "declaration": "X509_LOOKUP_METHOD *X509_LOOKUP_meth_new(const char *name)",
    "header": "/usr/include/openssl/x509_vfy.h"
   },
   "X509_LOOKUP_meth_set_ctrl": {
@@ -1645,6 +1677,14 @@
   },
   "X509_NAME_cmp": {
    "declaration": "int X509_NAME_cmp(const X509_NAME *a, const X509_NAME *b)",
+   "header": "/usr/include/openssl/x509.h"
+  },
+  "X509_NAME_free": {
+   "declaration": "void X509_NAME_free(X509_NAME *a)",
+   "header": "/usr/include/openssl/x509.h"
+  },
+  "X509_NAME_new": {
+   "declaration": "X509_NAME *X509_NAME_new(void)",
    "header": "/usr/include/openssl/x509.h"
   },
   "X509_NAME_oneline": {

@@ -378,3 +378,62 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AR8):
+// - `random_uniform` (`src/flb_scheduler.c:88-111`, `static`, unique across
+//   the tree): pure scalar PRNG helper drawing a seed via `flb_random_bytes`
+//   (or `time(NULL)`) and returning a uniform `int` in `[min, max]`; borrows
+//   `min` and `max`.
+// - `sched_timer_cb_params_set` (`include/fluent-bit/flb_scheduler.h:250-273`,
+//   `static FLB_INLINE`, unique across the tree): lazily allocates the
+//   thread-local `struct flb_sched_timer_coro_cb_params` (released in
+//   `flb_engine_shutdown`), stores unowned `stc`, `coro`, `config`, and `data`
+//   into TLS (`resource_retained_by(..., global)`), and switches to
+//   `coro->callee` (which immediately yields back to `coro->caller` before
+//   invoking any timer callback); borrows and globally retains all arguments.
+// - `flb_sched_timer_coro_create` (`src/flb_scheduler.c:464-509`,
+//   `include/fluent-bit/flb_scheduler.h:166`): allocates a scheduler-owned
+//   `struct flb_sched_timer_coro` and coroutine, stores unowned `timer`,
+//   `config`, and `data` on it and in TLS via `sched_timer_cb_params_set`,
+//   links `stc` onto the thread-local `sched->timer_coro_list` (cleaned up by
+//   `flb_sched_timer_coro_cleanup`), and returns `stc` (not caller-owned and
+//   not tied to a parameter, so `resource_return_none()`); borrows and globally
+//   retains `timer`, `config`, and `data`.
+extern fn random_uniform(min: i32, max: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(min);
+    ensures normal resource_borrowed(max);
+    ensures normal resource_return_none();
+};
+
+extern fn sched_timer_cb_params_set(stc: ptr<mut, u8>,
+                                    coro: ptr<mut, u8>,
+                                    config: ptr<mut, u8>,
+                                    data: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(stc);
+    ensures normal resource_retained_by(stc, global);
+    ensures normal resource_borrowed(coro);
+    ensures normal resource_retained_by(coro, global);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_retained_by(config, global);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_retained_by(data, global);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_sched_timer_coro_create(timer: ptr<mut, u8>,
+                                      config: ptr<mut, u8>,
+                                      data: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(timer);
+    ensures normal resource_retained_by(timer, global);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_retained_by(config, global);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_retained_by(data, global);
+    ensures normal resource_return_none();
+};

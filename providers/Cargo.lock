@@ -376,6 +376,10 @@ name = "quirin-bounds-provider-librdkafka"
 version = "0.1.0"
 
 [[package]]
+name = "quirin-bounds-provider-lwrb"
+version = "0.1.0"
+
+[[package]]
 name = "quirin-bounds-provider-miniz"
 version = "0.1.0"
 
@@ -389,6 +393,10 @@ version = "0.1.0"
 
 [[package]]
 name = "quirin-bounds-provider-snappy"
+version = "0.1.0"
+
+[[package]]
+name = "quirin-bounds-provider-tutf8e"
 version = "0.1.0"
 
 [[package]]
@@ -468,6 +476,16 @@ name = "quirin-plugin-runtime"
 version = "0.1.0"
 dependencies = [
  "qcore-schemas",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "quirin-provider-avro"
+version = "0.1.0"
+dependencies = [
+ "qcore-schemas",
+ "quirin-provider-plugin",
  "serde",
  "serde_json",
 ]

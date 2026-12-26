@@ -1,0 +1,242 @@
+{
+  "checkers": [
+    {
+      "functions": [
+        "avro_read",
+        "avro_reader_free",
+        "avro_reader_memory",
+        "avro_reader_memory_set_source",
+        "avro_schema_equal",
+        "avro_schema_union_branch",
+        "avro_schema_union_size",
+        "avro_skip",
+        "avro_strerror",
+        "avro_value_hash",
+        "avro_value_sizeof",
+        "avro_value_to_json",
+        "avro_value_write",
+        "avro_write",
+        "avro_writer_free",
+        "avro_writer_memory",
+        "avro_writer_memory_set_dest",
+        "avro_writer_tell"
+      ],
+      "module": "avro/avro.qv",
+      "package": "checkers/avro-check"
+    }
+  ],
+  "crate": {
+    "contracts": "contracts",
+    "dependencies": [],
+    "modules": [
+      "avro/avro.qv"
+    ],
+    "name": "quirin-provider-avro",
+    "namespace": "avro",
+    "published": {},
+    "resource_view": [
+      "avro/avro.qv"
+    ],
+    "version": "0.1.0"
+  },
+  "functions": [
+    {
+      "arity": 3,
+      "function": "avro_read",
+      "module": "avro/avro.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "i64"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "avro_reader_free",
+      "module": "avro/avro.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "avro_reader_memory",
+      "module": "avro/avro.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "i64"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "avro_reader_memory_set_source",
+      "module": "avro/avro.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "i64"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "avro_schema_equal",
+      "module": "avro/avro.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "avro_schema_union_branch",
+      "module": "avro/avro.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "avro_schema_union_size",
+      "module": "avro/avro.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "usize",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "avro_skip",
+      "module": "avro/avro.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i64"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 0,
+      "function": "avro_strerror",
+      "module": "avro/avro.qv",
+      "parameters": [],
+      "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "avro_value_hash",
+      "module": "avro/avro.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "avro_value_sizeof",
+      "module": "avro/avro.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "avro_value_to_json",
+      "module": "avro/avro.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "i32",
+        "ptr<mut, ptr<mut, u8>>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "avro_value_write",
+      "module": "avro/avro.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "avro_write",
+      "module": "avro/avro.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "i64"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "avro_writer_free",
+      "module": "avro/avro.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "avro_writer_memory",
+      "module": "avro/avro.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "i64"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "avro_writer_memory_set_dest",
+      "module": "avro/avro.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "i64"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "avro_writer_tell",
+      "module": "avro/avro.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i64",
+      "variadic": false
+    }
+  ],
+  "overrides": [],
+  "provider_class": "repository_provider",
+  "schema_version": 1
+}
