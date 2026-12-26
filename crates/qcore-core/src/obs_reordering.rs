@@ -581,9 +581,15 @@ impl AdmittedReordering {
         let mut all: Vec<Vec<&str>> = vec![Vec::new()];
         for window in &self.windows {
             let mut per_emitter: BTreeMap<Emitter, Vec<usize>> = BTreeMap::new();
-            for position in window.start..window.start + window.len {
+            for (position, record) in self
+                .records
+                .iter()
+                .enumerate()
+                .skip(window.start)
+                .take(window.len)
+            {
                 per_emitter
-                    .entry(self.records[position].emitter)
+                    .entry(record.emitter)
                     .or_default()
                     .push(position);
             }
