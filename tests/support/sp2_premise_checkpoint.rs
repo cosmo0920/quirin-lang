@@ -80,6 +80,10 @@ const MEMBER_OWNED_EDITS: &str =
 /// (`docs/reports/fq-16-rk-op-err-destroy-contract/migration.json`, `files`).
 const FQ16_EDITS: &str =
     include_str!("../../docs/reports/fq-16-rk-op-err-destroy-contract/migration.json");
+/// Card **AO8** (Wave AO): `rd_kafka_mem_malloc`'s declaration in `kafka_mem.qv`
+/// (`docs/reports/kafka-mem-malloc-migration-record/migration.json`, `files`).
+const AO8_EDITS: &str =
+    include_str!("../../docs/reports/kafka-mem-malloc-migration-record/migration.json");
 
 fn record() -> serde_json::Value {
     serde_json::from_str(RECORD).expect("the SP2 migration record is JSON")
@@ -101,7 +105,10 @@ pub fn unedit_comments(text: &str) -> String {
                     SP10_EDITS,
                     &unedit_with(
                         LINKAGE_EDITS,
-                        &unedit_with(MEMBER_OWNED_EDITS, &unedit_with(FQ16_EDITS, text)),
+                        &unedit_with(
+                            MEMBER_OWNED_EDITS,
+                            &unedit_with(FQ16_EDITS, &unedit_with(AO8_EDITS, text)),
+                        ),
                     ),
                 ),
             ),
@@ -125,11 +132,12 @@ fn unedit_with(edits: &str, text: &str) -> String {
     out
 }
 
-/// The bytes of the module at `path` before cards FQ-16, OUT-SLOT-MEMBER-THEN-FRESH,
+/// The bytes of the module at `path` before cards AO8, FQ-16, OUT-SLOT-MEMBER-THEN-FRESH,
 /// CONNECT-ADOPT-DECLARED-DEPENDENCIES, SP10-FORMAL-BINDING-DESCRIPTIONS, SP6-GUARDED-SYMBOL-PROSE,
 /// SP6-SYMBOLIC-HYPOTHESIS-ATOMS and SP5-GLOBAL-PROSE-PREMISE-BAN edited it, every digest checked; any
 /// other module unchanged.
 pub fn unedited_file(path: &str, current: &str, sha256: fn(&[u8]) -> String) -> String {
+    let current = &unedited_with(AO8_EDITS, "AO8", path, current, sha256);
     let current = &unedited_with(FQ16_EDITS, "FQ-16", path, current, sha256);
     let current = &unedited_with(
         MEMBER_OWNED_EDITS,

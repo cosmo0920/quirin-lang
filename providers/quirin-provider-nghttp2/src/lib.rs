@@ -7,6 +7,7 @@ pub mod check;
 pub const NAMESPACE: &str = "nghttp2";
 pub const PUBLISHED: &[&str] = &[];
 
-pub const MODULES: &[(&str, &str)] = &[
-    ("nghttp2/session.qv", include_str!("../contracts/nghttp2/session.qv")),
-];
+pub const MODULES: &[(&str, &str)] = &[(
+    "nghttp2/session.qv",
+    include_str!("../contracts/nghttp2/session.qv"),
+)];

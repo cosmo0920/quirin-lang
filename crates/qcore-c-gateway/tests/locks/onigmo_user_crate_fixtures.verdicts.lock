@@ -2,7 +2,7 @@
   "cases": {
     "backref": {
       "contracts": "quirin-provider-onigmo",
-      "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
+      "contracts_sha256": "043b7ca8ad79bd74941f9c473eafce6498b98c21dd71fc3af7b52157272a730b",
       "diagnostics": [],
       "entry": "backref",
       "rule_citation": null,
@@ -11,7 +11,7 @@
     },
     "compile_double_free": {
       "contracts": "quirin-provider-onigmo",
-      "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
+      "contracts_sha256": "043b7ca8ad79bd74941f9c473eafce6498b98c21dd71fc3af7b52157272a730b",
       "diagnostics": [
         "DoubleRelease { acquisition_line: 63 }"
       ],
@@ -22,7 +22,7 @@
     },
     "compile_fluent_bit": {
       "contracts": "quirin-provider-onigmo",
-      "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
+      "contracts_sha256": "043b7ca8ad79bd74941f9c473eafce6498b98c21dd71fc3af7b52157272a730b",
       "diagnostics": [],
       "entry": "compile_fluent_bit",
       "rule_citation": null,
@@ -31,7 +31,7 @@
     },
     "compile_frame": {
       "contracts": "quirin-provider-onigmo",
-      "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
+      "contracts_sha256": "043b7ca8ad79bd74941f9c473eafce6498b98c21dd71fc3af7b52157272a730b",
       "diagnostics": [],
       "entry": "compile_frame",
       "rule_citation": null,
@@ -40,7 +40,7 @@
     },
     "compile_leak": {
       "contracts": "quirin-provider-onigmo",
-      "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
+      "contracts_sha256": "043b7ca8ad79bd74941f9c473eafce6498b98c21dd71fc3af7b52157272a730b",
       "diagnostics": [
         "Leak { acquisition_line: 46 }"
       ],
@@ -51,7 +51,7 @@
     },
     "compile_use_after_free": {
       "contracts": "quirin-provider-onigmo",
-      "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
+      "contracts_sha256": "043b7ca8ad79bd74941f9c473eafce6498b98c21dd71fc3af7b52157272a730b",
       "diagnostics": [
         "UnknownAlias { variable: \"reg\" }"
       ],
@@ -62,7 +62,7 @@
     },
     "destroy": {
       "contracts": "quirin-provider-onigmo",
-      "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
+      "contracts_sha256": "043b7ca8ad79bd74941f9c473eafce6498b98c21dd71fc3af7b52157272a730b",
       "diagnostics": [],
       "entry": "destroy",
       "rule_citation": null,
@@ -71,7 +71,7 @@
     },
     "end_library": {
       "contracts": "quirin-provider-onigmo",
-      "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
+      "contracts_sha256": "043b7ca8ad79bd74941f9c473eafce6498b98c21dd71fc3af7b52157272a730b",
       "diagnostics": [
         "unsupported:call to uncontracted function `onig_end`"
       ],
@@ -82,7 +82,7 @@
     },
     "init_once": {
       "contracts": "quirin-provider-onigmo",
-      "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
+      "contracts_sha256": "043b7ca8ad79bd74941f9c473eafce6498b98c21dd71fc3af7b52157272a730b",
       "diagnostics": [],
       "entry": "init_once",
       "rule_citation": null,
@@ -91,7 +91,7 @@
     },
     "match_no_region": {
       "contracts": "quirin-provider-onigmo",
-      "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
+      "contracts_sha256": "043b7ca8ad79bd74941f9c473eafce6498b98c21dd71fc3af7b52157272a730b",
       "diagnostics": [],
       "entry": "match_no_region",
       "rule_citation": "122",
@@ -100,7 +100,7 @@
     },
     "match_region": {
       "contracts": "quirin-provider-onigmo",
-      "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
+      "contracts_sha256": "043b7ca8ad79bd74941f9c473eafce6498b98c21dd71fc3af7b52157272a730b",
       "diagnostics": [],
       "entry": "match_region",
       "rule_citation": null,
@@ -109,7 +109,7 @@
     },
     "names_each": {
       "contracts": "quirin-provider-onigmo",
-      "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
+      "contracts_sha256": "043b7ca8ad79bd74941f9c473eafce6498b98c21dd71fc3af7b52157272a730b",
       "diagnostics": [],
       "entry": "names_each",
       "rule_citation": null,
@@ -118,7 +118,7 @@
     },
     "names_kept": {
       "contracts": "quirin-provider-onigmo",
-      "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
+      "contracts_sha256": "043b7ca8ad79bd74941f9c473eafce6498b98c21dd71fc3af7b52157272a730b",
       "diagnostics": [
         "unsupported:call to `onig_foreach_name`: callback `names_keep` (from `names_keep`) has no contract in force (callback-uncontracted)"
       ],
@@ -129,7 +129,7 @@
     },
     "names_undeclared": {
       "contracts": "quirin-provider-onigmo",
-      "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
+      "contracts_sha256": "043b7ca8ad79bd74941f9c473eafce6498b98c21dd71fc3af7b52157272a730b",
       "diagnostics": [
         "unsupported:call to `onig_foreach_name`: the callback `f` is not a closed set of functions (formal) (callback-undecided)"
       ],
@@ -140,7 +140,7 @@
     },
     "region_arrays_only": {
       "contracts": "quirin-provider-onigmo",
-      "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
+      "contracts_sha256": "043b7ca8ad79bd74941f9c473eafce6498b98c21dd71fc3af7b52157272a730b",
       "diagnostics": [
         "unsupported:call to `onig_region_free` outside its declared literal-argument premise"
       ],
@@ -151,7 +151,7 @@
     },
     "region_cycle": {
       "contracts": "quirin-provider-onigmo",
-      "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
+      "contracts_sha256": "043b7ca8ad79bd74941f9c473eafce6498b98c21dd71fc3af7b52157272a730b",
       "diagnostics": [],
       "entry": "region_cycle",
       "rule_citation": null,
@@ -160,7 +160,7 @@
     },
     "region_double_free": {
       "contracts": "quirin-provider-onigmo",
-      "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
+      "contracts_sha256": "043b7ca8ad79bd74941f9c473eafce6498b98c21dd71fc3af7b52157272a730b",
       "diagnostics": [
         "DoubleRelease { acquisition_line: 114 }"
       ],
@@ -171,7 +171,7 @@
     },
     "region_leak": {
       "contracts": "quirin-provider-onigmo",
-      "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
+      "contracts_sha256": "043b7ca8ad79bd74941f9c473eafce6498b98c21dd71fc3af7b52157272a730b",
       "diagnostics": [
         "Leak { acquisition_line: 91 }"
       ],
@@ -182,7 +182,7 @@
     },
     "region_variable_self": {
       "contracts": "quirin-provider-onigmo",
-      "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
+      "contracts_sha256": "043b7ca8ad79bd74941f9c473eafce6498b98c21dd71fc3af7b52157272a730b",
       "diagnostics": [
         "unsupported:call to `onig_region_free` outside its declared literal-argument premise"
       ],
@@ -193,7 +193,7 @@
     },
     "search_after_compile": {
       "contracts": "quirin-provider-onigmo",
-      "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
+      "contracts_sha256": "043b7ca8ad79bd74941f9c473eafce6498b98c21dd71fc3af7b52157272a730b",
       "diagnostics": [],
       "entry": "search_after_compile",
       "rule_citation": "122",
@@ -202,7 +202,7 @@
     },
     "search_after_null_exit": {
       "contracts": "quirin-provider-onigmo",
-      "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
+      "contracts_sha256": "043b7ca8ad79bd74941f9c473eafce6498b98c21dd71fc3af7b52157272a730b",
       "diagnostics": [],
       "entry": "search_after_null_exit",
       "rule_citation": "122",
@@ -211,7 +211,7 @@
     },
     "search_failed_compile": {
       "contracts": "quirin-provider-onigmo",
-      "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
+      "contracts_sha256": "043b7ca8ad79bd74941f9c473eafce6498b98c21dd71fc3af7b52157272a730b",
       "diagnostics": [
         "UnknownAlias { variable: \"reg\" }",
         "unsupported:resource call with a formal embedded in an unmodeled expression"
@@ -223,7 +223,7 @@
     },
     "search_member": {
       "contracts": "quirin-provider-onigmo",
-      "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
+      "contracts_sha256": "043b7ca8ad79bd74941f9c473eafce6498b98c21dd71fc3af7b52157272a730b",
       "diagnostics": [
         "unsupported:indirect memory access is outside the resource projection"
       ],
@@ -234,7 +234,7 @@
     },
     "search_no_region": {
       "contracts": "quirin-provider-onigmo",
-      "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
+      "contracts_sha256": "043b7ca8ad79bd74941f9c473eafce6498b98c21dd71fc3af7b52157272a730b",
       "diagnostics": [],
       "entry": "search_no_region",
       "rule_citation": "122",
@@ -243,7 +243,7 @@
     },
     "search_null": {
       "contracts": "quirin-provider-onigmo",
-      "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
+      "contracts_sha256": "043b7ca8ad79bd74941f9c473eafce6498b98c21dd71fc3af7b52157272a730b",
       "diagnostics": [
         "unsupported:arguments do not match resource contract for `onig_search`"
       ],
@@ -254,7 +254,7 @@
     },
     "search_region": {
       "contracts": "quirin-provider-onigmo",
-      "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
+      "contracts_sha256": "043b7ca8ad79bd74941f9c473eafce6498b98c21dd71fc3af7b52157272a730b",
       "diagnostics": [],
       "entry": "search_region",
       "rule_citation": null,
@@ -263,7 +263,7 @@
     },
     "search_region_after_free": {
       "contracts": "quirin-provider-onigmo",
-      "contracts_sha256": "e12e18cff4ffbe3628e414915daacd3951f69bab8edfe14a218ce0706b120806",
+      "contracts_sha256": "043b7ca8ad79bd74941f9c473eafce6498b98c21dd71fc3af7b52157272a730b",
       "diagnostics": [
         "UnknownAlias { variable: \"reg\" }",
         "UnknownAlias { variable: \"region\" }"

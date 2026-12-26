@@ -29,6 +29,11 @@
 //! 7. Tracked `builder` + tracked `arena` (`b->arena = arena; p = kvlist_create(b);`
 //!    then `arena_destroy(arena); use_item(p);`) -> `Unsafe` (`UseAfterRelease`).
 
+#[path = "support/clang_gap.rs"]
+mod clang_gap;
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -158,11 +163,21 @@ fn analyze(name: &str, body: &str) -> LegacyFunctionSummary {
             panic!("expected partial summary for `{name}`")
         }
     };
-    program
+    let summary = program
         .functions
         .get(name)
         .cloned()
-        .unwrap_or_else(|| panic!("missing function summary for `{name}`"))
+        .unwrap_or_else(|| panic!("missing function summary for `{name}`"));
+    verdict_lock::record_running_case(
+        &source,
+        &format!("{:?}", summary.status),
+        summary
+            .diagnostics
+            .iter()
+            .map(|d| format!("{:?}", d.kind))
+            .collect(),
+    );
+    summary
 }
 
 #[test]
@@ -501,4 +516,70 @@ void f_use_after_arena_destroy(void) {
         "expected UseAfterRelease diagnostic, got: {:?}",
         summary.diagnostics
     );
+}
+
+/// Every analysed case's verdict and diagnostics, pinned by
+/// `locks/struct_field_arena_return.verdicts.lock`.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_gap::clang_available()) {
+        return;
+    }
+    let contracts_sha =
+        verdict_lock::canonical_contracts_sha256(&[("struct_field_arena_return.qv", CONTRACTS_QV)]);
+    let session = verdict_lock::replay_suite(
+        "struct_field_arena_return",
+        "test",
+        "struct_field_arena_return",
+        &contracts_sha,
+        &[
+            (
+                "proved_null_field_guard_with_destroy_is_safe",
+                proved_null_field_guard_with_destroy_is_safe as fn(),
+            ),
+            (
+                "proved_null_field_assignment_with_destroy_is_safe",
+                proved_null_field_assignment_with_destroy_is_safe as fn(),
+            ),
+            (
+                "proved_null_field_without_destroy_is_unsafe_leak",
+                proved_null_field_without_destroy_is_unsafe_leak as fn(),
+            ),
+            (
+                "proved_nonnull_field_guard_without_destroy_is_safe",
+                proved_nonnull_field_guard_without_destroy_is_safe as fn(),
+            ),
+            (
+                "proved_nonnull_field_guard_with_direct_destroy_is_unsafe",
+                proved_nonnull_field_guard_with_direct_destroy_is_unsafe as fn(),
+            ),
+            (
+                "undecided_field_nullness_refuses_fail_closed_unknown",
+                undecided_field_nullness_refuses_fail_closed_unknown as fn(),
+            ),
+            (
+                "undecided_base_pointer_nullness_refuses_fail_closed_unknown",
+                undecided_base_pointer_nullness_refuses_fail_closed_unknown as fn(),
+            ),
+            (
+                "null_base_pointer_refuses_fail_closed_unknown",
+                null_base_pointer_refuses_fail_closed_unknown as fn(),
+            ),
+            (
+                "intervening_mutating_call_invalidates_field_nullness_fail_closed",
+                intervening_mutating_call_invalidates_field_nullness_fail_closed as fn(),
+            ),
+            (
+                "intervening_field_unchanged_call_preserves_proved_field_nullness",
+                intervening_field_unchanged_call_preserves_proved_field_nullness as fn(),
+            ),
+            (
+                "tracked_arena_use_after_arena_destroy_is_unsafe",
+                tracked_arena_use_after_arena_destroy_is_unsafe as fn(),
+            ),
+        ],
+    );
+    session.verify_or_emit(include_str!(
+        "locks/struct_field_arena_return.verdicts.lock"
+    ));
 }

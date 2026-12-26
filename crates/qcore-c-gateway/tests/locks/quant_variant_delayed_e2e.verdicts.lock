@@ -1,0 +1,78 @@
+{
+  "cases": {
+    "negative_alias_touch_while_sealed_is_refused#01": {
+      "contracts": "quant_variant_delayed_e2e",
+      "contracts_sha256": "192c419efb36b0310485844fc23742dc07d38ef891cd1fef84e11666f6efcb75",
+      "diagnostics": [
+        "Unsupported { description: \"call to `qv_take` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested)\" }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "44f93682cb233da7a2d5e75ffa063889e6d4cfe705b6312865c01974d93a2849",
+      "verdict": "Unknown"
+    },
+    "negative_early_return_while_sealed_is_refused#01": {
+      "contracts": "quant_variant_delayed_e2e",
+      "contracts_sha256": "192c419efb36b0310485844fc23742dc07d38ef891cd1fef84e11666f6efcb75",
+      "diagnostics": [
+        "Unsupported { description: \"call to `qv_take` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested)\" }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "51283632fe531843c4491d58e74b394d8a013e83b7a246aa8840910106d8a080",
+      "verdict": "Unknown"
+    },
+    "negative_opaque_call_while_sealed_is_refused#01": {
+      "contracts": "quant_variant_delayed_e2e",
+      "contracts_sha256": "192c419efb36b0310485844fc23742dc07d38ef891cd1fef84e11666f6efcb75",
+      "diagnostics": [
+        "Unsupported { description: \"call to `qv_take` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested)\" }",
+        "Unsupported { description: \"call to uncontracted function `unknown_side_effect`\" }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "1e73269375a37fbfe52f1bdf6c8e8c8b15a6092eccaec694757831c5e77587fc",
+      "verdict": "Unknown"
+    },
+    "negative_rc_overwrite_while_sealed_is_refused#01": {
+      "contracts": "quant_variant_delayed_e2e",
+      "contracts_sha256": "192c419efb36b0310485844fc23742dc07d38ef891cd1fef84e11666f6efcb75",
+      "diagnostics": [
+        "Unsupported { description: \"call to `qv_take` whose return-code disposition needs its returned value tested against a constant where it stands (relational-untested)\" }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "eeda61c2c02933eb96a33b53fec2f8610a366c88a1ed6fa01e0c80ce6a5c6298",
+      "verdict": "Unknown"
+    },
+    "positive_delayed_disjoint_cleanup_is_safe#01": {
+      "contracts": "quant_variant_delayed_e2e",
+      "contracts_sha256": "192c419efb36b0310485844fc23742dc07d38ef891cd1fef84e11666f6efcb75",
+      "diagnostics": [],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "e8cd1797cb9a3a4ade18c42989bd304574832f1d1606c6e5ee9de0a81fb880fc",
+      "verdict": "Safe"
+    },
+    "positive_delayed_logging_is_safe#01": {
+      "contracts": "quant_variant_delayed_e2e",
+      "contracts_sha256": "192c419efb36b0310485844fc23742dc07d38ef891cd1fef84e11666f6efcb75",
+      "diagnostics": [],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "e1c6fe0220d04b218f0ae7e7606fddea5f6a69155eb891441d90fa4c97508eef",
+      "verdict": "Safe"
+    },
+    "positive_delayed_out_slot_is_safe#01": {
+      "contracts": "quant_variant_delayed_e2e",
+      "contracts_sha256": "192c419efb36b0310485844fc23742dc07d38ef891cd1fef84e11666f6efcb75",
+      "diagnostics": [],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "83226e55e70e6634c20065fa7d3cbf5c0294dbcd615da6de7143f324477b998f",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "quant_variant_delayed_e2e"
+}

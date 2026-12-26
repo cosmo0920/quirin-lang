@@ -7,6 +7,4 @@ pub mod check;
 pub const NAMESPACE: &str = "avro";
 pub const PUBLISHED: &[&str] = &[];
 
-pub const MODULES: &[(&str, &str)] = &[
-    ("avro/avro.qv", include_str!("../contracts/avro/avro.qv")),
-];
+pub const MODULES: &[(&str, &str)] = &[("avro/avro.qv", include_str!("../contracts/avro/avro.qv"))];

@@ -29,6 +29,11 @@
 //! 8. Nonnull variant (`resource_return_borrowed_from_any(p1, p2, nonnull)`)
 //!    with both parents live -> `Safe`.
 
+#[path = "support/clang_gap.rs"]
+mod clang_gap;
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -142,11 +147,21 @@ fn analyze(name: &str, body: &str) -> LegacyFunctionSummary {
             panic!("expected partial summary for `{name}`")
         }
     };
-    program
+    let summary = program
         .functions
         .get(name)
         .cloned()
-        .unwrap_or_else(|| panic!("missing function summary for `{name}`"))
+        .unwrap_or_else(|| panic!("missing function summary for `{name}`"));
+    verdict_lock::record_running_case(
+        &source,
+        &format!("{:?}", summary.status),
+        summary
+            .diagnostics
+            .iter()
+            .map(|d| format!("{:?}", d.kind))
+            .collect(),
+    );
+    summary
 }
 
 #[test]
@@ -520,4 +535,56 @@ int f_nonnull_both_live(void) {
         "diagnostics: {:?}",
         summary.diagnostics
     );
+}
+
+/// Every analysed case's verdict and diagnostics, pinned by
+/// `locks/multi_parent_borrow.verdicts.lock`.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_gap::clang_available()) {
+        return;
+    }
+    let contracts_sha =
+        verdict_lock::canonical_contracts_sha256(&[("multi_parent_borrow.qv", CONTRACTS_QV)]);
+    let session = verdict_lock::replay_suite(
+        "multi_parent_borrow",
+        "test",
+        "multi_parent_borrow",
+        &contracts_sha,
+        &[
+            (
+                "both_parents_live_no_free_of_result_is_safe",
+                both_parents_live_no_free_of_result_is_safe as fn(),
+            ),
+            (
+                "direct_free_of_result_is_unsafe_invalid_release",
+                direct_free_of_result_is_unsafe_invalid_release as fn(),
+            ),
+            (
+                "release_parent1_then_use_result_is_unsafe_use_after_release",
+                release_parent1_then_use_result_is_unsafe_use_after_release as fn(),
+            ),
+            (
+                "release_parent2_then_use_result_is_unsafe_use_after_release",
+                release_parent2_then_use_result_is_unsafe_use_after_release as fn(),
+            ),
+            (
+                "release_both_parents_after_last_use_is_safe",
+                release_both_parents_after_last_use_is_safe as fn(),
+            ),
+            (
+                "alias_preserves_multi_parent_borrow_invalidation_and_destroy_refusal",
+                alias_preserves_multi_parent_borrow_invalidation_and_destroy_refusal as fn(),
+            ),
+            (
+                "unknown_parent_refuses_fail_closed_and_destroy_is_still_unsafe",
+                unknown_parent_refuses_fail_closed_and_destroy_is_still_unsafe as fn(),
+            ),
+            (
+                "nonnull_variant_both_parents_live_is_safe",
+                nonnull_variant_both_parents_live_is_safe as fn(),
+            ),
+        ],
+    );
+    session.verify_or_emit(include_str!("locks/multi_parent_borrow.verdicts.lock"));
 }

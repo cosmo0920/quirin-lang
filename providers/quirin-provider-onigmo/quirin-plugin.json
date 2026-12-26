@@ -4,7 +4,13 @@
     {
       "module": "onigmo/init.qv",
       "functions": [
-        "onig_init",
+        "onig_init"
+      ],
+      "package": "checkers/onigmo-check"
+    },
+    {
+      "module": "onigmo/init.qv",
+      "functions": [
         "onig_version"
       ],
       "package": "checkers/onigmo-check"
@@ -12,7 +18,13 @@
     {
       "module": "onigmo/names.qv",
       "functions": [
-        "onig_foreach_name",
+        "onig_foreach_name"
+      ],
+      "package": "checkers/onigmo-check"
+    },
+    {
+      "module": "onigmo/names.qv",
+      "functions": [
         "onig_number_of_names"
       ],
       "package": "checkers/onigmo-check"
@@ -20,15 +32,13 @@
     {
       "module": "onigmo/regex.qv",
       "functions": [
-        "onig_free",
-        "onig_new"
+        "onig_free"
       ],
       "package": "checkers/onigmo-check"
     },
     {
       "module": "onigmo/regex.qv",
       "functions": [
-        "onig_free",
         "onig_new"
       ],
       "package": "checkers/onigmo-check"
@@ -36,17 +46,20 @@
     {
       "module": "onigmo/region.qv",
       "functions": [
-        "onig_region_clear",
-        "onig_region_free",
-        "onig_region_new"
+        "onig_region_clear"
       ],
       "package": "checkers/onigmo-check"
     },
     {
       "module": "onigmo/region.qv",
       "functions": [
-        "onig_region_clear",
-        "onig_region_free",
+        "onig_region_free"
+      ],
+      "package": "checkers/onigmo-check"
+    },
+    {
+      "module": "onigmo/region.qv",
+      "functions": [
         "onig_region_new"
       ],
       "package": "checkers/onigmo-check"
@@ -54,26 +67,20 @@
     {
       "module": "onigmo/search.qv",
       "functions": [
-        "onig_match",
-        "onig_name_to_backref_number",
-        "onig_search"
+        "onig_match"
       ],
       "package": "checkers/onigmo-check"
     },
     {
       "module": "onigmo/search.qv",
       "functions": [
-        "onig_match",
-        "onig_name_to_backref_number",
-        "onig_search"
+        "onig_name_to_backref_number"
       ],
       "package": "checkers/onigmo-check"
     },
     {
       "module": "onigmo/search.qv",
       "functions": [
-        "onig_match",
-        "onig_name_to_backref_number",
         "onig_search"
       ],
       "package": "checkers/onigmo-check"

@@ -30345,7 +30345,7 @@
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "0f94305f7a16376e793f4463ca7baafd13f33a971752a5a1485e349957189e6d"
+      "sha256": "5fadcec3f1c2fc25832aa0f256550ece68dc39cb1f5dac4ab4bc537283c95e0c"
     },
     "fluent_bit/opentelemetry/flb_opentelemetry_otlp_json.qv": {
       "clause_count": 231,

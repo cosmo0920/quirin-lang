@@ -1,0 +1,154 @@
+{
+  "cases": {
+    "ge_zero_release_relation_safe_and_leak#01": {
+      "contracts": "conditional_release",
+      "contracts_sha256": "95bdf5376f853664bf7e420a024ed5d0424a0c296ef54f601eb437b05b95e2a1",
+      "diagnostics": [],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "326940f760a3afde28d7a986edc8d618207ca979c9d705de91276bd215446a01",
+      "verdict": "Safe"
+    },
+    "ge_zero_release_relation_safe_and_leak#02": {
+      "contracts": "conditional_release",
+      "contracts_sha256": "95bdf5376f853664bf7e420a024ed5d0424a0c296ef54f601eb437b05b95e2a1",
+      "diagnostics": [
+        "Leak { acquisition_line: 9 }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "33a438226ab4a90bf9e1db82b94b7c66b0e2cf55dd7cfb2ce13fac3f468c31a6",
+      "verdict": "Unsafe"
+    },
+    "nullability_double_destroy_and_unknown_param#01": {
+      "contracts": "conditional_release",
+      "contracts_sha256": "95bdf5376f853664bf7e420a024ed5d0424a0c296ef54f601eb437b05b95e2a1",
+      "diagnostics": [],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "4d3b851f270d415b4c9181fdd991bf6016e10e8e41a01bf31a103844083f7840",
+      "verdict": "Safe"
+    },
+    "nullability_double_destroy_and_unknown_param#02": {
+      "contracts": "conditional_release",
+      "contracts_sha256": "95bdf5376f853664bf7e420a024ed5d0424a0c296ef54f601eb437b05b95e2a1",
+      "diagnostics": [
+        "CustodyConflict { acquisition_line: 9 }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "488b8d672573d69ac73618c7c50e514df460771a25b530a80604d9a4a5c245e8",
+      "verdict": "Unsafe"
+    },
+    "nullability_double_destroy_and_unknown_param#03": {
+      "contracts": "conditional_release",
+      "contracts_sha256": "95bdf5376f853664bf7e420a024ed5d0424a0c296ef54f601eb437b05b95e2a1",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 9 }",
+        "UnknownAlias { variable: \"s\" }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "e407cedddec0de79120fe6f0c949e73b591892fd82e0c248b31c616d523688f2",
+      "verdict": "Unsafe"
+    },
+    "nullability_double_destroy_and_unknown_param#04": {
+      "contracts": "conditional_release",
+      "contracts_sha256": "95bdf5376f853664bf7e420a024ed5d0424a0c296ef54f601eb437b05b95e2a1",
+      "diagnostics": [
+        "Unsupported { description: \"conditional-release-param-unknown: argument 0 to `session_destroy_eq0_nullable` has unknown ownership or liveness\" }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "1d80352f793fabdd5c38636b5b1a273d44d5f894936fa2fd911c165dac981171",
+      "verdict": "Unknown"
+    },
+    "safe_proved_true_release_and_proved_false_fallback_free#01": {
+      "contracts": "conditional_release",
+      "contracts_sha256": "95bdf5376f853664bf7e420a024ed5d0424a0c296ef54f601eb437b05b95e2a1",
+      "diagnostics": [],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "00eb16d26128e45fc801298ae7a4fe37a6c4931164f6630301cd7f0ba9d45a2d",
+      "verdict": "Safe"
+    },
+    "safe_proved_true_release_and_proved_false_fallback_free#02": {
+      "contracts": "conditional_release",
+      "contracts_sha256": "95bdf5376f853664bf7e420a024ed5d0424a0c296ef54f601eb437b05b95e2a1",
+      "diagnostics": [],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "455c0ff363b4f3c3bd71a9524ece76fcc6c5ee3ff53a68357c6b48c559b6cbc8",
+      "verdict": "Safe"
+    },
+    "unknown_unproved_or_discarded_return_guard#01": {
+      "contracts": "conditional_release",
+      "contracts_sha256": "95bdf5376f853664bf7e420a024ed5d0424a0c296ef54f601eb437b05b95e2a1",
+      "diagnostics": [
+        "Unsupported { description: \"conditional-release-result-untested: return value of `session_destroy_eq0_nullable` (line 13) was not tested against `eq` before exit\" }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "4691a45b81bdc504ccc5be5fb4b664b907d0536ab8b02ca7d326e5b2e42c3c4d",
+      "verdict": "Unknown"
+    },
+    "unknown_unproved_or_discarded_return_guard#02": {
+      "contracts": "conditional_release",
+      "contracts_sha256": "95bdf5376f853664bf7e420a024ed5d0424a0c296ef54f601eb437b05b95e2a1",
+      "diagnostics": [
+        "Unsupported { description: \"conditional-release-result-untested: return value of `session_destroy_eq0_nullable` is discarded while conditional release is pending\" }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "5a747bc8848b516c309d9b69b42d93bf247028c09eb7ddbd4b0a21564947cbeb",
+      "verdict": "Unknown"
+    },
+    "unknown_unproved_or_discarded_return_guard#03": {
+      "contracts": "conditional_release",
+      "contracts_sha256": "95bdf5376f853664bf7e420a024ed5d0424a0c296ef54f601eb437b05b95e2a1",
+      "diagnostics": [
+        "Unsupported { description: \"conditional-release-result-untested: resource `s` used while conditional release return code is still untested\" }",
+        "Unsupported { description: \"conditional-release-result-untested: return value of `session_destroy_eq0_nullable` (line 13) was not tested against `eq` before exit\" }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "911691779a962e67e595493e7de5d9e27414129a59467d4129da5609770d66ae",
+      "verdict": "Unknown"
+    },
+    "unknown_unproved_or_discarded_return_guard#04": {
+      "contracts": "conditional_release",
+      "contracts_sha256": "95bdf5376f853664bf7e420a024ed5d0424a0c296ef54f601eb437b05b95e2a1",
+      "diagnostics": [
+        "Unsupported { description: \"conditional-release-result-untested: return value of `session_destroy_eq0_nullable` (line 13) was not tested against `eq` before exit\" }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "ab70dbef895b5a2746d4a1bcdaacc7ee07c121dd178725a4402992e26f8c43be",
+      "verdict": "Unknown"
+    },
+    "unsafe_proved_false_leak#01": {
+      "contracts": "conditional_release",
+      "contracts_sha256": "95bdf5376f853664bf7e420a024ed5d0424a0c296ef54f601eb437b05b95e2a1",
+      "diagnostics": [
+        "Leak { acquisition_line: 9 }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "ecfbb59a6bdf8476c6f77af12a4068d4ea48fca389278fb9e1836bd2cd7648cc",
+      "verdict": "Unsafe"
+    },
+    "unsafe_proved_true_double_free#01": {
+      "contracts": "conditional_release",
+      "contracts_sha256": "95bdf5376f853664bf7e420a024ed5d0424a0c296ef54f601eb437b05b95e2a1",
+      "diagnostics": [
+        "DoubleRelease { acquisition_line: 9 }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "56f6a66ca9604bb58f471337de35fd0c3739f1f086ea0c8e8aee04e12bdc949d",
+      "verdict": "Unsafe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "conditional_release"
+}

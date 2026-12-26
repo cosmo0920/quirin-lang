@@ -812,7 +812,9 @@ fn artifact_dependencies_are_only_schemas_and_serialization() {
     assert_eq!(shared, 7);
     assert_eq!(sdk, 1);
     assert_eq!(runtime, 1);
-    assert_eq!(user_crates, 12);
+    // Waves AK to AR add eleven: cares, nghttp2, zstd, flb-libco, snappy,
+    // jansson, lwrb, rbtree, tutf8e, libbacktrace and avro.
+    assert_eq!(user_crates, 23);
     // Card CONTRACT-INHERIT-ADOPTION: the one contract-use edge among the data
     // crates. Adding another is a deliberate edit here.
     data_edges.sort();

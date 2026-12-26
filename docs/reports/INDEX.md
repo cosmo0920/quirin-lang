@@ -1154,6 +1154,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [k7-residual-causes](archive/wave-48/k7-residual-causes/README.md) | K7-RESIDUAL-CAUSES: the residual refusal causes of the access census, re-censused; rule 78 |
 
+| [kafka-mem-malloc-migration-record](kafka-mem-malloc-migration-record/README.md) | AO8: the migration record of `rd_kafka_mem_malloc` |
+
 ## L
 
 | Card directory | Original report title |

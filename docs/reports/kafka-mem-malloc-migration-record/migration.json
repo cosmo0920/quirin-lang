@@ -1,0 +1,18 @@
+{
+ "card": "AO8",
+ "base": "b650e4f7e^",
+ "note": "rd_kafka_mem_malloc's declaration (Wave AO, card AO8) added to a module an earlier migration record pins (read by tests/support/sp2_premise_checkpoint.rs, files): writing each edit's after text back as its before restores the base bytes, both digests checked.",
+ "files": [
+  {
+   "file": "librdkafka/kafka_mem.qv",
+   "before_sha256": "a5c50cab0c769ec8bec04839185fefed0781c7d8578d9f6ea5e7c1fc4958337e",
+   "after_sha256": "187eb96f2f1063f51988c88dcb178c1aab0e7b49a6a75dd1869a2f725d0af1a1",
+   "edits": [
+    {
+     "before": "",
+     "after": "\n// Card AO8, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f\n// (`lib/librdkafka-2.15.0/src/rdkafka.c:7123-7125`, `rdkafka.h:3623`,\n// `lz4.c:225`):\n// - `rd_kafka_mem_malloc`: ignores `rk` and returns `rd_malloc(size)`, a fresh\n//   caller-owned heap allocation (nullable, matching `rd_kafka_mem_calloc`\n//   above). Borrows `rk` and `size`; returns owned nullable pointer.\nextern fn rd_kafka_mem_malloc(rk: ptr<mut, u8>, size: usize) -> ptr<mut, u8>\ncontract {\n    requires resource_contract_v1;\n    ensures normal resource_borrowed(rk);\n    ensures normal resource_borrowed(size);\n    ensures normal resource_return_owned(nullable);\n};\n"
+    }
+   ]
+  }
+ ]
+}

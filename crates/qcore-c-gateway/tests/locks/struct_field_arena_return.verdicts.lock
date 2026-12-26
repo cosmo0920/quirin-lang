@@ -1,0 +1,120 @@
+{
+  "cases": {
+    "intervening_field_unchanged_call_preserves_proved_field_nullness#01": {
+      "contracts": "struct_field_arena_return",
+      "contracts_sha256": "e919815647f3042110c2aabf00f2cc8390afe9d6422906ff4afabc195b6e943e",
+      "diagnostics": [],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "57f5609fb6aec6b90d60adfe54cae0028454446a36aef0d817c17a01729e5c48",
+      "verdict": "Safe"
+    },
+    "intervening_mutating_call_invalidates_field_nullness_fail_closed#01": {
+      "contracts": "struct_field_arena_return",
+      "contracts_sha256": "e919815647f3042110c2aabf00f2cc8390afe9d6422906ff4afabc195b6e943e",
+      "diagnostics": [
+        "Unsupported { description: \"struct-field-arena-nullness-undecided: nullness of `builder->arena` at `kvlist_create` is unknown\" }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "6061c24673e0c04155d65b8bf1fd8c4325e0d38dafee1b3ad5bfb55bd6e078c6",
+      "verdict": "Unknown"
+    },
+    "null_base_pointer_refuses_fail_closed_unknown#01": {
+      "contracts": "struct_field_arena_return",
+      "contracts_sha256": "e919815647f3042110c2aabf00f2cc8390afe9d6422906ff4afabc195b6e943e",
+      "diagnostics": [
+        "Unsupported { description: \"struct-field-arena-nullness-undecided: nullness of `arena` at `kvlist_create` is unknown\" }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "3aeb412c52064697c1b05c1ffe447659e36bf7249023fad047c0f1dc2748b6b7",
+      "verdict": "Unknown"
+    },
+    "proved_nonnull_field_guard_with_direct_destroy_is_unsafe#01": {
+      "contracts": "struct_field_arena_return",
+      "contracts_sha256": "e919815647f3042110c2aabf00f2cc8390afe9d6422906ff4afabc195b6e943e",
+      "diagnostics": [
+        "InvalidRelease { acquisition_line: 20 }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "e085727e1452c34fbc24239b51c88d3516794a8f8f71ea363a21e2b00ea2d171",
+      "verdict": "Unsafe"
+    },
+    "proved_nonnull_field_guard_without_destroy_is_safe#01": {
+      "contracts": "struct_field_arena_return",
+      "contracts_sha256": "e919815647f3042110c2aabf00f2cc8390afe9d6422906ff4afabc195b6e943e",
+      "diagnostics": [],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "8e491e544e041b67a9f617b0131cfb8a5d56319e85bf008898c586197c60022d",
+      "verdict": "Safe"
+    },
+    "proved_null_field_assignment_with_destroy_is_safe#01": {
+      "contracts": "struct_field_arena_return",
+      "contracts_sha256": "e919815647f3042110c2aabf00f2cc8390afe9d6422906ff4afabc195b6e943e",
+      "diagnostics": [],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "1978c724410c00a9804184e8a59a4966357828c37d66f24fdd60c9e15f879ccd",
+      "verdict": "Safe"
+    },
+    "proved_null_field_guard_with_destroy_is_safe#01": {
+      "contracts": "struct_field_arena_return",
+      "contracts_sha256": "e919815647f3042110c2aabf00f2cc8390afe9d6422906ff4afabc195b6e943e",
+      "diagnostics": [],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "947b72d7ba5c56717b833fd29bce455e0278837f5d053cf055388278af6e6e8f",
+      "verdict": "Safe"
+    },
+    "proved_null_field_without_destroy_is_unsafe_leak#01": {
+      "contracts": "struct_field_arena_return",
+      "contracts_sha256": "e919815647f3042110c2aabf00f2cc8390afe9d6422906ff4afabc195b6e943e",
+      "diagnostics": [
+        "Leak { acquisition_line: 20 }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "0532b03a5337b95748862260329650ec57280f3e6c452670c27a571f916deb95",
+      "verdict": "Unsafe"
+    },
+    "tracked_arena_use_after_arena_destroy_is_unsafe#01": {
+      "contracts": "struct_field_arena_return",
+      "contracts_sha256": "e919815647f3042110c2aabf00f2cc8390afe9d6422906ff4afabc195b6e943e",
+      "diagnostics": [
+        "UnknownAlias { variable: \"kv\" }",
+        "UseAfterRelease { acquisition_line: 16 }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "32dc37409884129f3122d870ab428d63e297cb6a6300a7756e375406446dbc4e",
+      "verdict": "Unsafe"
+    },
+    "undecided_base_pointer_nullness_refuses_fail_closed_unknown#01": {
+      "contracts": "struct_field_arena_return",
+      "contracts_sha256": "e919815647f3042110c2aabf00f2cc8390afe9d6422906ff4afabc195b6e943e",
+      "diagnostics": [
+        "Unsupported { description: \"struct-field-arena-nullness-undecided: nullness of `builder->arena` at `kvlist_create` is unknown\" }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "ed2b119fb48c04f1ba72c9324b4a4978526920e5da54e46a4227d5fa93491042",
+      "verdict": "Unknown"
+    },
+    "undecided_field_nullness_refuses_fail_closed_unknown#01": {
+      "contracts": "struct_field_arena_return",
+      "contracts_sha256": "e919815647f3042110c2aabf00f2cc8390afe9d6422906ff4afabc195b6e943e",
+      "diagnostics": [
+        "Unsupported { description: \"struct-field-arena-nullness-undecided: nullness of `builder->arena` at `kvlist_create` is unknown\" }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "f86f231196fb394e255bf4a9ae54915343e7d2fccad89644fc4121823e511bd6",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "struct_field_arena_return"
+}

@@ -28,6 +28,8 @@
 
 #[path = "support/clang_gap.rs"]
 mod clang_gap;
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -184,8 +186,14 @@ fn extract_observations(
         .expect("read manifest");
     let _ = fs::remove_dir_all(&root);
     let mut out = BTreeMap::new();
+    let mut rows = Vec::new();
     for leaf in manifest.functions {
-        if !leaf.source_observations.is_empty() {
+        if leaf.source_observations.is_empty() {
+            rows.push(format!("{}: clear", leaf.function));
+        } else {
+            for observation in &leaf.source_observations {
+                rows.push(format!("{}: {}", leaf.function, observation.message));
+            }
             out.insert(
                 leaf.function,
                 leaf.source_observations
@@ -195,6 +203,8 @@ fn extract_observations(
             );
         }
     }
+    let verdict = if out.is_empty() { "Safe" } else { "Unknown" };
+    verdict_lock::record_running_case(source, verdict, rows);
     out
 }
 
@@ -484,4 +494,36 @@ void ctrl_cast_void_to_distinct_struct(struct flb_a *a, void *raw, int n) {
             "fail-closed negative control `{func}` must stay Unknown; obs={obs:?}"
         );
     }
+}
+
+/// Every analysed case's verdict and diagnostics, pinned by
+/// `locks/distinct_type_disjointness_rule11rb.verdicts.lock`.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_gap::clang_available()) {
+        return;
+    }
+    let contracts_sha = verdict_lock::canonical_contracts_sha256(&[(
+        "distinct_type_disjointness_rule11rb.qv",
+        CONTRACTS_QV,
+    )]);
+    let session = verdict_lock::replay_suite(
+        "distinct_type_disjointness_rule11rb",
+        "test",
+        "distinct_type_disjointness_rule11rb",
+        &contracts_sha,
+        &[
+            (
+                "distinct_unrelated_named_structs_discharge_rule_11rb",
+                distinct_unrelated_named_structs_discharge_rule_11rb as fn(),
+            ),
+            (
+                "char_void_union_same_and_embedded_structs_stay_fail_closed",
+                char_void_union_same_and_embedded_structs_stay_fail_closed as fn(),
+            ),
+        ],
+    );
+    session.verify_or_emit(include_str!(
+        "locks/distinct_type_disjointness_rule11rb.verdicts.lock"
+    ));
 }

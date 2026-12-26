@@ -1,0 +1,112 @@
+{
+  "cases": {
+    "alias_preserves_multi_parent_borrow_invalidation_and_destroy_refusal#01": {
+      "contracts": "multi_parent_borrow",
+      "contracts_sha256": "5a813c9ec933b7320bdffdb356cbc92874ac98fb9bb36c667b7ad4227bb063ff",
+      "diagnostics": [
+        "UseAfterRelease { acquisition_line: 13 }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "7b1f0d27d3edc168c863a36bd780372f7076fad67c619db35179f59cb5db6a08",
+      "verdict": "Unsafe"
+    },
+    "alias_preserves_multi_parent_borrow_invalidation_and_destroy_refusal#02": {
+      "contracts": "multi_parent_borrow",
+      "contracts_sha256": "5a813c9ec933b7320bdffdb356cbc92874ac98fb9bb36c667b7ad4227bb063ff",
+      "diagnostics": [
+        "InvalidRelease { acquisition_line: 22 }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "8eaeea587930c44fa3c9bb8f3186e52b456f2084dba33722387e4fed774dddaa",
+      "verdict": "Unsafe"
+    },
+    "both_parents_live_no_free_of_result_is_safe#01": {
+      "contracts": "multi_parent_borrow",
+      "contracts_sha256": "5a813c9ec933b7320bdffdb356cbc92874ac98fb9bb36c667b7ad4227bb063ff",
+      "diagnostics": [],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "63d439032f95770b187a7384132a67bdfd7b5e2c693b8fa9c5baab968f505122",
+      "verdict": "Safe"
+    },
+    "direct_free_of_result_is_unsafe_invalid_release#01": {
+      "contracts": "multi_parent_borrow",
+      "contracts_sha256": "5a813c9ec933b7320bdffdb356cbc92874ac98fb9bb36c667b7ad4227bb063ff",
+      "diagnostics": [
+        "InvalidRelease { acquisition_line: 22 }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "426e6535c91ed5b369ec8fc80412e43c9b63446c392f5104f2022e8d6290c941",
+      "verdict": "Unsafe"
+    },
+    "nonnull_variant_both_parents_live_is_safe#01": {
+      "contracts": "multi_parent_borrow",
+      "contracts_sha256": "5a813c9ec933b7320bdffdb356cbc92874ac98fb9bb36c667b7ad4227bb063ff",
+      "diagnostics": [],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "7d25a90909f2e066502a539ec0113522e6f9a27e67829977bbccf4eb662015d3",
+      "verdict": "Safe"
+    },
+    "release_both_parents_after_last_use_is_safe#01": {
+      "contracts": "multi_parent_borrow",
+      "contracts_sha256": "5a813c9ec933b7320bdffdb356cbc92874ac98fb9bb36c667b7ad4227bb063ff",
+      "diagnostics": [],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "85212f4d4d66f8997e3a1191815429bd66c59a34056dca8385c4be70384305e7",
+      "verdict": "Safe"
+    },
+    "release_parent1_then_use_result_is_unsafe_use_after_release#01": {
+      "contracts": "multi_parent_borrow",
+      "contracts_sha256": "5a813c9ec933b7320bdffdb356cbc92874ac98fb9bb36c667b7ad4227bb063ff",
+      "diagnostics": [
+        "UseAfterRelease { acquisition_line: 13 }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "e68c0f5714e128b8b77fee22b596d20e39ba721056c32b1fc049eb16a1319de3",
+      "verdict": "Unsafe"
+    },
+    "release_parent2_then_use_result_is_unsafe_use_after_release#01": {
+      "contracts": "multi_parent_borrow",
+      "contracts_sha256": "5a813c9ec933b7320bdffdb356cbc92874ac98fb9bb36c667b7ad4227bb063ff",
+      "diagnostics": [
+        "UseAfterRelease { acquisition_line: 17 }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "f0cf6e11bb0ced7a9db966d3455f84f1f0de7ba2c76582c36f660e1c92ed3eaf",
+      "verdict": "Unsafe"
+    },
+    "unknown_parent_refuses_fail_closed_and_destroy_is_still_unsafe#01": {
+      "contracts": "multi_parent_borrow",
+      "contracts_sha256": "5a813c9ec933b7320bdffdb356cbc92874ac98fb9bb36c667b7ad4227bb063ff",
+      "diagnostics": [
+        "UnknownAlias { variable: \"res\" }",
+        "Unsupported { description: \"multi-parent-borrow-parent-unknown: liveness of candidate parent(s) at `resolve_config_path` is unknown\" }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "c7739f6436a593647c2aa8395bb1eb953c3abc21573a2860470122b020949d18",
+      "verdict": "Unknown"
+    },
+    "unknown_parent_refuses_fail_closed_and_destroy_is_still_unsafe#02": {
+      "contracts": "multi_parent_borrow",
+      "contracts_sha256": "5a813c9ec933b7320bdffdb356cbc92874ac98fb9bb36c667b7ad4227bb063ff",
+      "diagnostics": [
+        "InvalidRelease { acquisition_line: 17 }",
+        "Unsupported { description: \"multi-parent-borrow-parent-unknown: liveness of candidate parent(s) at `resolve_config_path` is unknown\" }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "013ad5eea53b9d92ac560c8004a6fd728388c19d064bc7411284c95ca1a67526",
+      "verdict": "Unsafe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "multi_parent_borrow"
+}

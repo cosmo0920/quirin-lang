@@ -1,0 +1,42 @@
+{
+  "cases": {
+    "char_void_union_same_and_embedded_structs_stay_fail_closed#01": {
+      "contracts": "distinct_type_disjointness_rule11rb",
+      "contracts_sha256": "d3974331545d752d1d84d23a10c73f83d261504150266c9802af4b43a7d8ce16",
+      "diagnostics": [
+        "ctrl_cast_void_to_distinct_struct: argument 1 of consume: initialization of automatic val is unproved",
+        "ctrl_char_ptr_alias: argument 1 of consume: initialization of automatic val is unproved",
+        "ctrl_direct_embedded_inner_arg: argument 1 of consume: initialization of automatic val is unproved",
+        "ctrl_direct_embedded_outer_arg: argument 1 of consume: initialization of automatic val is unproved",
+        "ctrl_embedded_array_of_struct: argument 1 of consume: initialization of automatic val is unproved",
+        "ctrl_embedded_via_union_member: argument 1 of consume: initialization of automatic val is unproved",
+        "ctrl_opaque_incomplete_struct: argument 1 of consume: initialization of automatic val is unproved",
+        "ctrl_same_struct_alias: argument 1 of consume: initialization of automatic val is unproved",
+        "ctrl_signed_char_ptr_alias: argument 1 of consume: initialization of automatic val is unproved",
+        "ctrl_transitive_embedded_struct: argument 1 of consume: initialization of automatic val is unproved",
+        "ctrl_union_ptr_alias: argument 1 of consume: initialization of automatic val is unproved",
+        "ctrl_unsigned_char_ptr_alias: argument 1 of consume: initialization of automatic val is unproved",
+        "ctrl_void_ptr_alias: argument 1 of consume: initialization of automatic val is unproved"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "8ea1e56052170fe3b949681e388ce4780947cd1c8b6b1bff13240ee93e6e342c",
+      "verdict": "Unknown"
+    },
+    "distinct_unrelated_named_structs_discharge_rule_11rb#01": {
+      "contracts": "distinct_type_disjointness_rule11rb",
+      "contracts_sha256": "d3974331545d752d1d84d23a10c73f83d261504150266c9802af4b43a7d8ce16",
+      "diagnostics": [
+        "distinct_struct_alongside_guarded_base: clear",
+        "distinct_struct_arg_only: clear",
+        "distinct_struct_typedef_aliases: clear"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "89035e54c6741f408c4e929dd52eabb816fa871830ec32106e4b3c805fadac1f",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "distinct_type_disjointness_rule11rb"
+}

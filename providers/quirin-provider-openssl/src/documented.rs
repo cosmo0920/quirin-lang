@@ -4359,7 +4359,13 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         Plain,
     ),
     // Card AE10-OpenSSL-Wave-12.
-    entry("BIO_get_new_index", "BIO_meth_new", "3.5", SINCE_1_1_0, Plain),
+    entry(
+        "BIO_get_new_index",
+        "BIO_meth_new",
+        "3.5",
+        SINCE_1_1_0,
+        Plain,
+    ),
     // Card AR10-OpenSSL-Wave-24.
     entry(
         "BIO_meth_free",
@@ -5417,7 +5423,13 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
     // Card W4-OpenSSL-Batch.
     entry("EVP_sha512_256", "EVP_sha224", "1.1.1", DOC_1_1_1, Plain),
     // Card AN10-OpenSSL-Wave-21.
-    entry("OPENSSL_cleanse", "OPENSSL_malloc", "1.1.1", DOC_1_1_1, Plain),
+    entry(
+        "OPENSSL_cleanse",
+        "OPENSSL_malloc",
+        "1.1.1",
+        DOC_1_1_1,
+        Plain,
+    ),
     with(
         "OPENSSL_init_ssl",
         "OPENSSL_init_ssl",
@@ -5442,7 +5454,13 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         Retains { item: 1, holder: 0 },
     ),
     // Card AN10-OpenSSL-Wave-21.
-    entry("OPENSSL_sk_is_sorted", "DEFINE_STACK_OF", "3.0", DOC_3_0, Plain),
+    entry(
+        "OPENSSL_sk_is_sorted",
+        "DEFINE_STACK_OF",
+        "3.0",
+        DOC_3_0,
+        Plain,
+    ),
     entry(
         "OPENSSL_sk_new_null",
         "DEFINE_STACK_OF",
@@ -5460,7 +5478,13 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         Retains { item: 1, holder: 0 },
     ),
     // Card AN10-OpenSSL-Wave-21.
-    entry("OPENSSL_sk_reserve", "DEFINE_STACK_OF", "3.0", DOC_3_0, Plain),
+    entry(
+        "OPENSSL_sk_reserve",
+        "DEFINE_STACK_OF",
+        "3.0",
+        DOC_3_0,
+        Plain,
+    ),
     // Card AN10-OpenSSL-Wave-21.
     entry(
         "OPENSSL_sk_unshift",
@@ -5479,9 +5503,21 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
     // Card AN10-OpenSSL-Wave-21.
     entry("OPENSSL_sk_zero", "DEFINE_STACK_OF", "3.0", DOC_3_0, Plain),
     // Card AN10-OpenSSL-Wave-21.
-    entry("OPENSSL_strlcat", "OPENSSL_malloc", "1.1.1", DOC_1_1_1, Plain),
+    entry(
+        "OPENSSL_strlcat",
+        "OPENSSL_malloc",
+        "1.1.1",
+        DOC_1_1_1,
+        Plain,
+    ),
     // Card AN10-OpenSSL-Wave-21.
-    entry("OPENSSL_strlcpy", "OPENSSL_malloc", "1.1.1", DOC_1_1_1, Plain),
+    entry(
+        "OPENSSL_strlcpy",
+        "OPENSSL_malloc",
+        "1.1.1",
+        DOC_1_1_1,
+        Plain,
+    ),
     with(
         "PEM_read_bio_PrivateKey",
         "pem",
@@ -7016,13 +7052,7 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         Release(0, Nullable),
     ),
     // Card AR10-OpenSSL-Wave-24.
-    entry(
-        "X509_NAME_new",
-        "X509_dup",
-        "1.1.1",
-        DOC_1_1_1,
-        Constructor,
-    ),
+    entry("X509_NAME_new", "X509_dup", "1.1.1", DOC_1_1_1, Constructor),
     // Card FQ-35 (OPENSSL-NONNULL-ARGUMENT-PREMISE): the arm where `buf` is
     // not NULL, "at most size bytes will be written, including the ending
     // '\0', and buf is returned" (3.5); the 1.0.2 page states the split.

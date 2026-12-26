@@ -4,6 +4,11 @@
 // (§C04.13.2a) loaded through `qcore-contract` and analyzed through
 // `qcore-c-gateway` on the C fixtures in `tests/fixtures/quant_variant_delayed/`.
 
+#[path = "support/clang_gap.rs"]
+mod clang_gap;
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -53,11 +58,21 @@ fn analyze_fixture(c_source: &str, fn_name: &str) -> LegacyFunctionSummary {
             panic!("unexpected Unknown without partial summary for `{fn_name}`")
         }
     };
-    program
+    let summary = program
         .functions
         .get(fn_name)
         .cloned()
-        .unwrap_or_else(|| panic!("function `{fn_name}` not found in analysis result"))
+        .unwrap_or_else(|| panic!("function `{fn_name}` not found in analysis result"));
+    verdict_lock::record_running_case(
+        c_source,
+        &format!("{:?}", summary.status),
+        summary
+            .diagnostics
+            .iter()
+            .map(|d| format!("{:?}", d.kind))
+            .collect(),
+    );
+    summary
 }
 
 #[test]
@@ -142,4 +157,54 @@ fn negative_opaque_call_while_sealed_is_refused() {
         "must fail closed on opaque call while sealed: {:?}",
         s.diagnostics
     );
+}
+
+/// Every analysed case's verdict and diagnostics, pinned by
+/// `locks/quant_variant_delayed_e2e.verdicts.lock`.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_gap::clang_available()) {
+        return;
+    }
+    let contracts_sha =
+        verdict_lock::canonical_contracts_sha256(&[("quant_variant_delayed_e2e.qv", CONTRACTS_QV)]);
+    let session = verdict_lock::replay_suite(
+        "quant_variant_delayed_e2e",
+        "test",
+        "quant_variant_delayed_e2e",
+        &contracts_sha,
+        &[
+            (
+                "positive_delayed_logging_is_safe",
+                positive_delayed_logging_is_safe as fn(),
+            ),
+            (
+                "positive_delayed_disjoint_cleanup_is_safe",
+                positive_delayed_disjoint_cleanup_is_safe as fn(),
+            ),
+            (
+                "positive_delayed_out_slot_is_safe",
+                positive_delayed_out_slot_is_safe as fn(),
+            ),
+            (
+                "negative_alias_touch_while_sealed_is_refused",
+                negative_alias_touch_while_sealed_is_refused as fn(),
+            ),
+            (
+                "negative_rc_overwrite_while_sealed_is_refused",
+                negative_rc_overwrite_while_sealed_is_refused as fn(),
+            ),
+            (
+                "negative_early_return_while_sealed_is_refused",
+                negative_early_return_while_sealed_is_refused as fn(),
+            ),
+            (
+                "negative_opaque_call_while_sealed_is_refused",
+                negative_opaque_call_while_sealed_is_refused as fn(),
+            ),
+        ],
+    );
+    session.verify_or_emit(include_str!(
+        "locks/quant_variant_delayed_e2e.verdicts.lock"
+    ));
 }

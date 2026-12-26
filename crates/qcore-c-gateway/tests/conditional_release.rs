@@ -27,6 +27,11 @@
 //!    on already-released pointer (`Unsafe`), and unknown parameter (`Unknown`);
 //! 6. Inequality release predicate (`ge 0`).
 
+#[path = "support/clang_gap.rs"]
+mod clang_gap;
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -114,11 +119,21 @@ fn analyze(name: &str, body: &str) -> LegacyFunctionSummary {
             panic!("expected partial summary for `{name}`")
         }
     };
-    program
+    let summary = program
         .functions
         .get(name)
         .cloned()
-        .unwrap_or_else(|| panic!("missing function summary for `{name}`"))
+        .unwrap_or_else(|| panic!("missing function summary for `{name}`"));
+    verdict_lock::record_running_case(
+        &source,
+        &format!("{:?}", summary.status),
+        summary
+            .diagnostics
+            .iter()
+            .map(|d| format!("{:?}", d.kind))
+            .collect(),
+    );
+    summary
 }
 
 #[test]
@@ -458,4 +473,45 @@ int ge_zero_leak(void) {
         "expected Unsafe leak on lt 0 keep branch without free, got diagnostics: {:?}",
         leak.diagnostics
     );
+}
+
+/// Every analysed case's verdict and diagnostics, pinned by
+/// `locks/conditional_release.verdicts.lock`.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_gap::clang_available()) {
+        return;
+    }
+    let contracts_sha =
+        verdict_lock::canonical_contracts_sha256(&[("conditional_release.qv", CONTRACTS_QV)]);
+    let session = verdict_lock::replay_suite(
+        "conditional_release",
+        "test",
+        "conditional_release",
+        &contracts_sha,
+        &[
+            (
+                "safe_proved_true_release_and_proved_false_fallback_free",
+                safe_proved_true_release_and_proved_false_fallback_free as fn(),
+            ),
+            ("unsafe_proved_false_leak", unsafe_proved_false_leak as fn()),
+            (
+                "unsafe_proved_true_double_free",
+                unsafe_proved_true_double_free as fn(),
+            ),
+            (
+                "unknown_unproved_or_discarded_return_guard",
+                unknown_unproved_or_discarded_return_guard as fn(),
+            ),
+            (
+                "nullability_double_destroy_and_unknown_param",
+                nullability_double_destroy_and_unknown_param as fn(),
+            ),
+            (
+                "ge_zero_release_relation_safe_and_leak",
+                ge_zero_release_relation_safe_and_leak as fn(),
+            ),
+        ],
+    );
+    session.verify_or_emit(include_str!("locks/conditional_release.verdicts.lock"));
 }

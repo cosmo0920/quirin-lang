@@ -1,0 +1,88 @@
+{
+  "cases": {
+    "ge_zero_return_relation_safe_and_leak#01": {
+      "contracts": "callback_return_out",
+      "contracts_sha256": "c49d4a87d12c123ae744d4987c8dc04e28044aa3d1991e593520e98e0134e814",
+      "diagnostics": [],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "162da4959f69414efc758ce7d364bf56db3cd55a5bef58bfa49aa3688cabc602",
+      "verdict": "Safe"
+    },
+    "ge_zero_return_relation_safe_and_leak#02": {
+      "contracts": "callback_return_out",
+      "contracts_sha256": "c49d4a87d12c123ae744d4987c8dc04e28044aa3d1991e593520e98e0134e814",
+      "diagnostics": [
+        "Leak { acquisition_line: 10 }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "3ab687581e5fc955b7a1038fcc61accc1005846bc1e9aea3957a64d3d1596379",
+      "verdict": "Unsafe"
+    },
+    "safe_failure_branch_early_return#01": {
+      "contracts": "callback_return_out",
+      "contracts_sha256": "c49d4a87d12c123ae744d4987c8dc04e28044aa3d1991e593520e98e0134e814",
+      "diagnostics": [],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "b2eea9a42b77fb8d640526ec746ff005d04a0ff6bece404d855be4523be56297",
+      "verdict": "Safe"
+    },
+    "safe_success_branch_cleanup#01": {
+      "contracts": "callback_return_out",
+      "contracts_sha256": "c49d4a87d12c123ae744d4987c8dc04e28044aa3d1991e593520e98e0134e814",
+      "diagnostics": [],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "2312e7a3fa1ece2f5b3ca596ef944181305a545735b1590e00931762c9eadb63",
+      "verdict": "Safe"
+    },
+    "unknown_discarded_and_incomparable_return_branches#01": {
+      "contracts": "callback_return_out",
+      "contracts_sha256": "c49d4a87d12c123ae744d4987c8dc04e28044aa3d1991e593520e98e0134e814",
+      "diagnostics": [
+        "Unsupported { description: \"callback-return-out-result-untested: return value of `cio_chunk_get_content_copy` is discarded while conditional out-parameter allocation is pending\" }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "37896e56fb2b240569de660b3ccad1ddd0d511d5a9c155455b45dda8d5db6c49",
+      "verdict": "Unknown"
+    },
+    "unknown_discarded_and_incomparable_return_branches#02": {
+      "contracts": "callback_return_out",
+      "contracts_sha256": "c49d4a87d12c123ae744d4987c8dc04e28044aa3d1991e593520e98e0134e814",
+      "diagnostics": [
+        "Unsupported { description: \"callback-return-out-result-untested: return value of `cio_chunk_get_content_copy` (line 10) was not tested against `eq` before exit\" }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "04ecd3b3b5778a4abd3e6feb00bb1071565fe0411f23d0cd3d3b4d2108395d60",
+      "verdict": "Unknown"
+    },
+    "unknown_unguarded_return_branch#01": {
+      "contracts": "callback_return_out",
+      "contracts_sha256": "c49d4a87d12c123ae744d4987c8dc04e28044aa3d1991e593520e98e0134e814",
+      "diagnostics": [
+        "Unsupported { description: \"callback-return-out-result-untested: return value of `cio_chunk_get_content_copy` (line 10) was not tested against `eq` before exit\" }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "14a4ba614dba5c72d88fcbb6415822d8d487cc8def79a8e2e6ecdcbc1fd96860",
+      "verdict": "Unknown"
+    },
+    "unsafe_leak_on_success_branch#01": {
+      "contracts": "callback_return_out",
+      "contracts_sha256": "c49d4a87d12c123ae744d4987c8dc04e28044aa3d1991e593520e98e0134e814",
+      "diagnostics": [
+        "Leak { acquisition_line: 10 }"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "40fbdda3ccab7e1c026a5987667e4530a8f9e6f17566557639a51fe7b3009968",
+      "verdict": "Unsafe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "callback_return_out"
+}

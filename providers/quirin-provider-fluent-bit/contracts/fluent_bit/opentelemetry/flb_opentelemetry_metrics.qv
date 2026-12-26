@@ -87,7 +87,8 @@ contract {
 //   `body[0..len]` to a temporary msgpack buffer, allocates a temporary
 //   `kvlist_index` hash table, decodes each `resourceMetrics` entry into
 //   `context_list` (cleaning up `context_list` via `destroy_context_list` on
-//   error), and always frees `kvlist_index`, `msgpack_body`, and `result_set`
+//   error), and always frees `kvlist_index`, `msgpack_body`, and the unpacker
+//   result buffer
 //   before returning status. Borrows `context_list`, `body`, and `len`.
 
 extern fn check_histogram_bounds_order(bounds: ptr<mut, u8>,

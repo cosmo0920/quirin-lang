@@ -2,7 +2,7 @@
   "cases": {
     "a_release_before_the_assertion_owes_nothing#01": {
       "contracts": "object+librdkafka/topic_partition_constructors",
-      "contracts_sha256": "42457e0da7bbe70cf1f4f780b209d0f1c2de5dcd43f5ebff5eed7368cefa89e5",
+      "contracts_sha256": "ac0242f0be60afe37a526d9e56c2fd686219cd52da783cf9f52423934b741d1a",
       "diagnostics": [],
       "entry": "t",
       "rule_citation": null,
@@ -11,7 +11,7 @@
     },
     "a_release_before_the_assertion_owes_nothing#02": {
       "contracts": "object+librdkafka/topic_partition_constructors",
-      "contracts_sha256": "42457e0da7bbe70cf1f4f780b209d0f1c2de5dcd43f5ebff5eed7368cefa89e5",
+      "contracts_sha256": "ac0242f0be60afe37a526d9e56c2fd686219cd52da783cf9f52423934b741d1a",
       "diagnostics": [
         "unsupported:call to uncontracted function `ut_ack_get_type` in branch condition"
       ],
@@ -22,7 +22,7 @@
     },
     "the_declared_condition_publishes_the_failing_assertion_leak#01": {
       "contracts": "object+librdkafka/topic_partition_constructors",
-      "contracts_sha256": "42457e0da7bbe70cf1f4f780b209d0f1c2de5dcd43f5ebff5eed7368cefa89e5",
+      "contracts_sha256": "ac0242f0be60afe37a526d9e56c2fd686219cd52da783cf9f52423934b741d1a",
       "diagnostics": [
         "leak"
       ],
@@ -33,7 +33,7 @@
     },
     "the_undeclared_condition_is_refused#01": {
       "contracts": "object+librdkafka/topic_partition_constructors",
-      "contracts_sha256": "42457e0da7bbe70cf1f4f780b209d0f1c2de5dcd43f5ebff5eed7368cefa89e5",
+      "contracts_sha256": "ac0242f0be60afe37a526d9e56c2fd686219cd52da783cf9f52423934b741d1a",
       "diagnostics": [
         "leak",
         "unsupported:call to uncontracted function `ut_ack_get_type` in branch condition"

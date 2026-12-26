@@ -25,6 +25,11 @@
 //!    or tested with an incomparable relation such as `rc <= 0` for `eq 0`);
 //! 5. Non-zero / inequality return relations (`ge 0`).
 
+#[path = "support/clang_gap.rs"]
+mod clang_gap;
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
@@ -111,11 +116,21 @@ fn analyze(name: &str, body: &str) -> LegacyFunctionSummary {
             panic!("expected partial summary for `{name}`")
         }
     };
-    program
+    let summary = program
         .functions
         .get(name)
         .cloned()
-        .unwrap_or_else(|| panic!("missing function summary for `{name}`"))
+        .unwrap_or_else(|| panic!("missing function summary for `{name}`"));
+    verdict_lock::record_running_case(
+        &source,
+        &format!("{:?}", summary.status),
+        summary
+            .diagnostics
+            .iter()
+            .map(|d| format!("{:?}", d.kind))
+            .collect(),
+    );
+    summary
 }
 
 #[test]
@@ -314,4 +329,48 @@ int ge_zero_leak(struct cio_chunk *ch) {
         "expected Unsafe leak on ge 0 success branch, got diagnostics: {:?}",
         leak.diagnostics
     );
+}
+
+/// Every analysed case's verdict and diagnostics, pinned by
+/// `locks/callback_return_out.verdicts.lock`.
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_gap::clang_available()) {
+        return;
+    }
+    let contracts_sha =
+        verdict_lock::canonical_contracts_sha256(&[("callback_return_out.qv", CONTRACTS_QV)]);
+    let session = verdict_lock::replay_suite(
+        "callback_return_out",
+        "test",
+        "callback_return_out",
+        &contracts_sha,
+        &[
+            (
+                "safe_success_branch_cleanup",
+                safe_success_branch_cleanup as fn(),
+            ),
+            (
+                "unsafe_leak_on_success_branch",
+                unsafe_leak_on_success_branch as fn(),
+            ),
+            (
+                "safe_failure_branch_early_return",
+                safe_failure_branch_early_return as fn(),
+            ),
+            (
+                "unknown_unguarded_return_branch",
+                unknown_unguarded_return_branch as fn(),
+            ),
+            (
+                "unknown_discarded_and_incomparable_return_branches",
+                unknown_discarded_and_incomparable_return_branches as fn(),
+            ),
+            (
+                "ge_zero_return_relation_safe_and_leak",
+                ge_zero_return_relation_safe_and_leak as fn(),
+            ),
+        ],
+    );
+    session.verify_or_emit(include_str!("locks/callback_return_out.verdicts.lock"));
 }

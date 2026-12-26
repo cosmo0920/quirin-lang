@@ -147,7 +147,7 @@
     },
     "sort_default/cmp_identity": {
       "contracts": "librdkafka_topic_partition",
-      "contracts_sha256": "1dc3c0f6110f3d243ea1e12d42b6545e50b47153c1e83d5f7eb7d54443bbb492",
+      "contracts_sha256": "04ffd476071133e2ec979157ff369f3ed7c27998a7f70bd0d7f2c32616d053a5",
       "diagnostics": [],
       "entry": "sort_null",
       "rule_citation": null,
@@ -156,7 +156,7 @@
     },
     "sort_default/sort_external": {
       "contracts": "librdkafka_topic_partition",
-      "contracts_sha256": "1dc3c0f6110f3d243ea1e12d42b6545e50b47153c1e83d5f7eb7d54443bbb492",
+      "contracts_sha256": "04ffd476071133e2ec979157ff369f3ed7c27998a7f70bd0d7f2c32616d053a5",
       "diagnostics": [
         "unsupported:call to `rd_kafka_topic_partition_list_sort`: callback `ext_cmp` (from `ext_cmp`) has no contract in force (callback-uncontracted)"
       ],
@@ -167,7 +167,7 @@
     },
     "sort_default/sort_formal": {
       "contracts": "librdkafka_topic_partition",
-      "contracts_sha256": "1dc3c0f6110f3d243ea1e12d42b6545e50b47153c1e83d5f7eb7d54443bbb492",
+      "contracts_sha256": "04ffd476071133e2ec979157ff369f3ed7c27998a7f70bd0d7f2c32616d053a5",
       "diagnostics": [
         "unsupported:call to `rd_kafka_topic_partition_list_sort`: the callback `f` is not a closed set of functions (formal) (callback-undecided)"
       ],
@@ -178,7 +178,7 @@
     },
     "sort_default/sort_identity": {
       "contracts": "librdkafka_topic_partition",
-      "contracts_sha256": "1dc3c0f6110f3d243ea1e12d42b6545e50b47153c1e83d5f7eb7d54443bbb492",
+      "contracts_sha256": "04ffd476071133e2ec979157ff369f3ed7c27998a7f70bd0d7f2c32616d053a5",
       "diagnostics": [],
       "entry": "sort_null",
       "rule_citation": null,
@@ -187,7 +187,7 @@
     },
     "sort_default/sort_null": {
       "contracts": "librdkafka_topic_partition",
-      "contracts_sha256": "1dc3c0f6110f3d243ea1e12d42b6545e50b47153c1e83d5f7eb7d54443bbb492",
+      "contracts_sha256": "04ffd476071133e2ec979157ff369f3ed7c27998a7f70bd0d7f2c32616d053a5",
       "diagnostics": [],
       "entry": "sort_null",
       "rule_citation": null,
@@ -196,7 +196,7 @@
     },
     "sort_default/sort_null_local": {
       "contracts": "librdkafka_topic_partition",
-      "contracts_sha256": "1dc3c0f6110f3d243ea1e12d42b6545e50b47153c1e83d5f7eb7d54443bbb492",
+      "contracts_sha256": "04ffd476071133e2ec979157ff369f3ed7c27998a7f70bd0d7f2c32616d053a5",
       "diagnostics": [
         "unsupported:call to `rd_kafka_topic_partition_list_sort`: the callback `f` is not a closed set of functions (null pointer constant) (callback-undecided)",
         "unsupported:call to uncontracted function `int`"
@@ -208,7 +208,7 @@
     },
     "sort_default/sort_zero": {
       "contracts": "librdkafka_topic_partition",
-      "contracts_sha256": "1dc3c0f6110f3d243ea1e12d42b6545e50b47153c1e83d5f7eb7d54443bbb492",
+      "contracts_sha256": "04ffd476071133e2ec979157ff369f3ed7c27998a7f70bd0d7f2c32616d053a5",
       "diagnostics": [],
       "entry": "sort_null",
       "rule_citation": null,

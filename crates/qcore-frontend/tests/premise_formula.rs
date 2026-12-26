@@ -397,10 +397,12 @@ fn the_openssl_formulas_are_the_lean_definitions() {
         // and EVP_DigestFinal_ex (3). Card Q6-OpenSSL-EVP-X509: EVP_PKEY_sign,
         // EVP_DigestFinalXOF, and EVP_DigestSqueeze (+3 -> 6).
         // Card R6-OpenSSL-U4-Harvest: EVP_PKEY_sign_message_update and
-        // EVP_PKEY_sign_message_final (+2 -> 8).
+        // EVP_PKEY_sign_message_final (+2 -> 8). Waves AO + AP:
+        // EVP_PKEY_get_raw_public_key, EVP_PKEY_get_raw_private_key and
+        // EVP_MD_CTX_get_size_ex (+3 -> 11).
         (
             "openssl_evp_dispatch_callbacks",
-            &[("def evpDispatchFormula : Raw :=", 8)],
+            &[("def evpDispatchFormula : Raw :=", 11)],
         ),
     ];
     let mut by_name: BTreeMap<String, Vec<String>> = BTreeMap::new();
@@ -438,8 +440,10 @@ fn the_openssl_formulas_are_the_lean_definitions() {
     // premises across EVP_PKEY_sign / EVP_DigestFinalXOF / EVP_DigestSqueeze
     // (133); card R6-OpenSSL-U4-Harvest: +1 ex_data (SSL_set_connect_state) +
     // +2 evp_dispatch (EVP_PKEY_sign_message_update /
-    // EVP_PKEY_sign_message_final) (136).
-    assert_eq!(total, 136);
+    // EVP_PKEY_sign_message_final) (136); Waves AO + AP: +3 evp_dispatch
+    // (EVP_PKEY_get_raw_public_key / EVP_PKEY_get_raw_private_key /
+    // EVP_MD_CTX_get_size_ex) (139).
+    assert_eq!(total, 139);
 }
 
 /// Card SP3-SYMBOLIC-FLUENT-BIT-LIBC-PREMISES: the three modules of

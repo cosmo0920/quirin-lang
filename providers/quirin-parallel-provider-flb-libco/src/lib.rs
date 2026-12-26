@@ -39,8 +39,15 @@ mod tests {
     #[test]
     fn exposes_parallel_module() {
         let p = FlbLibcoParallelProvider;
-        assert_eq!(p.descriptor().crate_name, "quirin-parallel-provider-flb-libco");
+        assert_eq!(
+            p.descriptor().crate_name,
+            "quirin-parallel-provider-flb-libco"
+        );
         assert_eq!(p.modules().len(), 1);
-        assert!(p.modules()[0].source.contains("requires parallel_contract_v1;"));
+        assert!(
+            p.modules()[0]
+                .source
+                .contains("requires parallel_contract_v1;")
+        );
     }
 }
