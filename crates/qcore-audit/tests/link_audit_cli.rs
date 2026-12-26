@@ -327,11 +327,15 @@ fn link_two_files(caller: &str, options: Option<[&[&str]; 2]>) -> (Verdict, Vec<
     let mut extract = Command::new(bin);
     extract.arg("extract").arg("--out-dir").arg(&fragments);
     if let Some(options) = options {
+        // Build flags require the configured Clang itself, and a bare `clang`
+        // may name another one on PATH.
+        let clang = qcore_c_gateway::clang_command().unwrap();
+        let driver = clang.get_program().to_str().unwrap();
         let rows = [&home_path, &caller_path]
             .into_iter()
             .zip(options)
             .map(|(file, options)| {
-                let mut arguments = vec!["clang".to_owned()];
+                let mut arguments = vec![driver.to_owned()];
                 if !options.iter().any(|option| option.starts_with("-std=")) {
                     arguments.push("-std=c17".to_owned());
                 }
