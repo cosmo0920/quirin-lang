@@ -2,7 +2,7 @@
   "schema": "quirin-amendments/2",
   "card": "CONF-SOURCE-TRACE-REFINEMENT",
   "base": "68ec4a45e",
-  "measured_tip": "71b7305e3",
+  "measured_tip": "12a0f1427",
   "increment_paragraph": "**A source-to-trace theorem for a task fragment (CONF-SOURCE-TRACE-REFINEMENT).** [The report](../../reports/conf-source-trace-refinement/README.md) plans the source-to-trace and trace-to-C theorems for rows R01 to R05 and R07 and proves a first slice. For every program of a straight-line scoped-task fragment (allocate, spawn with one owned move, join, read, drop), Lean proves that an accepted program's all-success trace passes the F02 order check. The compiled route is compared with the Lean lowering on 430 generated programs. This is not a refinement of the Rust code or of the C. No compiler behaviour, verdict or row changed; 13 follow-ups carry the split.",
   "status_edits": [],
   "ledger": [

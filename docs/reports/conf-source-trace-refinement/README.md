@@ -217,4 +217,21 @@ Regenerate it.
 
 ## Gate
 
-GATE_TABLE
+Scoped gate at `12a0f1427` against base `68ec4a45e`. The commit after it changes
+only this section and the amendments' `measured_tip`. Logs are private, under
+`private/gate/` and `private/logs/`.
+
+| Step | Exit | Result |
+| --- | --- | --- |
+| submodules | 0 | 1 checked out |
+| `cargo fmt --check` | 0 | |
+| `cargo clippy --all-targets -- -D warnings` | 0 | |
+| Lean audits | 0 | 737 audits; this card adds 1 |
+| Python suite | 0 | 939 tests, 0 skipped |
+| Rust suite | 0 | 12504 passed, 0 failed, 27 ignored |
+| two reevaluation probes | 0, 0 | |
+| Windows-target Clippy (`x86_64-pc-windows-msvc`, the new test) | 0 | |
+| LLP64 fixture scan | 0 | 0 counted |
+
+Not run: the native C of any vector program, and the full or landing gate. The
+vectors compare the reference run, not a compiled binary.
