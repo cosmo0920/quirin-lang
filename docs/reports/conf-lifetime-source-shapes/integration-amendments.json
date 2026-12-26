@@ -2,7 +2,7 @@
  "schema": "quirin-amendments/2",
  "card": "CONF-LIFETIME-SOURCE-SHAPES",
  "base": "376d81b6d",
- "measured_tip": "376d81b6d",
+ "measured_tip": "10716db6a",
  "increment_paragraph": "**CONF-LIFETIME-SOURCE-SHAPES** ([report](../../reports/conf-lifetime-source-shapes/README.md)). The generation-liveness route (row R01) now covers payload writes by the Buffer's creator, the first slice beyond read-only lends. `check_concurrent` is unedited: its shares are fixed for a program, so `qcore_core::generation_liveness` cuts a generation into authority phases and ends a lent phase with the checker's own `Destroy` before a write, which refuses the write while any borrower is not joined. A borrower created before the payload was last set is refused, because the checker does not compare accesses in different phases. A native sanitized run writes two generations at one address, passes the same check and is one of the checked paths; a write while lent and a write after destroy are refused at source and natively. `QCore.GenerationLiveness` proves that an admitted run orders every borrower read with every write. CT03's case now carries the claim. No program's verdict changes and no emitted byte moves. Lean audits +0 (AuditGenerationLiveness.lean extended). Moved Buffers, worker writes and the other shapes still make no claim.",
  "status_edits": [],
  "ledger": [

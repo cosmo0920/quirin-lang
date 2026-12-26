@@ -134,4 +134,19 @@ calls), spec §L16.2, `docs/agents/rules/15n.md`, and the generated
 
 ## Gate
 
-GATE
+Scoped gate `scripts/gate_scope.py --base 376d81b6d` at `10716db6a`, through
+`private/toolchain/env.sh`; logs in the card worktree's `private/gate/`. Gate
+exit 0. Only records changed after it.
+
+| Step | Exit | Counts |
+|---|---|---|
+| submodules, fmt, clippy | 0 | |
+| lean (scoped) | 0 | 1 audit |
+| python | 0 | 939 tests |
+| rust-suite | 0 | 870 units, 12,777 passed, 0 failed, 28 ignored |
+| probes (two) | 0 | |
+
+Also run, all exit 0: `check_lean_audits.py` (744 audits), Clippy for
+`x86_64-pc-windows-msvc` on `qcore-core` and `qcore-compiler` (lint only; no
+Windows run), the LLP64 fixture scan, `gen_decision_vectors.py --check`,
+`apply_amendments.py --check` and `check_report_hygiene.py`.
