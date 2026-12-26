@@ -282,6 +282,7 @@ pub(super) const SPAWN: &str = "mk_utils_worker_spawn(once, &b, &tid);";
 pub(super) const WAIT: &str = "e.data = &b; pthread_mutex_lock(&b.mutex); while (!b.done) { \
                     pthread_cond_wait(&b.cond, &b.mutex); } pthread_mutex_unlock(&b.mutex);";
 pub(super) const DESTROY: &str = "pthread_cond_destroy(&b.cond);";
+pub(super) const INIT: &str = "pthread_cond_init(&b.cond, NULL);";
 
 /// A signaller `once` with `section` for its body, and a root that runs
 /// `body`.
@@ -327,7 +328,7 @@ pub(super) fn last_use_control(starts: &str, set: bool, waiter: bool) -> &'stati
     last(
         "",
         SECTION,
-        &format!("struct box b; {set} {starts} {waiter} {WAIT} {DESTROY}"),
+        &format!("struct box b; {INIT} {set} {starts} {waiter} {WAIT} {DESTROY}"),
     )
 }
 
@@ -335,7 +336,7 @@ pub(super) fn last_use_control(starts: &str, set: bool, waiter: bool) -> &'stati
 #[test]
 fn a_use_after_the_last_signal_is_not_excluded() {
     let refused = |code: &str, section: &str, before: &str, after: &str| {
-        let body = format!("struct box b; {before} {WAIT} {after} {DESTROY}");
+        let body = format!("struct box b; {INIT} {before} {WAIT} {after} {DESTROY}");
         assert_eq!(last(code, section, &body), "notDischarged", "{code}{body}");
     };
     // More than one start.
@@ -408,14 +409,14 @@ fn a_use_after_the_last_signal_is_not_excluded() {
     let body = |body: &str| last("", SECTION, body);
     assert_eq!(
         body(&format!(
-            "struct box b = {{ .done = 1 }}; {SPAWN} {WAIT} {DESTROY}"
+            "struct box b = {{ .done = 1 }}; {INIT} {SPAWN} {WAIT} {DESTROY}"
         )),
         "notDischarged"
     );
     // Observed under a mutex the signaller does not hold.
     let observed = |mutex: &str| {
         body(&format!(
-            "struct box b; {SPAWN} e.data = &b; pthread_mutex_lock(&b.{mutex}); if (b.done) {{ {DESTROY} }} \
+            "struct box b; {INIT} {SPAWN} e.data = &b; pthread_mutex_lock(&b.{mutex}); if (b.done) {{ {DESTROY} }} \
              pthread_mutex_unlock(&b.{mutex});"
         ))
     };
@@ -423,7 +424,8 @@ fn a_use_after_the_last_signal_is_not_excluded() {
     assert_eq!(observed("mutex"), "discharged");
     // With no join to fall back on, the reasons say which use may follow.
     let reasons = |starts: &str| {
-        let body = format!("struct box b; {starts} {WAIT} {DESTROY}").replace("e.data = &b; ", "");
+        let body =
+            format!("struct box b; {INIT} {starts} {WAIT} {DESTROY}").replace("e.data = &b; ", "");
         let (verdict, reasons) = verdict_in(&[("/a/one.c", signalled("", SECTION, &body))]);
         assert_eq!(verdict, "unresolved");
         reasons
@@ -437,11 +439,11 @@ fn a_use_after_the_last_signal_is_not_excluded() {
 #[test]
 fn a_last_signal_that_is_the_last_use_still_admits() {
     for before in [
-        format!("struct box b; {SPAWN} {WAIT}"),
-        format!("struct box b = {{0}}; b.done = 0; begin(&b); {WAIT}"),
+        format!("struct box b; {INIT} {SPAWN} {WAIT}"),
+        format!("struct box b = {{0}}; {INIT} b.done = 0; begin(&b); {WAIT}"),
         // Both threads joined: the join decides.
         format!(
-            "struct box b; {SPAWN} mk_utils_worker_spawn(late, &b, &two); {WAIT} \
+            "struct box b; {INIT} {SPAWN} mk_utils_worker_spawn(late, &b, &two); {WAIT} \
              ret = pthread_join(tid, NULL); if (ret != 0) {{ exit(1); }} \
              ret = pthread_join(two, NULL); if (ret != 0) {{ exit(1); }}"
         ),
@@ -455,7 +457,13 @@ fn a_last_signal_that_is_the_last_use_still_admits() {
 /// publication.
 #[test]
 fn an_address_passed_in_an_expression_is_published() {
-    let fresh = |body: &str| last("", SECTION, &format!("struct box b; {body} {DESTROY}"));
+    let fresh = |body: &str| {
+        last(
+            "",
+            SECTION,
+            &format!("struct box b; {INIT} {body} {DESTROY}"),
+        )
+    };
     assert_eq!(fresh(""), "discharged");
     for body in [
         "mk_utils_worker_spawn(once, (void *) &b, &tid);",
@@ -473,7 +481,7 @@ fn an_address_passed_in_an_expression_is_published() {
 #[test]
 fn a_result_a_second_thread_may_write_is_not_final() {
     let result = |starts: &str| {
-        let body = format!("struct box b; {starts} {WAIT} use(b.result); {DESTROY}");
+        let body = format!("struct box b; {INIT} {starts} {WAIT} use(b.result); {DESTROY}");
         let census = read(&[("/a/one.c", signalled("", SECTION, &body))]);
         let mut reads = census.sites.iter().filter(|site| site.kind == "read");
         let found = reads.next().expect("the read").verdict.clone();

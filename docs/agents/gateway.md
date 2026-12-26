@@ -3116,6 +3116,33 @@ decided with no identity refusal; every other unknown binding keeps it.
     `QCore.CondvarJoin` (section `Existence`:
     `a_read_program_uses_no_destroyed_condvar`);
     [report](../reports/condvar-repeated-destroy/README.md).
+    **Amendment (CONDVAR-NEVER-INITIALISED): a condvar is made before it is
+    used.** No earlier destroy does not mean an `init`. Every `destroy`, wait,
+    signal and broadcast now also needs that no **raw** object may hold its
+    condvar (`condvar_census/initialised.rs`, `initialisation_verdict`). A
+    declared object, an allocated one, one that a call which is not read returns
+    or leaves in a pointer, one whose address is taken in a form the reader does
+    not name, and what a caller that is not read hands over all start raw, and
+    an object is raw again after a copy, `memset` or `memcpy` over it; zeroed storage (`static`, `calloc`, `memset`) holds no condvar.
+    Only two things end that, on every path to the use: an `init` the expression
+    surely makes, of that object, and not on an arm where its tested result is
+    nonzero (a called function counts on the return values with which every path
+    through it made one); or `= PTHREAD_COND_INITIALIZER` in the object's own
+    initialiser, by `.FIELD` or by position in a `struct` that is read. A macro
+    of either name is neither. A raw object whose address is stored may be what
+    any pointer to its field finds, in every function and on every thread, so a
+    use through such a pointer is refused while one is left anywhere; a use
+    through a pointer to a condvar (`x->cond` with no `&`) is followed nowhere
+    and refused. **Do not** take a declared or zeroed object as initialised, an
+    `init` on one arm as one on both, or what unread code makes as made. Premises
+    stated, not proved (trust boundary 28): an `init` whose result nothing tests
+    succeeds; a deallocated object is not used; an object that another thread
+    meets before its `init` is decided at that `init`; a macro given a `struct`
+    type finds an object and makes none; an object kept in a place whose type is
+    not read was not left raw by unread code. A second `init` of a condvar that
+    is initialised is not refused (`CONDVAR-REPEATED-INIT`). `QCore.CondvarJoin`
+    (section `Initialisation`: `a_read_program_uses_only_initialised_condvars`);
+    [report](../reports/condvar-never-initialised/README.md).
 
 <a id="constraint-10r"></a>
 

@@ -1,0 +1,38 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "CONDVAR-NEVER-INITIALISED",
+  "base": "8d1b6b17a",
+  "measured_tip": "5d4e2828d",
+  "profiles": [],
+  "increment_paragraph": "**CONDVAR-NEVER-INITIALISED** (base `8d1b6b17a`, discharges the follow-up of the same name; rule 10q amended; [report](../../reports/condvar-never-initialised/README.md)). The condvar census no longer approves a destroy, wait, signal or broadcast of a condvar that nothing initialised. `struct box b;` with no `pthread_cond_init` anywhere was approved at every use. `condvar_census/initialised.rs` starts each declared, allocated, copied or unread-made object as holding no condvar, follows it by every name and store, and accepts only an `init` that every path makes and no tested failure undoes, or a `PTHREAD_COND_INITIALIZER` for that very field; zeroed storage holds none. On the full Fluent Bit `1a9b0d532` and `046accf6` databases the same six rows move from Discharged to Unresolved, four waits and two signals, all lost precision by reading; admitted pairs go from 9 to 3 on each, and no release or thread exit moves. `QCore.CondvarJoin`, section `Initialisation`, bound by 49 new decision vectors. Confirms on a fixture that a second `init` of an initialised condvar is approved. Registers `CONDVAR-REPEATED-INIT`, `CONDVAR-RAW-OBJECT-FROM-UNSEEN-CODE` and `CONDVAR-INIT-LOST-PRECISION`.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "CONDVAR-NEVER-INITIALISED",
+      "operation": "retire",
+      "why": "DISCHARGED by CONDVAR-NEVER-INITIALISED (base 8d1b6b17a). A destroy, wait, signal or broadcast is admitted only where an init or a static initialiser made its condvar on every path the reader follows; a declared, allocated, copied or unread-made object starts with none (condvar_census/initialised.rs, condvar_join::initialisation_verdict). QCore.CondvarJoin.a_read_program_uses_only_initialised_condvars, 49 decision vectors. Controls in crates/quirin-source-analysis/tests/condvar_path_budgets/initialised.rs; every mutation in the report's log is caught. The second half of the entry, an init of a condvar that is already initialised, is confirmed on a fixture and registered as CONDVAR-REPEATED-INIT. Six rows move on Fluent Bit 1a9b0d532 and 046accf6, all lost precision.",
+      "source": "docs/reports/condvar-never-initialised/README.md"
+    },
+    {
+      "id": "CONDVAR-REPEATED-INIT",
+      "operation": "register",
+      "title": "An init of a condvar that is already initialised is admitted",
+      "text": "Soundness, rule 10q. By reading in CONDVAR-REPEATED-DESTROY, confirmed by CONDVAR-NEVER-INITIALISED (base 8d1b6b17a), not introduced by either. Measured on a fixture: `struct box b;` with two pthread_cond_init calls in a row on b.cond is Discharged at both, although POSIX leaves the second undefined. DISCHARGE: refuse an init that an earlier init or a static initialiser of the same condvar can reach with no destroy between, on every path, loop and call, with controls (re-init after a destroy and after a failed init stay admitted), Lean parity and the moved rows listed. The control `a_second_init_is_not_refused_yet` pins today's answer.",
+      "source": "docs/reports/condvar-never-initialised/README.md"
+    },
+    {
+      "id": "CONDVAR-RAW-OBJECT-FROM-UNSEEN-CODE",
+      "operation": "register",
+      "title": "An uninitialised object that unread code stores where a read pointer finds it is not seen",
+      "text": "Soundness, rule 10q. Found by CONDVAR-NEVER-INITIALISED (base 8d1b6b17a), not introduced by it. What a call that is not read returns, or leaves in a pointer it is given the address of, is refused until an init; what it stores in a field or a void pointer is not. Measured on a fixture: `start_something(&e); p = e.data;`, where start_something is not read, keeps a use of p's condvar admitted where the program initialises the field somewhere. DISCHARGE: derive which unread calls can store an object with this condvar field (a declared effect, or the type's visibility), refuse a use through a pointer loaded after one, with controls and the moved rows listed. The control `an_object_unread_code_stores_is_not_seen_yet` pins today's answer.",
+      "source": "docs/reports/condvar-never-initialised/README.md"
+    },
+    {
+      "id": "CONDVAR-INIT-LOST-PRECISION",
+      "operation": "register",
+      "title": "Six Fluent Bit condvar uses are refused because their init is not derived",
+      "text": "Precision, rule 10q. Found by CONDVAR-NEVER-INITIALISED (base 8d1b6b17a). On Fluent Bit 1a9b0d532 and 046accf6 (line in the second after a slash) six uses move from Discharged to Unresolved, and by reading each condvar is initialised: lib/monkey/mk_server/mk_scheduler.c:456 (another mk_server comes from mk_mem_alloc, which is not read); plugins/filter_kubernetes/kubernetes.c:917/913 (init and signal are under two flags that agree); src/flb_input_thread.c:717/693 and :734/710 (a test in another program declares an instance it never initialises); tests/internal/thread_storage.c:40/39 (a pointer to a local condvar, thread->cond); tests/internal/downstream_worker.c:160 (the declaring function has a goto, so its body is not read). DISCHARGE: recover them one cause at a time (raw objects separated by linked program, a read allocator wrapper, a pointer to a condvar followed, bodies with a forward goto read, correlated flags), each with a control where the object really is uninitialised.",
+      "source": "docs/reports/condvar-never-initialised/README.md"
+    }
+  ]
+}

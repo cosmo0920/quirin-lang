@@ -564,6 +564,22 @@ pub fn existence_verdict(earlier: Option<&str>) -> SyncVerdict {
     }
 }
 
+/// Decide whether the condvar a `destroy`, wait, signal or broadcast names was
+/// initialised at all (card CONDVAR-NEVER-INITIALISED,
+/// `QCore.CondvarJoin.a_read_program_uses_only_initialised_condvars`): `raw` is
+/// an object that no `init` or static initialiser made a condvar in and that
+/// may be the one used. It joins the site's own verdict.
+#[must_use]
+pub fn initialisation_verdict(raw: Option<&str>) -> SyncVerdict {
+    match raw {
+        None => SyncVerdict::Discharged,
+        Some(object) => SyncVerdict::unresolved(format!(
+            "the condvar may not be initialised: it may be in {object}, and no init of it is \
+             derived on every path"
+        )),
+    }
+}
+
 /// What stands between a thread's start and a release, on one path.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum JoinEvidence {

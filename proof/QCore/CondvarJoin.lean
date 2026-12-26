@@ -3313,4 +3313,402 @@ def existenceControl (shape : Shape) (again : Again) (init : Bool) : Verdict :=
 
 end Existence
 
+/-! ## A condvar that was made (card CONDVAR-NEVER-INITIALISED)
+
+A condvar no destroy came near need not exist either: a new object holds none
+until an `init`. The reader follows the names that are **ready**, and the raw
+objects other names may find in memory.
+
+* A program that is read to its end uses only condvars an `init` made, on any
+  path, over any number of iterations
+  (`a_read_program_uses_only_initialised_condvars`).
+* Taking a declared object as ready, as the reader did, admits a use of one that
+  is not (`a_new_object_read_as_ready_admits_a_raw_use`).
+* An `init` on one path, in a loop that may not run, or of another object makes
+  nothing (`an_init_some_path_misses_makes_nothing`).
+
+A static initialiser is an `init` where the object is made, a call is its body in
+place, and an `init` whose failure is tested is one arm of two. Not modelled: the
+reader that finds the objects and the names, its refusal of what unread code
+makes, a second name for a raw object, and an object another thread meets before
+its `init` (`condvar_census/initialised.rs`; trust boundary 28). -/
+
+section Initialisation
+
+/-- `new` binds a name to a new object, `load` to one found in memory, and
+`publish` stores the address of one there. -/
+inductive IOp where
+  | new (n : Name)
+  | init (n : Name)
+  | use (n : Name)
+  | copy (n m : Name)
+  | publish (n : Name)
+  | load (n : Name)
+  deriving DecidableEq, Repr
+
+inductive IBody where
+  | skip
+  | op (o : IOp)
+  | seq (a b : IBody)
+  | arms (a b : IBody)
+  | loop (a : IBody)
+  deriving DecidableEq, Repr
+
+/-- What each name stands for, the objects that hold an initialised condvar, and
+those whose address is in memory. -/
+structure IStore where
+  names : Name → Obj
+  made : Obj → Bool
+  shared : Obj → Bool
+
+def IStore.bind (σ : IStore) (n : Name) (o : Obj) : IStore :=
+  { σ with names := fun m => if m = n then o else σ.names m }
+
+/-- One step, with whether each condvar it uses was made. -/
+inductive IOp.Step : IOp → IStore → List Bool → IStore → Prop where
+  | new {n o σ} : σ.shared o = false → (∀ m, m ≠ n → σ.names m ≠ o) →
+      Step (.new n) σ [] { σ.bind n o with made := fun p => if p = o then false else σ.made p }
+  | init {n σ} : Step (.init n) σ []
+      { σ with made := fun p => if p = σ.names n then true else σ.made p }
+  | use {n σ} : Step (.use n) σ [σ.made (σ.names n)] σ
+  | copy {n m σ} : Step (.copy n m) σ [] (σ.bind n (σ.names m))
+  | publish {n σ} : Step (.publish n) σ []
+      { σ with shared := fun p => if p = σ.names n then true else σ.shared p }
+  | load {n o σ} : σ.shared o = true → Step (.load n) σ [] (σ.bind n o)
+
+inductive IBody.Runs : IBody → IStore → List Bool → IStore → Prop where
+  | skip {s} : Runs .skip s [] s
+  | op {o s us t} : o.Step s us t → Runs (.op o) s us t
+  | seq {a b s t u us vs} : Runs a s us t → Runs b t vs u → Runs (.seq a b) s (us ++ vs) u
+  | left {a b s t us} : Runs a s us t → Runs (.arms a b) s us t
+  | right {a b s t us} : Runs b s us t → Runs (.arms a b) s us t
+  | stop {a s} : Runs (.loop a) s [] s
+  | again {a s t u us vs} :
+      Runs a s us t → Runs (.loop a) t vs u → Runs (.loop a) s (us ++ vs) u
+
+/-- `initialised::State`: the names of condvars that are made, the names of raw
+objects memory leads to, and whether it leads to one with no such name. -/
+structure ISeen where
+  ready : List Name
+  lost : List Name
+  adrift : Bool
+  deriving DecidableEq, Repr
+
+/-- The name stands for something else from here on. -/
+def ISeen.rename (s : ISeen) (n : Name) (ready : Bool) : ISeen :=
+  { ready := (if ready then [n] else []) ++ s.ready.filter (· ≠ n)
+    lost := s.lost.filter (· ≠ n)
+    adrift := s.adrift || s.lost.contains n }
+
+def ISeen.join (s t : ISeen) : ISeen :=
+  { ready := s.ready.filter (t.ready.contains ·)
+    lost := s.lost ++ t.lost
+    adrift := s.adrift || t.adrift }
+
+/-- Everything `t` says holds where `s` does. -/
+def ISeen.covers (s t : ISeen) : Bool :=
+  s.ready.all (t.ready.contains ·) && t.lost.all (s.lost.contains ·) && (!t.adrift || s.adrift)
+
+def IOp.read (s : ISeen) : IOp → Option ISeen
+  | .new n => some (s.rename n false)
+  | .init n => some { s with ready := n :: s.ready, lost := s.lost.filter (· ≠ n) }
+  | .use n => if s.ready.contains n then some s else none
+  | .copy n m => some (s.rename n (s.ready.contains m))
+  | .publish n => some (if s.ready.contains n then s else { s with lost := n :: s.lost })
+  | .load n => some (s.rename n (s.lost.isEmpty && !s.adrift))
+
+/-- A loop's head is joined with the end of its body until nothing changes. -/
+def settleMade (body : ISeen → Option ISeen) : Nat → ISeen → Option ISeen
+  | 0, _ => none
+  | fuel + 1, s =>
+    match body s with
+    | none => none
+    | some t => if s.covers t then some s else settleMade body fuel (s.join t)
+
+/-- The reading of a body, if every use in it is of a ready name. -/
+def IBody.read (fuel : Nat) : IBody → ISeen → Option ISeen
+  | .skip, s => some s
+  | .op o, s => o.read s
+  | .seq a b, s => (a.read fuel s).bind (b.read fuel)
+  | .arms a b, s =>
+    match a.read fuel s, b.read fuel s with
+    | some t, some u => some (t.join u)
+    | _, _ => none
+  | .loop a, s => settleMade (a.read fuel) fuel s
+
+/-- What a reading says of the store. -/
+structure Made (s : ISeen) (σ : IStore) : Prop where
+  ready : ∀ n ∈ s.ready, σ.made (σ.names n) = true
+  raw : ∀ o, σ.shared o = true → σ.made o = false →
+    s.adrift = true ∨ ∃ n ∈ s.lost, σ.names n = o
+
+theorem a_covered_reading_is_made {s t : ISeen} {σ : IStore} (hc : s.covers t = true)
+    (h : Made t σ) : Made s σ := by
+  simp only [ISeen.covers, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true',
+    List.all_eq_true, List.contains_iff_mem] at hc
+  obtain ⟨⟨hready, hlost⟩, hadrift⟩ := hc
+  refine ⟨fun n hn => h.ready n (hready n hn), fun o ho hm => ?_⟩
+  rcases h.raw o ho hm with hx | ⟨n, hn, heq⟩
+  · rcases hadrift with hf | ht
+    · rw [hx] at hf; cases hf
+    · exact .inl ht
+  · exact .inr ⟨n, hlost n hn, heq⟩
+
+theorem a_join_covers_both_readings (s t : ISeen) :
+    (s.join t).covers s = true ∧ (s.join t).covers t = true := by
+  constructor <;>
+    simp only [ISeen.covers, ISeen.join, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true',
+      List.all_eq_true, List.contains_iff_mem, List.mem_append, List.mem_filter]
+  · exact ⟨⟨fun n hn => hn.1, fun n hn => .inl hn⟩, by cases s.adrift <;> simp⟩
+  · exact ⟨⟨fun n hn => hn.2, fun n hn => .inr hn⟩, by cases t.adrift <;> simp⟩
+
+theorem a_joined_reading_is_made_after_either_path {s t : ISeen} {σ : IStore}
+    (h : Made s σ ∨ Made t σ) : Made (s.join t) σ := by
+  rcases h with h | h
+  · exact a_covered_reading_is_made (a_join_covers_both_readings s t).1 h
+  · exact a_covered_reading_is_made (a_join_covers_both_readings s t).2 h
+
+/-- A name that is bound again is ready only if its new object is. -/
+theorem a_renamed_reading_is_made {s : ISeen} {σ : IStore} (h : Made s σ) (n : Name) (o : Obj)
+    (ready : Bool) (hr : ready = true → σ.made o = true) :
+    Made (s.rename n ready) (σ.bind n o) := by
+  refine ⟨fun m hm => ?_, fun p hp hm => ?_⟩
+  · simp only [ISeen.rename, List.mem_append, List.mem_filter, decide_eq_true_eq] at hm
+    rcases hm with hm | ⟨hm, hne⟩
+    · cases ready with
+      | false => simp at hm
+      | true =>
+        simp only [ite_true, List.mem_singleton] at hm
+        subst hm
+        simpa [IStore.bind] using hr rfl
+    · simpa [IStore.bind, hne] using h.ready m hm
+  · rcases h.raw p hp hm with hx | ⟨m, hl, heq⟩
+    · exact .inl (by simp [ISeen.rename, hx])
+    · by_cases hmn : m = n
+      · subst hmn
+        exact .inl (by simp [ISeen.rename, hl])
+      · refine .inr ⟨m, ?_, by simpa [IStore.bind, hmn] using heq⟩
+        simp [ISeen.rename, hl, hmn]
+
+theorem a_read_step_is_made {o : IOp} {s t : ISeen} {σ τ : IStore} {us : List Bool}
+    (hs : o.Step σ us τ) (hr : o.read s = some t) (h : Made s σ) :
+    (∀ u ∈ us, u = true) ∧ Made t τ := by
+  cases hs with
+  | @new n o _ hshared hfresh =>
+    simp only [IOp.read, Option.some.injEq] at hr
+    subst hr
+    have hb := a_renamed_reading_is_made h n o false (by simp)
+    refine ⟨by simp, fun m hm => ?_, fun p hp hm => ?_⟩
+    · have hne : m ≠ n := by
+        simp only [ISeen.rename, Bool.false_eq_true, ite_false, List.nil_append, List.mem_filter,
+          decide_eq_true_eq] at hm
+        exact hm.2
+      have h1 := hb.ready m hm
+      simp only [IStore.bind, hne, ite_false] at h1 ⊢
+      simpa [hfresh m hne] using h1
+    · have hne : p ≠ o := fun heq => by
+        subst heq
+        simp only [IStore.bind] at hp
+        rw [hshared] at hp
+        cases hp
+      exact hb.raw p hp (by simpa [IStore.bind, hne] using hm)
+  | @init n =>
+    simp only [IOp.read, Option.some.injEq] at hr
+    subst hr
+    refine ⟨by simp, fun m hm => ?_, fun p hp hm => ?_⟩
+    · rcases List.mem_cons.mp hm with rfl | hm
+      · simp
+      · simp [h.ready m hm]
+    · have hne : p ≠ σ.names n := fun heq => by simp [heq] at hm
+      simp only [hne, ite_false] at hm
+      rcases h.raw p hp hm with hx | ⟨m, hl, heq⟩
+      · exact .inl hx
+      · refine .inr ⟨m, ?_, heq⟩
+        have hmn : m ≠ n := fun hmn => hne (by rw [← heq, hmn])
+        simp [hl, hmn]
+  | @use n =>
+    simp only [IOp.read] at hr
+    split at hr
+    · rename_i hc
+      cases hr
+      exact ⟨by simp [h.ready n (List.contains_iff_mem.mp hc)], h⟩
+    · cases hr
+  | @copy n m =>
+    simp only [IOp.read, Option.some.injEq] at hr
+    subst hr
+    exact ⟨by simp, a_renamed_reading_is_made h n _ _
+      fun hc => h.ready m (List.contains_iff_mem.mp hc)⟩
+  | @publish n =>
+    simp only [IOp.read, Option.some.injEq] at hr
+    subst hr
+    refine ⟨by simp, ?_⟩
+    split
+    · rename_i hc
+      refine ⟨h.ready, fun p hp hm => ?_⟩
+      by_cases heq : p = σ.names n
+      · subst heq
+        have h1 := h.ready n (List.contains_iff_mem.mp hc)
+        simp only at hm
+        rw [h1] at hm
+        cases hm
+      · exact h.raw p (by simpa [heq] using hp) hm
+    · refine ⟨h.ready, fun p hp hm => ?_⟩
+      by_cases heq : p = σ.names n
+      · exact .inr ⟨n, List.mem_cons_self, heq.symm⟩
+      · rcases h.raw p (by simpa [heq] using hp) hm with hx | ⟨m, hl, hmp⟩
+        · exact .inl hx
+        · exact .inr ⟨m, List.mem_cons_of_mem _ hl, hmp⟩
+  | @load n o _ hshared =>
+    simp only [IOp.read, Option.some.injEq] at hr
+    subst hr
+    refine ⟨by simp, a_renamed_reading_is_made h n o _ fun hc => ?_⟩
+    simp only [Bool.and_eq_true, List.isEmpty_iff, Bool.not_eq_true'] at hc
+    cases hm : σ.made o with
+    | true => rfl
+    | false =>
+      rcases h.raw o hshared hm with hx | ⟨m, hl, _⟩
+      · rw [hc.2] at hx; cases hx
+      · rw [hc.1] at hl; cases hl
+
+theorem a_settled_loop_covers_its_body {body : ISeen → Option ISeen} :
+    ∀ {fuel : Nat} {s t : ISeen}, settleMade body fuel s = some t →
+      (∀ {σ : IStore}, Made s σ → Made t σ) ∧ ∃ u, body t = some u ∧ t.covers u = true := by
+  intro fuel
+  induction fuel with
+  | zero => intro s t h; cases h
+  | succ fuel ih =>
+    intro s t h
+    simp only [settleMade] at h
+    split at h
+    · cases h
+    · rename_i u hu
+      split at h
+      · rename_i hc
+        cases h
+        exact ⟨fun h => h, u, hu, hc⟩
+      · obtain ⟨h1, h2⟩ := ih h
+        exact ⟨fun h => h1 (a_joined_reading_is_made_after_either_path (.inl h)), h2⟩
+
+/-- A program the reader reads to its end uses only condvars that were made, on
+any path, over any number of iterations. -/
+theorem a_read_program_uses_only_initialised_condvars {fuel : Nat} {b : IBody} {σ τ : IStore}
+    {us : List Bool} (hrun : b.Runs σ us τ) :
+    ∀ {s t : ISeen}, b.read fuel s = some t → Made s σ → (∀ u ∈ us, u = true) ∧ Made t τ := by
+  induction hrun with
+  | skip =>
+    intro s t hr h
+    simp only [IBody.read, Option.some.injEq] at hr
+    exact ⟨by simp, hr ▸ h⟩
+  | op hs =>
+    intro s t hr h
+    exact a_read_step_is_made hs hr h
+  | seq _ _ iha ihb =>
+    intro s t hr h
+    simp only [IBody.read, Option.bind_eq_some_iff] at hr
+    obtain ⟨m, ha, hb⟩ := hr
+    obtain ⟨h1, h2⟩ := iha ha h
+    obtain ⟨h3, h4⟩ := ihb hb h2
+    exact ⟨fun u hu => (List.mem_append.mp hu).elim (h1 u) (h3 u), h4⟩
+  | left _ ih =>
+    intro s t hr h
+    simp only [IBody.read] at hr
+    split at hr
+    · rename_i ha _
+      cases hr
+      obtain ⟨h1, h2⟩ := ih ha h
+      exact ⟨h1, a_joined_reading_is_made_after_either_path (.inl h2)⟩
+    · cases hr
+  | right _ ih =>
+    intro s t hr h
+    simp only [IBody.read] at hr
+    split at hr
+    · rename_i hb
+      cases hr
+      obtain ⟨h1, h2⟩ := ih hb h
+      exact ⟨h1, a_joined_reading_is_made_after_either_path (.inr h2)⟩
+    · cases hr
+  | stop =>
+    intro s t hr h
+    exact ⟨by simp, (a_settled_loop_covers_its_body hr).1 h⟩
+  | @again a _ _ _ _ _ _ _ iha ihb =>
+    intro s t hr h
+    have hr' : settleMade (a.read fuel) fuel s = some t := hr
+    obtain ⟨hst, u, hu, hc⟩ := a_settled_loop_covers_its_body hr'
+    obtain ⟨h1, h2⟩ := iha hu (hst h)
+    have ht := a_covered_reading_is_made hc h2
+    have hsettled : IBody.read fuel (.loop a) t = some t := by
+      cases fuel with
+      | zero => cases hr'
+      | succ fuel => simp only [IBody.read, settleMade, hu, hc, ite_true]
+    obtain ⟨h3, h4⟩ := ihb hsettled ht
+    exact ⟨fun u hu => (List.mem_append.mp hu).elim (h1 u) (h3 u), h4⟩
+
+/-- Nothing is made, and nothing is in memory. -/
+def unmade : ISeen := { ready := [], lost := [], adrift := false }
+
+def usesMade (b : IBody) : Bool := (b.read 8 unmade).isSome
+
+/-- `struct box b; destroy(&b);`: the reading that starts with `b` ready admits
+it, and the run uses a condvar nothing made. -/
+theorem a_new_object_read_as_ready_admits_a_raw_use :
+    usesMade (.seq (.op (.new 0)) (.op (.use 0))) = false ∧
+      ((IBody.op (.use 0)).read 8 { unmade with ready := [0] }).isSome = true ∧
+      ∃ τ, IBody.Runs (.seq (.op (.new 0)) (.op (.use 0)))
+        ⟨fun n => n + 1, fun _ => false, fun _ => false⟩ [false] τ :=
+  ⟨by decide, by decide, _, .seq (us := []) (.op (.new (o := 0) rfl (by simp))) (.op .use)⟩
+
+theorem an_init_some_path_misses_makes_nothing :
+    usesMade (.seq (.op (.new 0)) (.seq (.arms (.op (.init 0)) .skip) (.op (.use 0)))) = false ∧
+      usesMade (.seq (.op (.new 0)) (.seq (.loop (.op (.init 0))) (.op (.use 0)))) = false ∧
+      usesMade (.seq (.op (.new 0)) (.seq (.op (.new 1))
+        (.seq (.op (.init 1)) (.op (.use 0))))) = false ∧
+      usesMade (.seq (.op (.new 0)) (.seq (.op (.init 0)) (.op (.use 0)))) = true := by
+  decide
+
+/-- Where the control's object comes from. -/
+inductive Origin where
+  | declared
+  | initialiser
+  | allocated
+  | foundMade
+  | foundRaw
+  deriving DecidableEq, Repr
+
+/-- Where its `init` stands. -/
+inductive Placed where
+  | absent
+  | before
+  | oneArm
+  | bothArms
+  | mayNotRun
+  | failureReturns
+  | failureGoesOn
+  | inHelper
+  | otherObject
+  | after
+  deriving DecidableEq, Repr
+
+def Origin.program : Origin → IBody
+  | .declared | .allocated => .op (.new 0)
+  | .initialiser => .seq (.op (.new 0)) (.op (.init 0))
+  | .foundMade =>
+    .seq (.op (.new 1)) (.seq (.op (.init 1)) (.seq (.op (.publish 1)) (.op (.load 0))))
+  | .foundRaw => .seq (.op (.new 1)) (.seq (.op (.publish 1)) (.op (.load 0)))
+
+def Placed.program : Placed → IBody
+  | .absent => .op (.use 0)
+  | .before | .failureReturns | .inHelper => .seq (.op (.init 0)) (.op (.use 0))
+  | .oneArm | .failureGoesOn => .seq (.arms (.op (.init 0)) .skip) (.op (.use 0))
+  | .bothArms => .seq (.arms (.op (.init 0)) (.op (.init 0))) (.op (.use 0))
+  | .mayNotRun => .seq (.loop (.op (.init 0))) (.op (.use 0))
+  | .otherObject => .seq (.op (.new 2)) (.seq (.op (.init 2)) (.op (.use 0)))
+  | .after => .seq (.op (.use 0)) (.op (.init 0))
+
+/-- One control: a destroy, a wait and a signal are the same use here. The reader
+is stricter in one: a failed second `init` of a named condvar withdraws it. -/
+def initialisationControl (origin : Origin) (placed : Placed) : Verdict :=
+  if usesMade (.seq origin.program placed.program) then .discharged else .unresolved
+
+end Initialisation
+
 end QCore.CondvarJoin

@@ -47,7 +47,7 @@ const JOIN: &str = "ret = pthread_join(tid, NULL); if (ret != 0) { exit(1); }";
 pub(super) fn root(code: &str, body: &str) -> String {
     format!(
         "{COMMON}{}{STARTERS}{code}\nvoid test_case(void)\n{{\n    int i;\n    int ret;\n    \
-         pthread_t tid;\n    struct ops o;\n    struct engine e;\n    struct box b;\n\n    \
+         pthread_t tid;\n    struct ops o;\n    struct engine e;\n    struct box b;\n\n    pthread_cond_init(&b.cond, NULL);\n    \
          e.data = &b;\n    {body}\n    unlink(\"fixture.log\");\n    \
          pthread_cond_destroy(&b.cond);\n}}\n{TABLE}",
         worker("storage")
@@ -92,7 +92,11 @@ pub(super) fn start_control(call: &str, place: &str) -> &'static str {
     let (function, body) = match place {
         "path" => (
             String::new(),
-            format!("{{ struct box *b = e.data; {call} }}"),
+            // The root's `b` is the box itself.
+            format!(
+                "{{ struct box *p = e.data; {} }}",
+                call.replace("(b)", "(p)")
+            ),
         ),
         "callee" => (
             format!("static void hop(struct box *b) {{ {call} }}\n"),
@@ -104,7 +108,6 @@ pub(super) fn start_control(call: &str, place: &str) -> &'static str {
         ),
         other => panic!("unknown place {other}"),
     };
-    // The root's own `b` is the box; the block's `b` is its address.
     verdict(&format!("{code}{function}"), &body)
 }
 
@@ -205,7 +208,7 @@ fn an_unseen_start_withholds_the_last_signal() {
              static void begin(struct box *b)\n{{\n    pthread_t t;\n\n    \
              mk_utils_worker_spawn(late, b, &t);\n}}\n\
              void test_case(void)\n{{\n    pthread_t tid;\n    struct ops o;\n    \
-             struct engine e;\n    struct box b;\n\n    e.data = &b;\n    \
+             struct engine e;\n    struct box b;\n\n    pthread_cond_init(&b.cond, NULL);\n    e.data = &b;\n    \
              mk_utils_worker_spawn(once, &b, &tid);\n    {start}\n    \
              pthread_mutex_lock(&b.mutex);\n    while (!b.done) {{\n        \
              pthread_cond_wait(&b.cond, &b.mutex);\n    }}\n    \

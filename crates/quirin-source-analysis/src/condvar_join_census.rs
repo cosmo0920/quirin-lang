@@ -46,9 +46,9 @@ use qcore_core::condvar_join::{
     Absence, DescendantEvidence, DescendantJoin, Held, JoinEvidence, JoinExclusions, KeptRefusal,
     LastUse, LiveThread, LoopBody, NullBranchEvidence, Pairing, Phase, PredicateLoop, PublishSite,
     ReadLicence, ReleaseSite, SectionEvent, SignalSite, SyncVerdict, ThreadReach, WaitSite,
-    cannot_use_released_storage, existence_verdict, join_succeeds, last_use_derived,
-    null_branch_excluded, publication_verdict, quiescence_verdict, read_verdict, release_premises,
-    release_verdict, signal_verdict, wait_verdict,
+    cannot_use_released_storage, existence_verdict, initialisation_verdict, join_succeeds,
+    last_use_derived, null_branch_excluded, publication_verdict, quiescence_verdict, read_verdict,
+    release_premises, release_verdict, signal_verdict, wait_verdict,
 };
 use qcore_core::loop_owner::{Derived, ThreadProgram, derive};
 
@@ -806,8 +806,10 @@ pub fn census_budgeted(
             callee: site.callee.clone(),
             kind,
             object,
-            // Card CONDVAR-REPEATED-DESTROY.
-            verdict: verdict.join(existence_verdict(site.destroyed_before.as_deref())),
+            // Cards CONDVAR-REPEATED-DESTROY and CONDVAR-NEVER-INITIALISED.
+            verdict: verdict
+                .join(existence_verdict(site.destroyed_before.as_deref()))
+                .join(initialisation_verdict(site.uninitialised.as_deref())),
         });
     }
     let releases = reading

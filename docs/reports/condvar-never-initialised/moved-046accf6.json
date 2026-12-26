@@ -1,0 +1,184 @@
+{
+ "database": "046accf6",
+ "sites": 117,
+ "releases_entry_exits_and_cuts": "same",
+ "admitted_pairs": {
+  "base": 9,
+  "tip": 3
+ },
+ "approvals_lost": [
+  {
+   "site": "lib/monkey/mk_server/mk_scheduler.c:456 mk_sched_launch_thread pthread_cond_wait [wait]",
+   "base": "Discharged",
+   "tip": "Unresolved { reasons: {\"the condvar may not be initialised: it may be in the object got from the call, which is not read, at lib/monkey/mk_bin/monkey.c:66, and no init of it is derived on every path\"} }"
+  },
+  {
+   "site": "plugins/filter_kubernetes/kubernetes.c:913 plugins/filter_kubernetes/kubernetes.c::cb_kube_exit pthread_cond_signal [signal]",
+   "base": "Discharged",
+   "tip": "Unresolved { reasons: {\"the condvar may not be initialised: it may be in the object allocated at plugins/filter_kubernetes/kube_conf.c:49, and no init of it is derived on every path\"} }"
+  },
+  {
+   "site": "src/flb_input_thread.c:693 src/flb_input_thread.c::input_thread_instance_set_status pthread_cond_signal [signal]",
+   "base": "Discharged",
+   "tip": "Unresolved { reasons: {\"the condvar may not be initialised: it may be in the copy at tests/internal/input_pause.c:154, and no init of it is derived on every path\"} }"
+  },
+  {
+   "site": "src/flb_input_thread.c:710 src/flb_input_thread.c::input_thread_instance_get_status pthread_cond_wait [wait]",
+   "base": "Discharged",
+   "tip": "Unresolved { reasons: {\"the condvar may not be initialised: it may be in the copy at tests/internal/input_pause.c:154, and no init of it is derived on every path\"} }"
+  },
+  {
+   "site": "tests/internal/thread_storage.c:39 tests/internal/thread_storage.c::thread_storage_concurrent_worker pthread_cond_wait [wait]",
+   "base": "Discharged",
+   "tip": "Unresolved { reasons: {\"the condvar may not be initialised: it may be in what `thread->cond` points at, which is not followed, and no init of it is derived on every path\"} }"
+  },
+  {
+   "site": "tests/internal/downstream_worker.c:160 tests/internal/downstream_worker.c::downstream_worker_test_block pthread_cond_wait [wait]",
+   "base": "Discharged",
+   "tip": "Unresolved { reasons: {\"the condvar may not be initialised: it may be in the object declared at tests/internal/downstream_worker.c:397, and no init of it is derived on every path\"} }"
+  }
+ ],
+ "reasons_added": [
+  {
+   "site": "lib/zstd-1.5.7/lib/common/threading.c:176 ZSTD_pthread_cond_destroy pthread_cond_destroy [destroy]",
+   "base": "Unresolved { reasons: {\"the condvar is not a field-keyed object\", \"the condvar may be destroyed already, by src/flb_downstream_worker.c:167, with no init after it\"} }",
+   "tip": "Unresolved { reasons: {\"the condvar is not a field-keyed object\", \"the condvar may be destroyed already, by src/flb_downstream_worker.c:167, with no init after it\", \"the condvar may not be initialised: it may be in what `*cond` points at, which is not followed, and no init of it is derived on every path\"} }"
+  },
+  {
+   "site": "lib/c-ares-1.34.6/src/lib/util/ares_threads.c:294 ares_thread_cond_destroy pthread_cond_destroy [destroy]",
+   "base": "Unresolved { reasons: {\"the condvar is not a field-keyed object\", \"the condvar may be destroyed already, by lib/c-ares-1.34.6/src/lib/util/ares_threads.c:294, with no init after it\"} }",
+   "tip": "Unresolved { reasons: {\"the condvar is not a field-keyed object\", \"the condvar may be destroyed already, by lib/c-ares-1.34.6/src/lib/util/ares_threads.c:294, with no init after it\", \"the condvar may not be initialised: it may be in what `&cond->cond` points at, which is not followed, and no init of it is derived on every path\"} }"
+  },
+  {
+   "site": "lib/c-ares-1.34.6/src/lib/util/ares_threads.c:303 ares_thread_cond_signal pthread_cond_signal [signal]",
+   "base": "Unresolved { reasons: {\"the condvar may be destroyed already, by lib/c-ares-1.34.6/src/lib/util/ares_threads.c:294, with no init after it\", \"the signalled condvar is not a field-keyed object\"} }",
+   "tip": "Unresolved { reasons: {\"the condvar may be destroyed already, by lib/c-ares-1.34.6/src/lib/util/ares_threads.c:294, with no init after it\", \"the condvar may not be initialised: it may be in what `&cond->cond` points at, which is not followed, and no init of it is derived on every path\", \"the signalled condvar is not a field-keyed object\"} }"
+  },
+  {
+   "site": "lib/c-ares-1.34.6/src/lib/util/ares_threads.c:321 ares_thread_cond_wait pthread_cond_wait [wait]",
+   "base": "Unresolved { reasons: {\"the wait's condvar or mutex is not a field-keyed object\"} }",
+   "tip": "Unresolved { reasons: {\"the condvar may not be initialised: it may be in what `&cond->cond` points at, which is not followed, and no init of it is derived on every path\", \"the wait's condvar or mutex is not a field-keyed object\"} }"
+  },
+  {
+   "site": "lib/c-ares-1.34.6/src/lib/util/ares_threads.c:360 ares_thread_cond_timedwait pthread_cond_timedwait [wait]",
+   "base": "Unresolved { reasons: {\"the wait's condvar or mutex is not a field-keyed object\"} }",
+   "tip": "Unresolved { reasons: {\"the condvar may not be initialised: it may be in what `&cond->cond` points at, which is not followed, and no init of it is derived on every path\", \"the wait's condvar or mutex is not a field-keyed object\"} }"
+  },
+  {
+   "site": "plugins/filter_kubernetes/kubernetes.c:926 plugins/filter_kubernetes/kubernetes.c::cb_kube_exit pthread_cond_destroy [destroy]",
+   "base": "Unresolved { reasons: {\"no quiescent phase is derived\", \"the condvar may be destroyed already, by plugins/filter_kubernetes/kubernetes.c:315, with no init after it\"} }",
+   "tip": "Unresolved { reasons: {\"no quiescent phase is derived\", \"the condvar may be destroyed already, by plugins/filter_kubernetes/kubernetes.c:315, with no init after it\", \"the condvar may not be initialised: it may be in the object allocated at plugins/filter_kubernetes/kube_conf.c:49, and no init of it is derived on every path\"} }"
+  },
+  {
+   "site": "src/flb_input.c:1335 flb_input_instance_destroy pthread_cond_destroy [destroy]",
+   "base": "Unresolved { reasons: {\"no quiescent phase is derived\", \"the condvar may be destroyed already, by src/flb_input.c:1335, with no init after it\"} }",
+   "tip": "Unresolved { reasons: {\"no quiescent phase is derived\", \"the condvar may be destroyed already, by src/flb_input.c:1335, with no init after it\", \"the condvar may not be initialised: it may be in the object a caller that is not read hands the function at plugins/in_statsd/statsd.c:208 as `ins`, and no init of it is derived on every path\"} }"
+  },
+  {
+   "site": "src/flb_input_ingest.c:248 src/flb_input_ingest.c::flb_input_ingress_enqueue pthread_cond_timedwait [wait]",
+   "base": "Unresolved { reasons: {\"the condvar may be destroyed already, by src/flb_input.c:1335, with no init after it\", \"the wait loop's body is not a shape the census reads\"} }",
+   "tip": "Unresolved { reasons: {\"the condvar may be destroyed already, by src/flb_input.c:1335, with no init after it\", \"the condvar may not be initialised: it may be in the object a caller that is not read hands the function at src/flb_input_ingest.c:532 as `ins`, and no init of it is derived on every path\", \"the wait loop's body is not a shape the census reads\"} }"
+  },
+  {
+   "site": "src/flb_input_thread.c:715 src/flb_input_thread.c::input_thread_instance_get_status pthread_cond_destroy [destroy]",
+   "base": "Unresolved { reasons: {\"no single-signal derivation for `flb_input_thread_instance.init_condition`: the condvar signalled at lib/c-ares-1.34.6/src/lib/util/ares_threads.c:303 is not read\", \"the condvar may be destroyed already, by src/flb_input_thread.c:715, with no init after it\"} }",
+   "tip": "Unresolved { reasons: {\"no single-signal derivation for `flb_input_thread_instance.init_condition`: the condvar signalled at lib/c-ares-1.34.6/src/lib/util/ares_threads.c:303 is not read\", \"the condvar may be destroyed already, by src/flb_input_thread.c:715, with no init after it\", \"the condvar may not be initialised: it may be in the copy at tests/internal/input_pause.c:154, and no init of it is derived on every path\"} }"
+  },
+  {
+   "site": "src/flb_downstream_worker.c:167 src/flb_downstream_worker.c::downstream_worker_context_cleanup pthread_cond_destroy [destroy]",
+   "base": "Unresolved { reasons: {\"no quiescent phase is derived\", \"the condvar may be destroyed already, by src/flb_downstream_worker.c:167, with no init after it\"} }",
+   "tip": "Unresolved { reasons: {\"no quiescent phase is derived\", \"the condvar may be destroyed already, by src/flb_downstream_worker.c:167, with no init after it\", \"the condvar may not be initialised: it may be in the object whose address is taken at src/flb_downstream_worker.c:522, and no init of it is derived on every path\"} }"
+  },
+  {
+   "site": "src/flb_downstream_worker.c:269 src/flb_downstream_worker.c::downstream_worker_thread pthread_cond_signal [signal]",
+   "base": "Unresolved { reasons: {\"the body is not read: `goto` is outside the statement reader at line 244\", \"the condvar may be destroyed already, by src/flb_downstream_worker.c:167, with no init after it\"} }",
+   "tip": "Unresolved { reasons: {\"the body is not read: `goto` is outside the statement reader at line 244\", \"the condvar may be destroyed already, by src/flb_downstream_worker.c:167, with no init after it\", \"the condvar may not be initialised: it may be in the object whose address is taken at src/flb_downstream_worker.c:428, and no init of it is derived on every path\"} }"
+  },
+  {
+   "site": "src/flb_downstream_worker.c:330 src/flb_downstream_worker.c::downstream_worker_thread pthread_cond_broadcast [broadcast]",
+   "base": "Unresolved { reasons: {\"the body is not read: `goto` is outside the statement reader at line 244\", \"the condvar may be destroyed already, by src/flb_downstream_worker.c:167, with no init after it\"} }",
+   "tip": "Unresolved { reasons: {\"the body is not read: `goto` is outside the statement reader at line 244\", \"the condvar may be destroyed already, by src/flb_downstream_worker.c:167, with no init after it\", \"the condvar may not be initialised: it may be in the object whose address is taken at src/flb_downstream_worker.c:428, and no init of it is derived on every path\"} }"
+  },
+  {
+   "site": "src/flb_downstream_worker.c:437 flb_downstream_worker_runtime_start pthread_cond_wait [wait]",
+   "base": "Unresolved { reasons: {\"the condvar may be destroyed already, by src/flb_downstream_worker.c:167, with no init after it\", \"the wait's condvar or mutex is not a field-keyed object\"} }",
+   "tip": "Unresolved { reasons: {\"the condvar may be destroyed already, by src/flb_downstream_worker.c:167, with no init after it\", \"the condvar may not be initialised: it may be in what `&runtime->workers[i].condition` points at, which is not followed, and no init of it is derived on every path\", \"the wait's condvar or mutex is not a field-keyed object\"} }"
+  },
+  {
+   "site": "src/flb_downstream_worker.c:500 flb_downstream_worker_runtime_stop pthread_cond_wait [wait]",
+   "base": "Unresolved { reasons: {\"the condvar may be destroyed already, by src/flb_downstream_worker.c:526, with no init after it\"} }",
+   "tip": "Unresolved { reasons: {\"the condvar may be destroyed already, by src/flb_downstream_worker.c:526, with no init after it\", \"the condvar may not be initialised: it may be in the copy at src/flb_downstream_worker.c:363, and no init of it is derived on every path\"} }"
+  },
+  {
+   "site": "src/flb_downstream_worker.c:526 flb_downstream_worker_runtime_stop pthread_cond_destroy [destroy]",
+   "base": "Unresolved { reasons: {\"no quiescent phase is derived\", \"the condvar may be destroyed already, by src/flb_downstream_worker.c:526, with no init after it\"} }",
+   "tip": "Unresolved { reasons: {\"no quiescent phase is derived\", \"the condvar may be destroyed already, by src/flb_downstream_worker.c:526, with no init after it\", \"the condvar may not be initialised: it may be in the copy at src/flb_downstream_worker.c:363, and no init of it is derived on every path\"} }"
+  },
+  {
+   "site": "src/flb_downstream_worker.c:612 flb_downstream_worker_runtime_foreach pthread_cond_signal [signal]",
+   "base": "Unresolved { reasons: {\"the condvar may be destroyed already, by src/flb_downstream_worker.c:390, with no init after it\"} }",
+   "tip": "Unresolved { reasons: {\"the condvar may be destroyed already, by src/flb_downstream_worker.c:390, with no init after it\", \"the condvar may not be initialised: it may be in the object whose address is taken at tests/internal/downstream_worker.c:369, and no init of it is derived on every path\"} }"
+  },
+  {
+   "site": "lib/wasm-micro-runtime-WAMR-2.4.1/core/shared/platform/common/posix/posix_thread.c:197 os_cond_destroy pthread_cond_destroy [destroy]",
+   "base": "Unresolved { reasons: {\"the condvar is not a field-keyed object\", \"the condvar may be destroyed already, by src/flb_downstream_worker.c:167, with no init after it\"} }",
+   "tip": "Unresolved { reasons: {\"the condvar is not a field-keyed object\", \"the condvar may be destroyed already, by src/flb_downstream_worker.c:167, with no init after it\", \"the condvar may not be initialised: it may be in what `cond` points at, which is not followed, and no init of it is derived on every path\"} }"
+  },
+  {
+   "site": "lib/wasm-micro-runtime-WAMR-2.4.1/core/shared/platform/common/posix/posix_thread.c:209 os_cond_wait pthread_cond_wait [wait]",
+   "base": "Unresolved { reasons: {\"the condvar may be destroyed already, by lib/wasm-micro-runtime-WAMR-2.4.1/core/shared/platform/common/posix/posix_thread.c:197, with no init after it\", \"the wait's condvar or mutex is not a field-keyed object\"} }",
+   "tip": "Unresolved { reasons: {\"the condvar may be destroyed already, by lib/wasm-micro-runtime-WAMR-2.4.1/core/shared/platform/common/posix/posix_thread.c:197, with no init after it\", \"the condvar may not be initialised: it may be in what `cond` points at, which is not followed, and no init of it is derived on every path\", \"the wait's condvar or mutex is not a field-keyed object\"} }"
+  },
+  {
+   "site": "lib/wasm-micro-runtime-WAMR-2.4.1/core/shared/platform/common/posix/posix_thread.c:311 os_cond_reltimedwait pthread_cond_wait [wait]",
+   "base": "Unresolved { reasons: {\"the condvar may be destroyed already, by lib/wasm-micro-runtime-WAMR-2.4.1/core/shared/platform/common/posix/posix_thread.c:197, with no init after it\", \"the wait's condvar or mutex is not a field-keyed object\"} }",
+   "tip": "Unresolved { reasons: {\"the condvar may be destroyed already, by lib/wasm-micro-runtime-WAMR-2.4.1/core/shared/platform/common/posix/posix_thread.c:197, with no init after it\", \"the condvar may not be initialised: it may be in what `cond` points at, which is not followed, and no init of it is derived on every path\", \"the wait's condvar or mutex is not a field-keyed object\"} }"
+  },
+  {
+   "site": "lib/wasm-micro-runtime-WAMR-2.4.1/core/shared/platform/common/posix/posix_thread.c:314 os_cond_reltimedwait pthread_cond_timedwait [wait]",
+   "base": "Unresolved { reasons: {\"the condvar may be destroyed already, by lib/wasm-micro-runtime-WAMR-2.4.1/core/shared/platform/common/posix/posix_thread.c:197, with no init after it\", \"the wait's condvar or mutex is not a field-keyed object\"} }",
+   "tip": "Unresolved { reasons: {\"the condvar may be destroyed already, by lib/wasm-micro-runtime-WAMR-2.4.1/core/shared/platform/common/posix/posix_thread.c:197, with no init after it\", \"the condvar may not be initialised: it may be in what `cond` points at, which is not followed, and no init of it is derived on every path\", \"the wait's condvar or mutex is not a field-keyed object\"} }"
+  },
+  {
+   "site": "lib/wasm-micro-runtime-WAMR-2.4.1/core/shared/platform/common/posix/posix_thread.c:328 os_cond_signal pthread_cond_signal [signal]",
+   "base": "Unresolved { reasons: {\"the condvar may be destroyed already, by lib/wasm-micro-runtime-WAMR-2.4.1/core/shared/platform/common/posix/posix_thread.c:197, with no init after it\", \"the signalled condvar is not a field-keyed object\"} }",
+   "tip": "Unresolved { reasons: {\"the condvar may be destroyed already, by lib/wasm-micro-runtime-WAMR-2.4.1/core/shared/platform/common/posix/posix_thread.c:197, with no init after it\", \"the condvar may not be initialised: it may be in what `cond` points at, which is not followed, and no init of it is derived on every path\", \"the signalled condvar is not a field-keyed object\"} }"
+  },
+  {
+   "site": "tests/internal/thread_storage.c:103 test_thread_storage_concurrent_access pthread_cond_wait [wait]",
+   "base": "Unresolved { reasons: {\"the wait's condvar or mutex is not a field-keyed object\"} }",
+   "tip": "Unresolved { reasons: {\"the condvar may not be initialised: it may be in what `&cond` points at, which is not followed, and no init of it is derived on every path\", \"the wait's condvar or mutex is not a field-keyed object\"} }"
+  },
+  {
+   "site": "tests/internal/thread_storage.c:119 test_thread_storage_concurrent_access pthread_cond_destroy [destroy]",
+   "base": "Unresolved { reasons: {\"the condvar is not a field-keyed object\"} }",
+   "tip": "Unresolved { reasons: {\"the condvar is not a field-keyed object\", \"the condvar may not be initialised: it may be in what `&cond` points at, which is not followed, and no init of it is derived on every path\"} }"
+  },
+  {
+   "site": "tests/internal/downstream_worker.c:438 test_downstream_worker_stop_waits_for_foreach pthread_cond_wait [wait]",
+   "base": "Unresolved { reasons: {\"the body is not read: `goto` is outside the statement reader at line 433\", \"the condvar may be destroyed already, by tests/internal/downstream_worker.c:497, with no init after it\"} }",
+   "tip": "Unresolved { reasons: {\"the body is not read: `goto` is outside the statement reader at line 433\", \"the condvar may be destroyed already, by tests/internal/downstream_worker.c:497, with no init after it\", \"the condvar may not be initialised: it may be in the object declared at tests/internal/downstream_worker.c:397, and no init of it is derived on every path\"} }"
+  },
+  {
+   "site": "tests/internal/downstream_worker.c:451 test_downstream_worker_stop_waits_for_foreach pthread_cond_broadcast [broadcast]",
+   "base": "Unresolved { reasons: {\"the body is not read: `goto` is outside the statement reader at line 433\", \"the condvar may be destroyed already, by tests/internal/downstream_worker.c:497, with no init after it\"} }",
+   "tip": "Unresolved { reasons: {\"the body is not read: `goto` is outside the statement reader at line 433\", \"the condvar may be destroyed already, by tests/internal/downstream_worker.c:497, with no init after it\", \"the condvar may not be initialised: it may be in the object declared at tests/internal/downstream_worker.c:397, and no init of it is derived on every path\"} }"
+  },
+  {
+   "site": "tests/internal/downstream_worker.c:469 test_downstream_worker_stop_waits_for_foreach pthread_cond_broadcast [broadcast]",
+   "base": "Unresolved { reasons: {\"the body is not read: `goto` is outside the statement reader at line 433\", \"the condvar may be destroyed already, by tests/internal/downstream_worker.c:497, with no init after it\"} }",
+   "tip": "Unresolved { reasons: {\"the body is not read: `goto` is outside the statement reader at line 433\", \"the condvar may be destroyed already, by tests/internal/downstream_worker.c:497, with no init after it\", \"the condvar may not be initialised: it may be in the object declared at tests/internal/downstream_worker.c:397, and no init of it is derived on every path\"} }"
+  },
+  {
+   "site": "tests/internal/downstream_worker.c:479 test_downstream_worker_stop_waits_for_foreach pthread_cond_broadcast [broadcast]",
+   "base": "Unresolved { reasons: {\"the body is not read: `goto` is outside the statement reader at line 433\", \"the condvar may be destroyed already, by tests/internal/downstream_worker.c:497, with no init after it\"} }",
+   "tip": "Unresolved { reasons: {\"the body is not read: `goto` is outside the statement reader at line 433\", \"the condvar may be destroyed already, by tests/internal/downstream_worker.c:497, with no init after it\", \"the condvar may not be initialised: it may be in the object declared at tests/internal/downstream_worker.c:397, and no init of it is derived on every path\"} }"
+  },
+  {
+   "site": "tests/internal/downstream_worker.c:497 test_downstream_worker_stop_waits_for_foreach pthread_cond_destroy [destroy]",
+   "base": "Unresolved { reasons: {\"the body is not read: `goto` is outside the statement reader at line 433\", \"the condvar may be destroyed already, by tests/internal/downstream_worker.c:497, with no init after it\"} }",
+   "tip": "Unresolved { reasons: {\"the body is not read: `goto` is outside the statement reader at line 433\", \"the condvar may be destroyed already, by tests/internal/downstream_worker.c:497, with no init after it\", \"the condvar may not be initialised: it may be in the object declared at tests/internal/downstream_worker.c:397, and no init of it is derived on every path\"} }"
+  }
+ ],
+ "approvals_gained": []
+}

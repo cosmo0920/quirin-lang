@@ -2298,6 +2298,420 @@
           }
         }
       ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 49,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "Origin",
+          "name": "origin"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "Placed",
+          "name": "placed"
+        }
+      ],
+      "lean_fn": "initialisationControl",
+      "lean_output_type": "Verdict",
+      "name": "initialisation_control",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "unresolved",
+          "id": "declared_absent",
+          "input": {
+            "origin": "declared",
+            "placed": "absent"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "declared_before",
+          "input": {
+            "origin": "declared",
+            "placed": "before"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "declared_oneArm",
+          "input": {
+            "origin": "declared",
+            "placed": "oneArm"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "declared_bothArms",
+          "input": {
+            "origin": "declared",
+            "placed": "bothArms"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "declared_mayNotRun",
+          "input": {
+            "origin": "declared",
+            "placed": "mayNotRun"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "declared_failureReturns",
+          "input": {
+            "origin": "declared",
+            "placed": "failureReturns"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "declared_failureGoesOn",
+          "input": {
+            "origin": "declared",
+            "placed": "failureGoesOn"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "declared_inHelper",
+          "input": {
+            "origin": "declared",
+            "placed": "inHelper"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "declared_otherObject",
+          "input": {
+            "origin": "declared",
+            "placed": "otherObject"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "declared_after",
+          "input": {
+            "origin": "declared",
+            "placed": "after"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "initialiser_absent",
+          "input": {
+            "origin": "initialiser",
+            "placed": "absent"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "initialiser_before",
+          "input": {
+            "origin": "initialiser",
+            "placed": "before"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "initialiser_oneArm",
+          "input": {
+            "origin": "initialiser",
+            "placed": "oneArm"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "initialiser_bothArms",
+          "input": {
+            "origin": "initialiser",
+            "placed": "bothArms"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "initialiser_mayNotRun",
+          "input": {
+            "origin": "initialiser",
+            "placed": "mayNotRun"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "initialiser_failureReturns",
+          "input": {
+            "origin": "initialiser",
+            "placed": "failureReturns"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "initialiser_inHelper",
+          "input": {
+            "origin": "initialiser",
+            "placed": "inHelper"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "initialiser_otherObject",
+          "input": {
+            "origin": "initialiser",
+            "placed": "otherObject"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "initialiser_after",
+          "input": {
+            "origin": "initialiser",
+            "placed": "after"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "allocated_absent",
+          "input": {
+            "origin": "allocated",
+            "placed": "absent"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "allocated_before",
+          "input": {
+            "origin": "allocated",
+            "placed": "before"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "allocated_oneArm",
+          "input": {
+            "origin": "allocated",
+            "placed": "oneArm"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "allocated_bothArms",
+          "input": {
+            "origin": "allocated",
+            "placed": "bothArms"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "allocated_mayNotRun",
+          "input": {
+            "origin": "allocated",
+            "placed": "mayNotRun"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "allocated_failureReturns",
+          "input": {
+            "origin": "allocated",
+            "placed": "failureReturns"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "allocated_failureGoesOn",
+          "input": {
+            "origin": "allocated",
+            "placed": "failureGoesOn"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "allocated_inHelper",
+          "input": {
+            "origin": "allocated",
+            "placed": "inHelper"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "allocated_otherObject",
+          "input": {
+            "origin": "allocated",
+            "placed": "otherObject"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "allocated_after",
+          "input": {
+            "origin": "allocated",
+            "placed": "after"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "foundMade_absent",
+          "input": {
+            "origin": "foundMade",
+            "placed": "absent"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "foundMade_before",
+          "input": {
+            "origin": "foundMade",
+            "placed": "before"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "foundMade_oneArm",
+          "input": {
+            "origin": "foundMade",
+            "placed": "oneArm"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "foundMade_bothArms",
+          "input": {
+            "origin": "foundMade",
+            "placed": "bothArms"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "foundMade_mayNotRun",
+          "input": {
+            "origin": "foundMade",
+            "placed": "mayNotRun"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "foundMade_failureReturns",
+          "input": {
+            "origin": "foundMade",
+            "placed": "failureReturns"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "foundMade_failureGoesOn",
+          "input": {
+            "origin": "foundMade",
+            "placed": "failureGoesOn"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "foundMade_inHelper",
+          "input": {
+            "origin": "foundMade",
+            "placed": "inHelper"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "foundMade_otherObject",
+          "input": {
+            "origin": "foundMade",
+            "placed": "otherObject"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "foundMade_after",
+          "input": {
+            "origin": "foundMade",
+            "placed": "after"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "foundRaw_absent",
+          "input": {
+            "origin": "foundRaw",
+            "placed": "absent"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "foundRaw_before",
+          "input": {
+            "origin": "foundRaw",
+            "placed": "before"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "foundRaw_oneArm",
+          "input": {
+            "origin": "foundRaw",
+            "placed": "oneArm"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "foundRaw_bothArms",
+          "input": {
+            "origin": "foundRaw",
+            "placed": "bothArms"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "foundRaw_mayNotRun",
+          "input": {
+            "origin": "foundRaw",
+            "placed": "mayNotRun"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "foundRaw_failureReturns",
+          "input": {
+            "origin": "foundRaw",
+            "placed": "failureReturns"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "foundRaw_failureGoesOn",
+          "input": {
+            "origin": "foundRaw",
+            "placed": "failureGoesOn"
+          }
+        },
+        {
+          "expected": "discharged",
+          "id": "foundRaw_inHelper",
+          "input": {
+            "origin": "foundRaw",
+            "placed": "inHelper"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "foundRaw_otherObject",
+          "input": {
+            "origin": "foundRaw",
+            "placed": "otherObject"
+          }
+        },
+        {
+          "expected": "unresolved",
+          "id": "foundRaw_after",
+          "input": {
+            "origin": "foundRaw",
+            "placed": "after"
+          }
+        }
+      ]
     }
   ]
 }

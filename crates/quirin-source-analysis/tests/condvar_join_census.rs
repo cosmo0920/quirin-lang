@@ -625,10 +625,15 @@ static void worker(void *data)
     run(thi);
 }
 
-int instance_init(struct instance *thi)
+int instance_init(void)
 {
     pthread_t tid;
+    struct instance *thi;
 
+    thi = create();
+    if (!thi) {
+        return -1;
+    }
     mk_utils_worker_spawn(worker, thi, &tid);
     return get_status(thi);
 }

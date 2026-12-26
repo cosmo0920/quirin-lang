@@ -90,6 +90,7 @@ mod confined;
 mod declared_roles;
 mod destroyed;
 mod evaluated;
+mod initialised;
 mod last_use;
 mod lifecycle;
 mod stop_paths;
@@ -124,6 +125,18 @@ impl SyncTables {
     pub fn new(roles: ThreadSyncRoles, program: &'static ProgramSyncTables) -> Self {
         Self { roles, program }
     }
+
+    /// The calls whose first argument is a condvar.
+    fn condvar_calls(&self) -> [&str; 6] {
+        [
+            &self.roles.cond_destroy,
+            &self.roles.cond_init,
+            &self.roles.wait,
+            &self.roles.timed_wait,
+            &self.roles.signal,
+            self.program.broadcast,
+        ]
+    }
 }
 
 impl std::ops::Deref for SyncTables {
@@ -149,6 +162,10 @@ pub struct ProgramSyncTables {
     pub truth_macros: &'static [&'static str],
     /// Allocation calls whose result is a fresh object.
     pub allocators: &'static [&'static str],
+    /// Calls that end the object their first argument points at.
+    pub deallocators: &'static [&'static str],
+    /// Calls that write over what their first argument points at.
+    pub overwriters: &'static [&'static str],
     /// Calls that release storage another thread may retain.
     pub releases: &'static [&'static str],
     /// Calls that end the process (no release follows on the path).
@@ -176,6 +193,8 @@ pub const FLUENT_BIT_PROGRAM_SYNC: ProgramSyncTables = ProgramSyncTables {
     mutex_destroy: "pthread_mutex_destroy",
     truth_macros: &["TEST_CHECK"],
     allocators: &["malloc", "calloc", "flb_malloc", "flb_calloc"],
+    deallocators: &["free", "flb_free"],
+    overwriters: &["memset", "memcpy", "memmove", "bzero"],
     releases: &["unlink", "flb_destroy"],
     exits: &["exit", "abort", "_exit"],
     refused: &[
@@ -336,6 +355,9 @@ pub struct SyncSite {
     /// Card CONDVAR-REPEATED-DESTROY: an earlier destroy that may reach this
     /// use of the condvar with no `init` between.
     pub destroyed_before: Option<String>,
+    /// Card CONDVAR-NEVER-INITIALISED: an object that no `init` or static
+    /// initialiser made a condvar in, and that may be the one used here.
+    pub uninitialised: Option<String>,
 }
 
 /// The C4 reading of one function.
@@ -1188,6 +1210,7 @@ impl C4<'_> {
             site,
             token: index,
             destroyed_before: None,
+            uninitialised: None,
         });
     }
 
@@ -3657,14 +3680,26 @@ pub fn read_program_budgeted(
     }
     note(|| format!("10q census: statements read, {} tree(s)", trees.len()));
     // Card CONDVAR-REPEATED-DESTROY: uses of a condvar that may be gone.
-    let destroyed = destroyed::read(&scans, &definitions, tables, &unseen, &trees, &census);
+    let program = (scans.as_slice(), definitions.as_slice(), tables, &unseen);
+    let graph = destroyed::Graph::new(program, &census);
+    let destroyed = destroyed::read(program, &trees, &graph);
+    // Card CONDVAR-NEVER-INITIALISED: uses of one that may never have been.
+    let uninitialised = initialised::read(program, &trees, &graph);
     for site in &mut sites {
-        site.destroyed_before = destroyed.get(&(site.file.clone(), site.token)).cloned();
+        let place = (site.file.clone(), site.token);
+        site.destroyed_before = destroyed.get(&place).cloned();
+        site.uninitialised = uninitialised.get(&place).cloned();
     }
     note(|| {
         format!(
             "10q census: {} use(s) after a destroy that may have run",
             destroyed.len()
+        )
+    });
+    note(|| {
+        format!(
+            "10q census: {} use(s) of a condvar that may never have been initialised",
+            uninitialised.len()
         )
     });
     // Card W47-CONDVAR-JOIN-STOP-PATHS: null tests, decided; thread sites.
@@ -3954,6 +3989,7 @@ pub fn read_program_budgeted(
                     site: ReadSite::Refused(*refusal),
                     token: index,
                     destroyed_before: None,
+                    uninitialised: None,
                 });
             }
         }

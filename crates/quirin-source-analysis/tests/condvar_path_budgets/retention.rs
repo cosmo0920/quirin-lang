@@ -109,7 +109,7 @@ fn test_case(join: bool) -> String {
     };
     format!(
         "\nvoid test_case(void)\n{{\n    int ret;\n    pthread_t tid;\n    struct engine e;\n    \
-         struct box b;\n\n    e.data = &b;\n    mk_utils_worker_spawn(worker, &b, &tid);\n{join}    \
+         struct box b;\n\n    pthread_cond_init(&b.cond, NULL);\n    e.data = &b;\n    mk_utils_worker_spawn(worker, &b, &tid);\n{join}    \
          unlink(\"fixture.log\");\n    pthread_cond_destroy(&b.cond);\n}}\n"
     )
 }
@@ -403,7 +403,7 @@ fn a_loop_that_changes_the_threads_leaves_its_releases_open() {
     let unlink = |body: &str| {
         let test = format!(
             "\nvoid test_case(void)\n{{\n    int i;\n    int ret;\n    pthread_t tid;\n    \
-             struct box b;\n\n{body}\n}}\n"
+             struct box b;\n\n    pthread_cond_init(&b.cond, NULL);\n{body}\n}}\n"
         );
         let helper = "\nstatic void begin(struct box *b)\n{\n    pthread_t tid;\n\n    \
                       mk_utils_worker_spawn(worker, b, &tid);\n}\n";
@@ -464,7 +464,7 @@ fn a_signal_of_an_unread_condvar_withholds_the_last_signal() {
         )
     };
     let test = "\nvoid test_case(void)\n{\n    pthread_t tid;\n    struct engine e;\n    \
-                struct box b;\n\n    e.data = &b;\n    mk_utils_worker_spawn(worker, &b, &tid);\n    \
+                struct box b;\n\n    pthread_cond_init(&b.cond, NULL);\n    e.data = &b;\n    mk_utils_worker_spawn(worker, &b, &tid);\n    \
                 mk_utils_worker_spawn(again, &b.cond, &tid);\n    pthread_mutex_lock(&b.mutex);\n    \
                 while (!b.done) {\n        pthread_cond_wait(&b.cond, &b.mutex);\n    }\n    \
                 pthread_mutex_unlock(&b.mutex);\n    pthread_cond_destroy(&b.cond);\n}\n";
