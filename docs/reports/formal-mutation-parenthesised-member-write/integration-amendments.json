@@ -3,14 +3,36 @@
  "card": "FORMAL-MUTATION-PARENTHESISED-MEMBER-WRITE",
  "base": "376d81b6d",
  "measured_tip": "de4334fba",
- "increment_paragraph": "PENDING",
+ "increment_paragraph": "**FORMAL-MUTATION-PARENTHESISED-MEMBER-WRITE** (2026-12-27; base `376d81b6d`, discharges the follow-up of the same name; gateway rule 41 amended; [report](../../reports/formal-mutation-parenthesised-member-write/README.md)). `((p)->f = v);`, the expansion of a setter macro, is read as its unparenthesised statement when Clang's node is exactly one plain assignment to a non-pointer, non-`volatile` scalar `P->F`; `((p) = q)`, `(p->next = q)`, longer paths and a base spelling that would hide a declared counter or protocol cell keep the formal-mutation refusal, and a released base is the flow's. `QCore.ProtectedPointeeStep` gains ten audits. Over the five librdkafka units with the nine leaves, seven leaves go and no verdict moves: `rd_kafka_broker_wakeup` and `rd_kafka_broker_schedule_connection` are now held only by `OP-STATE-FOLD-PER-ROW-READS`.",
  "status_edits": [],
  "ledger": [
   {
    "id": "FORMAL-MUTATION-PARENTHESISED-MEMBER-WRITE",
    "operation": "retire",
-   "why": "PENDING",
+   "why": "DISCHARGED. Rule 41's statement hook reads a statement that is one parenthesised plain assignment to a protected name's scalar member as the unparenthesised statement, decided on Clang's node, with QCore.ProtectedPointeeStep and 57 locked cases (tests/parenthesised_member_write.rs). Seven of the nine audit leaves are gone; the other two are FORMAL-MUTATION-MEMBER-WRITE-REDECLARED-NAME. The two functions the entry named stay Unknown under OP-STATE-FOLD-PER-ROW-READS.",
    "source": "docs/reports/formal-mutation-parenthesised-member-write/README.md"
+  },
+  {
+   "id": "OP-STATE-FOLD-PER-ROW-READS",
+   "operation": "append",
+   "text": "Since FORMAL-MUTATION-PARENTHESISED-MEMBER-WRITE this fold is the only leaf of rd_kafka_broker_wakeup (rdkafka_broker.c:6040) and rd_kafka_broker_schedule_connection (:6366), measured over five librdkafka units at Fluent Bit 1a9b0d532. Both call rd_kafka_op_new0 and neither reads rko_op_cb.",
+   "source": "docs/reports/formal-mutation-parenthesised-member-write/README.md"
+  },
+  {
+   "id": "PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE",
+   "operation": "register",
+   "title": "A write spelled (p)->f escapes the counted-user pass and the descriptor-cell protocol, giving a wrong Safe",
+   "text": "SOUNDNESS. legacy_counted_users.rs::counter_write and legacy_descriptor_cells.rs::member_place read the tokens P->F only. Measured on fixtures at 376d81b6d's behaviour: `(t)->users = 5;` over a declared user counter is Safe where `t->users = 5;` is Unknown; `(t)->users++;` under a restored clause is Safe where `t->users++;` is Unsafe; `(s)->on = 1;` over a protocol guard is Safe where `s->on = 1;` is Unknown. A macro that parenthesises its argument spells the first form. Rule 41's parenthesised-member hook refuses the spelling itself (hides_a_declared_member), so it adds no such case. DISCHARGE: both readers see through the base's parentheses, with these three rows as controls, and a census of the other token readers of P->F.",
+   "source": "docs/reports/formal-mutation-parenthesised-member-write/README.md",
+   "recorded_by": "FORMAL-MUTATION-PARENTHESISED-MEMBER-WRITE"
+  },
+  {
+   "id": "FORMAL-MUTATION-MEMBER-WRITE-REDECLARED-NAME",
+   "operation": "register",
+   "title": "A parenthesised member write of a name two blocks declare keeps the formal-mutation refusal",
+   "text": "rd_kafka_cgrp_propagate_commit_result (rdkafka_cgrp.c:4357 and :4376, Fluent Bit 1a9b0d532) declares rko_reply in two sibling blocks, so protected_pointee_step.rs::declared_once refuses both `((rko_reply)->rko_prio = v);` statements: the projection names objects by spelling. The function has 15 other leaves. DISCHARGE: admit a name whose declarations stand in disjoint scopes, by the reference's own declaration id, or a measured statement that the projection cannot tell them apart.",
+   "source": "docs/reports/formal-mutation-parenthesised-member-write/README.md",
+   "recorded_by": "FORMAL-MUTATION-PARENTHESISED-MEMBER-WRITE"
   }
  ]
 }

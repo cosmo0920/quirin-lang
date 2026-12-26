@@ -1,0 +1,35 @@
+864 864 only set()
+Counter({'Unknown': 644, 'Safe': 210, 'Unsafe': 6, 'Pending': 4}) Counter({'Unknown': 644, 'Safe': 210, 'Unsafe': 6, 'Pending': 4})
+('lib/librdkafka-2.15.0/src/rdkafka.c', 'rd_kafka_log_buf') Unknown -> Unknown 8 -> 5
+   - ('lib/librdkafka-2.15.0/src/rdkafka.c:295', 'unsupported', 'unmodeled expression may mutate a formal resource identity')
+   - ('lib/librdkafka-2.15.0/src/rdkafka.c:296', 'unknown_alias', 'unresolved resource identity `rko`')
+   - ('lib/librdkafka-2.15.0/src/rdkafka.c:299', 'unknown_alias', 'unresolved resource identity `rko`')
+('lib/librdkafka-2.15.0/src/rdkafka.c', 'rd_kafka_stats_emit_all') Unknown -> Unknown 55 -> 53
+   - ('lib/librdkafka-2.15.0/src/rdkafka.c:2184', 'unsupported', 'unmodeled expression may mutate a formal resource identity')
+   - ('lib/librdkafka-2.15.0/src/rdkafka.c:2186', 'unknown_alias', 'unresolved resource identity `rko`')
+('lib/librdkafka-2.15.0/src/rdkafka_broker.c', 'rd_kafka_all_brokers_wakeup') Unknown -> Unknown 9 -> 8
+   - ('lib/librdkafka-2.15.0/src/rdkafka_broker.c:6070', 'unsupported', 'call to uncontracted function `rd_kafka_broker_wakeup`')
+('lib/librdkafka-2.15.0/src/rdkafka_broker.c', 'rd_kafka_broker_find_by_nodeid0_fl') Unknown -> Unknown 7 -> 6
+   - ('lib/librdkafka-2.15.0/src/rdkafka_broker.c:5658', 'unsupported', 'call to uncontracted function `rd_kafka_broker_schedule_connection`')
+('lib/librdkafka-2.15.0/src/rdkafka_broker.c', 'rd_kafka_broker_persistent_connection_add') Unknown -> Unknown 2 -> 1
+   - ('lib/librdkafka-2.15.0/src/rdkafka_broker.c:6386', 'unsupported', 'call to uncontracted function `rd_kafka_broker_schedule_connection`')
+('lib/librdkafka-2.15.0/src/rdkafka_broker.c', 'rd_kafka_broker_purge_queues') Unknown -> Unknown 3 -> 1
+   - ('lib/librdkafka-2.15.0/src/rdkafka_broker.c:6193', 'unsupported', 'unmodeled expression may mutate a formal resource identity')
+   - ('lib/librdkafka-2.15.0/src/rdkafka_broker.c:6195', 'unknown_alias', 'unresolved resource identity `rko`')
+('lib/librdkafka-2.15.0/src/rdkafka_broker.c', 'rd_kafka_broker_schedule_connection') Unknown -> Unknown 1 -> 1
+   - ('lib/librdkafka-2.15.0/src/rdkafka_broker.c:6369', 'unsupported', 'unmodeled expression may mutate a formal resource identity')
+   + ('', 'unsupported', "call to `rd_kafka_op_new0`: the run's stores into `rd_kafka_op_s.rko_op_cb` do not keep the stated result state (constructed-state-open)")
+('lib/librdkafka-2.15.0/src/rdkafka_broker.c', 'rd_kafka_broker_set_nodename') Unknown -> Unknown 14 -> 13
+   - ('lib/librdkafka-2.15.0/src/rdkafka_broker.c:5616', 'unsupported', 'call to uncontracted function `rd_kafka_broker_schedule_connection`')
+('lib/librdkafka-2.15.0/src/rdkafka_broker.c', 'rd_kafka_broker_wakeup') Unknown -> Unknown 1 -> 1
+   - ('lib/librdkafka-2.15.0/src/rdkafka_broker.c:6042', 'unsupported', 'unmodeled expression may mutate a formal resource identity')
+   + ('', 'unsupported', "call to `rd_kafka_op_new0`: the run's stores into `rd_kafka_op_s.rko_op_cb` do not keep the stated result state (constructed-state-open)")
+('lib/librdkafka-2.15.0/src/rdkafka_broker.c', 'rd_kafka_connect_any') Unknown -> Unknown 16 -> 15
+   - ('lib/librdkafka-2.15.0/src/rdkafka_broker.c:6176', 'unsupported', 'call to uncontracted function `rd_kafka_broker_schedule_connection`')
+('lib/librdkafka-2.15.0/src/rdkafka_op.c', 'rd_kafka_op_throttle_time') Unknown -> Unknown 6 -> 3
+   - ('lib/librdkafka-2.15.0/src/rdkafka_op.c:1045', 'unsupported', 'unmodeled expression may mutate a formal resource identity')
+   - ('lib/librdkafka-2.15.0/src/rdkafka_op.c:1047', 'unknown_alias', 'unresolved resource identity `rko`')
+   - ('lib/librdkafka-2.15.0/src/rdkafka_op.c:1048', 'unknown_alias', 'unresolved resource identity `rko`')
+('lib/librdkafka-2.15.0/src/rdkafka_sasl_oauthbearer.c', 'rd_kafka_oauthbearer_enqueue_token_refresh') Unknown -> Unknown 4 -> 4
+   - ('lib/librdkafka-2.15.0/src/rdkafka_sasl_oauthbearer.c:196', 'unsupported', 'unmodeled expression may mutate a formal resource identity')
+   + ('lib/librdkafka-2.15.0/src/rdkafka_sasl_oauthbearer.c:196', 'unknown_alias', 'unresolved resource identity `rko`')
