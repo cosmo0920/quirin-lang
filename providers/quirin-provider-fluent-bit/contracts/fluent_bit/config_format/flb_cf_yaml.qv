@@ -322,3 +322,19 @@ contract {
     ensures normal resource_released(s, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AO7,
+// `src/config_format/flb_cf_yaml.c:3312-3355`, `static`, unique):
+// - `get_directory_identity`: queries `stat64`/`stat` (or `CreateFileA` +
+//   `get_handle_identity` + `CloseHandle` on Windows) on `path`; on `0` return,
+//   writes `state->device` and `state->inode`; on `-1` return, transfers no
+//   custody. Borrows `path` and `state`.
+extern fn get_directory_identity(path: ptr<const, u8>,
+                                 state: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(path);
+    ensures normal resource_borrowed(state);
+    ensures normal resource_on_return(eq, 0, resource_written(state));
+    ensures normal resource_return_none();
+};

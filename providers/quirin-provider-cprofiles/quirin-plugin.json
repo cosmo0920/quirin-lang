@@ -73,6 +73,7 @@
     },
     {
       "functions": [
+        "convert_keyvalueandunit_array_to_kvlist",
         "cprof_decode_opentelemetry_create",
         "cprof_decode_opentelemetry_destroy",
         "decode_function_entry",
@@ -92,6 +93,7 @@
     },
     {
       "functions": [
+        "convert_keyvalueandunit_array_to_kvlist",
         "cprof_decode_opentelemetry_create",
         "cprof_decode_opentelemetry_destroy",
         "decode_function_entry",
@@ -163,9 +165,13 @@
         "dict_build_location",
         "dict_build_mapping",
         "initialize_location",
+        "initialize_profile",
         "initialize_sample",
+        "initialize_value_type",
         "otlp_kvpair_list_destroy",
-        "otlp_kvpair_list_initialize"
+        "otlp_kvpair_list_initialize",
+        "pack_cprof_sample",
+        "pack_cprof_value_type"
       ],
       "module": "cprofiles/cprof_encode_opentelemetry.qv",
       "package": "checkers/cprofiles-check"
@@ -194,9 +200,13 @@
         "dict_build_location",
         "dict_build_mapping",
         "initialize_location",
+        "initialize_profile",
         "initialize_sample",
+        "initialize_value_type",
         "otlp_kvpair_list_destroy",
-        "otlp_kvpair_list_initialize"
+        "otlp_kvpair_list_initialize",
+        "pack_cprof_sample",
+        "pack_cprof_value_type"
       ],
       "module": "cprofiles/cprof_encode_opentelemetry.qv",
       "package": "checkers/cprofiles-check"
@@ -225,9 +235,13 @@
         "dict_build_location",
         "dict_build_mapping",
         "initialize_location",
+        "initialize_profile",
         "initialize_sample",
+        "initialize_value_type",
         "otlp_kvpair_list_destroy",
-        "otlp_kvpair_list_initialize"
+        "otlp_kvpair_list_initialize",
+        "pack_cprof_sample",
+        "pack_cprof_value_type"
       ],
       "module": "cprofiles/cprof_encode_opentelemetry.qv",
       "package": "checkers/cprofiles-check"
@@ -256,9 +270,13 @@
         "dict_build_location",
         "dict_build_mapping",
         "initialize_location",
+        "initialize_profile",
         "initialize_sample",
+        "initialize_value_type",
         "otlp_kvpair_list_destroy",
-        "otlp_kvpair_list_initialize"
+        "otlp_kvpair_list_initialize",
+        "pack_cprof_sample",
+        "pack_cprof_value_type"
       ],
       "module": "cprofiles/cprof_encode_opentelemetry.qv",
       "package": "checkers/cprofiles-check"
@@ -287,9 +305,13 @@
         "dict_build_location",
         "dict_build_mapping",
         "initialize_location",
+        "initialize_profile",
         "initialize_sample",
+        "initialize_value_type",
         "otlp_kvpair_list_destroy",
-        "otlp_kvpair_list_initialize"
+        "otlp_kvpair_list_initialize",
+        "pack_cprof_sample",
+        "pack_cprof_value_type"
       ],
       "module": "cprofiles/cprof_encode_opentelemetry.qv",
       "package": "checkers/cprofiles-check"
@@ -318,9 +340,13 @@
         "dict_build_location",
         "dict_build_mapping",
         "initialize_location",
+        "initialize_profile",
         "initialize_sample",
+        "initialize_value_type",
         "otlp_kvpair_list_destroy",
-        "otlp_kvpair_list_initialize"
+        "otlp_kvpair_list_initialize",
+        "pack_cprof_sample",
+        "pack_cprof_value_type"
       ],
       "module": "cprofiles/cprof_encode_opentelemetry.qv",
       "package": "checkers/cprofiles-check"
@@ -349,9 +375,13 @@
         "dict_build_location",
         "dict_build_mapping",
         "initialize_location",
+        "initialize_profile",
         "initialize_sample",
+        "initialize_value_type",
         "otlp_kvpair_list_destroy",
-        "otlp_kvpair_list_initialize"
+        "otlp_kvpair_list_initialize",
+        "pack_cprof_sample",
+        "pack_cprof_value_type"
       ],
       "module": "cprofiles/cprof_encode_opentelemetry.qv",
       "package": "checkers/cprofiles-check"
@@ -362,6 +392,7 @@
         "cprof_encode_text_create",
         "cprof_encode_text_destroy",
         "decrement_indentation_level",
+        "encode_aggregation_temporality",
         "encode_attribute_index_array",
         "encode_bool",
         "encode_bytes",
@@ -393,6 +424,7 @@
         "cprof_encode_text_create",
         "cprof_encode_text_destroy",
         "decrement_indentation_level",
+        "encode_aggregation_temporality",
         "encode_attribute_index_array",
         "encode_bool",
         "encode_bytes",
@@ -424,6 +456,7 @@
         "cprof_encode_text_create",
         "cprof_encode_text_destroy",
         "decrement_indentation_level",
+        "encode_aggregation_temporality",
         "encode_attribute_index_array",
         "encode_bool",
         "encode_bytes",
@@ -455,6 +488,7 @@
         "cprof_encode_text_create",
         "cprof_encode_text_destroy",
         "decrement_indentation_level",
+        "encode_aggregation_temporality",
         "encode_attribute_index_array",
         "encode_bool",
         "encode_bytes",
@@ -486,6 +520,7 @@
         "cprof_encode_text_create",
         "cprof_encode_text_destroy",
         "decrement_indentation_level",
+        "encode_aggregation_temporality",
         "encode_attribute_index_array",
         "encode_bool",
         "encode_bytes",
@@ -517,6 +552,7 @@
         "cprof_encode_text_create",
         "cprof_encode_text_destroy",
         "decrement_indentation_level",
+        "encode_aggregation_temporality",
         "encode_attribute_index_array",
         "encode_bool",
         "encode_bytes",

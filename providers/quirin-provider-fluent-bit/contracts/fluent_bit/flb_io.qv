@@ -143,3 +143,80 @@ contract {
     ensures normal resource_borrowed(connection);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AO5):
+// - `fd_io_write` (`src/flb_io.c:321-379`, static, unique across tree): sends
+//   `data[0..len)` on `fd` (with optional `address` via `sendto` or `send`)
+//   and unconditionally writes `*out_len = total` on every return path;
+//   borrows all arguments and invokes no callbacks.
+// - `net_io_write` (`src/flb_io.c:283-318`, static, unique across tree):
+//   optionally establishes an upstream connection via `flb_io_net_connect`,
+//   delegates to `fd_io_write`, and propagates critical errors on failure;
+//   borrows all arguments and invokes no callbacks.
+// - `net_io_write_async` (`src/flb_io.c:430-639`, static inline, unique across
+//   tree): asynchronously sends `data[0..len)` on `connection->fd`, temporarily
+//   storing `co` in `connection->coroutine` across `flb_coro_yield` and
+//   clearing it to `NULL` immediately upon resume, restoring event state on
+//   every exit path; borrows all arguments and invokes no callbacks.
+// - `net_io_read_async` (`src/flb_io.c:703-784`, static inline, unique across
+//   tree): asynchronously receives up to `len` bytes from `connection->fd`
+//   into `buf`, temporarily storing `co` in `connection->coroutine` across
+//   `flb_coro_yield` and clearing it to `NULL` immediately upon resume,
+//   restoring event state on every exit path; borrows all arguments and
+//   invokes no callbacks.
+extern fn fd_io_write(fd: i32,
+                      address: ptr<mut, u8>,
+                      data: ptr<const, u8>,
+                      len: usize,
+                      out_len: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_borrowed(address);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(out_len);
+    ensures normal resource_written(out_len);
+    ensures normal resource_return_none();
+};
+
+extern fn net_io_write(connection: ptr<mut, u8>,
+                       data: ptr<const, u8>,
+                       len: usize,
+                       out_len: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(connection);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(out_len);
+    ensures normal resource_return_none();
+};
+
+extern fn net_io_write_async(co: ptr<mut, u8>,
+                             connection: ptr<mut, u8>,
+                             data: ptr<const, u8>,
+                             len: usize,
+                             out_len: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(co);
+    ensures normal resource_borrowed(connection);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(out_len);
+    ensures normal resource_return_none();
+};
+
+extern fn net_io_read_async(co: ptr<mut, u8>,
+                            connection: ptr<mut, u8>,
+                            buf: ptr<mut, u8>,
+                            len: usize) -> isize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(co);
+    ensures normal resource_borrowed(connection);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};

@@ -192,3 +192,27 @@ contract {
     ensures normal resource_borrowed(input_link);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cprofiles/src/cprof_opentelemetry_variant_helpers.c:306-360`, static,
+// included by `cprof_decode_opentelemetry.c`, unique definition across the
+// tree):
+// - `convert_keyvalueandunit_array_to_kvlist`: iterates
+//   `source[0..source_length)`, resolves keys through `string_table`, clones
+//   each entry's `AnyValue` into a fresh `struct cfl_variant`, and inserts it
+//   into `target` (destroying `val` on insert failure), returning status `int`.
+//   Borrows all parameters.
+extern fn convert_keyvalueandunit_array_to_kvlist(target: ptr<mut, u8>,
+                                                  source: ptr<mut, ptr<mut, u8>>,
+                                                  source_length: usize,
+                                                  string_table: ptr<mut, ptr<mut, u8>>,
+                                                  string_table_len: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(target);
+    ensures normal resource_borrowed(source);
+    ensures normal resource_borrowed(source_length);
+    ensures normal resource_borrowed(string_table);
+    ensures normal resource_borrowed(string_table_len);
+    ensures normal resource_return_none();
+};

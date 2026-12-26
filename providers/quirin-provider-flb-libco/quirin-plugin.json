@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "checkers": [
+    {
+      "functions": [
+        "co_active",
+        "co_create",
+        "co_delete",
+        "co_switch"
+      ],
+      "module": "flb_libco/libco.qv",
+      "package": "checkers/flb-libco-check"
+    }
+  ],
+  "overrides": []
+}

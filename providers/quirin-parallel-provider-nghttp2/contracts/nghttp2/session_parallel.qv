@@ -1,0 +1,298 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+#import std.contract.parallel;
+
+// nghttp2 1.71.0 session callback registration, lifecycle/dispatch, and
+// async-signal-safety parallel contracts (`c.parallel.race.v1`). Quarantined in
+// `quirin-parallel-provider-nghttp2` (built on `quirin-parallel-provider-plugin`).
+//
+// Signatures and callback storage fields audited against bundled nghttp2 1.71.0
+// in Fluent Bit revision `da48bebbd878116853252914d9766491449e770f`:
+//   - `lib/includes/nghttp2/nghttp2.h`
+//   - `lib/nghttp2_callbacks.c`
+//   - `lib/nghttp2_session.c`
+//   - `lib/nghttp2_submit.c`
+//   - `lib/nghttp2_helper.c`
+
+// Callback registrations (`lib/nghttp2_callbacks.c:41-130`).
+// Each setter performs a single struct field pointer store on `cbs` with no
+// allocation, lock acquisition, or I/O, and is therefore `async_signal_safe`.
+
+extern fn nghttp2_session_callbacks_set_send_callback(
+    cbs: ptr<mut, u8>,
+    send_callback: fnptr
+) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel callback_register send_callback, #send_callback;
+    quant #parallel {
+        async_signal_safe;
+    };
+};
+
+extern fn nghttp2_session_callbacks_set_on_frame_recv_callback(
+    cbs: ptr<mut, u8>,
+    on_frame_recv_callback: fnptr
+) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel callback_register on_frame_recv_callback, #on_frame_recv_callback;
+    quant #parallel {
+        async_signal_safe;
+    };
+};
+
+extern fn nghttp2_session_callbacks_set_on_stream_close_callback(
+    cbs: ptr<mut, u8>,
+    on_stream_close_callback: fnptr
+) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel callback_register on_stream_close_callback, #on_stream_close_callback;
+    quant #parallel {
+        async_signal_safe;
+    };
+};
+
+extern fn nghttp2_session_callbacks_set_on_begin_headers_callback(
+    cbs: ptr<mut, u8>,
+    on_begin_headers_callback: fnptr
+) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel callback_register on_begin_headers_callback, #on_begin_headers_callback;
+    quant #parallel {
+        async_signal_safe;
+    };
+};
+
+extern fn nghttp2_session_callbacks_set_on_data_chunk_recv_callback(
+    cbs: ptr<mut, u8>,
+    on_data_chunk_recv_callback: fnptr
+) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel callback_register on_data_chunk_recv_callback, #on_data_chunk_recv_callback;
+    quant #parallel {
+        async_signal_safe;
+    };
+};
+
+extern fn nghttp2_session_callbacks_set_on_header_callback(
+    cbs: ptr<mut, u8>,
+    on_header_callback: fnptr
+) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel callback_register on_header_callback, #on_header_callback;
+    quant #parallel {
+        async_signal_safe;
+    };
+};
+
+extern fn nghttp2_session_callbacks_set_on_invalid_header_callback(
+    cbs: ptr<mut, u8>,
+    on_invalid_header_callback: fnptr
+) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel callback_register on_invalid_header_callback, #on_invalid_header_callback;
+    quant #parallel {
+        async_signal_safe;
+    };
+};
+
+// Session and callback-table lifecycle, dispatch, and frame submission
+// (`lib/nghttp2_callbacks.c:28-39`, `lib/nghttp2_session.c:666-850,3185,5533`,
+// `lib/nghttp2_submit.c:132,180,217,675`).
+// All entry points below allocate/free heap memory (`calloc`, `free`,
+// `nghttp2_mem_malloc`) and/or invoke user I/O and frame callbacks, so all are
+// `async_signal_unsafe`.
+
+extern fn nghttp2_session_callbacks_new(
+    callbacks_ptr: ptr<mut, ptr<mut, u8>>
+) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn nghttp2_session_callbacks_del(
+    callbacks: ptr<mut, u8>
+) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn nghttp2_session_client_new(
+    session_ptr: ptr<mut, ptr<mut, u8>>,
+    callbacks: ptr<const, u8>,
+    user_data: ptr<mut, u8>
+) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn nghttp2_session_server_new(
+    session_ptr: ptr<mut, ptr<mut, u8>>,
+    callbacks: ptr<const, u8>,
+    user_data: ptr<mut, u8>
+) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn nghttp2_session_del(
+    session: ptr<mut, u8>
+) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn nghttp2_session_send(
+    session: ptr<mut, u8>
+) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn nghttp2_session_mem_recv(
+    session: ptr<mut, u8>,
+    in_: ptr<const, u8>,
+    inlen: usize
+) -> isize
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn nghttp2_submit_settings(
+    session: ptr<mut, u8>,
+    flags: u8,
+    iv: ptr<const, u8>,
+    niv: usize
+) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn nghttp2_submit_request(
+    session: ptr<mut, u8>,
+    pri_spec: ptr<const, u8>,
+    nva: ptr<const, u8>,
+    nvlen: usize,
+    data_prd: ptr<const, u8>,
+    stream_user_data: ptr<mut, u8>
+) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn nghttp2_submit_trailer(
+    session: ptr<mut, u8>,
+    stream_id: i32,
+    nva: ptr<const, u8>,
+    nvlen: usize
+) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn nghttp2_submit_rst_stream(
+    session: ptr<mut, u8>,
+    flags: u8,
+    stream_id: i32,
+    error_code: u32
+) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+// Pure read-only queries (`lib/nghttp2_helper.c:254-347`,
+// `lib/nghttp2_session.c:86-88,7229-7272`).
+// Return static string literals or read session flag/queue fields without
+// allocation, locking, or I/O, and are therefore `async_signal_safe`.
+
+extern fn nghttp2_strerror(
+    lib_error_code: i32
+) -> ptr<const, u8>
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_safe;
+    };
+};
+
+extern fn nghttp2_is_fatal(
+    lib_error_code: i32
+) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_safe;
+    };
+};
+
+extern fn nghttp2_session_want_read(
+    session: ptr<mut, u8>
+) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_safe;
+    };
+};
+
+extern fn nghttp2_session_want_write(
+    session: ptr<mut, u8>
+) -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_safe;
+    };
+};

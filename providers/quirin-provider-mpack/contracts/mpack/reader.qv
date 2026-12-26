@@ -744,3 +744,36 @@ contract {
     ensures normal resource_borrowed(reader);
     ensures normal resource_return_none();
 };
+
+// Card AO8, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// across all four vendored copies (`lib/mpack-amalgamation-1.1.1/src/mpack/mpack.c`
+// and byte-identical `lib/{cmetrics,ctraces,cprofiles}/lib/mpack/src/mpack/mpack.c`):
+// - `mpack_reader_remaining` (`mpack.c:2965-2977` / `:2266-2278`,
+//   `mpack.h:4758` / `:3830`): returns `0` on reader error; otherwise when
+//   `data != NULL` writes `*data = reader->data` (a derived non-owning pointer
+//   into `reader`'s buffer) and returns `(size_t)(reader->end - reader->data)`.
+//   Borrows `reader` and `data`; `resource_out_derived(data, reader, nullable)`;
+//   returns `usize`.
+// - `mpack_expect_str_buf` (`mpack.c:4557-4575` / `:3805-3823`,
+//   `mpack.h:5371` / `:4443`): reads a MessagePack string header from `reader`,
+//   checks `length <= bufsize`, copies `length` bytes into caller buffer `buf`,
+//   calls `mpack_done_str(reader)`, and returns `length` (`0` on error). Never
+//   allocates, frees, or retains `reader` or `buf`. Borrows `reader`, `buf`,
+//   and `bufsize`; returns `usize`.
+extern fn mpack_reader_remaining(reader: ptr<mut, u8>, data: ptr<mut, ptr<const, u8>>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_out_derived(data, reader, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn mpack_expect_str_buf(reader: ptr<mut, u8>, buf: ptr<mut, u8>, bufsize: usize) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(bufsize);
+    ensures normal resource_return_none();
+};

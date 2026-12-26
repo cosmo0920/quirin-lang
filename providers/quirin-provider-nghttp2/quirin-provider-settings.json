@@ -1,0 +1,300 @@
+{
+  "checkers": [
+    {
+      "functions": [
+        "nghttp2_is_fatal",
+        "nghttp2_session_callbacks_del",
+        "nghttp2_session_callbacks_set_on_begin_headers_callback",
+        "nghttp2_session_callbacks_set_on_data_chunk_recv_callback",
+        "nghttp2_session_callbacks_set_on_frame_recv_callback",
+        "nghttp2_session_callbacks_set_on_header_callback",
+        "nghttp2_session_callbacks_set_on_invalid_header_callback",
+        "nghttp2_session_callbacks_set_on_stream_close_callback",
+        "nghttp2_session_callbacks_set_send_callback",
+        "nghttp2_session_client_new",
+        "nghttp2_session_del",
+        "nghttp2_session_mem_recv",
+        "nghttp2_session_send",
+        "nghttp2_session_server_new",
+        "nghttp2_session_set_stream_user_data",
+        "nghttp2_session_want_read",
+        "nghttp2_session_want_write",
+        "nghttp2_strerror",
+        "nghttp2_submit_request",
+        "nghttp2_submit_rst_stream",
+        "nghttp2_submit_settings",
+        "nghttp2_submit_trailer"
+      ],
+      "module": "nghttp2/session.qv",
+      "package": "checkers/nghttp2-check"
+    }
+  ],
+  "crate": {
+    "contracts": "contracts",
+    "dependencies": [],
+    "modules": [
+      "nghttp2/session.qv"
+    ],
+    "name": "quirin-provider-nghttp2",
+    "namespace": "nghttp2",
+    "published": {},
+    "resource_view": [
+      "nghttp2/session.qv"
+    ],
+    "version": "0.1.0"
+  },
+  "functions": [
+    {
+      "arity": 1,
+      "function": "nghttp2_is_fatal",
+      "module": "nghttp2/session.qv",
+      "parameters": [
+        "i32"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "nghttp2_session_callbacks_del",
+      "module": "nghttp2/session.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "nghttp2_session_callbacks_set_on_begin_headers_callback",
+      "module": "nghttp2/session.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "nghttp2_session_callbacks_set_on_data_chunk_recv_callback",
+      "module": "nghttp2/session.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "nghttp2_session_callbacks_set_on_frame_recv_callback",
+      "module": "nghttp2/session.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "nghttp2_session_callbacks_set_on_header_callback",
+      "module": "nghttp2/session.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "nghttp2_session_callbacks_set_on_invalid_header_callback",
+      "module": "nghttp2/session.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "nghttp2_session_callbacks_set_on_stream_close_callback",
+      "module": "nghttp2/session.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "nghttp2_session_callbacks_set_send_callback",
+      "module": "nghttp2/session.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "nghttp2_session_client_new",
+      "module": "nghttp2/session.qv",
+      "parameters": [
+        "ptr<mut, ptr<mut, u8>>",
+        "ptr<const, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "nghttp2_session_del",
+      "module": "nghttp2/session.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "nghttp2_session_mem_recv",
+      "module": "nghttp2/session.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "usize"
+      ],
+      "result": "isize",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "nghttp2_session_send",
+      "module": "nghttp2/session.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "nghttp2_session_server_new",
+      "module": "nghttp2/session.qv",
+      "parameters": [
+        "ptr<mut, ptr<mut, u8>>",
+        "ptr<const, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "nghttp2_session_set_stream_user_data",
+      "module": "nghttp2/session.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "nghttp2_session_want_read",
+      "module": "nghttp2/session.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "nghttp2_session_want_write",
+      "module": "nghttp2/session.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "nghttp2_strerror",
+      "module": "nghttp2/session.qv",
+      "parameters": [
+        "i32"
+      ],
+      "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 6,
+      "function": "nghttp2_submit_request",
+      "module": "nghttp2/session.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "ptr<const, u8>",
+        "usize",
+        "ptr<const, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 4,
+      "function": "nghttp2_submit_rst_stream",
+      "module": "nghttp2/session.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u8",
+        "i32",
+        "u32"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 4,
+      "function": "nghttp2_submit_settings",
+      "module": "nghttp2/session.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u8",
+        "ptr<const, u8>",
+        "usize"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 4,
+      "function": "nghttp2_submit_trailer",
+      "module": "nghttp2/session.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32",
+        "ptr<const, u8>",
+        "usize"
+      ],
+      "result": "i32",
+      "variadic": false
+    }
+  ],
+  "overrides": [],
+  "provider_class": "repository_provider",
+  "schema_version": 1
+}

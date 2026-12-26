@@ -232,6 +232,29 @@
       ]
     },
     {
+      "function": "msgpack_pack_char",
+      "module": "msgpack/packer.qv",
+      "contract_sha256": "f6a47baa81f5b91d03061c7e5b6d32c05715ff9e2430c1ecec6c5aa876687317",
+      "pinned_at": "2026-12-26T05:12:53Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/msgpack-c/include/msgpack/pack.h",
+              "kind": "declaration",
+              "declaration_sha256": "eec8f3bd70d20a4557c1e704c5068e2750f0c7bb48ffafc40bb4ef21506a278e"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "msgpack_pack_double",
       "module": "msgpack/packer.qv",
       "contract_sha256": "7bb977f78f1eeeda47bfe0390be562b5810ca8b97f141cb2e04d0ed89e229392",
@@ -303,6 +326,35 @@
               "path": "lib/msgpack-c/include/msgpack/pack.h",
               "kind": "declaration",
               "declaration_sha256": "eed4cc970fd7bfdb59f67bfae134bf5813aa0c95fa6ba60f42ef52afb05cac0f"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "msgpack_pack_ext_with_body",
+      "module": "msgpack/packer.qv",
+      "contract_sha256": "ddd96b29b9407b985d2ad4beb56bddd5a2399f7ad260b0483a304319fe6478d1",
+      "pinned_at": "2026-12-26T05:12:53Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/msgpack-c/include/msgpack/pack.h",
+              "kind": "declaration",
+              "declaration_sha256": "0af8261dbb2a1462e31741b2da79d27cffacddaab62c5f5509ce502100901663"
+            },
+            {
+              "path": "lib/msgpack-c/include/msgpack/pack.h",
+              "kind": "definition",
+              "declaration_sha256": "87775d32a3cd72c1e72473e39713424ec0f70430e14987a5dfdfc985d7c86c5c",
+              "body_sha256": "6faa8058e846522837ba27f6aa040cff30376db980bf255359f79cef115508cc"
             }
           ]
         }
@@ -769,6 +821,29 @@
       ]
     },
     {
+      "function": "msgpack_pack_signed_char",
+      "module": "msgpack/packer.qv",
+      "contract_sha256": "fad979404e53402859090bfd59afa6aeb033ab8c1a5715415ac958219d99bfcf",
+      "pinned_at": "2026-12-26T05:12:53Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/msgpack-c/include/msgpack/pack.h",
+              "kind": "declaration",
+              "declaration_sha256": "bdfc7a10e7389aafb4f5aa65b5708106d3689a418f4d7a9eb696a7e10ec90290"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "msgpack_pack_str",
       "module": "msgpack/packer.qv",
       "contract_sha256": "528fdee8d498df73d69df07c56ba2e041a6bd14bebf272913e77ace862aba930",
@@ -1008,6 +1083,29 @@
               "path": "lib/msgpack-c/include/msgpack/pack.h",
               "kind": "declaration",
               "declaration_sha256": "0b848aa791c2133c630681b9d3b3b5f9e9fe8aada3612412e38e1180309a4f09"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "msgpack_pack_unsigned_char",
+      "module": "msgpack/packer.qv",
+      "contract_sha256": "77ba55822629219d3a30057497848a8b8cd39e740db77a8aee84c33b3c78a53a",
+      "pinned_at": "2026-12-26T05:12:53Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/msgpack-c/include/msgpack/pack.h",
+              "kind": "declaration",
+              "declaration_sha256": "db1a711dc8dc9e3bf6f3712cdd61be743f691ab6886f071fd42eadd0de27722b"
             }
           ]
         }

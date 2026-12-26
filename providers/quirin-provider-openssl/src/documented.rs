@@ -520,12 +520,28 @@ pub const FREE_AUDIT: &[(&str, Frees)] = &[
         },
     ),
     (
+        "EVP_PKEY_asn1_free",
+        // Card AO10-OpenSSL-Wave-22.
+        Frees::Nothing {
+            why: "frees the EVP_PKEY_ASN1_METHOD struct and its copied strings only \
+                  (ameth_lib.c), no method, provider or engine teardown",
+        },
+    ),
+    (
         "EVP_PKEY_free",
         Frees::Runs {
             how: "the last reference runs the key's key management free, ASN.1 method free, \
                   RSA/DSA/DH/EC_KEY method finish and ENGINE finish",
             slots: KEY_TEARDOWN,
             left: &[],
+        },
+    ),
+    (
+        "EVP_PKEY_meth_free",
+        // Card AO10-OpenSSL-Wave-22.
+        Frees::Nothing {
+            why: "frees the EVP_PKEY_METHOD struct only (pmeth_lib.c), no method, \
+                  provider or engine teardown",
         },
     ),
     (
@@ -1167,11 +1183,39 @@ pub const EX_DATA_AUDIT: &[(&str, ExData)] = &[
         },
     ),
     (
+        "EVP_PKEY_asn1_free",
+        // Card AO10-OpenSSL-Wave-22.
+        ExData::NoClass {
+            why: "an EVP_PKEY_ASN1_METHOD is no ex_data class and holds no object of one",
+        },
+    ),
+    (
+        "EVP_PKEY_asn1_new",
+        // Card AO10-OpenSSL-Wave-22.
+        ExData::NoClass {
+            why: "an EVP_PKEY_ASN1_METHOD is no ex_data class and holds no object of one",
+        },
+    ),
+    (
         "EVP_PKEY_free",
         ExData::Runs {
             classes: &["EVP_PKEY", "RSA", "DSA", "DH", "EC_KEY", "ENGINE"],
             how: "the last reference frees the EVP_PKEY, a legacy key's RSA, DSA, DH or \
                   EC_KEY, and may drop an ENGINE's last reference",
+        },
+    ),
+    (
+        "EVP_PKEY_meth_free",
+        // Card AO10-OpenSSL-Wave-22.
+        ExData::NoClass {
+            why: "an EVP_PKEY_METHOD is no ex_data class and holds no object of one",
+        },
+    ),
+    (
+        "EVP_PKEY_meth_new",
+        // Card AO10-OpenSSL-Wave-22.
+        ExData::NoClass {
+            why: "an EVP_PKEY_METHOD is no ex_data class and holds no object of one",
         },
     ),
     (
@@ -4862,6 +4906,15 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         DOC_3_5,
         BorrowedResult(0, Nullable),
     ),
+    // Card AO10-OpenSSL-Wave-22.
+    with(
+        "EVP_MD_CTX_get_size_ex",
+        "EVP_DigestInit",
+        "3.5",
+        SINCE_3_4_0,
+        Plain,
+        EVP_DISPATCH_ONLY,
+    ),
     entry(
         "EVP_MD_CTX_new",
         "EVP_DigestInit",
@@ -4876,6 +4929,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         "1.0.2",
         DOC_1_0_2,
         Plain,
+    ),
+    // Card AO10-OpenSSL-Wave-22.
+    entry(
+        "EVP_MD_CTX_set_pkey_ctx",
+        "EVP_DigestInit",
+        "1.1.1",
+        SINCE_1_1_1,
+        Retains { item: 1, holder: 0 },
     ),
     // Card AD10-OpenSSL-Wave-11.
     entry(
@@ -5025,6 +5086,30 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
     ),
     // Card AD10-OpenSSL-Wave-11.
     entry("EVP_MD_xof", "EVP_DigestInit", "3.5", DOC_3_5, Plain),
+    // Card AO10-OpenSSL-Wave-22.
+    entry(
+        "EVP_PKEY_asn1_copy",
+        "EVP_PKEY_ASN1_METHOD",
+        "1.1.1",
+        DOC_1_1_1,
+        Plain,
+    ),
+    // Card AO10-OpenSSL-Wave-22.
+    entry(
+        "EVP_PKEY_asn1_free",
+        "EVP_PKEY_ASN1_METHOD",
+        "3.0",
+        DOC_3_0,
+        Release(0, Nullable),
+    ),
+    // Card AO10-OpenSSL-Wave-22.
+    entry(
+        "EVP_PKEY_asn1_new",
+        "EVP_PKEY_ASN1_METHOD",
+        "1.1.1",
+        DOC_1_1_1,
+        Constructor,
+    ),
     with(
         "EVP_PKEY_free",
         "EVP_PKEY_new",
@@ -5043,6 +5128,56 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         "1.1.1",
         DOC_1_1_1,
         BorrowedResult(0, Nullable),
+    ),
+    // Card AO10-OpenSSL-Wave-22.
+    with(
+        "EVP_PKEY_get_raw_private_key",
+        "EVP_PKEY_new",
+        "1.1.1",
+        DOC_1_1_1,
+        Plain,
+        EVP_DISPATCH_ONLY,
+    ),
+    // Card AO10-OpenSSL-Wave-22.
+    with(
+        "EVP_PKEY_get_raw_public_key",
+        "EVP_PKEY_new",
+        "1.1.1",
+        SINCE_1_1_1,
+        Plain,
+        EVP_DISPATCH_ONLY,
+    ),
+    // Card AO10-OpenSSL-Wave-22.
+    entry(
+        "EVP_PKEY_meth_copy",
+        "EVP_PKEY_meth_new",
+        "1.0.2",
+        DOC_1_0_2,
+        Plain,
+    ),
+    // Card AO10-OpenSSL-Wave-22.
+    entry(
+        "EVP_PKEY_meth_find",
+        "EVP_PKEY_meth_new",
+        "1.0.2",
+        DOC_1_0_2,
+        Plain,
+    ),
+    // Card AO10-OpenSSL-Wave-22.
+    entry(
+        "EVP_PKEY_meth_free",
+        "EVP_PKEY_meth_new",
+        "3.0",
+        DOC_3_0,
+        Release(0, Nullable),
+    ),
+    // Card AO10-OpenSSL-Wave-22.
+    entry(
+        "EVP_PKEY_meth_new",
+        "EVP_PKEY_meth_new",
+        "1.0.2",
+        DOC_1_0_2,
+        Constructor,
     ),
     // Card Q6-OpenSSL-EVP-X509.
     with(
@@ -5089,6 +5224,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         SINCE_3_0_0,
         Plain,
         EX_DATA_ONLY,
+    ),
+    // Card AO10-OpenSSL-Wave-22.
+    entry(
+        "EVP_get_digestbyname",
+        "EVP_DigestInit",
+        "1.0.2",
+        DOC_1_0_2,
+        Plain,
     ),
     // Card MISSING-CONTRACTS-53.
     entry("EVP_md5", "EVP_DigestInit", "1.0.2", DOC_1_0_2, Plain),

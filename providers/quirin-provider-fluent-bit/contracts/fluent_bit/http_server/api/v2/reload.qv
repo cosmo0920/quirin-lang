@@ -30,3 +30,20 @@ contract {
     ensures normal resource_borrowed(config);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AO7,
+// `src/http_server/api/v2/reload.c:135-169`, `static`, unique):
+// - `handle_get_reload_status`: packs `config->hot_reloaded_count` into a
+//   stack-local `msgpack_sbuffer`, exports it to JSON via
+//   `flb_msgpack_raw_to_json_sds`, destroys `mp_sbuf`, copies the payload into
+//   `response` via `flb_hs_response_set_payload` (or sets status 500 and
+//   commits on error), destroys `out_buf`, and returns status. Borrows
+//   `response` and `config`.
+extern fn handle_get_reload_status(response: ptr<mut, u8>,
+                                   config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(response);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

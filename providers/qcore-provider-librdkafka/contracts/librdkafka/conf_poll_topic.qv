@@ -769,3 +769,34 @@ contract {
     ensures normal resource_borrowed(cntp);
     ensures normal resource_return_none();
 };
+
+// Card AO8, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/librdkafka-2.15.0/src/rdkafka.c:7136-7138,7166-7172,7205-7207`,
+// `rdkafka.h:816,1839,1858`):
+// - `rd_kafka_errno` (`rdkafka.c:7136-7138`): returns thread-local `errno`
+//   (`int`, `i32`). Allocates, frees, and retains nothing.
+// - `rd_kafka_Uuid_copy` (`rdkafka.c:7166-7172`): allocates a new
+//   `rd_kafka_Uuid_t` via `rd_kafka_Uuid_new` (`rd_calloc`), copies `uuid`'s
+//   fields and `base64str` without freeing or retaining `uuid`, and returns
+//   the caller-owned copy (nullable). Borrows `uuid`.
+// - `rd_kafka_Uuid_destroy` (`rdkafka.c:7205-7207`): calls `rd_free(uuid)`.
+//   Releases `uuid` (`nullable`); returns `unit`.
+extern fn rd_kafka_errno() -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+extern fn rd_kafka_Uuid_copy(uuid: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(uuid);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn rd_kafka_Uuid_destroy(uuid: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(uuid, nullable);
+    ensures normal resource_return_none();
+};

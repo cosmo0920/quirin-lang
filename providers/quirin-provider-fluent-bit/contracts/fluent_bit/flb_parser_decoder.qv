@@ -150,3 +150,46 @@ contract {
     ensures normal resource_borrowed(section);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AO6):
+// - `merge_record_and_extra_keys` (`src/flb_parser_decoder.c:149-209`, static,
+//   unique): unpacks `extra_buf` and `in_buf` into temporary `msgpack_unpacked`
+//   contexts (destroyed on every path); returns `-1` if `extra_buf` fails to
+//   unpack without writing `*out_buf` or `*out_size`; otherwise packs the
+//   merged map into a fresh `msgpack_sbuffer`, writes the caller-owned buffer
+//   to `*out_buf` (`nullable`) and its byte length to `*out_size`, and returns
+//   `0`. Borrows `in_buf`, `in_size`, `extra_buf`, and `extra_size`.
+// - `get_decoder_key_context` (`src/flb_parser_decoder.c:555-601`, static,
+//   unique): looks up an existing `struct flb_parser_dec` for `key_name` in
+//   `list`, or allocates and links a new one into `list` (freeing partials on
+//   error and returning `NULL`), returning a handle owned by `list`. Borrows
+//   `key_name`, `key_len`, and `list`.
+extern fn merge_record_and_extra_keys(in_buf: ptr<const, u8>,
+                                      in_size: usize,
+                                      extra_buf: ptr<const, u8>,
+                                      extra_size: usize,
+                                      out_buf: ptr<mut, ptr<mut, u8>>,
+                                      out_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(in_buf);
+    ensures normal resource_borrowed(in_size);
+    ensures normal resource_borrowed(extra_buf);
+    ensures normal resource_borrowed(extra_size);
+    ensures normal resource_on_return(eq, 0, resource_out(out_buf, nullable));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_buf));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_on_return(eq, 0, resource_written(out_size));
+    ensures normal resource_return_none();
+};
+
+extern fn get_decoder_key_context(key_name: ptr<const, u8>,
+                                  key_len: i32,
+                                  list: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(key_name);
+    ensures normal resource_borrowed(key_len);
+    ensures normal resource_borrowed(list);
+    ensures normal resource_return_borrowed_from(list, nullable);
+};

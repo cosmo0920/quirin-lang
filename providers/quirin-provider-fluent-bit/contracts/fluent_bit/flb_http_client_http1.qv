@@ -140,3 +140,41 @@ contract {
     ensures normal resource_borrowed(headers);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AO5):
+// - `compose_request_line` (`src/flb_http_client_http1.c:584-644`, static,
+//   unique across tree): formats the HTTP/1.x request line into `*output_buffer`
+//   via `cfl_sds_printf(output_buffer, ...)` (moving `*output_buffer` in place
+//   without leaking on failure) and writes `*output_buffer = sds_result` only
+//   when `sds_result != NULL`; borrows `output_buffer` and `request`, invokes
+//   no callbacks, returns `0` or `-1`.
+// - `compose_header_line` (`src/flb_http_client_http1.c:646-678`, static,
+//   unique across tree): validates `name`/`value` via `flb_http_header_validate`
+//   and appends `"name: value\r\n"` via `cfl_sds_printf(output_buffer, ...)`
+//   (moving `*output_buffer` in place without leaking on failure); borrows all
+//   arguments, invokes no callbacks, returns `0` or `-1`.
+extern fn compose_request_line(output_buffer: ptr<mut, ptr<mut, u8>>,
+                               request: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(output_buffer);
+    ensures normal resource_slot_moved(output_buffer, nullable);
+    ensures normal resource_borrowed(request);
+    ensures normal resource_return_none();
+};
+
+extern fn compose_header_line(output_buffer: ptr<mut, ptr<mut, u8>>,
+                              name: ptr<mut, u8>,
+                              name_length: usize,
+                              value: ptr<mut, u8>,
+                              value_length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(output_buffer);
+    ensures normal resource_slot_moved(output_buffer, nullable);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(name_length);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(value_length);
+    ensures normal resource_return_none();
+};

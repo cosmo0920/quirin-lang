@@ -97,3 +97,16 @@ contract {
     ensures normal resource_borrowed(stream_id);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AO7,
+// `src/multiline/flb_ml_stream.c:166-180`, `static`, unique):
+// - `stream_group_init`: initializes `&stream->groups` via `mk_list_init` and
+//   creates and links the default group via `stream_group_create(stream, NULL, 0)`
+//   (freed when `stream` is destroyed by `flb_ml_stream_destroy`), returning `0`
+//   or `-1`. Borrows `stream`.
+extern fn stream_group_init(stream: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(stream);
+    ensures normal resource_return_none();
+};

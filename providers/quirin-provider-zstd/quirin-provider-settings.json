@@ -1,0 +1,288 @@
+{
+  "checkers": [
+    {
+      "functions": [
+        "ZSTD_CCtx_reset",
+        "ZSTD_CCtx_setParameter",
+        "ZSTD_CStreamInSize",
+        "ZSTD_CStreamOutSize",
+        "ZSTD_DCtx_reset",
+        "ZSTD_DCtx_setParameter",
+        "ZSTD_DStreamInSize",
+        "ZSTD_DStreamOutSize",
+        "ZSTD_compress",
+        "ZSTD_compressBound",
+        "ZSTD_compressStream2",
+        "ZSTD_createCCtx",
+        "ZSTD_decompress",
+        "ZSTD_decompressStream",
+        "ZSTD_findFrameCompressedSize",
+        "ZSTD_freeCCtx",
+        "ZSTD_freeDCtx",
+        "ZSTD_getErrorCode",
+        "ZSTD_getErrorName",
+        "ZSTD_getFrameContentSize",
+        "ZSTD_isError",
+        "ZSTD_versionNumber",
+        "ZSTD_versionString"
+      ],
+      "module": "zstd/zstd.qv",
+      "package": "checkers/zstd-check"
+    }
+  ],
+  "crate": {
+    "contracts": "contracts",
+    "dependencies": [],
+    "modules": [
+      "zstd/zstd.qv"
+    ],
+    "name": "quirin-provider-zstd",
+    "namespace": "zstd",
+    "published": {},
+    "resource_view": [
+      "zstd/zstd.qv"
+    ],
+    "version": "0.1.0"
+  },
+  "functions": [
+    {
+      "arity": 2,
+      "function": "ZSTD_CCtx_reset",
+      "module": "zstd/zstd.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u32"
+      ],
+      "result": "usize",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ZSTD_CCtx_setParameter",
+      "module": "zstd/zstd.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u32",
+        "i32"
+      ],
+      "result": "usize",
+      "variadic": false
+    },
+    {
+      "arity": 0,
+      "function": "ZSTD_CStreamInSize",
+      "module": "zstd/zstd.qv",
+      "parameters": [],
+      "result": "usize",
+      "variadic": false
+    },
+    {
+      "arity": 0,
+      "function": "ZSTD_CStreamOutSize",
+      "module": "zstd/zstd.qv",
+      "parameters": [],
+      "result": "usize",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ZSTD_DCtx_reset",
+      "module": "zstd/zstd.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u32"
+      ],
+      "result": "usize",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ZSTD_DCtx_setParameter",
+      "module": "zstd/zstd.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u32",
+        "i32"
+      ],
+      "result": "usize",
+      "variadic": false
+    },
+    {
+      "arity": 0,
+      "function": "ZSTD_DStreamInSize",
+      "module": "zstd/zstd.qv",
+      "parameters": [],
+      "result": "usize",
+      "variadic": false
+    },
+    {
+      "arity": 0,
+      "function": "ZSTD_DStreamOutSize",
+      "module": "zstd/zstd.qv",
+      "parameters": [],
+      "result": "usize",
+      "variadic": false
+    },
+    {
+      "arity": 5,
+      "function": "ZSTD_compress",
+      "module": "zstd/zstd.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "usize",
+        "ptr<const, u8>",
+        "usize",
+        "i32"
+      ],
+      "result": "usize",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ZSTD_compressBound",
+      "module": "zstd/zstd.qv",
+      "parameters": [
+        "usize"
+      ],
+      "result": "usize",
+      "variadic": false
+    },
+    {
+      "arity": 4,
+      "function": "ZSTD_compressStream2",
+      "module": "zstd/zstd.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "u32"
+      ],
+      "result": "usize",
+      "variadic": false
+    },
+    {
+      "arity": 0,
+      "function": "ZSTD_createCCtx",
+      "module": "zstd/zstd.qv",
+      "parameters": [],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 4,
+      "function": "ZSTD_decompress",
+      "module": "zstd/zstd.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "usize",
+        "ptr<const, u8>",
+        "usize"
+      ],
+      "result": "usize",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ZSTD_decompressStream",
+      "module": "zstd/zstd.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "usize",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ZSTD_findFrameCompressedSize",
+      "module": "zstd/zstd.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "usize"
+      ],
+      "result": "usize",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ZSTD_freeCCtx",
+      "module": "zstd/zstd.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "usize",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ZSTD_freeDCtx",
+      "module": "zstd/zstd.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "usize",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ZSTD_getErrorCode",
+      "module": "zstd/zstd.qv",
+      "parameters": [
+        "usize"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ZSTD_getErrorName",
+      "module": "zstd/zstd.qv",
+      "parameters": [
+        "usize"
+      ],
+      "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ZSTD_getFrameContentSize",
+      "module": "zstd/zstd.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "usize"
+      ],
+      "result": "u64",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ZSTD_isError",
+      "module": "zstd/zstd.qv",
+      "parameters": [
+        "usize"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 0,
+      "function": "ZSTD_versionNumber",
+      "module": "zstd/zstd.qv",
+      "parameters": [],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 0,
+      "function": "ZSTD_versionString",
+      "module": "zstd/zstd.qv",
+      "parameters": [],
+      "result": "ptr<const, u8>",
+      "variadic": false
+    }
+  ],
+  "overrides": [],
+  "provider_class": "repository_provider",
+  "schema_version": 1
+}

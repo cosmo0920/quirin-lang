@@ -1211,6 +1211,18 @@
       "pinned_at": "2026-10-25T18:10:00Z"
     },
     {
+      "function": "pthread_attr_destroy",
+      "module": "libc/pthread_mutex.qv",
+      "contract_sha256": "d76dcb4ddc9053c462cd1e14531db7ea38c8acaf5e28a5624ec4ec3346f28064",
+      "pinned_at": "2026-12-26T05:12:54Z"
+    },
+    {
+      "function": "pthread_attr_init",
+      "module": "libc/pthread_mutex.qv",
+      "contract_sha256": "679bc6590e3e5f021305afb1a39c9afc00aeb5d9c22738888f3e3fbae0332aa8",
+      "pinned_at": "2026-12-26T05:12:54Z"
+    },
+    {
       "function": "pthread_attr_setdetachstate",
       "module": "libc/threads.qv",
       "contract_sha256": "9b1bce57ad14220dc0ee1c6418eedc599b6da2e983d90fb3fbc157faf9eac26e",
@@ -1221,6 +1233,12 @@
       "module": "libc/threads.qv",
       "contract_sha256": "d1202f17168503b47d18a6bbc4939a34ffd890b66c2fc8f8dda72485cfae7f88",
       "pinned_at": "2026-11-04T16:14:29Z"
+    },
+    {
+      "function": "pthread_cond_broadcast",
+      "module": "libc/pthread_mutex.qv",
+      "contract_sha256": "0132505ce43eaea0685e25713033fa4d46f81854e922e5d99cb6d2cc3b67d7a4",
+      "pinned_at": "2026-12-26T05:12:54Z"
     },
     {
       "function": "pthread_cond_destroy",
@@ -1251,6 +1269,24 @@
       "module": "libc/pthread_sync.qv",
       "contract_sha256": "b37cb296050923ca642c162a06360f721e220d340e1e5e6ff50f265a005cdd74",
       "pinned_at": "2026-10-25T18:10:00Z"
+    },
+    {
+      "function": "pthread_condattr_destroy",
+      "module": "libc/pthread_mutex.qv",
+      "contract_sha256": "8fb89de1929367e3f4097067c4551072f5cd5e046f43790840d7dde5c1555aaa",
+      "pinned_at": "2026-12-26T05:12:54Z"
+    },
+    {
+      "function": "pthread_condattr_init",
+      "module": "libc/pthread_mutex.qv",
+      "contract_sha256": "7cbcf54f91fc13163b7b94d551c49081bd77ea1f23987da44945c9bd2b55928f",
+      "pinned_at": "2026-12-26T05:12:54Z"
+    },
+    {
+      "function": "pthread_condattr_setclock",
+      "module": "libc/pthread_mutex.qv",
+      "contract_sha256": "42cf4cc584652a02e89d17b819a440c1c7174d2dc1010bca33bc9641a4e68787",
+      "pinned_at": "2026-12-26T05:12:54Z"
     },
     {
       "function": "pthread_equal",
@@ -1289,16 +1325,52 @@
       "pinned_at": "2026-10-25T18:10:00Z"
     },
     {
+      "function": "pthread_mutex_destroy",
+      "module": "libc/pthread_mutex.qv",
+      "contract_sha256": "2dc6c8dfff17d86914165901c94bcfa62177ec7208e30b2ae9d00e089f45de8d",
+      "pinned_at": "2026-12-26T05:12:54Z"
+    },
+    {
+      "function": "pthread_mutex_init",
+      "module": "libc/pthread_mutex.qv",
+      "contract_sha256": "8b211d5debd797b05ee4aeb076467d39caceb2038f654033855f9614c82b20a4",
+      "pinned_at": "2026-12-26T05:12:54Z"
+    },
+    {
       "function": "pthread_mutex_lock",
       "module": "libc/pthread_mutex.qv",
       "contract_sha256": "4e9a0d63356ce1dfa2a3b52a95533ea94e7d53acb2a2639ca5c66cdf8ede7e7c",
       "pinned_at": "2026-10-25T18:10:00Z"
     },
     {
+      "function": "pthread_mutex_trylock",
+      "module": "libc/pthread_mutex.qv",
+      "contract_sha256": "d2169a8839d0ac222edb84ebdb1e24f64ffbad5f3cfb05660d81b5c9f3e7b8b8",
+      "pinned_at": "2026-12-26T05:12:54Z"
+    },
+    {
       "function": "pthread_mutex_unlock",
       "module": "libc/pthread_mutex.qv",
       "contract_sha256": "10ca8768c486406e29d97f6dd13213f0d33a58dfb808662bee1798b6a7c3551e",
       "pinned_at": "2026-10-25T18:10:00Z"
+    },
+    {
+      "function": "pthread_mutexattr_destroy",
+      "module": "libc/pthread_mutex.qv",
+      "contract_sha256": "e1336e4d1d7826b32a658a86e739637dc87497cba2a5b957b6a91fa7d63db8f6",
+      "pinned_at": "2026-12-26T05:12:54Z"
+    },
+    {
+      "function": "pthread_mutexattr_init",
+      "module": "libc/pthread_mutex.qv",
+      "contract_sha256": "3725fa37ecb3888fee3127fc23e6c262c3d7c8b608d94519f8e5e0b85305b742",
+      "pinned_at": "2026-12-26T05:12:54Z"
+    },
+    {
+      "function": "pthread_mutexattr_settype",
+      "module": "libc/pthread_mutex.qv",
+      "contract_sha256": "1183c4f024f5c04caec752161fae4f1e77d990fa9fa79516b751922df94f410d",
+      "pinned_at": "2026-12-26T05:12:54Z"
     },
     {
       "function": "pthread_once",

@@ -418,3 +418,21 @@ contract {
     ensures normal resource_borrowed(signals);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AO6):
+// - `parse_processors` (`src/flb_router_config.c:464-525`, static, unique):
+//   parses an array `variant` of processor kvlists, allocating each
+//   `struct flb_route_processor`, copying its name and properties, freeing
+//   partial allocations on failure (returning `-1`), and linking completed
+//   nodes into `out_list` via `cfl_list_add` (returning `0`). Never frees or
+//   retains caller parameters; borrows `variant`, `out_list`, and `config`.
+extern fn parse_processors(variant: ptr<mut, u8>,
+                           out_list: ptr<mut, u8>,
+                           config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(variant);
+    ensures normal resource_borrowed(out_list);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

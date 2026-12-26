@@ -100,6 +100,17 @@ pub const BUILTIN_CARES_THREADS_LOCKS_QV: &str = include_str!(
     "../../../providers/quirin-parallel-provider-cares/contracts/cares/threads_locks.qv"
 );
 
+/// Built-in flb_libco, nghttp2, and zstd parallel-race contracts.
+pub const BUILTIN_FLB_LIBCO_CORO_PARALLEL_QV: &str = include_str!(
+    "../../../providers/quirin-parallel-provider-flb-libco/contracts/flb_libco/coro_parallel.qv"
+);
+pub const BUILTIN_NGHTTP2_SESSION_PARALLEL_QV: &str = include_str!(
+    "../../../providers/quirin-parallel-provider-nghttp2/contracts/nghttp2/session_parallel.qv"
+);
+pub const BUILTIN_ZSTD_PARALLEL_QV: &str = include_str!(
+    "../../../providers/quirin-parallel-provider-zstd/contracts/zstd/zstd_parallel.qv"
+);
+
 /// One parsed, parameter-validated `quant #parallel` clause.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum ParallelClause {
@@ -1197,6 +1208,24 @@ const REGISTERED_PARALLEL_PROVIDERS: &[ParallelProviderEntry] = &[
         crate_name: "quirin-parallel-provider-cares",
         logical_path: "providers/quirin-parallel-provider-cares/contracts/cares/threads_locks.qv",
         source: BUILTIN_CARES_THREADS_LOCKS_QV,
+    },
+    ParallelProviderEntry {
+        short_name: "flb-libco",
+        crate_name: "quirin-parallel-provider-flb-libco",
+        logical_path: "providers/quirin-parallel-provider-flb-libco/contracts/flb_libco/coro_parallel.qv",
+        source: BUILTIN_FLB_LIBCO_CORO_PARALLEL_QV,
+    },
+    ParallelProviderEntry {
+        short_name: "nghttp2",
+        crate_name: "quirin-parallel-provider-nghttp2",
+        logical_path: "providers/quirin-parallel-provider-nghttp2/contracts/nghttp2/session_parallel.qv",
+        source: BUILTIN_NGHTTP2_SESSION_PARALLEL_QV,
+    },
+    ParallelProviderEntry {
+        short_name: "zstd",
+        crate_name: "quirin-parallel-provider-zstd",
+        logical_path: "providers/quirin-parallel-provider-zstd/contracts/zstd/zstd_parallel.qv",
+        source: BUILTIN_ZSTD_PARALLEL_QV,
     },
 ];
 

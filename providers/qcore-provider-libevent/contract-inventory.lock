@@ -697,8 +697,8 @@
       "sha256": "6635b0d4037c727251abe9cbd3907bb925b628bc9fd6a1d5d0b3f25073f245a9"
     },
     "monkey/mk_config.qv": {
-      "clause_count": 19,
-      "declaration_count": 6,
+      "clause_count": 29,
+      "declaration_count": 8,
       "declarations": [
         {
           "clauses": 4,
@@ -770,13 +770,50 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "mk_config_print_error_msg",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              {
+                "released": {
+                  "nullable": false
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "mk_config_listener_add",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "derived": {
+                "const_dropped": false,
+                "extent": "borrowed",
+                "nullable": true,
+                "parameter": 3
+              }
+            }
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "1d7677af15e6a782e3daac09e39125a4604250d07984567fa590aa11e36c0168"
+      "sha256": "35dd7b2d23e0bc99854e369c30d1f791dc5498bd759d3108a5dc98341980c348"
     },
     "monkey/mk_event.qv": {
       "clause_count": 23,
@@ -987,8 +1024,8 @@
       "sha256": "7a0bd6ed61d9a24285482daa60feba41092463368e93753756488eb06c014906"
     },
     "monkey/mk_http_parser.qv": {
-      "clause_count": 36,
-      "declaration_count": 7,
+      "clause_count": 43,
+      "declaration_count": 8,
       "declarations": [
         {
           "clauses": 3,
@@ -1069,13 +1106,28 @@
           "name": "mk_http_parser_chunked_decode",
           "resource_mode": null,
           "resource_table": "relational"
+        },
+        {
+          "clauses": 7,
+          "name": "mk_http_parser_ok",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "f9697eb28ded4caba63dc9db4fc6efb846e0fccb30cb93ec142396f2082b9c2c"
+      "sha256": "c5c354250163578955d398f0f21ee3031ed244cb4a99a4c3438e796bff8a7ae8"
     },
     "monkey/mk_http_thread.qv": {
       "clause_count": 2,
@@ -1305,8 +1357,8 @@
       "sha256": "c10939c25bac4f3e543106de82648089aaa8ad2e0c6c37065f5a465ffef25eb7"
     },
     "monkey/mk_rconf.qv": {
-      "clause_count": 24,
-      "declaration_count": 7,
+      "clause_count": 38,
+      "declaration_count": 10,
       "declarations": [
         {
           "clauses": 3,
@@ -1420,13 +1472,51 @@
             }
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "mk_rconf_read",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "mk_rconf_section_entry_add",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "mk_rconf_meta_add",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "85cbe080ddd275d9a75fa713eaf758d2b3b693d121e3e3f0d53860f00216beec"
+      "sha256": "347e586ad8e1e9f2a9bd08e2d142b10c3b9f5a4ba657992ba4f045048ed30eb1"
     },
     "monkey/mk_socket.qv": {
       "clause_count": 51,
@@ -2295,8 +2385,8 @@
       "sha256": "ca68fd35d557accac10dfb043d60e57fa096aeb97c53de09a38416e1f8c25303"
     },
     "monkey/server_core.qv": {
-      "clause_count": 233,
-      "declaration_count": 57,
+      "clause_count": 290,
+      "declaration_count": 71,
       "declarations": [
         {
           "clauses": 3,
@@ -2997,13 +3087,181 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "mk_http_error",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "mk_http_session_remove",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "mk_http_request_end",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "mk_request_premature_close",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "mk_http_request_free",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "mk_http_request_prepare",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "mk_http_request_free_list",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "mk_http_point_header",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "mk_http_request_ka_next",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "mk_clock_log_set_time",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "mk_clock_headers_preset",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "mk_sched_conn_timeout_add",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "mk_sched_conn_timeout_del",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 2,
+          "name": "mk_sched_get_thread_conf",
+          "resource_mode": {
+            "parameters": [],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "8464f61b75d04331fc7ee4dffdcd8e680f2dffa785cd2c1ad809e40dcf99abd0"
+      "sha256": "8175fa9c6cc5a914eb42c6d8690bc32ba770f9469784ef64c57a47ba46dc8c2c"
     },
     "monkey/string.qv": {
       "clause_count": 3,

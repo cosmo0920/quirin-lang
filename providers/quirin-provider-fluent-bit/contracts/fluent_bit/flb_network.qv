@@ -750,3 +750,52 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AO6):
+// - `net_connect_sync` (`src/flb_network.c:457-536`, static, unique): sets
+//   `fd` non-blocking, calls `connect(fd, addr, addrlen)` and `poll(2)` up to
+//   `connect_timeout` seconds, restores blocking mode, and returns `0` or `-1`
+//   without closing `fd` or allocating/retaining any pointer. Borrows all args.
+// - `net_connect_async` (`src/flb_network.c:542-702`, static, unique): calls
+//   `connect(fd, addr, addrlen)`, registers `&u_conn->event` on `u_conn->evl`,
+//   temporarily assigns `u_conn->coroutine = async_ctx` across
+//   `flb_coro_yield` and clears `u_conn->coroutine = NULL` immediately on
+//   resume, removes the event, and returns `0` or `-1` without closing `fd`
+//   or retaining any parameter past return. Borrows all arguments.
+extern fn net_connect_sync(fd: i32,
+                           addr: ptr<const, u8>,
+                           addrlen: u32,
+                           host: ptr<mut, u8>,
+                           port: i32,
+                           connect_timeout: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_borrowed(addr);
+    ensures normal resource_borrowed(addrlen);
+    ensures normal resource_borrowed(host);
+    ensures normal resource_borrowed(port);
+    ensures normal resource_borrowed(connect_timeout);
+    ensures normal resource_return_none();
+};
+
+extern fn net_connect_async(fd: i32,
+                            addr: ptr<const, u8>,
+                            addrlen: u32,
+                            host: ptr<mut, u8>,
+                            port: i32,
+                            connect_timeout: i32,
+                            async_ctx: ptr<mut, u8>,
+                            u_conn: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_borrowed(addr);
+    ensures normal resource_borrowed(addrlen);
+    ensures normal resource_borrowed(host);
+    ensures normal resource_borrowed(port);
+    ensures normal resource_borrowed(connect_timeout);
+    ensures normal resource_borrowed(async_ctx);
+    ensures normal resource_borrowed(u_conn);
+    ensures normal resource_return_none();
+};

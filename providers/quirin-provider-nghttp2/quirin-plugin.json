@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "checkers": [
+    {
+      "functions": [
+        "nghttp2_is_fatal",
+        "nghttp2_session_callbacks_del",
+        "nghttp2_session_callbacks_set_on_begin_headers_callback",
+        "nghttp2_session_callbacks_set_on_data_chunk_recv_callback",
+        "nghttp2_session_callbacks_set_on_frame_recv_callback",
+        "nghttp2_session_callbacks_set_on_header_callback",
+        "nghttp2_session_callbacks_set_on_invalid_header_callback",
+        "nghttp2_session_callbacks_set_on_stream_close_callback",
+        "nghttp2_session_callbacks_set_send_callback",
+        "nghttp2_session_client_new",
+        "nghttp2_session_del",
+        "nghttp2_session_mem_recv",
+        "nghttp2_session_send",
+        "nghttp2_session_server_new",
+        "nghttp2_session_set_stream_user_data",
+        "nghttp2_session_want_read",
+        "nghttp2_session_want_write",
+        "nghttp2_strerror",
+        "nghttp2_submit_request",
+        "nghttp2_submit_rst_stream",
+        "nghttp2_submit_settings",
+        "nghttp2_submit_trailer"
+      ],
+      "module": "nghttp2/session.qv",
+      "package": "checkers/nghttp2-check"
+    }
+  ],
+  "overrides": []
+}

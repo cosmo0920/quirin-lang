@@ -1,0 +1,259 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Resource-custody contracts for Zstandard (`lib/zstd-1.5.7/lib/zstd.h`,
+// `lib/common/zstd_common.c`, `lib/common/error_private.c`,
+// `lib/compress/zstd_compress.c`, `lib/decompress/zstd_decompress.c`).
+//
+// - `ZSTD_createCCtx` / `ZSTD_createDCtx` allocate heap-owned contexts
+//   (returning `NULL` on allocation failure); `ZSTD_freeCCtx` / `ZSTD_freeDCtx`
+//   release them and explicitly accept `NULL` as a no-op returning `0`.
+// - Error helpers (`ZSTD_isError`, `ZSTD_getErrorName`, `ZSTD_getErrorCode`),
+//   version helpers (`ZSTD_versionNumber`, `ZSTD_versionString`), frame/bound
+//   queries, and streaming buffer-size queries are read-only / scalar helpers;
+//   string returns point to static string literals.
+// - One-shot (`ZSTD_compress`, `ZSTD_decompress`), streaming
+//   (`ZSTD_compressStream2`, `ZSTD_decompressStream`), parameter-setting, and
+//   reset APIs borrow all caller-supplied contexts and buffers without
+//   transferring ownership.
+// - Non-negative enums (`ZSTD_ErrorCode`, `ZSTD_cParameter`, `ZSTD_dParameter`,
+//   `ZSTD_ResetDirective`, `ZSTD_EndDirective`) project to `u32`; `size_t`
+//   projects to `usize`; `unsigned long long` projects to `u64`.
+
+module contract;
+
+// `lib/common/zstd_common.c:35`: returns 1 if `result` encodes an error, 0 otherwise.
+extern fn ZSTD_isError(result: usize) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(result);
+    ensures normal resource_return_none();
+};
+
+// `lib/common/zstd_common.c:39`, `lib/common/error_private.c:15-64`:
+// returns static error string literal for `result`.
+extern fn ZSTD_getErrorName(result: usize) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(result);
+    ensures normal resource_return_none();
+};
+
+// `lib/common/zstd_common.c:43`: converts `functionResult` to `ZSTD_ErrorCode` (`u32`).
+extern fn ZSTD_getErrorCode(functionResult: usize) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(functionResult);
+    ensures normal resource_return_none();
+};
+
+// `lib/decompress/zstd_decompress.c:324-343`: releases a heap-allocated
+// `ZSTD_DCtx`; leading `if (dctx==NULL) return 0;` makes `NULL` a no-op.
+extern fn ZSTD_freeDCtx(dctx: ptr<mut, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(dctx, nullable);
+    ensures normal resource_return_none();
+};
+
+// `lib/compress/zstd_compress.c:97-124`: heap-allocates a `ZSTD_CCtx`
+// via `ZSTD_customMalloc`, returning `NULL` on failure.
+extern fn ZSTD_createCCtx() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_owned(nullable);
+};
+
+// `lib/compress/zstd_compress.c:181-191`: releases a heap-allocated
+// `ZSTD_CCtx`; leading `if (cctx==NULL) return 0;` makes `NULL` a no-op.
+extern fn ZSTD_freeCCtx(cctx: ptr<mut, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(cctx, nullable);
+    ensures normal resource_return_none();
+};
+
+// `lib/decompress/zstd_decompress.c:569-585`: inspects frame header in `src`
+// without taking ownership; returns decompressed size or sentinel `u64`.
+extern fn ZSTD_getFrameContentSize(src: ptr<const, u8>, srcSize: usize) -> u64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(src);
+    ensures normal resource_borrowed(srcSize);
+    ensures normal resource_return_none();
+};
+
+// `lib/decompress/zstd_decompress.c:809-812`: scans `src` to determine the
+// compressed size of the first frame without taking ownership.
+extern fn ZSTD_findFrameCompressedSize(src: ptr<const, u8>, srcSize: usize) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(src);
+    ensures normal resource_borrowed(srcSize);
+    ensures normal resource_return_none();
+};
+
+// `lib/compress/zstd_compress.c:70-74`: pure upper-bound calculation on `srcSize`.
+extern fn ZSTD_compressBound(srcSize: usize) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(srcSize);
+    ensures normal resource_return_none();
+};
+
+// `lib/compress/zstd_compress.c:5497-5514`: single-shot compression of `src`
+// into caller-owned `dst` using an internal temporary `ZSTD_CCtx`.
+extern fn ZSTD_compress(
+    dst: ptr<mut, u8>,
+    dstCapacity: usize,
+    src: ptr<const, u8>,
+    srcSize: usize,
+    compressionLevel: i32
+) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(dst);
+    ensures normal resource_borrowed(dstCapacity);
+    ensures normal resource_borrowed(src);
+    ensures normal resource_borrowed(srcSize);
+    ensures normal resource_borrowed(compressionLevel);
+    ensures normal resource_return_none();
+};
+
+// `lib/decompress/zstd_decompress.c:1203-1217`: single-shot decompression of
+// `src` into caller-owned `dst` using an internal temporary `ZSTD_DCtx`.
+extern fn ZSTD_decompress(
+    dst: ptr<mut, u8>,
+    dstCapacity: usize,
+    src: ptr<const, u8>,
+    compressedSize: usize
+) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(dst);
+    ensures normal resource_borrowed(dstCapacity);
+    ensures normal resource_borrowed(src);
+    ensures normal resource_borrowed(compressedSize);
+    ensures normal resource_return_none();
+};
+
+// `lib/decompress/zstd_decompress.c:2086+`: streaming decompression borrowing
+// `zds`, `output`, and `input`, updating `output->pos` and `input->pos` in place.
+extern fn ZSTD_decompressStream(
+    zds: ptr<mut, u8>,
+    output: ptr<mut, u8>,
+    input: ptr<mut, u8>
+) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(zds);
+    ensures normal resource_borrowed(output);
+    ensures normal resource_borrowed(input);
+    ensures normal resource_return_none();
+};
+
+// `lib/compress/zstd_compress.c:6447+`: streaming compression borrowing
+// `cctx`, `output`, and `input`, updating `output->pos` and `input->pos` in place.
+extern fn ZSTD_compressStream2(
+    cctx: ptr<mut, u8>,
+    output: ptr<mut, u8>,
+    input: ptr<mut, u8>,
+    endOp: u32
+) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cctx);
+    ensures normal resource_borrowed(output);
+    ensures normal resource_borrowed(input);
+    ensures normal resource_borrowed(endOp);
+    ensures normal resource_return_none();
+};
+
+// `lib/decompress/zstd_decompress.c:1906-1945`: updates scalar parameter on `dctx`.
+extern fn ZSTD_DCtx_setParameter(
+    dctx: ptr<mut, u8>,
+    param: u32,
+    value: i32
+) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(dctx);
+    ensures normal resource_borrowed(param);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};
+
+// `lib/compress/zstd_compress.c:708+`: updates scalar parameter on `cctx`.
+extern fn ZSTD_CCtx_setParameter(
+    cctx: ptr<mut, u8>,
+    param: u32,
+    value: i32
+) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cctx);
+    ensures normal resource_borrowed(param);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};
+
+// `lib/decompress/zstd_decompress.c:1947-1961`: resets session/parameters on
+// `dctx` in place without releasing `dctx` itself.
+extern fn ZSTD_DCtx_reset(dctx: ptr<mut, u8>, reset: u32) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(dctx);
+    ensures normal resource_borrowed(reset);
+    ensures normal resource_return_none();
+};
+
+// `lib/compress/zstd_compress.c:1367-1382`: resets session/parameters on
+// `cctx` in place without releasing `cctx` itself.
+extern fn ZSTD_CCtx_reset(cctx: ptr<mut, u8>, reset: u32) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cctx);
+    ensures normal resource_borrowed(reset);
+    ensures normal resource_return_none();
+};
+
+// `lib/common/zstd_common.c:23`: returns runtime library version number (`unsigned`).
+extern fn ZSTD_versionNumber() -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+// `lib/common/zstd_common.c:25`: returns static `ZSTD_VERSION_STRING` literal.
+extern fn ZSTD_versionString() -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+// `lib/compress/zstd_compress.c:5952`: returns recommended CStream input buffer size.
+extern fn ZSTD_CStreamInSize() -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+// `lib/compress/zstd_compress.c:5954-5957`: returns recommended CStream output buffer size.
+extern fn ZSTD_CStreamOutSize() -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+// `lib/decompress/zstd_decompress.c:1696`: returns recommended DStream input buffer size.
+extern fn ZSTD_DStreamInSize() -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+// `lib/decompress/zstd_decompress.c:1697`: returns recommended DStream output buffer size.
+extern fn ZSTD_DStreamOutSize() -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};

@@ -364,7 +364,27 @@ name = "quirin-bounds-provider-libc"
 version = "0.1.0"
 
 [[package]]
+name = "quirin-bounds-provider-miniz"
+version = "0.1.0"
+
+[[package]]
+name = "quirin-bounds-provider-snappy"
+version = "0.1.0"
+
+[[package]]
+name = "quirin-bounds-provider-zstd"
+version = "0.1.0"
+
+[[package]]
 name = "quirin-parallel-provider-cares"
+version = "0.1.0"
+dependencies = [
+ "quirin-parallel-provider-libc",
+ "quirin-parallel-provider-plugin",
+]
+
+[[package]]
+name = "quirin-parallel-provider-flb-libco"
 version = "0.1.0"
 dependencies = [
  "quirin-parallel-provider-libc",
@@ -387,6 +407,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "quirin-parallel-provider-nghttp2"
+version = "0.1.0"
+dependencies = [
+ "quirin-parallel-provider-libc",
+ "quirin-parallel-provider-plugin",
+]
+
+[[package]]
 name = "quirin-parallel-provider-plugin"
 version = "0.1.0"
 dependencies = [
@@ -400,6 +428,14 @@ dependencies = [
 name = "quirin-parallel-provider-windows"
 version = "0.1.0"
 dependencies = [
+ "quirin-parallel-provider-plugin",
+]
+
+[[package]]
+name = "quirin-parallel-provider-zstd"
+version = "0.1.0"
+dependencies = [
+ "quirin-parallel-provider-libc",
  "quirin-parallel-provider-plugin",
 ]
 
@@ -462,6 +498,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "quirin-provider-flb-libco"
+version = "0.1.0"
+dependencies = [
+ "qcore-schemas",
+ "quirin-provider-plugin",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "quirin-provider-flb-simd"
 version = "0.1.0"
 dependencies = [
@@ -484,6 +530,16 @@ name = "quirin-provider-fluent-otel-proto"
 version = "0.1.0"
 dependencies = [
  "quirin-provider-plugin",
+]
+
+[[package]]
+name = "quirin-provider-jansson"
+version = "0.1.0"
+dependencies = [
+ "qcore-schemas",
+ "quirin-provider-plugin",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -514,6 +570,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "quirin-provider-lwrb"
+version = "0.1.0"
+dependencies = [
+ "qcore-schemas",
+ "quirin-provider-plugin",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "quirin-provider-miniz"
 version = "0.1.0"
 dependencies = [
@@ -535,6 +601,16 @@ name = "quirin-provider-msgpack"
 version = "0.1.0"
 dependencies = [
  "quirin-provider-plugin",
+]
+
+[[package]]
+name = "quirin-provider-nghttp2"
+version = "0.1.0"
+dependencies = [
+ "qcore-schemas",
+ "quirin-provider-plugin",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -585,6 +661,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "quirin-provider-snappy"
+version = "0.1.0"
+dependencies = [
+ "qcore-schemas",
+ "quirin-provider-plugin",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "quirin-provider-sqlite"
 version = "0.1.0"
 dependencies = [
@@ -606,6 +692,16 @@ dependencies = [
 
 [[package]]
 name = "quirin-provider-yyjson"
+version = "0.1.0"
+dependencies = [
+ "qcore-schemas",
+ "quirin-provider-plugin",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "quirin-provider-zstd"
 version = "0.1.0"
 dependencies = [
  "qcore-schemas",

@@ -755,3 +755,49 @@ contract {
     ensures normal resource_borrowed(timeout);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AO5):
+// - `chunked_trailer_block_size` (`src/flb_http_client.c:344-377`, static,
+//   unique across tree): pure read-only scan of `buf[0..length)` for HTTP
+//   chunked trailers, writing scalar `*out_size` and `*out_trailer_size` on
+//   `FLB_HTTP_OK`; borrows all arguments and invokes no callbacks.
+// - `chunked_data_size` (`src/flb_http_client.c:379-496`, static, unique
+//   across tree): pure read-only parser of HTTP chunked transfer-encoding
+//   size header and body framing in `buf[0..length)`, writing scalar
+//   `*out_size` on `FLB_HTTP_OK`; borrows all arguments and invokes no
+//   callbacks.
+// - `add_host_and_content_length` (`src/flb_http_client.c:811-929`, static,
+//   unique across tree): formats temporary `host` (`flb_sds_t`) and optional
+//   `tmp` (`flb_malloc(32)`) buffers, adds `Host` and `Content-Length` headers
+//   by copy via `flb_http_add_header`, and destroys both temporary buffers on
+//   every exit path; borrows `c`, invokes no callbacks, returns `0` or `-1`.
+extern fn chunked_trailer_block_size(buf: ptr<mut, u8>,
+                                     length: usize,
+                                     out_size: ptr<mut, u8>,
+                                     out_trailer_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_borrowed(out_trailer_size);
+    ensures normal resource_return_none();
+};
+
+extern fn chunked_data_size(buf: ptr<mut, u8>,
+                            length: usize,
+                            out_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_return_none();
+};
+
+extern fn add_host_and_content_length(c: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_return_none();
+};

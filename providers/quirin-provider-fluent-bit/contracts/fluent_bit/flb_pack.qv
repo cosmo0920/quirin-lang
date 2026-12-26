@@ -697,3 +697,112 @@ contract {
     ensures normal resource_borrowed(val);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AO6):
+// - `key_exists_in_map` (`src/flb_pack.c:1063-1091`, static inline, unique):
+//   pure read-only scan of by-value `msgpack_object map` from `offset` for
+//   by-value `msgpack_object key`, returning `FLB_TRUE` or `FLB_FALSE`.
+//   Borrows all arguments.
+// - `flb_msgpack_gelf_key` (`src/flb_pack_gelf.c:23-110`, static, unique),
+//   `flb_msgpack_gelf_value` (`src/flb_pack_gelf.c:118-148`, static, unique),
+//   `flb_msgpack_gelf_value_ext` (`src/flb_pack_gelf.c:150-190`, static,
+//   unique), and `flb_msgpack_gelf_flatten` (`src/flb_pack_gelf.c:192-406`,
+//   static, unique): append GELF-formatted text into the caller-owned
+//   `flb_sds_t` slot `*s` via `flb_sds_cat`, `flb_sds_cat_utf8`, and
+//   `flb_sds_printf` (freeing any temporary `obj_prefix` in
+//   `flb_msgpack_gelf_flatten` on every path), updating `*s` on each
+//   successful growth and returning `*s` or `NULL` on allocation failure
+//   (leaving `*s` owned by caller). Follows the `flb_sds_cat_utf8` /
+//   `flb_sds_printf` slot-move contract (`sds_lifetime.qv`).
+// - `flb_msgpack_raw_to_gelf` (`src/flb_pack_gelf.c:788-827`, unique):
+//   unpacks `buf[0..buf_size]`, allocates `flb_sds_t s`, formats GELF via
+//   `flb_msgpack_to_gelf`, destroys `s` and `result` on error (returning
+//   `NULL`), or destroys `result` and returns the fresh caller-owned
+//   `flb_sds_t` (released by `flb_sds_destroy`). Borrows all arguments.
+extern fn key_exists_in_map(key: record,
+                            map: record,
+                            offset: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(offset);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_msgpack_gelf_key(s: ptr<mut, ptr<mut, u8>>,
+                               in_array: i32,
+                               prefix_key: ptr<const, u8>,
+                               prefix_key_len: i32,
+                               concat: i32,
+                               key: ptr<const, u8>,
+                               key_len: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(in_array);
+    ensures normal resource_borrowed(prefix_key);
+    ensures normal resource_borrowed(prefix_key_len);
+    ensures normal resource_borrowed(concat);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(key_len);
+    ensures normal resource_slot_moved(s, nonnull);
+    ensures normal resource_return_slot_pointee(s);
+};
+
+extern fn flb_msgpack_gelf_value(s: ptr<mut, ptr<mut, u8>>,
+                                 quote: i32,
+                                 val: ptr<const, u8>,
+                                 val_len: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(quote);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_borrowed(val_len);
+    ensures normal resource_slot_moved(s, nonnull);
+    ensures normal resource_return_slot_pointee(s);
+};
+
+extern fn flb_msgpack_gelf_value_ext(s: ptr<mut, ptr<mut, u8>>,
+                                     quote: i32,
+                                     val: ptr<const, u8>,
+                                     val_len: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(quote);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_borrowed(val_len);
+    ensures normal resource_slot_moved(s, nonnull);
+    ensures normal resource_return_slot_pointee(s);
+};
+
+extern fn flb_msgpack_gelf_flatten(s: ptr<mut, ptr<mut, u8>>,
+                                   o: ptr<mut, u8>,
+                                   prefix: ptr<const, u8>,
+                                   prefix_len: i32,
+                                   in_array: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(o);
+    ensures normal resource_borrowed(prefix);
+    ensures normal resource_borrowed(prefix_len);
+    ensures normal resource_borrowed(in_array);
+    ensures normal resource_slot_moved(s, nonnull);
+    ensures normal resource_return_slot_pointee(s);
+};
+
+extern fn flb_msgpack_raw_to_gelf(buf: ptr<mut, u8>,
+                                  buf_size: usize,
+                                  tm: ptr<mut, u8>,
+                                  fields: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(buf_size);
+    ensures normal resource_borrowed(tm);
+    ensures normal resource_borrowed(fields);
+    ensures normal resource_return_owned(nullable);
+};

@@ -183,3 +183,41 @@ contract {
     ensures normal resource_borrowed(data_point);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_encode_opentelemetry.c`, static helpers with unique
+// definitions across the tree):
+// - `initialize_exemplars_from_metadata` (`:452-512`): initializes
+//   `*out_exemplars = NULL` and `*out_count = 0`; when `"exemplars"` is absent
+//   or empty returns `0` with `*out_exemplars == NULL`; otherwise allocates an
+//   owned array of `Opentelemetry__Proto__Metrics__V1__Exemplar *` (cleaning up
+//   partial allocations and returning `-1` on error) and writes it to
+//   `*out_exemplars` on `0`. Borrows `point_metadata` and `out_count`
+//   (`size_t *`, spelled `ptr<mut, u8>`).
+// - `initialize_string_attribute` (`:2153-2201`): allocates an
+//   `Opentelemetry__Proto__Common__V1__KeyValue` and its `AnyValue` and string
+//   copies from `arena` via `cfl_arena_calloc`/`cfl_arena_strndup`, returning
+//   `NULL` on allocation failure. Borrows `arena`, `key`, and `value`; returns
+//   a nullable pointer borrowed from `arena`.
+extern fn initialize_exemplars_from_metadata(point_metadata: ptr<mut, u8>,
+                                             out_exemplars: ptr<mut, ptr<mut, u8>>,
+                                             out_count: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(point_metadata);
+    ensures normal resource_on_return(eq, 0, resource_out(out_exemplars, nullable));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_exemplars));
+    ensures normal resource_borrowed(out_count);
+    ensures normal resource_return_none();
+};
+
+extern fn initialize_string_attribute(arena: ptr<mut, u8>,
+                                      key: ptr<mut, u8>,
+                                      value: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(arena);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_borrowed_from(arena, nullable);
+};

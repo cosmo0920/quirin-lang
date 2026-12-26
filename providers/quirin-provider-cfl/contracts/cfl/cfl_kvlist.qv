@@ -346,3 +346,19 @@ contract {
     ensures normal resource_borrowed(parent);
     ensures normal resource_return_arena_or_owned(parent.arena, nullable);
 };
+
+// Card AO8, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cfl/src/cfl_kvlist.c:855-868`, `lib/cfl/include/cfl/cfl_kvlist.h:170`):
+// - `cfl_kvpair_take_value`: returns `NULL` if `pair == NULL`; otherwise
+//   detaches `value = pair->val`, clears `pair->val = NULL`, releases its
+//   container ownership link via `cfl_container_release_variant(value)`, and
+//   returns `value` without freeing `pair`. Because `cfl_kvlist_insert_s`
+//   enforces `list->arena == value->arena` and sets `pair->arena = list->arena`
+//   (`cfl_kvlist.c:449-492`), the returned variant is heap-owned when
+//   `pair->arena == NULL` and arena-borrowed from `pair->arena` otherwise.
+extern fn cfl_kvpair_take_value(pair: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pair);
+    ensures normal resource_return_arena_or_owned(pair.arena, nullable);
+};

@@ -1,0 +1,100 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+#import std.contract.bounds;
+
+// Fluent Bit compression wrapper array-bounds refinement contracts
+// (`c.array.refinement.v1`) for `src/flb_gzip.c`, `src/flb_zstd.c`, and
+// `src/flb_snappy.c`.
+//
+// Note: `flb_gzip_compress`, `flb_gzip_uncompress`, `flb_snappy_compress`, and
+// `flb_snappy_uncompress` are already declared in `fluent_bit/bounds.qv` and
+// are intentionally omitted here to avoid duplicate declarations.
+
+// --- GZip multi-member decompression (src/flb_gzip.c) ---
+
+extern fn flb_gzip_uncompress_multi(
+    in_data: ptr<mut, u8>,
+    in_len: usize,
+    out_data: ptr<mut, ptr<mut, u8>>,
+    out_len: ptr<mut, usize>,
+    in_remaining: ptr<mut, usize>
+) -> i32
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds {
+        extent #in_data >= #in_len;
+        out_le #in_remaining, #in_len;
+        ret_range -1..0;
+    };
+};
+
+// --- Zstandard compression & decompression (src/flb_zstd.c) ---
+
+extern fn flb_zstd_compress(
+    in_data: ptr<mut, u8>,
+    in_len: usize,
+    out_data: ptr<mut, ptr<mut, u8>>,
+    out_len: ptr<mut, usize>
+) -> i32
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds {
+        extent #in_data >= #in_len;
+        ret_range -1..0;
+    };
+};
+
+extern fn flb_zstd_uncompress(
+    in_data: ptr<mut, u8>,
+    in_len: usize,
+    out_data: ptr<mut, ptr<mut, u8>>,
+    out_len: ptr<mut, usize>
+) -> i32
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds {
+        extent #in_data >= #in_len;
+        ret_range -1..0;
+    };
+};
+
+// --- Snappy bounded & framed decompression (src/flb_snappy.c) ---
+
+extern fn flb_snappy_uncompress_bounded(
+    output_buffer: ptr<mut, ptr<mut, u8>>,
+    output_size: ptr<mut, usize>,
+    input_buffer: ptr<mut, u8>,
+    input_size: usize,
+    limit: usize
+) -> i32
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds {
+        extent #input_buffer >= #input_size;
+        out_le #output_size, #limit;
+    };
+};
+
+extern fn flb_snappy_uncompress_framed_data(
+    in_data: ptr<mut, u8>,
+    in_len: usize,
+    out_data: ptr<mut, ptr<mut, u8>>,
+    out_len: ptr<mut, usize>
+) -> i32
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds extent #in_data >= #in_len;
+};

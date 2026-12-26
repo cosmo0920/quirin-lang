@@ -1,0 +1,222 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+#import std.contract.bounds;
+
+// Zstandard (zstd 1.5.7) array-bounds refinement contracts (`c.array.refinement.v1`).
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/zstd-1.5.7/lib/zstd.h`).
+//
+// Note (fail-closed): `ret_le #dstCapacity` / `ret_le #srcSize` are intentionally
+// omitted on `size_t`-returning ZSTD_* functions because error returns encode
+// `(size_t)-errCode` (near `SIZE_MAX`, exceeding buffer capacities) unless
+// guarded by `!ZSTD_isError(ret)`.
+
+// --- Simple Core API ---
+
+extern fn ZSTD_compress(
+    dst: ptr<mut, u8>,
+    dstCapacity: usize,
+    src: ptr<const, u8>,
+    srcSize: usize,
+    compressionLevel: i32
+) -> usize
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds {
+        extent #dst >= #dstCapacity;
+        extent #src >= #srcSize;
+    };
+};
+
+extern fn ZSTD_decompress(
+    dst: ptr<mut, u8>,
+    dstCapacity: usize,
+    src: ptr<const, u8>,
+    compressedSize: usize
+) -> usize
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds {
+        extent #dst >= #dstCapacity;
+        extent #src >= #compressedSize;
+    };
+};
+
+// --- Frame Inspection Helpers ---
+
+extern fn ZSTD_getFrameContentSize(
+    src: ptr<const, u8>,
+    srcSize: usize
+) -> u64
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds extent #src >= #srcSize;
+};
+
+extern fn ZSTD_findFrameCompressedSize(
+    src: ptr<const, u8>,
+    srcSize: usize
+) -> usize
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds extent #src >= #srcSize;
+};
+
+// --- Explicit Context & Advanced Single-Pass API ---
+
+extern fn ZSTD_compressCCtx(
+    cctx: ptr<mut, u8>,
+    dst: ptr<mut, u8>,
+    dstCapacity: usize,
+    src: ptr<const, u8>,
+    srcSize: usize,
+    compressionLevel: i32
+) -> usize
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds {
+        extent #dst >= #dstCapacity;
+        extent #src >= #srcSize;
+    };
+};
+
+extern fn ZSTD_decompressDCtx(
+    dctx: ptr<mut, u8>,
+    dst: ptr<mut, u8>,
+    dstCapacity: usize,
+    src: ptr<const, u8>,
+    srcSize: usize
+) -> usize
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds {
+        extent #dst >= #dstCapacity;
+        extent #src >= #srcSize;
+    };
+};
+
+extern fn ZSTD_compress2(
+    cctx: ptr<mut, u8>,
+    dst: ptr<mut, u8>,
+    dstCapacity: usize,
+    src: ptr<const, u8>,
+    srcSize: usize
+) -> usize
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds {
+        extent #dst >= #dstCapacity;
+        extent #src >= #srcSize;
+    };
+};
+
+// --- Dictionary API ---
+
+extern fn ZSTD_compress_usingDict(
+    ctx: ptr<mut, u8>,
+    dst: ptr<mut, u8>,
+    dstCapacity: usize,
+    src: ptr<const, u8>,
+    srcSize: usize,
+    dict: ptr<const, u8>,
+    dictSize: usize,
+    compressionLevel: i32
+) -> usize
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds {
+        extent #dst >= #dstCapacity;
+        extent #src >= #srcSize;
+        extent #dict >= #dictSize;
+    };
+};
+
+extern fn ZSTD_decompress_usingDict(
+    dctx: ptr<mut, u8>,
+    dst: ptr<mut, u8>,
+    dstCapacity: usize,
+    src: ptr<const, u8>,
+    srcSize: usize,
+    dict: ptr<const, u8>,
+    dictSize: usize
+) -> usize
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds {
+        extent #dst >= #dstCapacity;
+        extent #src >= #srcSize;
+        extent #dict >= #dictSize;
+    };
+};
+
+extern fn ZSTD_compress_usingCDict(
+    cctx: ptr<mut, u8>,
+    dst: ptr<mut, u8>,
+    dstCapacity: usize,
+    src: ptr<const, u8>,
+    srcSize: usize,
+    cdict: ptr<const, u8>
+) -> usize
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds {
+        extent #dst >= #dstCapacity;
+        extent #src >= #srcSize;
+    };
+};
+
+extern fn ZSTD_decompress_usingDDict(
+    dctx: ptr<mut, u8>,
+    dst: ptr<mut, u8>,
+    dstCapacity: usize,
+    src: ptr<const, u8>,
+    srcSize: usize,
+    ddict: ptr<const, u8>
+) -> usize
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds {
+        extent #dst >= #dstCapacity;
+        extent #src >= #srcSize;
+    };
+};
+
+// --- Streaming API ---
+// Note: `ZSTD_outBuffer` / `ZSTD_inBuffer` carry their `(ptr, size, pos)` fields
+// inside the struct rather than as top-level parameters; the `size_t` return
+// value is non-negative (`0` on completion, hint/remaining bytes or error code
+// otherwise) and must remain fail-closed unless checked via `ZSTD_isError`.
+
+extern fn ZSTD_compressStream2(
+    cctx: ptr<mut, u8>,
+    output: ptr<mut, u8>,
+    input: ptr<mut, u8>,
+    endOp: u32
+) -> usize
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds ret_range 0..18446744073709551615;
+};
+
+extern fn ZSTD_decompressStream(
+    zds: ptr<mut, u8>,
+    output: ptr<mut, u8>,
+    input: ptr<mut, u8>
+) -> usize
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds ret_range 0..18446744073709551615;
+};

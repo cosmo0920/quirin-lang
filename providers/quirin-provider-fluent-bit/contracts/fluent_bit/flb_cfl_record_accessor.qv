@@ -221,3 +221,19 @@ contract {
     ensures normal resource_borrowed(tag_len);
     ensures normal resource_return_reallocated(buf, nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AO5):
+// - `cfl_to_json` (`src/flb_cfl_record_accessor.c:529-674`, static, unique
+//   across tree): recursively serializes `var` into `*buf` using only
+//   `flb_sds_cat_safe` and `flb_sds_cat_utf8` (both `resource_slot_moved(buf,
+//   nonnull)`, preserving `*buf` on allocation failure); borrows `var` and
+//   `buf`, invokes no callbacks, returns `0` or `-1`.
+extern fn cfl_to_json(var: ptr<mut, u8>,
+                      buf: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(var);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_slot_moved(buf, nonnull);
+    ensures normal resource_return_none();
+};

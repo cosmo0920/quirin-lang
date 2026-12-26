@@ -150,3 +150,70 @@ contract {
     ensures normal resource_borrowed(l);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AO5):
+// - `lua_toarray_msgpack` (`src/flb_lua.c:470-489`, static, unique across
+//   tree): msgpack counterpart of `lua_toarray_mpack`; iterates Lua array
+//   elements at `index` on `l` and packs each via `flb_lua_tomsgpack` into
+//   `pck`; borrows all arguments.
+// - `try_to_convert_data_type` (`src/flb_lua.c:512-555`, static, unique across
+//   tree): inspects the top key/value pair on `l`, checks `l2cc->l2c_types`,
+//   and serializes into `pck` via `flb_lua_tomsgpack`/`msgpack_pack_int64`/
+//   `lua_toarray_msgpack`; borrows all arguments.
+// - `lua_tomap_mpack` (`src/flb_lua.c:651-684`, static, unique across tree):
+//   iterates Lua table entries at `index` on `l` and serializes them into
+//   `writer` via `flb_lua_tompack`/`try_to_convert_data_type_mpack`; borrows
+//   all arguments.
+// - `lua_tomap_msgpack` (`src/flb_lua.c:775-808`, static inline, unique across
+//   tree): msgpack counterpart of `lua_tomap_mpack`; iterates Lua table
+//   entries at `index` on `l` and serializes them into `pck` via
+//   `flb_lua_tomsgpack`/`try_to_convert_data_type`; borrows all arguments.
+extern fn lua_toarray_msgpack(l: ptr<mut, u8>,
+                              pck: ptr<mut, u8>,
+                              index: i32,
+                              l2cc: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(l);
+    ensures normal resource_borrowed(pck);
+    ensures normal resource_borrowed(index);
+    ensures normal resource_borrowed(l2cc);
+    ensures normal resource_return_none();
+};
+
+extern fn try_to_convert_data_type(l: ptr<mut, u8>,
+                                   pck: ptr<mut, u8>,
+                                   l2cc: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(l);
+    ensures normal resource_borrowed(pck);
+    ensures normal resource_borrowed(l2cc);
+    ensures normal resource_return_none();
+};
+
+extern fn lua_tomap_mpack(l: ptr<mut, u8>,
+                          writer: ptr<mut, u8>,
+                          index: i32,
+                          l2cc: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(l);
+    ensures normal resource_borrowed(writer);
+    ensures normal resource_borrowed(index);
+    ensures normal resource_borrowed(l2cc);
+    ensures normal resource_return_none();
+};
+
+extern fn lua_tomap_msgpack(l: ptr<mut, u8>,
+                            pck: ptr<mut, u8>,
+                            index: i32,
+                            l2cc: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(l);
+    ensures normal resource_borrowed(pck);
+    ensures normal resource_borrowed(index);
+    ensures normal resource_borrowed(l2cc);
+    ensures normal resource_return_none();
+};

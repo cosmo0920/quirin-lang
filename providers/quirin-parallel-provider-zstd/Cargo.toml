@@ -1,0 +1,10 @@
+[package]
+name = "quirin-parallel-provider-zstd"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+description = "zstd thread-pool and signal-safety parallel contracts built on quirin-parallel-provider-plugin"
+
+[dependencies]
+quirin-parallel-provider-libc.workspace = true
+quirin-parallel-provider-plugin.workspace = true

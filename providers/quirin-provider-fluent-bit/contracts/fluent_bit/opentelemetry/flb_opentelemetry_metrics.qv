@@ -294,3 +294,150 @@ contract {
     ensures normal resource_on_return(eq, 0, resource_written(out_count));
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AO7,
+// `src/opentelemetry/flb_opentelemetry_metrics.c`, all single `static`
+// definitions across the tree):
+// - `reset_static_otlp_sample` (`:427-447`): frees internal bucket/quantile
+//   arrays and `otlp_metadata` on `&map->metric`, zeroes their pointers, and
+//   clears `map->metric_static_set` without freeing `map`. Borrows `map`.
+// - `clone_scope_metadata_and_attributes` (`:1174-1269`),
+//   `clone_scope_metrics_metadata` (`:1271-1309`),
+//   `clone_resource_metadata_and_attributes` (`:1311-1381`),
+//   `clone_resource_metrics_metadata` (`:1383-1421`): create/fetch sub-kvlists
+//   in `external_metadata` and copy metadata strings (`CFL_FALSE`), counts, and
+//   cloned attributes from the borrowed msgpack input without retaining
+//   pointers into it. Borrow both arguments.
+// - `parse_u64_array` (`:1915-1961`): zeroes `*out_values` and `*out_count` at
+//   entry; on `0` return, writes `*out_count` and transfers a nullable freshly
+//   `flb_calloc`-allocated `uint64_t *` into `*out_values` (`NULL` when input
+//   is `NULL` or empty); on `-1` return, frees any partial array and leaves
+//   `*out_values == NULL`. Borrows `array_object` and `out_count`.
+// - `decode_metric_gauge` (`:3216-3256`), `decode_metric_sum` (`:3258-3332`),
+//   `decode_metric_histogram` (`:3334-3397`),
+//   `decode_metric_summary` (`:3399-3442`),
+//   `decode_metric_exponential_histogram` (`:3444-3510`): look up the metric
+//   type entry in `metric_map` and delegate to `process_metric_*_data_points`,
+//   deep-copying metric names/help/labels/values into `context` and freeing all
+//   local temporaries on every exit path. Borrow all four arguments.
+
+extern fn reset_static_otlp_sample(map: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_return_none();
+};
+
+extern fn clone_scope_metadata_and_attributes(external_metadata: ptr<mut, u8>,
+                                              scope_object: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(external_metadata);
+    ensures normal resource_borrowed(scope_object);
+    ensures normal resource_return_none();
+};
+
+extern fn clone_scope_metrics_metadata(external_metadata: ptr<mut, u8>,
+                                       scope_metrics_map: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(external_metadata);
+    ensures normal resource_borrowed(scope_metrics_map);
+    ensures normal resource_return_none();
+};
+
+extern fn clone_resource_metadata_and_attributes(external_metadata: ptr<mut, u8>,
+                                                 resource_object: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(external_metadata);
+    ensures normal resource_borrowed(resource_object);
+    ensures normal resource_return_none();
+};
+
+extern fn clone_resource_metrics_metadata(external_metadata: ptr<mut, u8>,
+                                          resource_metrics_map: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(external_metadata);
+    ensures normal resource_borrowed(resource_metrics_map);
+    ensures normal resource_return_none();
+};
+
+extern fn parse_u64_array(array_object: ptr<mut, u8>,
+                          out_values: ptr<mut, ptr<mut, u8>>,
+                          out_count: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(array_object);
+    ensures normal resource_on_return(eq, 0, resource_out(out_values, nullable));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_values));
+    ensures normal resource_borrowed(out_count);
+    ensures normal resource_on_return(eq, 0, resource_written(out_count));
+    ensures normal resource_return_none();
+};
+
+extern fn decode_metric_gauge(context: ptr<mut, u8>,
+                              kvlist_index: ptr<mut, u8>,
+                              metric_map: ptr<mut, u8>,
+                              name_object: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(kvlist_index);
+    ensures normal resource_borrowed(metric_map);
+    ensures normal resource_borrowed(name_object);
+    ensures normal resource_return_none();
+};
+
+extern fn decode_metric_sum(context: ptr<mut, u8>,
+                            kvlist_index: ptr<mut, u8>,
+                            metric_map: ptr<mut, u8>,
+                            name_object: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(kvlist_index);
+    ensures normal resource_borrowed(metric_map);
+    ensures normal resource_borrowed(name_object);
+    ensures normal resource_return_none();
+};
+
+extern fn decode_metric_histogram(context: ptr<mut, u8>,
+                                  kvlist_index: ptr<mut, u8>,
+                                  metric_map: ptr<mut, u8>,
+                                  name_object: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(kvlist_index);
+    ensures normal resource_borrowed(metric_map);
+    ensures normal resource_borrowed(name_object);
+    ensures normal resource_return_none();
+};
+
+extern fn decode_metric_summary(context: ptr<mut, u8>,
+                                kvlist_index: ptr<mut, u8>,
+                                metric_map: ptr<mut, u8>,
+                                name_object: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(kvlist_index);
+    ensures normal resource_borrowed(metric_map);
+    ensures normal resource_borrowed(name_object);
+    ensures normal resource_return_none();
+};
+
+extern fn decode_metric_exponential_histogram(context: ptr<mut, u8>,
+                                              kvlist_index: ptr<mut, u8>,
+                                              metric_map: ptr<mut, u8>,
+                                              name_object: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(kvlist_index);
+    ensures normal resource_borrowed(metric_map);
+    ensures normal resource_borrowed(name_object);
+    ensures normal resource_return_none();
+};

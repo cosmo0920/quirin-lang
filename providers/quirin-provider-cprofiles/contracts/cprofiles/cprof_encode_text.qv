@@ -416,3 +416,19 @@ contract {
     ensures normal resource_borrowed(str);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cprofiles/src/cprof_encode_text.c:1382-1421`, static, unique
+// definition across the tree):
+// - `encode_aggregation_temporality`: formats `instance` (`enum
+//   aggregation_temporality`) into `context->output_buffer` via
+//   `cfl_sds_printf`, returning `CPROF_ENCODE_TEXT_SUCCESS` or
+//   `CPROF_ENCODE_TEXT_ALLOCATION_ERROR`. Borrows `context` and `instance`.
+extern fn encode_aggregation_temporality(context: ptr<mut, u8>,
+                                         instance: u32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(instance);
+    ensures normal resource_return_none();
+};

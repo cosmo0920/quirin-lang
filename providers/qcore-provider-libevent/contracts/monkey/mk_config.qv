@@ -77,3 +77,38 @@ contract {
     ensures normal resource_borrowed(server);
     ensures normal resource_return_none();
 };
+
+// Card AO4, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/monkey/mk_server/mk_config.c`):
+// - `mk_config_print_error_msg` (`mk_config.c:130-136`): logs `variable` and
+//   `path` via `mk_err` (non-null `%s`), frees `path` via `mk_mem_free(path)`,
+//   and terminates via `exit(EXIT_FAILURE)`. Borrows `variable`; releases
+//   `path` (`nonnull`).
+// - `mk_config_listener_add` (`mk_config.c:550-598`, prototype
+//   `lib/monkey/include/monkey/mk_config.h:221`): allocates a
+//   `struct mk_config_listener`, duplicates `address` (or default) and `port`,
+//   frees the allocation and returns `NULL` on duplicate, otherwise links
+//   `&listen->_head` into `&server->listeners` (released by
+//   `mk_config_listeners_free`/`mk_config_free_all`) and returns the
+//   `server`-owned listener pointer. Borrows all arguments.
+extern fn mk_config_print_error_msg(variable: ptr<mut, u8>,
+                                    path: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(variable);
+    ensures normal resource_released(path, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_config_listener_add(address: ptr<mut, u8>,
+                                 port: ptr<mut, u8>,
+                                 flags: i32,
+                                 server: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(address);
+    ensures normal resource_borrowed(port);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_borrowed(server);
+    ensures normal resource_return_borrowed_from(server, nullable);
+};

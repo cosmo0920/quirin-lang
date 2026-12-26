@@ -14,3 +14,17 @@ contract {
     ensures normal resource_borrowed(hs);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AO7,
+// `src/http_server/api/v1/uptime.c:31-65`, `static`, unique):
+// - `uptime_hr`: formats `uptime` into a stack `char buf[256]` via `snprintf`
+//   and packs `"uptime_hr"` and `buf` into `mp_pck` via `msgpack_pack_str` /
+//   `msgpack_pack_str_body`. Borrows `uptime` and `mp_pck`.
+extern fn uptime_hr(uptime: i64,
+                    mp_pck: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(uptime);
+    ensures normal resource_borrowed(mp_pck);
+    ensures normal resource_return_none();
+};

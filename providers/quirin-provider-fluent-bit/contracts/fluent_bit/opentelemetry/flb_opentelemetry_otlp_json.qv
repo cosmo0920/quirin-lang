@@ -591,3 +591,74 @@ contract {
     ensures normal resource_borrowed(resource);
     ensures normal resource_return_borrowed_from(doc, nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AO7,
+// `src/opentelemetry/flb_opentelemetry_otlp_json.c`, all single `static`
+// definitions across the tree; `flb_json_mut_obj_add_strn` delegates to
+// `flb_json_mut_obj_add_strncpy`, copying all strings into `doc`):
+// - `cfl_array_to_otlp_any_value` (`:742-769`),
+//   `cfl_kvlist_to_otlp_any_value` (`:805-822`): allocate `doc`-owned mutable
+//   JSON objects copying entries from borrowed `array`/`kvlist`; return
+//   `doc`-borrowed nullable node.
+// - `log_record_to_json` (`:1419-1595`): allocates a `doc`-owned mutable JSON
+//   object copying timestamp, severity, attributes, trace/span IDs (freeing any
+//   temporary base64 SDS inside `add_binary_id_field`), and body from borrowed
+//   `event` and `logs_body_keys[0..logs_body_key_count]`; borrows all five
+//   arguments and returns `doc`-borrowed nullable node.
+// - `create_exemplar_json` (`:2316-2416`): allocates a `doc`-owned mutable JSON
+//   object copying exemplar fields from borrowed `kvlist` (freeing temporary
+//   base64 SDS on all paths); returns `doc`-borrowed nullable node.
+// - `create_trace_span_json` (`:3634-3759`): allocates a `doc`-owned mutable
+//   JSON object copying span fields, attributes, events, links, and status from
+//   borrowed `span`; returns `doc`-borrowed nullable node.
+
+extern fn cfl_array_to_otlp_any_value(doc: ptr<mut, u8>,
+                                      array: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(doc);
+    ensures normal resource_borrowed(array);
+    ensures normal resource_return_borrowed_from(doc, nullable);
+};
+
+extern fn cfl_kvlist_to_otlp_any_value(doc: ptr<mut, u8>,
+                                       kvlist: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(doc);
+    ensures normal resource_borrowed(kvlist);
+    ensures normal resource_return_borrowed_from(doc, nullable);
+};
+
+extern fn log_record_to_json(doc: ptr<mut, u8>,
+                             event: ptr<mut, u8>,
+                             logs_body_keys: ptr<mut, ptr<const, u8>>,
+                             logs_body_key_count: usize,
+                             logs_body_key_attributes: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(doc);
+    ensures normal resource_borrowed(event);
+    ensures normal resource_borrowed(logs_body_keys);
+    ensures normal resource_borrowed(logs_body_key_count);
+    ensures normal resource_borrowed(logs_body_key_attributes);
+    ensures normal resource_return_borrowed_from(doc, nullable);
+};
+
+extern fn create_exemplar_json(doc: ptr<mut, u8>,
+                               kvlist: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(doc);
+    ensures normal resource_borrowed(kvlist);
+    ensures normal resource_return_borrowed_from(doc, nullable);
+};
+
+extern fn create_trace_span_json(doc: ptr<mut, u8>,
+                                 span: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(doc);
+    ensures normal resource_borrowed(span);
+    ensures normal resource_return_borrowed_from(doc, nullable);
+};

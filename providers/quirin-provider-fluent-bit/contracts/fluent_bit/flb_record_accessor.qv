@@ -346,3 +346,38 @@ contract {
     ensures normal resource_borrowed(end);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AO6):
+// - `ra_translate_regex_id` (`src/flb_record_accessor.c:456-472`, static,
+//   unique): looks up regex capture `rp->id` in `result` (returning `buf`
+//   unchanged if missing) and otherwise appends the capture via `flb_sds_cat`;
+//   borrows `rp` and `result`, reallocates nonnull owned `buf` (leaving `buf`
+//   intact on `NULL` return), matching `ra_translate_string`.
+// - `ra_translate_tag_part` (`src/flb_record_accessor.c:483-513`, static,
+//   unique): locates dot-delimited part `rp->id` in `tag[0..tag_len]` and
+//   appends it to `buf` via `flb_sds_cat` (or returns `buf` unchanged if not
+//   matched); borrows `rp`, `tag`, and `tag_len`, reallocates nonnull owned
+//   `buf` (leaving `buf` intact on `NULL` return).
+extern fn ra_translate_regex_id(rp: ptr<mut, u8>,
+                                result: ptr<mut, u8>,
+                                buf: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(rp);
+    ensures normal resource_borrowed(result);
+    ensures normal resource_owned(buf, nonnull);
+    ensures normal resource_return_reallocated(buf, nullable);
+};
+
+extern fn ra_translate_tag_part(rp: ptr<mut, u8>,
+                                buf: ptr<mut, u8>,
+                                tag: ptr<mut, u8>,
+                                tag_len: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(rp);
+    ensures normal resource_owned(buf, nonnull);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_return_reallocated(buf, nullable);
+};

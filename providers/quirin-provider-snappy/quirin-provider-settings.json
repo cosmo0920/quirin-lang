@@ -1,0 +1,133 @@
+{
+  "checkers": [
+    {
+      "functions": [
+        "snappy_compress",
+        "snappy_compress_iov",
+        "snappy_free_env",
+        "snappy_init_env",
+        "snappy_init_env_sg",
+        "snappy_max_compressed_length",
+        "snappy_uncompress",
+        "snappy_uncompress_iov"
+      ],
+      "module": "snappy/snappy.qv",
+      "package": "checkers/snappy-check"
+    }
+  ],
+  "crate": {
+    "contracts": "contracts",
+    "dependencies": [],
+    "modules": [
+      "snappy/snappy.qv"
+    ],
+    "name": "quirin-provider-snappy",
+    "namespace": "snappy",
+    "published": {},
+    "resource_view": [
+      "snappy/snappy.qv"
+    ],
+    "version": "0.1.0"
+  },
+  "functions": [
+    {
+      "arity": 5,
+      "function": "snappy_compress",
+      "module": "snappy/snappy.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "usize",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 7,
+      "function": "snappy_compress_iov",
+      "module": "snappy/snappy.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "i32",
+        "usize",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "snappy_free_env",
+      "module": "snappy/snappy.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "snappy_init_env",
+      "module": "snappy/snappy.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "snappy_init_env_sg",
+      "module": "snappy/snappy.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "bool"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "snappy_max_compressed_length",
+      "module": "snappy/snappy.qv",
+      "parameters": [
+        "usize"
+      ],
+      "result": "usize",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "snappy_uncompress",
+      "module": "snappy/snappy.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "usize",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 4,
+      "function": "snappy_uncompress_iov",
+      "module": "snappy/snappy.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32",
+        "usize",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    }
+  ],
+  "overrides": [],
+  "provider_class": "repository_provider",
+  "schema_version": 1
+}

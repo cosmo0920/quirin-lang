@@ -4,8 +4,8 @@
   "crate": "quirin-provider-msgpack",
   "files": {
     "msgpack/packer.qv": {
-      "clause_count": 207,
-      "declaration_count": 41,
+      "clause_count": 229,
+      "declaration_count": 45,
       "declarations": [
         {
           "clauses": 7,
@@ -280,13 +280,37 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "msgpack_pack_char",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        },
+        {
+          "clauses": 5,
+          "name": "msgpack_pack_signed_char",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        },
+        {
+          "clauses": 5,
+          "name": "msgpack_pack_unsigned_char",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        },
+        {
+          "clauses": 7,
+          "name": "msgpack_pack_ext_with_body",
+          "resource_mode": null,
+          "resource_table": "retaining"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "37d94529fd91f76349516593126bb86a5cab3041bd2bc7ea59d325bcebfac7d6"
+      "sha256": "227a1e1fc142af5efdd04619dae83ece319b9d219c6a979d0604c14dd464540a"
     },
     "msgpack/sbuffer.qv": {
       "clause_count": 52,

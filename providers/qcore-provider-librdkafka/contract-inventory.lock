@@ -2661,8 +2661,8 @@
       "sha256": "ac4fadc5ffdf844d29450e291185165701b049115b41dc2b23089aec09833627"
     },
     "librdkafka/conf_poll_topic.qv": {
-      "clause_count": 213,
-      "declaration_count": 52,
+      "clause_count": 221,
+      "declaration_count": 55,
       "declarations": [
         {
           "clauses": 3,
@@ -3322,6 +3322,45 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 2,
+          "name": "rd_kafka_errno",
+          "resource_mode": {
+            "parameters": [],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "rd_kafka_Uuid_copy",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "rd_kafka_Uuid_destroy",
+          "resource_mode": {
+            "parameters": [
+              {
+                "released": {
+                  "nullable": true
+                }
+              }
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
@@ -3341,7 +3380,7 @@
           }
         ]
       },
-      "sha256": "86cd2ef70c741c7e26c37b12a47c21a5709e17371535f64a5d2dd55e96844fec"
+      "sha256": "2b6417b7c7dc6d8d7ef51bf8cc21631991f109fea46e37c4c1b2a28a6bd3fdad"
     },
     "librdkafka/header_inlines.qv": {
       "clause_count": 253,
@@ -4203,8 +4242,8 @@
       "sha256": "d60dd572f68f8c6342bdb744ef2d0cf604bfe81ce4e970418707b0ddbaf0e22b"
     },
     "librdkafka/kafka_mem.qv": {
-      "clause_count": 53,
-      "declaration_count": 8,
+      "clause_count": 57,
+      "declaration_count": 9,
       "declarations": [
         {
           "clauses": 4,
@@ -4317,6 +4356,22 @@
             }
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "rd_kafka_mem_malloc",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": {
+              "owned": {
+                "nullable": true
+              }
+            }
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
@@ -4336,7 +4391,7 @@
           }
         ]
       },
-      "sha256": "a5c50cab0c769ec8bec04839185fefed0781c7d8578d9f6ea5e7c1fc4958337e"
+      "sha256": "187eb96f2f1063f51988c88dcb178c1aab0e7b49a6a75dd1869a2f725d0af1a1"
     },
     "librdkafka/list_error.qv": {
       "clause_count": 59,

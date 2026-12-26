@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "checkers": [
+    {
+      "functions": [
+        "snappy_compress",
+        "snappy_compress_iov",
+        "snappy_free_env",
+        "snappy_init_env",
+        "snappy_init_env_sg",
+        "snappy_max_compressed_length",
+        "snappy_uncompress",
+        "snappy_uncompress_iov"
+      ],
+      "module": "snappy/snappy.qv",
+      "package": "checkers/snappy-check"
+    }
+  ],
+  "overrides": []
+}

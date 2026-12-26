@@ -130,7 +130,9 @@
         "set_attributes_from_ctr",
         "set_event",
         "set_events_from_ctr",
+        "set_instrumentation_scope",
         "set_resource_spans",
+        "set_scope_spans",
         "set_span",
         "set_spans"
       ],
@@ -143,12 +145,16 @@
         "ctr_encode_text_destroy",
         "format_array",
         "format_attributes",
+        "format_bool",
         "format_event",
         "format_instrumentation_scope",
+        "format_int64",
         "format_resource",
         "format_scope_spans",
         "format_span",
-        "format_spans"
+        "format_spans",
+        "format_string",
+        "format_uint64"
       ],
       "module": "ctraces/ctr_encode_text.qv",
       "package": "checkers/ctraces-check"
@@ -1977,6 +1983,18 @@
     },
     {
       "arity": 3,
+      "function": "format_bool",
+      "module": "ctraces/ctr_encode_text.qv",
+      "parameters": [
+        "ptr<mut, ptr<mut, u8>>",
+        "i32",
+        "i32"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 3,
       "function": "format_event",
       "module": "ctraces/ctr_encode_text.qv",
       "parameters": [
@@ -1994,6 +2012,18 @@
       "parameters": [
         "ptr<mut, ptr<mut, u8>>",
         "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "format_int64",
+      "module": "ctraces/ctr_encode_text.qv",
+      "parameters": [
+        "ptr<mut, ptr<mut, u8>>",
+        "i64",
+        "i32"
       ],
       "result": "unit",
       "variadic": false
@@ -2044,6 +2074,30 @@
         "ptr<mut, ptr<mut, u8>>",
         "ptr<mut, u8>",
         "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "format_string",
+      "module": "ctraces/ctr_encode_text.qv",
+      "parameters": [
+        "ptr<mut, ptr<mut, u8>>",
+        "ptr<mut, u8>",
+        "i32"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "format_uint64",
+      "module": "ctraces/ctr_encode_text.qv",
+      "parameters": [
+        "ptr<mut, ptr<mut, u8>>",
+        "u64",
+        "i32"
       ],
       "result": "unit",
       "variadic": false
@@ -2468,7 +2522,27 @@
     },
     {
       "arity": 1,
+      "function": "set_instrumentation_scope",
+      "module": "ctraces/ctr_encode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
       "function": "set_resource_spans",
+      "module": "ctraces/ctr_encode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, ptr<mut, u8>>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "set_scope_spans",
       "module": "ctraces/ctr_encode_opentelemetry.qv",
       "parameters": [
         "ptr<mut, u8>"

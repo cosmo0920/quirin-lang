@@ -321,3 +321,83 @@ contract {
     ensures normal resource_borrowed(ins);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AO5):
+// - `route_payload_apply_outputs` (`src/flb_input_log.c:100-316`, static,
+//   unique across tree): looks up the chunk in `ins->ht_log_chunks`, updates
+//   `chunk->routes_mask` and output sizes, optionally allocates temporary
+//   `direct_routes`, persists headers via `flb_input_chunk_write_header_v2`,
+//   and frees `direct_routes` before returning `0` (or returns `-1` prior to
+//   allocation). Borrows `ins` and `payload`; invokes no callbacks.
+// - `build_payload_for_route` (`src/flb_input_log.c:481-653`, static, unique
+//   across tree): allocates temporary `encoder` and `matched_by_route` (both
+//   destroyed on every exit path), evaluates route conditions over `records`,
+//   and stores the encoded copy into `payload->data` (owned by `payload`);
+//   borrows all arguments and invokes no callbacks.
+// - `build_payload_for_default_route` (`src/flb_input_log.c:655-843`, static,
+//   unique across tree): allocates temporary `encoder` and
+//   `matched_by_default` (both destroyed on every exit path), encodes
+//   unmatched records into `payload->data` (owned by `payload`); borrows all
+//   arguments and invokes no callbacks.
+// - `calculate_unmatched_route_metrics` (`src/flb_input_log.c:845-945`,
+//   static, unique across tree): allocates temporary `encoder` (destroyed on
+//   every exit path), encodes unmatched records to measure byte size, and
+//   writes scalar `*dropped_records` and `*dropped_bytes`; borrows all
+//   arguments and invokes no callbacks.
+extern fn route_payload_apply_outputs(ins: ptr<mut, u8>,
+                                      payload: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(payload);
+    ensures normal resource_return_none();
+};
+
+extern fn build_payload_for_route(ins: ptr<mut, u8>,
+                                  payload: ptr<mut, u8>,
+                                  records: ptr<mut, ptr<mut, u8>>,
+                                  record_count: usize,
+                                  matched_non_default: ptr<mut, u8>,
+                                  matched_any_route: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(payload);
+    ensures normal resource_borrowed(records);
+    ensures normal resource_borrowed(record_count);
+    ensures normal resource_borrowed(matched_non_default);
+    ensures normal resource_borrowed(matched_any_route);
+    ensures normal resource_return_none();
+};
+
+extern fn build_payload_for_default_route(ins: ptr<mut, u8>,
+                                          payload: ptr<mut, u8>,
+                                          records: ptr<mut, ptr<mut, u8>>,
+                                          record_count: usize,
+                                          matched_non_default: ptr<mut, u8>,
+                                          matched_any_route: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(payload);
+    ensures normal resource_borrowed(records);
+    ensures normal resource_borrowed(record_count);
+    ensures normal resource_borrowed(matched_non_default);
+    ensures normal resource_borrowed(matched_any_route);
+    ensures normal resource_return_none();
+};
+
+extern fn calculate_unmatched_route_metrics(records: ptr<mut, ptr<mut, u8>>,
+                                            record_count: usize,
+                                            matched_any_route: ptr<mut, u8>,
+                                            dropped_records: ptr<mut, u8>,
+                                            dropped_bytes: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(records);
+    ensures normal resource_borrowed(record_count);
+    ensures normal resource_borrowed(matched_any_route);
+    ensures normal resource_borrowed(dropped_records);
+    ensures normal resource_borrowed(dropped_bytes);
+    ensures normal resource_return_none();
+};

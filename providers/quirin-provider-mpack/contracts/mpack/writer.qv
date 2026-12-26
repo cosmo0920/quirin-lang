@@ -951,3 +951,33 @@ contract {
     ensures normal resource_borrowed(writer);
     ensures normal resource_return_none();
 };
+
+// Card AO8, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// across all four vendored copies (`lib/mpack-amalgamation-1.1.1/src/mpack/mpack.c`
+// and byte-identical `lib/{cmetrics,ctraces,cprofiles}/lib/mpack/src/mpack/mpack.c`):
+// - `mpack_write_cstr_or_nil` (`mpack.c:2287-2292` / `:2053-2058`): delegates
+//   to `mpack_write_cstr(writer, cstr)` when `cstr != NULL`, else
+//   `mpack_write_nil(writer)`. Never frees or retains `writer` or `cstr`.
+//   Borrows `writer` and `cstr`; returns `unit`.
+// - `mpack_write_object_bytes` (`mpack.c:1614-1617` / `:1414-1417`): tracks
+//   one element and copies `bytes` raw bytes from `data` into `writer` via
+//   `mpack_write_native`. Never frees or retains `writer` or `data`. Borrows
+//   `writer`, `data`, and `bytes`; returns `unit`.
+// (Note: `mpack_writer_init_growable` and `mpack_writer_destroy` remain
+// intentionally undeclared per `MPACK-GROWABLE-WRITER-DEFERRED-OUT-SLOT` above.)
+extern fn mpack_write_cstr_or_nil(writer: ptr<mut, u8>, cstr: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(writer);
+    ensures normal resource_borrowed(cstr);
+    ensures normal resource_return_none();
+};
+
+extern fn mpack_write_object_bytes(writer: ptr<mut, u8>, data: ptr<const, u8>, bytes: usize) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(writer);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_return_none();
+};

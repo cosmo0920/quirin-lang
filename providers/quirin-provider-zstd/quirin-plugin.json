@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "checkers": [
+    {
+      "functions": [
+        "ZSTD_CCtx_reset",
+        "ZSTD_CCtx_setParameter",
+        "ZSTD_CStreamInSize",
+        "ZSTD_CStreamOutSize",
+        "ZSTD_DCtx_reset",
+        "ZSTD_DCtx_setParameter",
+        "ZSTD_DStreamInSize",
+        "ZSTD_DStreamOutSize",
+        "ZSTD_compress",
+        "ZSTD_compressBound",
+        "ZSTD_compressStream2",
+        "ZSTD_createCCtx",
+        "ZSTD_decompress",
+        "ZSTD_decompressStream",
+        "ZSTD_findFrameCompressedSize",
+        "ZSTD_freeCCtx",
+        "ZSTD_freeDCtx",
+        "ZSTD_getErrorCode",
+        "ZSTD_getErrorName",
+        "ZSTD_getFrameContentSize",
+        "ZSTD_isError",
+        "ZSTD_versionNumber",
+        "ZSTD_versionString"
+      ],
+      "module": "zstd/zstd.qv",
+      "package": "checkers/zstd-check"
+    }
+  ],
+  "overrides": []
+}

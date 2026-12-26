@@ -482,3 +482,15 @@ contract {
     ensures normal resource_borrowed(value);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AO5):
+// - `translate_msgpack_encoder_result` (`src/flb_log_event_encoder_primitives.c:26-34`,
+//   static inline, unique across tree): pure scalar mapping returning
+//   `FLB_EVENT_ENCODER_SUCCESS` when `value == 0` and
+//   `FLB_EVENT_ENCODER_ERROR_SERIALIZATION_FAILURE` otherwise; borrows `value`.
+extern fn translate_msgpack_encoder_result(value: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};

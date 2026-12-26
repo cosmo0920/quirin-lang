@@ -1,0 +1,155 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+#import std.contract.bounds;
+
+// miniz array-bounds refinement contracts (`c.array.refinement.v1`):
+// single-call compress/uncompress, CRC32/Adler32 checksums, low-level
+// deflate/inflate buffer helpers, and ZIP archive extraction/read APIs
+// (`lib/miniz/miniz.c`, `miniz_tdef.c`, `miniz_tinfl.c`, `miniz_zip.c`).
+
+// --- Single-call compression & decompression (miniz.h / miniz.c) ---
+
+extern fn mz_compress(
+    pDest: ptr<mut, u8>,
+    pDest_len: ptr<mut, u64>,
+    pSource: ptr<const, u8>,
+    source_len: u64
+) -> i32
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds {
+        extent #pSource >= #source_len;
+        ret_range -10000..2;
+    };
+};
+
+extern fn mz_compress2(
+    pDest: ptr<mut, u8>,
+    pDest_len: ptr<mut, u64>,
+    pSource: ptr<const, u8>,
+    source_len: u64,
+    level: i32
+) -> i32
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds {
+        extent #pSource >= #source_len;
+        ret_range -10000..2;
+    };
+};
+
+extern fn mz_uncompress(
+    pDest: ptr<mut, u8>,
+    pDest_len: ptr<mut, u64>,
+    pSource: ptr<const, u8>,
+    source_len: u64
+) -> i32
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds {
+        extent #pSource >= #source_len;
+        ret_range -10000..2;
+    };
+};
+
+extern fn mz_uncompress2(
+    pDest: ptr<mut, u8>,
+    pDest_len: ptr<mut, u64>,
+    pSource: ptr<const, u8>,
+    pSource_len: ptr<mut, u64>
+) -> i32
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds ret_range -10000..2;
+};
+
+// --- Checksums (miniz.h / miniz.c) ---
+
+extern fn mz_crc32(crc: u64, ptr: ptr<const, u8>, buf_len: usize) -> u64
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds extent #ptr >= #buf_len;
+};
+
+extern fn mz_adler32(adler: u64, ptr: ptr<const, u8>, buf_len: usize) -> u64
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds extent #ptr >= #buf_len;
+};
+
+// --- Low-level deflate & inflate helpers (miniz_tdef.h / miniz_tinfl.h) ---
+
+extern fn tdefl_compress_buffer(
+    d: ptr<mut, u8>,
+    pIn_buf: ptr<const, u8>,
+    in_buf_size: usize,
+    flush: i32
+) -> i32
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds extent #pIn_buf >= #in_buf_size;
+};
+
+// Note: `tinfl_decompress_mem_to_mem` returns `TINFL_DECOMPRESS_MEM_TO_MEM_FAILED`
+// (`(size_t)-1`) on failure, so `ret_le #out_buf_len` is intentionally omitted.
+extern fn tinfl_decompress_mem_to_mem(
+    pOut_buf: ptr<mut, u8>,
+    out_buf_len: usize,
+    pSrc_buf: ptr<const, u8>,
+    src_buf_len: usize,
+    flags: i32
+) -> usize
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds {
+        extent #pOut_buf >= #out_buf_len;
+        extent #pSrc_buf >= #src_buf_len;
+    };
+};
+
+// --- ZIP archive extraction & raw reads (miniz_zip.h / miniz_zip.c) ---
+
+extern fn mz_zip_reader_extract_to_mem_no_alloc(
+    pZip: ptr<mut, u8>,
+    file_index: u32,
+    pBuf: ptr<mut, u8>,
+    buf_size: usize,
+    flags: u32,
+    pUser_read_buf: ptr<mut, u8>,
+    user_read_buf_size: usize
+) -> i32
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds {
+        extent #pBuf >= #buf_size;
+        extent #pUser_read_buf >= #user_read_buf_size;
+        ret_range 0..1;
+    };
+};
+
+extern fn mz_zip_read_archive_data(
+    pZip: ptr<mut, u8>,
+    file_ofs: u64,
+    pBuf: ptr<mut, u8>,
+    n: usize
+) -> usize
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds {
+        extent #pBuf >= #n;
+        ret_le #n;
+    };
+};

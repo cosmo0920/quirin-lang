@@ -660,3 +660,183 @@ contract {
     ensures normal resource_borrowed(server);
     ensures normal resource_return_none();
 };
+
+// Card AO4, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/monkey/mk_server/mk_http.c`, `lib/monkey/mk_server/mk_clock.c`,
+// `lib/monkey/include/monkey/mk_scheduler.h`):
+// - `mk_http_error` (`mk_http.c:1254-1410`, `mk_http.h:167`): builds and
+//   enqueues an HTTP error response on `cs`/`sr` (attaching any opened error
+//   page fd or generated page buffer to `sr` and flushing via `mk_channel_write`
+//   / `mk_http_request_end`), never freeing `cs`, `sr` (embedded `&cs->sr_fixed`),
+//   or `server`; returns `MK_EXIT_OK`. Borrows all arguments.
+// - `mk_http_session_remove` (`mk_http.c:1416-1450`, `mk_http.h:192`): invokes
+//   `stage30_hangup` if set, frees dynamic `cs->body`, calls
+//   `mk_http_request_free_list(cs, server)`, unlinks `&cs->request_list`, and
+//   clears `cs->_sched_init` without freeing `cs` or `server`. Borrows `cs`
+//   and `server`.
+// - `mk_http_request_end` (`mk_http.c:1161-1243`, `mk_http.h:211`): advances
+//   pipelined requests, closes the session via `mk_http_session_remove`, or
+//   resets keep-alive state without freeing `cs` or `server`; returns `-1`,
+//   `0`, or `1`. Borrows `cs` and `server`.
+// - `mk_request_premature_close` (`mk_http.c:253-286`): initializes
+//   `&cs->sr_fixed` if needed, invokes `mk_http_error` and stage 40/50 hooks,
+//   and calls `mk_http_session_remove(cs, server)` without freeing `cs` or
+//   `server`. Borrows all arguments.
+// - `mk_http_request_free` (`mk_http.c:1506-1526`, `mk_http.h:201`): closes
+//   `sr->in_file.fd` via `mk_vhost_close`, frees internal `sr` buffers
+//   (`headers.location`, `uri_processed`, `real_path`), and releases
+//   `&sr->stream` without freeing `sr` or `server`. Borrows `sr` and `server`.
+// - `mk_http_request_prepare` (`mk_http.c:128-246`): decodes URI, binds
+//   request headers and vhost, runs stage 20, and calls `mk_http_init` without
+//   freeing `cs`, `sr`, or `server`. Borrows all arguments.
+// - `mk_http_request_free_list` (`mk_http.c:1528-1545`, `mk_http.h:202`):
+//   unlinks and releases each request in `&cs->request_list` via
+//   `mk_http_request_free` (freeing non-fixed nodes) without freeing `cs` or
+//   `server`. Borrows `cs` and `server`.
+// - `mk_http_point_header` (`mk_http.c:109-126`): points `h->data`/`h->len`
+//   at `parser->headers[key].val` (or `NULL`/`-1`) without allocating or
+//   freeing. Borrows all arguments.
+// - `mk_http_request_ka_next` (`mk_http.c:1148-1159`): resets `cs` fields and
+//   reinitializes `&cs->parser` for the next keep-alive request without
+//   allocating or freeing. Borrows `cs`.
+// - `mk_clock_log_set_time` (`mk_clock.c:65-77`): formats `utime` into the
+//   preallocated rotating `server->clock_context->log_time_buffers`. Borrows
+//   `utime` and `server`.
+// - `mk_clock_headers_preset` (`mk_clock.c:79-104`): formats `utime` and
+//   `server->server_signature_header` into the preallocated rotating
+//   `server->clock_context->header_time_buffers`. Borrows `utime` and `server`.
+// - `mk_sched_conn_timeout_add` (`mk_scheduler.h:310-317`): conditionally
+//   links `&conn->timeout_head` into `&sched->timeout_queue` without allocating
+//   or freeing `conn` or `sched`. Borrows `conn` and `sched`.
+// - `mk_sched_conn_timeout_del` (`mk_scheduler.h:319-325`): conditionally
+//   unlinks `&conn->timeout_head` without freeing `conn`. Borrows `conn`.
+// - `mk_sched_get_thread_conf` (`mk_scheduler.h:238-241`): returns the
+//   thread-local `struct mk_sched_worker *` pointer (non-owned TLS borrow).
+extern fn mk_http_error(http_status: i32,
+                        cs: ptr<mut, u8>,
+                        sr: ptr<mut, u8>,
+                        server: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(http_status);
+    ensures normal resource_borrowed(cs);
+    ensures normal resource_borrowed(sr);
+    ensures normal resource_borrowed(server);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_http_session_remove(cs: ptr<mut, u8>,
+                                 server: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cs);
+    ensures normal resource_borrowed(server);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_http_request_end(cs: ptr<mut, u8>,
+                              server: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cs);
+    ensures normal resource_borrowed(server);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_request_premature_close(http_status: i32,
+                                     cs: ptr<mut, u8>,
+                                     server: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(http_status);
+    ensures normal resource_borrowed(cs);
+    ensures normal resource_borrowed(server);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_http_request_free(sr: ptr<mut, u8>,
+                               server: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(sr);
+    ensures normal resource_borrowed(server);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_http_request_prepare(cs: ptr<mut, u8>,
+                                  sr: ptr<mut, u8>,
+                                  server: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cs);
+    ensures normal resource_borrowed(sr);
+    ensures normal resource_borrowed(server);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_http_request_free_list(cs: ptr<mut, u8>,
+                                    server: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cs);
+    ensures normal resource_borrowed(server);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_http_point_header(h: ptr<mut, u8>,
+                               parser: ptr<mut, u8>,
+                               key: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(h);
+    ensures normal resource_borrowed(parser);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_http_request_ka_next(cs: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cs);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_clock_log_set_time(utime: i64,
+                                server: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(utime);
+    ensures normal resource_borrowed(server);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_clock_headers_preset(utime: i64,
+                                  server: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(utime);
+    ensures normal resource_borrowed(server);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_sched_conn_timeout_add(conn: ptr<mut, u8>,
+                                    sched: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(conn);
+    ensures normal resource_borrowed(sched);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_sched_conn_timeout_del(conn: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(conn);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_sched_get_thread_conf() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};

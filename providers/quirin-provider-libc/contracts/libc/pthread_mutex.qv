@@ -85,3 +85,127 @@ contract {
     ensures normal resource_borrowed(mutex);
     ensures normal resource_return_none();
 };
+
+// ## Card Wave AO / AO3: POSIX pthread mutex, condvar broadcast, and attribute helpers
+//
+// TRUSTED ASSUMPTIONS (trust boundary 28), read from `/usr/include/pthread.h`:
+//
+//   extern int pthread_mutex_init (pthread_mutex_t *__mutex,
+//                                  const pthread_mutexattr_t *__mutexattr);
+//   extern int pthread_mutex_destroy (pthread_mutex_t *__mutex);
+//   extern int pthread_mutex_trylock (pthread_mutex_t *__mutex);
+//   extern int pthread_cond_broadcast (pthread_cond_t *__cond);
+//   extern int pthread_attr_init (pthread_attr_t *__attr);
+//   extern int pthread_attr_destroy (pthread_attr_t *__attr);
+//   extern int pthread_condattr_init (pthread_condattr_t *__attr);
+//   extern int pthread_condattr_destroy (pthread_condattr_t *__attr);
+//   extern int pthread_condattr_setclock (pthread_condattr_t *__attr,
+//                                         __clockid_t __clock_id); // clockid_t is i32
+//   extern int pthread_mutexattr_init (pthread_mutexattr_t *__attr);
+//   extern int pthread_mutexattr_destroy (pthread_mutexattr_t *__attr);
+//   extern int pthread_mutexattr_settype (pthread_mutexattr_t *__attr, int __kind);
+//
+// None of these calls allocates, frees, reallocates or takes heap custody of
+// the caller-owned mutex, condition variable or attribute object. Every
+// pointer and scalar parameter is `resource_borrowed`, and each `int` status
+// return is `resource_return_none()`. Nothing is claimed about mutual
+// exclusion, lock ordering, deadlock, wake-up ordering, or error returns.
+
+extern fn pthread_mutex_init(mutex: ptr<mut, u8>, attr: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(mutex);
+    ensures normal resource_borrowed(attr);
+    ensures normal resource_return_none();
+};
+
+extern fn pthread_mutex_destroy(mutex: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(mutex);
+    ensures normal resource_return_none();
+};
+
+extern fn pthread_mutex_trylock(mutex: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(mutex);
+    ensures normal resource_return_none();
+};
+
+extern fn pthread_cond_broadcast(cond: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(cond);
+    ensures normal resource_return_none();
+};
+
+extern fn pthread_attr_init(attr: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(attr);
+    ensures normal resource_return_none();
+};
+
+extern fn pthread_attr_destroy(attr: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(attr);
+    ensures normal resource_return_none();
+};
+
+extern fn pthread_condattr_init(attr: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(attr);
+    ensures normal resource_return_none();
+};
+
+extern fn pthread_condattr_destroy(attr: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(attr);
+    ensures normal resource_return_none();
+};
+
+extern fn pthread_condattr_setclock(attr: ptr<mut, u8>, clock_id: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(attr);
+    ensures normal resource_borrowed(clock_id);
+    ensures normal resource_return_none();
+};
+
+extern fn pthread_mutexattr_init(attr: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(attr);
+    ensures normal resource_return_none();
+};
+
+extern fn pthread_mutexattr_destroy(attr: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(attr);
+    ensures normal resource_return_none();
+};
+
+extern fn pthread_mutexattr_settype(attr: ptr<mut, u8>, kind: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    ensures normal resource_borrowed(attr);
+    ensures normal resource_borrowed(kind);
+    ensures normal resource_return_none();
+};

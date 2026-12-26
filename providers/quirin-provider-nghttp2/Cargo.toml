@@ -1,0 +1,19 @@
+[package]
+name = "quirin-provider-nghttp2"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+description = "Quirin resource-custody contract plugin for nghttp2 (HTTP/2 session and callbacks)"
+
+[package.metadata.quirin]
+load-path = "user"
+
+[dependencies]
+qcore-schemas = { workspace = true }
+quirin-provider-plugin.workspace = true
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[[bin]]
+name = "quirin-nghttp2-check"
+path = "src/bin/nghttp2_check.rs"

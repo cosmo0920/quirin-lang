@@ -278,3 +278,17 @@ contract {
     ensures normal resource_borrowed(size);
     ensures normal resource_return_owned(nullable);
 };
+
+// Card AO8, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/librdkafka-2.15.0/src/rdkafka.c:7123-7125`, `rdkafka.h:3623`,
+// `lz4.c:225`):
+// - `rd_kafka_mem_malloc`: ignores `rk` and returns `rd_malloc(size)`, a fresh
+//   caller-owned heap allocation (nullable, matching `rd_kafka_mem_calloc`
+//   above). Borrows `rk` and `size`; returns owned nullable pointer.
+extern fn rd_kafka_mem_malloc(rk: ptr<mut, u8>, size: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(rk);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_owned(nullable);
+};

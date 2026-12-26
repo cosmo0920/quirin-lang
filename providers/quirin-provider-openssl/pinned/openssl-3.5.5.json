@@ -579,12 +579,20 @@
    "declaration": "EVP_PKEY_CTX *EVP_MD_CTX_get_pkey_ctx(const EVP_MD_CTX *ctx)",
    "header": "/usr/include/openssl/evp.h"
   },
+  "EVP_MD_CTX_get_size_ex": {
+   "declaration": "int EVP_MD_CTX_get_size_ex(const EVP_MD_CTX *ctx)",
+   "header": "/usr/include/openssl/evp.h"
+  },
   "EVP_MD_CTX_new": {
    "declaration": "EVP_MD_CTX *EVP_MD_CTX_new(void)",
    "header": "/usr/include/openssl/evp.h"
   },
   "EVP_MD_CTX_set_flags": {
    "declaration": "void EVP_MD_CTX_set_flags(EVP_MD_CTX *ctx, int flags)",
+   "header": "/usr/include/openssl/evp.h"
+  },
+  "EVP_MD_CTX_set_pkey_ctx": {
+   "declaration": "void EVP_MD_CTX_set_pkey_ctx(EVP_MD_CTX *ctx, EVP_PKEY_CTX *pctx)",
    "header": "/usr/include/openssl/evp.h"
   },
   "EVP_MD_CTX_test_flags": {
@@ -671,6 +679,18 @@
    "declaration": "int EVP_MD_xof(const EVP_MD *md)",
    "header": "/usr/include/openssl/evp.h"
   },
+  "EVP_PKEY_asn1_copy": {
+   "declaration": "void EVP_PKEY_asn1_copy(EVP_PKEY_ASN1_METHOD *dst, const EVP_PKEY_ASN1_METHOD *src)",
+   "header": "/usr/include/openssl/evp.h"
+  },
+  "EVP_PKEY_asn1_free": {
+   "declaration": "void EVP_PKEY_asn1_free(EVP_PKEY_ASN1_METHOD *ameth)",
+   "header": "/usr/include/openssl/evp.h"
+  },
+  "EVP_PKEY_asn1_new": {
+   "declaration": "EVP_PKEY_ASN1_METHOD *EVP_PKEY_asn1_new(int id, int flags, const char *pem_str, const char *info)",
+   "header": "/usr/include/openssl/evp.h"
+  },
   "EVP_PKEY_asn1_set_free": {
    "declaration": "void EVP_PKEY_asn1_set_free(EVP_PKEY_ASN1_METHOD *ameth, void (*pkey_free)(EVP_PKEY *pkey))",
    "header": "/usr/include/openssl/evp.h"
@@ -681,6 +701,30 @@
   },
   "EVP_PKEY_get0_asn1": {
    "declaration": "const EVP_PKEY_ASN1_METHOD *EVP_PKEY_get0_asn1(const EVP_PKEY *pkey)",
+   "header": "/usr/include/openssl/evp.h"
+  },
+  "EVP_PKEY_get_raw_private_key": {
+   "declaration": "int EVP_PKEY_get_raw_private_key(const EVP_PKEY *pkey, unsigned char *priv, size_t *len)",
+   "header": "/usr/include/openssl/evp.h"
+  },
+  "EVP_PKEY_get_raw_public_key": {
+   "declaration": "int EVP_PKEY_get_raw_public_key(const EVP_PKEY *pkey, unsigned char *pub, size_t *len)",
+   "header": "/usr/include/openssl/evp.h"
+  },
+  "EVP_PKEY_meth_copy": {
+   "declaration": "void EVP_PKEY_meth_copy(EVP_PKEY_METHOD *dst, const EVP_PKEY_METHOD *src)",
+   "header": "/usr/include/openssl/evp.h"
+  },
+  "EVP_PKEY_meth_find": {
+   "declaration": "const EVP_PKEY_METHOD *EVP_PKEY_meth_find(int type)",
+   "header": "/usr/include/openssl/evp.h"
+  },
+  "EVP_PKEY_meth_free": {
+   "declaration": "void EVP_PKEY_meth_free(EVP_PKEY_METHOD *pmeth)",
+   "header": "/usr/include/openssl/evp.h"
+  },
+  "EVP_PKEY_meth_new": {
+   "declaration": "EVP_PKEY_METHOD *EVP_PKEY_meth_new(int id, int flags)",
    "header": "/usr/include/openssl/evp.h"
   },
   "EVP_PKEY_meth_set_cleanup": {
@@ -705,6 +749,10 @@
   },
   "EVP_default_properties_is_fips_enabled": {
    "declaration": "int EVP_default_properties_is_fips_enabled(OSSL_LIB_CTX *libctx)",
+   "header": "/usr/include/openssl/evp.h"
+  },
+  "EVP_get_digestbyname": {
+   "declaration": "const EVP_MD *EVP_get_digestbyname(const char *name)",
    "header": "/usr/include/openssl/evp.h"
   },
   "EVP_md5": {

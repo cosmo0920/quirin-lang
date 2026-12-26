@@ -110,3 +110,24 @@ contract {
     ensures normal resource_on_return(eq, 0, resource_written(out_buf_size));
     ensures normal resource_return_none();
 };
+
+// Card AO4, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/monkey/mk_server/mk_http_parser.c:773-805`):
+// - `mk_http_parser_ok`: validates HTTP protocol version and framing (calling
+//   `mk_http_error` or `http_parser_transfer_encoding_chunked` in place) and
+//   returns `MK_HTTP_PARSER_OK`/`MK_HTTP_PARSER_PENDING`/`MK_HTTP_PARSER_ERROR`.
+//   Never frees or retains any argument; borrows all arguments.
+extern fn mk_http_parser_ok(req: ptr<mut, u8>,
+                            p: ptr<mut, u8>,
+                            buf_request: ptr<mut, u8>,
+                            buf_request_len: usize,
+                            server: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(req);
+    ensures normal resource_borrowed(p);
+    ensures normal resource_borrowed(buf_request);
+    ensures normal resource_borrowed(buf_request_len);
+    ensures normal resource_borrowed(server);
+    ensures normal resource_return_none();
+};

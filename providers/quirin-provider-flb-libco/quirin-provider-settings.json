@@ -1,0 +1,73 @@
+{
+  "checkers": [
+    {
+      "functions": [
+        "co_active",
+        "co_create",
+        "co_delete",
+        "co_switch"
+      ],
+      "module": "flb_libco/libco.qv",
+      "package": "checkers/flb-libco-check"
+    }
+  ],
+  "crate": {
+    "contracts": "contracts",
+    "dependencies": [],
+    "modules": [
+      "flb_libco/libco.qv"
+    ],
+    "name": "quirin-provider-flb-libco",
+    "namespace": "flb_libco",
+    "published": {},
+    "resource_view": [
+      "flb_libco/libco.qv"
+    ],
+    "version": "0.1.0"
+  },
+  "functions": [
+    {
+      "arity": 0,
+      "function": "co_active",
+      "module": "flb_libco/libco.qv",
+      "parameters": [],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "co_create",
+      "module": "flb_libco/libco.qv",
+      "parameters": [
+        "u32",
+        "fnptr",
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "co_delete",
+      "module": "flb_libco/libco.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "co_switch",
+      "module": "flb_libco/libco.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    }
+  ],
+  "overrides": [],
+  "provider_class": "repository_provider",
+  "schema_version": 1
+}

@@ -1833,7 +1833,9 @@ mod tests {
         // Card R6-OpenSSL-U4-Harvest: SSL_set_connect_state names
         // ExDataCallbacks (+1), EVP_PKEY_sign_message_update and
         // EVP_PKEY_sign_message_final name EvpDispatch (+2) (136).
-        assert_eq!(refused, 136);
+        // Card AO10: EVP_PKEY_get_raw_public_key, EVP_PKEY_get_raw_private_key,
+        // and EVP_MD_CTX_get_size_ex name EvpDispatch (+3) (139).
+        assert_eq!(refused, 139);
     }
 
     #[test]

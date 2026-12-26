@@ -327,3 +327,65 @@ contract {
     ensures normal resource_borrowed(timestamps_count);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cprofiles/src/cprof_encode_opentelemetry.c`, static helpers with
+// unique definitions across the tree):
+// - `initialize_value_type` (`:1885-1898`): allocates and initializes an
+//   `Opentelemetry__Proto__Profiles__V1development__ValueType` via `calloc`,
+//   returning the owned pointer or `NULL`.
+// - `initialize_profile` (`:2075-2112`): allocates an
+//   `Opentelemetry__Proto__Profiles__V1development__Profile` and optional
+//   `samples`/`attribute_indices` arrays (destroying `instance` and returning
+//   `NULL` on failure). Borrows `sample_count` and `attribute_index_count`;
+//   returns owned nullable pointer.
+// - `pack_cprof_value_type` (`:2288-2323`): allocates an OTLP `ValueType` via
+//   `initialize_value_type()`, maps string indices from `encoding_state`, and
+//   writes `*output_instance` on `0` (`CPROF_ENCODE_OPENTELEMETRY_SUCCESS`);
+//   leaves `*output_instance` untouched on error. Borrows `input_instance` and
+//   `encoding_state`.
+// - `pack_cprof_sample` (`:2325-2386`): allocates an OTLP `Sample` via
+//   `initialize_sample(...)`, copies values/attributes/link/timestamps, and
+//   writes `*output_instance` on `0` (`CPROF_ENCODE_OPENTELEMETRY_SUCCESS`);
+//   leaves `*output_instance` untouched on error. Borrows `input_instance`,
+//   `encoding_state`, and `sample_index`.
+extern fn initialize_value_type() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn initialize_profile(sample_count: usize,
+                             attribute_index_count: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(sample_count);
+    ensures normal resource_borrowed(attribute_index_count);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn pack_cprof_value_type(output_instance: ptr<mut, ptr<mut, u8>>,
+                                input_instance: ptr<mut, u8>,
+                                encoding_state: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_on_return(eq, 0, resource_out(output_instance, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(output_instance));
+    ensures normal resource_borrowed(input_instance);
+    ensures normal resource_borrowed(encoding_state);
+    ensures normal resource_return_none();
+};
+
+extern fn pack_cprof_sample(output_instance: ptr<mut, ptr<mut, u8>>,
+                            input_instance: ptr<mut, u8>,
+                            encoding_state: ptr<mut, u8>,
+                            sample_index: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_on_return(eq, 0, resource_out(output_instance, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(output_instance));
+    ensures normal resource_borrowed(input_instance);
+    ensures normal resource_borrowed(encoding_state);
+    ensures normal resource_borrowed(sample_index);
+    ensures normal resource_return_none();
+};

@@ -145,3 +145,50 @@ contract {
     ensures normal resource_borrowed(map_type);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_encode_text.c`, static formatting helpers with unique
+// definitions across the tree):
+// - `append_kvlist_value` (`:72-96`): appends formatted key/value pairs from
+//   `kvlist` into `*buf` via `cfl_sds_cat_safe` and `append_variant_value`
+//   (`resource_slot_moved(buf, nullable)`). Borrows `buf` and `kvlist`.
+// - `append_variant_value` (`:136-180`): appends a formatted `cfl_variant`
+//   representation into `*buf` via `cfl_sds_cat_safe` and recursive helpers
+//   (`resource_slot_moved(buf, nullable)`). Borrows `buf` and `value`.
+// - `append_metric_exemplars` (`:235-278`): looks up point metadata exemplars
+//   and appends them into `*buf` via `cfl_sds_cat_safe` and
+//   `append_kvlist_value` (`resource_slot_moved(buf, nullable)`). Borrows
+//   `cmt`, `buf`, `map`, and `metric`.
+extern fn append_kvlist_value(buf: ptr<mut, ptr<mut, u8>>,
+                              kvlist: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_slot_moved(buf, nullable);
+    ensures normal resource_borrowed(kvlist);
+    ensures normal resource_return_none();
+};
+
+extern fn append_variant_value(buf: ptr<mut, ptr<mut, u8>>,
+                               value: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_slot_moved(buf, nullable);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};
+
+extern fn append_metric_exemplars(cmt: ptr<mut, u8>,
+                                  buf: ptr<mut, ptr<mut, u8>>,
+                                  map: ptr<mut, u8>,
+                                  metric: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmt);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_slot_moved(buf, nullable);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(metric);
+    ensures normal resource_return_none();
+};

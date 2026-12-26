@@ -1,0 +1,50 @@
+{
+  "plugin_id": "flb_libco.contract_check",
+  "package_version": "0.1.0",
+  "protocol_versions": [
+    1
+  ],
+  "evidence_versions": [
+    2
+  ],
+  "entrypoint": {
+    "kind": "executable",
+    "path": "quirin-flb-libco-check"
+  },
+  "package_digest": "f39c575440a297a4d9865897737283a82d64faa810e9c76b45419dbe43abd5d1",
+  "targets": [
+    {
+      "library": "flb_libco",
+      "revisions": [
+        "0.1.0"
+      ],
+      "profiles": [
+        "user-contract"
+      ],
+      "dialects": [
+        "qcore-resource-v1"
+      ],
+      "platforms": [
+        "*"
+      ],
+      "backends": [
+        "quirin-audit"
+      ]
+    }
+  ],
+  "capabilities": [
+    "resource_contracts"
+  ],
+  "required_foreign_summaries": [],
+  "required_observation_hooks": [],
+  "filesystem_inputs": [],
+  "network_access": false,
+  "limits": {
+    "timeout_ms": 10000,
+    "memory_bytes": 268435456,
+    "output_bytes": 4194304
+  },
+  "trust_class": "third_party",
+  "certificate_checker": "flb_libco.contract_check.claims_only",
+  "lean_theorem_family": "QCore.ResourceCalls"
+}

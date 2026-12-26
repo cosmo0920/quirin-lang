@@ -131,7 +131,9 @@
         "set_attributes_from_ctr",
         "set_event",
         "set_events_from_ctr",
+        "set_instrumentation_scope",
         "set_resource_spans",
+        "set_scope_spans",
         "set_span",
         "set_spans"
       ],
@@ -144,12 +146,16 @@
         "ctr_encode_text_destroy",
         "format_array",
         "format_attributes",
+        "format_bool",
         "format_event",
         "format_instrumentation_scope",
+        "format_int64",
         "format_resource",
         "format_scope_spans",
         "format_span",
-        "format_spans"
+        "format_spans",
+        "format_string",
+        "format_uint64"
       ],
       "module": "ctraces/ctr_encode_text.qv",
       "package": "checkers/ctraces-check"

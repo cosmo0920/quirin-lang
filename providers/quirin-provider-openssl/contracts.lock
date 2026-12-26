@@ -752,6 +752,12 @@
       "pinned_at": "2026-12-25T17:25:38Z"
     },
     {
+      "function": "EVP_MD_CTX_get_size_ex",
+      "module": "openssl/evp_digest.qv",
+      "contract_sha256": "b85b116756bcb7ae13ddeef5a713eb0b6edae623a26b19282aab605d0cbe0eab",
+      "pinned_at": "2026-12-26T05:13:30Z"
+    },
+    {
       "function": "EVP_MD_CTX_new",
       "module": "openssl/evp_digest.qv",
       "contract_sha256": "4e0d77953fdd8dca5b976f523e6c58d9d660829df1e9cea7a087ef37dcb743fe",
@@ -762,6 +768,12 @@
       "module": "openssl/evp_digest.qv",
       "contract_sha256": "b50461d5cd6facb06e786612f58f688b67208725f36fd31be34d3bf1c353d7ac",
       "pinned_at": "2026-12-25T17:25:38Z"
+    },
+    {
+      "function": "EVP_MD_CTX_set_pkey_ctx",
+      "module": "openssl/evp_digest.qv",
+      "contract_sha256": "7a7f7c5ed80b1288fd1911b16d08d4b83017175460017dfd01933e64f5f345f5",
+      "pinned_at": "2026-12-26T05:13:30Z"
     },
     {
       "function": "EVP_MD_CTX_test_flags",
@@ -890,6 +902,24 @@
       "pinned_at": "2026-12-25T17:25:38Z"
     },
     {
+      "function": "EVP_PKEY_asn1_copy",
+      "module": "openssl/evp.qv",
+      "contract_sha256": "5fe3d11f7bf4673f0b1812840b4058345da138cfc67e1624051224b5adc34ec5",
+      "pinned_at": "2026-12-26T05:13:30Z"
+    },
+    {
+      "function": "EVP_PKEY_asn1_free",
+      "module": "openssl/evp.qv",
+      "contract_sha256": "f387d1c7019c6bf0ec709b3626e8bb0e8bb0ca11da0299aea8bdf29d5f6b8805",
+      "pinned_at": "2026-12-26T05:13:30Z"
+    },
+    {
+      "function": "EVP_PKEY_asn1_new",
+      "module": "openssl/evp.qv",
+      "contract_sha256": "20da7924812d26803023c1692153026d56e3c124dba0e71a11861be8950f7ab1",
+      "pinned_at": "2026-12-26T05:13:30Z"
+    },
+    {
       "function": "EVP_PKEY_asn1_set_free",
       "module": "openssl/teardown_slots.qv",
       "contract_sha256": "43cab4a04cb6a6d7998e799137f06aaa4f68f9e59b49290c2c4328beb676c5da",
@@ -906,6 +936,42 @@
       "module": "openssl/evp.qv",
       "contract_sha256": "29e28a32db90877c18505023668e88c5c94b026a2390b840562f21f1b535184b",
       "pinned_at": "2026-12-26T04:54:24Z"
+    },
+    {
+      "function": "EVP_PKEY_get_raw_private_key",
+      "module": "openssl/evp.qv",
+      "contract_sha256": "f1b565cb82c6cbf6f56ef368d071b03191822fa1ef6ea8e66fe33fdc3eb2e403",
+      "pinned_at": "2026-12-26T05:13:30Z"
+    },
+    {
+      "function": "EVP_PKEY_get_raw_public_key",
+      "module": "openssl/evp.qv",
+      "contract_sha256": "ac9532b6b518150fbfc963e62e4446b16f0d1c2fcf40ebefb55ad3f8ffcd4537",
+      "pinned_at": "2026-12-26T05:13:30Z"
+    },
+    {
+      "function": "EVP_PKEY_meth_copy",
+      "module": "openssl/evp.qv",
+      "contract_sha256": "fef55274f944838e88246f71c0fcb5afb097f6b26ba6df498acb988df28f226d",
+      "pinned_at": "2026-12-26T05:13:30Z"
+    },
+    {
+      "function": "EVP_PKEY_meth_find",
+      "module": "openssl/evp.qv",
+      "contract_sha256": "79e4fa129b03d2292586774a4d1a6a252549c5a42188ac0508f80568c0f00fd9",
+      "pinned_at": "2026-12-26T05:13:30Z"
+    },
+    {
+      "function": "EVP_PKEY_meth_free",
+      "module": "openssl/evp.qv",
+      "contract_sha256": "5b9ca0dc5915c30f137eb4aafa0f3c43155946b9be32e4c6cd4115d52d474344",
+      "pinned_at": "2026-12-26T05:13:30Z"
+    },
+    {
+      "function": "EVP_PKEY_meth_new",
+      "module": "openssl/evp.qv",
+      "contract_sha256": "7d6222ac6eb66d2c2ef951166c42ee400b9b4e4f396c34dbb4b49649655b255b",
+      "pinned_at": "2026-12-26T05:13:30Z"
     },
     {
       "function": "EVP_PKEY_meth_set_cleanup",
@@ -942,6 +1008,12 @@
       "module": "openssl/init.qv",
       "contract_sha256": "4f7512f07c06f7cae8b55c4ae6b7f3630984b646caa8e3e5529c0d94b9accc14",
       "pinned_at": "2026-12-07T19:24:44Z"
+    },
+    {
+      "function": "EVP_get_digestbyname",
+      "module": "openssl/evp_digest.qv",
+      "contract_sha256": "20e5814fcff6c2aae5533c545fdff25295346c93d4c81deae4bbc2469f3b516f",
+      "pinned_at": "2026-12-26T05:13:30Z"
     },
     {
       "function": "EVP_md5",

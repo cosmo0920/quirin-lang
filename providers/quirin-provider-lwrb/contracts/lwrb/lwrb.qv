@@ -1,0 +1,224 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// LwRB (Lightweight Ring Buffer) v2.0.3 resource-custody contracts
+// (`resource_contract_v1`).
+//
+// Audited against Fluent Bit's vendored LwRB v2.0.3
+// (`da48bebbd878116853252914d9766491449e770f`:
+// `lib/lwrb/lwrb/src/include/lwrb/lwrb.h`,
+// `lib/lwrb/lwrb/src/lwrb/lwrb.c`).
+//
+// LwRB performs no dynamic memory allocation or deallocation: callers supply
+// and retain ownership of both the `lwrb_t` handle and its backing `buffdata`
+// byte array. In particular, `lwrb_free` (`lwrb.c:95-99`) only clears
+// `buff->buff = NULL` and does not call `free()`, so `buff` is borrowed rather
+// than released.
+//
+// Note: `lwrb_find` is not present in vendored LwRB v2.0.3 (`lwrb.h` /
+// `lwrb.c`) and is therefore not declared here.
+
+// `lwrb.c:60-76` (`lwrb.h:103`): returns `0` if `buff == NULL`,
+// `buffdata == NULL`, or `size == 0`; otherwise zeroes `*buff`, stores
+// `buff->size = size`, `buff->buff = buffdata`, and magic words, and returns
+// `1`. Does not allocate or take heap custody of `buff` or `buffdata`.
+extern fn lwrb_init(
+    buff: ptr<mut, u8>,
+    buffdata: ptr<mut, u8>,
+    size: usize
+) -> u8
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buff);
+    ensures normal resource_borrowed(buffdata);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_none();
+};
+
+// `lwrb.c:84-86` (`lwrb.h:104`): returns `1` if `BUF_IS_VALID(buff)`, else
+// `0`. Pure read.
+extern fn lwrb_is_ready(buff: ptr<mut, u8>) -> u8
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buff);
+    ensures normal resource_return_none();
+};
+
+// `lwrb.c:95-99` (`lwrb.h:105`): if `BUF_IS_VALID(buff)`, sets
+// `buff->buff = NULL`. Does not dynamically free `buff` or its backing array.
+extern fn lwrb_free(buff: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buff);
+    ensures normal resource_return_none();
+};
+
+// `lwrb.c:338-344` (`lwrb.h:106`): if `BUF_IS_VALID(buff)`, resets `buff->w`
+// and `buff->r` to `0` and invokes `buff->evt_fn` with `LWRB_EVT_RESET` if
+// registered. No allocation or deallocation.
+extern fn lwrb_reset(buff: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buff);
+    ensures normal resource_return_none();
+};
+
+// `lwrb.c:107-111` (`lwrb.h:107`): if `BUF_IS_VALID(buff)`, stores
+// `buff->evt_fn = fn`. No allocation or deallocation.
+extern fn lwrb_set_evt_fn(buff: ptr<mut, u8>, fn: fnptr) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buff);
+    ensures normal resource_borrowed(fn);
+    ensures normal resource_return_none();
+};
+
+// --- Read/Write functions ---
+
+// `lwrb.c:125-167` (`lwrb.h:110`): copies up to `btw` bytes from `data` into
+// `buff->buff`, advances `buff->w`, notifies `evt_fn`, and returns the byte
+// count written (`0` if invalid, `data == NULL`, `btw == 0`, or full).
+extern fn lwrb_write(
+    buff: ptr<mut, u8>,
+    data: ptr<const, u8>,
+    btw: usize
+) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buff);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(btw);
+    ensures normal resource_return_none();
+};
+
+// `lwrb.c:179-221` (`lwrb.h:111`): copies up to `btr` bytes from `buff->buff`
+// into `data`, advances `buff->r`, notifies `evt_fn`, and returns the byte
+// count read (`0` if invalid, `data == NULL`, `btr == 0`, or empty).
+extern fn lwrb_read(
+    buff: ptr<mut, u8>,
+    data: ptr<mut, u8>,
+    btr: usize
+) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buff);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(btr);
+    ensures normal resource_return_none();
+};
+
+// `lwrb.c:232-271` (`lwrb.h:112`): copies up to `btp` bytes starting
+// `skip_count` bytes past `buff->r` into `data` without updating `buff->r`,
+// returning the byte count peeked (`0` if invalid, `data == NULL`, `btp == 0`,
+// or `skip_count >= full`).
+extern fn lwrb_peek(
+    buff: ptr<mut, u8>,
+    skip_count: usize,
+    data: ptr<mut, u8>,
+    btp: usize
+) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buff);
+    ensures normal resource_borrowed(skip_count);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(btp);
+    ensures normal resource_return_none();
+};
+
+// --- Buffer size information ---
+
+// `lwrb.c:279-301` (`lwrb.h:115`): returns available free byte count (`0` if
+// `!BUF_IS_VALID(buff)`). Pure read.
+extern fn lwrb_get_free(buff: ptr<mut, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buff);
+    ensures normal resource_return_none();
+};
+
+// `lwrb.c:309-329` (`lwrb.h:116`): returns unread byte count (`0` if
+// `!BUF_IS_VALID(buff)`). Pure read.
+extern fn lwrb_get_full(buff: ptr<mut, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buff);
+    ensures normal resource_return_none();
+};
+
+// --- Read data block management ---
+
+// `lwrb.c:352-357` (`lwrb.h:119`): returns `NULL` if `!BUF_IS_VALID(buff)`,
+// otherwise `&buff->buff[buff->r]`, a non-owning pointer borrowed through
+// `buff`.
+extern fn lwrb_get_linear_block_read_address(buff: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buff);
+    ensures normal resource_return_borrowed_from(buff, nullable);
+};
+
+// `lwrb.c:364-384` (`lwrb.h:120`): returns contiguous readable byte count from
+// `buff->r` (`0` if `!BUF_IS_VALID(buff)`). Pure read.
+extern fn lwrb_get_linear_block_read_length(buff: ptr<mut, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buff);
+    ensures normal resource_return_none();
+};
+
+// `lwrb.c:395-413` (`lwrb.h:121`): advances `buff->r` by `min(len, full)`,
+// notifies `evt_fn` with `LWRB_EVT_READ`, and returns bytes skipped (`0` if
+// invalid or `len == 0`).
+extern fn lwrb_skip(buff: ptr<mut, u8>, len: usize) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buff);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+// --- Write data block management ---
+
+// `lwrb.c:421-426` (`lwrb.h:124`): returns `NULL` if `!BUF_IS_VALID(buff)`,
+// otherwise `&buff->buff[buff->w]`, a non-owning pointer borrowed through
+// `buff`.
+extern fn lwrb_get_linear_block_write_address(buff: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buff);
+    ensures normal resource_return_borrowed_from(buff, nullable);
+};
+
+// `lwrb.c:433-464` (`lwrb.h:125`): returns contiguous writable byte count from
+// `buff->w` (`0` if `!BUF_IS_VALID(buff)`). Pure read.
+extern fn lwrb_get_linear_block_write_length(buff: ptr<mut, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buff);
+    ensures normal resource_return_none();
+};
+
+// `lwrb.c:475-495` (`lwrb.h:126`): advances `buff->w` by `min(len, free)`,
+// notifies `evt_fn` with `LWRB_EVT_WRITE`, and returns bytes advanced (`0` if
+// invalid or `len == 0`).
+extern fn lwrb_advance(buff: ptr<mut, u8>, len: usize) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buff);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};

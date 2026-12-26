@@ -600,3 +600,182 @@ contract {
     ensures normal resource_borrowed(pkey);
     ensures normal resource_return_borrowed_from(pkey, nullable);
 };
+
+// Card AO10-OpenSSL-Wave-22. EVP_PKEY_get_raw_public_key:
+// https://docs.openssl.org/1.1.1/man3/EVP_PKEY_new/ (also 3.5; in
+// `doc-snapshots.json`). HISTORY (1.1.1, 3.5): "EVP_PKEY_get_raw_public_key()
+// functions were added in OpenSSL 1.1.1." DESCRIPTION (3.5): writes the raw
+// public key bytes of `pkey` into caller buffer `pub_buf` (when non-NULL) and
+// the length into `*len`, returning 1 on success or 0 on error. Dispatches
+// through the key's ASN.1 method or provider keymgmt
+// (`openssl_evp_dispatch_callbacks`). Borrows all three arguments; transfers
+// or returns no custody.
+// Pinned prototype: `int EVP_PKEY_get_raw_public_key(const EVP_PKEY *pkey, unsigned char *pub, size_t *len)`
+// (openssl/evp.h).
+extern fn EVP_PKEY_get_raw_public_key(pkey: ptr<const, u8>, pub_buf: ptr<mut, u8>, len: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.1");
+    requires resource_premise(openssl_evp_dispatch_callbacks,
+        quant all #f in #slots(#args): #f |-> #inert);
+    ensures normal resource_borrowed(pkey);
+    ensures normal resource_borrowed(pub_buf);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+// Card AO10-OpenSSL-Wave-22. EVP_PKEY_get_raw_private_key:
+// https://docs.openssl.org/1.1.1/man3/EVP_PKEY_new/ (also 3.5; in
+// `doc-snapshots.json`). Documented from 1.1.1 (`documented "1.1.1"`).
+// DESCRIPTION (3.5): writes the raw private key bytes of `pkey` into caller
+// buffer `priv_buf` (when non-NULL) and the length into `*len`, returning 1 on
+// success or 0 on error. Dispatches through the key's ASN.1 method or provider
+// keymgmt (`openssl_evp_dispatch_callbacks`). Borrows all three arguments;
+// transfers or returns no custody.
+// Pinned prototype: `int EVP_PKEY_get_raw_private_key(const EVP_PKEY *pkey, unsigned char *priv, size_t *len)`
+// (openssl/evp.h).
+extern fn EVP_PKEY_get_raw_private_key(pkey: ptr<const, u8>, priv_buf: ptr<mut, u8>, len: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    requires resource_premise(openssl_evp_dispatch_callbacks,
+        quant all #f in #slots(#args): #f |-> #inert);
+    ensures normal resource_borrowed(pkey);
+    ensures normal resource_borrowed(priv_buf);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+// Card AO10-OpenSSL-Wave-22. EVP_PKEY_meth_find:
+// https://docs.openssl.org/1.0.2/man3/EVP_PKEY_meth_new/ (also 1.1.1, 3.0,
+// 3.5; in `doc-snapshots.json`). No HISTORY version names its introduction,
+// so the bound is the oldest series checked (`documented "1.0.2"`).
+// DESCRIPTION (3.5): finds the static or registered EVP_PKEY_METHOD for key
+// type `pkey_type`, returning a const pointer or NULL if not found. Caller
+// owes nothing and must not free it; borrows `pkey_type`, invokes no
+// callbacks.
+// Pinned prototype: `const EVP_PKEY_METHOD *EVP_PKEY_meth_find(int type)`
+// (openssl/evp.h).
+extern fn EVP_PKEY_meth_find(pkey_type: i32) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.0.2");
+    ensures normal resource_borrowed(pkey_type);
+    ensures normal resource_return_none();
+};
+
+// Card AO10-OpenSSL-Wave-22. EVP_PKEY_meth_new:
+// https://docs.openssl.org/1.0.2/man3/EVP_PKEY_meth_new/ (also 1.1.1, 3.0,
+// 3.5; in `doc-snapshots.json`). No HISTORY version names its introduction,
+// so the bound is the oldest series checked (`documented "1.0.2"`).
+// DESCRIPTION (3.5): allocates a fresh EVP_PKEY_METHOD (not reference counted,
+// no ex_data class) and returns it or NULL on error; freed with
+// EVP_PKEY_meth_free. Borrows `id` and `flags`; invokes no callbacks.
+// Pinned prototype: `EVP_PKEY_METHOD *EVP_PKEY_meth_new(int id, int flags)`
+// (openssl/evp.h).
+extern fn EVP_PKEY_meth_new(id: i32, flags: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.0.2");
+    ensures normal resource_borrowed(id);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_return_owned(nullable);
+};
+
+// Card AO10-OpenSSL-Wave-22. EVP_PKEY_meth_free:
+// https://docs.openssl.org/3.0/man3/EVP_PKEY_meth_new/ (also 3.5; in
+// `doc-snapshots.json`). DESCRIPTION (3.0, 3.5): frees the EVP_PKEY_METHOD
+// struct allocated by EVP_PKEY_meth_new; "If the argument is NULL, nothing is
+// done." Frees only the method struct (pmeth_lib.c), no ex_data class, no
+// method/provider/engine teardown callbacks.
+// Pinned prototype: `void EVP_PKEY_meth_free(EVP_PKEY_METHOD *pmeth)`
+// (openssl/evp.h).
+extern fn EVP_PKEY_meth_free(pmeth: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "3.0");
+    ensures normal resource_released(pmeth, nullable);
+    ensures normal resource_return_none();
+};
+
+// Card AO10-OpenSSL-Wave-22. EVP_PKEY_meth_copy:
+// https://docs.openssl.org/1.0.2/man3/EVP_PKEY_meth_new/ (also 1.1.1, 3.0,
+// 3.5; in `doc-snapshots.json`). No HISTORY version names its introduction,
+// so the bound is the oldest series checked (`documented "1.0.2"`).
+// DESCRIPTION (3.5): copies the function pointers from `src` to `dst`.
+// Borrows `dst` and `src`; transfers or returns no custody, invokes no
+// callbacks.
+// Pinned prototype: `void EVP_PKEY_meth_copy(EVP_PKEY_METHOD *dst, const EVP_PKEY_METHOD *src)`
+// (openssl/evp.h).
+extern fn EVP_PKEY_meth_copy(dst: ptr<mut, u8>, src: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.0.2");
+    ensures normal resource_borrowed(dst);
+    ensures normal resource_borrowed(src);
+    ensures normal resource_return_none();
+};
+
+// Card AO10-OpenSSL-Wave-22. EVP_PKEY_asn1_new:
+// https://docs.openssl.org/1.1.1/man3/EVP_PKEY_ASN1_METHOD/ (also 3.0, 3.5;
+// in `doc-snapshots.json`). No HISTORY version names its introduction, so the
+// bound is the oldest series checked (`documented "1.1.1"`). DESCRIPTION
+// (3.5): allocates a fresh EVP_PKEY_ASN1_METHOD (duplicating `pem_str` and
+// `info`, not reference counted, no ex_data class) and returns it or NULL on
+// error; freed with EVP_PKEY_asn1_free. Borrows all four arguments; invokes
+// no callbacks.
+// Pinned prototype: `EVP_PKEY_ASN1_METHOD *EVP_PKEY_asn1_new(int id, int flags, const char *pem_str, const char *info)`
+// (openssl/evp.h).
+extern fn EVP_PKEY_asn1_new(id: i32, flags: i32, pem_str: ptr<const, u8>, info: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(id);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_borrowed(pem_str);
+    ensures normal resource_borrowed(info);
+    ensures normal resource_return_owned(nullable);
+};
+
+// Card AO10-OpenSSL-Wave-22. EVP_PKEY_asn1_free:
+// https://docs.openssl.org/3.0/man3/EVP_PKEY_ASN1_METHOD/ (also 3.5; in
+// `doc-snapshots.json`). DESCRIPTION (3.0, 3.5): frees the
+// EVP_PKEY_ASN1_METHOD struct and its copied strings; "If the argument is
+// NULL, nothing is done." Frees only the method struct (ameth_lib.c), no
+// ex_data class, no method/provider/engine teardown callbacks.
+// Pinned prototype: `void EVP_PKEY_asn1_free(EVP_PKEY_ASN1_METHOD *ameth)`
+// (openssl/evp.h).
+extern fn EVP_PKEY_asn1_free(ameth: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "3.0");
+    ensures normal resource_released(ameth, nullable);
+    ensures normal resource_return_none();
+};
+
+// Card AO10-OpenSSL-Wave-22. EVP_PKEY_asn1_copy:
+// https://docs.openssl.org/1.1.1/man3/EVP_PKEY_ASN1_METHOD/ (also 3.0, 3.5;
+// in `doc-snapshots.json`). No HISTORY version names its introduction, so the
+// bound is the oldest series checked (`documented "1.1.1"`). DESCRIPTION
+// (3.5): copies the ASN.1 method function pointers from `src` to `dst`.
+// Borrows `dst` and `src`; transfers or returns no custody, invokes no
+// callbacks.
+// Pinned prototype: `void EVP_PKEY_asn1_copy(EVP_PKEY_ASN1_METHOD *dst, const EVP_PKEY_ASN1_METHOD *src)`
+// (openssl/evp.h).
+extern fn EVP_PKEY_asn1_copy(dst: ptr<mut, u8>, src: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(dst);
+    ensures normal resource_borrowed(src);
+    ensures normal resource_return_none();
+};

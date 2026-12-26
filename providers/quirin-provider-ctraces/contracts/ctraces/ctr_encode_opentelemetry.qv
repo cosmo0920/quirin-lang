@@ -625,3 +625,32 @@ contract {
     ensures normal resource_borrowed(count);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/ctraces/src/ctr_encode_opentelemetry.c`, static builders with unique
+// definitions across the tree):
+// - `set_instrumentation_scope` (`:995-1025`): allocates an
+//   `Opentelemetry__Proto__Common__V1__InstrumentationScope` via
+//   `initialize_instrumentation_scope()`, aliases `name`/`version`, copies
+//   attributes (destroying `otel_scope` and returning `NULL` on failure), and
+//   returns the owned pointer (`resource_return_owned(nullable)`). Borrows
+//   `instrumentation_scope`.
+// - `set_scope_spans` (`:1055-1110`): returns `NULL` when
+//   `resource_span->scope_spans` is empty or on any allocation failure
+//   (cleaning up partial allocations via `destroy_scope_span` /
+//   `destroy_scope_spans`); otherwise returns a fresh owned
+//   `Opentelemetry__Proto__Trace__V1__ScopeSpans **` array
+//   (`resource_return_owned(nullable)`). Borrows `resource_span`.
+extern fn set_instrumentation_scope(instrumentation_scope: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(instrumentation_scope);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn set_scope_spans(resource_span: ptr<mut, u8>) -> ptr<mut, ptr<mut, u8>>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(resource_span);
+    ensures normal resource_return_owned(nullable);
+};

@@ -4,8 +4,8 @@
   "crate": "quirin-provider-mpack",
   "files": {
     "mpack/reader.qv": {
-      "clause_count": 196,
-      "declaration_count": 51,
+      "clause_count": 206,
+      "declaration_count": 53,
       "declarations": [
         {
           "clauses": 6,
@@ -613,17 +613,36 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "mpack_reader_remaining",
+          "resource_mode": null,
+          "resource_table": "retaining"
+        },
+        {
+          "clauses": 5,
+          "name": "mpack_expect_str_buf",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "606f9e77bf89c46a66eb3225640465db49e67cd0534f484456d79857640681f8"
+      "sha256": "d605bc55d22f45197e334ded1025799dd91fef995bea7cd130c690a0683f330f"
     },
     "mpack/writer.qv": {
-      "clause_count": 201,
-      "declaration_count": 57,
+      "clause_count": 210,
+      "declaration_count": 59,
       "declarations": [
         {
           "clauses": 4,
@@ -1281,13 +1300,38 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "mpack_write_cstr_or_nil",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "mpack_write_object_bytes",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "3710cba1a9a7fbf0d455c6b2183f9dcaa495c0407c7c476cf73a7f860abd3d74"
+      "sha256": "af98e705bcef45e624b6ca1519a8d0a1904f6068834269b9699984a934b766ac"
     }
   },
   "outer_view": [],

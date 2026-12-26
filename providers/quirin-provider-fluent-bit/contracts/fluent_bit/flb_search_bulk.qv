@@ -211,3 +211,55 @@ contract {
     ensures normal resource_borrowed(value);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AO6):
+// - `object_key_equals` (`src/flb_search_bulk.c:27-34`, static, unique):
+//   compares by-value `msgpack_object key` (projected as `record`) against
+//   `value[0..length]` via `strncmp`, returning `FLB_TRUE` or `FLB_FALSE`.
+//   Borrows all arguments.
+// - `capture_first_error` (`src/flb_search_bulk.c:355-394`, static, unique):
+//   copies `"error.type"` and `"error.reason"` strings from by-value
+//   `msgpack_object operation` into fixed char arrays inside `stats` when
+//   `stats != NULL && stats->failed_items == 0`. Borrows all arguments.
+// - `classify_item` (`src/flb_search_bulk.c:396-456`, static, unique):
+//   inspects by-value `msgpack_object item` for its status code; returns
+//   `FLB_SEARCH_BULK_ITEM_INVALID` (`-1`) without writing out-params on
+//   malformed items, and on `>= 0` (`0`, `1`, or `2`) unconditionally writes
+//   `*out_status` and `*out_operation` without allocating or retaining any
+//   pointer. Borrows all arguments.
+extern fn object_key_equals(key: record,
+                            value: ptr<const, u8>,
+                            length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_return_none();
+};
+
+extern fn capture_first_error(stats: ptr<mut, u8>,
+                              status: i32,
+                              operation: record) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(stats);
+    ensures normal resource_borrowed(status);
+    ensures normal resource_borrowed(operation);
+    ensures normal resource_return_none();
+};
+
+extern fn classify_item(item: record,
+                        acknowledge_all_conflicts: i32,
+                        out_status: ptr<mut, u8>,
+                        out_operation: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(item);
+    ensures normal resource_borrowed(acknowledge_all_conflicts);
+    ensures normal resource_borrowed(out_status);
+    ensures normal resource_on_return(ge, 0, resource_written(out_status));
+    ensures normal resource_borrowed(out_operation);
+    ensures normal resource_on_return(ge, 0, resource_written(out_operation));
+    ensures normal resource_return_none();
+};

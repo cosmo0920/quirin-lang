@@ -1,0 +1,231 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+
+// Resource-custody contracts for Jansson 2.14 (`lib/jansson-e23f558/src/`).
+// Audited against Fluent Bit revision da48bebbd878116853252914d9766491449e770f
+// (`jansson.h`, `value.c`, `load.c`, `dump.c`, `memory.c`,
+// `cmake/jansson_config.h.cmake`).
+//
+// Type mappings:
+// - `json_t *` / `const json_t *` -> `ptr<mut, u8>` / `ptr<const, u8>`
+// - `json_error_t *` -> `ptr<mut, u8>`
+// - `json_int_t` -> `i64` (`long long` under CMake `JSON_INT_T` and automake
+//   `JSON_INTEGER_IS_LONG_LONG`)
+// - `double` -> `f64`
+// - `size_t` -> `usize`
+// - `void` -> `unit`
+//
+// Scope notes:
+// - Reference-count-conditional operations (`json_incref`, `json_decref`,
+//   `json_decrefp`, and mutators that conditionally decref/steal references
+//   such as `json_object_set_new` / `json_array_append_new`) are intentionally
+//   omitted fail-closed; `json_incref`/`json_decref` are also `static inline`
+//   in `jansson.h`.
+// - `json_true`, `json_false`, and `json_null` return pointers to immortal
+//   static singletons (`refcount == (size_t)-1`), never heap allocations.
+// - `json_delete` unconditionally frees heap-allocated `json_t` nodes (and is
+//   a no-op on `NULL` or static singletons).
+
+// `value.c:63-80`: allocates a fresh `json_object_t` (`refcount == 1`) via
+// `jsonp_malloc` + `hashtable_init`; returns `NULL` on allocation failure.
+extern fn json_object() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_owned(nullable);
+};
+
+// `value.c:434-451`: allocates a fresh `json_array_t` (`refcount == 1`) and
+// initial backing table via `jsonp_malloc`; returns `NULL` on failure.
+extern fn json_array() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_owned(nullable);
+};
+
+// `value.c:756-761` (`string_create:715-739`): validates UTF-8, duplicates
+// `value` via `jsonp_strndup`, and allocates a fresh `json_string_t`
+// (`refcount == 1`); borrows `value`, returns `NULL` on failure.
+extern fn json_string(value: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_owned(nullable);
+};
+
+// `value.c:893-901`: allocates a fresh `json_integer_t` (`refcount == 1`) via
+// `jsonp_malloc`; returns `NULL` on allocation failure.
+extern fn json_integer(value: i64) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_owned(nullable);
+};
+
+// `value.c:927-941`: rejects NaN/Inf (`NULL`) and allocates a fresh
+// `json_real_t` (`refcount == 1`) via `jsonp_malloc`; returns `NULL` on failure.
+extern fn json_real(value: f64) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_owned(nullable);
+};
+
+// `value.c:975-978`: returns address of static singleton `the_true`
+// (`refcount == (size_t)-1`); non-owning.
+extern fn json_true() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+// `value.c:980-983`: returns address of static singleton `the_false`
+// (`refcount == (size_t)-1`); non-owning.
+extern fn json_false() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+// `value.c:985-988`: returns address of static singleton `the_null`
+// (`refcount == (size_t)-1`); non-owning.
+extern fn json_null() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+// `value.c:87-95`: returns `object->hashtable.size` or `0` if not an object.
+extern fn json_object_size(object: ptr<const, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(object);
+    ensures normal resource_return_none();
+};
+
+// `value.c:97-112`: looks up `key` in `object`'s hashtable and returns a
+// borrowed `json_t *` owned by `object` (without incrementing refcount), or
+// `NULL` if missing/invalid.
+extern fn json_object_get(object: ptr<const, u8>, key: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(object);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_return_borrowed_from(object, nullable);
+};
+
+// `value.c:462-467`: returns `array->entries` or `0` if not an array.
+extern fn json_array_size(array: ptr<const, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(array);
+    ensures normal resource_return_none();
+};
+
+// `value.c:469-479`: returns borrowed `array->table[index]` owned by `array`
+// (without incrementing refcount), or `NULL` if out of bounds/invalid.
+extern fn json_array_get(array: ptr<const, u8>, index: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(array);
+    ensures normal resource_borrowed(index);
+    ensures normal resource_return_borrowed_from(array, nullable);
+};
+
+// `value.c:770-775`: returns borrowed `string->value` (`const char *`) owned
+// by `string`, or `NULL` if not a JSON string.
+extern fn json_string_value(string: ptr<const, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(string);
+    ensures normal resource_return_borrowed_from(string, nullable);
+};
+
+// `value.c:777-782`: returns `string->length` or `0` if not a JSON string.
+extern fn json_string_length(string: ptr<const, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(string);
+    ensures normal resource_return_none();
+};
+
+// `value.c:903-908`: returns `integer->value` or `0` if not a JSON integer.
+extern fn json_integer_value(integer: ptr<const, u8>) -> i64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(integer);
+    ensures normal resource_return_none();
+};
+
+// `value.c:943-948`: returns `real->value` or `0` if not a JSON real.
+extern fn json_real_value(real: ptr<const, u8>) -> f64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(real);
+    ensures normal resource_return_none();
+};
+
+// `load.c:905-927` (`parse_json:850-883`): parses NUL-terminated `input`,
+// populates optional `error` in place, and returns a newly constructed
+// caller-owned `json_t *` or `NULL` on error.
+extern fn json_loads(
+    input: ptr<const, u8>,
+    flags: usize,
+    error: ptr<mut, u8>
+) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(input);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_borrowed(error);
+    ensures normal resource_return_owned(nullable);
+};
+
+// `load.c:945-968` (`parse_json:850-883`): parses `buflen` bytes from
+// `buffer`, populates optional `error` in place, and returns a newly
+// constructed caller-owned `json_t *` or `NULL` on error.
+extern fn json_loadb(
+    buffer: ptr<const, u8>,
+    buflen: usize,
+    flags: usize,
+    error: ptr<mut, u8>
+) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buffer);
+    ensures normal resource_borrowed(buflen);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_borrowed(error);
+    ensures normal resource_return_owned(nullable);
+};
+
+// `dump.c:426-439`: serializes `json` into a freshly allocated NUL-terminated
+// string via `jsonp_strdup` (released by `free`), or returns `NULL` on failure.
+extern fn json_dumps(json: ptr<const, u8>, flags: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(json);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_return_owned(nullable);
+};
+
+// `value.c:992-1017`: unconditionally releases heap-allocated `json_t` nodes
+// (and decrefs container children); `NULL` and static singletons are no-ops.
+extern fn json_delete(json: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(json, nullable);
+    ensures normal resource_return_none();
+};

@@ -320,3 +320,48 @@ contract {
     ensures normal resource_borrowed(result);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AO7,
+// `src/opentelemetry/flb_opentelemetry_logs_proto.c`, single `static`
+// definitions across the tree):
+// - `otel_pack_double` (`:202-205`): packs `val` into `mp_pck` via
+//   `msgpack_pack_double`; borrows `mp_pck` and `val`.
+// - `otel_pack_array` (`:258-274`): packs `array->values[0..n_values]` into
+//   `mp_pck` via `msgpack_pack_array` and `otlp_pack_any_value`; borrows
+//   `mp_pck` and `array`.
+// - `otel_pack_v1_metadata` (`:347-460`): packs OTLP v1 log metadata fields
+//   from `options` and `log_record` (`resource` and `scope` unused) into
+//   `mp_pck` via `flb_mp_map_header_*`, `msgpack_pack_*`, `otel_pack_kvarray`,
+//   and `otel_pack_bytes`; borrows all five arguments.
+extern fn otel_pack_double(mp_pck: ptr<mut, u8>,
+                           val: f64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mp_pck);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
+
+extern fn otel_pack_array(mp_pck: ptr<mut, u8>,
+                          array: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mp_pck);
+    ensures normal resource_borrowed(array);
+    ensures normal resource_return_none();
+};
+
+extern fn otel_pack_v1_metadata(options: ptr<const, u8>,
+                                mp_pck: ptr<mut, u8>,
+                                log_record: ptr<mut, u8>,
+                                resource: ptr<mut, u8>,
+                                scope: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(options);
+    ensures normal resource_borrowed(mp_pck);
+    ensures normal resource_borrowed(log_record);
+    ensures normal resource_borrowed(resource);
+    ensures normal resource_borrowed(scope);
+    ensures normal resource_return_none();
+};

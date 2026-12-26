@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Audited resource-custody contracts for Fluent Bit `lib/flb_libco/libco.h`
+// (vendored libco v18 with Fluent Bit's `size_t *out_size` addition on
+// `co_create`), audited at commit `da48bebbd878116853252914d9766491449e770f`
+// across `libco.h`, `libco.c`, and all 11 backend implementations (`amd64.c`,
+// `aarch64.c`, `arm.c`, `ppc.c`, `ppc64le.c`, `riscv64.c`, `x86.c`, `sjlj.c`,
+// `ucontext.c`, `fiber.c`, `emscripten.c`).
+//
+// Scope note: Fluent Bit's vendored `lib/flb_libco` is libco v18 and exposes
+// exactly 4 public functions in `libco.h`: `co_active`, `co_create`,
+// `co_delete`, and `co_switch`. Upstream libco v20 additions (`co_derive`,
+// `co_serializable`, `s390x.c`) do not exist in this tree and are omitted.
+//
+// ABI projections (`libco.h:17-22`):
+// - `typedef void *cothread_t;` -> `ptr<mut, u8>`
+// - `unsigned int` -> `u32`
+// - `void (*)(void)` -> `fnptr`
+// - `size_t *` -> `ptr<mut, u8>`
+
+module contract;
+
+// `cothread_t co_active(void)` (`libco.h:19`):
+// Returns a non-owned handle to the currently active coroutine context
+// (thread-local static primary buffer in `amd64.c`, `aarch64.c`, `arm.c`,
+// `x86.c`, `riscv64.c`, `sjlj.c`, `ucontext.c`, `emscripten.c`; thread-local
+// OS fiber in `fiber.c`; cached primary state in `ppc.c` / `ppc64le.c`).
+// Callers must never pass the primary handle to `co_delete`.
+extern fn co_active() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+// `cothread_t co_create(unsigned int size, void (*entrypoint)(void), size_t *out_size)`
+// (`libco.h:20`):
+// Allocates a new coroutine context and stack (`malloc` in `amd64.c`, `arm.c`,
+// `x86.c`, `riscv64.c`, `ppc.c`, `ppc64le.c`, `sjlj.c`, `ucontext.c`;
+// `posix_memalign`/`memalign` in `aarch64.c`; `CreateFiber` in `fiber.c`;
+// `calloc`+`posix_memalign`+`malloc` in `emscripten.c`) and returns an owned
+// handle (`NULL` on allocation or overflow failure).
+// Borrows `size`, `entrypoint` (stored into the new coroutine's initial frame,
+// not invoked during `co_create`), and `out_size`.
+// `resource_written(out_size)` is intentionally omitted: `aarch64.c:82-88`,
+// `riscv64.c:186-205`, and `ucontext.c:44-54` return `NULL` on failure without
+// writing `*out_size`, so `*out_size` is not written unconditionally on every
+// normal return across all backends.
+extern fn co_create(size: u32, entrypoint: fnptr, out_size: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(size);
+    ensures normal resource_borrowed(entrypoint);
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_return_owned(nullable);
+};
+
+// `void co_delete(cothread_t cothread)` (`libco.h:21`):
+// Releases a coroutine handle returned by `co_create`.
+// Fail-closed `nonnull`: although the 10 Unix/Emscripten backends accept `NULL`
+// (`free(handle)` or explicit `if (cothread)`), the Windows backend
+// (`fiber.c:43-45`) calls `DeleteFiber(cothread)` without a `NULL` guard.
+extern fn co_delete(cothread: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(cothread, nonnull);
+    ensures normal resource_return_none();
+};
+
+// `void co_switch(cothread_t cothread)` (`libco.h:22`):
+// Suspends the active coroutine and resumes `cothread`. Borrows `cothread`
+// without transferring or releasing custody.
+extern fn co_switch(cothread: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cothread);
+    ensures normal resource_return_none();
+};

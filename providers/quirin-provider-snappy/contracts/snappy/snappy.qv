@@ -1,0 +1,175 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+// Resource-custody contracts for snappy-c (`lib/snappy-fef67ac/snappy.h`,
+// `lib/snappy-fef67ac/snappy.c`, `lib/snappy-fef67ac/compat.h`).
+//
+// Audited against Fluent Bit `da48bebbd878116853252914d9766491449e770f`
+// (`lib/snappy-fef67ac`, Wave AP Card AP5).
+//
+// - `snappy_init_env` / `snappy_init_env_sg` / `snappy_free_env` manage the
+//   interior heap fields (`hash_table`, `scratch`, `scratch_output`) of a
+//   caller-owned `struct snappy_env` via `vmalloc`/`vfree` (`malloc`/`free`
+//   in userspace `compat.h:59-60`) without allocating or freeing `env` itself.
+// - `snappy_compress`, `snappy_compress_iov`, `snappy_uncompress`,
+//   `snappy_uncompress_iov`, `snappy_uncompressed_length`, and
+//   `snappy_max_compressed_length` borrow all parameters without heap
+//   allocation, release, or pointer retention.
+
+module contract;
+
+// `snappy.c:1679-1686`, `snappy.h:15`:
+// Zeroes caller-owned `*env` (`hash_table`, `scratch`, `scratch_output`) via
+// `clear_env(env)` and allocates `env->hash_table` via `vmalloc` (`malloc`),
+// returning `0` on success or `-ENOMEM` on allocation failure. Never allocates
+// or frees `env` itself.
+extern fn snappy_init_env(env: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(env);
+    ensures normal resource_interior_limited_init(env, hash_table);
+    ensures normal resource_interior_limited_init(env, scratch);
+    ensures normal resource_interior_limited_init(env, scratch_output);
+    ensures normal resource_return_none();
+};
+
+// `snappy.c:1647-1668`, `snappy.h:16` (`#ifdef SG`):
+// Calls `snappy_init_env(env)` and, when `sg` is true, allocates
+// `env->scratch` and `env->scratch_output` via `vmalloc` (`malloc`). On any
+// allocation failure, calls `snappy_free_env(env)` (releasing any allocated
+// interior fields and zeroing `*env`) and returns `-ENOMEM`; returns `0` on
+// success. Never allocates or frees `env` itself.
+extern fn snappy_init_env_sg(env: ptr<mut, u8>, sg: bool) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(env);
+    ensures normal resource_borrowed(sg);
+    ensures normal resource_interior_limited_init(env, hash_table);
+    ensures normal resource_interior_limited_init(env, scratch);
+    ensures normal resource_interior_limited_init(env, scratch_output);
+    ensures normal resource_return_none();
+};
+
+// `snappy.c:1691-1699`, `snappy.h:17`:
+// Releases `env->hash_table` (and, under `#ifdef SG`, `env->scratch` and
+// `env->scratch_output`) via `vfree` (`free`) and zeroes `*env` via
+// `clear_env(env)`. Never frees `env` itself.
+extern fn snappy_free_env(env: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(env);
+    ensures normal resource_interior_limited_released(env, hash_table);
+    ensures normal resource_interior_limited_released(env, scratch);
+    ensures normal resource_interior_limited_released(env, scratch_output);
+    ensures normal resource_return_none();
+};
+
+// `snappy.c:1525-1540` (`#ifdef SG`) and `snappy.c:1581-1599` (`#else`),
+// `snappy.h:21-25`:
+// Compresses `input[0..input_length)` into caller-owned `compressed` using
+// preallocated `env` without allocating, freeing, or retaining any pointer.
+// Unconditionally stores the compressed byte count through `*compressed_length`
+// (`size_t *`) on every return path (both `0` and `-EIO`).
+extern fn snappy_compress(
+    env: ptr<mut, u8>,
+    input: ptr<const, u8>,
+    input_length: usize,
+    compressed: ptr<mut, u8>,
+    compressed_length: ptr<mut, u8>
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(env);
+    ensures normal resource_borrowed(input);
+    ensures normal resource_borrowed(input_length);
+    ensures normal resource_borrowed(compressed);
+    ensures normal resource_borrowed(compressed_length);
+    ensures normal resource_written(compressed_length);
+    ensures normal resource_return_none();
+};
+
+// `snappy.c:1480-1506` (`#ifdef SG`), `snappy.h:26-32`:
+// Scatter-gather compression from `iov_in[0..iov_in_len)` into
+// `iov_out[0..*iov_out_len)` using preallocated `env` without allocating,
+// freeing, or retaining any pointer. `iov_out_len` (`int *`) is an in-out
+// parameter (read at entry and updated before return); `*compressed_length`
+// (`size_t *`) is a pure out-parameter unconditionally written before the
+// sole `return err`.
+extern fn snappy_compress_iov(
+    env: ptr<mut, u8>,
+    iov_in: ptr<mut, u8>,
+    iov_in_len: i32,
+    input_length: usize,
+    iov_out: ptr<mut, u8>,
+    iov_out_len: ptr<mut, u8>,
+    compressed_length: ptr<mut, u8>
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(env);
+    ensures normal resource_borrowed(iov_in);
+    ensures normal resource_borrowed(iov_in_len);
+    ensures normal resource_borrowed(input_length);
+    ensures normal resource_borrowed(iov_out);
+    ensures normal resource_borrowed(iov_out_len);
+    ensures normal resource_borrowed(compressed_length);
+    ensures normal resource_written(compressed_length);
+    ensures normal resource_return_none();
+};
+
+// `snappy.c:1564-1572` (`#ifdef SG`) and `snappy.c:1611-1623` (`#else`),
+// `snappy.h:20`:
+// Decompresses `compressed[0..n)` into caller-owned `uncompressed` using
+// stack-local reader/writer/decompressor state. Borrows all parameters and
+// returns `0` on success or `-EIO` on error.
+extern fn snappy_uncompress(
+    compressed: ptr<const, u8>,
+    n: usize,
+    uncompressed: ptr<mut, u8>
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(compressed);
+    ensures normal resource_borrowed(n);
+    ensures normal resource_borrowed(uncompressed);
+    ensures normal resource_return_none();
+};
+
+// `snappy.c:1542-1554` (`#ifdef SG`), `snappy.h:18-19`:
+// Scatter-gather decompression from `iov_in[0..iov_in_len)` (`input_len`
+// total bytes) into caller-owned `uncompressed` using stack-local state.
+// Borrows all parameters and returns `0` on success or `-EIO` on error.
+extern fn snappy_uncompress_iov(
+    iov_in: ptr<mut, u8>,
+    iov_in_len: i32,
+    input_len: usize,
+    uncompressed: ptr<mut, u8>
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(iov_in);
+    ensures normal resource_borrowed(iov_in_len);
+    ensures normal resource_borrowed(input_len);
+    ensures normal resource_borrowed(uncompressed);
+    ensures normal resource_return_none();
+};
+
+// `snappy.c:604-607`, `snappy.h:34`:
+// Pure scalar upper-bound computation `32 + source_len + source_len / 6`.
+extern fn snappy_max_compressed_length(source_len: usize) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(source_len);
+    ensures normal resource_return_none();
+};

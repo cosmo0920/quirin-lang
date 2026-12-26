@@ -213,3 +213,27 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AO6):
+// - `flb_me_destroy` (`src/flb_metrics_exporter.c:259-264`, unique): destroys
+//   the timeout event `mk_event_timeout_destroy(me->config->evl, &me->event)`
+//   (unconditionally dereferencing `me->config`), frees `me` via `flb_free`,
+//   and returns `0`. Releases nonnull `me`.
+// - `flb_me_get_cmetrics` (`src/flb_metrics_exporter.c:267-382`, unique):
+//   allocates a fresh `struct cmt *` via `cmt_create()`, appends Fluent Bit,
+//   storage, log, router, input, filter, and output metrics by copy (`cmt_cat`),
+//   destroys `cmt` and returns `NULL` on any failure, or returns the fresh
+//   caller-owned `struct cmt *` (released by `cmt_destroy`). Borrows `ctx`.
+extern fn flb_me_destroy(me: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(me, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_me_get_cmetrics(ctx: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_owned(nullable);
+};

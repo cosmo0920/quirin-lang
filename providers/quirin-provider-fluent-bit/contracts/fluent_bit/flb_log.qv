@@ -454,3 +454,18 @@ contract {
     ensures normal resource_borrowed(size);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AO5):
+// - `log_push_record` (`src/flb_log.c:384-398`, static inline, unique across
+//   tree): renders `record` into a stack-local `struct log_message` via
+//   `log_render_message` and writes it to `STDERR_FILENO` or `log->out_fd` via
+//   `log_push` (lazily opening `log->out_fd` via `log_open_sink`); borrows
+//   `record` and `log`, invokes no callbacks, returns `-1` or bytes written.
+extern fn log_push_record(record: ptr<mut, u8>,
+                          log: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(record);
+    ensures normal resource_borrowed(log);
+    ensures normal resource_return_none();
+};

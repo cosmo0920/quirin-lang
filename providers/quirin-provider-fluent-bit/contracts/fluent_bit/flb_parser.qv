@@ -541,3 +541,86 @@ contract {
     ensures normal resource_borrowed(key);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AO6):
+// - `flb_parser_regex_do` (`src/flb_parser_regex.c:114-227`, unique): matches
+//   `buf[0..length]` with `parser->regex`, packs captures into a fresh
+//   `msgpack_sbuffer` (destroying it on `last_byte == -1`), optionally
+//   replaces it with `flb_parser_decoder_do`'s output buffer, and on
+//   `last_byte >= 0` writes the caller-owned buffer to `*out_buf` (`nullable`),
+//   its byte length to `*out_size`, and the timestamp to `*out_time`. Borrows
+//   `parser`, `buf`, and `length`.
+// - `flb_parser_json_do` (`src/flb_parser_json.c:29-247`, unique): parses
+//   `in_buf[0..in_size]` via `flb_pack_json_recs`, frees all temporary buffers
+//   on `-1` (leaving no custody in `*out_buf`), optionally runs
+//   `flb_parser_decoder_do` and time-key extraction, and on `>= 0` writes the
+//   caller-owned msgpack buffer to `*out_buf` (`nullable`) and its length to
+//   `*out_size` (`*out_time` is written only when `parser->time_fmt` is set
+//   and a string time key is found, so `out_time` is borrowed without
+//   unconditional `resource_written`). Borrows `parser`, `in_buf`, `in_size`,
+//   and `out_time`.
+// - `flb_parser_cri_do` (`src/flb_parser_cri.c:61-216`, unique): parses a CRI
+//   log line in `in_buf[0..in_size]`, returning `-1` without writing out
+//   params on malformed input; on `>= 0` packs fields into a fresh
+//   `msgpack_sbuffer` (optionally replaced by `flb_parser_decoder_do`), writes
+//   the caller-owned buffer to `*out_buf` (`nullable`), its byte length to
+//   `*out_size`, and the parsed timestamp to `*out_time`. Borrows `parser`,
+//   `in_buf`, and `in_size`.
+extern fn flb_parser_regex_do(parser: ptr<mut, u8>,
+                              buf: ptr<const, u8>,
+                              length: usize,
+                              out_buf: ptr<mut, ptr<mut, u8>>,
+                              out_size: ptr<mut, u8>,
+                              out_time: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(parser);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_on_return(ge, 0, resource_out(out_buf, nullable));
+    ensures normal resource_on_return(lt, 0, resource_borrowed(out_buf));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_on_return(ge, 0, resource_written(out_size));
+    ensures normal resource_borrowed(out_time);
+    ensures normal resource_on_return(ge, 0, resource_written(out_time));
+    ensures normal resource_return_none();
+};
+
+extern fn flb_parser_json_do(parser: ptr<mut, u8>,
+                             in_buf: ptr<const, u8>,
+                             in_size: usize,
+                             out_buf: ptr<mut, ptr<mut, u8>>,
+                             out_size: ptr<mut, u8>,
+                             out_time: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(parser);
+    ensures normal resource_borrowed(in_buf);
+    ensures normal resource_borrowed(in_size);
+    ensures normal resource_on_return(ge, 0, resource_out(out_buf, nullable));
+    ensures normal resource_on_return(lt, 0, resource_borrowed(out_buf));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_on_return(ge, 0, resource_written(out_size));
+    ensures normal resource_borrowed(out_time);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_parser_cri_do(parser: ptr<mut, u8>,
+                            in_buf: ptr<const, u8>,
+                            in_size: usize,
+                            out_buf: ptr<mut, ptr<mut, u8>>,
+                            out_size: ptr<mut, u8>,
+                            out_time: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(parser);
+    ensures normal resource_borrowed(in_buf);
+    ensures normal resource_borrowed(in_size);
+    ensures normal resource_on_return(ge, 0, resource_out(out_buf, nullable));
+    ensures normal resource_on_return(lt, 0, resource_borrowed(out_buf));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_on_return(ge, 0, resource_written(out_size));
+    ensures normal resource_borrowed(out_time);
+    ensures normal resource_on_return(ge, 0, resource_written(out_time));
+    ensures normal resource_return_none();
+};

@@ -1,0 +1,108 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+#import std.contract.bounds;
+
+// Snappy (`lib/snappy-fef67ac/snappy.h`, `snappy.c`) array-bounds refinement
+// contracts (`c.array.refinement.v1`) for safe compress and uncompress
+// operations.
+
+// snappy.h:21-25, snappy.c:1520-1533 / 1581-1598:
+// Compresses `input[0..input_length)` into `compressed` (which must hold at
+// least `snappy_max_compressed_length(input_length)` bytes; compressed output
+// can exceed `input_length`, so `*compressed_length` is not bounded by
+// `input_length`).
+extern fn snappy_compress(
+    env: ptr<mut, u8>,
+    input: ptr<const, u8>,
+    input_length: usize,
+    compressed: ptr<mut, u8>,
+    compressed_length: ptr<mut, usize>
+) -> i32
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds extent #input >= #input_length;
+};
+
+// snappy.h:20, snappy.c:1561-1568 / 1612-1623:
+// Decompresses `compressed[0..n)` into `uncompressed` (which must hold at
+// least the varint-encoded uncompressed length).
+extern fn snappy_uncompress(
+    compressed: ptr<const, u8>,
+    n: usize,
+    uncompressed: ptr<mut, u8>
+) -> i32
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds extent #compressed >= #n;
+};
+
+// snappy.h:33, snappy.c:735-745:
+// Parses a 32-bit varint prefix from `buf[0..len)` without reading at or
+// beyond `buf + len`; on success stores the `u32` value (0..4294967295) into
+// `*result`.
+extern fn snappy_uncompressed_length(
+    buf: ptr<const, u8>,
+    len: usize,
+    result: ptr<mut, usize>
+) -> bool
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds {
+        extent #buf >= #len;
+        out_range #result, 0..4294967295;
+    };
+};
+
+// snappy.h:34, snappy.c:616-619:
+// Returns `32 + source_len + source_len / 6` as `size_t` (exceeds
+// `source_len` for non-wrapping inputs and may wrap on overflow, so only the
+// full `usize` range is claimed fail-closed).
+extern fn snappy_max_compressed_length(source_len: usize) -> usize
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds ret_range 0..18446744073709551615;
+};
+
+// snappy.h:26-32, snappy.c:1478-1500:
+// Scatter-gather compression reading `iov_in[0..iov_in_len)` (total
+// `input_length` bytes) into `iov_out`.
+extern fn snappy_compress_iov(
+    env: ptr<mut, u8>,
+    iov_in: ptr<mut, u8>,
+    iov_in_len: i32,
+    input_length: usize,
+    iov_out: ptr<mut, u8>,
+    iov_out_len: ptr<mut, i32>,
+    compressed_length: ptr<mut, usize>
+) -> i32
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds extent #iov_in >= #iov_in_len;
+};
+
+// snappy.h:18-19, snappy.c:1536-1549:
+// Scatter-gather decompression reading `iov_in[0..iov_in_len)` (total
+// `input_len` bytes) into `uncompressed`.
+extern fn snappy_uncompress_iov(
+    iov_in: ptr<mut, u8>,
+    iov_in_len: i32,
+    input_len: usize,
+    uncompressed: ptr<mut, u8>
+) -> i32
+contract {
+    requires array_bounds_contract_v1;
+    quant #bounds extent #iov_in >= #iov_in_len;
+};

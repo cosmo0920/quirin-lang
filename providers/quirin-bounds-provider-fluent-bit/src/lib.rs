@@ -19,11 +19,19 @@ use std::collections::BTreeMap;
 
 pub const CRATE_NAME: &str = "quirin-bounds-provider-fluent-bit";
 pub const LOGICAL_PATH: &str = "bounds/fluent_bit/bounds.qv";
+pub const GZIP_LOGICAL_PATH: &str = "bounds/fluent_bit/gzip_bounds.qv";
 pub const FLUENT_BIT_BOUNDS_QV: &str = include_str!("../contracts/fluent_bit/bounds.qv");
+pub const FLUENT_BIT_GZIP_BOUNDS_QV: &str = include_str!("../contracts/fluent_bit/gzip_bounds.qv");
 
 #[must_use]
 pub fn contract_sources() -> BTreeMap<String, String> {
-    BTreeMap::from([(LOGICAL_PATH.to_owned(), FLUENT_BIT_BOUNDS_QV.to_owned())])
+    BTreeMap::from([
+        (LOGICAL_PATH.to_owned(), FLUENT_BIT_BOUNDS_QV.to_owned()),
+        (
+            GZIP_LOGICAL_PATH.to_owned(),
+            FLUENT_BIT_GZIP_BOUNDS_QV.to_owned(),
+        ),
+    ])
 }
 
 #[cfg(test)]

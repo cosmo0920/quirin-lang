@@ -972,3 +972,41 @@ contract {
     ensures normal resource_borrowed(record);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AO6):
+// - `scan_log_value` (`src/flb_mp.c:501-557`, static, unique): recursively
+//   walks a serialized msgpack value on `reader` given by-value `mpack_tag_t`
+//   (projected as `record`) up to recursion depth 64 without allocating,
+//   freeing, or retaining any pointer; returns `0` or `-1`. Borrows all args.
+// - `flb_mp_accessor_keys_remove` (`src/flb_mp.c:1946-2050`, unique): applies
+//   `mpa->ra_list` against `map`, returning `FLB_FALSE` (`0`) if no keys
+//   matched or `-1` on allocation failure (leaving `*out_buf` and `*out_size`
+//   untouched); on `FLB_TRUE` (`1`) packs the filtered map into a fresh
+//   `msgpack_sbuffer`, frees the temporary `matched_indexes` array, writes the
+//   caller-owned buffer to `*out_buf` (`nullable`) and its length to
+//   `*out_size`, and returns `1`. Borrows `mpa` and `map`.
+extern fn scan_log_value(reader: ptr<mut, u8>,
+                         tag: record,
+                         depth: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(depth);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_mp_accessor_keys_remove(mpa: ptr<mut, u8>,
+                                      map: ptr<mut, u8>,
+                                      out_buf: ptr<mut, ptr<mut, u8>>,
+                                      out_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mpa);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_on_return(eq, 1, resource_out(out_buf, nullable));
+    ensures normal resource_on_return(ne, 1, resource_borrowed(out_buf));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_on_return(eq, 1, resource_written(out_size));
+    ensures normal resource_return_none();
+};

@@ -1,0 +1,186 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+#import std.contract.parallel;
+
+// Fluent Bit `flb_libco` (libco v18 + `out_size` extension) and `flb_coro`
+// per-CPU-architecture coroutine parallel contracts (`c.parallel.race.v1`).
+// Quarantined in `quirin-parallel-provider-flb-libco` (built on
+// `quirin-parallel-provider-plugin`).
+//
+// Audited against Fluent Bit revision `da48bebbd878116853252914d9766491449e770f`:
+//   - `lib/flb_libco/libco.h`
+//   - `lib/flb_libco/libco.c`
+//   - `lib/flb_libco/settings.h`
+//   - `lib/flb_libco/CMakeLists.txt` (`-DLIBCO_MP`)
+//   - `lib/flb_libco/{amd64,aarch64,arm,ppc,ppc64le,riscv64,x86,sjlj,ucontext,fiber,emscripten}.c`
+//   - `include/fluent-bit/flb_coro.h`
+//   - `src/flb_coro.c`
+//
+// Per-CPU-architecture dispatch & thread-local context model (`libco.c`):
+// - `CMakeLists.txt` builds with `-DLIBCO_MP`, so `settings.h` maps
+//   `thread_local` to `__thread` (GCC/Clang) or `__declspec(thread)` (MSVC).
+//   Every backend stores its active coroutine handle (`co_active_handle`,
+//   `co_running`, or `co_active_`) in thread-local storage so coroutines
+//   executing on separate OS worker threads do not share switch state.
+// - Under `__clang__` / `__GNUC__`, `libco.c` selects:
+//   - `__EMSCRIPTEN__` -> `emscripten.c`: WebAssembly Asyncify fibers
+//     (`emscripten_fiber_init` / `emscripten_fiber_swap`), TLS `co_primary`
+//     and `co_running`.
+//   - `_WIN32` -> `fiber.c`: Win32 OS fibers (`ConvertThreadToFiber` /
+//     `CreateFiber` / `SwitchToFiber` / `DeleteFiber`), TLS `co_active_`;
+//     checked before CPU so MinGW/Clang avoid 8-byte TLS alignment faults on
+//     aligned SSE `movaps` stores.
+//   - `__i386__` -> `x86.c`: fastcall `co_swap_function` saving/restoring
+//     `esp, ebp, esi, edi, ebx`, TLS `co_active_buffer[64]` +
+//     `co_active_handle`, optional `LIBCO_MPROTECT` (`mprotect`/`VirtualProtect`).
+//   - `__amd64__` -> `amd64.c`: System V ABI saving/restoring `rsp, rbp, rbx,
+//     r12-r15` (or Win64 ABI adding `rsi, rdi` and `xmm6-xmm15` unless
+//     `LIBCO_NO_SSE`), TLS `co_active_buffer[64]` + `co_active_handle`,
+//     optional `LIBCO_MPROTECT` (`mprotect`/`VirtualProtect`).
+//   - `__arm__` -> `arm.c`: `stmia`/`ldmia` saving/restoring `{r4-r11, sp,
+//     lr/pc}`, TLS `co_active_buffer[64]` + `co_active_handle`, optional
+//     `LIBCO_MPROTECT` (`mprotect`).
+//   - `__aarch64__` -> `aarch64.c`: inline asm `co_switch_aarch64` saving and
+//     restoring `x8-x15, x19-x29, sp, x30`, 1024-byte aligned stack via
+//     `posix_memalign`/`memalign`, TLS `co_active_buffer[64]` +
+//     `co_active_handle`.
+//   - `__riscv` (`__riscv_xlen == 64`, non-RVE, non-quad-float) -> `riscv64.c`:
+//     inline asm `co_switch_riscv64` saving/restoring `ra, sp, s0-s11` plus
+//     `fs0-fs11` and `fcsr` on hard-float ABIs, `co_entry_trampoline`, TLS
+//     `co_active_context` + `co_active_handle`.
+//   - `__powerpc64__ && _CALL_ELF == 2` -> `ppc64le.c`: ELF v2 LE swap code
+//     saving/restoring `r1, r2, r12-r31, lr, cr` plus optional `f14-f31` and
+//     AltiVec `v20-v31`/`vrsave`, TLS `co_active_handle`.
+//   - `_ARCH_PPC && !__LITTLE_ENDIAN__` -> `ppc.c`: big-endian PPC32/PPC64
+//     swap code saving/restoring `r1, r13/r14-r31, lr, cr` plus optional
+//     `f14-f31` and AltiVec `v20-v31`/`vrsave`, optional `LIBCO_PPCDESC` and
+//     `LIBCO_MPROTECT`, TLS `co_active_handle`.
+//   - `#else` (including `s390x` and other UNIX targets without an assembly
+//     backend) -> `sjlj.c`: POSIX `sigsetjmp`/`siglongjmp` with `sigaltstack`,
+//     `sigaction(SIGUSR1)`, and `raise(SIGUSR1)` springboard, TLS `co_primary`,
+//     `creating`, `co_running`.
+// - Under `_MSC_VER`, `libco.c` selects `x86.c` on `_M_IX86` and `fiber.c`
+//   otherwise (including `_M_AMD64`).
+// - `ucontext.c` is a standalone portable POSIX backend (`getcontext` /
+//   `makecontext` / `swapcontext`, TLS `co_primary` + `co_running`) built by
+//   `CMakeLists.txt` portable tests.
+
+// `co_create` (`lib/flb_libco/libco.h:20`):
+// Allocates a coroutine stack (`malloc` / `posix_memalign` / `memalign` /
+// `CreateFiber`), may call `mprotect` / `VirtualProtect` (`LIBCO_MPROTECT`) or
+// `sigaltstack`/`sigaction`/`raise(SIGUSR1)` (`sjlj`), and records `entrypoint`
+// as the coroutine's initial execution target.
+extern fn co_create(
+    size: u32,
+    entrypoint: fnptr,
+    out_size: ptr<mut, usize>
+) -> ptr<mut, u8>
+contract {
+    requires parallel_contract_v1;
+    quant #parallel callback_register entrypoint, #entrypoint;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+// `co_derive` (upstream libco v20 API; not declared in Fluent Bit's vendored
+// v18 `lib/flb_libco/libco.h`, included for upstream libco compatibility):
+// Initializes an architecture-specific coroutine context frame inside caller-
+// provided `memory`, may call `mprotect`/`VirtualProtect` on first init, and
+// registers `entrypoint` as the coroutine entry target.
+extern fn co_derive(
+    memory: ptr<mut, u8>,
+    size: u32,
+    entrypoint: fnptr
+) -> ptr<mut, u8>
+contract {
+    requires parallel_contract_v1;
+    quant #parallel callback_register entrypoint, #entrypoint;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+// `co_delete` (`lib/flb_libco/libco.h:21`):
+// Releases the coroutine stack and context via `free` (or `DeleteFiber` on
+// Win32 / `emscripten` fiber teardown).
+extern fn co_delete(handle: ptr<mut, u8>) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+// `co_switch` (`lib/flb_libco/libco.h:22`):
+// Switches per-CPU-architecture callee-saved registers and stack pointer and
+// updates thread-local `co_active_handle` (or calls `siglongjmp` /
+// `swapcontext` / `SwitchToFiber` / `emscripten_fiber_swap`).
+extern fn co_switch(handle: ptr<mut, u8>) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+// `co_active` (`lib/flb_libco/libco.h:19`):
+// Reads or lazily binds the thread-local active coroutine handle to the static
+// TLS primary buffer without locks or heap allocation on `amd64`, `aarch64`,
+// `arm`, `riscv64`, `x86`, `sjlj`, and `ucontext` (note: `ppc`/`ppc64le`
+// lazily `malloc` and `fiber`/`emscripten` initialize the primary fiber on
+// first call, which Fluent Bit pre-initializes via `flb_coro_thread_init`).
+extern fn co_active() -> ptr<mut, u8>
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_safe;
+    };
+};
+
+// `co_serializable` (upstream libco v20 API; not declared in Fluent Bit's
+// vendored v18 `lib/flb_libco/libco.h`, included for upstream libco
+// compatibility):
+// Pure constant query returning whether coroutine contexts are serializable on
+// the active backend.
+extern fn co_serializable() -> i32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_safe;
+    };
+};
+
+// `flb_coro_resume` (`include/fluent-bit/flb_coro.h:118-123`, `static FLB_INLINE`):
+// Updates thread-local `flb_coro_key` via `flb_coro_set(coro)`, records
+// `coro->caller = co_active()`, and switches to `coro->callee` via `co_switch`.
+extern fn flb_coro_resume(coro: ptr<mut, u8>) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+// `flb_coro_yield` (`include/fluent-bit/flb_coro.h:89-92`, `static FLB_INLINE`):
+// Yields control back to `coro->caller` via `co_switch(coro->caller)`.
+extern fn flb_coro_yield(coro: ptr<mut, u8>, ended: i32) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};

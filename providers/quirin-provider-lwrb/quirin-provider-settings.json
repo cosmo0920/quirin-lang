@@ -1,0 +1,217 @@
+{
+  "checkers": [
+    {
+      "functions": [
+        "lwrb_advance",
+        "lwrb_free",
+        "lwrb_get_free",
+        "lwrb_get_full",
+        "lwrb_get_linear_block_read_address",
+        "lwrb_get_linear_block_read_length",
+        "lwrb_get_linear_block_write_address",
+        "lwrb_get_linear_block_write_length",
+        "lwrb_init",
+        "lwrb_is_ready",
+        "lwrb_peek",
+        "lwrb_read",
+        "lwrb_reset",
+        "lwrb_set_evt_fn",
+        "lwrb_skip",
+        "lwrb_write"
+      ],
+      "module": "lwrb/lwrb.qv",
+      "package": "checkers/lwrb-check"
+    }
+  ],
+  "crate": {
+    "contracts": "contracts",
+    "dependencies": [],
+    "modules": [
+      "lwrb/lwrb.qv"
+    ],
+    "name": "quirin-provider-lwrb",
+    "namespace": "lwrb",
+    "published": {},
+    "resource_view": [
+      "lwrb/lwrb.qv"
+    ],
+    "version": "0.1.0"
+  },
+  "functions": [
+    {
+      "arity": 2,
+      "function": "lwrb_advance",
+      "module": "lwrb/lwrb.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "usize"
+      ],
+      "result": "usize",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "lwrb_free",
+      "module": "lwrb/lwrb.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "lwrb_get_free",
+      "module": "lwrb/lwrb.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "usize",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "lwrb_get_full",
+      "module": "lwrb/lwrb.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "usize",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "lwrb_get_linear_block_read_address",
+      "module": "lwrb/lwrb.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "lwrb_get_linear_block_read_length",
+      "module": "lwrb/lwrb.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "usize",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "lwrb_get_linear_block_write_address",
+      "module": "lwrb/lwrb.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "lwrb_get_linear_block_write_length",
+      "module": "lwrb/lwrb.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "usize",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "lwrb_init",
+      "module": "lwrb/lwrb.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "usize"
+      ],
+      "result": "u8",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "lwrb_is_ready",
+      "module": "lwrb/lwrb.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "u8",
+      "variadic": false
+    },
+    {
+      "arity": 4,
+      "function": "lwrb_peek",
+      "module": "lwrb/lwrb.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "usize",
+        "ptr<mut, u8>",
+        "usize"
+      ],
+      "result": "usize",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "lwrb_read",
+      "module": "lwrb/lwrb.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "usize"
+      ],
+      "result": "usize",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "lwrb_reset",
+      "module": "lwrb/lwrb.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "lwrb_set_evt_fn",
+      "module": "lwrb/lwrb.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "fnptr"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "lwrb_skip",
+      "module": "lwrb/lwrb.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "usize"
+      ],
+      "result": "usize",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "lwrb_write",
+      "module": "lwrb/lwrb.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "usize"
+      ],
+      "result": "usize",
+      "variadic": false
+    }
+  ],
+  "overrides": [],
+  "provider_class": "repository_provider",
+  "schema_version": 1
+}

@@ -179,3 +179,66 @@ contract {
     ensures normal resource_borrowed(spans);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/ctraces/src/ctr_encode_text.c`, static scalar/string text-formatting
+// helpers with unique definitions across the tree):
+// - `format_string` (`:39-46`): appends quoted `val` into `*buf` via
+//   `sds_cat_safe`/`cfl_sds_cat_safe` (`resource_slot_moved(buf, nullable)`).
+//   Borrows `buf`, `val`, and `level`.
+// - `format_int64` (`:48-54`): formats `val` via `snprintf` and appends into
+//   `*buf` via `sds_cat_safe` (`resource_slot_moved(buf, nullable)`). Borrows
+//   `buf`, `val`, and `level`.
+// - `format_uint64` (`:56-62`): formats `val` via `snprintf` and appends into
+//   `*buf` via `sds_cat_safe` (`resource_slot_moved(buf, nullable)`). Borrows
+//   `buf`, `val`, and `level`.
+// - `format_bool` (`:72-80`): appends `"true"` or `"false"` into `*buf` via
+//   `sds_cat_safe` (`resource_slot_moved(buf, nullable)`). Borrows `buf`,
+//   `val`, and `level`.
+extern fn format_string(buf: ptr<mut, ptr<mut, u8>>,
+                        val: ptr<mut, u8>,
+                        level: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_slot_moved(buf, nullable);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_borrowed(level);
+    ensures normal resource_return_none();
+};
+
+extern fn format_int64(buf: ptr<mut, ptr<mut, u8>>,
+                       val: i64,
+                       level: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_slot_moved(buf, nullable);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_borrowed(level);
+    ensures normal resource_return_none();
+};
+
+extern fn format_uint64(buf: ptr<mut, ptr<mut, u8>>,
+                        val: u64,
+                        level: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_slot_moved(buf, nullable);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_borrowed(level);
+    ensures normal resource_return_none();
+};
+
+extern fn format_bool(buf: ptr<mut, ptr<mut, u8>>,
+                      val: i32,
+                      level: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_slot_moved(buf, nullable);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_borrowed(level);
+    ensures normal resource_return_none();
+};

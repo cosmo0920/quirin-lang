@@ -1,0 +1,354 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+// Resource-custody contracts for nghttp2 1.71.0 session callbacks, session
+// lifecycle, I/O drivers, stream user data, frame submission, and error
+// helpers (`lib/nghttp2-1.71.0/lib/includes/nghttp2/nghttp2.h`,
+// `lib/nghttp2_callbacks.c`, `lib/nghttp2_session.c`, `lib/nghttp2_submit.c`,
+// `lib/nghttp2_helper.c`).
+//
+// Audited against Fluent Bit `da48bebbd878116853252914d9766491449e770f`
+// (`lib/nghttp2-1.71.0`, Wave AO Card AO1).
+
+module contract;
+
+// ---- Session callbacks lifecycle & registration (`nghttp2_callbacks.c`) ----
+
+// `nghttp2_callbacks.c:38-40`, `nghttp2.h:2479`:
+// Releases `callbacks` via `free(callbacks)`; `NULL` is a no-op.
+extern fn nghttp2_session_callbacks_del(callbacks: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(callbacks, nullable);
+    ensures normal resource_return_none();
+};
+
+// `nghttp2_callbacks.c:42-45`, `nghttp2.h:2494`:
+// Stores `send_callback` into `cbs->send_callback` without allocating,
+// freeing, or invoking it.
+extern fn nghttp2_session_callbacks_set_send_callback(
+    cbs: ptr<mut, u8>,
+    send_callback: fnptr
+) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cbs);
+    ensures normal resource_borrowed(send_callback);
+    ensures normal resource_return_none();
+};
+
+// `nghttp2_callbacks.c:62-66`, `nghttp2.h:2544`:
+// Stores `on_frame_recv_callback` into `cbs->on_frame_recv_callback` without
+// allocating, freeing, or invoking it.
+extern fn nghttp2_session_callbacks_set_on_frame_recv_callback(
+    cbs: ptr<mut, u8>,
+    on_frame_recv_callback: fnptr
+) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cbs);
+    ensures normal resource_borrowed(on_frame_recv_callback);
+    ensures normal resource_return_none();
+};
+
+// `nghttp2_callbacks.c:98-102`, `nghttp2.h:2624`:
+// Stores `on_stream_close_callback` into `cbs->on_stream_close_callback`
+// without allocating, freeing, or invoking it.
+extern fn nghttp2_session_callbacks_set_on_stream_close_callback(
+    cbs: ptr<mut, u8>,
+    on_stream_close_callback: fnptr
+) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cbs);
+    ensures normal resource_borrowed(on_stream_close_callback);
+    ensures normal resource_return_none();
+};
+
+// `nghttp2_callbacks.c:104-108`, `nghttp2.h:2634`:
+// Stores `on_begin_headers_callback` into `cbs->on_begin_headers_callback`
+// without allocating, freeing, or invoking it.
+extern fn nghttp2_session_callbacks_set_on_begin_headers_callback(
+    cbs: ptr<mut, u8>,
+    on_begin_headers_callback: fnptr
+) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cbs);
+    ensures normal resource_borrowed(on_begin_headers_callback);
+    ensures normal resource_return_none();
+};
+
+// `nghttp2_callbacks.c:74-78`, `nghttp2.h:2565`:
+// Stores `on_data_chunk_recv_callback` into `cbs->on_data_chunk_recv_callback`
+// without allocating, freeing, or invoking it.
+extern fn nghttp2_session_callbacks_set_on_data_chunk_recv_callback(
+    cbs: ptr<mut, u8>,
+    on_data_chunk_recv_callback: fnptr
+) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cbs);
+    ensures normal resource_borrowed(on_data_chunk_recv_callback);
+    ensures normal resource_return_none();
+};
+
+// `nghttp2_callbacks.c:110-114`, `nghttp2.h:2646`:
+// Stores `on_header_callback` into `cbs->on_header_callback` without
+// allocating, freeing, or invoking it.
+extern fn nghttp2_session_callbacks_set_on_header_callback(
+    cbs: ptr<mut, u8>,
+    on_header_callback: fnptr
+) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cbs);
+    ensures normal resource_borrowed(on_header_callback);
+    ensures normal resource_return_none();
+};
+
+// `nghttp2_callbacks.c:122-126`, `nghttp2.h:2669`:
+// Stores `on_invalid_header_callback` into `cbs->on_invalid_header_callback`
+// without allocating, freeing, or invoking it.
+extern fn nghttp2_session_callbacks_set_on_invalid_header_callback(
+    cbs: ptr<mut, u8>,
+    on_invalid_header_callback: fnptr
+) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cbs);
+    ensures normal resource_borrowed(on_invalid_header_callback);
+    ensures normal resource_return_none();
+};
+
+// ---- Session lifecycle (`nghttp2_session.c`) ----
+
+// `nghttp2_session.c:663-693` (`session_new:450-661`), `nghttp2.h:3331`:
+// Allocates and initializes a client `nghttp2_session`, copying `*callbacks`
+// by value (caller retains ownership of `callbacks`) and storing `user_data`
+// non-owningly (`nghttp2_session_del` never frees `user_data`). On `0`, stores
+// a non-NULL owned `nghttp2_session *` into `*session_ptr` (released via
+// `nghttp2_session_del`); on error, frees any partial state and leaves
+// `*session_ptr` untouched.
+extern fn nghttp2_session_client_new(
+    session_ptr: ptr<mut, ptr<mut, u8>>,
+    callbacks: ptr<const, u8>,
+    user_data: ptr<mut, u8>
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_on_return(eq, 0, resource_out(session_ptr, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(session_ptr));
+    ensures normal resource_borrowed(callbacks);
+    ensures normal resource_borrowed(user_data);
+    ensures normal resource_return_none();
+};
+
+// `nghttp2_session.c:695-725` (`session_new:450-661`), `nghttp2.h:3358`:
+// Allocates and initializes a server `nghttp2_session`, copying `*callbacks`
+// by value and storing `user_data` non-owningly. On `0`, stores a non-NULL
+// owned `nghttp2_session *` into `*session_ptr` (released via
+// `nghttp2_session_del`); on error, frees any partial state and leaves
+// `*session_ptr` untouched.
+extern fn nghttp2_session_server_new(
+    session_ptr: ptr<mut, ptr<mut, u8>>,
+    callbacks: ptr<const, u8>,
+    user_data: ptr<mut, u8>
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_on_return(eq, 0, resource_out(session_ptr, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(session_ptr));
+    ensures normal resource_borrowed(callbacks);
+    ensures normal resource_borrowed(user_data);
+    ensures normal resource_return_none();
+};
+
+// `nghttp2_session.c:800-835`, `nghttp2.h:3433`:
+// Releases all internal session queues, streams, HPACK state, buffers, and
+// `session` itself (never freeing `user_data` or `stream_user_data`); `NULL`
+// is a no-op.
+extern fn nghttp2_session_del(session: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(session, nullable);
+    ensures normal resource_return_none();
+};
+
+// ---- Session I/O, state queries, and stream user data (`nghttp2_session.c`) ----
+
+// `nghttp2_session.c:3185-3228`, `nghttp2.h:3492`:
+// Serializes and transmits pending outbound frames via the session's send
+// callback without freeing `session`; returns `0` or a negative error code.
+extern fn nghttp2_session_send(session: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(session);
+    ensures normal resource_return_none();
+};
+
+// `nghttp2_session.c:7174-7187` (`nghttp2_session_mem_recv2`), `nghttp2.h:3655`:
+// Processes up to `inlen` inbound bytes from `in_buf` without freeing or
+// retaining `in_buf`; returns bytes processed (`>= 0`) or a negative error
+// code (`ssize_t`).
+extern fn nghttp2_session_mem_recv(
+    session: ptr<mut, u8>,
+    in_buf: ptr<const, u8>,
+    inlen: usize
+) -> isize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(session);
+    ensures normal resource_borrowed(in_buf);
+    ensures normal resource_borrowed(inlen);
+    ensures normal resource_return_none();
+};
+
+// `nghttp2_session.c:7220-7242`, `nghttp2.h:3718`:
+// Pure read-only query returning nonzero if `session` wants to read data.
+extern fn nghttp2_session_want_read(session: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(session);
+    ensures normal resource_return_none();
+};
+
+// `nghttp2_session.c:7244-7262`, `nghttp2.h:3729`:
+// Pure read-only query returning nonzero if `session` wants to write data.
+extern fn nghttp2_session_want_write(session: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(session);
+    ensures normal resource_return_none();
+};
+
+// `nghttp2_session.c:7666-7704`, `nghttp2.h:3763`:
+// Associates `stream_user_data` non-owningly with `stream_id` on `session`
+// (without freeing any previous value); returns `0` or
+// `NGHTTP2_ERR_INVALID_ARGUMENT`.
+extern fn nghttp2_session_set_stream_user_data(
+    session: ptr<mut, u8>,
+    stream_id: i32,
+    stream_user_data: ptr<mut, u8>
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(session);
+    ensures normal resource_borrowed(stream_id);
+    ensures normal resource_borrowed(stream_user_data);
+    ensures normal resource_retained_by(stream_user_data, session);
+    ensures normal resource_return_none();
+};
+
+// ---- Frame submission (`nghttp2_submit.c`) ----
+
+// `nghttp2_submit.c:218-222` (`nghttp2_session_add_settings:7393-7500`),
+// `nghttp2.h:5127`:
+// Copies `iv[0..niv)` internally and queues a SETTINGS frame on `session`;
+// does not take ownership of `iv`.
+extern fn nghttp2_submit_settings(
+    session: ptr<mut, u8>,
+    flags: u8,
+    iv: ptr<const, u8>,
+    niv: usize
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(session);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_borrowed(iv);
+    ensures normal resource_borrowed(niv);
+    ensures normal resource_return_none();
+};
+
+// `nghttp2_submit.c:697-708` (`submit_headers_shared:38-112`), `nghttp2.h:4717`:
+// Ignores `pri_spec`, copies `nva[0..nvlen)` and `*data_prd` by value into an
+// internal outbound item, and stores `stream_user_data` non-owningly on
+// `session`. Returns assigned stream ID (`> 0`) or a negative error code.
+extern fn nghttp2_submit_request(
+    session: ptr<mut, u8>,
+    pri_spec: ptr<const, u8>,
+    nva: ptr<const, u8>,
+    nvlen: usize,
+    data_prd: ptr<const, u8>,
+    stream_user_data: ptr<mut, u8>
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(session);
+    ensures normal resource_borrowed(pri_spec);
+    ensures normal resource_borrowed(nva);
+    ensures normal resource_borrowed(nvlen);
+    ensures normal resource_borrowed(data_prd);
+    ensures normal resource_borrowed(stream_user_data);
+    ensures normal resource_retained_by(stream_user_data, session);
+    ensures normal resource_return_none();
+};
+
+// `nghttp2_submit.c:130-139` (`submit_headers_shared_nva:114-128`),
+// `nghttp2.h:4909`:
+// Copies `nva[0..nvlen)` internally and queues trailer HEADERS for `stream_id`
+// on `session`; does not take ownership of `nva`.
+extern fn nghttp2_submit_trailer(
+    session: ptr<mut, u8>,
+    stream_id: i32,
+    nva: ptr<const, u8>,
+    nvlen: usize
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(session);
+    ensures normal resource_borrowed(stream_id);
+    ensures normal resource_borrowed(nva);
+    ensures normal resource_borrowed(nvlen);
+    ensures normal resource_return_none();
+};
+
+// `nghttp2_submit.c:181-191`, `nghttp2.h:5088`:
+// Queues an internal RST_STREAM frame for `stream_id` with `error_code` on
+// `session`; returns `0` or a negative error code.
+extern fn nghttp2_submit_rst_stream(
+    session: ptr<mut, u8>,
+    flags: u8,
+    stream_id: i32,
+    error_code: u32
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(session);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_borrowed(stream_id);
+    ensures normal resource_borrowed(error_code);
+    ensures normal resource_return_none();
+};
+
+// ---- Error helpers (`nghttp2_helper.c`, `nghttp2_session.c`) ----
+
+// `nghttp2_helper.c:255-343`, `nghttp2.h:4594`:
+// Maps `lib_error_code` to a static string literal (never freed by caller).
+extern fn nghttp2_strerror(lib_error_code: i32) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(lib_error_code);
+    ensures normal resource_return_none();
+};
+
+// `nghttp2_session.c:83-85`, `nghttp2.h:5888`:
+// Pure predicate returning nonzero when `lib_error_code < NGHTTP2_ERR_FATAL`.
+extern fn nghttp2_is_fatal(lib_error_code: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(lib_error_code);
+    ensures normal resource_return_none();
+};

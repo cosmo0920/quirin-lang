@@ -77,3 +77,47 @@ contract {
     ensures normal resource_borrowed(key);
     ensures normal resource_return_borrowed_from(conf, nullable);
 };
+
+// Card AO4, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/monkey/mk_core/mk_rconf.c`):
+// - `mk_rconf_read` (`mk_rconf.c:203-460`): opens `path`, parses sections,
+//   entries, metas, and `@INCLUDE` directives into `conf` (duplicating all
+//   stored strings and appending a duplicated `path` entry to `&conf->includes`),
+//   closes the file, and returns `0` or `-1`. Borrows `conf` and `path`.
+// - `mk_rconf_section_entry_add` (`mk_rconf.c:75-96`): allocates a
+//   `struct mk_rconf_entry`, duplicates `key` and `val` via `mk_string_dup`,
+//   and links `&new->_head` into the last section's `&section->entries`
+//   (released by `mk_rconf_free`). Borrows `conf`, `key`, and `val`.
+// - `mk_rconf_meta_add` (`mk_rconf.c:146-171`): allocates a
+//   `struct mk_rconf_entry`, copies key/val substrings from `buf[0..len)`,
+//   links `&meta->_head` into `&conf->metas` (released by `mk_rconf_free`),
+//   and returns `0` or `-1`. Borrows `conf`, `buf`, and `len`.
+extern fn mk_rconf_read(conf: ptr<mut, u8>, path: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(conf);
+    ensures normal resource_borrowed(path);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_rconf_section_entry_add(conf: ptr<mut, u8>,
+                                     key: ptr<const, u8>,
+                                     val: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(conf);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_rconf_meta_add(conf: ptr<mut, u8>,
+                            buf: ptr<mut, u8>,
+                            len: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(conf);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};

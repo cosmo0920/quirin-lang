@@ -988,3 +988,63 @@ contract {
     ensures normal resource_borrowed(flags);
     ensures normal resource_return_none();
 };
+
+// Card AO10-OpenSSL-Wave-22. EVP_MD_CTX_get_size_ex:
+// https://docs.openssl.org/3.5/man3/EVP_DigestInit/ (in `doc-snapshots.json`).
+// HISTORY (3.5): "The EVP_MD_CTX_get_size_ex() and EVP_xof() functions were
+// added in OpenSSL 3.4." DESCRIPTION (3.5): returns the size of the message
+// digest for `ctx` (querying the provider for XOF digests), or <= 0 on error.
+// Dispatches through the context's provider get_ctx_params
+// (`openssl_evp_dispatch_callbacks`). Borrows `ctx`; transfers or returns no
+// custody.
+// Pinned prototype: `int EVP_MD_CTX_get_size_ex(const EVP_MD_CTX *ctx)`
+// (openssl/evp.h).
+extern fn EVP_MD_CTX_get_size_ex(ctx: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "3.4.0");
+    requires resource_premise(openssl_evp_dispatch_callbacks,
+        quant all #f in #slots(#args): #f |-> #inert);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+// Card AO10-OpenSSL-Wave-22. EVP_MD_CTX_set_pkey_ctx:
+// https://docs.openssl.org/1.1.1/man3/EVP_DigestInit/ (also 3.5; in
+// `doc-snapshots.json`). HISTORY (1.1.1, 3.5): "The EVP_MD_CTX_set_pkey_ctx()
+// function was added in OpenSSL 1.1.1." DESCRIPTION (3.5): assigns `pctx` (or
+// NULL to clear) to `ctx` with EVP_MD_CTX_FLAG_KEEP_PKEY_CTX set so caller
+// retains custody of `pctx` while `ctx` keeps a pointer to it. Borrows both
+// arguments, retains `pctx` in `ctx`, returns no custody, invokes no
+// callbacks.
+// Pinned prototype: `void EVP_MD_CTX_set_pkey_ctx(EVP_MD_CTX *ctx, EVP_PKEY_CTX *pctx)`
+// (openssl/evp.h).
+extern fn EVP_MD_CTX_set_pkey_ctx(ctx: ptr<mut, u8>, pctx: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.1");
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(pctx);
+    ensures normal resource_retained_by(pctx, ctx);
+    ensures normal resource_return_none();
+};
+
+// Card AO10-OpenSSL-Wave-22. EVP_get_digestbyname:
+// https://docs.openssl.org/1.0.2/man3/EVP_DigestInit/ (also 1.1.1, 3.5; in
+// `doc-snapshots.json`). No HISTORY version names its introduction, so the
+// bound is the oldest series checked (`documented "1.0.2"`). DESCRIPTION
+// (3.5): looks up a static EVP_MD structure by algorithm name `name`,
+// returning a const pointer or NULL if not found. Caller owes nothing and
+// must not free it; borrows `name`, invokes no callbacks.
+// Pinned prototype: `const EVP_MD *EVP_get_digestbyname(const char *name)`
+// (openssl/evp.h).
+extern fn EVP_get_digestbyname(name: ptr<const, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.0.2");
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_none();
+};

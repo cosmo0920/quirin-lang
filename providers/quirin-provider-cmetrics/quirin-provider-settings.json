@@ -136,6 +136,8 @@
         "destroy_resource_metrics",
         "destroy_scope_metrics",
         "get_legacy_metric_otlp_metadata_context",
+        "initialize_exemplars_from_metadata",
+        "initialize_string_attribute",
         "is_metric_empty",
         "resolve_data_point_start_timestamp"
       ],
@@ -145,6 +147,7 @@
     {
       "functions": [
         "append_original_payload",
+        "batch_add_metric",
         "batch_add_resource",
         "batch_add_scope",
         "batch_ensure_resource",
@@ -204,6 +207,9 @@
     },
     {
       "functions": [
+        "append_kvlist_value",
+        "append_metric_exemplars",
+        "append_variant_value",
         "cmt_encode_influx_create",
         "cmt_encode_influx_destroy",
         "cmt_encode_text_create",
@@ -664,6 +670,30 @@
     },
     {
       "arity": 2,
+      "function": "append_kvlist_value",
+      "module": "cmetrics/cmt_encode_text.qv",
+      "parameters": [
+        "ptr<mut, ptr<mut, u8>>",
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 4,
+      "function": "append_metric_exemplars",
+      "module": "cmetrics/cmt_encode_text.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, ptr<mut, u8>>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
       "function": "append_metric_to_timeseries",
       "module": "cmetrics/cmt_encode_prometheus_remote_write.qv",
       "parameters": [
@@ -679,6 +709,32 @@
       "module": "cmetrics/cmt_encode_opentelemetry_batch.qv",
       "parameters": [
         "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "usize",
+        "usize"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "append_variant_value",
+      "module": "cmetrics/cmt_encode_text.qv",
+      "parameters": [
+        "ptr<mut, ptr<mut, u8>>",
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 6,
+      "function": "batch_add_metric",
+      "module": "cmetrics/cmt_encode_opentelemetry_batch.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "ptr<const, u8>",
         "ptr<const, u8>",
         "usize",
         "usize"
@@ -3217,6 +3273,30 @@
         "ptr<mut, u8>"
       ],
       "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "initialize_exemplars_from_metadata",
+      "module": "cmetrics/cmt_encode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, ptr<mut, u8>>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "initialize_string_attribute",
+      "module": "cmetrics/cmt_encode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "ptr<mut, u8>",
       "variadic": false
     },
     {

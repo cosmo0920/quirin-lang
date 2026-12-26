@@ -552,3 +552,57 @@ contract {
     ensures normal resource_borrowed(y);
     ensures normal resource_return_none();
 };
+
+// Card AO8, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/msgpack-c/include/msgpack/pack.h:48,50,55,103,163-168`,
+// `lib/msgpack-c/include/msgpack/pack_template.h:380-401`):
+// - `msgpack_pack_char` (`pack.h:48`, `pack_template.h:380-391`): packs `d`
+//   via `msgpack_pack_real_int8` (or `_uint8`), invoking `pk->callback`.
+//   Borrows `pk` and `d`; returns `i32`.
+// - `msgpack_pack_signed_char` (`pack.h:50`, `pack_template.h:393-396`): packs
+//   `signed char d` via `msgpack_pack_real_int8`, invoking `pk->callback`.
+//   Borrows `pk` and `d`; returns `i32`.
+// - `msgpack_pack_unsigned_char` (`pack.h:55`, `pack_template.h:398-401`):
+//   packs `unsigned char d` via `msgpack_pack_real_uint8`, invoking
+//   `pk->callback`. Borrows `pk` and `d`; returns `i32`.
+// - `msgpack_pack_ext_with_body` (`pack.h:103,163-168`): calls
+//   `msgpack_pack_ext(pk, l, ext_type)` and `msgpack_pack_ext_body(pk, b, l)`,
+//   invoking `pk->callback` without freeing or retaining `pk` or `b`. Borrows
+//   `pk`, `b`, `l`, and `ext_type`; returns `i32`.
+extern fn msgpack_pack_char(pk: ptr<mut, u8>, d: i8) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pk);
+    ensures normal resource_borrowed(d);
+    ensures normal resource_callback_registry_invoked(pk, _, _, _);
+    ensures normal resource_return_none();
+};
+
+extern fn msgpack_pack_signed_char(pk: ptr<mut, u8>, d: i8) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pk);
+    ensures normal resource_borrowed(d);
+    ensures normal resource_callback_registry_invoked(pk, _, _, _);
+    ensures normal resource_return_none();
+};
+
+extern fn msgpack_pack_unsigned_char(pk: ptr<mut, u8>, d: u8) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pk);
+    ensures normal resource_borrowed(d);
+    ensures normal resource_callback_registry_invoked(pk, _, _, _);
+    ensures normal resource_return_none();
+};
+
+extern fn msgpack_pack_ext_with_body(pk: ptr<mut, u8>, b: ptr<const, u8>, l: usize, ext_type: i8) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pk);
+    ensures normal resource_borrowed(b);
+    ensures normal resource_borrowed(l);
+    ensures normal resource_borrowed(ext_type);
+    ensures normal resource_callback_registry_invoked(pk, _, _, _);
+    ensures normal resource_return_none();
+};

@@ -1,0 +1,252 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+module contract;
+#import std.contract.parallel;
+
+// zstd 1.5.7 thread-pool, stateful compression/decompression, and signal-safety
+// parallel contracts (`c.parallel.race.v1`). Quarantined in
+// `quirin-parallel-provider-zstd` (built on `quirin-parallel-provider-plugin`).
+// Audited against bundled zstd 1.5.7 in Fluent Bit revision
+// `da48bebbd878116853252914d9766491449e770f`:
+//   - `lib/zstd-1.5.7/lib/zstd.h`
+//   - `lib/zstd-1.5.7/lib/zstd_errors.h`
+//   - `lib/zstd-1.5.7/lib/common/pool.h`
+//   - `lib/zstd-1.5.7/lib/common/pool.c`
+//   - `lib/zstd-1.5.7/lib/common/zstd_common.c`
+//   - `lib/zstd-1.5.7/lib/common/error_private.c`
+//   - `lib/zstd-1.5.7/lib/compress/zstd_compress.c`
+//   - `lib/zstd-1.5.7/lib/decompress/zstd_decompress.c`
+
+// --- Thread pool lifecycle and job dispatch (`common/pool.c`) ---
+
+// Allocates `POOL_ctx`, initializes queue mutex/condvars, and spawns `numThreads`
+// worker threads (`POOL_thread`) via `ZSTD_pthread_create`.
+extern fn POOL_create(numThreads: usize, queueSize: usize) -> ptr<mut, u8>
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+// Signals shutdown under `queueMutex`, broadcasts condvars, joins all pool
+// worker threads via `POOL_join`, destroys synchronization primitives, and
+// frees pool allocations.
+extern fn POOL_free(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        join #ctx;
+        async_signal_unsafe;
+    };
+};
+
+// Locks `queueMutex`, waits for queue space, enqueues `(func, opaque)` for
+// asynchronous worker execution (`job.function(job.opaque)`), signals
+// `queuePopCond`, and unlocks `queueMutex`.
+extern fn POOL_add(ctx: ptr<mut, u8>, func: fnptr, opaque: ptr<mut, u8>) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        spawn #func(#opaque) -> #ctx;
+        for #opaque;
+        channel_send #ctx;
+        async_signal_unsafe;
+    };
+};
+
+// Locks `queueMutex` and waits on `queuePushCond` until the job queue is empty
+// and `numThreadsBusy == 0`.
+extern fn POOL_joinJobs(ctx: ptr<mut, u8>) -> unit
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        join #ctx;
+        async_signal_unsafe;
+    };
+};
+
+// --- Allocating and stateful compression/decompression APIs ---
+// All functions below allocate/free heap workspaces, mutate non-reentrant
+// context state, or interact with internal MT worker pools, and are therefore
+// non-async-signal-safe.
+
+extern fn ZSTD_createCCtx() -> ptr<mut, u8>
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn ZSTD_freeCCtx(cctx: ptr<mut, u8>) -> usize
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn ZSTD_createDCtx() -> ptr<mut, u8>
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn ZSTD_freeDCtx(dctx: ptr<mut, u8>) -> usize
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn ZSTD_compress(
+    dst: ptr<mut, u8>,
+    dstCapacity: usize,
+    src: ptr<const, u8>,
+    srcSize: usize,
+    compressionLevel: i32
+) -> usize
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn ZSTD_decompress(
+    dst: ptr<mut, u8>,
+    dstCapacity: usize,
+    src: ptr<const, u8>,
+    compressedSize: usize
+) -> usize
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn ZSTD_compressStream2(
+    cctx: ptr<mut, u8>,
+    output: ptr<mut, u8>,
+    input: ptr<mut, u8>,
+    endOp: i32
+) -> usize
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn ZSTD_decompressStream(
+    zds: ptr<mut, u8>,
+    output: ptr<mut, u8>,
+    input: ptr<mut, u8>
+) -> usize
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn ZSTD_CCtx_setParameter(cctx: ptr<mut, u8>, param: i32, value: i32) -> usize
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn ZSTD_DCtx_setParameter(dctx: ptr<mut, u8>, param: i32, value: i32) -> usize
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn ZSTD_CCtx_reset(cctx: ptr<mut, u8>, reset: i32) -> usize
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+extern fn ZSTD_DCtx_reset(dctx: ptr<mut, u8>, reset: i32) -> usize
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_unsafe;
+    };
+};
+
+// --- Pure async-signal-safe queries ---
+// Non-allocating, lock-free pure computations, compile-time constants, static
+// error-string switch lookups, and stack-only frame header parsing.
+
+extern fn ZSTD_isError(result: usize) -> u32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_safe;
+    };
+};
+
+extern fn ZSTD_getErrorName(result: usize) -> ptr<const, u8>
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_safe;
+    };
+};
+
+extern fn ZSTD_getErrorCode(functionResult: usize) -> u32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_safe;
+    };
+};
+
+extern fn ZSTD_compressBound(srcSize: usize) -> usize
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_safe;
+    };
+};
+
+extern fn ZSTD_versionNumber() -> u32
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_safe;
+    };
+};
+
+extern fn ZSTD_getFrameContentSize(src: ptr<const, u8>, srcSize: usize) -> u64
+contract {
+    requires parallel_contract_v1;
+    quant #parallel {
+        async_signal_safe;
+    };
+};

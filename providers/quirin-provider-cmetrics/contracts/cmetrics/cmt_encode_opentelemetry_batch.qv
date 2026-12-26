@@ -171,3 +171,33 @@ contract {
     ensures normal resource_borrowed(result);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_encode_opentelemetry_batch.c:430-473`, static, unique
+// definition across the tree):
+// - `batch_add_metric`: ensures `source_resource`/`source_scope` via
+//   `batch_ensure_scope`, creates a shallow metric view over
+//   `source_metric[offset..offset+count)` via `metric_view_create`, appends it
+//   to `batch->active_scope->metrics` (destroying the temporary view on
+//   overflow or `realloc` failure), and returns status `int`. Borrows all
+//   parameters and retains `source_resource`, `source_scope`, and
+//   `source_metric` in `batch`.
+extern fn batch_add_metric(batch: ptr<mut, u8>,
+                           source_resource: ptr<const, u8>,
+                           source_scope: ptr<const, u8>,
+                           source_metric: ptr<const, u8>,
+                           offset: usize,
+                           count: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(batch);
+    ensures normal resource_borrowed(source_resource);
+    ensures normal resource_retained_by(source_resource, batch);
+    ensures normal resource_borrowed(source_scope);
+    ensures normal resource_retained_by(source_scope, batch);
+    ensures normal resource_borrowed(source_metric);
+    ensures normal resource_retained_by(source_metric, batch);
+    ensures normal resource_borrowed(offset);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_return_none();
+};
