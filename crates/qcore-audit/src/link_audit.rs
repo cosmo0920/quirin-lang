@@ -31,6 +31,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use qcore_c_gateway::audit_ir_store::MAX_OBJECT_BYTES;
+use qcore_c_gateway::fragment_symbol_link::undefined_after_link;
 use qcore_c_gateway::function_fragment::{
     BinaryFragmentStore, extract_prepared_unit, extract_source_unit,
 };
@@ -454,7 +455,21 @@ pub fn run_link_audit(args: &[String]) -> Result<LinkAuditReport, String> {
             fragments_dir.display()
         );
     }
-    let report = link_audit_with_context(&store, &manifests, &contracts, &premise, &ctx, verbose)?;
+    let mut report =
+        link_audit_with_context(&store, &manifests, &contracts, &premise, &ctx, verbose)?;
+    let undefined = undefined_after_link(&manifests, &contracts, &premise, &ctx);
+    if verbose {
+        eprintln!(
+            "[link-audit] {} symbol(s) stay undefined, {} linked; {} use site(s): {} with a named obligation, {} unattributed; open causes: {:?}",
+            undefined.undefined.len(),
+            undefined.linked.len(),
+            undefined.sites.total,
+            undefined.sites.with_obligation,
+            undefined.sites.unattributed,
+            undefined.open_tables,
+        );
+    }
+    report.undefined_symbols = Some(undefined);
     if verbose {
         eprintln!(
             "[link-audit] audited {} function(s) across {} SCC(s) (peak_loaded_fragments={}, total_loads={}, relinked_components={}, relinked_functions={}, refuted={})",

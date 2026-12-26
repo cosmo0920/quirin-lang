@@ -485,6 +485,10 @@ pub struct LinkAuditReport {
     /// per-caller link-standing verification, keyed by caller qualified name.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub cross_unit_link_refusals: BTreeMap<String, Vec<LinkStandingVerdict>>,
+    /// Card FRAGMENT-SYMBOL-TABLE: what stays undefined after the link. Set by
+    /// `link-audit` once every verdict is final; `None` on every other route.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub undefined_symbols: Option<crate::fragment_symbol_link::UndefinedAfterLink>,
 }
 
 /// Execute the SCC-ordered function-by-function linker audit over binary `.qc`
@@ -770,6 +774,7 @@ pub fn link_audit_with_context(
         refutation_table,
         symbol_dependencies,
         cross_unit_link_refusals,
+        undefined_symbols: None,
     })
 }
 

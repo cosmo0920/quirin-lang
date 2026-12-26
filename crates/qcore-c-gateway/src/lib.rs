@@ -40,6 +40,10 @@ pub mod audit_ir_capture;
 pub mod audit_ir_store;
 pub mod diagnostic_presentation;
 pub mod fragment_link_standing;
+// Card FRAGMENT-SYMBOL-TABLE: what each `.qc` fragment defines and uses.
+pub mod fragment_symbol_link;
+mod fragment_symbol_reader;
+pub mod fragment_symbols;
 pub mod function_fragment;
 pub mod function_linker;
 pub mod intrusive_list_init;

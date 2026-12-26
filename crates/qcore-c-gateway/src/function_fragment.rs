@@ -44,11 +44,14 @@ use serde::{Deserialize, Serialize};
 use crate::audit_ir_store::{MAX_OBJECT_BYTES, ObjectId, check_instruction_depth};
 use crate::diagnostic_presentation::{DiagnosticPresentation, DiagnosticSources};
 use crate::fragment_link_standing::{CalleeExportStanding, CallerLinkExpectation};
+use crate::fragment_symbol_reader::{UnitReading, read_unit};
+use crate::fragment_symbols::{AuditFacts, SymbolTable, UnitSymbols, attribute};
 use crate::index_extent::source_observations::{self, ObservationKind, SourceObservation};
 use crate::legacy_c::{
-    AnalysisStatus, CCompilerDialect, CSourceInput, LegacyCfg, PreparedTranslationUnit,
-    ResourceContracts, Token, UnrestrictedLegacyResult, analyze_prepared_translation_unit,
-    build_function_cfg, function_names, matching, tokenize_with_conditionals,
+    AnalysisStatus, C11TranslationUnit, CCompilerDialect, CSourceInput, LegacyCfg,
+    PreparedTranslationUnit, ResourceContracts, Token, UnrestrictedLegacyResult,
+    analyze_prepared_translation_unit, build_function_cfg, function_names, matching,
+    tokenize_with_conditionals,
 };
 use crate::member_run_facts::RunMemberFacts;
 use crate::sync_run_facts::RunSyncFacts;
@@ -74,7 +77,9 @@ pub const BINARY_GUARD: [u8; 4] = *b"\r\n\x1a\n";
 /// Version 15 (card FLW1) adds per-TU `member_facts`, `sync_facts`,
 /// `link_exports`, and `caller_expectations` to `UnitFragmentManifest`; every
 /// version-14 or older object is refused fail-closed, never reused.
-pub const FRAGMENT_SCHEMA_VERSION: u32 = 15;
+/// Version 16 (card FRAGMENT-SYMBOL-TABLE) adds a symbol table to every
+/// fragment and manifest entry and the unit's own symbols to the manifest.
+pub const FRAGMENT_SCHEMA_VERSION: u32 = 16;
 /// Header length in bytes: magic(2) + version(2) + guard(4) + kind(1) + schema(4).
 const PRELUDE_LEN: usize = 13;
 
@@ -173,6 +178,8 @@ pub struct FunctionFragment {
     pub cfg: Option<LegacyCfg>,
     pub cfg_refusal: Option<String>,
     pub typed_audit: Option<TypedFunctionAudit>,
+    /// Card FRAGMENT-SYMBOL-TABLE: evidence only; no verdict reads it.
+    pub symbols: SymbolTable,
 }
 
 /// Lightweight per-function index entry stored in [`UnitFragmentManifest`].
@@ -188,6 +195,8 @@ pub struct FunctionManifestEntry {
     pub direct_callees: Vec<String>,
     pub fragment_id: ObjectId,
     pub has_cfg: bool,
+    /// The fragment's own symbol table, so a link reads no function body.
+    pub symbols: SymbolTable,
 }
 
 /// Per-TU binary manifest listing its extracted function fragments.
@@ -219,6 +228,10 @@ pub struct UnitFragmentManifest {
     /// by caller function name.
     #[serde(default)]
     pub caller_expectations: BTreeMap<String, Vec<CallerLinkExpectation>>,
+    /// Card FRAGMENT-SYMBOL-TABLE (schema v16): the unit's definitions and the
+    /// uses no extracted fragment owns. The default is a table nobody read.
+    #[serde(default)]
+    pub unit_symbols: UnitSymbols,
 }
 
 impl UnitFragmentManifest {
@@ -368,6 +381,7 @@ struct FunctionFragmentWire {
     cfg: Option<BinaryValue>,
     cfg_refusal: Option<String>,
     typed_audit: Option<BinaryValue>,
+    symbols: SymbolTable,
 }
 
 #[derive(Serialize)]
@@ -381,6 +395,7 @@ struct FunctionFragmentWireRef<'a> {
     cfg: Option<BinaryValue>,
     cfg_refusal: Option<&'a str>,
     typed_audit: Option<BinaryValue>,
+    symbols: &'a SymbolTable,
 }
 
 /// Content-addressed binary `.qc` fragment store using `postcard` encoding.
@@ -445,6 +460,7 @@ impl BinaryFragmentStore {
             cfg: cfg_wire,
             cfg_refusal: fragment.cfg_refusal.as_deref(),
             typed_audit: typed_audit_wire,
+            symbols: &fragment.symbols,
         };
         let bytes = self.encode_frame(BinaryObjectKind::FunctionFragment, &wire)?;
         drop(wire);
@@ -488,6 +504,7 @@ impl BinaryFragmentStore {
             cfg,
             cfg_refusal: wire.cfg_refusal,
             typed_audit,
+            symbols: wire.symbols,
         })
     }
 
@@ -926,6 +943,15 @@ pub fn extract_prepared_unit_gated(
             let selected: BTreeSet<&str> = defs.iter().map(String::as_str).collect();
             let unit_gate = gate.as_ref().and_then(|gate| gate.unit.clone());
             let observations = source_observations::collect(&prepared, contracts, &unit_label);
+            let symbols = read_unit(
+                &C11TranslationUnit {
+                    source,
+                    preprocessor_options: prepared.preprocessor_options().to_vec(),
+                    dialect: prepared.dialect(),
+                    ..Default::default()
+                },
+                Some(prepared.locations()),
+            );
             let typed_results = match &gate {
                 Some(gate) => apply_gate(typed_results, gate, defs),
                 None => typed_results,
@@ -939,6 +965,7 @@ pub fn extract_prepared_unit_gated(
                 &typed_results,
                 unit_gate,
                 observations,
+                symbols,
             )?
         }
         Err(error) => {
@@ -952,6 +979,7 @@ pub fn extract_prepared_unit_gated(
                 sync_facts: None,
                 link_exports: BTreeMap::new(),
                 caller_expectations: BTreeMap::new(),
+                unit_symbols: UnitSymbols::unread(&error.to_string()),
             };
             let manifest_id = store.write_manifest(&manifest)?;
             ExtractionReceipt {
@@ -1036,6 +1064,14 @@ pub fn extract_source_unit(
         &BTreeMap::new(),
         None,
         Ok(BTreeMap::new()),
+        read_unit(
+            &C11TranslationUnit {
+                source,
+                dialect,
+                ..Default::default()
+            },
+            None,
+        ),
     )
 }
 
@@ -1243,6 +1279,7 @@ fn extract_source_with_identity(
     typed_results: &BTreeMap<String, TypedFunctionAudit>,
     unit_gate: Option<UnitGateRecord>,
     mut observations: Result<BTreeMap<String, Vec<SourceObservation>>, String>,
+    mut symbols: Result<UnitReading, String>,
 ) -> Result<ExtractionReceipt, String> {
     let (tokens, conditionals) = tokenize_with_conditionals(source);
     let mut definitions: Vec<String> = function_names(&tokens, &conditionals)
@@ -1290,6 +1327,35 @@ fn extract_source_with_identity(
             }
         };
         let has_cfg = cfg.is_some() || typed_audit.is_some();
+        let source_observations = match &mut observations {
+            Ok(rows) => rows.remove(&function).unwrap_or_default(),
+            Err(reason) => vec![SourceObservation {
+                status: Verdict::Unknown,
+                kind: ObservationKind::SourceReviewUnavailable,
+                site: unit_identity.unit_label.clone(),
+                message: reason.clone(),
+            }],
+        };
+        let mut symbol_table = match &mut symbols {
+            Ok(reading) => reading.functions.get_mut(&function).map(|read| {
+                let audit = typed_audit.as_ref().map(|audit| AuditFacts {
+                    verdict: audit.verdict,
+                    diagnostics: &audit.diagnostics,
+                    has_observations: !source_observations.is_empty(),
+                });
+                let mut table = read.table.clone();
+                attribute(&mut table, audit, &read.locals);
+                table
+            }),
+            Err(_) => None,
+        };
+        let symbol_table = symbol_table.take().unwrap_or_else(|| {
+            let why = match &symbols {
+                Ok(_) => "Clang's AST holds no body of this function",
+                Err(reason) => reason,
+            };
+            SymbolTable::from_callee_names(&function, definition_line, &direct_callees, why)
+        });
         let fragment = FunctionFragment {
             unit_identity: unit_identity.clone(),
             function: function.clone(),
@@ -1300,26 +1366,20 @@ fn extract_source_with_identity(
             cfg,
             cfg_refusal,
             typed_audit,
+            symbols: symbol_table.clone(),
         };
         let (fragment_id, bytes_written) = store.write_function(&fragment)?;
         drop(fragment);
         total_fragment_bytes = total_fragment_bytes.saturating_add(bytes_written);
         entries.push(FunctionManifestEntry {
-            source_observations: match &mut observations {
-                Ok(rows) => rows.remove(&function).unwrap_or_default(),
-                Err(reason) => vec![SourceObservation {
-                    status: Verdict::Unknown,
-                    kind: ObservationKind::SourceReviewUnavailable,
-                    site: unit_identity.unit_label.clone(),
-                    message: reason.clone(),
-                }],
-            },
+            source_observations,
             function,
             linkage,
             definition_line,
             direct_callees,
             fragment_id,
             has_cfg,
+            symbols: symbol_table,
         });
     }
 
@@ -1341,6 +1401,11 @@ fn extract_source_with_identity(
             )
         })
         .collect();
+    let extracted = entries.iter().map(|entry| entry.function.clone()).collect();
+    let unit_symbols = symbols.map_or_else(
+        |reason| UnitSymbols::unread(&reason),
+        |reading| reading.into_unit_symbols(&extracted),
+    );
     let manifest = UnitFragmentManifest {
         unit_identity,
         preprocessing_error: None,
@@ -1351,6 +1416,7 @@ fn extract_source_with_identity(
         sync_facts: None,
         link_exports,
         caller_expectations: BTreeMap::new(),
+        unit_symbols,
     };
     let manifest_id = store.write_manifest(&manifest)?;
     Ok(ExtractionReceipt {
@@ -1620,6 +1686,7 @@ mod gate_tests {
             sync_facts: Some(sync_facts),
             link_exports,
             caller_expectations,
+            unit_symbols: UnitSymbols::default(),
         };
 
         let manifest_id = store.write_manifest(&manifest).expect("write v15 manifest");
@@ -1659,6 +1726,7 @@ mod gate_tests {
             sync_facts: None,
             link_exports: BTreeMap::new(),
             caller_expectations: BTreeMap::new(),
+            unit_symbols: UnitSymbols::default(),
         };
 
         let mut frame = store
@@ -1666,7 +1734,7 @@ mod gate_tests {
             .expect("encode v15 frame");
         assert_eq!(
             u32::from_le_bytes([frame[9], frame[10], frame[11], frame[12]]),
-            15
+            FRAGMENT_SCHEMA_VERSION
         );
         // Downgrade the schema header to v14 and verify fail-closed refusal.
         frame[9..13].copy_from_slice(&14u32.to_le_bytes());
@@ -1703,6 +1771,7 @@ mod gate_tests {
             sync_facts: None,
             link_exports: BTreeMap::new(),
             caller_expectations: BTreeMap::new(),
+            unit_symbols: UnitSymbols::default(),
         };
 
         let mut frame = store
@@ -1785,6 +1854,7 @@ int public_api(void) { return helper(); }
             direct_callees: direct_callees.iter().map(|s| (*s).to_owned()).collect(),
             fragment_id: ObjectId::try_from("a".repeat(64)).expect("valid object id"),
             has_cfg: true,
+            symbols: SymbolTable::default(),
         }
     }
 
