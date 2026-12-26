@@ -1,0 +1,99 @@
+functions 2641 2641 same set True
+before {'Pending': 24, 'Safe': 558, 'Unknown': 2058, 'Unsafe': 1}
+after {'Pending': 24, 'Safe': 566, 'Unknown': 2050, 'Unsafe': 1}
+LEAVES lib/librdkafka-2.15.0/src/rdkafka_admin.c:6879 rd_kafka_AlterConsumerGroupOffsetsResponse_parse: Unknown -> Unknown
+    + 1x lib/librdkafka-2.15.0/src/rdkafka_admin.c:6891 unresolved resource identity `alter_grpoffsets`
+    + 1x lib/librdkafka-2.15.0/src/rdkafka_admin.c:6906 unresolved resource identity `partitions`
+LEAVES lib/librdkafka-2.15.0/src/rdkafka_admin.c:6791 rd_kafka_AlterConsumerGroupOffsets_new: Unknown -> Unknown
+    - 1x lib/librdkafka-2.15.0/src/rdkafka_admin.c:6803 indirect memory access is outside the resource projection
+    + 1x lib/librdkafka-2.15.0/src/rdkafka_admin.c:6803 unresolved resource identity `alter_grpoffsets`
+LEAVES lib/librdkafka-2.15.0/src/rdkafka_admin.c:9437 rd_kafka_ClusterDescription_new: Unknown -> Unknown
+    - 1x lib/librdkafka-2.15.0/src/rdkafka_admin.c:9446 indirect memory access is outside the resource projection
+    - 1x lib/librdkafka-2.15.0/src/rdkafka_admin.c:9450 indirect memory access is outside the resource projection
+    + 1x lib/librdkafka-2.15.0/src/rdkafka_admin.c:9446 call to uncontracted function `rd_kafka_Node_new_from_brokers`
+    + 1x lib/librdkafka-2.15.0/src/rdkafka_admin.c:9450 call to uncontracted function `rd_kafka_AuthorizedOperations_parse`
+LEAVES lib/librdkafka-2.15.0/src/rdkafka_admin.c:7987 rd_kafka_ConsumerGroupDescription_new: Unknown -> Unknown
+    - 1x lib/librdkafka-2.15.0/src/rdkafka_admin.c:8015 indirect memory access is outside the resource projection
+    - 1x lib/librdkafka-2.15.0/src/rdkafka_admin.c:8021 indirect memory access is outside the resource projection
+    + 1x lib/librdkafka-2.15.0/src/rdkafka_admin.c:8015 unresolved resource identity `grpdesc`
+    + 1x lib/librdkafka-2.15.0/src/rdkafka_admin.c:8021 call to uncontracted function `rd_kafka_Node_copy`
+LEAVES lib/librdkafka-2.15.0/src/rdkafka_admin.c:4981 rd_kafka_DeleteConsumerGroupOffsets_new: Unknown -> Unknown
+    - 1x lib/librdkafka-2.15.0/src/rdkafka_admin.c:4993 indirect memory access is outside the resource projection
+    + 1x lib/librdkafka-2.15.0/src/rdkafka_admin.c:4993 unresolved resource identity `del_grpoffsets`
+MOVED lib/librdkafka-2.15.0/src/rdkafka_admin.c:3951 rd_kafka_DeleteRecords_new: Unknown -> Safe
+    - 1x lib/librdkafka-2.15.0/src/rdkafka_admin.c:3956 indirect memory access is outside the resource projection
+LEAVES lib/librdkafka-2.15.0/src/rdkafka_admin.c:9586 rd_kafka_ElectLeaders_new: Unknown -> Unknown
+    - 1x lib/librdkafka-2.15.0/src/rdkafka_admin.c:9593 indirect memory access is outside the resource projection
+    + 1x lib/librdkafka-2.15.0/src/rdkafka_admin.c:9597 field-link escape: a linked child may still be live on a path the escape does not carry it
+LEAVES lib/librdkafka-2.15.0/src/rdkafka_admin.c:7027 rd_kafka_ListConsumerGroupOffsets_new: Unknown -> Unknown
+    - 1x lib/librdkafka-2.15.0/src/rdkafka_admin.c:7040 indirect memory access is outside the resource projection
+    + 1x lib/librdkafka-2.15.0/src/rdkafka_admin.c:7040 unresolved resource identity `list_grpoffsets`
+MOVED lib/librdkafka-2.15.0/src/rdkafka_admin.c:4110 rd_kafka_ListOffsetsResultInfo_copy: Unknown -> Safe
+    - 1x lib/librdkafka-2.15.0/src/rdkafka_admin.c:4112 call to uncontracted function `rd_kafka_ListOffsetsResultInfo_new`
+MOVED lib/librdkafka-2.15.0/src/rdkafka_admin.c:4120 rd_kafka_ListOffsetsResultInfo_copy_opaque: Unknown -> Safe
+    - 1x lib/librdkafka-2.15.0/src/rdkafka_admin.c:4122 call to uncontracted function `rd_kafka_ListOffsetsResultInfo_copy`
+MOVED lib/librdkafka-2.15.0/src/rdkafka_admin.c:4098 rd_kafka_ListOffsetsResultInfo_new: Unknown -> Safe
+    - 1x lib/librdkafka-2.15.0/src/rdkafka_admin.c:4103 indirect memory access is outside the resource projection
+LEAVES lib/librdkafka-2.15.0/src/rdkafka_admin.c:4294 rd_kafka_ListOffsets_leaders_queried_cb: Unknown -> Unknown
+    - 1x lib/librdkafka-2.15.0/src/rdkafka_admin.c:4338 call to uncontracted function `rd_kafka_ListOffsetsResultInfo_new`
+    - 1x lib/librdkafka-2.15.0/src/rdkafka_admin.c:4343 unresolved resource identity `result_element`
+    + 1x lib/librdkafka-2.15.0/src/rdkafka_admin.c:4338 loop re-acquisition: an earlier generation that may be live is still held
+    + 1x lib/librdkafka-2.15.0/src/rdkafka_admin.c:4343 unresolved resource identity `result_element->topic_partition`
+LEAVES lib/librdkafka-2.15.0/src/rdkafka_admin.c:4163 rd_kafka_ListOffsets_response_merge: Unknown -> Unknown
+    - 1x lib/librdkafka-2.15.0/src/rdkafka_admin.c:4187 indirect memory access is outside the resource projection
+    - 1x lib/librdkafka-2.15.0/src/rdkafka_admin.c:4189 indirect memory access is outside the resource projection
+    + 1x lib/librdkafka-2.15.0/src/rdkafka_admin.c:4187 unresolved resource identity `result_info`
+    + 1x lib/librdkafka-2.15.0/src/rdkafka_admin.c:4189 unresolved resource identity `partial_result_info`
+LEAVES lib/librdkafka-2.15.0/src/rdkafka_admin.c:9011 rd_kafka_TopicDescription_new: Unknown -> Unknown
+    - 1x lib/librdkafka-2.15.0/src/rdkafka_admin.c:9034 indirect memory access is outside the resource projection
+LEAVES lib/librdkafka-2.15.0/src/rdkafka_admin.c:8940 rd_kafka_TopicPartitionInfo_new: Unknown -> Unknown
+    - 1x lib/librdkafka-2.15.0/src/rdkafka_admin.c:8954 indirect memory access is outside the resource projection
+    + 1x lib/librdkafka-2.15.0/src/rdkafka_admin.c:8954 call to uncontracted function `rd_kafka_Node_new_from_brokers`
+LEAVES lib/librdkafka-2.15.0/src/rdkafka_aux.c:147 rd_kafka_group_result_new: Unknown -> Unknown
+    - 1x lib/librdkafka-2.15.0/src/rdkafka_aux.c:162 indirect memory access is outside the resource projection
+    + 1x lib/librdkafka-2.15.0/src/rdkafka_aux.c:162 unresolved resource identity `groupres`
+MOVED lib/librdkafka-2.15.0/src/rdkafka_aux.c:389 rd_kafka_topic_partition_result_copy: Unknown -> Safe
+    - 1x lib/librdkafka-2.15.0/src/rdkafka_aux.c:391 call to uncontracted function `rd_kafka_topic_partition_result_new`
+MOVED lib/librdkafka-2.15.0/src/rdkafka_aux.c:396 rd_kafka_topic_partition_result_copy_opaque: Unknown -> Safe
+    - 1x lib/librdkafka-2.15.0/src/rdkafka_aux.c:398 call to uncontracted function `rd_kafka_topic_partition_result_copy`
+MOVED lib/librdkafka-2.15.0/src/rdkafka_aux.c:341 rd_kafka_topic_partition_result_new: Unknown -> Safe
+    - 1x lib/librdkafka-2.15.0/src/rdkafka_aux.c:349 indirect memory access is outside the resource projection
+    - 1x lib/librdkafka-2.15.0/src/rdkafka_aux.c:351 unresolved resource identity `new_result->topic_partition`
+LEAVES lib/librdkafka-2.15.0/src/rdkafka_cgrp.c:8226 unittest_member_metadata_serdes: Unknown -> Unknown
+    + 1x lib/librdkafka-2.15.0/src/rdkafka_cgrp.c:8288 nullable resource `owned_partitions` used by a non-null contract
+    + 1x lib/librdkafka-2.15.0/src/rdkafka_cgrp.c:8288 unresolved resource identity `owned_partitions`
+    + 1x lib/librdkafka-2.15.0/src/rdkafka_cgrp.c:8290 unresolved resource identity `rkgm`
+LEAVES lib/librdkafka-2.15.0/src/rdkafka_mock_cgrp.c:739 rd_kafka_mock_cgrp_consumer_target_assignment_new0: Unknown -> Unknown
+    - 1x lib/librdkafka-2.15.0/src/rdkafka_mock_cgrp.c:744 indirect memory access is outside the resource projection
+    - 1x lib/librdkafka-2.15.0/src/rdkafka_mock_cgrp.c:746 indirect memory access is outside the resource projection
+    + 1x lib/librdkafka-2.15.0/src/rdkafka_mock_cgrp.c:744 call to uncontracted function `rd_list_copy`
+    + 1x lib/librdkafka-2.15.0/src/rdkafka_mock_cgrp.c:746 call to uncontracted function `rd_list_copy`
+LEAVES lib/librdkafka-2.15.0/src/rdkafka_share_acknowledgement.c:224 rd_kafka_share_ack_batch_entry_collated_new: Unknown -> Unknown
+    - 1x lib/librdkafka-2.15.0/src/rdkafka_share_acknowledgement.c:229 call to uncontracted function `rd_kafka_share_ack_batch_entry_new`
+    - 1x lib/librdkafka-2.15.0/src/rdkafka_share_acknowledgement.c:232 unresolved resource identity `entry`
+    + 1x lib/librdkafka-2.15.0/src/rdkafka_share_acknowledgement.c:232 unresolved resource identity `entry->types`
+LEAVES lib/librdkafka-2.15.0/src/rdkafka_share_acknowledgement.c:98 rd_kafka_share_ack_batch_entry_copy: Unknown -> Unknown
+    - 1x lib/librdkafka-2.15.0/src/rdkafka_share_acknowledgement.c:102 call to uncontracted function `rd_kafka_share_ack_batch_entry_new`
+    + 1x lib/librdkafka-2.15.0/src/rdkafka_share_acknowledgement.c:105 unresolved resource identity `dst`
+    + 1x lib/librdkafka-2.15.0/src/rdkafka_share_acknowledgement.c:108 unresolved resource identity `dst`
+MOVED lib/librdkafka-2.15.0/src/rdkafka_share_acknowledgement.c:33 rd_kafka_share_ack_batch_entry_new: Unknown -> Safe
+    - 1x lib/librdkafka-2.15.0/src/rdkafka_share_acknowledgement.c:45 indirect memory access is outside the resource projection
+LEAVES lib/librdkafka-2.15.0/src/rdkafka_share_acknowledgement.c:686 rd_kafka_share_build_ack_details: Unknown -> Unknown
+    - 1x lib/librdkafka-2.15.0/src/rdkafka_share_acknowledgement.c:732 call to uncontracted function `rd_kafka_share_ack_batch_entry_new`
+    - 1x lib/librdkafka-2.15.0/src/rdkafka_share_acknowledgement.c:739 unresolved resource identity `new_entry`
+    + 1x lib/librdkafka-2.15.0/src/rdkafka_share_acknowledgement.c:732 loop re-acquisition: an earlier generation that may be live is still held
+    + 1x lib/librdkafka-2.15.0/src/rdkafka_share_acknowledgement.c:732 unresolved resource identity `entry`
+    + 1x lib/librdkafka-2.15.0/src/rdkafka_share_acknowledgement.c:739 unresolved resource identity `new_entry->types`
+LEAVES lib/librdkafka-2.15.0/src/rdkafka_share_acknowledgement.c:1076 rd_kafka_share_partition_offsets_new: Unknown -> Unknown
+    - 1x lib/librdkafka-2.15.0/src/rdkafka_share_acknowledgement.c:1085 indirect memory access is outside the resource projection
+    + 1x lib/librdkafka-2.15.0/src/rdkafka_share_acknowledgement.c:1085 call to uncontracted function `rd_kafka_topic_partition_new_with_id_and_name`
+LEAVES lib/librdkafka-2.15.0/src/rdkafka_topic.c:2143 rd_kafka_topic_info_new: Unknown -> Unknown
+    - 1x lib/librdkafka-2.15.0/src/rdkafka_topic.c:2153 indirect memory access is outside the resource projection
+    + 1x lib/librdkafka-2.15.0/src/rdkafka_topic.c:2153 unresolved resource identity `ti`
+LEAVES lib/librdkafka-2.15.0/src/rdunittest_acknowledge.c:118 ut_ack_add_partition: Unknown -> Unknown
+    - 1x lib/librdkafka-2.15.0/src/rdunittest_acknowledge.c:126 indirect memory access is outside the resource projection
+LEAVES lib/librdkafka-2.15.0/src/rdunittest_acknowledge.c:588 ut_ack_add_partition_multiple_entries: Unknown -> Unknown
+    - 1x lib/librdkafka-2.15.0/src/rdunittest_acknowledge.c:594 indirect memory access is outside the resource projection
+LEAVES lib/librdkafka-2.15.0/src/rdunittest_acknowledge.c:859 ut_case_bsearch_empty_entries: Unknown -> Unknown
+    - 1x lib/librdkafka-2.15.0/src/rdunittest_acknowledge.c:867 indirect memory access is outside the resource projection
+status moved 8 | diagnostics only 22

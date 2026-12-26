@@ -185,6 +185,10 @@ struct RecordInfo {
     /// unresolved-typedef members are absent by construction. Used only by the
     /// aggregate-store rule in [`crate::aggregate_store`].
     single_pointer_fields: BTreeSet<String>,
+    /// Rule 68b: members declared `A * name` through an alias whose own
+    /// declaration defines an aggregate, or whose declarations all name one
+    /// struct. Read only by [`crate::aggregate_store::admitted_field`].
+    defined_alias_pointer_fields: BTreeSet<String>,
     /// Members declared **exactly** `void * name` — the specifier list is the
     /// single token `void`, exactly one star, no array modifier and no
     /// rejecting qualifier (card ALIAS-AGGREGATE). Such a member holds exactly
@@ -256,6 +260,7 @@ struct RecordMembers {
     borrowable_fields: BTreeSet<String>,
     record_pointer_fields: BTreeMap<String, String>,
     single_pointer_fields: BTreeSet<String>,
+    defined_alias_pointer_fields: BTreeSet<String>,
     void_pointer_fields: BTreeSet<String>,
     non_pointer_fields: BTreeSet<String>,
     function_pointer_members: bool,
@@ -923,6 +928,7 @@ impl TypedAccessModel {
                 entry.borrowable_fields.clear();
                 entry.record_pointer_fields.clear();
                 entry.single_pointer_fields.clear();
+                entry.defined_alias_pointer_fields.clear();
                 entry.void_pointer_fields.clear();
                 entry.non_pointer_fields.clear();
                 entry.function_pointer_members = false;
@@ -944,6 +950,7 @@ impl TypedAccessModel {
                 entry.borrowable_fields = members.borrowable_fields;
                 entry.record_pointer_fields = members.record_pointer_fields;
                 entry.single_pointer_fields = members.single_pointer_fields;
+                entry.defined_alias_pointer_fields = members.defined_alias_pointer_fields;
                 entry.void_pointer_fields = members.void_pointer_fields;
                 entry.non_pointer_fields = members.non_pointer_fields;
                 entry.function_pointer_members = members.function_pointer_members;
@@ -976,6 +983,7 @@ impl TypedAccessModel {
         let mut borrowable_fields = BTreeSet::new();
         let mut record_pointer_fields = BTreeMap::new();
         let mut single_pointer_fields = BTreeSet::new();
+        let mut defined_alias_pointer_fields = BTreeSet::new();
         let mut void_pointer_fields = BTreeSet::new();
         let mut non_pointer_fields = BTreeSet::new();
         let mut function_pointer_members = false;
@@ -1065,6 +1073,14 @@ impl TypedAccessModel {
                     {
                         single_pointer_fields.insert(name.clone());
                     }
+                    // W44-CALL-RESULT-INDIRECT-DESTINATION (rule 68b) hook.
+                    if crate::defined_alias_member::single_pointer_member(
+                        self.names_defined_object(&specifiers),
+                        declarator.stars == 1,
+                        !qualified,
+                    ) {
+                        defined_alias_pointer_fields.insert(name.clone());
+                    }
                     // Card ALIAS-AGGREGATE: exactly one star over the literal
                     // one-token `void` specifier list. It is disjoint from
                     // `single_pointer_fields` by construction — `void`
@@ -1083,11 +1099,46 @@ impl TypedAccessModel {
             borrowable_fields,
             record_pointer_fields,
             single_pointer_fields,
+            defined_alias_pointer_fields,
             void_pointer_fields,
             non_pointer_fields,
             function_pointer_members,
         })
     }
+
+    // --- W44-CALL-RESULT-INDIRECT-DESTINATION (rule 68b) hook: begin ---
+    /// Rule 68b: whether a specifier list the shared classifier left `Opaque`
+    /// is one alias that names an object type with no pointer level: its
+    /// declarations agree on one it defines (through agreeing aliases), or
+    /// each names one struct (a forward and a defining declaration).
+    fn names_defined_object(&self, specifiers: &[&str]) -> bool {
+        let core = specifiers
+            .iter()
+            .copied()
+            .filter(|text| !IGNORED_SPECIFIERS.contains(text))
+            .collect::<Vec<_>>();
+        let [alias] = core.as_slice() else {
+            return false;
+        };
+        self.typedefs.contains_key(*alias)
+            && self.classify_specifiers(specifiers, 0) == DeclaredType::Opaque
+            && (self.is_non_pointer_object(specifiers, 0)
+                || self
+                    .struct_alias_heads
+                    .get(*alias)
+                    .is_some_and(Option::is_some))
+    }
+
+    /// Rule 68b: whether `tag`'s single complete non-union definition declares
+    /// `field` as one pointer through such an alias.
+    pub(crate) fn defined_alias_pointer_field(&self, tag: &str, field: &str) -> bool {
+        self.record_definition_is_complete(tag)
+            && self
+                .records
+                .get(tag)
+                .is_some_and(|record| record.defined_alias_pointer_fields.contains(field))
+    }
+    // --- W44-CALL-RESULT-INDIRECT-DESTINATION (rule 68b) hook: end ---
 
     fn read_enum_constants(&mut self, texts: &[&str]) {
         for index in 0..texts.len() {

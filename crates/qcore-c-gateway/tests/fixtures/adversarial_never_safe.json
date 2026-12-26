@@ -723,6 +723,38 @@
         "Unknown",
         "Unsafe"
       ],
+      "c_source": "typedef struct a68c_s { int n; } a68c_t; struct a68c_r { a68c_t *l; }; struct a68c_r *subject(void) { struct a68c_r *r; r = q_alloc(); if (!r) { return 0; } r->l = q_alloc(); r->l = q_alloc(); return r; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "defined-alias-member-overwritten-owned-result",
+      "origin": "W44-CALL-RESULT-INDIRECT-DESTINATION rule 68b",
+      "reason": "An owned result stored twice into a member declared through an alias that defines its struct: rule 68b links both stores, and the first identity is lost at the overwrite.",
+      "rule_refs": [
+        "68b",
+        "QCore.DefinedAliasMember"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "typedef struct a68d_s { int n; } a68d_t; struct a68d_r { a68d_t *l; }; void subject(void) { struct a68d_r *r; r = q_alloc(); if (!r) { return; } q_free(r); r->l = q_alloc(); }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "defined-alias-member-released-owner",
+      "origin": "W44-CALL-RESULT-INDIRECT-DESTINATION rule 68b",
+      "reason": "An owned result stored into a member declared through an alias that defines its struct, after the record was released: the owner's liveness still decides.",
+      "rule_refs": [
+        "68b",
+        "QCore.DefinedAliasMember"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
       "c_source": "typedef struct a10za_s { int t; } a10za_t; void subject(a10za_t *e) { q_free(e); switch (e ? e->t : 0) { case 0: cg_sink(1); break; default: cg_sink(2); } }",
       "contracts": "clang_gap",
       "entry": "subject",

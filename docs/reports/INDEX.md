@@ -2388,6 +2388,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [w44-c11-generic-selection](archive/waves-40-47/w44-c11-generic-selection/README.md) | W44-C11-GENERIC-SELECTION: C11 generic selections, read by selection invariance |
 
+| [w44-call-result-indirect-destination](w44-call-result-indirect-destination/README.md) | W44-CALL-RESULT-INDIRECT-DESTINATION: an owned call result behind a defining alias |
+
 | [w44-callee-no-corpus-body](w44-callee-no-corpus-body/README.md) | W44-CALLEE-NO-CORPUS-BODY |
 
 | [w44-callee-remainder](w44-callee-remainder/README.md) | W44-CALLEE-REMAINDER |

@@ -451,6 +451,15 @@ pub const REGISTERED_RULE_ENTRY_POINTS: &[RuleEntryPoint] = &[
             "pointer-typedef-formal-interior-transfer",
         ],
     },
+    // --- Card W44-CALL-RESULT-INDIRECT-DESTINATION (rule 68b) ---
+    RuleEntryPoint {
+        rule_id: "68b",
+        entry_point: "defined_alias_member::single_pointer_member",
+        adversarial_case_ids: &[
+            "defined-alias-member-overwritten-owned-result",
+            "defined-alias-member-released-owner",
+        ],
+    },
     // --- Card FQ-23 (rule 10za) ---
     RuleEntryPoint {
         rule_id: "10za",

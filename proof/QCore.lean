@@ -224,6 +224,7 @@ import QCore.DeclaredMemberReleaseAndRegistryNested
 import QCore.DeclaredModeAgreement
 import QCore.DeepAstTransports
 import QCore.DeepUnitAst
+import QCore.DefinedAliasMember
 import QCore.DenominatorCoverage
 import QCore.DerefDecomposition
 import QCore.DereferencedResult
@@ -825,6 +826,7 @@ import QCore.Vectors.ConditionalReleaseVectors
 import QCore.Vectors.CondvarJoinVectors
 import QCore.Vectors.ConstScalarCursorVectors
 import QCore.Vectors.CustodyFreeCopyVectors
+import QCore.Vectors.DefinedAliasMemberVectors
 import QCore.Vectors.DerivedNullPremiseAndLiteralFallbackVectors
 import QCore.Vectors.DescriptorOutBindingVectors
 import QCore.Vectors.DistinctTypeDisjointnessVectors
