@@ -645,7 +645,11 @@ pub(crate) fn admitted_field(
     // Rule 61 (1): `struct TAG *`, or a local spelled through a struct alias.
     let tag = bases.base_tag(base, types)?;
     let scalar = model.scalar_field(tag, field);
-    let pointer = model.single_pointer_field(tag, field);
+    // Rule 68b (W44-CALL-RESULT-INDIRECT-DESTINATION): `A * FIELD` through an
+    // alias that defines its aggregate is one pointer too; its pointee is not
+    // named, so `pointee_record` stays `None` and no variable is stored.
+    let pointer =
+        model.single_pointer_field(tag, field) || model.defined_alias_pointer_field(tag, field);
     // Card ALIAS-AGGREGATE: exactly `void *`, disjoint from both of the above
     // by construction — `void` classifies `Opaque`, and a scalar member has no
     // star at all.

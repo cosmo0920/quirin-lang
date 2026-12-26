@@ -1,0 +1,107 @@
+{
+  "lean_audit": "AuditDefinedAliasMember.lean",
+  "lean_module": "QCore.DefinedAliasMember",
+  "module": "defined_alias_member",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 8,
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "object_alias"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "one_star"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "plain"
+        }
+      ],
+      "lean_fn": "admits",
+      "lean_output_type": "Bool",
+      "name": "single_pointer_member",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "object_true_star_true_plain_true",
+          "input": {
+            "object_alias": true,
+            "one_star": true,
+            "plain": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "object_true_star_true_plain_false",
+          "input": {
+            "object_alias": true,
+            "one_star": true,
+            "plain": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "object_true_star_false_plain_true",
+          "input": {
+            "object_alias": true,
+            "one_star": false,
+            "plain": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "object_true_star_false_plain_false",
+          "input": {
+            "object_alias": true,
+            "one_star": false,
+            "plain": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "object_false_star_true_plain_true",
+          "input": {
+            "object_alias": false,
+            "one_star": true,
+            "plain": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "object_false_star_true_plain_false",
+          "input": {
+            "object_alias": false,
+            "one_star": true,
+            "plain": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "object_false_star_false_plain_true",
+          "input": {
+            "object_alias": false,
+            "one_star": false,
+            "plain": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "object_false_star_false_plain_false",
+          "input": {
+            "object_alias": false,
+            "one_star": false,
+            "plain": false
+          }
+        }
+      ]
+    }
+  ]
+}
