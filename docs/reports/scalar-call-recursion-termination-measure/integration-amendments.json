@@ -2,7 +2,7 @@
   "schema": "quirin-amendments/2",
   "card": "SCALAR-CALL-RECURSION-TERMINATION-MEASURE",
   "base": "68ec4a45e",
-  "measured_tip": "0f5dca17a",
+  "measured_tip": "9c087047f",
   "profiles": [],
   "increment_paragraph": "**SCALAR-CALL-RECURSION-TERMINATION-MEASURE** (base `68ec4a45e`, row R04, discharges the follow-up of the same name; [report](../../reports/scalar-call-recursion-termination-measure/README.md)). `source.scalar-calls.v1` admits a recursive function that no closed run bounds, in a `module library;` or never invoked by the entry run, when a checked termination measure also caps its depth. One fixed-width integer parameter must be passed as itself minus a positive constant in every direct self-call, under dominating guards that keep the decrement inside the type, and the function's frames with its callees' must be at most 64 for every argument, the route's bound on an acyclic call chain. Termination alone is not enough: an uncapped `u8` measure (256 frames) or `i32` measure (2^31) refuses, as do a non-decreasing or rebound argument, a guard that does not dominate, and mutual recursion. Invocation count and frame bytes are not bounded. The closed-run budget rule keeps every decision. `QCore.ScalarCallRecursion` gains `measured_depth`, `measured_terminates` and `stack_within_weight`, with 41 new decision-vector rows; no audit file is added. No lock or golden moved.",
   "status_edits": [],
