@@ -5,6 +5,9 @@
 // - LINKER-SYNC-CENSUS (`RunSyncFacts` serde + fail-closed merge + scoped install)
 // - LINKER-LINK-STANDING (Rule 40 per-caller cross-unit link standing in `link_audit_with_context`)
 
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
+
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -15,15 +18,24 @@ use qcore_c_gateway::fragment_link_standing::{
 use qcore_c_gateway::function_fragment::{
     BinaryFragmentStore, UnitFragmentManifest, extract_source_unit,
 };
-use qcore_c_gateway::function_linker::{ExternalLinkPremise, LinkContext, link_audit_with_context};
+use qcore_c_gateway::function_linker::{
+    ExternalLinkPremise, LinkAuditReport, LinkContext, link_audit_with_context,
+};
 use qcore_c_gateway::legacy_c::CCompilerDialect;
 use qcore_c_gateway::member_run_facts::RunMemberFacts;
 use qcore_c_gateway::sync_run_facts::{RunSyncFacts, SiteDecision};
 use qcore_schemas::contract::ResourceContracts;
 use qcore_schemas::verdict::Verdict;
 
+const HELPER_SRC: &str = "int helper_ok(int x) { return x + 1; }\n";
+const CALLER_SRC: &str = "int helper_ok(int x);\nint caller_fn(int y) { return helper_ok(y); }\n";
+
 fn temp_store(label: &str) -> BinaryFragmentStore {
-    let dir = std::env::temp_dir().join(format!("qcore_ffl_test_{label}_{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!(
+        "qcore_ffl_test_{label}_{}_{:?}",
+        std::process::id(),
+        std::thread::current().id()
+    ));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("create temp dir");
     BinaryFragmentStore::new(&dir, MAX_OBJECT_BYTES).expect("open fragment store")
@@ -38,14 +50,12 @@ fn two_unit_setup(
 ) {
     let store = temp_store(label);
     let contracts = ResourceContracts::default();
-    let helper_src = "int helper_ok(int x) { return x + 1; }\n";
-    let caller_src = "int helper_ok(int x);\nint caller_fn(int y) { return helper_ok(y); }\n";
 
     let r1 = extract_source_unit(
         &store,
         "helper.c",
         "helper.c",
-        helper_src,
+        HELPER_SRC,
         CCompilerDialect::C11,
         &contracts,
     )
@@ -54,7 +64,7 @@ fn two_unit_setup(
         &store,
         "caller.c",
         "caller.c",
-        caller_src,
+        CALLER_SRC,
         CCompilerDialect::C11,
         &contracts,
     )
@@ -70,6 +80,42 @@ fn two_unit_setup(
     premise.homes.insert("helper_ok".into(), "helper.c".into());
 
     (store, vec![m1, m2], premise)
+}
+
+/// Link the two units under `ctx` and report the case to the verdict lock.
+fn audit(
+    store: &BinaryFragmentStore,
+    manifests: &[UnitFragmentManifest],
+    premise: &ExternalLinkPremise,
+    ctx: &LinkContext,
+) -> LinkAuditReport {
+    let report = link_audit_with_context(
+        store,
+        manifests,
+        &ResourceContracts::default(),
+        premise,
+        ctx,
+        false,
+    )
+    .expect("link audit succeeds");
+    let mut rows = Vec::new();
+    for (name, function) in &report.functions {
+        rows.push(format!("{name}: {:?}", function.verdict));
+        for diagnostic in &function.diagnostics {
+            rows.push(format!("{name}: {}", diagnostic.message));
+        }
+    }
+    for (name, refusals) in &report.cross_unit_link_refusals {
+        for refusal in refusals {
+            rows.push(format!("{name}: link refused: {refusal:?}"));
+        }
+    }
+    verdict_lock::record_running_case(
+        &format!("{HELPER_SRC}{CALLER_SRC}"),
+        &format!("{:?}", report.functions["caller.c::caller_fn"].verdict),
+        rows,
+    );
+    report
 }
 
 #[test]
@@ -100,15 +146,7 @@ fn link_standing_admits_matching_external_signature() {
         },
     );
 
-    let report = link_audit_with_context(
-        &store,
-        &manifests,
-        &ResourceContracts::default(),
-        &premise,
-        &ctx,
-        false,
-    )
-    .expect("link audit succeeds");
+    let report = audit(&store, &manifests, &premise, &ctx);
 
     assert!(
         report.cross_unit_link_refusals.is_empty(),
@@ -150,15 +188,7 @@ fn link_standing_refuses_signature_mismatch_fail_closed() {
         },
     );
 
-    let report = link_audit_with_context(
-        &store,
-        &manifests,
-        &ResourceContracts::default(),
-        &premise,
-        &ctx,
-        false,
-    )
-    .expect("link audit succeeds");
+    let report = audit(&store, &manifests, &premise, &ctx);
 
     let refusals = report
         .cross_unit_link_refusals
@@ -203,15 +233,7 @@ fn link_standing_refuses_config_mismatch_fail_closed() {
         },
     );
 
-    let report = link_audit_with_context(
-        &store,
-        &manifests,
-        &ResourceContracts::default(),
-        &premise,
-        &ctx,
-        false,
-    )
-    .expect("link audit succeeds");
+    let report = audit(&store, &manifests, &premise, &ctx);
 
     let refusals = report
         .cross_unit_link_refusals
@@ -260,17 +282,43 @@ fn merged_member_and_sync_facts_roundtrip_and_install_in_link_context() {
         ..LinkContext::default()
     };
 
-    let report = link_audit_with_context(
-        &store,
-        &manifests,
-        &ResourceContracts::default(),
-        &premise,
-        &ctx,
-        false,
-    )
-    .expect("link audit with merged run facts succeeds");
+    let report = audit(&store, &manifests, &premise, &ctx);
     assert_eq!(
         report.functions["caller.c::caller_fn"].verdict,
         Verdict::Safe
     );
+}
+
+/// Every linked case's verdict and refusals, pinned by
+/// `locks/fragment_function_link_context.verdicts.lock`.
+#[test]
+fn verdict_lock_matches() {
+    let contracts_sha = verdict_lock::canonical_contracts_sha256(&[]);
+    let session = verdict_lock::replay_suite(
+        "fragment_function_link_context",
+        "test",
+        "none",
+        &contracts_sha,
+        &[
+            (
+                "link_standing_admits_matching_external_signature",
+                link_standing_admits_matching_external_signature as fn(),
+            ),
+            (
+                "link_standing_refuses_signature_mismatch_fail_closed",
+                link_standing_refuses_signature_mismatch_fail_closed as fn(),
+            ),
+            (
+                "link_standing_refuses_config_mismatch_fail_closed",
+                link_standing_refuses_config_mismatch_fail_closed as fn(),
+            ),
+            (
+                "merged_member_and_sync_facts_roundtrip_and_install_in_link_context",
+                merged_member_and_sync_facts_roundtrip_and_install_in_link_context as fn(),
+            ),
+        ],
+    );
+    session.verify_or_emit(include_str!(
+        "locks/fragment_function_link_context.verdicts.lock"
+    ));
 }

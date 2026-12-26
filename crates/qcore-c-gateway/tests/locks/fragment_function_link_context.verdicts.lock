@@ -1,0 +1,58 @@
+{
+  "cases": {
+    "link_standing_admits_matching_external_signature#01": {
+      "contracts": "none",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "caller.c::caller_fn: Safe",
+        "helper.c::helper_ok: Safe"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "e4d20f7dfe370705ca2f84dbf5d514aeffd6792f64505f54f4f094ec26117fd5",
+      "verdict": "Safe"
+    },
+    "link_standing_refuses_config_mismatch_fail_closed#01": {
+      "contracts": "none",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "caller.c::caller_fn: Unknown",
+        "caller.c::caller_fn: Unsupported { description: \"call to uncontracted function `helper_ok`\" }",
+        "caller.c::caller_fn: link refused: RefusedConfigMismatch { callee: \"helper_ok\", caller_config: \"cfg-caller\", home_config: \"cfg-home\" }",
+        "helper.c::helper_ok: Safe"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "e4d20f7dfe370705ca2f84dbf5d514aeffd6792f64505f54f4f094ec26117fd5",
+      "verdict": "Unknown"
+    },
+    "link_standing_refuses_signature_mismatch_fail_closed#01": {
+      "contracts": "none",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "caller.c::caller_fn: Unknown",
+        "caller.c::caller_fn: Unsupported { description: \"call to uncontracted function `helper_ok`\" }",
+        "caller.c::caller_fn: link refused: RefusedSignatureMismatch { callee: \"helper_ok\", declared: FragmentCallSignature { return_type: \"int\", param_types: [\"void *\"], variadic: false }, defined: FragmentCallSignature { return_type: \"int\", param_types: [\"int\"], variadic: false } }",
+        "helper.c::helper_ok: Safe"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "e4d20f7dfe370705ca2f84dbf5d514aeffd6792f64505f54f4f094ec26117fd5",
+      "verdict": "Unknown"
+    },
+    "merged_member_and_sync_facts_roundtrip_and_install_in_link_context#01": {
+      "contracts": "none",
+      "contracts_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "diagnostics": [
+        "caller.c::caller_fn: Safe",
+        "helper.c::helper_ok: Safe"
+      ],
+      "entry": "test",
+      "rule_citation": null,
+      "source_sha256": "e4d20f7dfe370705ca2f84dbf5d514aeffd6792f64505f54f4f094ec26117fd5",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "fragment_function_link_context"
+}
