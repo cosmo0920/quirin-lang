@@ -115,4 +115,6 @@ pub mod quant_theorem;
 
 pub mod quant_condition;
 
+pub mod quant_variant_loader;
+
 pub mod boolean_condition_profile;

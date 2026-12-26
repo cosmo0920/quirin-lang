@@ -49,7 +49,7 @@ To read or author Quirin contracts accurately, four orthogonal dimensions must a
     - [C04.4. Unsupported semantics and false declarations](#c044-unsupported-semantics-and-false-declarations)
     - [C04.5. The literal-argument premise](#c045-the-literal-argument-premise) (`C04.5.1` Call-site constant spellings)
     - [C04.12. FFI function definitions: `[| quant #c_ffi |]`](#c0412-ffi-function-definitions-quant-c_ffi)
-    - [C04.13. Return-code dispositions](#c0413-return-code-dispositions) (`C04.13.1` Member out slots · [`C04.13.2` Packing a return-code disposition](#c04132-packing-a-return-code-disposition) · [`C04.13.3` Return-correlated writes](#c04133-return-correlated-writes))
+    - [C04.13. Return-code dispositions](#c0413-return-code-dispositions) (`C04.13.1` Member out slots · [`C04.13.2` Packing a return-code disposition](#c04132-packing-a-return-code-disposition) · [`C04.13.2a` Inline quant variant blocks](#c04132a-inline-quant-variant-blocks-on-c-contracts-delayed-return-code-testing) · [`C04.13.3` Return-correlated writes](#c04133-return-correlated-writes))
     - [C04.14. Retained pointers](#c0414-retained-pointers) (`C04.14.1` Guarded retentions · `C04.14.2` Result as holder · `C04.14.3` Holder paths & removal of one registration · `C04.14.4` Derived retention summaries)
     - [C04.15. Slot moves](#c0415-slot-moves)
     - [C04.16. Derived out slots](#c0416-derived-out-slots)
@@ -955,6 +955,48 @@ contract {
 5. **Single-call boundary lowering:** Evaluates arguments and calls the C ABI symbol **exactly once**, classifying its saved `i32` return into the internal tag and optional `code` payload without introducing ABI-visible C structs or altering existing-C `C04.13` immediate-test rules.
 
 > **Implementation & Provenance.** `compiler/tests/quant_variant.rs`, `proof/QCore/QuantVariant.lean`; grammar [G02d.4](QCORE_IMPLEMENTED_GRAMMARS_r0_3.md#g02d4-delayed-custody-results-sourcequant-variantv1).
+
+<a id="c04132a-inline-quant-variant-blocks-on-c-contracts-delayed-return-code-testing"></a>
+###### C04.13.2a. Inline quant variant blocks on C contracts (delayed return-code testing)
+
+To absorb the `C04.13` immediate-test recognition gap in existing C code — where callers log, update counters, or perform disjoint work between `rc = f(..., p, ...);` and `if (rc != 0)` / `switch (rc)` — a `.qv` `extern fn ... contract { ... };` declaration `MAY` carry an inline `quant variant { ... };` block directly on the C contract without declaring a named Quirin variant type or changing the C scalar ABI:
+
+```qv
+extern fn insert_item(ctx: ptr<mut, u8>, p: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+    quant variant {
+        on_return(eq, 0) carries none;
+        on_return(ne, 0) carries custody(p);
+    };
+};
+```
+
+1. **Inline syntax, admitted fragments, and signature shape:** Each arm has the form `on_return(OP, VALUE) carries FRAGMENT;`. The admitted arm fragments $\Phi_i(\rho)$ are:
+   - `none` (empty fragment — custody consumed or slot unwritten);
+   - `custody(p)` (retains the caller's release duty for subject parameter `p`'s entry generation $\rho$);
+   - `out(slot, nonnull|nullable)` (delivers fresh custody through out-slot parameter `slot` with the stated nullability);
+   - `written(slot)` (records return-correlated whole-object initialization of `slot` with no custody transfer).
+   Every non-subject parameter `MUST` remain unconditionally `resource_borrowed`, and the function's return type `MUST` be signed `i32` or `i64` paired with `ensures normal resource_return_none();`. Any other fragment spelling, unsupported non-subject mode, or mismatched return mode rejects the module (total-or-reject loading).
+2. **Disjoint and exhaustive `i32` partition:** Arm guards use the same canonical `C04.13` integer comparison relations (`eq`, `ne`, `lt`, `le`, `gt`, `ge`) and `MUST` form a pairwise-disjoint, exhaustive partition of signed `i32` (no overlapping arms, no uncovered values). An inline `quant variant` block `NEVER` rehabilitates a body-refuted or withdrawn contract; withdrawal drops the declaration and its inline block together.
+3. **Call-site sealing (`pack`):** At a direct C call `rc = f(..., p, ...);` (or with an out-slot actual `&slot`), the consumer seals the disposition into `rc` rather than requiring an immediately adjacent `if`: it removes the subject parameter `p`'s entry generation $\rho$ from active frame ownership (or binds the slot's generation $\rho$), leaves the disjoint residual frame $F$ active, and records a linear sealed package `(rc, ρ, arms)` in abstract state.
+4. **Frame and alias protection across intervening statements:** Between sealing and opening, operations on generations disjoint from $\rho$ proceed normally in the evolving residual frame ($F \to F'$). While `(rc, ρ, arms)` is sealed, any read, write, release, or alias use of $\rho$, any opaque or unproved call that could affect $\rho$, or any overwrite of `rc`, address-of `&rc`, or discard/scope-exit of `rc` while any `custody` or `out` arm remains live `MUST` refuse fail-closed (`Unknown`).
+5. **Delayed opening (`unpack`) at `if (rc OP K)` / `switch (rc)`:** On a branch edge testing `rc` via `if (rc OP K)` or `switch (rc)`, the consumer intersects the edge's integer relation with `arms`. If all reachable arms on that edge agree on a single fragment $\Phi_i(\rho)$, the edge unseals `rc` and restores $\Phi_i(\rho)$ into the **current** residual frame $F' \oplus \Phi_i(\rho)$ (never restoring a stale pre-call snapshot $F$). Any edge whose reachable arms disagree on the fragment (or where no arm is reachable, or `rc` is not narrowed by a canonical constant relation) is ambiguous and `MUST` refuse fail-closed (`Unknown`).
+6. **Consumer isolation and Lean parity:** Inline `quant variant` contracts are stored in a dedicated schema table and are **never** inserted into the plain `ResourceContracts` function map, so consumers unaware of inline `quant variant` blocks withhold the declaration (treating the callee as uncontracted → `Unknown`) and `NEVER` silently drop the `quant variant { ... };` block. Semantic parity for sealing, framing, and delayed opening lives in `QCore.QuantVariant` and `QCore.QuantVariantDelayed` (placeholder-free, zero project axioms).
+7. **Custody-trait configuration (`quant_variant` capability, [§C04.23](#c0423-custody-traits)):** Families of C functions sharing a return-code disposition `MAY` configure an inline `quant variant` via a custody trait declared `trait NAME: quant_variant { ... };`, specialized per function with `impl NAME for fn_name { ... };`, and bound inside `extern fn ... contract { ... };` via `quant #via NAME;`.
+   - **Capability items:** `subject: formal`, `success_op: op`, `success_code: int`, `success_fragment: fragment`, and `failure_fragment: fragment`. All `§C04.23` trait resolution rules apply unchanged: default items are closed by default, opened to impl overrides by `quant #overwritable;`, and re-closed by `quant #sealed;`; any missing required item refuses with **`QT009`**.
+   - **Single elaboration & semantics:** `quant #via TRAIT;` elaborates directly to the inline block:
+     ```qv
+     quant variant {
+         on_return(success_op, success_code) carries success_fragment;
+         on_return(complement(success_op), success_code) carries failure_fragment;
+     };
+     ```
+     (with `subject` substituted into the fragment positions). Inline and trait-configured forms therefore share one lowering, one partition check, one dedicated schema table, and one fail-closed sealing/unsealing semantics.
+
+> **Implementation & Provenance.** Lean models: `QCore.QuantVariant`, `QCore.QuantVariantDelayed`; card `QV1`.
 
 <a id="c04133-return-correlated-writes"></a>
 ##### C04.13.3. Return-correlated writes
@@ -1919,7 +1961,7 @@ The loader reads `resource_registered` and `resource_registered_slot` only besid
 <a id="c04235-what-this-is-not"></a>
 ##### C04.23.5. What this is not, and other capabilities
 
-A trait is a trusted assumption of the same strength as the clauses it lowers to. Its provenance is recorded, but nothing is proved against the C body beyond what those clauses already check. `resource_registration` is the only capability.
+A trait is a trusted assumption of the same strength as the clauses it lowers to. Its provenance is recorded, but nothing is proved against the C body beyond what those clauses already check. The admitted data-carrying capabilities are `resource_registration` ([C04.23.4](#c04234-the-resource_registration-capability)) and `quant_variant` ([C04.13.2a](#c04132a-inline-quant-variant-blocks-on-c-contracts-delayed-return-code-testing), with items `subject: formal`, `success_op: op`, `success_code: int`, `success_fragment: fragment`, `failure_fragment: fragment`, elaborating `quant #via TRAIT;` to an inline `quant variant { ... };` block under the same `#overwritable`/`#sealed`/`QT009` rules).
 
 An allocator capability for the CFL arena constructors (R130-CFL-ARENA-EXT's mode) would add a **selector** item. Its impls would be chosen per call by the nullness of an argument (`arena`) instead of statically: a heap impl for a NULL `arena` and an arena impl otherwise. An undecided call would take both, fail-closed, like `resource_return_reallocated`. Static binding (this section) and that per-call selection (C04.14.1 guards, C04.19.2 discriminants) would then be two dispatch modes of one mechanism. That unification is not specified here.
 

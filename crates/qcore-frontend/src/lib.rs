@@ -97,3 +97,5 @@ pub mod quant_theorem;
 pub mod quant_condition;
 
 pub mod quant_variant;
+
+pub mod quant_variant_block;

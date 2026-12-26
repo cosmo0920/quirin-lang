@@ -58,6 +58,8 @@ pub mod reason;
 pub mod reference_count;
 // Card CG23-RELATIONAL-POSTCONDITIONS: return-code dispositions.
 pub mod relational_post;
+// Inline `quant variant { ... };` contract blocks (§C04.13.2a).
+pub mod quant_variant_contract;
 // Linux-kernel-style monotonic taint flags for plugin extensions without Lean 4 proofs.
 pub mod taint;
 // Card CELL-GUARD-RESULT-RANGE-CHECKED (C09.4, gateway rule 38e).

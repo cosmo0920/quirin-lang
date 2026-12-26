@@ -138,6 +138,7 @@ Bundled semantic capabilities require an explicit, file-local `#import <module>;
 - [G02d.2.1. Generated native-library manifest v2 (`.qrlib`)](#g02d21-the-generated-manifest-v2) (`Q039`)
 - [G02d.3. Source library binding (`extern library NAME;`)](#g02d3-the-source-library-binding) (`Q065`–`Q067`)
 - [G02d.4. Delayed custody results (`source.quant-variant.v1`)](#g02d4-delayed-custody-results-sourcequant-variantv1)
+- [G02d.5. Inline quant variant contract blocks](#g02d5-inline-quant-variant-contract-blocks)
 - [G02u. Imported C structs (`source.ffi.v1`, `std.ffi.unsafe`)](#g02u-imported-c-structs-sourceffiv1) (`Q022`–`Q035`, `Q051`–`Q053`, `Q063`–`Q067`)
 
 ### Part V — `.qv` Contract Loader and Property Clause Grammars
@@ -3514,6 +3515,35 @@ qv_param           = NAME, ":", "own", "<", "Buffer", ">", "use", "one"
 - **Exported C ABI (`qv_entry_NAME`):** Owner-only entry functions export as `qv_entry_NAME` (assuming 8-bit bytes and 32-bit signed C `int`); the adapter calls the underlying C symbol once, classifies the return code, and passes private helpers the package by value plus a reference to the subject's pointer slot so matching the empty arm never reads a freed pointer.
 
 **Implementation & Provenance:** [`compiler/tests/fixtures/quant_variant/delayed.qr`](../compiler/tests/fixtures/quant_variant/delayed.qr), [`take.qv`](../compiler/tests/fixtures/quant_variant/take.qv), [`caller.c`](../compiler/tests/fixtures/quant_variant/caller.c), `compiler/tests/quant_variant.rs`, [`proof/QCore/QuantVariant.lean`](../proof/QCore/QuantVariant.lean).
+
+---
+
+<a id="g02d5-inline-quant-variant-contract-blocks"></a>
+### G02d.5. Inline quant variant contract blocks
+
+#### Consumer and Invocation
+
+A `.qv` contract module may attach an inline `quant variant { ... };` block directly inside an `extern fn`'s `contract { ... };` clause (see `§C04.13.2a` in [`QCORE_CONTRACT_SPEC_r0_3.md`](QCORE_CONTRACT_SPEC_r0_3.md) and [§L09.1](QCORE_SPEC_r0_3.md#l091-quant-variants)). Unlike the standalone `.qr` `quant variant` declaration in [G02d.4](#g02d4-delayed-custody-results-sourcequant-variantv1), this inline block is consumed by the C-gateway contract loader so C callers can save an `i32` return code in a local variable, execute disjoint intervening statements, and unpack the sealed disposition at a delayed return-code branch.
+
+#### Consolidated EBNF Subset (over `QCORE_DESIGN_GRAMMAR_r0_3.bnf`)
+
+```ebnf
+quant_variant_block    = "quant", "variant", "{", quant_variant_arm, { quant_variant_arm }, "}", ";" ;
+
+quant_variant_arm      = "on_return", "(", rel_op, ",", INT, ")",
+                         "carries", quant_variant_fragment, ";" ;
+
+quant_variant_fragment = "none"
+                       | "custody", "(", IDENT, ")"
+                       | "out", "(", IDENT, ",", ( "nonnull" | "nullable" ), ")"
+                       | "written", "(", IDENT, ")" ;
+```
+
+#### Semantic Side Conditions and C Gateway `pack`/`unpack` Boundary
+
+- **Arm partition & `C04.13` agreement:** Arms cover pairwise-disjoint, exhaustive canonical `rel_op` (`eq`, `ne`, `lt`, `le`, `gt`, `ge`) comparison classes over the signed 32-bit `i32` return value and agree with the enclosing `extern fn`'s `C04.13` return-code clauses (`§C04.13.2a`). Each fragment names a formal parameter `IDENT` of the enclosing `extern fn`: `none` carries no authority; `custody(p)` seals retained ownership of `p`; `out(p, nonnull | nullable)` seals out-parameter delivery through `p`; `written(p)` seals a return-correlated write to `*p`.
+- **Delayed-test `pack` and `unpack`:** At the C call site, storing the return code packs the call's exit-specific authority fragment into the return-code variable while leaving the residual frame available for disjoint intervening statements. Any intervening read, write, release, or opaque call that touches or could alias the sealed subject fails closed (`Unknown`). A subsequent branch testing the saved return code against the declared `rel_op` / `INT` predicates unpacks the matching fragment into the branch's post-state without changing the C ABI or emitting extra wrapper types ([§L09.1](QCORE_SPEC_r0_3.md#l091-quant-variants)).
+- **Trait-configurable form ([§C04.23](QCORE_CONTRACT_SPEC_r0_3.md#c0423-custody-traits)):** Inline `quant variant` blocks are also configurable via custody traits using `trait NAME: quant_variant { ... };`, per-function `impl NAME for FN { ... };`, and `quant #via NAME;` inside `FN`'s `contract { ... };` block. Resolution follows `§C04.23` (`quant #overwritable;` / `quant #sealed;` default-override rules, fail-closed on missing required items or sealed overrides) and elaborates directly to an inline `quant variant { ... };` block before contract loading.
 
 ---
 
