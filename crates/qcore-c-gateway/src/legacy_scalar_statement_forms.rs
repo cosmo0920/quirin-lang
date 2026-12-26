@@ -39,7 +39,9 @@ use crate::typed_c_ast::kind;
 /// The rule's registry id.
 pub(crate) const RULE: &str = "41";
 
-/// The refusals the rule reads, byte for byte.
+/// The refusals the rule reads, byte for byte. A `for` clause is also read
+/// after the formal-mutation gate's refusal, where
+/// [`crate::protected_pointee_step`] allows it.
 pub(crate) const FAMILIES: [&str; 5] = [
     "unsupported assignment expression",
     "unrecognized assignment destination",
@@ -109,7 +111,12 @@ impl Parser<'_> {
         let LegacyInstruction::Unknown { description, .. } = instruction else {
             return None;
         };
-        if !FAMILIES.contains(&description.as_str()) || !crate::gateway_rules::enabled(RULE) {
+        // Card W43-INDIRECT-PROTECTED-FORMAL-INCREMENT: a clause (never a
+        // statement, which rule 10s reads) the formal-mutation gate refused.
+        let gated = !statement && description == super::FORMAL_MUTATION_REFUSAL;
+        if !(gated || FAMILIES.contains(&description.as_str()))
+            || !crate::gateway_rules::enabled(RULE)
+        {
             return None;
         }
         let wanted = texts(tokens);
@@ -133,6 +140,16 @@ impl Parser<'_> {
         let operands = (!statement)
             .then(|| node.and_then(forms::comma_operands))
             .flatten();
+        if gated
+            && !crate::protected_pointee_step::clause_reconsidered(
+                operands.as_deref().unwrap_or(&[node?]),
+                &wanted,
+                index.function.as_ref(),
+                &self.protected_formals,
+            )
+        {
+            return None;
+        }
         let outcome = match operands {
             Some(_) if contains_braces(tokens) => Err(Refusal::UnreadValue),
             Some(operands) => self.scalar_form_comma(index, &operands),

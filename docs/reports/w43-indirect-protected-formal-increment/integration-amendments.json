@@ -1,0 +1,32 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "W43-INDIRECT-PROTECTED-FORMAL-INCREMENT",
+ "base": "68ec4a45e",
+ "measured_tip": "e2e14a711bb28b3935ad14a5590cbf1b956768c0",
+ "increment_paragraph": "**W43-INDIRECT-PROTECTED-FORMAL-INCREMENT** (2026-12-26; base `68ec4a45e`, discharges the follow-up of the same name; gateway rule 41 amended; [report](../../reports/w43-indirect-protected-formal-increment/README.md)). `(*n)++` and `p->count++` on a protected name are now read in a `for` clause too, the one position that still refused them: rule 10s has read them in statements, conditions, returns and values since CG02. The clause is read only if every operand names no protected name or is a step of exactly `*P` or `P->F`, decided on Clang's node; `*n++`, `(n)++`, `(p) = q`, `p->next++`, a pointer-to-pointer pointee and a macro-hidden step keep the refusal, and a released base is the flow's. `QCore.ProtectedPointeeStep` (14 audited theorems) is bound by `protected_pointee_step.vectors.json`. No corpus row holds the form, so no corpus verdict moves.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "W43-INDIRECT-PROTECTED-FORMAL-INCREMENT",
+   "operation": "retire",
+   "why": "DISCHARGED. At the base, rule 10s (CG02) already read (*n)++, ++*n, p->count++ and their -- forms on a protected name in every statement, condition, return and value position probed; only a for clause kept the formal-mutation refusal. Rule 41's clause hook now reads it (protected_pointee_step.rs), deciding on Clang's node, with QCore.ProtectedPointeeStep and 41 locked cases (tests/protected_pointee_step.rs). A step or assignment of the name itself keeps the refusal, except the read-only frame of W43-INDEX-TRAVERSAL-FORMAL-STEP. Of the 122 formal-mutation leaves of the last opt-in audit (Fluent Bit 1a9b0d532), none has the form.",
+   "source": "docs/reports/w43-indirect-protected-formal-increment/README.md"
+  },
+  {
+   "id": "FORMAL-MUTATION-PARENTHESISED-MEMBER-WRITE",
+   "operation": "register",
+   "title": "A parenthesised plain write of a protected name's member keeps the formal-mutation refusal",
+   "text": "`((rko)->rko_prio = prio);`, the expansion of librdkafka's rd_kafka_op_set_prio, is refused by classify_simple_base's nested-assignment test, although it writes the pointee and not rko. The last opt-in audit (1a9b0d532) has 9 such leaves in 8 functions; it is the only leaf of rd_kafka_broker_wakeup (rdkafka_broker.c:6042) and rd_kafka_broker_schedule_connection (rdkafka_broker.c:6369). DISCHARGE: read a statement that is one parenthesised plain assignment to P->F as the unparenthesised statement, decided on Clang's node as protected_pointee_step.rs does, with controls for ((p) = q), (p->next = q) and an assignment used as a value, Lean parity and a measured re-pin.",
+   "source": "docs/reports/w43-indirect-protected-formal-increment/README.md",
+   "recorded_by": "W43-INDIRECT-PROTECTED-FORMAL-INCREMENT"
+  },
+  {
+   "id": "FORMAL-MUTATION-POINTER-TO-POINTER-STEP",
+   "operation": "register",
+   "title": "A step of a cursor behind a protected pointer-to-pointer formal keeps the formal-mutation refusal",
+   "text": "`(*pp)++` and `++(*input)` over T ** step a pointer the caller owns. They change an identity, not a scalar, so rule 41 refuses them by type and the gate's refusal stands. In the last opt-in audit (1a9b0d532): lz4.c:1785 and :1921, cJSON.c:2864, :2877 and :2893, rdkafka_sasl_oauthbearer.c:526 and :531. DISCHARGE: a derived-pointer transfer for the slot *pp (the caller's slot stays an interior pointer of the same object), or a measured statement that the summary cannot carry it.",
+   "source": "docs/reports/w43-indirect-protected-formal-increment/README.md",
+   "recorded_by": "W43-INDIRECT-PROTECTED-FORMAL-INCREMENT"
+  }
+ ]
+}

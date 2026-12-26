@@ -1,0 +1,219 @@
+{
+  "lean_audit": "AuditProtectedPointeeStep.lean",
+  "lean_module": "QCore.ProtectedPointeeStep",
+  "module": "protected_pointee_step",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "list_enum",
+          "lean_type": "List Form",
+          "name": "forms"
+        },
+        {
+          "lean_kind": "list_enum",
+          "lean_type": "List Reach",
+          "name": "reaches"
+        }
+      ],
+      "lean_fn": "reconsideredClause",
+      "lean_output_type": "Bool",
+      "name": "clause",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "deref_step",
+          "input": {
+            "forms": [
+              "step"
+            ],
+            "reaches": [
+              "pointee"
+            ]
+          }
+        },
+        {
+          "expected": true,
+          "id": "arrow_step",
+          "input": {
+            "forms": [
+              "step"
+            ],
+            "reaches": [
+              "arrow"
+            ]
+          }
+        },
+        {
+          "expected": true,
+          "id": "scalar_then_arrow",
+          "input": {
+            "forms": [
+              "step",
+              "step"
+            ],
+            "reaches": [
+              "absent",
+              "arrow"
+            ]
+          }
+        },
+        {
+          "expected": true,
+          "id": "deref_then_compound_elsewhere_object",
+          "input": {
+            "forms": [
+              "step",
+              "compound"
+            ],
+            "reaches": [
+              "pointee",
+              "absent"
+            ]
+          }
+        },
+        {
+          "expected": true,
+          "id": "deref_and_arrow",
+          "input": {
+            "forms": [
+              "step",
+              "step"
+            ],
+            "reaches": [
+              "pointee",
+              "arrow"
+            ]
+          }
+        },
+        {
+          "expected": false,
+          "id": "name_step",
+          "input": {
+            "forms": [
+              "step"
+            ],
+            "reaches": [
+              "name"
+            ]
+          }
+        },
+        {
+          "expected": false,
+          "id": "name_assignment",
+          "input": {
+            "forms": [
+              "assignment"
+            ],
+            "reaches": [
+              "name"
+            ]
+          }
+        },
+        {
+          "expected": false,
+          "id": "name_beside_pointee",
+          "input": {
+            "forms": [
+              "step",
+              "step"
+            ],
+            "reaches": [
+              "name",
+              "pointee"
+            ]
+          }
+        },
+        {
+          "expected": false,
+          "id": "pointee_beside_name_assignment",
+          "input": {
+            "forms": [
+              "step",
+              "assignment"
+            ],
+            "reaches": [
+              "pointee",
+              "name"
+            ]
+          }
+        },
+        {
+          "expected": false,
+          "id": "deref_compound",
+          "input": {
+            "forms": [
+              "compound"
+            ],
+            "reaches": [
+              "pointee"
+            ]
+          }
+        },
+        {
+          "expected": false,
+          "id": "arrow_assignment",
+          "input": {
+            "forms": [
+              "assignment"
+            ],
+            "reaches": [
+              "arrow"
+            ]
+          }
+        },
+        {
+          "expected": false,
+          "id": "elsewhere_step",
+          "input": {
+            "forms": [
+              "step"
+            ],
+            "reaches": [
+              "elsewhere"
+            ]
+          }
+        },
+        {
+          "expected": false,
+          "id": "protected_value_beside_pointee",
+          "input": {
+            "forms": [
+              "assignment",
+              "step"
+            ],
+            "reaches": [
+              "elsewhere",
+              "arrow"
+            ]
+          }
+        },
+        {
+          "expected": false,
+          "id": "no_protected_name",
+          "input": {
+            "forms": [
+              "step",
+              "step"
+            ],
+            "reaches": [
+              "absent",
+              "absent"
+            ]
+          }
+        },
+        {
+          "expected": false,
+          "id": "empty",
+          "input": {
+            "forms": [],
+            "reaches": []
+          }
+        }
+      ]
+    }
+  ]
+}

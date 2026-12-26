@@ -231,7 +231,7 @@ pub const REGISTRY: &[RuleEntry] = &[
             Placement { position: Position::StatementAttribution, order: None, arm: Some("scalar-statement-form"), route: "legacy_scalar_statement_forms::scalar_statement_form" },
             Placement { position: Position::Classification, order: None, arm: Some("scalar-for-clause"), route: "legacy_scalar_statement_forms::scalar_form_clause" },
         ],
-        lean: &["QCore.ScalarStatementForms"],
+        lean: &["QCore.ScalarStatementForms", "QCore.ProtectedPointeeStep"],
         document: "docs/agents/rules/41.md",
         reason_keys: &[],
         off: Off::Refuses,
