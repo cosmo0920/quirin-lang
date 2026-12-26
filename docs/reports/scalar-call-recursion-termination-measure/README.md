@@ -170,4 +170,27 @@ section of the implemented grammars, `docs/reports/INDEX.md` (generated).
 
 ## Gate
 
-Running on this commit; recorded in the next one.
+`scripts/gate_scope.py --base 68ec4a45e` on `72f83a663` (code `9c087047f`),
+exit 0. Only this section changed afterwards. Logs: the worktree's
+`private/gate/`.
+
+| step | exit | counts |
+|---|---|---|
+| submodules, fmt, clippy | 0 | |
+| rust-suite | 0 | 859 units; 12511 passed, 0 failed, 27 ignored |
+| probe reevaluation_probe / reevaluation_followup | 0 / 0 | |
+| lean (scoped) | 0 | 2 audits |
+| python | 0 | 939 tests |
+
+A first gate on `a3f88f4cb` exited 1 (12510 passed, 1 failed; logs
+`private/gate-first/`). The reworded refusal had lost the word "recursive", which
+`source_scalar_calls.rs::every_function_is_checked_including_uncalled_bodies`
+pins. The message was corrected in `9c087047f`; the test was not changed.
+
+Outside the gate:
+
+- `check_lean_audits.py` exited 0 with 736 audits (no audit file added).
+- `apply_amendments.py --check`, `check_report_hygiene.py` and the LLP64 fixture
+  scan exited 0.
+- Windows-target Clippy on the four touched crates exited 0. It and the mutation
+  run predate `9c087047f`, which changes only that message's text.
