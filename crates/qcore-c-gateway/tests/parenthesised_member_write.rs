@@ -277,6 +277,21 @@ fn the_unparenthesised_statement_has_the_same_answer() {
         "Unsafe",
         &["UseAfterRelease", "unknown_alias:p"],
     );
+    expect(
+        "the name's address in the value's call",
+        "int w(struct x_rec *p) { (p)->count = x_count((struct x_rec *) &p); x_record_free(p); return 0; }",
+        "Unknown",
+        &[
+            "unknown_alias:p",
+            "unsupported:indirect memory access is outside the resource projection",
+        ],
+    );
+    expect(
+        "the same in parentheses",
+        "int w(struct x_rec *p) { X_SET(p, count, x_count((struct x_rec *) &p)); x_record_free(p); return 0; }",
+        "Unknown",
+        &["unknown_alias:p", MUTATE],
+    );
 }
 
 #[test]
@@ -613,7 +628,7 @@ fn verdict_lock_matches() {
             ),
         ],
     );
-    assert_eq!(session.len(), 55);
+    assert_eq!(session.len(), 57);
     session.verify_or_emit(include_str!(
         "locks/parenthesised_member_write.verdicts.lock"
     ));

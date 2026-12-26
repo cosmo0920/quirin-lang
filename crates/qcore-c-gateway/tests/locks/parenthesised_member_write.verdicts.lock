@@ -589,6 +589,30 @@
       "rule_citation": null,
       "source_sha256": "ff7fbae1e751f15ef79b117d9142e93fe43a80fc5a76aad64354490f5a3c6edf",
       "verdict": "Unsafe"
+    },
+    "the_unparenthesised_statement_has_the_same_answer#05": {
+      "contracts": "parenthesised_member_write",
+      "contracts_sha256": "39490ef30b06b9e5765ba2a34155290cbee310c2a15689d80e15e40e9d1f132e",
+      "diagnostics": [
+        "unknown_alias:p",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "eb4fdd80335812ffbc7c05cfccceda657488dfe71c1b927a845b4e7dbb9a7d3c",
+      "verdict": "Unknown"
+    },
+    "the_unparenthesised_statement_has_the_same_answer#06": {
+      "contracts": "parenthesised_member_write",
+      "contracts_sha256": "39490ef30b06b9e5765ba2a34155290cbee310c2a15689d80e15e40e9d1f132e",
+      "diagnostics": [
+        "unknown_alias:p",
+        "unsupported:unmodeled expression may mutate a formal resource identity"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "fcfb5947858e867a5f29f0a0e29bb43e71a373dba38bd48302e7b1d3f1e2c1b0",
+      "verdict": "Unknown"
     }
   },
   "schema_version": 1,

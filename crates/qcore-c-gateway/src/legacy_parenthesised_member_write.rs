@@ -55,7 +55,6 @@ impl Parser<'_> {
         let reader = index.reader(&never_bound);
         let pairs = statement_member_write(
             node,
-            &texts,
             index.function.as_ref(),
             &self.protected_formals,
             &|node| reader.scalar(node),

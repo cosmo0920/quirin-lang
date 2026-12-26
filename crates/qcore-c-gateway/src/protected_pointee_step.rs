@@ -99,11 +99,10 @@ pub(crate) fn statement_reconsidered(
 }
 
 /// The number of parentheses around the statement `node` when it is one
-/// parenthesised plain write of a protected name's scalar member; `texts` is
-/// the statement's own spelling, `enum_scalar` the typed reader's scalar test.
+/// parenthesised plain write of a protected name's scalar member;
+/// `enum_scalar` is the typed reader's scalar test.
 pub(crate) fn statement_member_write(
     node: &Value,
-    texts: &[&str],
     function: &Value,
     protected: &BTreeSet<String>,
     enum_scalar: &dyn Fn(&Value) -> bool,
@@ -112,12 +111,12 @@ pub(crate) fn statement_member_write(
     let Shape::Assignment { place, value } = shape(assignment)? else {
         return None;
     };
-    (statement_reconsidered(
+    statement_reconsidered(
         Form::Assignment,
         reach(assignment, place, function, protected),
         scalar_class(strip(place)?, enum_scalar).is_none(),
         writes(value),
-    ) && written_in_parentheses(texts).is_disjoint(protected))
+    )
     .then_some(pairs)
 }
 

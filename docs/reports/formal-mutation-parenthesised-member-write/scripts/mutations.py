@@ -21,11 +21,10 @@ INDEX = SRC / "typed_access_path.rs"
 ASSIGNMENT = ("(pairs > 0 && kind(node) == \"BinaryOperator\" && node[\"opcode\"].as_str() == Some(\"=\"))",
               "(pairs > 0)")
 DECIDE = "form == Form::Assignment && reach == Reach::Arrow && scalar_place && !value_writes"
-GROUP = (") && written_in_parentheses(texts).is_disjoint(protected))\n    .then_some(pairs)",
-         ") && (true || written_in_parentheses(texts).is_disjoint(protected)))\n    .then_some(pairs)")
 VALUE = (DECIDE, "form == Form::Assignment && reach == Reach::Arrow && scalar_place && (true || !value_writes)")
-# Survivors by design: a later check refuses the same statement.
-EXPECTED_SURVIVORS = set()
+# `statement_member_write` reads the shape again, so a statement that is no
+# plain assignment is refused twice.
+EXPECTED_SURVIVORS = {"not-an-assignment"}
 
 MUTATIONS = [
     ("base-behaviour", HOOK, 'if first.text != "("', 'if true || first.text != "("'),
@@ -33,7 +32,6 @@ MUTATIONS = [
     ("name-reach", MODULE, DECIDE, "form == Form::Assignment && matches!(reach, Reach::Arrow | Reach::Name) && scalar_place && !value_writes"),
     ("pointer-or-volatile-place", MODULE, DECIDE, "form == Form::Assignment && reach == Reach::Arrow && (true || scalar_place) && !value_writes"),
     ("writing-value", MODULE, *VALUE),
-    ("no-group-reader", MODULE, *GROUP),
     ("not-an-assignment", MODULE, *ASSIGNMENT),
     ("no-cell-step-check", HOOK, "|| (self.cell_statement_step(&plain).is_some()", "|| (false && self.cell_statement_step(&plain).is_some()"),
     ("no-counter-check", HOOK, "declared_counters(self.contracts).contains(&member.text)", "declared_counters(self.contracts).contains(\"\")"),
