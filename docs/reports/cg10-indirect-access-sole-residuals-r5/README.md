@@ -46,8 +46,8 @@ In `tests/indirect_access_sole_residuals_r3.rs`, except the last.
 | a pair as a call's integer actual, live and released base | Unknown | Safe, and not Safe |
 
 "Before" was observed by running the same shapes on the base source. A base stored
-through an out pointer first (`*o = r`) and then read is Safe: the read is of a live
-object, and the store is decided by its own rule.
+through an out pointer first (`*o = r`) and then read is Safe, as an integer member read there is: the read is of a live
+object. Released after the escape, or handed to an unread callee, it is not Safe.
 
 [mutations.log](mutations.log) (harness [scripts/mutate.py](scripts/mutate.py)):
 seven mutations of the new checks, each caught.
@@ -73,7 +73,7 @@ mapping. Faithful Clang extraction and the Rust-Lean correspondence stay premise
 | `src/typed_access_path.rs` | `Reader::pointer_pairs`, the hook at the head of `Reader::expression`, on in `statement_with` |
 | `src/typed_access_positions.rs` | on in `StatementIndex::argument` |
 | `src/lib.rs` | the module |
-| `tests/indirect_access_sole_residuals_r3.rs` and its lock | controls; 24 new locked cases, no older one changed |
+| `tests/indirect_access_sole_residuals_r3.rs` and its lock | controls; 30 new locked cases, no older one changed |
 | `tests/vectors/pointer_pair_scalar.vectors.json` | the decision table |
 | `proof/QCore/PointerPairScalar.lean`, `proof/AuditPointerPairScalar.lean`, `proof/QCore/Vectors/PointerPairScalarVectors.lean` | the model |
 | `docs/agents/rules/78a.md`, `78.md` | the rule |

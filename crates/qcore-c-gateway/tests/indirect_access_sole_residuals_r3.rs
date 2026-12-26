@@ -304,6 +304,10 @@ fn rule_78a_reads_an_integer_of_two_pointer_loads() {
         "void subject(struct R *r) { r->n = (r->start + r->n) - r->end; }",
         // A live tracked base, read before its release.
         "int subject(void) { struct R *r = q_alloc(); int d = r->end != 0; q_free(r); return d; }",
+        // An escaping base still live: the integer member's read of the same
+        // object (older rules) and the pair's.
+        "__INT64_TYPE__ subject(struct R **o) { struct R *r = q_alloc(); *o = r; __INT64_TYPE__ d = r->n; return d; }",
+        "__INT64_TYPE__ subject(struct R **o) { struct R *r = q_alloc(); *o = r; __INT64_TYPE__ d = r->end - r->start; return d; }",
     ] {
         assert_safe(&span(body));
     }
@@ -327,6 +331,11 @@ fn rule_78a_decides_a_released_aliased_escaping_or_address_taken_base() {
         "__INT64_TYPE__ subject(struct R *r) { struct R **a = &r; q_free(*a); __INT64_TYPE__ d = r->end - r->start; return d; }",
         // The read neither releases nor keeps the base: the leak stands.
         "void subject(void) { struct R *r = q_alloc(); __INT64_TYPE__ d = r->end - r->start; (void)d; }",
+        // Escaped, then released here, through the place it escaped to, or
+        // maybe by an unread callee.
+        "__INT64_TYPE__ subject(struct R **o) { struct R *r = q_alloc(); *o = r; q_free(r); __INT64_TYPE__ d = r->end - r->start; return d; }",
+        "__INT64_TYPE__ subject(struct R **o) { struct R *r = q_alloc(); *o = r; q_free(*o); __INT64_TYPE__ d = r->end - r->start; return d; }",
+        "__INT64_TYPE__ subject(struct R **o) { struct R *r = q_alloc(); *o = r; is_unknown2(o); __INT64_TYPE__ d = r->end - r->start; return d; }",
     ] {
         assert_not_safe(&span(body));
     }

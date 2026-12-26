@@ -295,6 +295,44 @@
       "source_sha256": "2ba72641fea8ad50fcca98bba79fc95802ce1004a89d457ea9d6dd6ccec6a1e0",
       "verdict": "Unsafe"
     },
+    "rule_78a_decides_a_released_aliased_escaping_or_address_taken_base#09": {
+      "contracts": "q_base+indirect_sole+residual_r2",
+      "contracts_sha256": "7ada47d34c4bcd3b50ddfc8852fc7f4c9d2424157c76cd43cd67ac1d10845d49",
+      "diagnostics": [
+        "UnknownAlias { variable: \"r\" }",
+        "store through `*o` without an out-parameter contract"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "155c685f736bd5c61d8b887feec0cc16a5eb02fc9af8acef3103435f86f58e59",
+      "verdict": "Unknown"
+    },
+    "rule_78a_decides_a_released_aliased_escaping_or_address_taken_base#10": {
+      "contracts": "q_base+indirect_sole+residual_r2",
+      "contracts_sha256": "7ada47d34c4bcd3b50ddfc8852fc7f4c9d2424157c76cd43cd67ac1d10845d49",
+      "diagnostics": [
+        "UnknownAlias { variable: \"r\" }",
+        "indirect memory access is outside the resource projection",
+        "store through `*o` without an out-parameter contract"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "a47eb2ca3051665ef6d02d527bcdd379138fb0328d6fbf8f242965cc63147d0f",
+      "verdict": "Unknown"
+    },
+    "rule_78a_decides_a_released_aliased_escaping_or_address_taken_base#11": {
+      "contracts": "q_base+indirect_sole+residual_r2",
+      "contracts_sha256": "7ada47d34c4bcd3b50ddfc8852fc7f4c9d2424157c76cd43cd67ac1d10845d49",
+      "diagnostics": [
+        "UnknownAlias { variable: \"r\" }",
+        "call to uncontracted function `is_unknown2`",
+        "store through `*o` without an out-parameter contract"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "0da6615df6760641aae69d6ba150147f6f1bcf37b2a75f593cca81d0cff63ba7",
+      "verdict": "Unknown"
+    },
     "rule_78a_keeps_every_other_operand_refused#01": {
       "contracts": "q_base+indirect_sole+residual_r2",
       "contracts_sha256": "7ada47d34c4bcd3b50ddfc8852fc7f4c9d2424157c76cd43cd67ac1d10845d49",
@@ -465,6 +503,24 @@
       "entry": "subject",
       "rule_citation": null,
       "source_sha256": "91986086e442eac9f8d564bdd4a8c099aa96eff3704b15303069867a5b1fe199",
+      "verdict": "Safe"
+    },
+    "rule_78a_reads_an_integer_of_two_pointer_loads#09": {
+      "contracts": "q_base+indirect_sole+residual_r2",
+      "contracts_sha256": "7ada47d34c4bcd3b50ddfc8852fc7f4c9d2424157c76cd43cd67ac1d10845d49",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "183458bc74ecf75e4a951eaa537071e8fb5826e136036442ce94bfd248e9a20f",
+      "verdict": "Safe"
+    },
+    "rule_78a_reads_an_integer_of_two_pointer_loads#10": {
+      "contracts": "q_base+indirect_sole+residual_r2",
+      "contracts_sha256": "7ada47d34c4bcd3b50ddfc8852fc7f4c9d2424157c76cd43cd67ac1d10845d49",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1683fc034faa1b306afa1dcdae2386bb54d5579e452e1488224bbfb66eaa01e4",
       "verdict": "Safe"
     }
   },

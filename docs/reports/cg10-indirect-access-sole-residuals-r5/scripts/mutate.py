@@ -14,11 +14,11 @@ SRC = pathlib.Path("crates/qcore-c-gateway/src")
 MODULE = SRC / "pointer_pair_scalar.rs"
 MUTATIONS = [
     ("null-subtrahend-admitted", MODULE,
-     "(_, Operand::Load, Operand::Load) => true,",
-     "(_, Operand::Load, Operand::Load) => true,\n        (Operator::Difference, Operand::Load, Operand::Null) => true,"),
+     "        (_, Operand::Load, Operand::Load)\n",
+     "        (_, Operand::Load, Operand::Load) | (Operator::Difference, Operand::Load, Operand::Null)\n"),
     ("other-operand-admitted", MODULE,
-     "        _ => false,\n    }\n}\n\n/// The pointer under",
-     "        (_, Operand::Load, Operand::Other) => true,\n        _ => false,\n    }\n}\n\n/// The pointer under"),
+     "        (_, Operand::Load, Operand::Load)\n",
+     "        (_, Operand::Load, Operand::Load | Operand::Other)\n"),
     ("subscript-and-member-obligations-dropped", MODULE,
      '        "MemberExpr" | "ArraySubscriptExpr" => {\n            reader.path(bare, false, true)?;',
      '        "MemberExpr" | "ArraySubscriptExpr" => {'),

@@ -74,12 +74,12 @@ pub(crate) enum Operand {
 
 /// Rule 78a's decision, `QCore.PointerPairScalar.admitted`.
 pub(crate) fn admitted(operator: Operator, left: Operand, right: Operand) -> bool {
-    match (operator, left, right) {
-        (_, Operand::Load, Operand::Load) => true,
-        (Operator::Comparison, Operand::Load, Operand::Null)
-        | (Operator::Comparison, Operand::Null, Operand::Load) => true,
-        _ => false,
-    }
+    matches!(
+        (operator, left, right),
+        (_, Operand::Load, Operand::Load)
+            | (Operator::Comparison, Operand::Load, Operand::Null)
+            | (Operator::Comparison, Operand::Null, Operand::Load)
+    )
 }
 
 /// The pointer under parentheses and conversions between object pointers,
