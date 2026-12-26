@@ -1,0 +1,260 @@
+-- SPDX-License-Identifier: Apache-2.0
+--
+-- Licensed under the Apache License, Version 2.0 (the "License");
+-- you may not use this file except in compliance with the License.
+-- You may obtain a copy of the License at
+--
+--     http://www.apache.org/licenses/LICENSE-2.0
+--
+-- Unless required by applicable law or agreed to in writing, software
+-- distributed under the License is distributed on an "AS IS" BASIS,
+-- WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+-- See the License for the specific language governing permissions and
+-- limitations under the License.
+
+import QCore.ScalarStatementForms
+
+/-!
+# A step of what a protected name designates (card W43-INDIRECT-PROTECTED-FORMAL-INCREMENT, gateway rule 41 amended)
+
+The abstract rule of `crates/qcore-c-gateway/src/protected_pointee_step.rs`,
+asked for a `for` clause the formal-mutation gate refused.
+
+## What is proved
+
+* **The decision.** `reconsidered` accepts a clause only when each operand
+  names no protected name or is a step of exactly `*P` or `P->F`, and one is
+  such a step (`reconsidered_operands`,
+  `a_clause_without_a_pointee_step_keeps_its_refusal`). A write of the name
+  itself, or a protected name anywhere else, keeps the refusal
+  (`a_name_operand_keeps_the_refusal`,
+  `an_elsewhere_operand_keeps_the_refusal`). The Rust decision shares the
+  generated table (`QCore.Vectors.ProtectedPointeeStepVectors`).
+* **Types stay rule 41's.** `admitted` also needs rule 41's own decision, so
+  a pointer-typed or `volatile` place refuses
+  (`a_pointer_place_is_never_admitted`, `a_volatile_place_is_never_admitted`).
+* **Identity.** A step of `*P` or `P->F` is rule 41's path write
+  (`a_pointee_step_refines_the_write`), needs a live object
+  (`a_released_pointee_has_no_step`), and leaves every binding and the owed
+  set as they were, over a whole clause (`an_admitted_clause_keeps_identities`).
+  A step of the name does change its binding (`a_name_step_moves_the_name`),
+  which is why the gate stays.
+
+## What is not proved
+
+That Clang's node is the C text's meaning, and that the Rust reader classifies
+a place correctly. Those are trust boundary 28's premises, pinned by
+`crates/qcore-c-gateway/tests/protected_pointee_step.rs`. This is a model of
+the decision and its lowering, not a refinement proof of the gateway.
+-/
+
+namespace QCore.ProtectedPointeeStep
+
+open QCore.ScalarStatementForms
+  (Destination ValueClass Refusal State Instr Run Runs upd pathStore decide
+   path_store_refines_write run_preserves_frame runs_preserve_frame)
+
+abbrev Form := QCore.ScalarStatementForms.Form
+
+/-- How a clause operand reaches a protected name (Rust `Reach`). -/
+inductive Reach where
+  | absent | name | pointee | arrow | elsewhere
+  deriving DecidableEq, Repr
+
+def Reach.designated : Reach → Bool
+  | .pointee | .arrow => true
+  | _ => false
+
+def operandOk (operand : Form × Reach) : Bool :=
+  operand.2 == .absent || (operand.1 == .step && operand.2.designated)
+
+/-- Rust `protected_pointee_step::reconsidered`. -/
+def reconsidered (operands : List (Form × Reach)) : Bool :=
+  operands.any (fun o => o.2.designated) && operands.all operandOk
+
+/-- The generated table's call: the operands as two columns. -/
+def reconsideredClause (forms : List Form) (reaches : List Reach) : Bool :=
+  reconsidered (forms.zip reaches)
+
+theorem reconsidered_operands {operands : List (Form × Reach)}
+    (h : reconsidered operands = true) :
+    ∀ o ∈ operands, o.2 = .absent ∨ (o.1 = .step ∧ o.2.designated = true) := by
+  intro o mem
+  simp only [reconsidered, Bool.and_eq_true, List.all_eq_true] at h
+  have ok := h.2 o mem
+  simpa [operandOk] using ok
+
+theorem a_clause_without_a_pointee_step_keeps_its_refusal {operands : List (Form × Reach)}
+    (h : ∀ o ∈ operands, o.2.designated = false) : reconsidered operands = false := by
+  have none : operands.any (fun o => o.2.designated) = false := by
+    rw [List.any_eq_false]
+    intro o mem
+    simp [h o mem]
+  simp [reconsidered, none]
+
+theorem a_name_operand_keeps_the_refusal {operands : List (Form × Reach)} {form : Form}
+    (mem : (form, Reach.name) ∈ operands) : reconsidered operands = false := by
+  cases h : reconsidered operands with
+  | false => rfl
+  | true => have := reconsidered_operands h _ mem; simp [Reach.designated] at this
+
+theorem an_elsewhere_operand_keeps_the_refusal {operands : List (Form × Reach)} {form : Form}
+    (mem : (form, Reach.elsewhere) ∈ operands) : reconsidered operands = false := by
+  cases h : reconsidered operands with
+  | false => rfl
+  | true => have := reconsidered_operands h _ mem; simp [Reach.designated] at this
+
+/-! ## Rule 41 still types every place -/
+
+/-- One operand as both decisions read it. -/
+structure Operand where
+  form : Form
+  reach : Reach
+  destination : Destination
+  value : ValueClass
+
+/-- The clause is lowered only when the gate's refusal is reconsidered and
+rule 41 admits every operand. -/
+def admitted (operands : List Operand) : Bool :=
+  reconsidered (operands.map fun o => (o.form, o.reach)) &&
+    operands.all (fun o => decide o.form o.destination o.value == none)
+
+theorem admitted_operand_is_decided {operands : List Operand} (h : admitted operands = true) :
+    ∀ o ∈ operands, decide o.form o.destination o.value = none := by
+  intro o mem
+  simp only [admitted, Bool.and_eq_true, List.all_eq_true] at h
+  simpa using h.2 o mem
+
+/-- `(*pp)++` and `p->next++` over a pointer type change an identity. -/
+theorem a_pointer_place_is_never_admitted {operands : List Operand} {o : Operand}
+    (mem : o ∈ operands) (pointer : o.destination = .pointer) : admitted operands = false := by
+  cases h : admitted operands with
+  | false => rfl
+  | true => have := admitted_operand_is_decided h o mem; simp [pointer, QCore.ScalarStatementForms.decide] at this
+
+theorem a_volatile_place_is_never_admitted {operands : List Operand} {o : Operand}
+    (mem : o ∈ operands) (isVolatile : o.destination = .volatile) :
+    admitted operands = false := by
+  cases h : admitted operands with
+  | false => rfl
+  | true => have := admitted_operand_is_decided h o mem; simp [isVolatile, QCore.ScalarStatementForms.decide] at this
+
+/-! ## What a step writes -/
+
+/-- A stepped place of a protected name `p`. Field 0 is the whole pointee. -/
+inductive Place where
+  | name (p : Nat)
+  | pointee (p : Nat)
+  | arrow (p f : Nat)
+  deriving DecidableEq, Repr
+
+def Place.reach : Place → Reach
+  | .name _ => .name
+  | .pointee _ => .pointee
+  | .arrow _ _ => .arrow
+
+/-- `B->F` plus one, through the object `p` is bound to. -/
+def memberStep (σ : State) (p f : Nat) : Option State :=
+  (σ.bindings p).bind fun b => (σ.heap b).bind fun obj => pathStore σ b f (obj f + 1)
+
+/-- The concrete step. Stepping the name moves its binding to another
+object; stepping what it designates writes that object. -/
+def stepPlace (σ : State) : Place → Option State
+  | .name p => some { σ with bindings := upd σ.bindings p ((σ.bindings p).map (· + 1)) }
+  | .pointee p => memberStep σ p 0
+  | .arrow p f => memberStep σ p f
+
+theorem member_step_refines_the_write {σ τ : State} {p f : Nat}
+    (h : memberStep σ p f = some τ) :
+    ∃ b, σ.bindings p = some b ∧ Run (.write b f) σ τ := by
+  unfold memberStep at h
+  cases hp : σ.bindings p with
+  | none => simp [hp] at h
+  | some b =>
+      cases hb : σ.heap b with
+      | none => simp [hp, hb] at h
+      | some obj =>
+          simp only [hp, hb, Option.bind_some] at h
+          exact ⟨b, rfl, path_store_refines_write h⟩
+
+/-- An accepted step is rule 41's path write through the name's object. -/
+theorem a_pointee_step_refines_the_write {σ τ : State} {place : Place}
+    (designated : place.reach.designated = true) (h : stepPlace σ place = some τ) :
+    ∃ b f, Run (.write b f) σ τ := by
+  cases place with
+  | name p => simp [Place.reach, Reach.designated] at designated
+  | pointee p => exact (member_step_refines_the_write h).elim fun b r => ⟨b, 0, r.2⟩
+  | arrow p f => exact (member_step_refines_the_write h).elim fun b r => ⟨b, f, r.2⟩
+
+/-- A step through a released object has no meaning here: the flow reports
+the base instead of admitting the clause. -/
+theorem a_released_pointee_has_no_step {σ : State} {p f b : Nat}
+    (bound : σ.bindings p = some b) (released : σ.heap b = none) :
+    stepPlace σ (.pointee p) = none ∧ stepPlace σ (.arrow p f) = none := by
+  simp [stepPlace, memberStep, bound, released]
+
+/-- The gate's reason stands for the name itself. -/
+theorem a_name_step_moves_the_name {σ τ : State} {p b : Nat} (bound : σ.bindings p = some b)
+    (h : stepPlace σ (.name p) = some τ) : τ.bindings p ≠ σ.bindings p := by
+  simp only [stepPlace, Option.some.injEq] at h
+  subst h
+  simp [upd, bound]
+
+/-! ## A whole clause -/
+
+/-- A clause operand's effect: a step of a protected place, or the lowering
+rule 41 gives an operand that names no protected name. -/
+inductive Effect where
+  | step (place : Place)
+  | other (lowered : List Instr)
+
+def Effect.reach : Effect → Reach
+  | .step place => place.reach
+  | .other _ => .absent
+
+/-- The operands in order (C11 6.5.17p2). -/
+inductive ClauseRun : List Effect → State → State → Prop where
+  | nil (σ : State) : ClauseRun [] σ σ
+  | step {place : Place} {rest : List Effect} {σ τ ρ : State} :
+      stepPlace σ place = some τ → ClauseRun rest τ ρ → ClauseRun (.step place :: rest) σ ρ
+  | other {lowered : List Instr} {rest : List Effect} {σ τ ρ : State} :
+      Runs lowered σ τ → ClauseRun rest τ ρ → ClauseRun (.other lowered :: rest) σ ρ
+
+/-- No name is rebound and no custody changes when every operand reaches a
+protected name only as `reconsidered` allows. -/
+theorem a_reconsidered_clause_keeps_identities {effects : List Effect} {σ τ : State}
+    (run : ClauseRun effects σ τ)
+    (ok : ∀ e ∈ effects, e.reach = .absent ∨ e.reach.designated = true) :
+    τ.bindings = σ.bindings ∧ τ.owed = σ.owed := by
+  induction run with
+  | nil => exact ⟨rfl, rfl⟩
+  | @step place rest σ₁ τ₁ ρ₁ stepped _ ih =>
+      have designated : place.reach.designated = true := by
+        rcases ok _ (List.mem_cons_self ..) with h | h
+        · cases place <;> simp [Effect.reach, Place.reach] at h
+        · exact h
+      obtain ⟨b, f, write⟩ := a_pointee_step_refines_the_write designated stepped
+      have here := run_preserves_frame write
+      have after := ih fun e mem => ok e (List.mem_cons_of_mem _ mem)
+      exact ⟨after.1.trans here.1, after.2.trans here.2⟩
+  | other lowered _ ih =>
+      have here := runs_preserve_frame lowered
+      have after := ih fun e mem => ok e (List.mem_cons_of_mem _ mem)
+      exact ⟨after.1.trans here.1, after.2.trans here.2⟩
+
+/-- The same, from the decision on the clause's operands. -/
+theorem an_admitted_clause_keeps_identities {operands : List Operand} {effects : List Effect}
+    {σ τ : State} (h : admitted operands = true)
+    (reads : operands.map Operand.reach = effects.map Effect.reach)
+    (run : ClauseRun effects σ τ) : τ.bindings = σ.bindings ∧ τ.owed = σ.owed := by
+  apply a_reconsidered_clause_keeps_identities run
+  intro e mem
+  have listed : e.reach ∈ operands.map Operand.reach := by
+    rw [reads]; exact List.mem_map_of_mem mem
+  obtain ⟨o, omem, same⟩ := List.mem_map.mp listed
+  simp only [admitted, Bool.and_eq_true] at h
+  have := reconsidered_operands h.1 (o.form, o.reach) (List.mem_map_of_mem omem)
+  rw [← same]
+  exact this.imp id And.right
+
+end QCore.ProtectedPointeeStep

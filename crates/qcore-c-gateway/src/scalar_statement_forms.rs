@@ -601,7 +601,7 @@ pub(crate) fn scalar_class(
 /// Every `VarDecl`/`ParmVarDecl` named `name` in `function`, and whether a
 /// `RecordDecl` or `EnumDecl` the function defines precedes one of them in
 /// the same `DeclStmt` (an object of an inline type).
-fn declarations_named<'f>(function: &'f Value, name: &str, out: &mut Vec<&'f Value>) {
+pub(crate) fn declarations_named<'f>(function: &'f Value, name: &str, out: &mut Vec<&'f Value>) {
     if matches!(kind(function), "VarDecl" | "ParmVarDecl")
         && function["name"].as_str() == Some(name)
     {

@@ -540,6 +540,7 @@ import QCore.PremiseMetadataBridge
 import QCore.PremiseRefinement
 import QCore.PrintRouteSelection
 import QCore.ProcessQuotaPlan
+import QCore.ProtectedPointeeStep
 import QCore.ProtectionGrowthEmission
 import QCore.ProviderAdmission
 import QCore.ProviderSelection
@@ -843,6 +844,7 @@ import QCore.Vectors.PassCorrelatedLoopVectors
 import QCore.Vectors.PinnedConfigurationSelectionVectors
 import QCore.Vectors.PointerTypedefFormalVectors
 import QCore.Vectors.PremiseFlowConsumerVectors
+import QCore.Vectors.ProtectedPointeeStepVectors
 import QCore.Vectors.PtrNullnessHandoffVectors
 import QCore.Vectors.PublicationNestedStoreReaderVectors
 import QCore.Vectors.ReferenceBodyValidationVectors

@@ -241,6 +241,9 @@ pub mod scalar_form_census;
 // Card SCALAR-STATEMENT-FORMS (rule 41): Clang-typed scalar statement forms;
 // the G hooks are in `legacy_scalar_statement_forms.rs`.
 mod scalar_statement_forms;
+// Card W43-INDIRECT-PROTECTED-FORMAL-INCREMENT (rule 41 amended): a `for`
+// clause that steps only a protected name's pointee.
+mod protected_pointee_step;
 // Card GATEWAY-RULE-API: the rule registry and its run-time switches.
 pub mod gateway_rules;
 // Card RULE34-PILOT: the gateway as host of the transfer position (rule 34).

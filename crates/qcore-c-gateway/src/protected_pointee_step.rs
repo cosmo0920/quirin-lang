@@ -1,0 +1,202 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+//! Card **W43-INDIRECT-PROTECTED-FORMAL-INCREMENT** (gateway rule 41
+//! amended): which `for` clauses the formal-mutation gate refused only step
+//! the object a protected name designates.
+//!
+//! The gate (`Parser::classify_simple_base`) refuses every text that holds a
+//! step or a nested write and mentions a protected name, because `p++`
+//! changes which object `p` names. `(*p)++` and `p->count++` do not: they
+//! write the pointee. A statement, condition, `return` or value of that form
+//! is read by rule 10s after the gate; a `for` clause has no such fallback,
+//! so rule 41's clause hook asks this module.
+//!
+//! The decision reads Clang's node, never token adjacency, so precedence
+//! (`*p++` steps `p`), parentheses (`(p)++`) and a macro's expansion are
+//! already resolved. Every operand of the clause must either name no
+//! protected name or be a step (`++`, `--`, prefix or postfix) whose place is
+//! exactly `*P` or `P->F` with `P` a protected name the function declares
+//! once ([`Reach::Pointee`], [`Reach::Arrow`]), and one must be such a step.
+//! The write readers of rule 10o ([`written_in_parentheses`]) must also find
+//! no parenthesised write of a protected name. This is a necessary condition
+//! only: rule 41 then types the place, so a pointer-typed pointee or member
+//! (`(*pp)++`, `p->next++`) and a `volatile` one refuse, and the typed reader
+//! keeps its per-hop obligations, so a released base is reported by the flow.
+//! A declined clause keeps the gate's refusal byte for byte.
+//!
+//! Lean: `QCore.ProtectedPointeeStep`; vectors
+//! `tests/vectors/protected_pointee_step.vectors.json`.
+
+use std::collections::BTreeSet;
+
+use serde_json::Value;
+
+use crate::lexical_nested_assignment::written_in_parentheses;
+use crate::scalar_statement_forms::{Form, Shape, declarations_named, shape};
+use crate::typed_access_path::strip;
+use crate::typed_c_ast::{children, kind};
+
+/// How one clause operand reaches a protected name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Reach {
+    /// It names none.
+    Absent,
+    /// Its place is the protected name itself.
+    Name,
+    /// Its place is `*P`.
+    Pointee,
+    /// Its place is `P->F`.
+    Arrow,
+    /// Anywhere else (a value, an index, a longer path, a cast base).
+    Elsewhere,
+}
+
+/// Whether the gate's refusal may be reconsidered for a clause of these
+/// operands (`QCore.ProtectedPointeeStep.reconsidered`).
+pub(crate) fn reconsidered(operands: &[(Form, Reach)]) -> bool {
+    let pointee = |reach: Reach| matches!(reach, Reach::Pointee | Reach::Arrow);
+    operands.iter().any(|(_, reach)| pointee(*reach))
+        && operands.iter().all(|(form, reach)| {
+            *reach == Reach::Absent || (*form == Form::Step && pointee(*reach))
+        })
+}
+
+/// [`reconsidered`] over the operands of one clause, read from Clang's nodes;
+/// `texts` is the clause's own spelling.
+pub(crate) fn clause_reconsidered(
+    operands: &[&Value],
+    texts: &[&str],
+    function: &Value,
+    protected: &BTreeSet<String>,
+) -> bool {
+    if !written_in_parentheses(texts).is_disjoint(protected) {
+        return false;
+    }
+    let read = operands
+        .iter()
+        .map(|operand| {
+            let (form, place) = match shape(operand)? {
+                Shape::Update { form, place, .. } => (form, place),
+                Shape::Assignment { place, .. } => (Form::Assignment, place),
+                Shape::Declarators(_) | Shape::TypeDeclaration(_) => return None,
+            };
+            Some((form, reach(operand, place, function, protected)))
+        })
+        .collect::<Option<Vec<_>>>();
+    read.is_some_and(|read| reconsidered(&read))
+}
+
+/// The reach of one operand whose written place is `place`.
+fn reach(operand: &Value, place: &Value, function: &Value, protected: &BTreeSet<String>) -> Reach {
+    if !mentions(operand, protected) {
+        return Reach::Absent;
+    }
+    let protected_object = |node: &Value| {
+        strip(node).is_some_and(|bare| {
+            let declaration = &bare["referencedDecl"];
+            kind(bare) == "DeclRefExpr"
+                && matches!(
+                    declaration["kind"].as_str(),
+                    Some("VarDecl" | "ParmVarDecl")
+                )
+                && declaration["name"]
+                    .as_str()
+                    .is_some_and(|name| protected.contains(name) && declared_once(function, name))
+        })
+    };
+    let Some(bare) = strip(place) else {
+        return Reach::Elsewhere;
+    };
+    if protected_object(bare) {
+        return Reach::Name;
+    }
+    let [base] = children(bare) else {
+        return Reach::Elsewhere;
+    };
+    match kind(bare) {
+        "UnaryOperator" if bare["opcode"].as_str() == Some("*") && protected_object(base) => {
+            Reach::Pointee
+        }
+        "MemberExpr" if bare["isArrow"].as_bool() == Some(true) && protected_object(base) => {
+            Reach::Arrow
+        }
+        _ => Reach::Elsewhere,
+    }
+}
+
+/// The projection names objects by spelling, so a name two declarations of
+/// the function share is no one object.
+fn declared_once(function: &Value, name: &str) -> bool {
+    let mut declarations = Vec::new();
+    declarations_named(function, name, &mut declarations);
+    declarations.len() == 1
+}
+
+/// Whether any reference under `node` is spelled as a protected name.
+fn mentions(node: &Value, protected: &BTreeSet<String>) -> bool {
+    (kind(node) == "DeclRefExpr"
+        && node["referencedDecl"]["name"]
+            .as_str()
+            .is_some_and(|name| protected.contains(name)))
+        || children(node)
+            .iter()
+            .any(|child| mentions(child, protected))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_shared_vectors_hold() {
+        let vf = crate::decision_vectors::VectorFile::from_json(include_str!(
+            "../tests/vectors/protected_pointee_step.vectors.json"
+        ));
+        let mut harness = vf.harness();
+        harness.assert_table(
+            "clause",
+            |row| {
+                let forms = row.str_list("forms");
+                let reaches = row.str_list("reaches");
+                assert_eq!(forms.len(), reaches.len());
+                let operands = forms
+                    .iter()
+                    .zip(&reaches)
+                    .map(|(form, reach)| {
+                        (
+                            match *form {
+                                "step" => Form::Step,
+                                "compound" => Form::Compound,
+                                "assignment" => Form::Assignment,
+                                other => panic!("unknown form `{other}`"),
+                            },
+                            match *reach {
+                                "absent" => Reach::Absent,
+                                "name" => Reach::Name,
+                                "pointee" => Reach::Pointee,
+                                "arrow" => Reach::Arrow,
+                                "elsewhere" => Reach::Elsewhere,
+                                other => panic!("unknown reach `{other}`"),
+                            },
+                        )
+                    })
+                    .collect::<Vec<_>>();
+                reconsidered(&operands)
+            },
+            crate::decision_vectors::VectorRow::expected_bool,
+        );
+        harness.finish();
+    }
+}

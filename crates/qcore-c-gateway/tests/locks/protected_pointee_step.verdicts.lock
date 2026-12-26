@@ -1,0 +1,437 @@
+{
+  "cases": {
+    "a_macro_is_read_as_its_expansion#01": {
+      "contracts": "protected_pointee_step",
+      "contracts_sha256": "3338a02595ca790041ea5931a6b34f0a4f8137e927a0df039810f6766ec59abe",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "84a07fe0bebaef3a01bd1739c9b27c120a951a74307aaf0575b08fa5643c8fc6",
+      "verdict": "Safe"
+    },
+    "a_macro_is_read_as_its_expansion#02": {
+      "contracts": "protected_pointee_step",
+      "contracts_sha256": "3338a02595ca790041ea5931a6b34f0a4f8137e927a0df039810f6766ec59abe",
+      "diagnostics": [
+        "unsupported:unmodeled expression may mutate a formal resource identity"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "32ce65e66156587a643406078891800fa2ccc2fc24bfed08e2a22d82bdcb4ae2",
+      "verdict": "Unknown"
+    },
+    "a_macro_is_read_as_its_expansion#03": {
+      "contracts": "protected_pointee_step",
+      "contracts_sha256": "3338a02595ca790041ea5931a6b34f0a4f8137e927a0df039810f6766ec59abe",
+      "diagnostics": [
+        "unsupported:unmodeled expression may mutate a formal resource identity"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "30da286dd1281fd42178111a3f2d4f6a496615ba72c4fa3909d8287d0f93a32c",
+      "verdict": "Unknown"
+    },
+    "a_name_declared_twice_keeps_its_refusal#01": {
+      "contracts": "protected_pointee_step",
+      "contracts_sha256": "3338a02595ca790041ea5931a6b34f0a4f8137e927a0df039810f6766ec59abe",
+      "diagnostics": [
+        "unsupported:local declaration may shadow a formal resource identity",
+        "unsupported:local declaration may shadow a formal resource identity: `n` is not one declaration",
+        "unsupported:unmodeled expression may mutate a formal resource identity"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "36c1803f962a9bfefc5a90588d8274f3d4e161a11173953f3d9fb10828f157be",
+      "verdict": "Unknown"
+    },
+    "a_pointer_typed_place_keeps_its_refusal#01": {
+      "contracts": "protected_pointee_step",
+      "contracts_sha256": "3338a02595ca790041ea5931a6b34f0a4f8137e927a0df039810f6766ec59abe",
+      "diagnostics": [
+        "unknown_alias:p",
+        "unsupported:unmodeled expression may mutate a formal resource identity"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "8116ea04f679beb09d52a71f96b581fd2c38ec5a9724e586ae198cdca15d26ff",
+      "verdict": "Unknown"
+    },
+    "a_pointer_typed_place_keeps_its_refusal#02": {
+      "contracts": "protected_pointee_step",
+      "contracts_sha256": "3338a02595ca790041ea5931a6b34f0a4f8137e927a0df039810f6766ec59abe",
+      "diagnostics": [
+        "unsupported:unmodeled expression may mutate a formal resource identity"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "2afc66091466d745dd9436b16899dddd2952acc04629ab1c9afb691070b7d508",
+      "verdict": "Unknown"
+    },
+    "a_pointer_typed_place_keeps_its_refusal#03": {
+      "contracts": "protected_pointee_step",
+      "contracts_sha256": "3338a02595ca790041ea5931a6b34f0a4f8137e927a0df039810f6766ec59abe",
+      "diagnostics": [
+        "unsupported:unmodeled expression may mutate a formal resource identity"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "334f21a427a62d34a9f78e04e4882d9c145889f12d0664b788fb0ea37edb0793",
+      "verdict": "Unknown"
+    },
+    "a_statement_keeps_rule_10s#01": {
+      "contracts": "protected_pointee_step",
+      "contracts_sha256": "3338a02595ca790041ea5931a6b34f0a4f8137e927a0df039810f6766ec59abe",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "2d79b7b34aa67a162c4b1ff4eaebfabddd7b898263d6cfbd7ff25bf772c90ea6",
+      "verdict": "Safe"
+    },
+    "a_statement_keeps_rule_10s#02": {
+      "contracts": "protected_pointee_step",
+      "contracts_sha256": "3338a02595ca790041ea5931a6b34f0a4f8137e927a0df039810f6766ec59abe",
+      "diagnostics": [
+        "unknown_alias:p",
+        "unsupported:unmodeled expression may mutate a formal resource identity"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "b08c902dcf7b59ecb1269e2a7d9c745f5fd28494fec45627038460127ba252da",
+      "verdict": "Unknown"
+    },
+    "a_step_of_an_arrow_member_is_read_in_every_spelling#01": {
+      "contracts": "protected_pointee_step",
+      "contracts_sha256": "3338a02595ca790041ea5931a6b34f0a4f8137e927a0df039810f6766ec59abe",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "e46ee15e362245176ead9ed08a41533af10572628e6abfcd7bc7599d91416d4a",
+      "verdict": "Safe"
+    },
+    "a_step_of_an_arrow_member_is_read_in_every_spelling#02": {
+      "contracts": "protected_pointee_step",
+      "contracts_sha256": "3338a02595ca790041ea5931a6b34f0a4f8137e927a0df039810f6766ec59abe",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "d798c8c410008dd34aa70fe215efc1837ac4967120dcd412e012db77a69cf697",
+      "verdict": "Safe"
+    },
+    "a_step_of_an_arrow_member_is_read_in_every_spelling#03": {
+      "contracts": "protected_pointee_step",
+      "contracts_sha256": "3338a02595ca790041ea5931a6b34f0a4f8137e927a0df039810f6766ec59abe",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "54779a219a0d5291d42784776c02ae7e055095f30e4a2cef018f8ea070956ec4",
+      "verdict": "Safe"
+    },
+    "a_step_of_an_arrow_member_is_read_in_every_spelling#04": {
+      "contracts": "protected_pointee_step",
+      "contracts_sha256": "3338a02595ca790041ea5931a6b34f0a4f8137e927a0df039810f6766ec59abe",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "5abb75e7feca7d45cefa6cd2d9dd39ee41c9f8a875f1505e6c868594b8c1d629",
+      "verdict": "Safe"
+    },
+    "a_step_of_an_arrow_member_is_read_in_every_spelling#05": {
+      "contracts": "protected_pointee_step",
+      "contracts_sha256": "3338a02595ca790041ea5931a6b34f0a4f8137e927a0df039810f6766ec59abe",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "afa3c7757239123adc37cfcc7fa59ebcbcfb195279a95867b7d3a89a082ffe98",
+      "verdict": "Safe"
+    },
+    "a_step_of_the_pointee_is_read_in_every_spelling#01": {
+      "contracts": "protected_pointee_step",
+      "contracts_sha256": "3338a02595ca790041ea5931a6b34f0a4f8137e927a0df039810f6766ec59abe",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "8271387e5dc8395439545c2865baf1ca1ff68d768a182a749e252e45b82d29ae",
+      "verdict": "Safe"
+    },
+    "a_step_of_the_pointee_is_read_in_every_spelling#02": {
+      "contracts": "protected_pointee_step",
+      "contracts_sha256": "3338a02595ca790041ea5931a6b34f0a4f8137e927a0df039810f6766ec59abe",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "e5e2b498c39119dd98eaf1697d6f8e7365d040e93065325aa7420a3fc1d63583",
+      "verdict": "Safe"
+    },
+    "a_step_of_the_pointee_is_read_in_every_spelling#03": {
+      "contracts": "protected_pointee_step",
+      "contracts_sha256": "3338a02595ca790041ea5931a6b34f0a4f8137e927a0df039810f6766ec59abe",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "b757bd40eaf2405500b197b24eef316dc123afd6c98ec26511414454fcad771b",
+      "verdict": "Safe"
+    },
+    "a_step_of_the_pointee_is_read_in_every_spelling#04": {
+      "contracts": "protected_pointee_step",
+      "contracts_sha256": "3338a02595ca790041ea5931a6b34f0a4f8137e927a0df039810f6766ec59abe",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "ab6f87908f42e05d38e48b71a1fdc04f64a241134aef78b6f1be14226c0add78",
+      "verdict": "Safe"
+    },
+    "a_write_of_the_name_itself_keeps_its_refusal#01": {
+      "contracts": "protected_pointee_step",
+      "contracts_sha256": "3338a02595ca790041ea5931a6b34f0a4f8137e927a0df039810f6766ec59abe",
+      "diagnostics": [
+        "unsupported:unmodeled expression may mutate a formal resource identity"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "56b309f1a75948ed44ad6719860d35e0b67444a0c60aa3cbc27023439731f69d",
+      "verdict": "Unknown"
+    },
+    "a_write_of_the_name_itself_keeps_its_refusal#02": {
+      "contracts": "protected_pointee_step",
+      "contracts_sha256": "3338a02595ca790041ea5931a6b34f0a4f8137e927a0df039810f6766ec59abe",
+      "diagnostics": [
+        "unknown_alias:p",
+        "unsupported:unmodeled expression may mutate a formal resource identity"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "23b04de507a8743cd6b87d3ed01fae80c7a188f1c4eacaa791c961019b483b45",
+      "verdict": "Unknown"
+    },
+    "a_write_of_the_name_itself_keeps_its_refusal#03": {
+      "contracts": "protected_pointee_step",
+      "contracts_sha256": "3338a02595ca790041ea5931a6b34f0a4f8137e927a0df039810f6766ec59abe",
+      "diagnostics": [
+        "unsupported:unmodeled expression may mutate a formal resource identity"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "aaa3daecb199fd6bb457d0f72ab2fe5dcc0d62369ecc1cf440cf86f0ba73f4c6",
+      "verdict": "Unknown"
+    },
+    "a_write_of_the_name_itself_keeps_its_refusal#04": {
+      "contracts": "protected_pointee_step",
+      "contracts_sha256": "3338a02595ca790041ea5931a6b34f0a4f8137e927a0df039810f6766ec59abe",
+      "diagnostics": [
+        "unknown_alias:p",
+        "unsupported:unmodeled expression may mutate a formal resource identity"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "dab74144c090824c995d79b196cc69f04a710811e781705a1215bab4064f2aa5",
+      "verdict": "Unknown"
+    },
+    "an_aliased_or_released_base_is_the_flows#01": {
+      "contracts": "protected_pointee_step",
+      "contracts_sha256": "3338a02595ca790041ea5931a6b34f0a4f8137e927a0df039810f6766ec59abe",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "a3c769315b6d0b42da12925a590b9ca5093a8b984acab2b324442ca932680db9",
+      "verdict": "Safe"
+    },
+    "an_aliased_or_released_base_is_the_flows#02": {
+      "contracts": "protected_pointee_step",
+      "contracts_sha256": "3338a02595ca790041ea5931a6b34f0a4f8137e927a0df039810f6766ec59abe",
+      "diagnostics": [
+        "unknown_alias:p",
+        "unknown_alias:p/q",
+        "unknown_alias:q"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "9c32818ddd48b7694d198f040838fcbafb8890529ee7f752f5219c7438421dd2",
+      "verdict": "Unknown"
+    },
+    "an_aliased_or_released_base_is_the_flows#03": {
+      "contracts": "protected_pointee_step",
+      "contracts_sha256": "3338a02595ca790041ea5931a6b34f0a4f8137e927a0df039810f6766ec59abe",
+      "diagnostics": [
+        "unknown_alias:p"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "1aaa08b71aeb339890f5e7de9d6b16d7ed09f724722c0d478e33612bca8aaeb1",
+      "verdict": "Unknown"
+    },
+    "an_aliased_or_released_base_is_the_flows#04": {
+      "contracts": "protected_pointee_step",
+      "contracts_sha256": "3338a02595ca790041ea5931a6b34f0a4f8137e927a0df039810f6766ec59abe",
+      "diagnostics": [
+        "unknown_alias:p"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "c2ad1c22db8953476a335cfbdfc278ae5e87b52be10a9066aca4db79e8bd50c3",
+      "verdict": "Unknown"
+    },
+    "an_aliased_or_released_base_is_the_flows#05": {
+      "contracts": "protected_pointee_step",
+      "contracts_sha256": "3338a02595ca790041ea5931a6b34f0a4f8137e927a0df039810f6766ec59abe",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "2a2f6643ee90740417439ed9c3469ac2c27f946bb2190649c901dc4cce2939e2",
+      "verdict": "Safe"
+    },
+    "an_aliased_or_released_base_is_the_flows#06": {
+      "contracts": "protected_pointee_step",
+      "contracts_sha256": "3338a02595ca790041ea5931a6b34f0a4f8137e927a0df039810f6766ec59abe",
+      "diagnostics": [
+        "UseAfterRelease",
+        "unknown_alias:p"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "eefb2ec2af6cc23dc909f6fcc70c1917db20558af9e76097491ade75ce62f995",
+      "verdict": "Unsafe"
+    },
+    "an_aliased_or_released_base_is_the_flows#07": {
+      "contracts": "protected_pointee_step",
+      "contracts_sha256": "3338a02595ca790041ea5931a6b34f0a4f8137e927a0df039810f6766ec59abe",
+      "diagnostics": [
+        "Leak"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "79e4274fb61461ecfb0245337f1cdc031a2026109b68b9f7d270a509e8ddbae6",
+      "verdict": "Unsafe"
+    },
+    "an_init_clause_and_a_comma_are_read_in_order#01": {
+      "contracts": "protected_pointee_step",
+      "contracts_sha256": "3338a02595ca790041ea5931a6b34f0a4f8137e927a0df039810f6766ec59abe",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "c0083aed182a648e44e0060cd6eb411545b948e9e6b6e8fffc8d23186fc61906",
+      "verdict": "Safe"
+    },
+    "an_init_clause_and_a_comma_are_read_in_order#02": {
+      "contracts": "protected_pointee_step",
+      "contracts_sha256": "3338a02595ca790041ea5931a6b34f0a4f8137e927a0df039810f6766ec59abe",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "4588893fed40e387ac0a38538c2486ef25763ad8f4083a6d5165ec7e98a06382",
+      "verdict": "Safe"
+    },
+    "an_init_clause_and_a_comma_are_read_in_order#03": {
+      "contracts": "protected_pointee_step",
+      "contracts_sha256": "3338a02595ca790041ea5931a6b34f0a4f8137e927a0df039810f6766ec59abe",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "acb3c3bf25f6a6384ae1ee889c478523c062fdaa19078566133e117e8ec58af6",
+      "verdict": "Safe"
+    },
+    "every_other_shape_keeps_its_refusal#01": {
+      "contracts": "protected_pointee_step",
+      "contracts_sha256": "3338a02595ca790041ea5931a6b34f0a4f8137e927a0df039810f6766ec59abe",
+      "diagnostics": [
+        "unsupported:unmodeled expression may mutate a formal resource identity"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "0c401ba0d42690d4b237d29df9570447ace24ef9d0eb6c15a77e0aa30e26b4eb",
+      "verdict": "Unknown"
+    },
+    "every_other_shape_keeps_its_refusal#02": {
+      "contracts": "protected_pointee_step",
+      "contracts_sha256": "3338a02595ca790041ea5931a6b34f0a4f8137e927a0df039810f6766ec59abe",
+      "diagnostics": [
+        "unknown_alias:p",
+        "unsupported:unmodeled expression may mutate a formal resource identity"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "490ceb8054c24a0bd981da24018c6d58e761c98edc00ced684e1e31357445964",
+      "verdict": "Unknown"
+    },
+    "every_other_shape_keeps_its_refusal#03": {
+      "contracts": "protected_pointee_step",
+      "contracts_sha256": "3338a02595ca790041ea5931a6b34f0a4f8137e927a0df039810f6766ec59abe",
+      "diagnostics": [
+        "unsupported:unmodeled expression may mutate a formal resource identity"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "7dedfa0e46e4881fe1708e198f55a42d4117a7fb0afe917e4f4bf933e3c2bee6",
+      "verdict": "Unknown"
+    },
+    "every_other_shape_keeps_its_refusal#04": {
+      "contracts": "protected_pointee_step",
+      "contracts_sha256": "3338a02595ca790041ea5931a6b34f0a4f8137e927a0df039810f6766ec59abe",
+      "diagnostics": [
+        "unsupported:unmodeled expression may mutate a formal resource identity"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "c7bcaa2aa31053c62f1fa8ac7aca35fa1d9c3b359d7ca1dd815f200e7e690a75",
+      "verdict": "Unknown"
+    },
+    "every_other_shape_keeps_its_refusal#05": {
+      "contracts": "protected_pointee_step",
+      "contracts_sha256": "3338a02595ca790041ea5931a6b34f0a4f8137e927a0df039810f6766ec59abe",
+      "diagnostics": [
+        "unsupported:unmodeled expression may mutate a formal resource identity"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "85bc519fcbfcba7b35081119b11b5d01f86916e08ea3dbaca62cb2e7f2fa3bf9",
+      "verdict": "Unknown"
+    },
+    "every_other_shape_keeps_its_refusal#06": {
+      "contracts": "protected_pointee_step",
+      "contracts_sha256": "3338a02595ca790041ea5931a6b34f0a4f8137e927a0df039810f6766ec59abe",
+      "diagnostics": [
+        "unknown_alias:p",
+        "unsupported:unmodeled expression may mutate a formal resource identity"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "b105188449f4eb973b1c56a72ce33b8ee499b5d05b3a9dde1826bc1e1f478271",
+      "verdict": "Unknown"
+    },
+    "every_other_shape_keeps_its_refusal#07": {
+      "contracts": "protected_pointee_step",
+      "contracts_sha256": "3338a02595ca790041ea5931a6b34f0a4f8137e927a0df039810f6766ec59abe",
+      "diagnostics": [
+        "unsupported:unmodeled expression may mutate a formal resource identity"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "d4fdaecd9f5459f1a0a0bafaeffb2403baba814c9e6b67abfd04b219ff43f14c",
+      "verdict": "Unknown"
+    },
+    "precedence_decides_which_object_a_step_writes#01": {
+      "contracts": "protected_pointee_step",
+      "contracts_sha256": "3338a02595ca790041ea5931a6b34f0a4f8137e927a0df039810f6766ec59abe",
+      "diagnostics": [
+        "unsupported:unmodeled expression may mutate a formal resource identity"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "0ce4b81264a2c73f673a8dfbdbad108a2c5a6230d3e5994dfec56ad8c6e0575f",
+      "verdict": "Unknown"
+    },
+    "precedence_decides_which_object_a_step_writes#02": {
+      "contracts": "protected_pointee_step",
+      "contracts_sha256": "3338a02595ca790041ea5931a6b34f0a4f8137e927a0df039810f6766ec59abe",
+      "diagnostics": [
+        "unknown_alias:p",
+        "unsupported:unmodeled expression may mutate a formal resource identity"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "11dcbb140408906f85ddf7242c5d412eb266d5ae92904a0ee3602b8a94c6ed48",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "protected_pointee_step"
+}
