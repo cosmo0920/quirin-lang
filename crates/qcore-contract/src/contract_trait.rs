@@ -33,11 +33,14 @@
 //! # What a trait is
 //!
 //! A trait refines one built-in **capability**, whose item schema (each
-//! item's name and kind) and lowering into resource v1 clauses are fixed
+//! item's name and kind) and lowering into contract clauses are fixed
 //! here: a trait chooses defaults and which defaults an impl may override,
-//! never what an item means. The only capability is `resource_registration`
-//! (§C04.23.4): the call creates one instance, links it into a list of an
-//! owner object and keeps arguments in it.
+//! never what an item means. The admitted data-carrying capabilities are
+//! `resource_registration` (§C04.23.4: the call creates one instance, links
+//! it into a list of an owner object and keeps arguments in it) and
+//! `quant_variant` (§C04.13.2a / §C04.23.5: the call returns a signed status
+//! code whose complementary arms carry per-arm custody/out/written
+//! fragments).
 //!
 //! # Resolution (fail-closed)
 //!
@@ -74,6 +77,12 @@ use qcore_frontend::contract_trait::{
     ContractImplDecl, ContractInjection, ContractTraitDecl, ContractTraitItem,
 };
 use qcore_schemas::contract::ContractTraitBinding;
+use qcore_schemas::relational_post::RelationOp;
+
+use crate::quant_variant_loader::{
+    QuantVariantTraitDef, QuantVariantTraitImpl, QuantVariantTraitItem, TraitFragmentKind,
+    VariantFragmentInput, elaborate_quant_variant_trait,
+};
 
 /// The trait refusals, in their own loader-owned `QT` namespace (the `QI` /
 /// `QL` precedent; no `Q` route code is allocated). Meanings:
@@ -193,6 +202,14 @@ pub(crate) enum ItemKind {
     Field,
     /// A C function name.
     Function,
+    /// A canonical return-code comparison operator (`eq`, `ne`, `lt`, `le`,
+    /// `gt`, `ge`).
+    Op,
+    /// A canonical signed 32-bit decimal integer literal (`0`, `-1`, …).
+    Int,
+    /// A `quant variant` arm fragment (`none`, `custody`, `out_nonnull`,
+    /// `out_nullable`, `written`).
+    Fragment,
 }
 
 impl ItemKind {
@@ -201,6 +218,9 @@ impl ItemKind {
             Self::Formal => "formal",
             Self::Field => "field",
             Self::Function => "function",
+            Self::Op => "op",
+            Self::Int => "int",
+            Self::Fragment => "fragment",
         }
     }
 
@@ -209,6 +229,9 @@ impl ItemKind {
             "formal" => Self::Formal,
             "field" => Self::Field,
             "function" => Self::Function,
+            "op" => Self::Op,
+            "int" => Self::Int,
+            "fragment" => Self::Fragment,
             _ => return None,
         })
     }
@@ -267,9 +290,81 @@ const REGISTRATION_ITEMS: [CapabilityItem; 7] = [
     },
 ];
 
+/// The `quant_variant` capability (§C04.13.2a / §C04.23.5).
+pub(crate) const QUANT_VARIANT: &str = "quant_variant";
+
+const QUANT_VARIANT_ITEMS: [CapabilityItem; 5] = [
+    CapabilityItem {
+        name: "subject",
+        kind: ItemKind::Formal,
+        none: false,
+    },
+    CapabilityItem {
+        name: "success_op",
+        kind: ItemKind::Op,
+        none: false,
+    },
+    CapabilityItem {
+        name: "success_code",
+        kind: ItemKind::Int,
+        none: false,
+    },
+    CapabilityItem {
+        name: "success_fragment",
+        kind: ItemKind::Fragment,
+        none: false,
+    },
+    CapabilityItem {
+        name: "failure_fragment",
+        kind: ItemKind::Fragment,
+        none: false,
+    },
+];
+
 /// The capabilities a trait may refine, with their item schemas.
 pub(crate) fn capability(name: &str) -> Option<&'static [CapabilityItem]> {
-    (name == RESOURCE_REGISTRATION).then_some(&REGISTRATION_ITEMS[..])
+    match name {
+        RESOURCE_REGISTRATION => Some(&REGISTRATION_ITEMS[..]),
+        QUANT_VARIANT => Some(&QUANT_VARIANT_ITEMS[..]),
+        _ => None,
+    }
+}
+
+fn canonical_capability_name(name: &str) -> Option<&'static str> {
+    match name {
+        RESOURCE_REGISTRATION => Some(RESOURCE_REGISTRATION),
+        QUANT_VARIANT => Some(QUANT_VARIANT),
+        _ => None,
+    }
+}
+
+fn parse_canonical_i32(value: &str) -> Option<i64> {
+    let (negative, digits) = match value.strip_prefix('-') {
+        Some(rest) => (true, rest),
+        None => (false, value),
+    };
+    if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    if digits.len() > 1 && digits.starts_with('0') {
+        return None;
+    }
+    if negative && digits == "0" {
+        return None;
+    }
+    let parsed: i32 = value.parse().ok()?;
+    Some(i64::from(parsed))
+}
+
+fn parse_trait_fragment(value: &str) -> Option<TraitFragmentKind> {
+    Some(match value {
+        "none" => TraitFragmentKind::None,
+        "custody" => TraitFragmentKind::Custody,
+        "out_nonnull" => TraitFragmentKind::OutNonnull,
+        "out_nullable" => TraitFragmentKind::OutNullable,
+        "written" => TraitFragmentKind::Written,
+        _ => return None,
+    })
 }
 
 fn identifier(word: &str) -> bool {
@@ -301,10 +396,18 @@ impl Eq for CapabilityItem {}
 /// function is known (a formal is checked against the parameters when an
 /// impl resolves).
 fn value_shape(item: &CapabilityItem, value: &str) -> bool {
-    if value == NONE {
-        return item.none;
+    match item.kind {
+        ItemKind::Formal | ItemKind::Field | ItemKind::Function => {
+            if value == NONE {
+                item.none
+            } else {
+                identifier(value)
+            }
+        }
+        ItemKind::Op => RelationOp::from_spelling(value).is_some(),
+        ItemKind::Int => parse_canonical_i32(value).is_some(),
+        ItemKind::Fragment => parse_trait_fragment(value).is_some(),
     }
-    identifier(value)
 }
 
 /// Check one trait against its capability (`QT002`).
@@ -327,13 +430,15 @@ pub(crate) fn check_trait(declaration: &ContractTraitDecl) -> Result<CheckedTrai
             "trait `{name}` takes type parameters; only the prelude's relation traits do"
         )));
     }
-    let schema = capability(&declaration.capability).ok_or_else(|| {
-        refuse(format!(
-            "trait `{name}` refines `{}`, which is no capability (the only one is \
-             `{RESOURCE_REGISTRATION}`)",
-            declaration.capability
-        ))
-    })?;
+    let (cap_name, schema) = canonical_capability_name(&declaration.capability)
+        .and_then(|cap| capability(cap).map(|schema| (cap, schema)))
+        .ok_or_else(|| {
+            refuse(format!(
+                "trait `{name}` refines `{}`, which is no capability (admitted: \
+                 `{RESOURCE_REGISTRATION}`, `{QUANT_VARIANT}`)",
+                declaration.capability
+            ))
+        })?;
     let mut seen = BTreeSet::new();
     for item in &declaration.items {
         if item.sealed {
@@ -401,7 +506,7 @@ pub(crate) fn check_trait(declaration: &ContractTraitDecl) -> Result<CheckedTrai
     }
     Ok(CheckedTrait {
         name: name.clone(),
-        capability: RESOURCE_REGISTRATION,
+        capability: cap_name,
         items,
         injections: declaration.injections.clone(),
     })
@@ -574,7 +679,18 @@ pub(crate) fn resolve_layers(
             .iter()
             .position(|(slot, _)| slot.name == name.as_str())
     });
-    registration_obligations(trait_name, function, &values)?;
+    match checked.capability {
+        RESOURCE_REGISTRATION => registration_obligations(trait_name, function, &values)?,
+        QUANT_VARIANT => {
+            lower_quant_variant(&values)?;
+        }
+        other => {
+            return Err((
+                TraitCode::Qt002,
+                format!("trait `{trait_name}` refines unknown capability `{other}`"),
+            ));
+        }
+    }
     Ok(ResolvedItems { values, supplied })
 }
 
@@ -646,6 +762,110 @@ pub(crate) fn lower_registration(
         )));
     }
     clauses
+}
+
+fn format_variant_fragment(fragment: &VariantFragmentInput) -> String {
+    match fragment {
+        VariantFragmentInput::None => "none".to_owned(),
+        VariantFragmentInput::Custody(param) => format!("custody({param})"),
+        VariantFragmentInput::Out { param, nullable } => {
+            let nullability = if *nullable { "nullable" } else { "nonnull" };
+            format!("out({param}, {nullability})")
+        }
+        VariantFragmentInput::Written(param) => format!("written({param})"),
+    }
+}
+
+/// Elaborate a resolved `quant_variant` trait binding into its inline
+/// `quant variant { on_return(OP, K) carries FRAG1; on_return(COMP_OP, K) carries FRAG2; };`
+/// contract clause, returned as a `(introducer, expression)` pair matching
+/// [`lower_registration`] (§C04.13.2a / §C04.23.5).
+pub(crate) fn lower_quant_variant(
+    values: &BTreeMap<String, String>,
+) -> Result<Vec<(String, String)>, Refusal> {
+    let required = |name: &str| {
+        values.get(name).ok_or_else(|| {
+            (
+                TraitCode::Qt009,
+                format!("quant_variant lowering missing `{name}`"),
+            )
+        })
+    };
+    let subject = required("subject")?;
+    let success_op_str = required("success_op")?;
+    let success_op = RelationOp::from_spelling(success_op_str).ok_or_else(|| {
+        (
+            TraitCode::Qt007,
+            format!("quant_variant lowering invalid `success_op`: `{success_op_str}`"),
+        )
+    })?;
+    let success_code_str = required("success_code")?;
+    let success_code = parse_canonical_i32(success_code_str).ok_or_else(|| {
+        (
+            TraitCode::Qt007,
+            format!("quant_variant lowering invalid `success_code`: `{success_code_str}`"),
+        )
+    })?;
+    let success_fragment_str = required("success_fragment")?;
+    let success_fragment = parse_trait_fragment(success_fragment_str).ok_or_else(|| {
+        (
+            TraitCode::Qt007,
+            format!("quant_variant lowering invalid `success_fragment`: `{success_fragment_str}`"),
+        )
+    })?;
+    let failure_fragment_str = required("failure_fragment")?;
+    let failure_fragment = parse_trait_fragment(failure_fragment_str).ok_or_else(|| {
+        (
+            TraitCode::Qt007,
+            format!("quant_variant lowering invalid `failure_fragment`: `{failure_fragment_str}`"),
+        )
+    })?;
+
+    let def = QuantVariantTraitDef {
+        subject: QuantVariantTraitItem::default_fixed(subject.clone()),
+        success_op: QuantVariantTraitItem::default_fixed(success_op),
+        success_code: QuantVariantTraitItem::default_fixed(success_code),
+        success_fragment: QuantVariantTraitItem::default_fixed(success_fragment),
+        failure_fragment: QuantVariantTraitItem::default_fixed(failure_fragment),
+    };
+    let arms = elaborate_quant_variant_trait(&def, &QuantVariantTraitImpl::default())
+        .map_err(|message| (TraitCode::Qt010, message))?;
+    let rendered_arms = arms
+        .iter()
+        .map(|arm| {
+            format!(
+                "on_return({}, {}) carries {};",
+                arm.relation.op.spelling(),
+                arm.relation.constant,
+                format_variant_fragment(&arm.fragment),
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(" ");
+    Ok(vec![(
+        "quant".to_owned(),
+        format!("variant {{ {rendered_arms} }}"),
+    )])
+}
+
+/// Lower any checked capability's resolved items into `(introducer, expression)`
+/// contract clauses ready for `render_clauses`.
+#[allow(dead_code)]
+pub(crate) fn lower_trait(
+    checked: &CheckedTrait,
+    values: &BTreeMap<String, String>,
+) -> Result<Vec<(String, String)>, Refusal> {
+    match checked.capability {
+        RESOURCE_REGISTRATION => Ok(lower_registration(&checked.name, values)),
+        QUANT_VARIANT => lower_quant_variant(values),
+        other => Err((
+            TraitCode::Qt002,
+            format!(
+                "trait `{}` refines unknown capability `{other}`",
+                checked.name
+            ),
+        )),
+    }
 }
 
 /// The words of an injected clause that would restate a capability's
@@ -834,5 +1054,271 @@ trait T: resource_registration {
             check_trait(&both.traits[0]).unwrap_err().0,
             TraitCode::Qt014
         );
+    }
+
+    fn qv_trait_item(
+        name: &str,
+        kind: &str,
+        default: Option<&str>,
+        overwritable: bool,
+        sealed: bool,
+    ) -> ContractTraitItem {
+        ContractTraitItem {
+            name: name.into(),
+            kind: kind.into(),
+            default: default.map(str::to_owned),
+            overwritable,
+            sealed,
+        }
+    }
+
+    fn delayed_consume_on_zero_decl() -> ContractTraitDecl {
+        ContractTraitDecl {
+            span: qcore_frontend::lexer::Span { start: 0, end: 0 },
+            name: "DelayedConsumeOnZero".into(),
+            params: Vec::new(),
+            capability: QUANT_VARIANT.into(),
+            items: vec![
+                qv_trait_item("subject", "formal", None, false, false),
+                qv_trait_item("success_op", "op", Some("eq"), true, false),
+                qv_trait_item("success_code", "int", Some("0"), true, false),
+                qv_trait_item("success_fragment", "fragment", Some("none"), false, false),
+                qv_trait_item("failure_fragment", "fragment", Some("custody"), true, false),
+            ],
+            injections: Vec::new(),
+        }
+    }
+
+    fn qv_impl(target_fn: &str, items: &[(&str, &str, bool)]) -> ContractImplDecl {
+        ContractImplDecl {
+            span: qcore_frontend::lexer::Span { start: 0, end: 0 },
+            namespace: None,
+            trait_name: "DelayedConsumeOnZero".into(),
+            generics: Vec::new(),
+            trait_args: Vec::new(),
+            target: ContractImplTarget::Function(target_fn.into()),
+            witness: None,
+            role: None,
+            items: items
+                .iter()
+                .map(|(name, value, sealed)| ContractImplItem {
+                    name: (*name).into(),
+                    value: (*value).into(),
+                    sealed: *sealed,
+                })
+                .collect(),
+            injections: Vec::new(),
+        }
+    }
+
+    fn render_clauses_for_test(clauses: &[(String, String)]) -> String {
+        clauses
+            .iter()
+            .map(|(introducer, expr)| format!("{introducer} {expr};"))
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+
+    #[test]
+    fn quant_variant_trait_elaborates_delayed_consume_on_zero() {
+        let checked = check_trait(&delayed_consume_on_zero_decl()).expect("checks");
+        assert_eq!(checked.capability, QUANT_VARIANT);
+        assert_eq!(capability(QUANT_VARIANT).map(<[_]>::len), Some(5));
+
+        let imp = qv_impl("queue_push", &[("subject", "item", false)]);
+        let fn_params = vec!["q".into(), "item".into()];
+        let resolved = resolve_items(&checked, &imp, &fn_params).expect("resolves");
+        assert_eq!(resolved.supplied, vec!["subject"]);
+        assert_eq!(resolved.values["subject"], "item");
+        assert_eq!(resolved.values["success_op"], "eq");
+        assert_eq!(resolved.values["success_code"], "0");
+        assert_eq!(resolved.values["success_fragment"], "none");
+        assert_eq!(resolved.values["failure_fragment"], "custody");
+
+        let clauses = lower_trait(&checked, &resolved.values).expect("lowers");
+        let rendered = render_clauses_for_test(&clauses);
+        assert_eq!(
+            rendered,
+            "quant variant { on_return(eq, 0) carries none; on_return(ne, 0) carries custody(item); };"
+        );
+
+        let parsed =
+            qcore_frontend::quant_variant_block::parse_quant_variant_block_source(&rendered)
+                .expect("elaborated quant variant block parses cleanly");
+        assert_eq!(parsed.arms.len(), 2);
+        assert_eq!(parsed.arms[0].relation.op, RelationOp::Eq);
+        assert_eq!(parsed.arms[0].relation.constant, 0);
+        assert_eq!(
+            parsed.arms[0].fragment,
+            qcore_frontend::quant_variant_block::ParsedQuantVariantFragment::None
+        );
+        assert_eq!(parsed.arms[1].relation.op, RelationOp::Ne);
+        assert_eq!(parsed.arms[1].relation.constant, 0);
+        assert_eq!(
+            parsed.arms[1].fragment,
+            qcore_frontend::quant_variant_block::ParsedQuantVariantFragment::Custody("item".into())
+        );
+
+        let record = binding(&checked, "m::a", &imp, "m::b", &resolved);
+        assert_eq!(record.capability, QUANT_VARIANT);
+        assert_eq!(record.trait_name, "DelayedConsumeOnZero");
+        assert_eq!(record.supplied, vec!["subject"]);
+    }
+
+    #[test]
+    fn quant_variant_overwritable_override_and_all_fragment_kinds() {
+        let mut decl = delayed_consume_on_zero_decl();
+        decl.items[3].overwritable = true; // open `success_fragment` too
+        let checked = check_trait(&decl).expect("checks");
+
+        let imp_out = qv_impl(
+            "open_handle",
+            &[
+                ("subject", "out_slot", false),
+                ("success_op", "ge", false),
+                ("success_code", "-1", false),
+                ("success_fragment", "out_nonnull", false),
+                ("failure_fragment", "none", false),
+            ],
+        );
+        let resolved = resolve_items(&checked, &imp_out, &["ctx".into(), "out_slot".into()])
+            .expect("resolves");
+        let rendered = render_clauses_for_test(&lower_quant_variant(&resolved.values).unwrap());
+        assert_eq!(
+            rendered,
+            "quant variant { on_return(ge, -1) carries out(out_slot, nonnull); on_return(lt, -1) carries none; };"
+        );
+        qcore_frontend::quant_variant_block::parse_quant_variant_block_source(&rendered)
+            .expect("out_nonnull with negative code parses");
+
+        let imp_written = qv_impl(
+            "read_tag",
+            &[
+                ("subject", "buf", false),
+                ("success_op", "ne", false),
+                ("success_code", "0", false),
+                ("success_fragment", "written", false),
+                ("failure_fragment", "out_nullable", false),
+            ],
+        );
+        let resolved_w = resolve_items(&checked, &imp_written, &["buf".into()]).expect("resolves");
+        let rendered_w = render_clauses_for_test(&lower_quant_variant(&resolved_w.values).unwrap());
+        assert_eq!(
+            rendered_w,
+            "quant variant { on_return(ne, 0) carries written(buf); on_return(eq, 0) carries out(buf, nullable); };"
+        );
+        qcore_frontend::quant_variant_block::parse_quant_variant_block_source(&rendered_w)
+            .expect("written and out_nullable parse");
+    }
+
+    #[test]
+    fn quant_variant_refuses_non_overwritable_default_qt008_and_missing_required_qt009() {
+        let checked = check_trait(&delayed_consume_on_zero_decl()).expect("checks");
+        let fn_params = vec!["p".into()];
+
+        // `success_fragment` is a sealed (non-overwritable) default -> QT008.
+        let bad_override = qv_impl(
+            "f",
+            &[
+                ("subject", "p", false),
+                ("success_fragment", "written", false),
+            ],
+        );
+        let err = resolve_items(&checked, &bad_override, &fn_params).unwrap_err();
+        assert_eq!(err.0, TraitCode::Qt008, "{}", err.1);
+
+        // Missing required `subject` -> QT009.
+        let missing_required = qv_impl("f", &[("success_code", "-1", false)]);
+        let err = resolve_items(&checked, &missing_required, &fn_params).unwrap_err();
+        assert_eq!(err.0, TraitCode::Qt009, "{}", err.1);
+    }
+
+    #[test]
+    fn quant_variant_sealed_override_recloses_qt015_and_bad_sealed_qt014() {
+        let checked = check_trait(&delayed_consume_on_zero_decl()).expect("checks");
+        let fn_params = vec!["p".into()];
+
+        // First layer overrides `#overwritable` `success_code` and re-seals it -> QT015 on second layer.
+        let general = qv_impl(
+            "f",
+            &[("subject", "p", false), ("success_code", "-1", true)],
+        );
+        let specific = qv_impl("f", &[("success_code", "0", false)]);
+        let err = resolve_layers(&checked, &[&general, &specific], &fn_params).unwrap_err();
+        assert_eq!(err.0, TraitCode::Qt015, "{}", err.1);
+
+        // Without `#sealed`, the later layer wins.
+        let open = qv_impl(
+            "f",
+            &[("subject", "p", false), ("success_code", "-1", false)],
+        );
+        let resolved = resolve_layers(&checked, &[&open, &specific], &fn_params).expect("resolves");
+        assert_eq!(resolved.values["success_code"], "0");
+
+        // `#sealed` on a required item supply -> QT014.
+        let sealed_required = qv_impl("f", &[("subject", "p", true)]);
+        let err = resolve_items(&checked, &sealed_required, &fn_params).unwrap_err();
+        assert_eq!(err.0, TraitCode::Qt014, "{}", err.1);
+
+        // `#sealed` on a trait item -> QT014.
+        let mut sealed_trait = delayed_consume_on_zero_decl();
+        sealed_trait.items[1].sealed = true;
+        assert_eq!(check_trait(&sealed_trait).unwrap_err().0, TraitCode::Qt014);
+    }
+
+    #[test]
+    fn quant_variant_refuses_unknown_duplicate_and_malformed_items_qt006_qt007() {
+        let checked = check_trait(&delayed_consume_on_zero_decl()).expect("checks");
+        let fn_params = vec!["p".into()];
+
+        // Unknown item -> QT006.
+        let unknown = qv_impl("f", &[("subject", "p", false), ("extra", "0", false)]);
+        assert_eq!(
+            resolve_items(&checked, &unknown, &fn_params).unwrap_err().0,
+            TraitCode::Qt006
+        );
+
+        // Duplicate item -> QT006.
+        let duplicate = qv_impl("f", &[("subject", "p", false), ("subject", "p", false)]);
+        assert_eq!(
+            resolve_items(&checked, &duplicate, &fn_params)
+                .unwrap_err()
+                .0,
+            TraitCode::Qt006
+        );
+
+        // Unknown formal parameter -> QT007.
+        let bad_formal = qv_impl("f", &[("subject", "missing", false)]);
+        assert_eq!(
+            resolve_items(&checked, &bad_formal, &fn_params)
+                .unwrap_err()
+                .0,
+            TraitCode::Qt007
+        );
+
+        // Invalid op, non-canonical int (-0, 01, overflow), invalid fragment -> QT007.
+        for (item, bad_val) in [
+            ("success_op", "approx"),
+            ("success_code", "-0"),
+            ("success_code", "01"),
+            ("success_code", "2147483648"),
+            ("success_code", "zero"),
+            ("failure_fragment", "borrowed"),
+        ] {
+            let bad = qv_impl("f", &[("subject", "p", false), (item, bad_val, false)]);
+            let err = resolve_items(&checked, &bad, &fn_params).unwrap_err();
+            assert_eq!(
+                err.0,
+                TraitCode::Qt007,
+                "expected QT007 for `{item} = {bad_val}`, got {}: {}",
+                err.0,
+                err.1
+            );
+        }
+
+        // Invalid default in trait declaration -> QT002.
+        let mut bad_default = delayed_consume_on_zero_decl();
+        bad_default.items[2].default = Some("-0".into());
+        assert_eq!(check_trait(&bad_default).unwrap_err().0, TraitCode::Qt002);
     }
 }

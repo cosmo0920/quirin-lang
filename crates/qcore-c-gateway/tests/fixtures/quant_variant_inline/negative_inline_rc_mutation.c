@@ -1,0 +1,22 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* Card QVI9 negative fixture: static inline wrapper mutates rc witness before returning rc. */
+/* Windows-types compliant (LLP64/LP64): no hosted headers, no plain long. */
+
+void *qv_alloc(void);
+void qv_free(void *p);
+int qv_take(void *ctx, void *p);
+
+static inline int wrap_take_mutate_rc(void *ctx, void *p) {
+    int rc = qv_take(ctx, p);
+    rc = 0;
+    return rc;
+}
+
+int subject_inline_rc_mutation(void *ctx) {
+    void *p = qv_alloc();
+    int rc = wrap_take_mutate_rc(ctx, p);
+    if (rc != 0) {
+        qv_free(p);
+    }
+    return rc;
+}

@@ -102,8 +102,7 @@ use qcore_schemas::contract::{
 };
 
 use crate::contract_trait::{
-    CheckedTrait, TraitCode, binding, check_trait, injected_clauses, lower_registration,
-    resolve_items,
+    CheckedTrait, TraitCode, binding, check_trait, injected_clauses, lower_trait, resolve_items,
 };
 use qcore_schemas::sha256_hex;
 
@@ -1584,7 +1583,9 @@ fn resolve_traits(
         // The capability's lowering, then the injected clauses (the trait's,
         // then the impl's), which load and are checked like clauses written
         // here by hand; notes travel in the evidence only.
-        let mut clauses = render_clauses(&lower_registration(&checked.name, &resolved.values));
+        let lowered = lower_trait(checked, &resolved.values)
+            .map_err(|(code, message)| refuse(code, message))?;
+        let mut clauses = render_clauses(&lowered);
         for injected in injected_clauses(checked, implementation) {
             clauses.push(' ');
             clauses.push_str(&injected);

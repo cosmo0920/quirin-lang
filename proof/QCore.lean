@@ -556,6 +556,7 @@ import QCore.QuantRegionSource
 import QCore.QuantTheorem
 import QCore.QuantVariant
 import QCore.QuantVariantDelayed
+import QCore.QuantVariantInline
 import QCore.RawDirectiveLexing
 import QCore.RcCustody
 import QCore.ReachGatePosition

@@ -49,7 +49,7 @@ To read or author Quirin contracts accurately, four orthogonal dimensions must a
     - [C04.4. Unsupported semantics and false declarations](#c044-unsupported-semantics-and-false-declarations)
     - [C04.5. The literal-argument premise](#c045-the-literal-argument-premise) (`C04.5.1` Call-site constant spellings)
     - [C04.12. FFI function definitions: `[| quant #c_ffi |]`](#c0412-ffi-function-definitions-quant-c_ffi)
-    - [C04.13. Return-code dispositions](#c0413-return-code-dispositions) (`C04.13.1` Member out slots · [`C04.13.2` Packing a return-code disposition](#c04132-packing-a-return-code-disposition) · [`C04.13.2a` Inline quant variant blocks](#c04132a-inline-quant-variant-blocks-on-c-contracts-delayed-return-code-testing) · [`C04.13.3` Return-correlated writes](#c04133-return-correlated-writes))
+    - [C04.13. Return-code dispositions](#c0413-return-code-dispositions) (`C04.13.1` Member out slots · [`C04.13.2` Packing a return-code disposition](#c04132-packing-a-return-code-disposition) · [`C04.13.2a` Inline quant variant blocks](#c04132a-inline-quant-variant-blocks-on-c-contracts-delayed-return-code-testing) · [`C04.13.2b` Inline-function forwarding](#c04132b-inline-function-forwarding-of-quant-variant-contracts) · [`C04.13.3` Return-correlated writes](#c04133-return-correlated-writes))
     - [C04.14. Retained pointers](#c0414-retained-pointers) (`C04.14.1` Guarded retentions · `C04.14.2` Result as holder · `C04.14.3` Holder paths & removal of one registration · `C04.14.4` Derived retention summaries)
     - [C04.15. Slot moves](#c0415-slot-moves)
     - [C04.16. Derived out slots](#c0416-derived-out-slots)
@@ -997,6 +997,22 @@ contract {
      (with `subject` substituted into the fragment positions). Inline and trait-configured forms therefore share one lowering, one partition check, one dedicated schema table, and one fail-closed sealing/unsealing semantics.
 
 > **Implementation & Provenance.** Lean models: `QCore.QuantVariant`, `QCore.QuantVariantDelayed`; card `QV1`.
+
+<a id="c04132b-inline-function-forwarding-of-quant-variant-contracts"></a>
+###### C04.13.2b. Inline-function forwarding of quant variant contracts
+
+Header-defined `static inline` C wrappers frequently forward a callee carrying an inline `quant variant` contract ([§C04.13.2a](#c04132a-inline-quant-variant-blocks-on-c-contracts-delayed-return-code-testing)) — for example, a thin helper that invokes `callee(...)`, logs or updates unrelated counters, and returns the callee's status code to the caller. Rather than forcing callers to duplicate declarations for every header wrapper, the consumer `MAY` forward a callee's inline `quant variant` contract through a `static inline` wrapper only when all of the following conditions hold:
+
+1. **Admitted `static inline` wrapper shapes and return types:** The wrapper `MUST` be a `static inline` C function returning an admitted signed integer type (`int`, `int32_t`, `int64_t`, `ssize_t`, or `ptrdiff_t`) whose body has one of three straight-line forwarding shapes:
+   - `return callee(ARGS);`
+   - `T rc = callee(ARGS); <0..N disjoint stmts>; return rc;`
+   - `T rc; rc = callee(ARGS); <0..N disjoint stmts>; return rc;`
+   where `callee` resolves to a function carrying an inline `quant variant` contract (or an already-admitted forwarded wrapper), and `T` matches the wrapper's admitted signed integer return type without lossy narrowing or re-encoding of the return value. Any other return type, control-flow shape, or return-value transformation refuses forwarding fail-closed (`Unknown`).
+2. **Strict subject-formal forwarding:** The actual argument passed at `callee`'s subject parameter position `MUST` be a direct, unrebound formal parameter of the `static inline` wrapper (no member projection, pointer arithmetic, cast, rebinding, or local indirection). Every non-subject formal parameter of the wrapper `MUST` remain unconditionally `resource_borrowed`, and any non-subject argument passed to `callee` `MUST` satisfy `callee`'s unconditional `resource_borrowed` requirement without aliasing the subject formal.
+3. **Disjointness and fail-closed refusal:** Every intervening statement in `<0..N disjoint stmts>` inside the wrapper `MUST` satisfy [§C04.13.2a](#c04132a-inline-quant-variant-blocks-on-c-contracts-delayed-return-code-testing) item 4 with respect to the sealed package `(rc, ρ, arms)`: no read, write, release, or alias use of the subject formal's generation $\rho$; no mutation of `rc` or address-of `&rc`; no opaque or unproved call that could affect $\rho$; and no early exit (`return`, `goto`, `break`, `continue`) or CFG merge (`if`/`else`, `switch`, loop) between sealing and `return rc;`. If any intervening statement violates these constraints, forwarding `MUST` refuse fail-closed (`Unknown`) and `NEVER` falls back to a weaker or partial summary.
+4. **Caller-side composition and Lean parity:** When forwarding succeeds, a direct call `caller_rc = wrapper(..., p, ...);` in the caller seals the forwarded disposition `(caller_rc, ρ, arms)` directly into the caller's slot `caller_rc` for the caller's actual `p` (with entry generation $\rho$). The forwarded sealed package then composes transparently with caller-side disjoint intervening statements ($F \to F'$) and delayed `if (caller_rc OP K)` / `switch (caller_rc)` unpacking under [§C04.13.2a](#c04132a-inline-quant-variant-blocks-on-c-contracts-delayed-return-code-testing) items 4–5, restoring the uniquely determined fragment $\Phi_i(\rho)$ into $F' \oplus \Phi_i(\rho)$. Semantic parity for `static inline` forwarding and caller-side composition is proved in `QCore.QuantVariantInline` (placeholder-free, zero project axioms).
+
+> **Implementation & Provenance.** Lean model: `QCore.QuantVariantInline`; card `QVI10`.
 
 <a id="c04133-return-correlated-writes"></a>
 ##### C04.13.3. Return-correlated writes

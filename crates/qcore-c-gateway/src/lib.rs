@@ -114,6 +114,8 @@ mod consultation_decisions;
 mod relational_post;
 // Inline `quant variant { ... };` delayed return-code testing (§C04.13.2a).
 pub mod quant_variant_delayed;
+// `static inline` wrapper forwarding & `switch (rc)` delayed testing (§C04.13.2b).
+pub mod quant_variant_inline;
 // Card RELATIONAL-STORED-RETURN-OBJECT-TYPE (rule 11r(11)): the object-type
 // predicate rule 11r(10) and (11) share.
 mod relational_object_type;
