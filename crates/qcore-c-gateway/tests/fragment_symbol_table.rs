@@ -347,7 +347,7 @@ fn a_callback_slot_is_a_function_pointer_in_a_field_or_an_object() {
 
     // The type makes the slot, called or not; other fields are not slots.
     let read = table(&format!(
-        "{types}int f(struct S *s, cb c) {{ s->alias = c; return s->plain != 0 && s->row != 0 && s->n; }}"
+        "{types}int f(struct S *s, cb c) {{ s->alias = c; return s->plain != 0 && s->named != 0 && s->row != 0 && s->n; }}"
     ));
     assert_eq!(
         kind_of(&read, "struct S.alias"),
@@ -355,6 +355,10 @@ fn a_callback_slot_is_a_function_pointer_in_a_field_or_an_object() {
     );
     assert_eq!(
         kind_of(&read, "struct S.plain"),
+        Some(SymbolKind::CallbackSlot)
+    );
+    assert_eq!(
+        kind_of(&read, "struct S.named"),
         Some(SymbolKind::CallbackSlot)
     );
     assert_eq!(
@@ -480,6 +484,11 @@ fn every_open_cause_is_marked_and_only_where_it_stands() {
             "int f(void) { struct T t = { .a = 1, .sub = { 2 } }; return t.a; }",
         ),
         (
+            OpenCause::WholeRecord,
+            "struct T f(struct T *p) { return *p; }",
+            "struct T *f(struct T *p) { return p; }",
+        ),
+        (
             OpenCause::OffsetOf,
             "int f(void) { return (int)__builtin_offsetof(struct T, a); }",
             "int f(void) { return (int)sizeof(struct T); }",
@@ -508,6 +517,12 @@ fn every_open_cause_is_marked_and_only_where_it_stands() {
             OpenCause::UnsupportedNode,
             "int f(void *p) { return ((struct { int cast_only; } *)p)->cast_only; }",
             "int f(struct T *p) { return p->a; }",
+        ),
+        // A directive that no body expands: the text it hid is not known.
+        (
+            OpenCause::Preprocessor,
+            "#if 0\nint g;\n#endif\nint f(void) { return 1; }",
+            "#pragma STDC FP_CONTRACT OFF\nint f(void) { return 1; }",
         ),
         (
             OpenCause::Preprocessor,
