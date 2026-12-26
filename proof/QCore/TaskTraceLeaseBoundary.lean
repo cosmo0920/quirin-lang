@@ -430,6 +430,38 @@ theorem refusal_is_the_first {events : List Observed} {refusal : Refusal}
   intro j e he hlt
   exact traceFrom_refusal_is_the_first h j e he (by simpa using hlt)
 
+/-! ## A crossing the alphabet never shows
+
+Card CONF-NESTED-WORKERS-STACK-CELLS. A stack cell handed to a child has no
+generation, so neither the reference run nor the native one logs its loan or
+move. `AdmittedCausalOrder::derive` therefore reads the run's task table too: a
+resource a creation handed over that the trace never allocates refuses the
+whole run (`UnallocatedUse`), rather than admit an order that omits it. -/
+
+def allocates (buffer : Nat) : Observed → Bool
+  | .bufferAllocated _ allocated _ => allocated == buffer
+  | _ => false
+
+/-- The twin of the task-table check in `AdmittedCausalOrder::derive`. -/
+def crossingsShown (events : List Observed) (handed : List Nat) : Bool :=
+  handed.all (fun buffer => events.any (allocates buffer))
+
+theorem an_unshown_crossing_is_refused {events : List Observed} {handed : List Nat}
+    {cell : Nat} (crossed : cell ∈ handed)
+    (unshown : events.any (allocates cell) = false) :
+    crossingsShown events handed = false := by
+  apply Bool.eq_false_iff.mpr
+  intro shown
+  have := (List.all_eq_true.mp shown) cell crossed
+  simp [unshown] at this
+
+/-- The check blocks nothing else: a run handing over only Buffers it allocates
+passes it. -/
+theorem allocated_crossings_pass {events : List Observed} {handed : List Nat}
+    (all : ∀ buffer ∈ handed, events.any (allocates buffer) = true) :
+    crossingsShown events handed = true :=
+  List.all_eq_true.mpr all
+
 /-! ## The card's real runs
 
 Card `WRITE-LEND-TASKS`' admitted flagship, transcribed from the reference

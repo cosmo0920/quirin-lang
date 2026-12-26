@@ -277,6 +277,34 @@ theorem completed_subtree_is_fully_joined {s : TaskState} (reach : Reachable s)
   | trans owned _ ih =>
     exact completed_task_children_joined reach (Or.inr (ih completed)) owned
 
+/-- **A lender's frame outlives its borrower** (card
+CONF-NESTED-WORKERS-STACK-CELLS). While a child still runs, or has completed
+and is not yet joined, its creator is active. A lent stack cell is an address
+into the creator's frame and only that child reads it, so in every reachable
+state in which a read can happen the frame has not been left. -/
+theorem lender_frame_outlives_borrower {s : TaskState} (reach : Reachable s)
+    {lender borrower : Nat} (lent : s.parent borrower = some lender)
+    (running : live s borrower) : s.phase lender = .active := by
+  cases phase : s.phase lender with
+  | active => rfl
+  | absent =>
+    exact absurd lent ((reachable_invariant reach).absent_has_no_children lender borrower phase)
+  | completed =>
+    have done := completed_task_children_joined reach (Or.inl phase) lent
+    rcases running with running | running <;> simp [done] at running
+  | joined =>
+    have done := completed_task_children_joined reach (Or.inr phase) lent
+    rcases running with running | running <;> simp [done] at running
+
+/-- The same at any depth: every frame above a running task is still there, so
+a cell lent at each level of a nested chain is readable at the bottom of it. -/
+theorem every_frame_above_a_running_task_is_active {s : TaskState} (reach : Reachable s)
+    {task above : Nat} (below : Descendant s task above) (running : live s task) :
+    s.phase above = .active := by
+  induction below with
+  | child owned => exact lender_frame_outlives_borrower reach owned running
+  | trans owned _ ih => exact ih (Or.inl (lender_frame_outlives_borrower reach owned running))
+
 /-! ## Hierarchical identities -/
 
 /-- The identity of `parent`'s `ordinal`-th child. -/
@@ -353,20 +381,19 @@ theorem depth_four_fits_u32 (path : List Nat) (admitted : admittedPath path)
 
 /-! ## The value surface and the ordered queue (CONF-NESTED-WORKERS-SURFACE) -/
 
-/-- The value surface of a module with nested workers: a stack cell or a raw
-pointer refuses it, and nothing else about its value types does. Bound to
-`qcore_core::task_execution::nested_surface_admitted`. -/
-def surfaceAdmitted (stackCells rawPointers : Bool) : Bool :=
-  !stackCells && !rawPointers
+/-- The value surface of a module with nested workers: a raw pointer refuses
+it, and nothing else about its value types does. A stack cell is asked about
+and never decides (`lender_frame_outlives_borrower` is why a lent one is
+sound). Bound to `qcore_core::task_execution::nested_surface_admitted`. -/
+def surfaceAdmitted (_stackCells rawPointers : Bool) : Bool :=
+  !rawPointers
 
 theorem surfaceAdmitted_iff (stackCells rawPointers : Bool) :
-    surfaceAdmitted stackCells rawPointers = true ↔
-      stackCells = false ∧ rawPointers = false := by
-  cases stackCells <;> cases rawPointers <;> simp [surfaceAdmitted]
-
-theorem stack_cell_is_refused (rawPointers : Bool) :
-    surfaceAdmitted true rawPointers = false := by
+    surfaceAdmitted stackCells rawPointers = true ↔ rawPointers = false := by
   simp [surfaceAdmitted]
+
+theorem stack_cell_never_decides (rawPointers : Bool) :
+    surfaceAdmitted true rawPointers = surfaceAdmitted false rawPointers := rfl
 
 theorem raw_pointer_is_refused (stackCells : Bool) :
     surfaceAdmitted stackCells true = false := by

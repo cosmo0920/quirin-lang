@@ -48,7 +48,7 @@
 //! it violated. It is never normalised, reordered or repaired.
 
 use crate::scoped_tasks::{ROOT_TASK, ResourceId, TaskId, TaskOutcome};
-use crate::task_execution::{TaskEvent, TaskExecutionObservation};
+use crate::task_execution::{ScalarValue, TaskEvent, TaskExecutionObservation};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Identity of this relation, bound into recorded native evidence so that a
@@ -1018,6 +1018,23 @@ impl AdmittedCausalOrder {
             }
         }
         let events = reference_trace(observation).map_err(TraceDeriveError::Unsupported)?;
+        // Card CONF-NESTED-WORKERS-STACK-CELLS: a stack cell handed to a child
+        // has no generation, so no event names its loan or move. The task
+        // table does: refuse the run rather than admit an order that omits
+        // the crossing (`QCore.TaskTraceLeaseBoundary.crossingsShown`).
+        for argument in observation.tasks.iter().flat_map(|task| &task.arguments) {
+            let (ScalarValue::OwnedBuffer(buffer) | ScalarValue::ReadLoan(buffer)) = *argument
+            else {
+                continue;
+            };
+            if !events.iter().any(
+                |event| matches!(event, ObservedEvent::Allocated { buffer: b, .. } if *b == buffer),
+            ) {
+                return Err(TraceDeriveError::Violation(
+                    TraceRelationViolation::UnallocatedUse { buffer },
+                ));
+            }
+        }
         Self::declare(events).map_err(TraceDeriveError::Violation)
     }
 

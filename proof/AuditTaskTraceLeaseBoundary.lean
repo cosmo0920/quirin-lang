@@ -71,3 +71,8 @@ import QCore.TaskTraceLeaseBoundary
 -- admitting direction (invariant 1); refusing only blocks a comparison.
 #print axioms QCore.TaskTraceLeaseBoundary.the_dropped_encoding_would_have_been_admitted
 #print axioms QCore.TaskTraceLeaseBoundary.the_dropped_run_loses_exactly_the_four_lease_events
+
+-- Card CONF-NESTED-WORKERS-STACK-CELLS: a handed-over stack cell is logged by
+-- no run, so the task table refuses it, and only it.
+#print axioms QCore.TaskTraceLeaseBoundary.an_unshown_crossing_is_refused
+#print axioms QCore.TaskTraceLeaseBoundary.allocated_crossings_pass

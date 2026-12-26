@@ -1025,7 +1025,9 @@ fn emit(
                         // return line is emitted only after a successful
                         // collection: a join that does not return closes no
                         // loan, here or in the model.
-                        let lent = loans_by_handle.get(handle).cloned().unwrap_or_default();
+                        // A lent stack cell has no generation to announce.
+                        let mut lent = loans_by_handle.get(handle).cloned().unwrap_or_default();
+                        lent.retain(|slot| !stack_local_slots.contains(slot));
                         let leased = leases_by_handle.get(handle).cloned().unwrap_or_default();
                         source.push_str("    {\n");
                         if !lent.is_empty() || !leased.is_empty() {
@@ -1050,9 +1052,6 @@ fn emit(
                         }
                         writeln!(source, "        s_{handle}.handle = NULL;").unwrap();
                         for lent_slot in lent {
-                            if stack_local_slots.contains(&lent_slot) {
-                                continue;
-                            }
                             lending_log(
                                 &mut source,
                                 handles,

@@ -25,9 +25,16 @@
 //! Card `CONF-NESTED-WORKERS-SURFACE` widens the values: fixed-width scalars
 //! and value statements, typed Buffer payloads and records cross nested
 //! creations and joins, each with its own native byte-identical run, the same
-//! run under ASan/UBSan and (Linux) ThreadSanitizer. Stack cells, raw
-//! pointers, closures, `SpawnError` propagation and the composed routes stay
-//! refused, each with a control.
+//! run under ASan/UBSan and (Linux) ThreadSanitizer. Raw pointers, closures,
+//! `SpawnError` propagation and the composed routes stay refused, each with a
+//! control.
+//!
+//! Card `CONF-NESTED-WORKERS-STACK-CELLS` adds stack cells: lent by a nested
+//! worker to its children, and moved out of it. A lent cell is an address into
+//! the creator's frame, so its programs also run under AddressSanitizer's
+//! stack-use-after-return detection, whose power is shown on a mutated program
+//! in which the frame does end first; every way a frame could end, or lose the
+//! cell, before the join is refused.
 
 #[path = "../../crates/qcore-c-gateway/tests/support/decision_vectors.rs"]
 mod decision_vectors;
@@ -405,6 +412,166 @@ fn main() -> i32 effects { alloc, throws<AllocError>, spawn, join, may_block } {
 }
 "#;
 
+/// A nested worker lends its own stack cells: an `i32` cell to two readers at
+/// once, which it reads itself while they run, and an `i64` cell to a third.
+/// A Buffer allocated after the cells keeps the worker's first generation.
+const CELL_LENT: &str = r#"
+fn reader(cell: borrow<stack<i32>>) -> i32 { let seen = qcore_stack_read(cell); return seen; }
+fn wide(cell: borrow<stack<i64>>) -> i64 effects { throws<ArithmeticError> } {
+    let seen = qcore_stack_read(cell);
+    let next = seen + 1;
+    return next;
+}
+fn outer(x: i32, big: i64) -> i64 effects { alloc, throws<AllocError>, throws<ArithmeticError>, spawn, join, may_block } {
+    let cell = qcore_stack_local(x);
+    let far = qcore_stack_local(big);
+    let own = qcore_buffer_new(x)?;
+    let kept = qcore_buffer_read(own);
+    drop own;
+    thread scope t {
+        match spawn t reader(read cell share 512) {
+            Result::Ok { value: a } => {
+                match spawn t reader(read cell share 512) {
+                    Result::Ok { value: b } => {
+                        let mine = qcore_stack_read(cell);
+                        let one = join move a?;
+                        let two = join move b?;
+                        match spawn t wide(read far share FULL) {
+                            Result::Ok { value: c } => {
+                                let sum = join move c?;
+                                return sum;
+                            }
+                            Result::Err { error: e } => { return big; }
+                        }
+                    }
+                    Result::Err { error: e } => { let one = join move a?; return big; }
+                }
+            }
+            Result::Err { error: e } => { return big; }
+        }
+    }
+}
+fn main() -> i32 effects { alloc, throws<AllocError>, throws<ArithmeticError>, throws<SpawnError>, spawn, join, may_block } {
+    let x = 42;
+    let big: i64 = 9223372036854775806;
+    thread scope s {
+        let h = spawn s outer(copy x, copy big)?;
+        let r = join move h?;
+        return x;
+    }
+}
+"#;
+
+/// The entry lends a cell to a nested worker, which reads it before and after
+/// it lends a cell of its own two levels further down.
+const CELL_DEEP: &str = r#"
+fn leaf(cell: borrow<stack<u8>>) -> u8 { let seen = qcore_stack_read(cell); return seen; }
+fn middle(cell: borrow<stack<u8>>) -> u8 effects { spawn, join, may_block } {
+    let seen = qcore_stack_read(cell);
+    let own = qcore_stack_local(seen);
+    thread scope t {
+        match spawn t leaf(read own share FULL) {
+            Result::Ok { value: h } => {
+                let v = join move h?;
+                let again = qcore_stack_read(cell);
+                return again;
+            }
+            Result::Err { error: refused } => { return seen; }
+        }
+    }
+}
+fn outer(cell: borrow<stack<i32>>) -> i32 effects { throws<ArithmeticError>, spawn, join, may_block } {
+    let seen = qcore_stack_read(cell);
+    let small = seen as u8;
+    let own = qcore_stack_local(small);
+    thread scope t {
+        match spawn t middle(read own share FULL) {
+            Result::Ok { value: h } => {
+                let v = join move h?;
+                let again = qcore_stack_read(cell);
+                return again;
+            }
+            Result::Err { error: refused } => { return 0; }
+        }
+    }
+}
+fn main() -> i32 effects { throws<ArithmeticError>, spawn, join, may_block } {
+    let cell = qcore_stack_local(200);
+    thread scope s {
+        match spawn s outer(read cell share FULL) {
+            Result::Ok { value: h } => { let r = join move h?; return r; }
+            Result::Err { error: refused } => { return 1; }
+        }
+    }
+}
+"#;
+
+/// A cell moves out of a nested worker into its child's own frame, where the
+/// child lends it to a grandchild; a refused creation leaves it with the
+/// worker, which reads it.
+const CELL_MOVED: &str = r#"
+fn leaf(cell: borrow<stack<i64>>) -> i64 { let seen = qcore_stack_read(cell); return seen; }
+fn taker(cell: stack<i64> use one) -> i64 effects { spawn, join, may_block } {
+    thread scope t {
+        match spawn t leaf(read cell share FULL) {
+            Result::Ok { value: h } => { let v = join move h?; return v; }
+            Result::Err { error: refused } => { let v = qcore_stack_read(cell); return v; }
+        }
+    }
+}
+fn outer(x: i64) -> i64 effects { spawn, join, may_block } {
+    let cell = qcore_stack_local(x);
+    thread scope t {
+        match spawn t taker(move cell) {
+            Result::Ok { value: h } => { let v = join move h?; return v; }
+            Result::Err { error: refused } => { let v = qcore_stack_read(cell); return v; }
+        }
+    }
+}
+fn main() -> i32 effects { throws<SpawnError>, throws<ArithmeticError>, spawn, join, may_block } {
+    let x: i64 = -77;
+    thread scope s { let h = spawn s outer(copy x)?; let r = join move h?; let n = r as i32; return n; }
+}
+"#;
+
+/// The same cells in a module whose workers are leaves: a cell lent by the
+/// entry, then moved after the join, beside a Buffer.
+const LEAF_CELLS: &str = r#"
+fn reader(cell: borrow<stack<i32>>) -> i32 { let seen = qcore_stack_read(cell); return seen; }
+fn taker(cell: stack<i32> use one) -> i32 { let seen = qcore_stack_read(cell); return seen; }
+fn main() -> i32 effects { alloc, throws<AllocError>, throws<SpawnError>, spawn, join, may_block } {
+    let cell = qcore_stack_local(7);
+    let own = qcore_buffer_new(3)?;
+    drop own;
+    thread scope s {
+        let a = spawn s reader(read cell share FULL)?;
+        let seen = join move a?;
+        let b = spawn s taker(move cell)?;
+        let got = join move b?;
+        return got;
+    }
+}
+"#;
+
+/// The smallest nested lender: `outer`'s cell is read by its child.
+const LENDER: &str = r#"
+fn reader(cell: borrow<stack<i32>>) -> i32 { let seen = qcore_stack_read(cell); return seen; }
+fn taker(cell: stack<i32> use one) -> i32 { let seen = qcore_stack_read(cell); return seen; }
+fn outer(x: i32) -> i32 effects { throws<ArithmeticError>, spawn, join, may_block } {
+    let cell = qcore_stack_local(x);
+    thread scope t {
+        match spawn t reader(read cell share FULL) {
+            Result::Ok { value: h } => { let v = join move h?; let w = v + x; return w; }
+            Result::Err { error: refused } => { return 0; }
+        }
+    }
+}
+fn main() -> i32 effects { throws<ArithmeticError>, throws<SpawnError>, spawn, join, may_block } {
+    let x = 21;
+    thread scope s { let h = spawn s outer(copy x)?; let r = join move h?; return r; }
+}
+"#;
+
 fn source(body: &str) -> String {
     format!("{HEAD}{body}")
 }
@@ -457,6 +624,9 @@ fn a_worker_that_opens_its_own_scope_is_admitted_as_the_nested_profile() {
         FLOAT_CHAIN,
         TYPED_BUFFERS,
         RECORD_CHAIN,
+        CELL_LENT,
+        CELL_DEEP,
+        CELL_MOVED,
     ] {
         let module = compile(body);
         assert_eq!(
@@ -727,41 +897,166 @@ fn the_declared_queue_capacity_uses_the_bound_the_model_proves() {
 }
 
 #[test]
-fn stack_cells_and_raw_pointers_stay_refused_by_name_in_a_nested_module() {
-    // The stack cell and the raw pointer sit in the entry or in the nested
-    // worker; each refuses the whole module by name.
-    let entry_cell = source(&COPY_CHAIN.replace(
-        "    let x = 42;\n",
-        "    let x = 42;\n    let cell = qcore_stack_local(7);\n    let seen = qcore_stack_read(cell);\n",
-    ));
-    assert_eq!(refused(&entry_cell, "CONF-NESTED-WORKERS-SURFACE"), "Q600");
-    let worker_pointer = source(&COPY_CHAIN.replace(
-        "fn inner(x: i32) -> i32 { return x; }",
-        "fn inner(x: i32) -> i32 { let p = qcore_raw_ptr(x); return x; }",
-    ));
-    assert_eq!(
-        refused(&worker_pointer, "CONF-NESTED-WORKERS-SURFACE"),
-        "Q600"
-    );
-    let lent_cell = source(
-        r#"
-fn reader(payload: borrow<stack<i32>>) -> i32 { let seen = qcore_stack_read(payload); return seen; }
-fn outer(x: i32) -> i32 effects { spawn, join, may_block } {
-    let cell = qcore_stack_local(7);
-    thread scope t {
-        match spawn t reader(read cell share FULL) {
-            Result::Ok { value: h } => { let v = join move h?; return v; }
-            Result::Err { error: refused } => { return x; }
-        }
+fn raw_pointers_stay_refused_by_name_in_a_nested_module() {
+    // The pointer sits in the entry, in a leaf, or is taken of the nested
+    // worker's own cell; each refuses the whole module by name.
+    for text in [
+        COPY_CHAIN.replace(
+            "    let x = 42;\n",
+            "    let x = 42;\n    let p = qcore_raw_ptr(x);\n",
+        ),
+        COPY_CHAIN.replace(
+            "fn inner(x: i32) -> i32 { return x; }",
+            "fn inner(x: i32) -> i32 { let p = qcore_raw_ptr(x); return x; }",
+        ),
+        LENDER.replace(
+            "    thread scope t {",
+            "    let p = qcore_raw_ptr(cell);\n    thread scope t {",
+        ),
+    ] {
+        assert!(text.contains("qcore_raw_ptr"));
+        assert_eq!(
+            refused(&source(&text), "CONF-NESTED-WORKERS-SURFACE"),
+            "Q600"
+        );
     }
 }
-fn main() -> i32 effects { throws<SpawnError>, spawn, join, may_block } {
-    let x = 42;
-    thread scope s { let h = spawn s outer(copy x)?; let r = join move h?; return r; }
-}
-"#,
+
+/// A nested worker's frame cannot end while a child holds its cell, by any
+/// exit, and the cell cannot leave the frame before the join either.
+#[test]
+fn a_nested_frame_exit_or_cell_loss_before_the_join_is_refused() {
+    assert_eq!(
+        reference(&compile(LENDER), vec![]).root_outcome,
+        TaskOutcome::I32(42)
     );
-    assert_eq!(refused(&lent_cell, "CONF-NESTED-WORKERS-SURFACE"), "Q600");
+    let joined = "let v = join move h?; let w = v + x; return w;";
+    for (before_join, code, fragment) in [
+        // A return, and the error edge of a value statement.
+        ("return 1;", "Q600", "cleanup preempted"),
+        (
+            "let w = x + 1; let v = join move h?; return v;",
+            "Q600",
+            "cleanup preempted",
+        ),
+        (
+            "drop cell; let v = join move h?; return v;",
+            "Q600",
+            "LoanOutstanding",
+        ),
+        (
+            "match spawn t taker(move cell) {
+                Result::Ok { value: k } => { let a = join move k?; let v = join move h?; return v; }
+                Result::Err { error: e } => { let v = join move h?; return v; }
+            }",
+            "Q600",
+            "LoanOutstanding",
+        ),
+    ] {
+        let text = LENDER.replace(joined, before_join);
+        assert_ne!(text, LENDER);
+        assert_eq!(refused(&source(&text), fragment), code, "{before_join}");
+    }
+}
+
+#[test]
+fn a_cell_is_lent_or_moved_once_and_a_borrow_is_not_lent_on() {
+    // A moved-away cell is gone from the worker that made it.
+    let moved = LENDER
+        .replace("reader(read cell share FULL)", "taker(move cell)")
+        .replace(
+            "let w = v + x; return w;",
+            "let w = qcore_stack_read(cell); return w;",
+        );
+    assert_eq!(
+        refused(&source(&moved), "is not an initialized stack local"),
+        "Q600"
+    );
+    // A borrower owns nothing it could lend to a child of its own.
+    let relent = CELL_DEEP.replace("leaf(read own share FULL)", "leaf(read cell share FULL)");
+    assert_ne!(relent, CELL_DEEP);
+    assert_eq!(
+        refused(
+            &source(&relent),
+            "capture type does not match worker parameter"
+        ),
+        "Q020"
+    );
+}
+
+#[test]
+fn stack_cells_reach_the_root_without_an_event_or_a_generation_of_their_own() {
+    let lent = render_task_observation(&reference(&compile(CELL_LENT), vec![]));
+    // The Buffer allocated after two cells is still the worker's first
+    // generation, and a lent cell is not a Buffer loan.
+    assert!(
+        lent.contains("QCORE_BUFFER_ALLOC 1 4294967297 42\n"),
+        "{lent}"
+    );
+    assert!(!lent.contains("LOAN") && !lent.contains("RETURN"), "{lent}");
+    assert!(
+        lent.contains("QCORE_TASK_RESULT 259 I64 9223372036854775807\n"),
+        "{lent}"
+    );
+    assert_eq!(
+        reference(&compile(CELL_DEEP), vec![]).root_outcome,
+        TaskOutcome::I32(200)
+    );
+    // The cell arrives by value, or stays with the worker its move was
+    // refused to: the outcome is the same either way.
+    for spawns in [vec![], vec![true, false], vec![true, true, false]] {
+        assert_eq!(
+            reference(&compile(CELL_MOVED), spawns).root_outcome,
+            TaskOutcome::I32(-77)
+        );
+    }
+}
+
+/// A nested worker that fails after the join reclaims its cell on the way out
+/// and its error passes through the entry.
+fn faulting_lender() -> String {
+    LENDER.replace("let x = 21;", "let x = 2147483647;")
+}
+
+#[test]
+fn a_moved_cell_lives_in_its_receivers_frame_and_an_error_exit_reclaims_a_cell() {
+    let module = compile(CELL_MOVED);
+    let taker = module
+        .checked
+        .as_scoped_tasks()
+        .unwrap()
+        .module()
+        .functions
+        .values()
+        .find(|function| function.name == "taker")
+        .unwrap();
+    let slot = taker.parameters[0].0;
+    assert!(module.c_source.as_ref().unwrap().contains(&format!(
+        "    s_{slot}.value = args[0];\n    s_{slot}.value.buffer = (struct qcore_buffer *)(void *)&s_{slot}.value;\n"
+    )));
+    let fault = reference(&compile(&faulting_lender()), vec![]);
+    assert!(
+        matches!(&fault.root_outcome, TaskOutcome::Error(tag) if tag.contains("ArithmeticError")),
+        "{fault:?}"
+    );
+}
+
+/// No event names a cell's crossing, so the trace relation refuses the run
+/// rather than admit an order that omits it.
+#[test]
+fn the_f02_trace_relation_refuses_a_run_that_hands_over_a_stack_cell() {
+    use qcore_core::task_trace_relation::{
+        AdmittedCausalOrder, TraceDeriveError, TraceRelationViolation, reference_trace,
+    };
+    let observation = reference(&compile(LEAF_CELLS), vec![]);
+    // The trace alone would be admitted: the task table is what refuses it.
+    AdmittedCausalOrder::declare(reference_trace(&observation).unwrap()).unwrap();
+    assert!(matches!(
+        AdmittedCausalOrder::derive(&observation),
+        Err(TraceDeriveError::Violation(
+            TraceRelationViolation::UnallocatedUse { .. }
+        ))
+    ));
 }
 
 /// The nested join discipline does not depend on the value type: a wide child
@@ -1038,12 +1333,15 @@ static void buffer_free(void *p) { fprintf(stderr, "BUFFER_FREE %p\n", p); free(
         balanced(&output, 1);
     }
 
-    const WIDE: [(&str, usize); 5] = [
+    const WIDE: [(&str, usize); 8] = [
         (WIDE_CHAIN, 0),
         (WIDE_FAULT, 0),
         (FLOAT_CHAIN, 0),
         (TYPED_BUFFERS, 2),
         (RECORD_CHAIN, 1),
+        (CELL_LENT, 1),
+        (CELL_DEEP, 0),
+        (CELL_MOVED, 0),
     ];
 
     #[test]
@@ -1144,5 +1442,124 @@ static void buffer_free(void *p) { fprintf(stderr, "BUFFER_FREE %p\n", p); free(
                 render_task_observation(&reference(&module, vec![]))
             );
         }
+    }
+    /// A leaf-only module's cells match their reference too.
+    #[test]
+    fn stack_cells_of_a_leaf_only_module_match_their_reference() {
+        let module = compile(LEAF_CELLS);
+        for flags in BUILDS {
+            let output = run_text(&wide_sink(&module), Some(TRACK_BUFFER), flags);
+            matches(&module, &output, vec![]);
+            balanced(&output, 1);
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    use super::thread_sanitizer::PTHREAD_BINDING;
+
+    /// Every frame gets a fake stack that outlives it, whatever the runtime's
+    /// default is, so a read through a dead frame's address is reported. The
+    /// threads must be ones AddressSanitizer registers: it intercepts
+    /// `pthread_create` and not `thrd_create`, and an unregistered worker has
+    /// no fake stack, so under `thrd_create` this detection is silent. These
+    /// builds therefore take [`thread_sanitizer::PTHREAD_BINDING`].
+    #[cfg(target_os = "linux")]
+    const USE_AFTER_RETURN: &[&str] = &[
+        "-O1",
+        "-fsanitize=address,undefined",
+        "-fsanitize-address-use-after-return=always",
+        "-fno-sanitize-recover=all",
+    ];
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn stack_cell_programs_run_clean_under_stack_use_after_return_detection() {
+        let faulting = faulting_lender();
+        for (body, buffers) in [
+            (LENDER, 0),
+            (faulting.as_str(), 0),
+            (CELL_LENT, 1),
+            (CELL_DEEP, 0),
+            (CELL_MOVED, 0),
+        ] {
+            let module = compile(body);
+            for _ in 0..5 {
+                let output = run_text(
+                    &wide_sink(&module),
+                    Some(&format!("{PTHREAD_BINDING}\n{TRACK_BUFFER}")),
+                    USE_AFTER_RETURN,
+                );
+                matches(&module, &output, vec![]);
+                balanced(&output, buffers);
+            }
+            let refused = run_text(
+                &wide_sink(&module),
+                Some(&format!(
+                    "{PTHREAD_BINDING}\n{TRACK_BUFFER}\n{NESTED_CREATE_FAILS}"
+                )),
+                USE_AFTER_RETURN,
+            );
+            matches(&module, &refused, vec![true, false]);
+            balanced(&refused, buffers);
+        }
+    }
+
+    /// The control for the run above. The emitted `LENDER` is broken so that
+    /// `outer` returns without joining its child, which reads the lent cell
+    /// only once that frame is gone (`outer`'s thread stays, and joins it
+    /// afterwards). The same build must report the read.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_frame_that_ends_before_the_join_is_reported_by_the_sanitizer() {
+        let mut text = wide_sink(&compile(LENDER));
+        let mut edit = |old: &str, new: &str| {
+            assert_eq!(text.matches(old).count(), 1, "{old}");
+            text = text.replacen(old, new, 1);
+        };
+        edit(
+            "static int qcore_task_trampoline(void *pointer) {",
+            "#include <stdatomic.h>
+static atomic_int frame_gone;
+static struct qcore_task_start_record *unjoined;
+static int qcore_task_trampoline(void *pointer) {",
+        );
+        edit(
+            "    record->result = record->worker(record->arguments, &record->context);\n",
+            "    record->result = record->worker(record->arguments, &record->context);
+    if (record->identity == 1) {
+        int status;
+        atomic_store(&frame_gone, 1);
+        (void)thrd_join(unjoined->thread, &status);
+    }\n",
+        );
+        // The child's read of the borrowed cell: `reader` is function 0.
+        let body = text
+            .rfind("static struct qcore_task_result qcore_task_fn_0(")
+            .unwrap();
+        let read = body + text[body..].find("qcore_block_0: ;\n").unwrap();
+        text.insert_str(
+            read + "qcore_block_0: ;\n".len(),
+            "    while (!atomic_load(&frame_gone)) thrd_yield();\n",
+        );
+        // `outer` is function 2: its collection hands the child over instead.
+        let body = text
+            .rfind("static struct qcore_task_result qcore_task_fn_2(")
+            .unwrap();
+        let call = body + text[body..].find("qcore_task_collect(").unwrap();
+        let end = call + text[call..].find(';').unwrap();
+        let handle = text[call..end]
+            .strip_prefix("qcore_task_collect(")
+            .unwrap()
+            .strip_suffix(", context)")
+            .unwrap()
+            .to_owned();
+        text.replace_range(
+            call..end,
+            &format!("(unjoined = {handle}, (struct qcore_task_result){{.kind = 1}})"),
+        );
+        let output = run_text(&text, Some(PTHREAD_BINDING), USE_AFTER_RETURN);
+        assert!(!output.status.success(), "{output:?}");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(stderr.contains("stack-use-after-return"), "{stderr}");
     }
 }

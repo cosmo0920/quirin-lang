@@ -76,7 +76,7 @@ theorem ordinal_admitted_vectors_count : ordinalAdmittedVectors.length = 7 := by
 def surfaceAdmittedVectors : List (Bool × Bool × Bool) :=
   [ (false, false, true)
   , (false, true, false)
-  , (true, false, false)
+  , (true, false, true)
   , (true, true, false)
   ]
 
