@@ -148,4 +148,23 @@ Likely to conflict: `proof/QCore.lean` and `docs/reports/INDEX.md`. Regenerate t
 
 ## Gate
 
-GATE_TABLE
+Scoped gate, `gate_scope.py --base 376d81b6d`, at the first complete commit. It
+**exited 1**: Clippy refused one test helper with eight arguments. Every other step
+passed. The helper lost two arguments (no change to what it checks), and the steps
+that change reaches were rerun alone. The whole gate was not rerun.
+
+| Step | Exit | Result |
+| --- | --- | --- |
+| submodules, `cargo fmt --check` | 0, 0 | |
+| `cargo clippy --all-targets -- -D warnings` | 101 | `too_many_arguments` in the new test |
+| the same, after the fix | 0 | |
+| Lean audits | 0 | 745 audits; this card adds 1 |
+| Python suite | 0 | 939 tests, 0 skipped |
+| Rust suite | 0 | 12771 passed, 0 failed, 28 ignored |
+| two reevaluation probes | 0, 0 | |
+| `r07_signed_literal_routes`, after the fix | 0 | 8 passed |
+| Windows-target Clippy on that test, after the fix | 0 | |
+| LLP64 fixture scan | 0 | 0 counted |
+
+Logs are private: `private/gate/`, `private/logs/clippy2.log`,
+`private/logs/winclippy.log`, `private/logs/r07.log`.

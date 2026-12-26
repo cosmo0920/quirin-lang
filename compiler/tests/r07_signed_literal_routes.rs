@@ -1084,17 +1084,17 @@ fn site_target(site: &Site, width: PointerWidth) -> Option<RecordedTarget> {
 /// Compare one row with one site; the refusal codes met go to `codes`.
 fn differs(
     site: &Site,
+    row: &VectorRow,
     ty: ScalarType,
-    text: &str,
-    lean: Option<i128>,
     texts: &BTreeMap<(&str, &str, i128), &str>,
     target: &RecordedTarget,
     scratch: &Scratch,
     codes: &mut BTreeSet<String>,
 ) -> Option<String> {
+    let text = row.str("text");
     let source = (site.program)(ty, text);
     let at = format!("{} {ty} `{text}` ({:?})", site.id, target.pointer_width);
-    match (lean, compile(site, &source, target, scratch)) {
+    match (lean_reading(row), compile(site, &source, target, scratch)) {
         (None, Err(errors)) => {
             codes.extend(
                 errors
@@ -1146,14 +1146,7 @@ fn every_integer_site_decides_as_the_lean_reader() {
                 };
                 *checked.entry(&site.id[..2]).or_default() += 1;
                 failures.extend(differs(
-                    site,
-                    ty,
-                    row.str("text"),
-                    lean_reading(row),
-                    &texts,
-                    &target,
-                    &scratch,
-                    &mut codes,
+                    site, row, ty, &texts, &target, &scratch, &mut codes,
                 ));
             }
         }
