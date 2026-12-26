@@ -44,7 +44,6 @@ mod decision_vectors;
 #[path = "../../tests/support/diagnostic_sink.rs"]
 mod diagnostic_sink;
 #[cfg(target_os = "linux")]
-#[allow(dead_code)]
 #[path = "../../tests/support/thread_sanitizer.rs"]
 mod thread_sanitizer;
 
