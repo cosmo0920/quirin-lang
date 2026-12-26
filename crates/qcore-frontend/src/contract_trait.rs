@@ -276,6 +276,43 @@ fn word_at(tokens: &[Token], index: usize) -> Option<&str> {
     }
 }
 
+/// Read one trait or impl item value: a single word, an integer literal, or a
+/// signed negative integer literal (`-1`), returning `(value, next_index)`.
+fn item_value(
+    tokens: &[Token],
+    index: usize,
+    expected: &str,
+) -> Result<(String, usize), ContractTraitSyntaxError> {
+    match tokens.get(index).map(|t| &t.kind) {
+        Some(TokenKind::Word(w)) => Ok((w.clone(), index + 1)),
+        Some(TokenKind::Integer(digits)) => Ok((digits.clone(), index + 1)),
+        Some(TokenKind::Symbol(Symbol::Minus)) => {
+            if let Some(TokenKind::Integer(digits)) = tokens.get(index + 1).map(|t| &t.kind) {
+                Ok((format!("-{digits}"), index + 2))
+            } else {
+                let span = tokens
+                    .get(index)
+                    .map(|t| t.span)
+                    .unwrap_or(Span { start: 0, end: 0 });
+                Err(ContractTraitSyntaxError {
+                    span,
+                    message: format!("expected {expected}"),
+                })
+            }
+        }
+        _ => {
+            let span = tokens
+                .get(index)
+                .map(|t| t.span)
+                .unwrap_or(Span { start: 0, end: 0 });
+            Err(ContractTraitSyntaxError {
+                span,
+                message: format!("expected {expected}"),
+            })
+        }
+    }
+}
+
 /// The `#` attributes only the trait layer reads.
 const ATTRIBUTES: [&str; 8] = [
     "via",
@@ -557,6 +594,31 @@ pub fn scan_contract_traits(source: &str) -> Result<ContractTraitSyntax, Contrac
                         cursor = next;
                         continue;
                     }
+                    if is_symbol(&tokens, cursor, Symbol::LeftBracket)
+                        && is_symbol(&tokens, cursor + 1, Symbol::LeftBracket)
+                    {
+                        let well_formed = is_word(&tokens, cursor + 2, "quant")
+                            && is_symbol(&tokens, cursor + 3, Symbol::Hash)
+                            && is_symbol(&tokens, cursor + 5, Symbol::RightBracket)
+                            && is_symbol(&tokens, cursor + 6, Symbol::RightBracket);
+                        let flag = match word_at(&tokens, cursor + 4) {
+                            Some("overwritable") if well_formed => &mut overwritable,
+                            Some("sealed") if well_formed => &mut sealed,
+                            _ => {
+                                return Err(malformed(
+                                    cursor,
+                                    "a bracketed trait item attribute is `[[ quant #overwritable ]]` \
+                                     or `[[ quant #sealed ]]`",
+                                ));
+                            }
+                        };
+                        if *flag {
+                            return Err(malformed(cursor, "an item attribute marks one item once"));
+                        }
+                        *flag = true;
+                        cursor += 7;
+                        continue;
+                    }
                     if is_word(&tokens, cursor, "quant") {
                         let well_formed = is_symbol(&tokens, cursor + 1, Symbol::Hash)
                             && is_symbol(&tokens, cursor + 3, Symbol::Semicolon);
@@ -582,10 +644,8 @@ pub fn scan_contract_traits(source: &str) -> Result<ContractTraitSyntax, Contrac
                     expect(cursor + 1, Symbol::Colon, "`:` after the item name")?;
                     let kind = word(cursor + 2, "the item's kind")?;
                     let (default, next) = if is_symbol(&tokens, cursor + 3, Symbol::Equal) {
-                        (
-                            Some(word(cursor + 4, "a one-word default value")?),
-                            cursor + 5,
-                        )
+                        let (val, after) = item_value(&tokens, cursor + 4, "a default value")?;
+                        (Some(val), after)
                     } else {
                         (None, cursor + 3)
                     };
@@ -704,6 +764,26 @@ pub fn scan_contract_traits(source: &str) -> Result<ContractTraitSyntax, Contrac
                         cursor += 5;
                         continue;
                     }
+                    if is_symbol(&tokens, cursor, Symbol::LeftBracket)
+                        && is_symbol(&tokens, cursor + 1, Symbol::LeftBracket)
+                    {
+                        if sealed
+                            || !(is_word(&tokens, cursor + 2, "quant")
+                                && is_symbol(&tokens, cursor + 3, Symbol::Hash)
+                                && is_word(&tokens, cursor + 4, "sealed")
+                                && is_symbol(&tokens, cursor + 5, Symbol::RightBracket)
+                                && is_symbol(&tokens, cursor + 6, Symbol::RightBracket))
+                        {
+                            return Err(malformed(
+                                cursor,
+                                "an impl item's only bracketed attribute is `[[ quant #sealed ]]`, \
+                                 once, before the item",
+                            ));
+                        }
+                        sealed = true;
+                        cursor += 7;
+                        continue;
+                    }
                     if is_word(&tokens, cursor, "quant") {
                         if sealed
                             || !(is_symbol(&tokens, cursor + 1, Symbol::Hash)
@@ -722,15 +802,15 @@ pub fn scan_contract_traits(source: &str) -> Result<ContractTraitSyntax, Contrac
                     }
                     let item = word(cursor, "an impl item `NAME = VALUE;`, an injection or `}`")?;
                     expect(cursor + 1, Symbol::Equal, "`=` after the impl item name")?;
-                    let value = word(cursor + 2, "a one-word value")?;
-                    expect(cursor + 3, Symbol::Semicolon, "`;` after the impl item")?;
+                    let (value, after) = item_value(&tokens, cursor + 2, "an item value")?;
+                    expect(after, Symbol::Semicolon, "`;` after the impl item")?;
                     items.push(ContractImplItem {
                         name: item,
                         value,
                         sealed,
                     });
                     sealed = false;
-                    cursor += 4;
+                    cursor = after + 1;
                 }
                 if sealed {
                     return Err(malformed(
@@ -896,6 +976,70 @@ contract {
             "module contract;\nimpl T for f { quant #inject resource_borrowed(x); };\n",
             "module contract;\nimpl T for f { quant #note x; };\n",
             "trait T: c { };\n",
+        ] {
+            assert!(scan_contract_traits(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn reads_bracketed_overwritable_sealed_and_signed_int_values() {
+        let src = "\
+module contract;
+trait DelayedConsumeOnZero: quant_variant {
+    subject: formal;
+    [[ quant #overwritable ]]
+    success_op: op = eq;
+    [[ quant #overwritable ]]
+    success_code: int = 0;
+    success_fragment: fragment = none;
+    failure_fragment: fragment = custody;
+};
+impl DelayedConsumeOnZero for qv_take {
+    subject = p;
+    [[ quant #sealed ]]
+    success_code = -1;
+};
+extern fn qv_take(p: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+    quant #via DelayedConsumeOnZero;
+};
+";
+        let syntax = scan_contract_traits(src).expect("bracketed attribute syntax parses");
+        assert_eq!(syntax.traits.len(), 1);
+        let items = &syntax.traits[0].items;
+        assert_eq!(items.len(), 5);
+        assert!(!items[0].overwritable && items[0].default.is_none());
+        assert!(items[1].overwritable && items[1].default.as_deref() == Some("eq"));
+        assert!(items[2].overwritable && items[2].default.as_deref() == Some("0"));
+        assert!(!items[3].overwritable && !items[4].overwritable);
+        assert_eq!(
+            syntax.impls[0].items,
+            vec![
+                ContractImplItem {
+                    name: "subject".into(),
+                    value: "p".into(),
+                    sealed: false,
+                },
+                ContractImplItem {
+                    name: "success_code".into(),
+                    value: "-1".into(),
+                    sealed: true,
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn refuses_malformed_bracketed_attributes() {
+        for bad in [
+            "module contract;\ntrait T: c { [[ quant #overwritable ]] };\n",
+            "module contract;\ntrait T: c { [[ quant #bogus ]] a: field = x; };\n",
+            "module contract;\ntrait T: c { [[ quant #overwritable ]] [[ quant #overwritable ]] a: field = x; };\n",
+            "module contract;\ntrait T: c { [[ quant #overwritable ]] quant #note \"n\"; };\n",
+            "module contract;\nimpl T for f { [[ quant #overwritable ]] a = x; };\n",
+            "module contract;\nimpl T for f { [[ quant #sealed ]] };\n",
         ] {
             assert!(scan_contract_traits(bad).is_err(), "{bad}");
         }

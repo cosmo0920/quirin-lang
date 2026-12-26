@@ -20,9 +20,9 @@ module contract;
 
 trait DelayedConsumeOnZero: quant_variant {
     subject: formal;
-    quant #overwritable;
+    [[ quant #overwritable ]]
     success_op: op = eq;
-    quant #overwritable;
+    [[ quant #overwritable ]]
     success_code: int = 0;
     success_fragment: fragment = none;
     failure_fragment: fragment = custody;

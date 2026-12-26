@@ -1887,13 +1887,13 @@ contract {
 <a id="c04231-forms"></a>
 ##### C04.23.1. Forms (total-or-reject)
 
-- **Trait.** A trait is written `trait NAME: CAPABILITY { ENTRY* };` at a contract module's top level. An `ENTRY` is an item or an injection. An item is `NAME: KIND;` (a required item) or `NAME: KIND = VALUE;` (an item with a default). Either form may be preceded by `quant #overwritable;`, which opens that item's default to an override. `quant #sealed;` on a trait item is refused (`QT014`), because nothing is open before the trait to close.
+- **Trait.** A trait is written `trait NAME: CAPABILITY { ENTRY* };` at a contract module's top level. An `ENTRY` is an item or an injection. An item is `NAME: KIND;` (a required item) or `NAME: KIND = VALUE;` (an item with a default). Either form may be preceded by `[[ quant #overwritable ]]` (preferred bracketed item attribute) or legacy `quant #overwritable;`, which opens that item's default to an override. `[[ quant #sealed ]]` / `quant #sealed;` on a trait item is refused (`QT014`), because nothing is open before the trait to close.
   - `KIND` is `formal` (a parameter of the bound function), `field` (a C member name) or `function` (a C function name).
   - `VALUE` is one word. The word `none` means the item states nothing, and only items whose capability admits it may take it.
   - A trait must declare every item of its capability, each exactly once and with the capability's kind, and no other item.
   - `quant #overwritable;` on an item with no default refuses, because such an item is supplied, never overridden. A default must be well kinded.
   - A trait name is declared at most once per module.
-- **Impl.** An impl is written `impl [NS::]TRAIT for TARGET { ENTRY* };` at the top level, and may be empty. Each `ENTRY` is an item, `[quant #sealed;] NAME = VALUE;`, or an injection.
+- **Impl.** An impl is written `impl [NS::]TRAIT for TARGET { ENTRY* };` at the top level, and may be empty. Each `ENTRY` is an item, `[ [[ quant #sealed ]] | quant #sealed; ] NAME = VALUE;`, or an injection.
   - `TARGET` is an extensible sum: a function name, or `type TYPE` for a built-in contract type (`ptr<mut, u8>`, `borrow<...>`, a scalar). A type target is admitted only in the closed refinement prelude, and refused anywhere else (`QT013`; C04.23.6).
 - **Injection.** In a trait or an impl, an injection is either of two forms:
   - `quant #note "TEXT";` is documentation only. It is recorded in the binding's evidence, never written into the contract and never read by a consumer.
