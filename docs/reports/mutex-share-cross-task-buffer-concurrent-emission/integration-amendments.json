@@ -1,0 +1,25 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "MUTEX-SHARE-CROSS-TASK-BUFFER-CONCURRENT-EMISSION",
+ "base": "376d81b6d",
+ "measured_tip": "b335b4e6c",
+ "profiles": [],
+ "increment_paragraph": "**MUTEX-SHARE-CROSS-TASK-BUFFER-CONCURRENT-EMISSION** ([report](../../reports/mutex-share-cross-task-buffer-concurrent-emission/README.md)). source.task-mutex.v1 has a second emission without the turn protocol, qcore_core::task_mutex_interleaving::emit_task_mutex_concurrent_c11. It enumerates every interleaving of every checked path (a child starts after its spawn, a lock finds its generation free, a join follows the completion), hands each to the unedited check_task_mutex_share, and refuses on one refusal, on a stuck point and past 20,000 interleavings. CT46 has 5, a module with two workers and a reading creator 469. On Linux, plain, ASan/UBSan and ThreadSanitizer runs with the mutex bound to pthread make one task hold the generation until another has failed to take it, each task first in turn; every run replays to one of the enumerated interleavings, the serial program under the same harness never contends, and ThreadSanitizer reports the race when a lock is removed. These are observations of those schedules; that C performs only the enumerated orders is a premise. The serial program is unchanged and is still what compile_files publishes. Lean: QCore.TaskMutexInterleaving (everyInterleavingIsExplored, everyInterleavingIsAdmitted, aReachablePointIsNotStuck, acquisitionsAreSeparatedByARelease, CT46's orders). One Lean audit added. No route, verdict or CT stage moves.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "MUTEX-SHARE-CROSS-TASK-BUFFER-CONCURRENT-EMISSION",
+   "operation": "retire",
+   "why": "DISCHARGED (base 376d81b6d) by its first arm: (1) an emission without the turn protocol, emit_task_mutex_concurrent_c11; (2) the statement of what is covered: every interleaving of every path is enumerated and admitted by check_task_mutex_share, or nothing is emitted (QCore.TaskMutexInterleaving.everyInterleavingIsAdmitted); (3) native, ASan/UBSan and ThreadSanitizer runs with the mutex bound to pthread in which a second task's trylock fails while the first holds the generation, each task first in turn (compiler/tests/task_mutex_contention.rs); (4) controls whose removed lock ThreadSanitizer reports. The fixed fill of a source write is carried to TASK-MUTEX-CONCURRENT-EMISSION-REACH.",
+   "source": "docs/reports/mutex-share-cross-task-buffer-concurrent-emission/README.md"
+  },
+  {
+   "id": "TASK-MUTEX-CONCURRENT-EMISSION-REACH",
+   "operation": "register",
+   "title": "source.task-mutex.v1's concurrent program is bounded and is not published by compile_files",
+   "text": "Card MUTEX-SHARE-CROSS-TASK-BUFFER-CONCURRENT-EMISSION emits the task-mutex program without its turn protocol only when every interleaving of every path was enumerated and checked, at most MAX_INTERLEAVINGS = 20,000, so a module with more sections or workers gets only the serial program. The emission is a library call: compile_files publishes the serial program and no compile option selects the other. A source write still names no value, so both programs store a fixed fill. DISCHARGE: (1) a Lean theorem that for this grammar (non-nested sections, every reach of a protected Buffer under a guard of its own generation, joins before release) admission of one order implies admission of every interleaving, happens-before included, with the matching Rust gate in place of the enumeration, or a proved reduction of the orders to check; (2) a compile option that selects the concurrent program and publishes its coverage beside the certificates; (3) a source spelling for the written value, or a recorded decision that the fill stays.",
+   "source": "docs/reports/mutex-share-cross-task-buffer-concurrent-emission/README.md",
+   "recorded_by": "MUTEX-SHARE-CROSS-TASK-BUFFER-CONCURRENT-EMISSION"
+  }
+ ]
+}
