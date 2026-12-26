@@ -520,6 +520,7 @@ import QCore.PluginPremiseDecomposition
 import QCore.PluginReadingEnvironment
 import QCore.PluginSourceWitnesses
 import QCore.PointerOffsetPlace
+import QCore.PointerPairScalar
 import QCore.PointerQualifierReader
 import QCore.PointerStore
 import QCore.PointerStoreDerived
@@ -841,6 +842,7 @@ import QCore.Vectors.OwnedNullableNullConstantVectors
 import QCore.Vectors.ParenthesisedWriteReadersVectors
 import QCore.Vectors.PassCorrelatedLoopVectors
 import QCore.Vectors.PinnedConfigurationSelectionVectors
+import QCore.Vectors.PointerPairScalarVectors
 import QCore.Vectors.PointerTypedefFormalVectors
 import QCore.Vectors.PremiseFlowConsumerVectors
 import QCore.Vectors.PtrNullnessHandoffVectors

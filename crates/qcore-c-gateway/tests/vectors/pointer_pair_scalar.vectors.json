@@ -1,0 +1,196 @@
+{
+  "lean_audit": "AuditPointerPairScalar.lean",
+  "lean_module": "QCore.PointerPairScalar",
+  "module": "pointer_pair_scalar",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "Operator",
+          "name": "operator"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "Operand",
+          "name": "left"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "Operand",
+          "name": "right"
+        }
+      ],
+      "lean_fn": "admitted",
+      "lean_output_type": "Bool",
+      "name": "admitted",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "difference_load_load",
+          "input": {
+            "left": "load",
+            "operator": "difference",
+            "right": "load"
+          }
+        },
+        {
+          "expected": false,
+          "id": "difference_load_null",
+          "input": {
+            "left": "load",
+            "operator": "difference",
+            "right": "null"
+          }
+        },
+        {
+          "expected": false,
+          "id": "difference_load_other",
+          "input": {
+            "left": "load",
+            "operator": "difference",
+            "right": "other"
+          }
+        },
+        {
+          "expected": false,
+          "id": "difference_null_load",
+          "input": {
+            "left": "null",
+            "operator": "difference",
+            "right": "load"
+          }
+        },
+        {
+          "expected": false,
+          "id": "difference_null_null",
+          "input": {
+            "left": "null",
+            "operator": "difference",
+            "right": "null"
+          }
+        },
+        {
+          "expected": false,
+          "id": "difference_null_other",
+          "input": {
+            "left": "null",
+            "operator": "difference",
+            "right": "other"
+          }
+        },
+        {
+          "expected": false,
+          "id": "difference_other_load",
+          "input": {
+            "left": "other",
+            "operator": "difference",
+            "right": "load"
+          }
+        },
+        {
+          "expected": false,
+          "id": "difference_other_null",
+          "input": {
+            "left": "other",
+            "operator": "difference",
+            "right": "null"
+          }
+        },
+        {
+          "expected": false,
+          "id": "difference_other_other",
+          "input": {
+            "left": "other",
+            "operator": "difference",
+            "right": "other"
+          }
+        },
+        {
+          "expected": true,
+          "id": "comparison_load_load",
+          "input": {
+            "left": "load",
+            "operator": "comparison",
+            "right": "load"
+          }
+        },
+        {
+          "expected": true,
+          "id": "comparison_load_null",
+          "input": {
+            "left": "load",
+            "operator": "comparison",
+            "right": "null"
+          }
+        },
+        {
+          "expected": false,
+          "id": "comparison_load_other",
+          "input": {
+            "left": "load",
+            "operator": "comparison",
+            "right": "other"
+          }
+        },
+        {
+          "expected": true,
+          "id": "comparison_null_load",
+          "input": {
+            "left": "null",
+            "operator": "comparison",
+            "right": "load"
+          }
+        },
+        {
+          "expected": false,
+          "id": "comparison_null_null",
+          "input": {
+            "left": "null",
+            "operator": "comparison",
+            "right": "null"
+          }
+        },
+        {
+          "expected": false,
+          "id": "comparison_null_other",
+          "input": {
+            "left": "null",
+            "operator": "comparison",
+            "right": "other"
+          }
+        },
+        {
+          "expected": false,
+          "id": "comparison_other_load",
+          "input": {
+            "left": "other",
+            "operator": "comparison",
+            "right": "load"
+          }
+        },
+        {
+          "expected": false,
+          "id": "comparison_other_null",
+          "input": {
+            "left": "other",
+            "operator": "comparison",
+            "right": "null"
+          }
+        },
+        {
+          "expected": false,
+          "id": "comparison_other_other",
+          "input": {
+            "left": "other",
+            "operator": "comparison",
+            "right": "other"
+          }
+        }
+      ]
+    }
+  ]
+}

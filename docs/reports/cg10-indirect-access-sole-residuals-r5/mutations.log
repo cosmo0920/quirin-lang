@@ -1,0 +1,8 @@
+null-subtrahend-admitted: caught by pointer_pair_scalar::tests::decision_vectors_hold, pointer_pair_scalar::tests::every_other_operand_keeps_the_refusal, rule_78a_keeps_every_other_operand_refused, rule_78a_reads_a_pair_at_a_call_actual
+other-operand-admitted: caught by pointer_pair_scalar::tests::decision_vectors_hold, pointer_pair_scalar::tests::every_other_operand_keeps_the_refusal, rule_78a_keeps_every_other_operand_refused
+subscript-and-member-obligations-dropped: caught by pointer_pair_scalar::tests::a_pair_reads_each_operand_with_the_loads_obligations, rule_78a_decides_a_released_aliased_escaping_or_address_taken_base, rule_78a_reads_a_pair_at_a_call_actual
+offset-integer-not-read: caught by pointer_pair_scalar::tests::a_pair_reads_each_operand_with_the_loads_obligations
+bare-negation-not-read: caught by pointer_pair_scalar::tests::a_pair_reads_each_operand_with_the_loads_obligations, rule_78a_reads_an_integer_of_two_pointer_loads
+statement-hook-off: caught by pointer_pair_scalar::tests::a_pair_reads_each_operand_with_the_loads_obligations, rule_78a_reads_an_integer_of_two_pointer_loads
+actual-hook-off: caught by rule_78a_reads_a_pair_at_a_call_actual
+baseline after the last mutation: pass

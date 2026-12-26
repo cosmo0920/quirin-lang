@@ -17847,7 +17847,8 @@ through `ampersand_runs`.
     obligations, union and view decisions and its lowering are the subscript
     spelling's, so a read through a released pointer so spelled is the same
     `use_after_release` candidate and an unchecked allocation the same
-    `unknown_alias`. **Do not** read a difference of two pointers, a sum
+    `unknown_alias`. **Do not** read a difference of two pointers (rule 78a reads its
+    integer, never as a place), a sum
     whose type is not an object pointer, a floating or other non-integer
     operand, `I - P`, a cast between the indirection and the sum, a pointer
     operand that is itself an offset (one offset per step), an offset under
@@ -17863,6 +17864,43 @@ through `ampersand_runs`.
     `the_decision_is_the_subscripts`, `a_refused_offset_keeps_the_refusal`,
     `a_nested_offset_is_refused`, `every_older_reading_stands` and six more),
     bound to `OFFSET_VECTORS` by a shared-vector unit test.
+
+<a id="constraint-78a"></a>
+
+78a. **An integer computed from two pointers is a scalar whose operands are
+    pointer loads.** Card CG10-INDIRECT-ACCESS-SOLE-RESIDUALS round 5
+    (`pointer_pair_scalar.rs`; one hook at the head of
+    `typed_access_path::Reader::expression`, on only where the reader's
+    `pointer_pairs` is set: the statement route and `StatementIndex::argument`).
+    It amends rules 10k's and 10t's refusal of pointer operands in a scalar
+    expression for these forms only. C11 6.5.6p9 makes `P - Q` the integer
+    distance of two pointers into one array, and 6.5.8p6, 6.5.9p3 and
+    6.5.3.3p5 make `P < Q`, `P == Q` and `!P` an integer that is 0 or 1. No
+    pointer results and no identity leaves: a difference is the same wherever
+    the array lies, and added to `Q` it gives a pointer into `Q`'s own object.
+    Each operand, under parentheses and conversions between object pointers, is
+    a member, subscript or `*` place read by `Reader::path` as the load
+    `p = P;` reads it, or such a load `± E` with `E` read as an expression; so
+    a released, handed-away, rebound or address-taken root is decided, or
+    refused, exactly as that load is. In a comparison one operand may be the
+    null constant. **Do not** read a difference with a null constant
+    (`P - (char *)0` is an address made an integer), a pointer variable (no
+    load states its custody, and its value may be a released pointer's), a
+    call, an address, a decayed array, a conditional, an integer made a
+    pointer, a function, `union`, `volatile` or `_Atomic` pointer, or claim
+    that the two pointers share an array or that a bound holds: both are
+    outside the property. The return and condition routes keep their own
+    readings. Premises stated, not proved: faithful Clang extraction of operand
+    types, opcodes and cast kinds, and the Rust-Lean correspondence (trust
+    boundary 28). Measurement and ranking:
+    [report](../reports/cg10-indirect-access-sole-residuals-r5/README.md).
+    `QCore.PointerPairScalar` (`a_difference_names_no_object`,
+    `a_difference_rebuilds_the_subtrahends_object`,
+    `a_difference_with_null_is_refused`, `an_admitted_pair_holds_a_load`,
+    `an_admitted_statement_reads_live_roots`,
+    `a_released_root_is_never_admitted`, `the_statement_changes_no_custody`,
+    `a_refused_pair_keeps_the_refusal` and two more), bound to
+    `tests/vectors/pointer_pair_scalar.vectors.json`.
 
 <a id="constraint-79"></a>
 

@@ -480,6 +480,8 @@ impl StatementIndex {
                 operand_eval: crate::typed_actual_cast_sizeof::SizeofOperandEval::Unevaluated,
             },
         );
+        // Rule 78a: `P - Q` and `P == Q` over object pointers are scalars.
+        reader.pointer_pairs = true;
         // Rule 10n: an address `&PATH` is a pointer value, never a read.
         // Card FL-05: peel admitted explicit identity-preserving pointer casts
         // (`ByteView`, `TypedView`, `Qualifier`; never `PunnedView`;
