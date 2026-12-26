@@ -60,6 +60,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+use quirin_audit_plugin::tool_checkout::accept_default;
 use quirin_audit_plugin::{Request, Response, Severity};
 use serde_json::{Value, json};
 
@@ -421,6 +422,9 @@ fn measure(request: &Request, options: &Options) -> Result<Response, String> {
         request,
         options.repository.as_deref().unwrap_or("."),
     ))?;
+    if options.repository.is_none() {
+        accept_default(&repository, "--repository DIR")?;
+    }
     let inputs_base = canonical(&absolute(
         request,
         options

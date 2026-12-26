@@ -74,6 +74,7 @@ use std::process::{Command, ExitCode};
 use std::time::Instant;
 
 use qcore_contract::profile_loader::sha256_hex;
+use quirin_audit_plugin::tool_checkout::accept_default;
 use serde_json::{Value, json};
 
 use crate::prepare_json::PyJson;
@@ -704,8 +705,9 @@ fn cmake_build_command(cmake: &str, build: &str, targets: &[&str], jobs: usize) 
 }
 
 /// The QCore-C repository whose profiles and providers preparation names.
-/// The scripts used their own location; the binary uses `--repository` or the
-/// working directory, and refuses a directory without the CMetrics profile.
+/// The scripts used their own location; the binary uses `--repository`, or the
+/// working directory if it is a checkout of the tool's own repository (the
+/// scripts there are run), and refuses one without the CMetrics profile.
 fn repository_root(flag: Option<&Path>, cwd: &Path) -> Result<PathBuf, String> {
     let candidate = flag.map_or_else(|| cwd.to_owned(), |path| cwd.join(path));
     let root = strict_resolve(&candidate)?;
@@ -718,6 +720,9 @@ fn repository_root(flag: Option<&Path>, cwd: &Path) -> Result<PathBuf, String> {
              run from the repository root or pass --repository DIR",
             root.display()
         ));
+    }
+    if flag.is_none() {
+        accept_default(&root, "--repository DIR")?;
     }
     Ok(root)
 }

@@ -167,6 +167,7 @@ fn measure(directory: &Path, manifest: &str, tip: &str, limit: &str) -> (bool, V
         ])
         .args(["measure", "--inputs", manifest, "--side", "base=run:a"])
         .args(["--side", tip, "--mount-root", "/tmp/quirin-measure-test"])
+        .args(["--repository", "."])
         .envs(gate_environment(directory))
         .env_remove("QUIRIN_AUDIT_PLUGIN_PATH")
         .env_remove("QUIRIN_GATE_HELD")

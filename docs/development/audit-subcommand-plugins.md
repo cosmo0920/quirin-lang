@@ -210,7 +210,8 @@ target/debug/quirin-audit --plugin-path target/debug --output ../out/libevent \
 
 It prepares the pinned `libevent-core` configured-audit inputs from the
 repository's `third_party/libevent` (`--repository DIR`, else the load path's
-repository, else the working directory): CMake with Clang, the
+repository, else the working directory if it is the tool's own source tree or
+a worktree of it): CMake with Clang, the
 `event_core_static` build, and `libevent-clang-build/` holding CMake's
 unmodified `compile_commands.json`, `libevent-core-audit.json.config` and
 `libevent-build-provenance.json`, byte for byte as the retired script wrote
@@ -283,7 +284,7 @@ target/debug/quirin-audit current ... --load-path ../out/libcurl/user/user-load-
 |---|---|
 | `prepare --tarball FILE` | Refuses a tarball whose SHA-256 is not the pin, unpacks it under `libcurl-source/`, refuses a tree whose read files do not match, writes `libcurl-preparation.json`. It reads no network |
 | `check [--prepared DIR]` | One verdict claim per binding (artifact `libcurl:FUNCTION`): `Safe` when every lexical obligation of the function's contract holds of the pinned source, otherwise `Unknown` with the reason; `libcurl-check.json` is the claim's certificate reference, which no trusted checker reads, so the host publishes a `Safe` claim as `Pending` (`QP016`) |
-| `install [--prepared DIR] [--repository DIR] [--checker FILE]` | Writes the user contract crate `quirin-provider-libcurl` (module `libcurl/libcurl.qv`), the checker package `quirin-libcurl-checker` with the pinned files as its filesystem input, one checker binding per contracted function, and `user/user-load-path.json` extending the repository's shipped load path |
+| `install [--prepared DIR] [--repository DIR] [--checker FILE]` | Writes the user contract crate `quirin-provider-libcurl` (module `libcurl/libcurl.qv`), the checker package `quirin-libcurl-checker` with the pinned files as its filesystem input, one checker binding per contracted function, and `user/user-load-path.json` extending the repository's shipped load path. The repository has the same default as for `libevent prepare` |
 
 On a `current` or `contracts` run with that load path and the crate selected,
 the contracts apply and each binding's verdict joins into every function that
@@ -341,7 +342,7 @@ target/release/quirin-audit --plugin-path target/release --output ../measure/car
 | `--declared FILE` | Check the measured moves of the first comparison against the file's `measure-prediction` block (below) |
 | `--rules-off IDS` | Also measure the first comparison's after side `<tip>` with `QCORE_GATEWAY_RULES_OFF=IDS` as side `<tip>-off` and compare it with `<tip>` (the per-rule contribution, below). Ids are distinct. Refused, "not yet supported", unless the binary advertises the switch (every `quirin-audit` built since card GATEWAY-RULE-API does); after the run every switched side's components must record exactly its off-list. The ids are those of `crates/gateway-rules/registry.toml`; the analyzer refuses to run under an unknown id, a hold or a malformed list. Set by hand, the variable is honoured only where it is recorded (`current` and `contracts` with a report, `pinned` with its diagnostic report, a configuration run, `prepare --run`); every other `quirin-audit` command line, `quirin-dump-checkpoint`, `quirin` and every example linking the gateway refuses a non-empty list, and so does the host before any subcommand plugin, whose environment it clears ([RULE-SWITCH-ENTRY-POINTS](../reports/archive/language-and-tooling/rule-switch-entry-points/README.md)) |
 | `--per-rule` | With two or more `--rules-off` ids: also measure one side `<tip>-off-<id>` per id with only that rule off, so each rule's rows are separated from the rows the rules move together (named interactions) |
-| `--repository DIR`, `--inputs-base DIR` | The repository (revisions, link map, `scripts/gate_slot.py`) and the root of the untracked prepared inputs (default: the repository) |
+| `--repository DIR`, `--inputs-base DIR` | The repository (revisions, link map, `scripts/gate_slot.py`; default: the working directory, only if it is the tool's own source tree or a worktree of it, because its scripts are run) and the root of the untracked prepared inputs (default: the repository) |
 | `--mirror auto\|always\|never` | Re-spell the compile databases into a digest-manifested mirror when they spell a non-canonical path (default `auto`); needed for analyzers built before AUDIT-CANONICAL-PATHS |
 | `--source-date-epoch SECONDS\|none` | `SOURCE_DATE_EPOCH` for every route of every side (default `1767225600`), so Clang expands Monkey's `__DATE__`/`__TIME__` identically and the lifetime-source pre-pass key does not move with the clock; recorded and part of a baseline's inputs |
 | `--legacy-rows` | Read reports without a component sidecar (written before AUDIT-COMPOSITION) by their unit rows |

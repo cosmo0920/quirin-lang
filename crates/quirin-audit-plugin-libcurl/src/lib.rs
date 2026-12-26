@@ -49,6 +49,7 @@
 
 use std::path::{Path, PathBuf};
 
+use quirin_audit_plugin::tool_checkout::accept_default;
 use quirin_audit_plugin::{
     CertificateReference, ProposedVerdict, Request, Response, Severity, VerdictClaim,
 };
@@ -394,7 +395,14 @@ fn repository(request: &Request, flag: Option<&str>) -> Result<PathBuf, String> 
     };
     let candidate = match flag {
         Some(flag) => request.resolve_argument(flag),
-        None => from_load_path().unwrap_or_else(|| PathBuf::from(&request.invocation_directory)),
+        None => match from_load_path() {
+            Some(root) => root,
+            None => {
+                let directory = PathBuf::from(&request.invocation_directory);
+                accept_default(&directory, "--repository DIR")?;
+                directory
+            }
+        },
     };
     let root = candidate
         .canonicalize()
@@ -614,4 +622,29 @@ pub fn install(request: &Request, options: &Options) -> Result<Response, String>
         ),
     );
     Ok(response)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Card PREPARE-PIN-DEFAULT-REPOSITORY-TRUST: the installed user load path
+    /// extends the repository's.
+    #[test]
+    fn a_project_laid_out_like_the_repository_is_used_only_when_named() {
+        let project =
+            std::env::temp_dir().join(format!("quirin-libcurl-default-{}", std::process::id()));
+        std::fs::create_dir_all(project.join("providers")).unwrap();
+        std::fs::write(project.join("providers/contract-load-path.json"), "{}").unwrap();
+        let request = Request::new("libcurl", Vec::new(), &project, &project);
+        let refused = repository(&request, None).unwrap_err();
+        let named = repository(&request, Some("."));
+        std::fs::remove_dir_all(&project).unwrap();
+        assert!(refused.contains("--repository DIR"), "{refused}");
+        assert!(named.is_ok(), "{named:?}");
+
+        let own = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let request = Request::new("libcurl", Vec::new(), &own, &own);
+        assert!(repository(&request, None).is_ok());
+    }
 }

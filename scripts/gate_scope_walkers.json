@@ -127,6 +127,33 @@
    "why": "a path compared with other paths in a unit test; no file under it is opened"
   },
   {
+   "source": "crates/quirin-audit-plugin/src/tool_checkout.rs",
+   "literal": "crates",
+   "reads": [],
+   "why": "a directory of a unit test's own temporary tree"
+  },
+  {
+   "source": "crates/quirin-audit-plugin-libcurl/src/lib.rs",
+   "literal": "providers",
+   "reads": [],
+   "why": "a directory of a unit test's own temporary tree"
+  },
+  {
+   "source": "crates/qcore-audit/tests/default_repository.rs",
+   "literal": "providers",
+   "reads": [
+    "contract/**",
+    "providers/**"
+   ],
+   "why": "runs quirin-audit pin --window-check and views --check in the repository root, which read the lock-set window, the corpus and its modules"
+  },
+  {
+   "source": "crates/quirin-audit-plugin-measure/tests/measure.rs",
+   "literal": "scripts",
+   "reads": [],
+   "why": "a directory of the test's own temporary tree"
+  },
+  {
    "source": "crates/qcore-audit/tests/pinned_cli.rs",
    "literal": "crates",
    "reads": [],

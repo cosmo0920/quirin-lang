@@ -20,6 +20,8 @@
 
 mod support;
 
+use std::path::Path;
+
 use serde_json::json;
 use support::*;
 
@@ -33,6 +35,34 @@ fn compare_args<'a>(manifest: &'a str, before: &'a str, after: &'a str) -> Vec<&
         after,
         "--no-slots",
     ]
+}
+
+/// Card PREPARE-PIN-DEFAULT-REPOSITORY-TRUST: the repository's scripts are run,
+/// so another project's directory is not the default.
+#[test]
+fn the_scripts_of_an_unnamed_repository_are_not_run() {
+    let directory = scratch("unnamed");
+    for (side, units) in [("a", before_units()), ("b", after_units())] {
+        write_route(&directory.join(side), "slice", &units, Some("analyzer@1"));
+    }
+    std::fs::create_dir_all(directory.join("scripts")).unwrap();
+    std::fs::write(
+        directory.join("scripts/evaluation_profiles.py"),
+        "from pathlib import Path\n\
+         (Path(__file__).parent.parent / 'marker').write_text('ran')\nprint('{}')\n",
+    )
+    .unwrap();
+    let manifest = manifest(&directory).display().to_string();
+    let arguments = compare_args(&manifest, "x=run:a", "y=run:b");
+
+    let output = directory.join("refused");
+    let request = request(&arguments, &directory, &output);
+    let refused = quirin_audit_plugin::testing::invoke(Path::new(PLUGIN), &request).unwrap();
+    assert!(failure(&refused).contains("--repository DIR"));
+    assert!(!directory.join("marker").exists());
+
+    run(&arguments, &directory, &directory.join("named"));
+    assert!(directory.join("marker").exists());
 }
 
 #[test]

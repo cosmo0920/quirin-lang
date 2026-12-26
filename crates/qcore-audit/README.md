@@ -454,7 +454,11 @@ quirin-audit current --config current.json --contracts-only --quirin-providers-o
 ### Preparing the Fluent Bit build
 
 `quirin-audit prepare` prepares the inputs, and `--run` chains the audit.
-Run it from the repository root (or pass `--repository DIR`). It leaves the
+Run it from the repository root, or pass `--repository DIR`. The step runs
+scripts of that repository, so the working directory is the default only when
+it is the source tree this `quirin-audit` was built from, or another worktree
+of the same Git repository. Anywhere else, and whenever that source tree is
+gone (an installed binary), name the repository. It leaves the
 developer's GCC build intact, works in an independent clone of the local
 checkout and reads no network:
 
@@ -737,6 +741,12 @@ quirin-audit pin --source-root /path/to/fluent-bit --regenerate
 # the change report between two runs (two revisions or two contract sets)
 quirin-audit compare --before A/resource-diagnostics.json --after B/resource-diagnostics.json --output change.json
 ```
+
+`pin` and `repin` read and write locks beside `--load-path FILE`. Without it
+they use `providers/contract-load-path.json` of the working directory, and
+`views` its corpus and lock, under the rule of `prepare`: only in the source
+tree this `quirin-audit` was built from or another worktree of it. Elsewhere
+name the file.
 
 The change report keeps *violation detected* (a move to `Unsafe`) apart from
 *coverage lost* (a move from `Safe` to `Pending` or `Unknown`) and lists contracts in force,

@@ -245,6 +245,11 @@ the tool's own: `providers/` in the source tree the executable was built from.
 That one is always used, even for sources inside that tree. Links are resolved
 before the comparison.
 
+Commands that take a whole quirin-lang repository from the working directory
+(`prepare`, `pin`, `repin`, `views`, and the `libevent`, `libcurl` and `measure`
+plugins) do so only when it is that source tree or another worktree of the same
+Git repository. Otherwise they stop and say which option names it.
+
 - Cargo's cache (`$CARGO_HOME/registry/src`) is never used for a crate nobody
   named: contracts are trusted input, and anyone can publish a crate with the
   prefix. After `cargo fetch`, name the crate: `--bounds-provider acme`. Name a
