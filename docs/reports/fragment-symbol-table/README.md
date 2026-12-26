@@ -183,5 +183,16 @@ with FUNCTION-LINKER-CONTRACTS-WITHOUT-TARGET.
 Before the gate: the new suite 18 passed, natively and with Clang targeting
 `x86_64-pc-windows-msvc` (a simulation on Linux, not a Windows run); the LLP64
 scan 0 counted; Clippy for the Windows target exit 0; `apply_amendments.py
---check` exit 0. The scoped card gate runs on the committed tip, so its exits
-and counts are in the hand-back.
+--check` exit 0.
+
+The scoped card gate ran on `0c365b428` and is **red**. Submodules, fmt, Clippy,
+Python (939 tests) and both probes exit 0. The Rust suite exits 101: 12,563
+passed, 2 failed, 27 ignored.
+
+- `every_gateway_entry_point_admits_the_switch`: this card's
+  `fragment_symbol_dump` example did not refuse a rule-switch list. Fixed after
+  that run; the test, fmt and Clippy were run again, the whole gate was not.
+- `every_static_a_build_could_read_is_classified`: `NEXT_DIR`, a test-only static
+  in `function_fragment.rs`, is not in the list of `legacy_cfg_reuse.rs`. The
+  static and its absence from the list are both in the base. Not changed here;
+  the full gate stays red until it is listed as `Class::Test`.

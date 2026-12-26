@@ -21,6 +21,7 @@ use qcore_c_gateway::audit_ir_store::MAX_OBJECT_BYTES;
 use qcore_c_gateway::function_fragment::BinaryFragmentStore;
 
 fn main() -> Result<(), String> {
+    qcore_c_gateway::gateway_rules::exit_if_unrecorded("example fragment_symbol_dump");
     let directory = std::env::args()
         .nth(1)
         .ok_or("usage: fragment_symbol_dump FRAGMENTS_DIR")?;
