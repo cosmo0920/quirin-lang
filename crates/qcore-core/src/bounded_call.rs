@@ -41,8 +41,9 @@
 //! a parameter-bounded loop because its body releases what it acquires
 //! ([`BoundedFunction::new`] refuses any other body), so the identity is not
 //! live when the next iteration acquires it. A trace identity here names the
-//! acquisition site, not one allocation; per-allocation identities are the
-//! open follow-on `LOOP-SUMMARY-ITERATION-IDENTITY`.
+//! acquisition site, not one allocation. An exact loop's iterations have their
+//! own identities (`crate::iteration_identity`); giving them to this loop, whose
+//! count is a run-time value, is the open follow-on `LOOP-CALL-TRACE-IDENTITY`.
 
 use std::collections::BTreeSet;
 use std::fmt::{self, Write as _};

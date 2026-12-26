@@ -1,0 +1,33 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "LOOP-SUMMARY-ITERATION-IDENTITY",
+ "base": "376d81b6d",
+ "measured_tip": "198b41ec3",
+ "increment_paragraph": "**LOOP-SUMMARY-ITERATION-IDENTITY** (base `376d81b6d`, discharges the follow-up of the same name, row R06; [report](../../reports/loop-summary-iteration-identity/README.md)). An exact `[| #summarize |]` loop whose body acquires may now run more than once. Iteration `k` of a body that writes identity `ID` acquires `ID + k * 2^32`, an ordinary identity to the cleanup lowering, the reference interpreter, the ownership and typed-error models and the emitted C, so the loop and the hand-unrolled program that writes those literals have one observation and one C text. Native runs at counts 2, 3 and 40 equal the reference, and the maximum count 4096 is checked and interpreted but not compiled. A body that leaks, a literal of `2^32` or more and an identity the function already acquired keep `Q099`; a duplicate written after the loop is `Q202`; `BindingAlreadyExists` is unchanged. `QCore.SourceLoopIteration` proves the scheme injective, an identity body admitted at every count and a leaking body refused at every positive count (Lean audits +1). It is a model, not a refinement of the emitted C. Parameter-bounded loops still repeat their literal in the trace (`LOOP-CALL-TRACE-IDENTITY`).",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "LOOP-SUMMARY-ITERATION-IDENTITY",
+   "operation": "retire",
+   "source": "docs/reports/loop-summary-iteration-identity/README.md",
+   "why": "DISCHARGED: iteration k of an exact summarized loop acquires ID + k * 2^32 (crates/qcore-core/src/iteration_identity.rs), used by driver/loop_summary.rs::record_iteration for every identity model and so by the emitted C. compiler/tests/source_loop_emission.rs::an_exact_acquiring_loop_is_its_unrolled_twin_and_runs compares observation, C text and a native run with the unrolled twin at 2, 3 and 40. an_exact_body_that_leaks_is_refused, a_duplicate_identity_is_refused_wherever_it_is_written and a_binding_name_two_loops_share_is_refused_with_any_identities are the controls. Lean: QCore.SourceLoopIteration, bound by source_loop_iteration.vectors.json."
+  },
+  {
+   "id": "LOOP-CALL-TRACE-IDENTITY",
+   "operation": "register",
+   "recorded_by": "LOOP-SUMMARY-ITERATION-IDENTITY",
+   "source": "docs/reports/loop-summary-iteration-identity/README.md",
+   "title": "A parameter-bounded loop's trace repeats one identity per acquisition site",
+   "text": "A function run by an argument-passing call of source.loop-summary.v1 (crates/qcore-core/src/bounded_call.rs) publishes the literal identity in every iteration and in every call, so its trace names acquisition sites and not allocations; the exact loop's per-iteration identities (crates/qcore-core/src/iteration_identity.rs) do not reach it. DISCHARGE: compute the identity from the run-time counter and the call in the emitted C and in BoundedCall::trace, extend QCore.SourceLoopIteration to a run-time count, and re-pin the native traces of source_loop_emission.rs."
+  },
+  {
+   "id": "LOOP-SUMMARY-LOOP-SCOPE",
+   "operation": "register",
+   "recorded_by": "LOOP-SUMMARY-ITERATION-IDENTITY",
+   "source": "docs/reports/loop-summary-iteration-identity/README.md",
+   "title": "Two summarized loops of one function may not reuse a body binding name",
+   "text": "driver/loop_summary.rs::scoped names a body binding NAME#ITERATION without naming the loop, so a second summarized loop in the same function that binds the same name is refused as BindingAlreadyExists (Q103 at count one or under a parameter bound, Q099 at a higher exact count) although its identities are distinct. A precision limit, not an unsound admission; pinned by source_loop_emission.rs::a_binding_name_two_loops_share_is_refused_with_any_identities. DISCHARGE: add the loop to the scoped name, keep the ownership gate, and admit two such loops with a native run."
+  }
+ ],
+ "profiles": []
+}

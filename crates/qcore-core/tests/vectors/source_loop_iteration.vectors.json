@@ -1,0 +1,532 @@
+{
+  "lean_audit": "AuditSourceLoopIteration.lean",
+  "lean_module": "QCore.SourceLoopIteration",
+  "module": "source_loop_iteration",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 9,
+      "fields": [
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "site"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "iteration"
+        }
+      ],
+      "lean_fn": "identityValue",
+      "lean_output_type": "Int",
+      "name": "identity_value",
+      "output_kind": "int",
+      "vectors": [
+        {
+          "expected": 2,
+          "id": "first_iteration",
+          "input": {
+            "iteration": 0,
+            "site": 2
+          }
+        },
+        {
+          "expected": 4294967298,
+          "id": "second_iteration",
+          "input": {
+            "iteration": 1,
+            "site": 2
+          }
+        },
+        {
+          "expected": 4294967296,
+          "id": "site_zero",
+          "input": {
+            "iteration": 1,
+            "site": 0
+          }
+        },
+        {
+          "expected": 17587891077122,
+          "id": "last_iteration",
+          "input": {
+            "iteration": 4095,
+            "site": 2
+          }
+        },
+        {
+          "expected": 17592186044415,
+          "id": "last_narrow_site",
+          "input": {
+            "iteration": 4095,
+            "site": 4294967295
+          }
+        },
+        {
+          "expected": 4294967296,
+          "id": "first_wide_site_once",
+          "input": {
+            "iteration": 0,
+            "site": 4294967296
+          }
+        },
+        {
+          "expected": -1,
+          "id": "first_wide_site_again",
+          "input": {
+            "iteration": 1,
+            "site": 4294967296
+          }
+        },
+        {
+          "expected": 18446744073709551615,
+          "id": "u64_maximum_once",
+          "input": {
+            "iteration": 0,
+            "site": 18446744073709551615
+          }
+        },
+        {
+          "expected": -1,
+          "id": "u64_maximum_again",
+          "input": {
+            "iteration": 1,
+            "site": 18446744073709551615
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 36,
+      "fields": [
+        {
+          "lean_kind": "list_enum",
+          "lean_type": "List BodyStatement",
+          "name": "body"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "count"
+        }
+      ],
+      "lean_fn": "exactLoopAdmitted",
+      "lean_output_type": "Bool",
+      "name": "exact_loop_admitted",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "churn_1",
+          "input": {
+            "body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "count": 1
+          }
+        },
+        {
+          "expected": true,
+          "id": "churn_2",
+          "input": {
+            "body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "count": 2
+          }
+        },
+        {
+          "expected": true,
+          "id": "churn_3",
+          "input": {
+            "body": [
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "count": 3
+          }
+        },
+        {
+          "expected": true,
+          "id": "nested_1",
+          "input": {
+            "body": [
+              "acquireFirst",
+              "acquireSecond",
+              "dropSecond",
+              "dropFirst"
+            ],
+            "count": 1
+          }
+        },
+        {
+          "expected": true,
+          "id": "nested_2",
+          "input": {
+            "body": [
+              "acquireFirst",
+              "acquireSecond",
+              "dropSecond",
+              "dropFirst"
+            ],
+            "count": 2
+          }
+        },
+        {
+          "expected": true,
+          "id": "nested_3",
+          "input": {
+            "body": [
+              "acquireFirst",
+              "acquireSecond",
+              "dropSecond",
+              "dropFirst"
+            ],
+            "count": 3
+          }
+        },
+        {
+          "expected": true,
+          "id": "overlapping_1",
+          "input": {
+            "body": [
+              "acquireFirst",
+              "acquireSecond",
+              "dropFirst",
+              "dropSecond"
+            ],
+            "count": 1
+          }
+        },
+        {
+          "expected": true,
+          "id": "overlapping_2",
+          "input": {
+            "body": [
+              "acquireFirst",
+              "acquireSecond",
+              "dropFirst",
+              "dropSecond"
+            ],
+            "count": 2
+          }
+        },
+        {
+          "expected": true,
+          "id": "overlapping_3",
+          "input": {
+            "body": [
+              "acquireFirst",
+              "acquireSecond",
+              "dropFirst",
+              "dropSecond"
+            ],
+            "count": 3
+          }
+        },
+        {
+          "expected": false,
+          "id": "leak_1",
+          "input": {
+            "body": [
+              "acquireFirst"
+            ],
+            "count": 1
+          }
+        },
+        {
+          "expected": false,
+          "id": "leak_2",
+          "input": {
+            "body": [
+              "acquireFirst"
+            ],
+            "count": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "leak_3",
+          "input": {
+            "body": [
+              "acquireFirst"
+            ],
+            "count": 3
+          }
+        },
+        {
+          "expected": false,
+          "id": "partial_leak_1",
+          "input": {
+            "body": [
+              "acquireFirst",
+              "acquireSecond",
+              "dropSecond"
+            ],
+            "count": 1
+          }
+        },
+        {
+          "expected": false,
+          "id": "partial_leak_2",
+          "input": {
+            "body": [
+              "acquireFirst",
+              "acquireSecond",
+              "dropSecond"
+            ],
+            "count": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "partial_leak_3",
+          "input": {
+            "body": [
+              "acquireFirst",
+              "acquireSecond",
+              "dropSecond"
+            ],
+            "count": 3
+          }
+        },
+        {
+          "expected": false,
+          "id": "double_release_1",
+          "input": {
+            "body": [
+              "acquireFirst",
+              "dropFirst",
+              "dropFirst"
+            ],
+            "count": 1
+          }
+        },
+        {
+          "expected": false,
+          "id": "double_release_2",
+          "input": {
+            "body": [
+              "acquireFirst",
+              "dropFirst",
+              "dropFirst"
+            ],
+            "count": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "double_release_3",
+          "input": {
+            "body": [
+              "acquireFirst",
+              "dropFirst",
+              "dropFirst"
+            ],
+            "count": 3
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_first_1",
+          "input": {
+            "body": [
+              "dropFirst",
+              "acquireFirst"
+            ],
+            "count": 1
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_first_2",
+          "input": {
+            "body": [
+              "dropFirst",
+              "acquireFirst"
+            ],
+            "count": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "release_first_3",
+          "input": {
+            "body": [
+              "dropFirst",
+              "acquireFirst"
+            ],
+            "count": 3
+          }
+        },
+        {
+          "expected": false,
+          "id": "reacquired_1",
+          "input": {
+            "body": [
+              "acquireFirst",
+              "dropFirst",
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "count": 1
+          }
+        },
+        {
+          "expected": false,
+          "id": "reacquired_2",
+          "input": {
+            "body": [
+              "acquireFirst",
+              "dropFirst",
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "count": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "reacquired_3",
+          "input": {
+            "body": [
+              "acquireFirst",
+              "dropFirst",
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "count": 3
+          }
+        },
+        {
+          "expected": true,
+          "id": "outer_1",
+          "input": {
+            "body": [
+              "dropOuter"
+            ],
+            "count": 1
+          }
+        },
+        {
+          "expected": false,
+          "id": "outer_2",
+          "input": {
+            "body": [
+              "dropOuter"
+            ],
+            "count": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "outer_3",
+          "input": {
+            "body": [
+              "dropOuter"
+            ],
+            "count": 3
+          }
+        },
+        {
+          "expected": true,
+          "id": "outer_then_churn_1",
+          "input": {
+            "body": [
+              "dropOuter",
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "count": 1
+          }
+        },
+        {
+          "expected": false,
+          "id": "outer_then_churn_2",
+          "input": {
+            "body": [
+              "dropOuter",
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "count": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "outer_then_churn_3",
+          "input": {
+            "body": [
+              "dropOuter",
+              "acquireFirst",
+              "dropFirst"
+            ],
+            "count": 3
+          }
+        },
+        {
+          "expected": false,
+          "id": "exchange_1",
+          "input": {
+            "body": [
+              "dropOuter",
+              "acquireFirst"
+            ],
+            "count": 1
+          }
+        },
+        {
+          "expected": false,
+          "id": "exchange_2",
+          "input": {
+            "body": [
+              "dropOuter",
+              "acquireFirst"
+            ],
+            "count": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "exchange_3",
+          "input": {
+            "body": [
+              "dropOuter",
+              "acquireFirst"
+            ],
+            "count": 3
+          }
+        },
+        {
+          "expected": true,
+          "id": "empty_1",
+          "input": {
+            "body": [],
+            "count": 1
+          }
+        },
+        {
+          "expected": true,
+          "id": "empty_2",
+          "input": {
+            "body": [],
+            "count": 2
+          }
+        },
+        {
+          "expected": true,
+          "id": "empty_3",
+          "input": {
+            "body": [],
+            "count": 3
+          }
+        }
+      ]
+    }
+  ]
+}

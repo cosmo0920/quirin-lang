@@ -240,7 +240,7 @@ fn an_exact_body_that_acquires_and_releases_runs_once() {
 }
 
 #[test]
-fn an_exact_count_whose_iterations_reuse_one_identity_is_refused() {
+fn an_exact_count_whose_iterations_release_one_identity_is_refused() {
     // Exact(2) of a body releasing one outer resource: the summary's net is
     // -2, and the identity models refuse the second release.
     assert_eq!(
@@ -249,15 +249,12 @@ fn an_exact_count_whose_iterations_reuse_one_identity_is_refused() {
         )),
         "Q202"
     );
-    // A body that acquires cannot run twice on literal identities.
+    // Beside an acquisition it is refused before the unrolling: such a body
+    // may release only what it acquires.
     let (code, message) = refusal(&entry(
-        "    [| #summarize |]\n    for i in 0..2 {\n        let y = qcore_acquire(2, true, Failure);\n        drop y;\n    }\n",
+        "    let x = qcore_acquire(1, true, Failure);\n    [| #summarize |]\n    for i in 0..2 {\n        drop x;\n        let y = qcore_acquire(2, true, Failure);\n        drop y;\n    }\n",
     ));
-    assert_eq!(code, "Q099");
-    assert!(
-        message.contains("LOOP-SUMMARY-ITERATION-IDENTITY"),
-        "{message}"
-    );
+    assert_eq!(code, "Q099", "{message}");
 }
 
 #[test]
