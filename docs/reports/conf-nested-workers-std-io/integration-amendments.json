@@ -2,7 +2,7 @@
   "schema": "quirin-amendments/2",
   "card": "CONF-NESTED-WORKERS-STD-IO",
   "base": "376d81b6d",
-  "measured_tip": "f541dbb7d",
+  "measured_tip": "b04afed4f",
   "increment_paragraph": "**CONF-NESTED-WORKERS-STD-IO** (base `376d81b6d`; [report](../../reports/conf-nested-workers-std-io/README.md)). The composed std-io route (`source.std-io-tasks.v1`) admits workers that create workers, to the profile's depth of four, and a line may stand in a worker at any depth. A nested line stays in the root's window, and inside it carries its chain of creators: the point it was written at on its writer's own steps and, per non-root creator above it, the interval from creation to join. A native stream that writes a line before one its creators put first is refused (`CreatorOrder`); by windows alone it was admitted. `QCore.NestedObsReordering` proves the order holds in every schedule that respects program order, creation and join, and that the relation is the old one where workers create nothing. Two programs run natively under ASan with UBSan, freely and with two delayed schedules, and once each under ThreadSanitizer; an edited native program whose nested line escapes its join is refused on every run. The composed-epoch route stays refused. No pinned verdict, digest, lock or CT stage moves.",
   "status_edits": [],
   "ledger": [

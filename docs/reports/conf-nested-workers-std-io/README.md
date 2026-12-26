@@ -132,4 +132,16 @@ the spec, `nested_task_workers.rs`, and generated files: `proof/QCore.lean`,
 
 ## Gate
 
-GATE_RESULT
+Scoped gate at `b04afed4f`: `scripts/gate_scope.py --base 376d81b6d`, exit 0. Logs
+are under the worktree's `private/gate/`. Later commits change records only.
+
+| Step | Exit | Counts |
+|---|---|---|
+| submodules, fmt, clippy | 0 | |
+| lean | 0 | 745 audits |
+| python | 0 | 939 tests |
+| rust-suite | 0 | 870 units, 12,781 passed, 0 failed, 28 ignored |
+| probes (2) | 0 | |
+
+Also run: Clippy for `x86_64-pc-windows-msvc` on `qcore-core`, `qcore-frontend`,
+`qcore-verification` and `qcore-compiler`, all targets, `-D warnings`, exit 0.
