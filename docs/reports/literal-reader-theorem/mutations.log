@@ -1,0 +1,12 @@
+caught   task_reader_drops_the_sign: exit 101; every_integer_site_decides_as_the_lean_reader, every_signed_integer_site_admits_its_extrema_and_refuses_one_past
+caught   shared_decision_excludes_the_maximum: exit 101; every_float_site_admits_its_extrema_and_refuses_one_past, every_integer_site_decides_as_the_lean_reader, every_signed_integer_site_admits_its_extrema_and_refuses_one_past
+caught   extern_argument_reads_i32: exit 101; every_integer_site_decides_as_the_lean_reader, every_signed_integer_site_admits_its_extrema_and_refuses_one_past, rendered_integer_literals_match_the_lean_text
+caught   containment_admits_one_below: exit 101; every_integer_site_decides_as_the_lean_reader, every_signed_integer_site_admits_its_extrema_and_refuses_one_past
+caught   c_literal_loses_the_i64_minimum: exit 101; every_integer_site_decides_as_the_lean_reader, rendered_integer_literals_match_the_lean_text
+caught   task_minimum_uses_the_limit_macro: exit 101; every_integer_site_decides_as_the_lean_reader, rendered_integer_literals_match_the_lean_text
+caught   lean_accumulation_excludes_the_limit: exit 1; QCore/LiteralReader.lean:140
+caught   lean_reader_ignores_the_type: exit 1; QCore/LiteralReader.lean:248
+caught   lean_extern_reader_is_wide: exit 1; QCore/LiteralReader.lean:485
+caught   lean_rendering_loses_the_sign: exit 1; QCore/LiteralRendering.lean:212
+baseline rust: exit 0
+baseline lean: exit 0
