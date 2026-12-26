@@ -169,21 +169,21 @@ The status and `full_conformance` do not move.
 - `proof/QCore/TaskTraceFailureMonitor.lean`,
   `proof/QCore/SourceTaskFailures.lean`, `proof/AuditSourceTaskFailures.lean`:
   the definitions, proofs and axiom audit.
-- `proof/QCore/Vectors/SourceTaskFailuresVectors.lean`, `proof/QCore.lean`,
-  `proof/AuditAll.lean`: generated.
+- `proof/QCore/Vectors/SourceTaskFailuresVectors.lean`, `proof/QCore.lean`:
+  generated.
 - `crates/qcore-core/tests/vectors/source_task_failure.vectors.json`: the
   vectors.
 - `compiler/tests/source_task_failure_vectors.rs`: the Rust side.
 - `docs/reports/task-trace-failure-scripts/`: this report, its scripts, the
   mutation log and the amendments.
 
-Likely to conflict: `proof/QCore.lean` and `proof/AuditAll.lean` with any card
-adding a Lean module. Regenerate them.
+Likely to conflict: `proof/QCore.lean` with any card adding a Lean module.
+Regenerate it.
 
 ## Gate
 
-Scoped gate at `a60e8b796` against base `376d81b6d`. The commit after it changes
-only this section, the amendments' `measured_tip` and the generated index. Logs
+Scoped gate at `a60e8b796` against base `376d81b6d`. The commits after it change
+only this report, the amendments' `measured_tip` and the generated index. Logs
 are private, under `private/gate/` and `private/logs/`.
 
 | Step | Exit | Result |
