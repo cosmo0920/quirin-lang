@@ -152,6 +152,92 @@ Three vector tables (45 rows) bind the model to the Rust functions.
 - The link stage re-analyses tokens as C11 whatever the unit's dialect, as
   before (`FRAGMENT-RELINK-DIALECT`).
 
+## Relation to the partial-link modules on `origin/main` (`627f299ac`)
+
+Read, not merged: `fragment_partial_link.rs` compares three strings for
+equality, `target`, `signature` and `layout_sha256`. `627f299ac` fills them
+for `link-audit --partial-link` (`cross_module_link_cli.rs`):
+
+| String | Filled from | Should be |
+|---|---|---|
+| `target` | the unit's **dialect** | `link_unit.target` |
+| `signature` | the signature's display text, empty when unread | also `attributes`; no entry when unread |
+| `layout_sha256` | `config_id`, or the dialect without an export | the record layouts; `config_id` as its own field |
+
+After a merge `config_id` holds the target, dialect, options and macros, so
+those differences do refuse there, under the name `layout-sha256-mismatch`.
+Record layouts and attributes are in none of the three strings.
+
+It sets `discharges_obligation` to false always, so a wrong match shows as
+`Resolved`, never as `Safe`. Before that is changed, these disagreements of the
+two decisions must be closed:
+
+| Fact | This card | `fragment_partial_link.rs` | Effect there |
+|---|---|---|---|
+| target | `link_unit.target`, `None` agrees with nothing when standing is enforced | plain equality; two empty strings match | **accepts more** |
+| signature | `None` (type unread) refuses | two empty strings match | **accepts more** |
+| link configuration (dialect, options, macros) | must agree | no own field; compared as `layout_sha256` | same, but two unknown ones (empty) match: **accepts more** |
+| record layouts, attributes | must agree | not in any string | **accepts more** |
+| hidden visibility | refused | not checked by `merge`, and always written `Default` | **accepts more** |
+| inline, asm label | refused (`binding`) | no such binding; such a definition is written `External` | **accepts more** |
+| static function of the same name in a third unit | ignored | an `Internal` definition refuses the name everywhere | refuses more |
+
+So that wiring should:
+
+- emit an obligation or definition only from data that is present, never an
+  empty string for an unread target or signature;
+- write one signature string from return type, parameters, variadic mark and
+  `attributes`;
+- carry `config_id()` as a field of its own;
+- refuse a definition with a `binding` reason or hidden visibility, and leave
+  static functions out of `defined`;
+- compare layouts per record, as `differing_record` does, since one digest
+  cannot express an opaque side.
+
+`target` is the triple as spelled in both; two spellings of one target refuse.
+`cross_module_place.rs` has its own `layout_sha256`, over a structured record
+that includes the target. `RecordLayout::Complete` hashes Clang's layout text,
+so the two digests are never equal and must not be compared with each other.
+`cross_module_place.rs` refuses an empty target, as this card does.
+`cross_module_use_summary.rs` and `cross_module_pointer_link.rs` compare none
+of the three.
+
+`function_linker_target.rs` on main carries this card's name: a target profile
+(triple, data layout digest, pointer and `long` widths, ABI tag) and its
+unification. Nothing outside its own file uses it. Extraction does not fill a
+profile, and the link stage on main still analyses with the loaded contracts,
+so both defects above remain there. Its unification agrees with
+`component_target` on known, mixed and unknown targets. The widths follow from
+the triple except under an ABI option, which this card compares in the
+configuration.
+
+`link-audit --link-resolution` on main takes homes from the
+`quirin-link-resolution/1` artifact by its `decision` only. It re-checks no
+digest and no linked configuration, so rule 40's executable conditions remain
+open (`LINKER-LINK-STANDING`).
+
+A merge needs one edit that git does not report: `sample_manifest` in the
+tests of `cross_module_link_cli.rs` builds a `UnitFragmentManifest` and needs
+`link_unit: Default::default()`. Text conflicts: the module list in `lib.rs`,
+and `proof/QCore.lean`, which is generated.
+
 ## Gate
 
-GATE_TABLE
+Scoped gate on `ca2c28a75` ([gate.json](evidence/gate.json)), exit 1 for one
+test the base also fails:
+
+| Step | Result |
+|---|---|
+| fmt, Clippy | exit 0 |
+| Lean | exit 0: 737 audits; a separate whole run also passed 737 |
+| Python suite | exit 0: 939 run |
+| Rust suite | exit 101: 12,561 passed, 1 failed, 27 ignored |
+| Reevaluation probes | exit 0 |
+| Clippy for `x86_64-pc-windows-msvc`, two changed crates | exit 0 |
+| LLP64 fixture scan | exit 0: 0 counted |
+
+The failing test is `every_static_a_build_could_read_is_classified`: the test
+helper static `NEXT_DIR` in `function_fragment.rs` is not in its list. The
+static came with `b5922dd80`, and at the base the list does not name it either
+(read, not run there). It is left for the integrator, since `legacy_cfg_reuse.rs`
+is not this card's. The commit after `ca2c28a75` changes records only.
