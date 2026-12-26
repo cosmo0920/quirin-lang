@@ -26,14 +26,13 @@ use serde_json::json;
 
 use super::{AbstractState, LegacyCfg, LegacyInstruction, Parser};
 use crate::bound_untracked::rooted_at;
-use crate::storage_duration::{Storage, storage_of};
 use crate::typed_access_path::{parity_enabled, record_row};
-use crate::typed_c_ast::{children, kind};
 use crate::untracked_null_test::{Decision, Facts, decide};
 
 impl Parser<'_> {
-    /// The automatic object-pointer locals a null test of `cfg` names that
-    /// rule 11d calls eligible roots.
+    /// The automatic pointer locals a null test of `cfg` names that rule 11d
+    /// calls eligible roots (one automatic declaration of pointer type, no
+    /// foreign reference, no `&`); a formal is never one.
     pub(super) fn null_tested_locals(
         &self,
         cfg: &LegacyCfg,
@@ -57,28 +56,11 @@ impl Parser<'_> {
         tested
             .into_iter()
             .filter(|name| {
-                automatic_object_pointer(&index.function, name)
-                    && crate::bound_untracked_store_address::eligible_root_by_name(
-                        &index.function,
-                        name,
-                    )
+                crate::bound_untracked_store_address::eligible_root_by_name(&index.function, name)
             })
             .cloned()
             .collect()
     }
-}
-
-/// Whether some declaration of `name` below `node` is an automatic local of
-/// object-pointer type. Uniqueness is the eligibility reading's.
-fn automatic_object_pointer(node: &serde_json::Value, name: &str) -> bool {
-    (kind(node) == "VarDecl"
-        && node["name"].as_str() == Some(name)
-        && storage_of(node, true) == Some(Storage::Automatic)
-        && crate::custody_free_copy::type_of(node)
-            .is_some_and(crate::custody_free_copy::object_pointer))
-        || children(node)
-            .iter()
-            .any(|child| automatic_object_pointer(child, name))
 }
 
 /// Whether some path reaching `state` tracks custody anywhere: a resource

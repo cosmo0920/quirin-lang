@@ -1,0 +1,339 @@
+{
+  "cases": {
+    "acquired-after": {
+      "contracts": "q_base+q_rich_modes+q_container_store+bound_untracked",
+      "contracts_sha256": "2d3089639ff9b3428b72f69d85ad90c45d573812be19e147af33813d2a334af3",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "46685159471eb7e31efecf3053ffc05e5590ebd934606e26ff8f7fe1a6f49803",
+      "verdict": "Safe"
+    },
+    "address-taken-after": {
+      "contracts": "q_base+q_rich_modes+q_container_store+bound_untracked",
+      "contracts_sha256": "2d3089639ff9b3428b72f69d85ad90c45d573812be19e147af33813d2a334af3",
+      "diagnostics": [
+        "UnknownAlias { variable: \"r\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "2b5421ad0bb5d67da9330d688f9daa8a9f89b8005108f1603154f3073413eec4",
+      "verdict": "Unknown"
+    },
+    "address-taken-before": {
+      "contracts": "q_base+q_rich_modes+q_container_store+bound_untracked",
+      "contracts_sha256": "2d3089639ff9b3428b72f69d85ad90c45d573812be19e147af33813d2a334af3",
+      "diagnostics": [
+        "UnknownAlias { variable: \"r\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "2a511e52632482fb3c05e5722b22eb98f0c0746eb819f6b8c8635a0752541e48",
+      "verdict": "Unknown"
+    },
+    "back-edge": {
+      "contracts": "q_base+q_rich_modes+q_container_store+bound_untracked",
+      "contracts_sha256": "2d3089639ff9b3428b72f69d85ad90c45d573812be19e147af33813d2a334af3",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "7ace4daddd9deaa32e0b838f4d1460c95523e848c49248d8cb504f177ea855ec",
+      "verdict": "Safe"
+    },
+    "conjunction": {
+      "contracts": "q_base+q_rich_modes+q_container_store+bound_untracked",
+      "contracts_sha256": "2d3089639ff9b3428b72f69d85ad90c45d573812be19e147af33813d2a334af3",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "290bdf815da90084d5b837cf05e70a11502fdf99bd7b6ab87690fb6417569f57",
+      "verdict": "Safe"
+    },
+    "consume-of-the-alias": {
+      "contracts": "q_base+q_rich_modes+q_container_store+bound_untracked",
+      "contracts_sha256": "2d3089639ff9b3428b72f69d85ad90c45d573812be19e147af33813d2a334af3",
+      "diagnostics": [
+        "UnknownAlias { variable: \"r\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "728a38e5c060c8737fc2661a438304f45fcfe15d7427f9970d0562a4d312535a",
+      "verdict": "Unknown"
+    },
+    "consume-owner-between": {
+      "contracts": "q_base+q_rich_modes+q_container_store+bound_untracked",
+      "contracts_sha256": "2d3089639ff9b3428b72f69d85ad90c45d573812be19e147af33813d2a334af3",
+      "diagnostics": [
+        "UnknownAlias { variable: \"o\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b04bd4173503a6e58c379f2726dc83bdfa9a2585e4ac4d5f8ca0b29462256e29",
+      "verdict": "Unknown"
+    },
+    "custody-tracked-beside": {
+      "contracts": "q_base+q_rich_modes+q_container_store+bound_untracked",
+      "contracts_sha256": "2d3089639ff9b3428b72f69d85ad90c45d573812be19e147af33813d2a334af3",
+      "diagnostics": [
+        "UnknownAlias { variable: \"o/t\" }",
+        "UnknownAlias { variable: \"r\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "498927568aabe043ffe5c4d24f590914d589691987f896d50a221b9ccebe2ffc",
+      "verdict": "Unknown"
+    },
+    "disjunction": {
+      "contracts": "q_base+q_rich_modes+q_container_store+bound_untracked",
+      "contracts_sha256": "2d3089639ff9b3428b72f69d85ad90c45d573812be19e147af33813d2a334af3",
+      "diagnostics": [
+        "UnknownAlias { variable: \"r\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "42a3b21a25d09247a33e9f8b699e2beb8516504c1946fb56bc404236a5914f8e",
+      "verdict": "Unknown"
+    },
+    "early-return": {
+      "contracts": "q_base+q_rich_modes+q_container_store+bound_untracked",
+      "contracts_sha256": "2d3089639ff9b3428b72f69d85ad90c45d573812be19e147af33813d2a334af3",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "cc69517289b8c21af1c803e74e6f043626f3b06c0557c0a87ba03f5ae3b41c53",
+      "verdict": "Safe"
+    },
+    "formal": {
+      "contracts": "q_base+q_rich_modes+q_container_store+bound_untracked",
+      "contracts_sha256": "2d3089639ff9b3428b72f69d85ad90c45d573812be19e147af33813d2a334af3",
+      "diagnostics": [
+        "UnknownAlias { variable: \"r\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "060fbc9139ba5b576df58e3b3ed03af6ca61a0d696076d5b52a396ec9252ed5e",
+      "verdict": "Unknown"
+    },
+    "free-owner-before": {
+      "contracts": "q_base+q_rich_modes+q_container_store+bound_untracked",
+      "contracts_sha256": "2d3089639ff9b3428b72f69d85ad90c45d573812be19e147af33813d2a334af3",
+      "diagnostics": [
+        "UnknownAlias { variable: \"o\" }",
+        "UnknownAlias { variable: \"r\" }",
+        "UnknownAlias { variable: \"r/o\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6741c6ab067a782d2a0c35ce2d218f2c789d893ca0dc2ec040ef57024fbdaa8f",
+      "verdict": "Unknown"
+    },
+    "free-owner-between": {
+      "contracts": "q_base+q_rich_modes+q_container_store+bound_untracked",
+      "contracts_sha256": "2d3089639ff9b3428b72f69d85ad90c45d573812be19e147af33813d2a334af3",
+      "diagnostics": [
+        "UnknownAlias { variable: \"o\" }",
+        "UnknownAlias { variable: \"r/o\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "6cfda8c3168024ad0b4e66e86799194a45ca339efa5fa097ac6aed1511c616ed",
+      "verdict": "Unknown"
+    },
+    "goto-around": {
+      "contracts": "q_base+q_rich_modes+q_container_store+bound_untracked",
+      "contracts_sha256": "2d3089639ff9b3428b72f69d85ad90c45d573812be19e147af33813d2a334af3",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "5515d710dd266c22da88a2984e88124a130f880ecb611bc17c677833589912b2",
+      "verdict": "Safe"
+    },
+    "guarded-arm": {
+      "contracts": "q_base+q_rich_modes+q_container_store+bound_untracked",
+      "contracts_sha256": "2d3089639ff9b3428b72f69d85ad90c45d573812be19e147af33813d2a334af3",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "21b26e200292a5962256699af6aa5e00639080cb7ab8bda35d6fb119207a9afc",
+      "verdict": "Safe"
+    },
+    "interior-alias": {
+      "contracts": "q_base+q_rich_modes+q_container_store+bound_untracked",
+      "contracts_sha256": "2d3089639ff9b3428b72f69d85ad90c45d573812be19e147af33813d2a334af3",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "e69a4a3a76ca58a67f49f184b27a79e847afc8e34d6d8a05f2a8ea8de7a7ee70",
+      "verdict": "Safe"
+    },
+    "linked-child-released": {
+      "contracts": "q_base+q_rich_modes+q_container_store+bound_untracked",
+      "contracts_sha256": "2d3089639ff9b3428b72f69d85ad90c45d573812be19e147af33813d2a334af3",
+      "diagnostics": [
+        "UnknownAlias { variable: \"r\" }",
+        "UnknownAlias { variable: \"r/c\" }",
+        "UnknownAlias { variable: \"t\" }",
+        "UnknownAlias { variable: \"t/c\" }",
+        "Unsupported { description: \"indirect memory access is outside the resource projection\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "9f681a50cba76f2287ab22885952b7d5b9c57a986068d82dc063308303ff6a36",
+      "verdict": "Unknown"
+    },
+    "load-from-a-borrowed-result": {
+      "contracts": "q_base+q_rich_modes+q_container_store+bound_untracked",
+      "contracts_sha256": "2d3089639ff9b3428b72f69d85ad90c45d573812be19e147af33813d2a334af3",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "5db1f6b1d3fc64fa37fc99dd734dfac80d9381d6d65ac728b09003d7d70f1f9f",
+      "verdict": "Safe"
+    },
+    "load-from-a-derived-result": {
+      "contracts": "q_base+q_rich_modes+q_container_store+bound_untracked",
+      "contracts_sha256": "2d3089639ff9b3428b72f69d85ad90c45d573812be19e147af33813d2a334af3",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "315d30178a8d6f170ddad97ff97ec4b9da6c2149efe5246689e9434209634e08",
+      "verdict": "Safe"
+    },
+    "load-through-a-tracked-owner": {
+      "contracts": "q_base+q_rich_modes+q_container_store+bound_untracked",
+      "contracts_sha256": "2d3089639ff9b3428b72f69d85ad90c45d573812be19e147af33813d2a334af3",
+      "diagnostics": [
+        "UnknownAlias { variable: \"r\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "1aaabaa63ee0ed17aa3c6b26e93f2396aa84386b50a850f3effb91110208349b",
+      "verdict": "Unknown"
+    },
+    "loop-condition": {
+      "contracts": "q_base+q_rich_modes+q_container_store+bound_untracked",
+      "contracts_sha256": "2d3089639ff9b3428b72f69d85ad90c45d573812be19e147af33813d2a334af3",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "955dd6bc3d2b81c96e2b3eb4d0362e5de3727f5418f63cb55c67b249e1d907c8",
+      "verdict": "Safe"
+    },
+    "mutate-owner-between": {
+      "contracts": "q_base+q_rich_modes+q_container_store+bound_untracked",
+      "contracts_sha256": "2d3089639ff9b3428b72f69d85ad90c45d573812be19e147af33813d2a334af3",
+      "diagnostics": [
+        "UnknownAlias { variable: \"o\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "bcf1e769f0fc71c41cef8a2a3d6bf13aecf96554900268810c83a66472ce8b57",
+      "verdict": "Unknown"
+    },
+    "one-arm-tests": {
+      "contracts": "q_base+q_rich_modes+q_container_store+bound_untracked",
+      "contracts_sha256": "2d3089639ff9b3428b72f69d85ad90c45d573812be19e147af33813d2a334af3",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c690981f8405350fc2d024802fff594dea7d2324e38a36257944f06488097869",
+      "verdict": "Safe"
+    },
+    "opaque-before": {
+      "contracts": "q_base+q_rich_modes+q_container_store+bound_untracked",
+      "contracts_sha256": "2d3089639ff9b3428b72f69d85ad90c45d573812be19e147af33813d2a334af3",
+      "diagnostics": [
+        "UnknownAlias { variable: \"r\" }",
+        "Unsupported { description: \"call to uncontracted function `bu_opaque`\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "5124244b36df49c57e04ccc01e099e6b4079a9a46a88a301ec1fc4a505514c6b",
+      "verdict": "Unknown"
+    },
+    "rebound-between": {
+      "contracts": "q_base+q_rich_modes+q_container_store+bound_untracked",
+      "contracts_sha256": "2d3089639ff9b3428b72f69d85ad90c45d573812be19e147af33813d2a334af3",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "5569898ab43bea4fc52f2c5b7d9a3ae3b95f1162b2245a6b5b138885f669d536",
+      "verdict": "Safe"
+    },
+    "release-of-the-alias": {
+      "contracts": "q_base+q_rich_modes+q_container_store+bound_untracked",
+      "contracts_sha256": "2d3089639ff9b3428b72f69d85ad90c45d573812be19e147af33813d2a334af3",
+      "diagnostics": [
+        "UnknownAlias { variable: \"r\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "700eb5bef2449cfdac07e0655512a7eb99e4ba8274b24d9ca2ac3884adf4f2a2",
+      "verdict": "Unknown"
+    },
+    "return-of-the-alias": {
+      "contracts": "q_base+q_rich_modes+q_container_store+bound_untracked",
+      "contracts_sha256": "2d3089639ff9b3428b72f69d85ad90c45d573812be19e147af33813d2a334af3",
+      "diagnostics": [
+        "UnknownAlias { variable: \"r\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "fadf8c6046e7cc46ec6a7e8ddac84a31dd74435c9b46751656ec1fb8360b76dd",
+      "verdict": "Unknown"
+    },
+    "scalar-store": {
+      "contracts": "q_base+q_rich_modes+q_container_store+bound_untracked",
+      "contracts_sha256": "2d3089639ff9b3428b72f69d85ad90c45d573812be19e147af33813d2a334af3",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "2f2b513cb944fa5292c319117e8c58bf726dd49ae43bc53e940b701d27071917",
+      "verdict": "Safe"
+    },
+    "shadowed": {
+      "contracts": "q_base+q_rich_modes+q_container_store+bound_untracked",
+      "contracts_sha256": "2d3089639ff9b3428b72f69d85ad90c45d573812be19e147af33813d2a334af3",
+      "diagnostics": [
+        "UnknownAlias { variable: \"r\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f14bbf8d1ea2959087887f0de453b407958abbb60717daf171b94571d4b7f0dd",
+      "verdict": "Unknown"
+    },
+    "source-rebound-after": {
+      "contracts": "q_base+q_rich_modes+q_container_store+bound_untracked",
+      "contracts_sha256": "2d3089639ff9b3428b72f69d85ad90c45d573812be19e147af33813d2a334af3",
+      "diagnostics": [],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "b65937336b953618aee3e4359494cc53a954a1b5d950471120426149aba9166d",
+      "verdict": "Safe"
+    },
+    "static-local": {
+      "contracts": "q_base+q_rich_modes+q_container_store+bound_untracked",
+      "contracts_sha256": "2d3089639ff9b3428b72f69d85ad90c45d573812be19e147af33813d2a334af3",
+      "diagnostics": [
+        "UnknownAlias { variable: \"r\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "f47579ad774d5938e676a6dca75d71b36aa46acd59ace9b49326b2bfce4a0b22",
+      "verdict": "Unknown"
+    },
+    "wrong-edge": {
+      "contracts": "q_base+q_rich_modes+q_container_store+bound_untracked",
+      "contracts_sha256": "2d3089639ff9b3428b72f69d85ad90c45d573812be19e147af33813d2a334af3",
+      "diagnostics": [
+        "UnknownAlias { variable: \"r\" }"
+      ],
+      "entry": "subject",
+      "rule_citation": null,
+      "source_sha256": "c5db9c7124ec45cc82406c6f39cc8db1bc1a0f9a68cfede89fbe6cd7bd7440a5",
+      "verdict": "Unknown"
+    }
+  },
+  "schema_version": 1,
+  "suite": "untracked_null_test"
+}

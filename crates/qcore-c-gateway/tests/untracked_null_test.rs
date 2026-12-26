@@ -19,13 +19,16 @@
 //! access is then read only under rule 14n's recorded `null-deref` premise
 //! (never as proved non-null) or refused.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use qcore_c_gateway::legacy_c::{
     AnalysisStatus, C11TranslationUnit, LegacyDiagnosticKind, ResourceContracts,
     UnrestrictedLegacyResult, analyze_unrestricted_c11, check_legacy_safety_certificate,
 };
 use qcore_contract::contract_loader::load_resource_contract_sources;
+
+#[path = "support/verdict_lock.rs"]
+mod verdict_lock;
 
 const DECLARATIONS: &str = "\
 void *q_alloc(void); void q_free(void *p); void q_transfer(void *p);
@@ -36,23 +39,26 @@ void bu_opaque(void *p);
 struct S { int a; struct I { void *p; int x; } in; int arr[4]; char *name; struct S *next; };
 ";
 
+const MODULES: [(&str, &str); 4] = [
+    ("q_base.qcore", include_str!("fixtures/contracts/q_base.qv")),
+    (
+        "q_rich_modes.qcore",
+        include_str!("fixtures/contracts/q_rich_modes.qv"),
+    ),
+    (
+        "q_container_store.qcore",
+        include_str!("fixtures/contracts/q_container_store.qv"),
+    ),
+    (
+        "bound_untracked.qcore",
+        include_str!("fixtures/contracts/bound_untracked.qv"),
+    ),
+];
+
 fn contracts() -> ResourceContracts {
-    let file = |name: &str, text: &str| (name.to_owned(), text.to_owned());
-    load_resource_contract_sources(&BTreeMap::from([
-        file("q_base.qcore", include_str!("fixtures/contracts/q_base.qv")),
-        file(
-            "q_rich_modes.qcore",
-            include_str!("fixtures/contracts/q_rich_modes.qv"),
-        ),
-        file(
-            "q_container_store.qcore",
-            include_str!("fixtures/contracts/q_container_store.qv"),
-        ),
-        file(
-            "bound_untracked.qcore",
-            include_str!("fixtures/contracts/bound_untracked.qv"),
-        ),
-    ]))
+    load_resource_contract_sources(&BTreeMap::from(
+        MODULES.map(|(name, text)| (name.to_owned(), text.to_owned())),
+    ))
     .expect("the fixture contracts load")
 }
 
@@ -77,8 +83,12 @@ struct Run {
     diagnostics: Vec<LegacyDiagnosticKind>,
 }
 
+fn full(body: &str) -> String {
+    format!("{DECLARATIONS}\n{body}\n")
+}
+
 fn run(source: &str) -> Run {
-    let text = format!("{DECLARATIONS}\n{source}\n");
+    let text = full(source);
     let outcome = analyze_unrestricted_c11(
         &C11TranslationUnit {
             source: &text,
@@ -114,151 +124,255 @@ fn run(source: &str) -> Run {
     }
 }
 
-/// The verdict and the names read under rule 14n's null premise.
-fn decide(body: &str) -> (AnalysisStatus, Vec<String>, BTreeSet<String>) {
-    let run = run(body);
-    let aliases = run
-        .diagnostics
-        .iter()
-        .filter_map(|kind| match kind {
-            LegacyDiagnosticKind::UnknownAlias { variable } => Some(variable.clone()),
-            _ => None,
-        })
-        .collect();
-    (run.status, run.premises, aliases)
-}
+/// `(id, body)`: Safe with no null premise. `q_observe(o)` keeps `o` from being
+/// a rule-77 root, so each body was `Unknown` on `r` at the null test before
+/// this rule.
+const ADMITTED: &[(&str, &str)] = &[
+    (
+        "early-return",
+        "int subject(struct S *o) { struct S *r = o->next; q_observe(o); if (!r) return 0; return r->a; }",
+    ),
+    (
+        "guarded-arm",
+        "int subject(struct S *o) { int x = 0; struct S *r = o->next; q_observe(o); if (r != 0) x = r->a; return x; }",
+    ),
+    (
+        "conjunction",
+        "int subject(struct S *o, int k) { struct S *r = o->next; q_observe(o); if (r && k) return r->a; return 0; }",
+    ),
+    (
+        "scalar-store",
+        "int subject(struct S *o) { struct S *r = o->next; q_observe(o); if (!r) return 0; r->a = 1; return 0; }",
+    ),
+    // A pointer read out of a contracted borrowed or derived result.
+    (
+        "load-from-a-borrowed-result",
+        "int subject(struct S *o) { struct S *t = bu_get(o); struct S *r; if (!t) return 0; r = t->next; if (!r) return 0; return r->a; }",
+    ),
+    (
+        "load-from-a-derived-result",
+        "int subject(struct S *o) { struct S *t = bu_interior(o); struct S *r; if (!t) return 0; r = t->next; if (!r) return 0; return r->a; }",
+    ),
+    // Rule 14b's interior alias.
+    (
+        "interior-alias",
+        "int subject(struct S *o) { struct I *r = &o->in; if (!r) return 0; return r->x; }",
+    ),
+    // The loop condition is itself the dominating test of each round.
+    (
+        "loop-condition",
+        "int subject(struct S *o) { struct S *r; q_observe(o); r = o->next; while (r) { if (r->a) return 1; r = r->next; } return 0; }",
+    ),
+    // Rebinding the source moves nothing the alias already holds.
+    (
+        "source-rebound-after",
+        "int subject(struct S *o) { struct S *r = o->next; q_observe(o); if (!r) return 0; o = o->next; return r->a; }",
+    ),
+    // An object acquired after the test is distinct from the alias.
+    (
+        "acquired-after",
+        "int subject(struct S *o) { struct S *r = o->next; struct S *t; int x; q_observe(o); if (!r) return 0; t = q_alloc(); x = r->a; q_free(t); return x; }",
+    ),
+];
 
-/// Safe, and no null premise is needed at any access.
-fn admitted(body: &str) {
-    let (status, premises, _) = decide(body);
-    assert_eq!(status, AnalysisStatus::Safe, "{body}");
-    assert!(premises.is_empty(), "{body}: {premises:?}");
-}
+/// `(id, body)`: the test does not dominate the access, so the alias is
+/// possibly null again and the read is listed as an assumed one.
+const ASSUMED: &[(&str, &str)] = &[
+    // One arm tests, the other does not.
+    (
+        "one-arm-tests",
+        "int subject(struct S *o, int k) { struct S *r = o->next; q_observe(o); if (k) { if (!r) return 0; } return r->a; }",
+    ),
+    // A goto around the test.
+    (
+        "goto-around",
+        "int subject(struct S *o, int k) { struct S *r = o->next; q_observe(o); if (k) goto use; if (!r) return 0; use: return r->a; }",
+    ),
+    // The alias rebound between the test and the access.
+    (
+        "rebound-between",
+        "int subject(struct S *o) { struct S *r = o->next; q_observe(o); if (!r) return 0; r = r->next; return r->a; }",
+    ),
+    // The alias rebound on the back edge of a loop the test precedes.
+    (
+        "back-edge",
+        "int subject(struct S *o, int k) { struct S *r = o->next; q_observe(o); if (!r) return 0; while (k--) { if (r->a) return 1; r = r->next; } return 0; }",
+    ),
+];
 
-/// Safe only with the access to `r` listed as an assumed non-null read.
-fn assumed(body: &str) {
-    let (status, premises, _) = decide(body);
-    assert_eq!(status, AnalysisStatus::Safe, "{body}");
-    assert_eq!(premises, ["r"], "{body}");
-}
+/// `(id, unresolved name, body)`: refused.
+const REFUSED: &[(&str, &str, &str)] = &[
+    // `||` reaches the access on the null edge too, a known null there.
+    (
+        "disjunction",
+        "r",
+        "int subject(struct S *o, int k) { struct S *r = o->next; q_observe(o); if (r || k) return r->a; return 0; }",
+    ),
+    // The early return leaves only the null path.
+    (
+        "wrong-edge",
+        "r",
+        "int subject(struct S *o) { struct S *r = o->next; q_observe(o); if (r) return 0; return r->a; }",
+    ),
+    // A call that may release or rewrite the owner, between test and access.
+    (
+        "free-owner-between",
+        "o",
+        "int subject(struct S *o) { struct S *r = o->next; q_observe(o); if (!r) return 0; q_free(o); return r->a; }",
+    ),
+    (
+        "consume-owner-between",
+        "o",
+        "int subject(struct S *o) { struct S *r = o->next; q_observe(o); if (!r) return 0; q_consume(o); return r->a; }",
+    ),
+    (
+        "mutate-owner-between",
+        "o",
+        "int subject(struct S *o) { struct S *r = o->next; q_observe(o); if (!r) return 0; q_mutate(o); return r->a; }",
+    ),
+    // A refused path keeps the test refused.
+    (
+        "free-owner-before",
+        "r",
+        "int subject(struct S *o) { struct S *r = o->next; q_free(o); if (!r) return 0; return r->a; }",
+    ),
+    (
+        "opaque-before",
+        "r",
+        "int subject(struct S *o) { struct S *r = o->next; bu_opaque(o); if (!r) return 0; return r->a; }",
+    ),
+    // Address taken, before the test or after it: a callee may rebind it.
+    (
+        "address-taken-before",
+        "r",
+        "int subject(struct S *o) { struct S *r = o->next; q_observe(&r); if (!r) return 0; return r->a; }",
+    ),
+    (
+        "address-taken-after",
+        "r",
+        "int subject(struct S *o) { struct S *r = o->next; q_observe(o); if (!r) return 0; q_observe(&r); return r->a; }",
+    ),
+    // Static storage; a formal; a shadowed name.
+    (
+        "static-local",
+        "r",
+        "int subject(struct S *o) { static struct S *r; q_observe(o); r = o->next; if (!r) return 0; return r->a; }",
+    ),
+    (
+        "formal",
+        "r",
+        "int subject(struct S *o, struct S *r) { q_observe(o); r = o->next; if (!r) return 0; return r->a; }",
+    ),
+    (
+        "shadowed",
+        "r",
+        "int subject(struct S *o) { struct S *r = o->next; q_observe(o); if (!r) return 0; { struct S *r = o->next; if (r) return 1; } return r->a; }",
+    ),
+    // A read through a tracked owner, and any custody tracked beside it.
+    (
+        "load-through-a-tracked-owner",
+        "r",
+        "int subject(void) { struct S *t = q_alloc(); struct S *r; int x = 0; r = t->next; if (r) x = r->a; q_free(t); return x; }",
+    ),
+    (
+        "custody-tracked-beside",
+        "r",
+        "int subject(struct S *o) { struct S *t = q_alloc(); struct S *r = o->next; int x = 0; if (r) x = r->a; q_free(t); q_observe(o); return x; }",
+    ),
+    // A linked child, released before the test.
+    (
+        "linked-child-released",
+        "r",
+        "int subject(void) { struct S *t = q_alloc(); struct S *c = q_alloc(); struct S *r; int x; t->next = c; r = t->next; q_free(c); if (!r) return 0; x = r->a; q_free(t); return x; }",
+    ),
+    // Every custody use of the alias itself.
+    (
+        "release-of-the-alias",
+        "r",
+        "int subject(struct S *o) { struct S *r = o->next; q_observe(o); if (!r) return 0; q_free(r); return 1; }",
+    ),
+    (
+        "consume-of-the-alias",
+        "r",
+        "int subject(struct S *o) { struct S *r = o->next; q_observe(o); if (!r) return 0; q_consume(r); return 1; }",
+    ),
+    (
+        "return-of-the-alias",
+        "r",
+        "struct S * subject(struct S *o) { struct S *r = o->next; q_observe(o); if (!r) return 0; return r; }",
+    ),
+];
 
-fn refused(body: &str, alias: &str) {
-    let (status, _, aliases) = decide(body);
-    assert_eq!(status, AnalysisStatus::Unknown, "{body}");
-    assert!(aliases.contains(alias), "{body}: {aliases:?}");
-}
-
-/// `q_observe(o)` keeps `o` from being a rule-77 root, so each body was
-/// `Unknown` on `r` at the null test before this rule.
 #[test]
 fn a_dominating_null_test_reads_the_alias_non_null() {
     if !clang_available() {
         return;
     }
-    for body in [
-        "int subject(struct S *o) { struct S *r = o->next; q_observe(o); if (!r) return 0; return r->a; }",
-        "int subject(struct S *o) { int x = 0; struct S *r = o->next; q_observe(o); if (r != 0) x = r->a; return x; }",
-        "int subject(struct S *o, int k) { struct S *r = o->next; q_observe(o); if (r && k) return r->a; return 0; }",
-        "int subject(struct S *o) { struct S *r = o->next; q_observe(o); if (!r) return 0; r->a = 1; return 0; }",
-        // A pointer read out of a contracted borrowed or derived result.
-        "int subject(struct S *o) { struct S *t = bu_get(o); struct S *r; if (!t) return 0; r = t->next; if (!r) return 0; return r->a; }",
-        "int subject(struct S *o) { struct S *t = bu_interior(o); struct S *r; if (!t) return 0; r = t->next; if (!r) return 0; return r->a; }",
-        // Rule 14b's interior alias.
-        "int subject(struct S *o) { struct I *r = &o->in; if (!r) return 0; return r->x; }",
-        // The loop condition is itself the dominating test of each round.
-        "int subject(struct S *o) { struct S *r; q_observe(o); r = o->next; while (r) { if (r->a) return 1; r = r->next; } return 0; }",
-        // Rebinding the source moves nothing the alias already holds.
-        "int subject(struct S *o) { struct S *r = o->next; q_observe(o); if (!r) return 0; o = o->next; return r->a; }",
-        // An object acquired after the test is distinct from the alias.
-        "int subject(struct S *o) { struct S *r = o->next; struct S *t; int x; q_observe(o); if (!r) return 0; t = q_alloc(); x = r->a; q_free(t); return x; }",
-    ] {
-        admitted(body);
+    for (id, body) in ADMITTED {
+        let run = run(body);
+        assert_eq!(run.status, AnalysisStatus::Safe, "{id}: {run:?}");
+        assert!(run.premises.is_empty(), "{id}: {run:?}");
     }
 }
 
-/// Where the test does not dominate the access the alias is possibly null
-/// again: the read stands only on the named premise.
 #[test]
 fn an_undominated_access_is_never_read_as_proved_non_null() {
     if !clang_available() {
         return;
     }
-    for body in [
-        // One arm tests, the other does not.
-        "int subject(struct S *o, int k) { struct S *r = o->next; q_observe(o); if (k) { if (!r) return 0; } return r->a; }",
-        // A goto around the test.
-        "int subject(struct S *o, int k) { struct S *r = o->next; q_observe(o); if (k) goto use; if (!r) return 0; use: return r->a; }",
-        // The alias rebound between the test and the access.
-        "int subject(struct S *o) { struct S *r = o->next; q_observe(o); if (!r) return 0; r = r->next; return r->a; }",
-        // The alias rebound on the back edge of a loop the test precedes.
-        "int subject(struct S *o, int k) { struct S *r = o->next; q_observe(o); if (!r) return 0; while (k--) { if (r->a) return 1; r = r->next; } return 0; }",
-    ] {
-        assumed(body);
+    for (id, body) in ASSUMED {
+        let run = run(body);
+        assert_eq!(run.status, AnalysisStatus::Safe, "{id}: {run:?}");
+        assert_eq!(run.premises, ["r"], "{id}: {run:?}");
     }
-    // `||`: the access is reached on the null edge too, a known null there.
-    refused(
-        "int subject(struct S *o, int k) { struct S *r = o->next; q_observe(o); if (r || k) return r->a; return 0; }",
-        "r",
-    );
-    // An early return on the wrong edge leaves only the null path.
-    refused(
-        "int subject(struct S *o) { struct S *r = o->next; q_observe(o); if (r) return 0; return r->a; }",
-        "r",
-    );
 }
 
-/// A call between the test and the access that may release or rewrite the
-/// owner refuses there.
 #[test]
-fn a_custody_call_between_test_and_access_refuses() {
+fn an_ineligible_refused_or_possibly_tracked_alias_keeps_its_refusal() {
     if !clang_available() {
         return;
     }
-    for call in ["q_free(o);", "q_consume(o);", "q_mutate(o);"] {
-        refused(
-            &format!(
-                "int subject(struct S *o) {{ struct S *r = o->next; q_observe(o); if (!r) return 0; {call} return r->a; }}"
-            ),
-            "o",
-        );
-    }
-    let (status, _, _) = decide(
-        "int subject(struct S *o) { struct S *r = o->next; q_observe(o); if (!r) return 0; bu_opaque(o); return r->a; }",
-    );
-    assert_eq!(status, AnalysisStatus::Unknown);
-    // Before the test the refused path keeps the test itself refused.
-    for call in ["q_free(o);", "bu_opaque(o);"] {
-        refused(
-            &format!(
-                "int subject(struct S *o) {{ struct S *r = o->next; {call} if (!r) return 0; return r->a; }}"
-            ),
-            "r",
+    for (id, name, body) in REFUSED {
+        let run = run(body);
+        assert_eq!(run.status, AnalysisStatus::Unknown, "{id}: {run:?}");
+        assert!(
+            run.diagnostics.iter().any(|kind| matches!(
+                kind,
+                LegacyDiagnosticKind::UnknownAlias { variable } if variable == name
+            )),
+            "{id}: {run:?}"
         );
     }
 }
 
-/// The names and bindings the premise refuses: rule 10b's arm stands.
+/// Every row's verdict, pinned by `locks/untracked_null_test.verdicts.lock`.
 #[test]
-fn an_ineligible_or_possibly_tracked_alias_keeps_its_refusal() {
-    if !clang_available() {
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
         return;
     }
-    for body in [
-        // Address taken; static storage.
-        "int subject(struct S *o) { struct S *r = o->next; struct S **s = &r; q_observe(o); if (!r) return 0; return r->a; }",
-        "int subject(struct S *o) { static struct S *r; q_observe(o); r = o->next; if (!r) return 0; return r->a; }",
-        // Shadowed.
-        "int subject(struct S *o) { struct S *r = o->next; q_observe(o); if (!r) return 0; { struct S *r = o->next; if (r) return 1; } return r->a; }",
-        // A read through a tracked owner, and any custody tracked beside it.
-        "int subject(void) { struct S *t = q_alloc(); struct S *r; int x = 0; r = t->next; if (r) x = r->a; q_free(t); return x; }",
-        "int subject(struct S *o) { struct S *t = q_alloc(); struct S *r = o->next; int x = 0; if (r) x = r->a; q_free(t); q_observe(o); return x; }",
-        // A linked child, released before the test.
-        "int subject(void) { struct S *t = q_alloc(); struct S *c = q_alloc(); struct S *r; int x; t->next = c; r = t->next; q_free(c); if (!r) return 0; x = r->a; q_free(t); return x; }",
-        // Every custody use of the alias itself.
-        "int subject(struct S *o) { struct S *r = o->next; q_observe(o); if (!r) return 0; q_free(r); return 1; }",
-        "int subject(struct S *o) { struct S *r = o->next; q_observe(o); if (!r) return 0; q_consume(r); return 1; }",
-        "struct S *subject(struct S *o) { struct S *r = o->next; q_observe(o); if (!r) return 0; return r; }",
-    ] {
-        refused(body, "r");
+    let contracts_sha = verdict_lock::canonical_contracts_sha256(&MODULES);
+    let mut session = verdict_lock::VerdictLockSession::new("untracked_null_test");
+    let refused = REFUSED.iter().map(|(id, _, body)| (id, body));
+    for (id, body) in ADMITTED
+        .iter()
+        .chain(ASSUMED)
+        .map(|(id, body)| (id, body))
+        .chain(refused)
+    {
+        let run = run(body);
+        session.record(
+            *id,
+            "subject",
+            "q_base+q_rich_modes+q_container_store+bound_untracked",
+            &contracts_sha,
+            &full(body),
+            format!("{:?}", run.status),
+            run.diagnostics
+                .iter()
+                .map(|kind| format!("{kind:?}"))
+                .collect(),
+        );
     }
+    session.verify_or_emit(include_str!("locks/untracked_null_test.verdicts.lock"));
 }

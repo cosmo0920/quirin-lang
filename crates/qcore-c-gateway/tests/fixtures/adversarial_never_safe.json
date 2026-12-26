@@ -1487,12 +1487,12 @@
         "Unknown",
         "Unsafe"
       ],
-      "c_source": "struct N { int a; struct N *next; }; int subject(struct N *o) { struct N *r = o->next; struct N **s = &r; q_observe(o); if (!r) return 0; *s = 0; return r->a; }",
+      "c_source": "struct N { int a; struct N *next; }; int subject(struct N *o) { struct N *r = o->next; q_observe(o); if (!r) return 0; q_observe(&r); return r->a; }",
       "contracts": "clang_gap",
       "entry": "subject",
       "id": "untracked-null-test-address-taken",
       "origin": "rule 77a",
-      "reason": "r is address-taken, so *s rebinds it between the test and the access.",
+      "reason": "r is address-taken, so the callee handed &r may rebind it between the test and the access.",
       "rule_refs": [
         "77a",
         "QCore.UntrackedNullTest"
