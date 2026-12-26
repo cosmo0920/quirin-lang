@@ -10,7 +10,7 @@ change reaches `qcore-c-gateway`. Only this page and `gate.json` were added afte
 | lean | 0 | 737 audits (736 on the base) |
 | python | 0 | 939 tests, 0 failed |
 | rust-suite | 0 | 860 units, 12,508 passed, 0 failed, 27 ignored, 152 filtered |
-| of which `qcore-c-gateway` | 0 | 0 units, 0 passed, 0 failed, 0 ignored |
+| of which `qcore-c-gateway` | 0 | 380 units, 5,736 passed, 0 failed, 13 ignored, 152 filtered (doc tests counted apart) |
 | reevaluation_probe, reevaluation_followup | 0, 0 | |
 
 Also exit 0:
