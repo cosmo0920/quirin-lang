@@ -109,6 +109,38 @@ were added and all four are now caught. The baseline is green afterwards.
 No Lean module: the plan asks for Lean from card 3 on, and no rule or verdict
 changes here.
 
+## Against the partial-link types on main
+
+`origin/main` at `c5aa8d296` adds `fragment_partial_link.rs`, which nothing
+calls yet. Compared by reading; no adapter was written or run.
+
+| Its field | From this card |
+|---|---|
+| `DefinedFunctionSymbol.symbol`, `home_unit` | direct: a function in `UnitSymbols::defined`, and the manifest's unit label |
+| `binding` | `Internal`, `External`, `Weak`, `Common` map one to one. `InlineOnly`, `Compiler` and `NotShown` (alias) have no counterpart: do not pass them as definitions |
+| `WaitingObligation.symbol` | direct, for an undefined function whose site has `Waits::Obligations` |
+| `obligation_id` | partly: an index into this fragment's list of diagnostic texts. It needs the fragment id in front, and the text is not a stable name |
+| `state` | `Undefined` at the start; `link-audit`'s reasons are not its refusal strings |
+| `FragmentRow.qualified_name` | direct |
+
+What these tables cannot supply:
+
+- `target`, `signature` and `layout_sha256` on both sides. Target and signature
+  are the parallel card's part; no fragment records a layout digest.
+- `visibility`: Clang's AST does not show `-fvisibility`.
+- `summary_digest` and `discharges_obligation`: these are decided at the link.
+- **`FragmentRow.base_verdict`.** The engine publishes Safe when this is Safe and
+  every listed obligation is discharged, so it must be the verdict of all that
+  does not wait. The typed audit has one verdict for the whole row. That verdict
+  is usable but promotes nothing; an unattributed site must never be read as "no
+  obligation".
+
+Two cautions for the adapter. An internal definition passed in `defined`
+refuses that name for every unit, so pass only definitions other units can see.
+And its symbols are plain strings for functions only: globals, fields and
+callback slots, `link_name` and the open marks have no place there. A fragment
+open for functions must not count as a complete list.
+
 ## Limits
 
 - **Most sites are unattributed.** The typed audit names a symbol in few
@@ -148,4 +180,8 @@ with FUNCTION-LINKER-CONTRACTS-WITHOUT-TARGET.
 
 ## Gate
 
-@@GATE@@
+Before the gate: the new suite 18 passed, natively and with Clang targeting
+`x86_64-pc-windows-msvc` (a simulation on Linux, not a Windows run); the LLP64
+scan 0 counted; Clippy for the Windows target exit 0; `apply_amendments.py
+--check` exit 0. The scoped card gate runs on the committed tip, so its exits
+and counts are in the hand-back.
