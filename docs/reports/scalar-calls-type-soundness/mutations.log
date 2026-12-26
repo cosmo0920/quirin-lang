@@ -1,0 +1,28 @@
+# full run (the first two mutants each drop one of two redundant guards; the script now drops both)
+SURVIVED checker_treats_bool_as_an_integer: exit 0;
+SURVIVED checker_ignores_the_type_of_a_local: exit 0;
+caught   checker_skips_the_argument_count: exit 101; 1 of 798 rows differ, first call_too_few
+caught   checker_admits_a_wide_literal: exit 101; 4 of 797 rows differ, first edited_61; 4 of 798 rows differ, first edited_61
+caught   checker_admits_a_bool_ordering: exit 101; 2 of 797 rows differ, first short_306; 2 of 798 rows differ, first short_306
+caught   checker_admits_a_unit_local: exit 101; 1 of 798 rows differ, first unit_bound
+caught   checker_misses_a_constant_fault: exit 101; 2 of 797 rows differ, first constant_overflow; 4 of 798 rows differ, first constant_overflow
+caught   evaluator_swaps_the_operands: exit 101; 6 of 797 rows differ, first random_8; 83 of 798 rows differ, first short_88
+caught   evaluator_converts_without_a_check: exit 101; 1 of 797 rows differ, first random_41; 67 of 798 rows differ, first conversion_5
+caught   lean_bool_is_an_integer: exit 1; 7 vector theorems false
+caught   lean_literal_let_defaults_to_i64: exit 1; 3 vector theorems false
+caught   lean_right_operand_first: exit 1; 11 vector theorems false
+caught   lean_constants_are_not_folded: exit 1; 2 vector theorems false
+caught   soundness_without_the_literal_range: exit 1; fails in defective_programs_are_refused, elabExpr_sound
+caught   soundness_without_the_local_type: exit 1; fails in elabExpr_sound
+caught   soundness_without_the_result_type: exit 1; fails in elabExpr_sound
+baseline rust: exit 0
+baseline lean: exit 0
+baseline proof: exit 0
+
+# the three mutants that replaced them
+caught   checker_converts_from_bool: exit 101; 1 of 797 rows differ, first bool_converted; 2 of 798 rows differ, first edited_39
+caught   checker_ignores_the_type_of_a_returned_local: exit 101; 17 of 797 rows differ, first short_9; 18 of 798 rows differ, first short_9
+caught   checker_admits_bool_arithmetic: exit 101; 1 of 797 rows differ, first bool_added; 1 of 798 rows differ, first bool_added
+baseline rust: exit 0
+baseline lean: exit 0
+baseline proof: exit 0

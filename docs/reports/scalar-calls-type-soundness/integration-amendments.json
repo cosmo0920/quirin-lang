@@ -1,0 +1,22 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "SCALAR-CALLS-TYPE-SOUNDNESS",
+  "base": "376d81b6d",
+  "measured_tip": "TIP",
+  "increment_paragraph": "**Type soundness for a scalar-calls fragment (SCALAR-CALLS-TYPE-SOUNDNESS).** [The report](../../reports/scalar-calls-type-soundness/README.md) covers row R04. Lean now has a checker, a typing relation and an evaluator for functions over the fixed-width integers, `bool` and `unit`, with `let`s, checked arithmetic, comparisons, conversions and direct acyclic calls. It proves that every call of an accepted program returns a value of its declared type, raises a named arithmetic error, or reaches the step or call bound; it is never stuck. The Rust checker and evaluator are compared with these definitions on 798 programs, 439 of them refused. That correspondence is tested, not proved. No compiler behaviour, verdict or row changed.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "SCALAR-CALLS-TYPE-SOUNDNESS",
+      "operation": "amend",
+      "source": "docs/reports/scalar-calls-type-soundness/README.md",
+      "text": "AMENDED by card SCALAR-CALLS-TYPE-SOUNDNESS: the first fragment is proved. QCore.ScalarCallsTyping.checked_program_is_sound covers every accepted program over the integer types, bool and unit with lets, discarded calls, checked arithmetic, comparisons, conversions and direct acyclic calls, and compiler/tests/scalar_calls_typing_vectors.rs compares the Rust checker and evaluator with the Lean ones on 798 programs, with mutations caught; Rust-Lean correspondence stays a premise. What remains is the rest of source.scalar-calls.v1: throws<ArithmeticError> with ?, match and raise; print, line statements and flush with the io row; f32/f64 with the partial_eq/partial_ord rows; records, field reads and field writes with the mut row; recursion under the budget and measure rules (QCore.ScalarCallRecursion models those rules, not typed programs). DISCHARGE: each construct joins the checker, the typing relation and the evaluator, the soundness theorem is proved again, and vectors with a caught mutation cover it."
+    },
+    {
+      "id": "CONF-SOURCE-TRACE-REFINEMENT",
+      "operation": "amend",
+      "source": "docs/reports/scalar-calls-type-soundness/README.md",
+      "text": "AMENDED by card SCALAR-CALLS-TYPE-SOUNDNESS: the R04 card proved type soundness for its first fragment; SCALAR-CALLS-TYPE-SOUNDNESS stays open for the constructs outside it."
+    }
+  ]
+}
