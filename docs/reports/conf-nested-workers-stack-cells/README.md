@@ -117,4 +117,18 @@ The row's status does not change.
 
 ## Gate
 
-Pending.
+Scoped gate at `b856e55d2`: `scripts/gate_scope.py --base 376d81b6d`, exit 0, 8
+steps passed. Logs are under the worktree's `private/gate/`.
+
+| Step | Exit | Counts |
+|---|---|---|
+| submodules, fmt, clippy | 0 | |
+| lean (scoped) | 0 | 2 audits |
+| python | 0 | 939 tests |
+| rust-suite | 0 | 870 units, 12,775 passed, 0 failed, 28 ignored |
+| probes (2) | 0 | |
+
+Also run: all Lean audits (`check_lean_audits.py`), 744 passed, exit 0. Clippy for
+`x86_64-pc-windows-msvc` on `qcore-core`, `qcore-verification` and
+`qcore-compiler`, all targets, with `-D warnings`, exit 0. Two earlier gate starts
+exited 1 at once because the output directory already existed; no step ran.
