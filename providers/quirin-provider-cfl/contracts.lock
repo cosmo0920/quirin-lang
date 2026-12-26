@@ -24,6 +24,74 @@
       ]
     },
     {
+      "function": "XXH_INLINE_XXH32_createState",
+      "module": "cfl/xxhash.qv",
+      "contract_sha256": "d7548c99581f1ad38c71a84b579fad28960c58223e47b3e16d38d4fdc75809b2",
+      "pinned_at": "2026-12-26T03:50:19Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": []
+        }
+      ]
+    },
+    {
+      "function": "XXH_INLINE_XXH32_digest",
+      "module": "cfl/xxhash.qv",
+      "contract_sha256": "10edd79bfddb9af33f65b01ffec643e123faa727ec381057478f05fa05932a73",
+      "pinned_at": "2026-12-26T03:50:19Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": []
+        }
+      ]
+    },
+    {
+      "function": "XXH_INLINE_XXH32_freeState",
+      "module": "cfl/xxhash.qv",
+      "contract_sha256": "714cc7930bed75d3cd7950fcac80789db5e7e0c5716b0479a8f59e7b45250753",
+      "pinned_at": "2026-12-26T03:50:19Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": []
+        }
+      ]
+    },
+    {
+      "function": "XXH_INLINE_XXH32_update",
+      "module": "cfl/xxhash.qv",
+      "contract_sha256": "de1abbe96b6ab46706528ca4af479293f692fbb4fb21694c705a6b2d702ea051",
+      "pinned_at": "2026-12-26T03:50:19Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": []
+        }
+      ]
+    },
+    {
       "function": "XXH_INLINE_XXH3_128bits_reset",
       "module": "cfl/xxhash.qv",
       "contract_sha256": "c69ee6a32824e26d82bc2fd9ca68a5beaedb995485fb813d7a9e1221300787bc",

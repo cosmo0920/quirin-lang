@@ -53,3 +53,96 @@ contract {
     ensures normal resource_borrowed(user_data);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cprofiles/src/cprof_decode_msgpack.c`, static scalar-tag unpackers
+// with unique definitions across the tree):
+// - `unpack_resource_dropped_attribute_count` (`:70-82`): NULL-guards `reader`
+//   and `user_data`, and delegates to
+//   `cprof_mpack_consume_uint32_tag(reader, &resource->dropped_attributes_count)`.
+//   Borrows `reader`, `index`, and `user_data`; returns status `i32`.
+// - `unpack_profile_start_time_unix_nano` (`:286-298`): NULL-guards `reader`
+//   and `user_data`, and delegates to
+//   `cprof_mpack_consume_int64_tag(reader, &profile->start_time_unix_nano)`.
+//   Borrows `reader`, `index`, and `user_data`; returns status `i32`.
+// - `unpack_profile_end_time_unix_nano` (`:300-312`): NULL-guards `reader`
+//   and `user_data`, and delegates to
+//   `cprof_mpack_consume_int64_tag(reader, &profile->end_time_unix_nano)`.
+//   Borrows `reader`, `index`, and `user_data`; returns status `i32`.
+// - `unpack_profile_mapping_id` (`:769-781`): NULL-guards `reader` and
+//   `user_data`, and delegates to
+//   `cprof_mpack_consume_uint64_tag(reader, &mapping->id)`. Borrows `reader`,
+//   `index`, and `user_data`; returns status `i32`.
+// - `unpack_profile_mapping_memory_start` (`:783-795`): NULL-guards `reader`
+//   and `user_data`, and delegates to
+//   `cprof_mpack_consume_uint64_tag(reader, &mapping->memory_start)`. Borrows
+//   `reader`, `index`, and `user_data`; returns status `i32`.
+// - `unpack_profile_mapping_memory_limit` (`:797-809`): NULL-guards `reader`
+//   and `user_data`, and delegates to
+//   `cprof_mpack_consume_uint64_tag(reader, &mapping->memory_limit)`. Borrows
+//   `reader`, `index`, and `user_data`; returns status `i32`.
+extern fn unpack_resource_dropped_attribute_count(reader: ptr<mut, u8>,
+                                                  index: usize,
+                                                  user_data: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(index);
+    ensures normal resource_borrowed(user_data);
+    ensures normal resource_return_none();
+};
+
+extern fn unpack_profile_start_time_unix_nano(reader: ptr<mut, u8>,
+                                              index: usize,
+                                              user_data: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(index);
+    ensures normal resource_borrowed(user_data);
+    ensures normal resource_return_none();
+};
+
+extern fn unpack_profile_end_time_unix_nano(reader: ptr<mut, u8>,
+                                            index: usize,
+                                            user_data: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(index);
+    ensures normal resource_borrowed(user_data);
+    ensures normal resource_return_none();
+};
+
+extern fn unpack_profile_mapping_id(reader: ptr<mut, u8>,
+                                    index: usize,
+                                    user_data: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(index);
+    ensures normal resource_borrowed(user_data);
+    ensures normal resource_return_none();
+};
+
+extern fn unpack_profile_mapping_memory_start(reader: ptr<mut, u8>,
+                                              index: usize,
+                                              user_data: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(index);
+    ensures normal resource_borrowed(user_data);
+    ensures normal resource_return_none();
+};
+
+extern fn unpack_profile_mapping_memory_limit(reader: ptr<mut, u8>,
+                                              index: usize,
+                                              user_data: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(index);
+    ensures normal resource_borrowed(user_data);
+    ensures normal resource_return_none();
+};

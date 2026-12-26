@@ -119,3 +119,21 @@ contract {
     ensures normal resource_borrowed(input_length);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AL1):
+// - `flb_event_decoder_decode_object` (`src/flb_log_event_decoder.c:245-330`,
+//   `include/fluent-bit/flb_log_event_decoder.h:87-89`): zeroes `*event`,
+//   validates the 2-element msgpack array `input`, decodes timestamp via
+//   `flb_log_event_decoder_decode_timestamp`, and populates borrowed pointers
+//   on `event` and `context->record_base`/`record_length` without allocating
+//   or freeing; borrows all arguments and returns scalar status.
+extern fn flb_event_decoder_decode_object(context: ptr<mut, u8>,
+                                          event: ptr<mut, u8>,
+                                          input: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(event);
+    ensures normal resource_borrowed(input);
+    ensures normal resource_return_none();
+};

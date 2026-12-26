@@ -43,3 +43,18 @@ contract {
     ensures normal resource_retained_by(msk_iam_ctx, opaque);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AL1):
+// - `flb_kafka_parse_topics` (`src/flb_kafka.c:156-215`,
+//   `include/fluent-bit/flb_kafka.h:49`): allocates a fresh
+//   `rd_kafka_topic_partition_list_t` via `rd_kafka_topic_partition_list_new(1)`,
+//   parses comma/colon-delimited `topics_str` using temporary split lists freed
+//   before returning, destroys the list and temporary splits on any error path
+//   returning `NULL`, and returns the owned topic partition list on success;
+//   borrows `topics_str`.
+extern fn flb_kafka_parse_topics(topics_str: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(topics_str);
+    ensures normal resource_return_owned(nullable);
+};

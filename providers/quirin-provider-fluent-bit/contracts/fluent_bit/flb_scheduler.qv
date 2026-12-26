@@ -331,3 +331,39 @@ contract {
     ensures normal resource_borrowed(fd);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AL3):
+// - `xmin` (`src/flb_scheduler.c:55-58`, `static inline`, unique across the
+//   tree): pure scalar minimum of two `double` values. Borrows `a` and `b`.
+// - `schedule_request_wait` (`src/flb_scheduler.c:156-163`, `static`, unique
+//   across the tree): unconditionally links `&request->_head` onto
+//   `&config->sched->requests_wait` (transferring ownership of `request` to
+//   the scheduler, peer of `schedule_request_now`) and returns `0`. Releases
+//   non-null `request` and borrows `config`.
+// - `ipow` (`src/flb_scheduler.c:233-249`, `static`, unique across the tree):
+//   pure scalar integer exponentiation of `base` by `exp`. Borrows `base` and
+//   `exp`.
+extern fn xmin(a: f64, b: f64) -> f64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(a);
+    ensures normal resource_borrowed(b);
+    ensures normal resource_return_none();
+};
+
+extern fn schedule_request_wait(request: ptr<mut, u8>,
+                                config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(request, nonnull);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};
+
+extern fn ipow(base: f64, exp: i32) -> f64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(base);
+    ensures normal resource_borrowed(exp);
+    ensures normal resource_return_none();
+};

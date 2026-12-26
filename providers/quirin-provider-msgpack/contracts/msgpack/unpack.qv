@@ -322,3 +322,45 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_return_none();
 };
+
+// Card AL7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/msgpack-c/src/version.c:8-21`, `include/msgpack/version.h:20,22,24`,
+// `include/msgpack/timestamp.h:25-51`):
+// - `msgpack_version_major` (`version.c:8-11`, `version.h:20`): returns
+//   compile-time constant `MSGPACK_VERSION_MAJOR` (`i32`). Allocates, frees,
+//   and retains nothing.
+// - `msgpack_version_minor` (`version.c:13-16`, `version.h:22`): returns
+//   compile-time constant `MSGPACK_VERSION_MINOR` (`i32`). Allocates, frees,
+//   and retains nothing.
+// - `msgpack_version_revision` (`version.c:18-21`, `version.h:24`): returns
+//   compile-time constant `MSGPACK_VERSION_REVISION` (`i32`). Allocates,
+//   frees, and retains nothing.
+// - `msgpack_object_to_timestamp` (`timestamp.h:25-51`, `static inline`):
+//   decodes a MessagePack ext `-1` timestamp from `*obj` into `*ts` (`tv_sec`
+//   and `tv_nsec` scalars) without allocating, freeing, or retaining any
+//   pointer. Borrows `obj` and `ts`; returns `bool`.
+extern fn msgpack_version_major() -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+extern fn msgpack_version_minor() -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+extern fn msgpack_version_revision() -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+extern fn msgpack_object_to_timestamp(obj: ptr<const, u8>, ts: ptr<mut, u8>) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(obj);
+    ensures normal resource_borrowed(ts);
+    ensures normal resource_return_none();
+};

@@ -663,3 +663,59 @@ contract {
     ensures normal resource_borrowed(hdrs);
     ensures normal resource_return_none();
 };
+
+// Card AL7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/librdkafka-2.15.0/src/rdkafka_header.c:76-119,132-154`,
+// `rdkafka_conf.c:3492-3512`, public prototypes in
+// `lib/librdkafka-2.15.0/src/rdkafka.h:1403,1416,2790,2810`):
+// - `rd_kafka_header_add` (`rdkafka_header.c:76-119`, `rdkafka.h:1403`):
+//   allocates a fresh `rd_kafka_header_t`, copies `name[0..name_size]` and
+//   `value[0..value_size]` into it, appends it to `hdrs->rkhdrs_list`, and
+//   returns `rd_kafka_resp_err_t` (`i32`). Does not retain `name` or `value`;
+//   borrows all five arguments.
+// - `rd_kafka_header_remove` (`rdkafka_header.c:132-154`, `rdkafka.h:1416`):
+//   removes and destroys all matching entries in `hdrs->rkhdrs_list` without
+//   freeing `hdrs` or retaining `name`; returns `rd_kafka_resp_err_t` (`i32`).
+//   Borrows `hdrs` and `name`.
+// - `rd_kafka_conf_dump` (`rdkafka_conf.c:3492-3495`, `rdkafka.h:2790`):
+//   delegates to `rd_kafka_anyconf_dump`, allocating an owned `char**` array
+//   and duplicated key/value strings (released by `rd_kafka_conf_dump_free`)
+//   and writing `*cntp` (`size_t *`, spelled `ptr<mut, u8>`). Borrows `conf`
+//   and `cntp`; returns owned `ptr<mut, u8>` (`nullable`).
+// - `rd_kafka_conf_dump_free` (`rdkafka_conf.c:3503-3512`, `rdkafka.h:2810`):
+//   frees `_arr[0..cnt]` (dereferencing `_arr[i]` when `cnt > 0`, so `nonnull`)
+//   and calls `rd_free(_arr)`. Borrows `cnt`; returns `unit`.
+extern fn rd_kafka_header_add(hdrs: ptr<mut, u8>, name: ptr<const, u8>, name_size: isize, value: ptr<const, u8>, value_size: isize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(hdrs);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(name_size);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(value_size);
+    ensures normal resource_return_none();
+};
+
+extern fn rd_kafka_header_remove(hdrs: ptr<mut, u8>, name: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(hdrs);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_none();
+};
+
+extern fn rd_kafka_conf_dump(conf: ptr<mut, u8>, cntp: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(conf);
+    ensures normal resource_borrowed(cntp);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn rd_kafka_conf_dump_free(arr: ptr<mut, u8>, cnt: usize) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(arr, nonnull);
+    ensures normal resource_borrowed(cnt);
+    ensures normal resource_return_none();
+};

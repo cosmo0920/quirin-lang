@@ -751,6 +751,9 @@
     },
     {
       "functions": [
+        "luaL_addlstring",
+        "luaL_addstring",
+        "luaL_addvalue",
         "luaL_buffinit",
         "luaL_gsub",
         "luaL_newmetatable",
@@ -783,6 +786,9 @@
     },
     {
       "functions": [
+        "luaL_addlstring",
+        "luaL_addstring",
+        "luaL_addvalue",
         "luaL_buffinit",
         "luaL_gsub",
         "luaL_newmetatable",
@@ -815,6 +821,9 @@
     },
     {
       "functions": [
+        "luaL_addlstring",
+        "luaL_addstring",
+        "luaL_addvalue",
         "luaL_buffinit",
         "luaL_gsub",
         "luaL_newmetatable",
@@ -847,6 +856,9 @@
     },
     {
       "functions": [
+        "luaL_addlstring",
+        "luaL_addstring",
+        "luaL_addvalue",
         "luaL_buffinit",
         "luaL_gsub",
         "luaL_newmetatable",
@@ -879,6 +891,9 @@
     },
     {
       "functions": [
+        "luaL_addlstring",
+        "luaL_addstring",
+        "luaL_addvalue",
         "luaL_buffinit",
         "luaL_gsub",
         "luaL_newmetatable",
@@ -911,6 +926,9 @@
     },
     {
       "functions": [
+        "luaL_addlstring",
+        "luaL_addstring",
+        "luaL_addvalue",
         "luaL_buffinit",
         "luaL_gsub",
         "luaL_newmetatable",
@@ -943,6 +961,9 @@
     },
     {
       "functions": [
+        "luaL_addlstring",
+        "luaL_addstring",
+        "luaL_addvalue",
         "luaL_buffinit",
         "luaL_gsub",
         "luaL_newmetatable",
@@ -975,6 +996,9 @@
     },
     {
       "functions": [
+        "luaL_addlstring",
+        "luaL_addstring",
+        "luaL_addvalue",
         "luaL_buffinit",
         "luaL_gsub",
         "luaL_newmetatable",
@@ -1007,6 +1031,9 @@
     },
     {
       "functions": [
+        "luaL_addlstring",
+        "luaL_addstring",
+        "luaL_addvalue",
         "luaL_buffinit",
         "luaL_gsub",
         "luaL_newmetatable",
@@ -1039,6 +1066,9 @@
     },
     {
       "functions": [
+        "luaL_addlstring",
+        "luaL_addstring",
+        "luaL_addvalue",
         "luaL_buffinit",
         "luaL_gsub",
         "luaL_newmetatable",
@@ -1071,6 +1101,9 @@
     },
     {
       "functions": [
+        "luaL_addlstring",
+        "luaL_addstring",
+        "luaL_addvalue",
         "luaL_buffinit",
         "luaL_gsub",
         "luaL_newmetatable",
@@ -1103,6 +1136,9 @@
     },
     {
       "functions": [
+        "luaL_addlstring",
+        "luaL_addstring",
+        "luaL_addvalue",
         "luaL_buffinit",
         "luaL_gsub",
         "luaL_newmetatable",
@@ -1135,6 +1171,9 @@
     },
     {
       "functions": [
+        "luaL_addlstring",
+        "luaL_addstring",
+        "luaL_addvalue",
         "luaL_buffinit",
         "luaL_gsub",
         "luaL_newmetatable",
@@ -1167,6 +1206,9 @@
     },
     {
       "functions": [
+        "luaL_addlstring",
+        "luaL_addstring",
+        "luaL_addvalue",
         "luaL_buffinit",
         "luaL_gsub",
         "luaL_newmetatable",
@@ -1199,6 +1241,9 @@
     },
     {
       "functions": [
+        "luaL_addlstring",
+        "luaL_addstring",
+        "luaL_addvalue",
         "luaL_buffinit",
         "luaL_gsub",
         "luaL_newmetatable",
@@ -1231,6 +1276,9 @@
     },
     {
       "functions": [
+        "luaL_addlstring",
+        "luaL_addstring",
+        "luaL_addvalue",
         "luaL_buffinit",
         "luaL_gsub",
         "luaL_newmetatable",
@@ -1263,6 +1311,9 @@
     },
     {
       "functions": [
+        "luaL_addlstring",
+        "luaL_addstring",
+        "luaL_addvalue",
         "luaL_buffinit",
         "luaL_gsub",
         "luaL_newmetatable",
@@ -1295,6 +1346,9 @@
     },
     {
       "functions": [
+        "luaL_addlstring",
+        "luaL_addstring",
+        "luaL_addvalue",
         "luaL_buffinit",
         "luaL_gsub",
         "luaL_newmetatable",
@@ -1328,6 +1382,7 @@
     {
       "functions": [
         "luaL_callmeta",
+        "luaL_getmetafield",
         "luaL_loadbuffer",
         "luaL_loadbufferx",
         "luaL_loadfile",
@@ -1355,6 +1410,7 @@
     {
       "functions": [
         "luaL_callmeta",
+        "luaL_getmetafield",
         "luaL_loadbuffer",
         "luaL_loadbufferx",
         "luaL_loadfile",
@@ -1382,6 +1438,7 @@
     {
       "functions": [
         "luaL_callmeta",
+        "luaL_getmetafield",
         "luaL_loadbuffer",
         "luaL_loadbufferx",
         "luaL_loadfile",
@@ -1409,6 +1466,7 @@
     {
       "functions": [
         "luaL_callmeta",
+        "luaL_getmetafield",
         "luaL_loadbuffer",
         "luaL_loadbufferx",
         "luaL_loadfile",
@@ -1436,6 +1494,7 @@
     {
       "functions": [
         "luaL_callmeta",
+        "luaL_getmetafield",
         "luaL_loadbuffer",
         "luaL_loadbufferx",
         "luaL_loadfile",
@@ -1463,6 +1522,7 @@
     {
       "functions": [
         "luaL_callmeta",
+        "luaL_getmetafield",
         "luaL_loadbuffer",
         "luaL_loadbufferx",
         "luaL_loadfile",
@@ -1490,6 +1550,7 @@
     {
       "functions": [
         "luaL_callmeta",
+        "luaL_getmetafield",
         "luaL_loadbuffer",
         "luaL_loadbufferx",
         "luaL_loadfile",
@@ -1552,6 +1613,39 @@
         "i32"
       ],
       "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "luaL_addlstring",
+      "module": "luajit/table_alloc.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "usize"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "luaL_addstring",
+      "module": "luajit/table_alloc.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "luaL_addvalue",
+      "module": "luajit/table_alloc.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
       "variadic": false
     },
     {
@@ -1680,6 +1774,18 @@
       ],
       "result": "i32",
       "variadic": true
+    },
+    {
+      "arity": 3,
+      "function": "luaL_getmetafield",
+      "module": "luajit/call_debug.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32",
+        "ptr<const, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
     },
     {
       "arity": 4,

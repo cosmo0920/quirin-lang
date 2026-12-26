@@ -43,3 +43,33 @@ contract {
     ensures normal resource_borrowed(ins);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `flb_kubernetes_event_db_open`
+//   (`plugins/in_kubernetes_events/kubernetes_events_conf.c:27-89`): opens a
+//   fresh `struct flb_sqldb *` via `flb_sqldb_open`, closes it via
+//   `flb_sqldb_close` on every setup/pragma query failure path, borrows all
+//   arguments, and returns the owned handle or `NULL`.
+// - `flb_kubernetes_event_db_close`
+//   (`plugins/in_kubernetes_events/kubernetes_events_conf.c:91-95`): delegates
+//   directly to `flb_sqldb_close(db)` and returns `0`. Releases non-NULL `db`.
+
+extern fn flb_kubernetes_event_db_open(path: ptr<const, u8>,
+                                       ins: ptr<mut, u8>,
+                                       ctx: ptr<mut, u8>,
+                                       config: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(path);
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_kubernetes_event_db_close(db: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(db, nonnull);
+    ensures normal resource_return_none();
+};

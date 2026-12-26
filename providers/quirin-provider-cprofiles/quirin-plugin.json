@@ -20,7 +20,13 @@
         "cprof_decode_msgpack_create",
         "cprof_decode_msgpack_destroy",
         "unpack_context",
-        "unpack_profile_profile_id"
+        "unpack_profile_end_time_unix_nano",
+        "unpack_profile_mapping_id",
+        "unpack_profile_mapping_memory_limit",
+        "unpack_profile_mapping_memory_start",
+        "unpack_profile_profile_id",
+        "unpack_profile_start_time_unix_nano",
+        "unpack_resource_dropped_attribute_count"
       ],
       "module": "cprofiles/cprof_decode_msgpack.qv",
       "package": "checkers/cprofiles-check"
@@ -30,7 +36,13 @@
         "cprof_decode_msgpack_create",
         "cprof_decode_msgpack_destroy",
         "unpack_context",
-        "unpack_profile_profile_id"
+        "unpack_profile_end_time_unix_nano",
+        "unpack_profile_mapping_id",
+        "unpack_profile_mapping_memory_limit",
+        "unpack_profile_mapping_memory_start",
+        "unpack_profile_profile_id",
+        "unpack_profile_start_time_unix_nano",
+        "unpack_resource_dropped_attribute_count"
       ],
       "module": "cprofiles/cprof_decode_msgpack.qv",
       "package": "checkers/cprofiles-check"

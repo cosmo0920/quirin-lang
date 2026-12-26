@@ -37,9 +37,13 @@
         "sqlite3_stmt_isexplain",
         "sqlite3_stmt_readonly",
         "sqlite3_stmt_status",
+        "sqlite3_value_bytes",
         "sqlite3_value_double",
+        "sqlite3_value_encoding",
         "sqlite3_value_int",
         "sqlite3_value_int64",
+        "sqlite3_value_nochange",
+        "sqlite3_value_subtype",
         "sqlite3_value_type"
       ],
       "package": "checkers/sqlite-check"
@@ -80,9 +84,13 @@
         "sqlite3_stmt_isexplain",
         "sqlite3_stmt_readonly",
         "sqlite3_stmt_status",
+        "sqlite3_value_bytes",
         "sqlite3_value_double",
+        "sqlite3_value_encoding",
         "sqlite3_value_int",
         "sqlite3_value_int64",
+        "sqlite3_value_nochange",
+        "sqlite3_value_subtype",
         "sqlite3_value_type"
       ],
       "package": "checkers/sqlite-check"
@@ -123,9 +131,13 @@
         "sqlite3_stmt_isexplain",
         "sqlite3_stmt_readonly",
         "sqlite3_stmt_status",
+        "sqlite3_value_bytes",
         "sqlite3_value_double",
+        "sqlite3_value_encoding",
         "sqlite3_value_int",
         "sqlite3_value_int64",
+        "sqlite3_value_nochange",
+        "sqlite3_value_subtype",
         "sqlite3_value_type"
       ],
       "package": "checkers/sqlite-check"
@@ -166,9 +178,13 @@
         "sqlite3_stmt_isexplain",
         "sqlite3_stmt_readonly",
         "sqlite3_stmt_status",
+        "sqlite3_value_bytes",
         "sqlite3_value_double",
+        "sqlite3_value_encoding",
         "sqlite3_value_int",
         "sqlite3_value_int64",
+        "sqlite3_value_nochange",
+        "sqlite3_value_subtype",
         "sqlite3_value_type"
       ],
       "package": "checkers/sqlite-check"
@@ -209,9 +225,13 @@
         "sqlite3_stmt_isexplain",
         "sqlite3_stmt_readonly",
         "sqlite3_stmt_status",
+        "sqlite3_value_bytes",
         "sqlite3_value_double",
+        "sqlite3_value_encoding",
         "sqlite3_value_int",
         "sqlite3_value_int64",
+        "sqlite3_value_nochange",
+        "sqlite3_value_subtype",
         "sqlite3_value_type"
       ],
       "package": "checkers/sqlite-check"
@@ -252,9 +272,13 @@
         "sqlite3_stmt_isexplain",
         "sqlite3_stmt_readonly",
         "sqlite3_stmt_status",
+        "sqlite3_value_bytes",
         "sqlite3_value_double",
+        "sqlite3_value_encoding",
         "sqlite3_value_int",
         "sqlite3_value_int64",
+        "sqlite3_value_nochange",
+        "sqlite3_value_subtype",
         "sqlite3_value_type"
       ],
       "package": "checkers/sqlite-check"
@@ -295,9 +319,13 @@
         "sqlite3_stmt_isexplain",
         "sqlite3_stmt_readonly",
         "sqlite3_stmt_status",
+        "sqlite3_value_bytes",
         "sqlite3_value_double",
+        "sqlite3_value_encoding",
         "sqlite3_value_int",
         "sqlite3_value_int64",
+        "sqlite3_value_nochange",
+        "sqlite3_value_subtype",
         "sqlite3_value_type"
       ],
       "package": "checkers/sqlite-check"
@@ -338,9 +366,13 @@
         "sqlite3_stmt_isexplain",
         "sqlite3_stmt_readonly",
         "sqlite3_stmt_status",
+        "sqlite3_value_bytes",
         "sqlite3_value_double",
+        "sqlite3_value_encoding",
         "sqlite3_value_int",
         "sqlite3_value_int64",
+        "sqlite3_value_nochange",
+        "sqlite3_value_subtype",
         "sqlite3_value_type"
       ],
       "package": "checkers/sqlite-check"
@@ -381,9 +413,13 @@
         "sqlite3_stmt_isexplain",
         "sqlite3_stmt_readonly",
         "sqlite3_stmt_status",
+        "sqlite3_value_bytes",
         "sqlite3_value_double",
+        "sqlite3_value_encoding",
         "sqlite3_value_int",
         "sqlite3_value_int64",
+        "sqlite3_value_nochange",
+        "sqlite3_value_subtype",
         "sqlite3_value_type"
       ],
       "package": "checkers/sqlite-check"
@@ -424,9 +460,13 @@
         "sqlite3_stmt_isexplain",
         "sqlite3_stmt_readonly",
         "sqlite3_stmt_status",
+        "sqlite3_value_bytes",
         "sqlite3_value_double",
+        "sqlite3_value_encoding",
         "sqlite3_value_int",
         "sqlite3_value_int64",
+        "sqlite3_value_nochange",
+        "sqlite3_value_subtype",
         "sqlite3_value_type"
       ],
       "package": "checkers/sqlite-check"
@@ -467,9 +507,13 @@
         "sqlite3_stmt_isexplain",
         "sqlite3_stmt_readonly",
         "sqlite3_stmt_status",
+        "sqlite3_value_bytes",
         "sqlite3_value_double",
+        "sqlite3_value_encoding",
         "sqlite3_value_int",
         "sqlite3_value_int64",
+        "sqlite3_value_nochange",
+        "sqlite3_value_subtype",
         "sqlite3_value_type"
       ],
       "package": "checkers/sqlite-check"
@@ -510,9 +554,13 @@
         "sqlite3_stmt_isexplain",
         "sqlite3_stmt_readonly",
         "sqlite3_stmt_status",
+        "sqlite3_value_bytes",
         "sqlite3_value_double",
+        "sqlite3_value_encoding",
         "sqlite3_value_int",
         "sqlite3_value_int64",
+        "sqlite3_value_nochange",
+        "sqlite3_value_subtype",
         "sqlite3_value_type"
       ],
       "package": "checkers/sqlite-check"

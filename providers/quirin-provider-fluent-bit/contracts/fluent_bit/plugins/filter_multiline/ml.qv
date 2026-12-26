@@ -14,3 +14,19 @@ contract {
     ensures normal resource_released(stream, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `cb_ml_exit` (`plugins/filter_multiline/ml.c:1162-1191`): returns `0`
+//   immediately if `!ctx`, otherwise destroys `ctx->m`, flushes pending
+//   partial messages, destroys `ctx->ml_streams` entries and `&ctx->mp_sbuf`,
+//   calls `flb_free(ctx)`, and returns `0`. Releases nullable `data` and
+//   borrows `config`.
+
+extern fn cb_ml_exit(data: ptr<mut, u8>,
+                     config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(data, nullable);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

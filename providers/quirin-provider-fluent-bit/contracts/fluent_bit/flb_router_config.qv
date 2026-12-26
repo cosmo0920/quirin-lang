@@ -294,3 +294,97 @@ contract {
     ensures normal resource_borrowed(signals);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AL2):
+// - `variant_to_bool` (`src/flb_router_config.c:90-116`, static, unique):
+//   validates `variant` as bool or `"true"`/`"false"` string, writing `*out`
+//   and returning `0` on match or `-1` otherwise. Borrows both arguments (`out`
+//   typed `ptr<mut, u8>` per LLP64 rule) and writes `out` on `return 0`.
+// - `field_allowed_for_logs` (`src/flb_router_config.c:118-135`, static,
+//   unique): read-only prefix check on `field`; returns `FLB_TRUE`/`FLB_FALSE`.
+// - `field_allowed_for_metrics` (`src/flb_router_config.c:137-154`, static,
+//   unique): read-only prefix check on `field`; returns `FLB_TRUE`/`FLB_FALSE`.
+// - `field_allowed_for_traces` (`src/flb_router_config.c:156-173`, static,
+//   unique): read-only prefix check on `field`; returns `FLB_TRUE`/`FLB_FALSE`.
+// - `validate_rule_field` (`src/flb_router_config.c:175-204`, static, unique):
+//   checks `field` against `signals` via the three `field_allowed_for_*`
+//   helpers; returns `FLB_TRUE`/`FLB_FALSE`. Borrows `field` and `signals`.
+// - `route_name_exists` (`src/flb_router_config.c:947-963`, static, unique):
+//   read-only walk of `routes` comparing each `route->name` against `name`;
+//   returns `FLB_TRUE`/`FLB_FALSE`. Borrows `routes` and `name`.
+// - `find_input_instance_by_index` (`src/flb_router_config.c:1134-1156`,
+//   static, unique): walks `&config->inputs` and returns the borrowed
+//   `struct flb_input_instance *` at `input_index` (owned by `config`) or
+//   `NULL`. Borrows `config` and `input_index`.
+// - `input_instance_already_selected` (`src/flb_router_config.c:1329-1350`,
+//   static, unique): read-only walk of `&config->input_routes` checking if any
+//   entry other than `current` references `candidate`; returns
+//   `FLB_TRUE`/`FLB_FALSE`. Borrows all three arguments.
+extern fn variant_to_bool(variant: ptr<mut, u8>,
+                          out: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(variant);
+    ensures normal resource_borrowed(out);
+    ensures normal resource_on_return(eq, 0, resource_written(out));
+    ensures normal resource_return_none();
+};
+
+extern fn field_allowed_for_logs(field: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(field);
+    ensures normal resource_return_none();
+};
+
+extern fn field_allowed_for_metrics(field: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(field);
+    ensures normal resource_return_none();
+};
+
+extern fn field_allowed_for_traces(field: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(field);
+    ensures normal resource_return_none();
+};
+
+extern fn validate_rule_field(field: ptr<const, u8>,
+                              signals: u32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(field);
+    ensures normal resource_borrowed(signals);
+    ensures normal resource_return_none();
+};
+
+extern fn route_name_exists(routes: ptr<mut, u8>,
+                            name: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(routes);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_none();
+};
+
+extern fn find_input_instance_by_index(config: ptr<mut, u8>,
+                                       input_index: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(input_index);
+    ensures normal resource_return_borrowed_from(config, nullable);
+};
+
+extern fn input_instance_already_selected(config: ptr<mut, u8>,
+                                          current: ptr<mut, u8>,
+                                          candidate: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(current);
+    ensures normal resource_borrowed(candidate);
+    ensures normal resource_return_none();
+};

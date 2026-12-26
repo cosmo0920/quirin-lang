@@ -4471,6 +4471,74 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         },
         ENGINE_FREED,
     ),
+    // Card AL10-OpenSSL-Wave-19.
+    entry(
+        "ENGINE_get_RSA",
+        "ENGINE_add",
+        "1.1.1",
+        DOC_1_1_1,
+        BorrowedResult(0, Nullable),
+    ),
+    // Card AL10-OpenSSL-Wave-19.
+    entry(
+        "ENGINE_get_destroy_function",
+        "ENGINE_add",
+        "1.1.1",
+        DOC_1_1_1,
+        Plain,
+    ),
+    // Card AL10-OpenSSL-Wave-19.
+    entry(
+        "ENGINE_get_finish_function",
+        "ENGINE_add",
+        "1.1.1",
+        DOC_1_1_1,
+        Plain,
+    ),
+    // Card AL10-OpenSSL-Wave-19.
+    entry("ENGINE_get_flags", "ENGINE_add", "1.1.1", DOC_1_1_1, Plain),
+    // Card AL10-OpenSSL-Wave-19.
+    entry(
+        "ENGINE_get_id",
+        "ENGINE_add",
+        "1.1.1",
+        DOC_1_1_1,
+        BorrowedResult(0, Nullable),
+    ),
+    // Card AL10-OpenSSL-Wave-19.
+    entry(
+        "ENGINE_get_init_function",
+        "ENGINE_add",
+        "1.1.1",
+        DOC_1_1_1,
+        Plain,
+    ),
+    // Card AL10-OpenSSL-Wave-19.
+    entry(
+        "ENGINE_get_name",
+        "ENGINE_add",
+        "1.1.1",
+        DOC_1_1_1,
+        BorrowedResult(0, Nullable),
+    ),
+    // Card AL10-OpenSSL-Wave-19.
+    entry(
+        "ENGINE_get_table_flags",
+        "ENGINE_add",
+        "1.1.1",
+        DOC_1_1_1,
+        Plain,
+    ),
+    // Card AL10-OpenSSL-Wave-19.
+    entry("ENGINE_set_flags", "ENGINE_add", "1.1.1", DOC_1_1_1, Plain),
+    // Card AL10-OpenSSL-Wave-19.
+    entry(
+        "ENGINE_set_table_flags",
+        "ENGINE_add",
+        "1.1.1",
+        DOC_1_1_1,
+        Plain,
+    ),
     entry(
         "ERR_clear_error",
         "ERR_clear_error",
@@ -5877,6 +5945,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         Plain,
     ),
     entry("SSL_get_error", "SSL_get_error", "1.0.2", DOC_1_0_2, Plain),
+    // Card AL10-OpenSSL-Wave-19.
+    entry(
+        "SSL_get_ex_data_X509_STORE_CTX_idx",
+        "SSL_CTX_set_verify",
+        "1.1.1",
+        DOC_1_1_1,
+        Plain,
+    ),
     // Card AI10-OpenSSL-Wave-16.
     entry(
         "SSL_get_max_early_data",
@@ -5956,6 +6032,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         "3.5",
         SINCE_1_0_1,
         BorrowedResult(0, Nullable),
+    ),
+    // Card AL10-OpenSSL-Wave-19.
+    entry(
+        "SSL_has_matching_session_id",
+        "SSL_CTX_set_generate_session_id",
+        "1.0.2",
+        SINCE_0_9_7,
+        Plain,
     ),
     // Card W4-OpenSSL-Batch.
     entry(

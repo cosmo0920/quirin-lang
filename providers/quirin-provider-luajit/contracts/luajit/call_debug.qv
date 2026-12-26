@@ -248,3 +248,18 @@ contract {
     ensures normal resource_borrowed(nargs);
     ensures normal resource_return_none();
 };
+
+// `lj_api.c:852-862`: pushes field `field` from the metatable of the object at
+// `idx` onto `L`'s stack, returning 1 if found or 0 otherwise.
+extern fn luaL_getmetafield(
+    L: ptr<mut, u8>,
+    idx: i32,
+    field: ptr<const, u8>
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(idx);
+    ensures normal resource_borrowed(field);
+    ensures normal resource_return_none();
+};

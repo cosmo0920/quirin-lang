@@ -384,3 +384,37 @@ contract {
     ensures normal resource_borrowed(pVal);
     ensures normal resource_return_none();
 };
+
+// `vdbeapi.c:201-203`: returns UTF-8 byte length of `pVal` without changing
+// ownership.
+extern fn sqlite3_value_bytes(pVal: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pVal);
+    ensures normal resource_return_none();
+};
+
+// `vdbeapi.c:216-219`: reads `pMem->eSubtype` if `MEM_Subtype` is set, else 0.
+extern fn sqlite3_value_subtype(pVal: ptr<mut, u8>) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pVal);
+    ensures normal resource_return_none();
+};
+
+// `vdbeapi.c:335-337`: reads `pVal->enc` text encoding identifier.
+extern fn sqlite3_value_encoding(pVal: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pVal);
+    ensures normal resource_return_none();
+};
+
+// `vdbeapi.c:340-342`: returns non-zero if `pVal` represents an unchanged
+// column in a virtual table `xUpdate` call.
+extern fn sqlite3_value_nochange(pVal: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pVal);
+    ensures normal resource_return_none();
+};

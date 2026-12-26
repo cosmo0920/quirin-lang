@@ -12,6 +12,7 @@
     },
     {
       "functions": [
+        "cat_scalar_value",
         "cmt_cat_copy_map",
         "cmt_cat_counter",
         "cmt_cat_exp_histogram",
@@ -19,9 +20,14 @@
         "cmt_cat_histogram",
         "cmt_cat_summary",
         "cmt_cat_untyped",
+        "cmt_opts_compare",
+        "copy_point_metadata",
         "init_family",
         "label_keys_match",
-        "sample_labels_match"
+        "map_has_label_key",
+        "same_data_point",
+        "sample_labels_match",
+        "units_compatible"
       ],
       "module": "cmetrics/cmt_cat.qv",
       "package": "checkers/cmetrics-check"
@@ -734,6 +740,17 @@
         "u64"
       ],
       "result": "u64",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "cat_scalar_value",
+      "module": "cmetrics/cmt_cat.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
       "variadic": false
     },
     {
@@ -2357,6 +2374,17 @@
       "variadic": false
     },
     {
+      "arity": 2,
+      "function": "cmt_opts_compare",
+      "module": "cmetrics/cmt_cat.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
       "arity": 1,
       "function": "cmt_opts_exit",
       "module": "cmetrics/resource_metrics.qv",
@@ -2642,6 +2670,17 @@
       "arity": 2,
       "function": "compare_ids",
       "module": "cmetrics/cmt_otlp_metadata.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "copy_point_metadata",
+      "module": "cmetrics/cmt_cat.qv",
       "parameters": [
         "ptr<mut, u8>",
         "ptr<mut, u8>"
@@ -3175,6 +3214,17 @@
       "variadic": false
     },
     {
+      "arity": 2,
+      "function": "map_has_label_key",
+      "module": "cmetrics/cmt_cat.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
       "arity": 5,
       "function": "map_metric_get_unlocked",
       "module": "cmetrics/resource_map.qv",
@@ -3547,6 +3597,17 @@
       "variadic": false
     },
     {
+      "arity": 2,
+      "function": "same_data_point",
+      "module": "cmetrics/cmt_cat.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
       "arity": 3,
       "function": "sample_labels_match",
       "module": "cmetrics/cmt_cat.qv",
@@ -3582,6 +3643,17 @@
         "usize"
       ],
       "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "units_compatible",
+      "module": "cmetrics/cmt_cat.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
       "variadic": false
     },
     {

@@ -29,3 +29,18 @@ contract {
     ensures normal resource_borrowed(ctx);
     ensures normal resource_return_borrowed_from(cstats, nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `cb_cpu_exit` (`plugins/in_cpu/cpu.c:620-637`): unconditionally
+//   dereferences `ctx` (`data`), destroys `&ctx->log_encoder`, frees
+//   `snap_a`, `snap_b`, and `ctx`, and returns `0`. Releases non-NULL `data`
+//   and borrows `config`.
+
+extern fn cb_cpu_exit(data: ptr<mut, u8>,
+                      config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(data, nonnull);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

@@ -62,3 +62,18 @@ contract {
     ensures normal resource_borrowed(ctx);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `flb_systemd_db_sanitize` (`plugins/in_systemd/systemd_db.c:53-82`):
+//   counts rows in `in_systemd_cursor` via `flb_sqldb_query` and deletes
+//   duplicate rows when `qs.rows > 1`, without allocating or freeing
+//   resources. Borrows `db` and `ins`.
+
+extern fn flb_systemd_db_sanitize(db: ptr<mut, u8>,
+                                  ins: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(db);
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_none();
+};

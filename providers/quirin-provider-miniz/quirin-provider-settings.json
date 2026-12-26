@@ -28,6 +28,7 @@
         "mz_zip_get_central_dir_size",
         "mz_zip_get_cfile",
         "mz_zip_is_zip64",
+        "mz_zip_read_archive_data",
         "mz_zip_reader_extract_file_to_mem",
         "mz_zip_reader_extract_file_to_mem_no_alloc",
         "mz_zip_reader_extract_iter_read",
@@ -41,6 +42,9 @@
         "mz_zip_reader_is_file_supported",
         "mz_zip_reader_locate_file",
         "mz_zip_reader_locate_file_v2",
+        "mz_zip_validate_archive",
+        "mz_zip_validate_file",
+        "mz_zip_validate_mem_archive",
         "mz_zip_zero_struct",
         "tdefl_compress_mem_to_heap",
         "tdefl_compress_mem_to_mem",
@@ -66,7 +70,7 @@
     "name": "quirin-provider-miniz",
     "namespace": "miniz",
     "published": {
-      "miniz/miniz.qv": "721146cb1e002b8738dfacdd7f7ccfea03c71e61c04da3f1bac64967221b0c3f"
+      "miniz/miniz.qv": "dcd8013c6ab68bd84c7bc4c098c80b73b15c202aeaca6f2d9fb497ee37aa7eed"
     },
     "resource_view": [
       "miniz/miniz.qv"
@@ -360,6 +364,19 @@
       "variadic": false
     },
     {
+      "arity": 4,
+      "function": "mz_zip_read_archive_data",
+      "module": "miniz/miniz.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u64",
+        "ptr<mut, u8>",
+        "usize"
+      ],
+      "result": "usize",
+      "variadic": false
+    },
+    {
       "arity": 5,
       "function": "mz_zip_reader_extract_file_to_mem",
       "module": "miniz/miniz.qv",
@@ -520,6 +537,42 @@
         "ptr<mut, u8>",
         "ptr<const, u8>",
         "ptr<const, u8>",
+        "u32",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "mz_zip_validate_archive",
+      "module": "miniz/miniz.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u32"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "mz_zip_validate_file",
+      "module": "miniz/miniz.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u32",
+        "u32"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 4,
+      "function": "mz_zip_validate_mem_archive",
+      "module": "miniz/miniz.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "usize",
         "u32",
         "ptr<mut, u8>"
       ],

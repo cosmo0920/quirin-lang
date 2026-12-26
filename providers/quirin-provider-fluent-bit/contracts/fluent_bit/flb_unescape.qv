@@ -142,3 +142,74 @@ contract {
     ensures normal resource_borrowed(unesc_buf);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AL3):
+// Static UTF-8/escape helpers in `src/flb_unescape.c` (all unique across the
+// tree; none allocates, frees, retains pointers, or invokes callbacks):
+// - `octal_digit` (`src/flb_unescape.c:28-31`): pure character range predicate.
+// - `hex_digit` (`src/flb_unescape.c:33-38`): pure character range predicate.
+// - `u8_wc_toutf8` (`src/flb_unescape.c:40-65`): encodes Unicode code point
+//   `ch` into caller-owned `dest` and returns byte count (`0..4`).
+// - `u8_high_surrogate` (`src/flb_unescape.c:67-69`): pure `uint32_t` range
+//   predicate.
+// - `u8_low_surrogate` (`src/flb_unescape.c:71-73`): pure `uint32_t` range
+//   predicate.
+// - `u8_combine_surrogates` (`src/flb_unescape.c:75-77`): pure surrogate-pair
+//   combiner returning `uint32_t`.
+// - `u8_read_escape_sequence` (`src/flb_unescape.c:81-183`): parses an escape
+//   sequence from `str[0..size]`, writes the decoded `uint32_t` into `*dest`,
+//   and returns the number of input characters consumed.
+extern fn octal_digit(c: i8) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_return_none();
+};
+
+extern fn hex_digit(c: i8) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_return_none();
+};
+
+extern fn u8_wc_toutf8(dest: ptr<mut, u8>, ch: u32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(dest);
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_return_none();
+};
+
+extern fn u8_high_surrogate(ch: u32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_return_none();
+};
+
+extern fn u8_low_surrogate(ch: u32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ch);
+    ensures normal resource_return_none();
+};
+
+extern fn u8_combine_surrogates(high: u32, low: u32) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(high);
+    ensures normal resource_borrowed(low);
+    ensures normal resource_return_none();
+};
+
+extern fn u8_read_escape_sequence(str: ptr<const, u8>,
+                                  size: i32,
+                                  dest: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(str);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_borrowed(dest);
+    ensures normal resource_return_none();
+};

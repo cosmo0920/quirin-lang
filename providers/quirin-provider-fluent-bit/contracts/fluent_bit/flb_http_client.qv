@@ -636,3 +636,19 @@ contract {
     ensures normal resource_borrowed(c);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AL1):
+// - `flb_http_get_response_data` (`src/flb_http_client.c:2044-2189`,
+//   `include/fluent-bit/flb_http_client.h:430`): optionally consumes
+//   `bytes_consumed` from `c->resp`, reads response bytes from `c->u_conn`
+//   into `c->resp.data` (growing buffer as needed via `flb_http_buffer_increase`),
+//   and parses via `process_data(c)`; borrows `c` and `bytes_consumed` and
+//   returns an HTTP status code.
+extern fn flb_http_get_response_data(c: ptr<mut, u8>,
+                                     bytes_consumed: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_borrowed(bytes_consumed);
+    ensures normal resource_return_none();
+};

@@ -212,3 +212,43 @@ contract {
     ensures normal resource_borrowed(map);
     ensures normal resource_return_borrowed_from(ctx, nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `nginx_key_equals` (`plugins/in_nginx_exporter_metrics/nginx.c:203-209`):
+//   pure byte comparison of `key` against NUL-terminated `name`; borrows both
+//   arguments and returns `0` or `1`.
+// - `nginx_parse_upstream_state`
+//   (`plugins/in_nginx_exporter_metrics/nginx.c:212-230`): maps a msgpack
+//   string `value` to a numeric state written to `*state` and returns `0` or
+//   `-1`; borrows `value` and `state`.
+// - `nginx_exit` (`plugins/in_nginx_exporter_metrics/nginx.c:2603-2614`):
+//   returns `0` immediately if `data == NULL`, otherwise delegates to
+//   `nginx_ctx_destroy(ctx)` which frees `ctx`, and returns `0`. Releases
+//   nullable `data` and borrows `config`.
+
+extern fn nginx_key_equals(key: ptr<const, u8>,
+                           name: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_none();
+};
+
+extern fn nginx_parse_upstream_state(value: ptr<const, u8>,
+                                     state: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(state);
+    ensures normal resource_return_none();
+};
+
+extern fn nginx_exit(data: ptr<mut, u8>,
+                     config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(data, nullable);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

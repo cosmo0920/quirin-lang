@@ -276,3 +276,35 @@ contract {
     ensures normal resource_borrowed(r);
     ensures normal resource_return_interior(L, nullable);
 };
+
+// `lib_aux.c:220-231`: appends `l` bytes from `s` into caller-owned buffer `B`.
+extern fn luaL_addlstring(
+    B: ptr<mut, u8>,
+    s: ptr<const, u8>,
+    l: usize
+) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(B);
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(l);
+    ensures normal resource_return_none();
+};
+
+// `lib_aux.c:233-236`: appends NUL-terminated string `s` into buffer `B`.
+extern fn luaL_addstring(B: ptr<mut, u8>, s: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(B);
+    ensures normal resource_borrowed(s);
+    ensures normal resource_return_none();
+};
+
+// `lib_aux.c:245-259`: pops top stack value from `B->L` and appends its string
+// representation into buffer `B`.
+extern fn luaL_addvalue(B: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(B);
+    ensures normal resource_return_none();
+};

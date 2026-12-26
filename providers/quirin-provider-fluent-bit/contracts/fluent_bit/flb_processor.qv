@@ -441,3 +441,97 @@ contract {
     ensures normal resource_released(ins, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AL2):
+// - `processor_metrics_scope` (`src/flb_processor.c:80-90`, static, unique):
+//   reads `proc->source_plugin_type` and returns a static string literal
+//   (`"input"`, `"output"`, or `"unknown"`). Borrows `proc`.
+// - `processor_metrics_context` (`src/flb_processor.c:113-131`, static,
+//   unique): reads `proc->source_plugin_type` and `proc->data`, returning the
+//   borrowed `struct cmt *` owned by the source instance or `NULL`. Borrows
+//   `proc`.
+// - `processor_signal_type_to_string` (`src/flb_processor.c:134-150`, static,
+//   unique): maps `signal_type` to a static string literal. Borrows
+//   `signal_type`.
+// - `processor_hold_parent` (`src/flb_processor.c:264-270`, static, unique):
+//   returns `NULL` if `ins == NULL || ins->pu == NULL`, else `ins->pu->parent`
+//   (borrowed from `ins`). Borrows `ins`.
+// - `processor_hold_prepare` (`src/flb_processor.c:287-309`, static, unique):
+//   initializes zero-valued counter/gauge series on `proc->cmt_*` using
+//   stack-local labels and returns `0` or `-1`. Borrows `ins`.
+// - `processor_hold_valid` (`src/flb_processor.c:330-338`, static, unique):
+//   read-only predicate on `ins` and its parent processor; returns `0` or `1`.
+//   Borrows `ins`.
+// - `processor_log_begin` (`src/flb_processor.c:397-402`, static, unique):
+//   updates `ins->log_callback_active`, `ins->log_hold_limit`, and
+//   `ins->log_held_delta`. Borrows `ins` and `records`.
+// - `processor_log_end` (`src/flb_processor.c:404-408`, static, unique):
+//   clears `ins->log_callback_active` and returns `ins->log_held_delta`.
+//   Borrows `ins`.
+// - `chunk_has_group_markers` (`src/flb_processor.c:1909-1924`, static,
+//   unique): read-only walk of `&chunk->records` checking for log group
+//   start/end markers; returns `FLB_TRUE` or `FLB_FALSE`. Borrows `chunk`.
+extern fn processor_metrics_scope(proc: ptr<mut, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(proc);
+    ensures normal resource_return_none();
+};
+
+extern fn processor_metrics_context(proc: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(proc);
+    ensures normal resource_return_borrowed_from(proc, nullable);
+};
+
+extern fn processor_signal_type_to_string(signal_type: i32) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(signal_type);
+    ensures normal resource_return_none();
+};
+
+extern fn processor_hold_parent(ins: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_borrowed_from(ins, nullable);
+};
+
+extern fn processor_hold_prepare(ins: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_none();
+};
+
+extern fn processor_hold_valid(ins: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_none();
+};
+
+extern fn processor_log_begin(ins: ptr<mut, u8>,
+                              records: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(records);
+    ensures normal resource_return_none();
+};
+
+extern fn processor_log_end(ins: ptr<mut, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_none();
+};
+
+extern fn chunk_has_group_markers(chunk: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(chunk);
+    ensures normal resource_return_none();
+};

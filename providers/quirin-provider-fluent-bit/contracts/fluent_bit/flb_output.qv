@@ -359,3 +359,15 @@ contract {
     ensures normal resource_borrowed(out_ins);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AL2):
+// - `output_throttle_has_pending` (`src/flb_output.c:91-104`, static, unique):
+//   read-only inspection of `ins->throttle_deferred_count`, `ins->flags`, and
+//   `ins->singleplex_queue` lists; returns `FLB_TRUE` or `FLB_FALSE`. Borrows
+//   `ins`.
+extern fn output_throttle_has_pending(ins: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_none();
+};

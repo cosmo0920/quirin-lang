@@ -413,8 +413,8 @@
       "sha256": "dca42445a4aef614e727e7dbc2abf5038c6855f124ba2f831ebba802dcf8506f"
     },
     "msgpack/unpack.qv": {
-      "clause_count": 92,
-      "declaration_count": 27,
+      "clause_count": 102,
+      "declaration_count": 31,
       "declarations": [
         {
           "clauses": 3,
@@ -768,13 +768,52 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 2,
+          "name": "msgpack_version_major",
+          "resource_mode": {
+            "parameters": [],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 2,
+          "name": "msgpack_version_minor",
+          "resource_mode": {
+            "parameters": [],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 2,
+          "name": "msgpack_version_revision",
+          "resource_mode": {
+            "parameters": [],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "msgpack_object_to_timestamp",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "0ae95b04a22ee1e65c15023ae01ff7420869523ea882110c560b8873d0ba841f"
+      "sha256": "eb4206554e3d42f3a6671d60c50b7df87c7dc73ad1e4c2735192c80cdbdbe893"
     }
   },
   "outer_view": [],

@@ -225,3 +225,39 @@ contract {
     ensures normal resource_borrowed(context_type);
     ensures normal resource_return_borrowed_from(record, nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AL2):
+// - `get_object_variant` (`src/flb_router_condition.c:35-42`, static inline,
+//   unique): returns `NULL` if `!object`, else `object->variant` (borrowed
+//   from `object`). Borrows `object`.
+// - `get_otel_scope_metadata_variant` (`src/flb_router_condition.c:110-121`,
+//   static, unique): looks up the `"scope"` kvlist container in `record` via
+//   `get_otel_container_variant`, returning a borrowed `struct cfl_variant *`
+//   owned by `record` or `NULL`. Borrows `record`.
+// - `route_logs_get_variant` (`src/flb_router_condition.c:124-152`, static,
+//   unique): dispatches on `rule->context` to fetch the target
+//   `struct cfl_variant *` from `ctx` (`struct flb_mp_chunk_record *`) or
+//   returns `NULL`. Borrows `rule` and `ctx`; returned pointer is borrowed
+//   from `ctx`.
+extern fn get_object_variant(object: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(object);
+    ensures normal resource_return_borrowed_from(object, nullable);
+};
+
+extern fn get_otel_scope_metadata_variant(record: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(record);
+    ensures normal resource_return_borrowed_from(record, nullable);
+};
+
+extern fn route_logs_get_variant(rule: ptr<mut, u8>,
+                                 ctx: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(rule);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_borrowed_from(ctx, nullable);
+};

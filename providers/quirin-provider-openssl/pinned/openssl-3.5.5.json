@@ -347,12 +347,48 @@
    "declaration": "int ENGINE_free(ENGINE *e)",
    "header": "/usr/include/openssl/engine.h"
   },
+  "ENGINE_get_RSA": {
+   "declaration": "const RSA_METHOD *ENGINE_get_RSA(const ENGINE *e)",
+   "header": "/usr/include/openssl/engine.h"
+  },
+  "ENGINE_get_destroy_function": {
+   "declaration": "ENGINE_GEN_INT_FUNC_PTR ENGINE_get_destroy_function(const ENGINE *e)",
+   "header": "/usr/include/openssl/engine.h"
+  },
+  "ENGINE_get_finish_function": {
+   "declaration": "ENGINE_GEN_INT_FUNC_PTR ENGINE_get_finish_function(const ENGINE *e)",
+   "header": "/usr/include/openssl/engine.h"
+  },
+  "ENGINE_get_flags": {
+   "declaration": "int ENGINE_get_flags(const ENGINE *e)",
+   "header": "/usr/include/openssl/engine.h"
+  },
+  "ENGINE_get_id": {
+   "declaration": "const char *ENGINE_get_id(const ENGINE *e)",
+   "header": "/usr/include/openssl/engine.h"
+  },
+  "ENGINE_get_init_function": {
+   "declaration": "ENGINE_GEN_INT_FUNC_PTR ENGINE_get_init_function(const ENGINE *e)",
+   "header": "/usr/include/openssl/engine.h"
+  },
+  "ENGINE_get_name": {
+   "declaration": "const char *ENGINE_get_name(const ENGINE *e)",
+   "header": "/usr/include/openssl/engine.h"
+  },
+  "ENGINE_get_table_flags": {
+   "declaration": "unsigned int ENGINE_get_table_flags(void)",
+   "header": "/usr/include/openssl/engine.h"
+  },
   "ENGINE_set_destroy_function": {
    "declaration": "int ENGINE_set_destroy_function(ENGINE *e, ENGINE_GEN_INT_FUNC_PTR destroy_f)",
    "header": "/usr/include/openssl/engine.h"
   },
   "ENGINE_set_finish_function": {
    "declaration": "int ENGINE_set_finish_function(ENGINE *e, ENGINE_GEN_INT_FUNC_PTR finish_f)",
+   "header": "/usr/include/openssl/engine.h"
+  },
+  "ENGINE_set_flags": {
+   "declaration": "int ENGINE_set_flags(ENGINE *e, int flags)",
    "header": "/usr/include/openssl/engine.h"
   },
   "ENGINE_set_init_function": {
@@ -365,6 +401,10 @@
   },
   "ENGINE_set_pkey_meths": {
    "declaration": "int ENGINE_set_pkey_meths(ENGINE *e, ENGINE_PKEY_METHS_PTR f)",
+   "header": "/usr/include/openssl/engine.h"
+  },
+  "ENGINE_set_table_flags": {
+   "declaration": "void ENGINE_set_table_flags(unsigned int flags)",
    "header": "/usr/include/openssl/engine.h"
   },
   "ERR_clear_error": {
@@ -1127,6 +1167,10 @@
    "declaration": "int SSL_get_error(const SSL *s, int ret_code)",
    "header": "/usr/include/openssl/ssl.h"
   },
+  "SSL_get_ex_data_X509_STORE_CTX_idx": {
+   "declaration": "int SSL_get_ex_data_X509_STORE_CTX_idx(void)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
   "SSL_get_max_early_data": {
    "declaration": "uint32_t SSL_get_max_early_data(const SSL *s)",
    "header": "/usr/include/openssl/ssl.h"
@@ -1165,6 +1209,10 @@
   },
   "SSL_get_srp_username": {
    "declaration": "char *SSL_get_srp_username(SSL *s)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
+  "SSL_has_matching_session_id": {
+   "declaration": "int SSL_has_matching_session_id(const SSL *s, const unsigned char *id, unsigned int id_len)",
    "header": "/usr/include/openssl/ssl.h"
   },
   "SSL_is_server": {

@@ -63,3 +63,181 @@ contract {
     ensures normal resource_callback_slot_invoked(e, engine_st.engine_pkey_meths, e, supplied_nullable, supplied_nullable, _);
     ensures normal resource_return_none();
 };
+
+// Card AL10-OpenSSL-Wave-19. ENGINE_get_destroy_function:
+// https://docs.openssl.org/1.1.1/man3/ENGINE_add/ (also 3.0, 3.5; in
+// `doc-snapshots.json`; 1.0.2 is HTTP 404). No HISTORY version names its
+// introduction (3.5 notes deprecation in 3.0), so the bound is `documented
+// "1.1.1"`. DESCRIPTION (3.5): retrieves the destroy callback function pointer
+// configured on `e`, or NULL if none is set. Borrows `e`, returns a function
+// pointer (`fnptr`), transfers or returns no custody, invokes no callbacks.
+// Pinned prototype: `ENGINE_GEN_INT_FUNC_PTR ENGINE_get_destroy_function(const ENGINE *e)`
+// (openssl/engine.h).
+extern fn ENGINE_get_destroy_function(e: ptr<const, u8>) -> fnptr
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(e);
+    ensures normal resource_return_none();
+};
+
+// Card AL10-OpenSSL-Wave-19. ENGINE_get_finish_function:
+// https://docs.openssl.org/1.1.1/man3/ENGINE_add/ (also 3.0, 3.5; in
+// `doc-snapshots.json`). No HISTORY version names its introduction (3.5 notes
+// deprecation in 3.0), so the bound is `documented "1.1.1"`. DESCRIPTION
+// (3.5): retrieves the finish callback function pointer configured on `e`, or
+// NULL if none is set. Borrows `e`, returns a function pointer (`fnptr`),
+// transfers or returns no custody, invokes no callbacks.
+// Pinned prototype: `ENGINE_GEN_INT_FUNC_PTR ENGINE_get_finish_function(const ENGINE *e)`
+// (openssl/engine.h).
+extern fn ENGINE_get_finish_function(e: ptr<const, u8>) -> fnptr
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(e);
+    ensures normal resource_return_none();
+};
+
+// Card AL10-OpenSSL-Wave-19. ENGINE_get_init_function:
+// https://docs.openssl.org/1.1.1/man3/ENGINE_add/ (also 3.0, 3.5; in
+// `doc-snapshots.json`). No HISTORY version names its introduction (3.5 notes
+// deprecation in 3.0), so the bound is `documented "1.1.1"`. DESCRIPTION
+// (3.5): retrieves the init callback function pointer configured on `e`, or
+// NULL if none is set. Borrows `e`, returns a function pointer (`fnptr`),
+// transfers or returns no custody, invokes no callbacks.
+// Pinned prototype: `ENGINE_GEN_INT_FUNC_PTR ENGINE_get_init_function(const ENGINE *e)`
+// (openssl/engine.h).
+extern fn ENGINE_get_init_function(e: ptr<const, u8>) -> fnptr
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(e);
+    ensures normal resource_return_none();
+};
+
+// Card AL10-OpenSSL-Wave-19. ENGINE_get_flags:
+// https://docs.openssl.org/1.1.1/man3/ENGINE_add/ (also 3.0, 3.5; in
+// `doc-snapshots.json`). No HISTORY version names its introduction (3.5 notes
+// deprecation in 3.0), so the bound is `documented "1.1.1"`. DESCRIPTION
+// (3.5): returns the integer flags bitmask configured on `e`. Borrows `e`,
+// returns a scalar `i32`, transfers or returns no custody, invokes no
+// callbacks.
+// Pinned prototype: `int ENGINE_get_flags(const ENGINE *e)` (openssl/engine.h).
+extern fn ENGINE_get_flags(e: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(e);
+    ensures normal resource_return_none();
+};
+
+// Card AL10-OpenSSL-Wave-19. ENGINE_set_flags:
+// https://docs.openssl.org/1.1.1/man3/ENGINE_add/ (also 3.0, 3.5; in
+// `doc-snapshots.json`). No HISTORY version names its introduction (3.5 notes
+// deprecation in 3.0), so the bound is `documented "1.1.1"`. DESCRIPTION
+// (3.5): sets the integer flags bitmask on `e`. Borrows `e` and `flags`,
+// returns a scalar `i32`, transfers or returns no custody, invokes no
+// callbacks.
+// Pinned prototype: `int ENGINE_set_flags(ENGINE *e, int flags)`
+// (openssl/engine.h).
+extern fn ENGINE_set_flags(e: ptr<mut, u8>, flags: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(e);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_return_none();
+};
+
+// Card AL10-OpenSSL-Wave-19. ENGINE_get_table_flags:
+// https://docs.openssl.org/1.1.1/man3/ENGINE_add/ (also 3.0, 3.5; in
+// `doc-snapshots.json`). No HISTORY version names its introduction (3.5 notes
+// deprecation in 3.0), so the bound is `documented "1.1.1"`. DESCRIPTION
+// (3.5): returns the global ENGINE table flags bitmask. Takes no arguments,
+// returns a scalar `u32`, transfers or returns no custody, invokes no
+// callbacks.
+// Pinned prototype: `unsigned int ENGINE_get_table_flags(void)`
+// (openssl/engine.h).
+extern fn ENGINE_get_table_flags() -> u32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_return_none();
+};
+
+// Card AL10-OpenSSL-Wave-19. ENGINE_set_table_flags:
+// https://docs.openssl.org/1.1.1/man3/ENGINE_add/ (also 3.0, 3.5; in
+// `doc-snapshots.json`). No HISTORY version names its introduction (3.5 notes
+// deprecation in 3.0), so the bound is `documented "1.1.1"`. DESCRIPTION
+// (3.5): sets the global ENGINE table flags bitmask. Borrows `flags`, returns
+// `unit`, transfers or returns no custody, invokes no callbacks.
+// Pinned prototype: `void ENGINE_set_table_flags(unsigned int flags)`
+// (openssl/engine.h).
+extern fn ENGINE_set_table_flags(flags: u32) -> unit
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_return_none();
+};
+
+// Card AL10-OpenSSL-Wave-19. ENGINE_get_id:
+// https://docs.openssl.org/1.1.1/man3/ENGINE_add/ (also 3.0, 3.5; in
+// `doc-snapshots.json`). No HISTORY version names its introduction (3.5 notes
+// deprecation in 3.0), so the bound is `documented "1.1.1"`. DESCRIPTION
+// (3.5): returns the internal identifier string stored on `e`, or NULL if
+// unset. Borrowed internal pointer owned by `e`; caller owes nothing and must
+// not free it. Invokes no callbacks.
+// Pinned prototype: `const char *ENGINE_get_id(const ENGINE *e)`
+// (openssl/engine.h).
+extern fn ENGINE_get_id(e: ptr<const, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(e);
+    ensures normal resource_return_borrowed_from(e, nullable);
+};
+
+// Card AL10-OpenSSL-Wave-19. ENGINE_get_name:
+// https://docs.openssl.org/1.1.1/man3/ENGINE_add/ (also 3.0, 3.5; in
+// `doc-snapshots.json`). No HISTORY version names its introduction (3.5 notes
+// deprecation in 3.0), so the bound is `documented "1.1.1"`. DESCRIPTION
+// (3.5): returns the internal name string stored on `e`, or NULL if unset.
+// Borrowed internal pointer owned by `e`; caller owes nothing and must not
+// free it. Invokes no callbacks.
+// Pinned prototype: `const char *ENGINE_get_name(const ENGINE *e)`
+// (openssl/engine.h).
+extern fn ENGINE_get_name(e: ptr<const, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(e);
+    ensures normal resource_return_borrowed_from(e, nullable);
+};
+
+// Card AL10-OpenSSL-Wave-19. ENGINE_get_RSA:
+// https://docs.openssl.org/1.1.1/man3/ENGINE_add/ (also 3.0, 3.5; in
+// `doc-snapshots.json`). No HISTORY version names its introduction (3.5 notes
+// deprecation in 3.0), so the bound is `documented "1.1.1"`. DESCRIPTION
+// (3.5): returns the `RSA_METHOD` pointer registered on `e`, or NULL if unset.
+// Borrowed internal pointer owned by `e`; caller owes nothing and must not
+// free it. Invokes no callbacks.
+// Pinned prototype: `const RSA_METHOD *ENGINE_get_RSA(const ENGINE *e)`
+// (openssl/engine.h).
+extern fn ENGINE_get_RSA(e: ptr<const, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(e);
+    ensures normal resource_return_borrowed_from(e, nullable);
+};

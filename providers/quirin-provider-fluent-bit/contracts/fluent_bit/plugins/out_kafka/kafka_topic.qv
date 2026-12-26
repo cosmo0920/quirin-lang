@@ -74,3 +74,18 @@ contract {
     ensures normal resource_borrowed(ctx);
     ensures normal resource_return_borrowed_from(ctx, nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `topic_create` (`plugins/out_kafka/kafka_topic.c:30-61`): allocates a
+//   `struct flb_kafka_topic` (freeing temporaries on every error path), links
+//   it into `ctx->topics`, and returns a nullable pointer borrowed from `ctx`;
+//   borrows `name` and `ctx`.
+
+extern fn topic_create(name: ptr<mut, u8>,
+                       ctx: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_borrowed_from(ctx, nullable);
+};

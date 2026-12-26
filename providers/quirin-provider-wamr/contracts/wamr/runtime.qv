@@ -317,3 +317,30 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_return_none();
 };
+
+// `wasm_runtime_common.c:955-966`: returns current format version constant for
+// `package_type` (`Wasm_Module_Bytecode` or `Wasm_Module_AoT`, else 0).
+extern fn wasm_runtime_get_current_package_version(package_type: u32) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(package_type);
+    ensures normal resource_return_none();
+};
+
+// `wasm_runtime_common.c:840-868`: checks whether `running_mode` is compiled
+// into this WAMR build.
+extern fn wasm_runtime_is_running_mode_supported(running_mode: u32) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(running_mode);
+    ensures normal resource_return_none();
+};
+
+// `wasm_runtime_common.c:871-878`: sets global `runtime_running_mode` if
+// `running_mode` is supported, returning true on success.
+extern fn wasm_runtime_set_default_running_mode(running_mode: u32) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(running_mode);
+    ensures normal resource_return_none();
+};

@@ -78,3 +78,19 @@ contract {
     ensures normal resource_borrowed(config);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `flb_ecs_metadata_buffer_init` (`plugins/filter_ecs/ecs.c:318-348`):
+//   unpacks `meta->buf` into a local `msgpack_unpacked`, destroys it and
+//   returns `-1` on unpack or non-map error, or transfers it into
+//   `meta->unpacked` with `meta->free_packer = FLB_TRUE` and returns `0`.
+//   Borrows `ctx` and `meta`.
+
+extern fn flb_ecs_metadata_buffer_init(ctx: ptr<mut, u8>,
+                                       meta: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(meta);
+    ensures normal resource_return_none();
+};

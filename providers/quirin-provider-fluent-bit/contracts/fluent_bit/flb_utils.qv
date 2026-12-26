@@ -587,3 +587,150 @@ contract {
     ensures normal resource_borrowed(uri_part);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AL3):
+// Top-level utility, string, version, sosreport, and typecast functions (all
+// unique across the tree; no callbacks):
+// - `flb_str_emptyval` (`include/fluent-bit/flb_str.h:50-56`, `static inline`):
+//   returns `FLB_TRUE` when `s != NULL && strcmp(s, "") == 0`, else
+//   `FLB_FALSE`. Borrows `s`.
+// - `flb_rtrim` (`include/fluent-bit/flb_str.h:64-74`, `static inline`):
+//   trims trailing `c` characters from `str` and returns a fresh `flb_strndup`
+//   copy (caller-owned, freed by `flb_free`) or `NULL`. Borrows `str` and `c`.
+// - `flb_version_banner` (`include/fluent-bit/flb_version.h:57-94`,
+//   `static inline`): prints the version banner to `stderr`. No allocations,
+//   frees, or pointer parameters.
+// - `print_key` (`src/flb_sosreport.c:35-38`, `static`): prints `key`.
+// - `print_kv` (`src/flb_sosreport.c:40-44`, `static`): prints `key` and `val`.
+// - `input_flags` (`src/flb_sosreport.c:70-81`, `static`): prints flag labels.
+// - `print_host` (`src/flb_sosreport.c:83-97`, `static`): prints `host` fields.
+// - `print_properties` (`src/flb_sosreport.c:99-108`, `static`): iterates
+//   `props` and prints each `flb_kv`.
+// - `flb_sosreport` (`src/flb_sosreport.c:166-322`,
+//   `include/fluent-bit/flb_sosreport.h`): formats and prints diagnostic info
+//   from `config`, returning `0`. Borrows `config`.
+// - `flb_typecast_str_to_type_t` (`src/flb_typecast.c:28-50`,
+//   `include/fluent-bit/flb_typecast.h:55`): maps `type_str[0..type_len]` to a
+//   `flb_typecast_type_t` enum value (`u32`). Borrows `type_str` and
+//   `type_len`.
+// - `flb_typecast_type_t_to_str` (`src/flb_typecast.c:52-71`,
+//   `include/fluent-bit/flb_typecast.h:56`): returns a static string literal
+//   describing `type_id`. Borrows `type_id`.
+// - `flb_typecast_rule_create` (`src/flb_typecast.c:352-383`,
+//   `include/fluent-bit/flb_typecast.h:58-59`): allocates `struct
+//   flb_typecast_rule` via `flb_malloc`, destroys it on invalid `from_type`/
+//   `to_type`, and returns the caller-owned rule (freed by
+//   `flb_typecast_rule_destroy`) or `NULL`. Borrows all arguments.
+// - `flb_typecast_rule_destroy` (`src/flb_typecast.c:342-350`,
+//   `include/fluent-bit/flb_typecast.h:57`): null-guarded `flb_free(rule)`,
+//   returning `0`. Releases nullable `rule`.
+// - `flb_typecast_value_destroy` (`src/flb_typecast.c:458-470`,
+//   `include/fluent-bit/flb_typecast.h:60`): null-guarded teardown of
+//   `val->val.str` (when `FLB_TYPECAST_TYPE_STR`) and `flb_free(val)`,
+//   returning `0`. Releases nullable `val`.
+extern fn flb_str_emptyval(s: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(s);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_rtrim(str: ptr<const, u8>, c: i8) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(str);
+    ensures normal resource_borrowed(c);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_version_banner() -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+extern fn print_key(key: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(key);
+    ensures normal resource_return_none();
+};
+
+extern fn print_kv(key: ptr<mut, u8>, val: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
+
+extern fn input_flags(flags: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_return_none();
+};
+
+extern fn print_host(host: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(host);
+    ensures normal resource_return_none();
+};
+
+extern fn print_properties(props: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(props);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_sosreport(config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_typecast_str_to_type_t(type_str: ptr<mut, u8>,
+                                     type_len: i32) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(type_str);
+    ensures normal resource_borrowed(type_len);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_typecast_type_t_to_str(type_id: u32) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(type_id);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_typecast_rule_create(from_type: ptr<mut, u8>,
+                                   from_len: i32,
+                                   to_type: ptr<mut, u8>,
+                                   to_len: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(from_type);
+    ensures normal resource_borrowed(from_len);
+    ensures normal resource_borrowed(to_type);
+    ensures normal resource_borrowed(to_len);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn flb_typecast_rule_destroy(rule: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(rule, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_typecast_value_destroy(val: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(val, nullable);
+    ensures normal resource_return_none();
+};

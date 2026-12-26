@@ -29,3 +29,43 @@ contract {
     ensures normal resource_borrowed(config);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `count_initialized` (`plugins/out_flowcounter/out_flowcounter.c:37-42`):
+//   zeroes `buf->bytes` and `buf->counts` in place; borrows `buf`.
+// - `count_up` (`plugins/out_flowcounter/out_flowcounter.c:119-126`):
+//   increments `ctx->counts` and adds `size` to `ctx->bytes`; borrows
+//   `log_event`, `ctx`, and `size`.
+// - `out_fcount_init` (`plugins/out_flowcounter/out_flowcounter.c:128-159`):
+//   allocates `ctx`, frees it on every error path, and transfers ownership to
+//   `ins` via `flb_output_set_context` on success; borrows `ins`, `config`,
+//   and `data`.
+
+extern fn count_initialized(buf: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_return_none();
+};
+
+extern fn count_up(log_event: ptr<mut, u8>,
+                   ctx: ptr<mut, u8>,
+                   size: u64) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(log_event);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_none();
+};
+
+extern fn out_fcount_init(ins: ptr<mut, u8>,
+                          config: ptr<mut, u8>,
+                          data: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_return_none();
+};

@@ -102,3 +102,18 @@ contract {
     ensures normal resource_borrowed(append_size);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `cb_emitter_exit` (`plugins/in_emitter/emitter.c:566-599`): unconditionally
+//   dereferences `ctx` (`data`), destroys queued `chunks`, drains and destroys
+//   `ctx->msgs` if present, frees `i_ins_list` entries, calls `flb_free(ctx)`,
+//   and returns `0`. Releases non-NULL `data` and borrows `config`.
+
+extern fn cb_emitter_exit(data: ptr<mut, u8>,
+                          config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(data, nonnull);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

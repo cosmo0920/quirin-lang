@@ -445,3 +445,17 @@ contract {
     ensures normal resource_borrowed(tms);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `tenant_group_get` (`plugins/out_loki/loki.c:1803-1818`): scans `groups`
+//   for a matching `tenant_id` and returns a nullable pointer borrowed from
+//   `groups`; borrows `groups` and `tenant_id`.
+
+extern fn tenant_group_get(groups: ptr<mut, u8>,
+                           tenant_id: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(groups);
+    ensures normal resource_borrowed(tenant_id);
+    ensures normal resource_return_borrowed_from(groups, nullable);
+};

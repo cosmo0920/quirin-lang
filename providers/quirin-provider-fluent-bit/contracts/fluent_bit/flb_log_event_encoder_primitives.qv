@@ -417,3 +417,68 @@ contract {
     ensures normal resource_borrowed(length);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AL1):
+// - `flb_log_event_encoder_append_character`
+//   (`src/flb_log_event_encoder_primitives.c:351-360`,
+//   `include/fluent-bit/flb_log_event_encoder_primitives.h:112-115`): forwards
+//   to `flb_log_event_encoder_append_value` with `&value`; borrows all args.
+// - `flb_log_event_encoder_append_msgpack_object`
+//   (`src/flb_log_event_encoder_primitives.c:448-458`,
+//   `include/fluent-bit/flb_log_event_encoder_primitives.h:145-148`): forwards
+//   to `flb_log_event_encoder_append_value` packing `value` by copy; borrows
+//   all args.
+// - `flb_log_event_encoder_append_legacy_timestamp`
+//   (`src/flb_log_event_encoder_primitives.c:500-513`,
+//   `include/fluent-bit/flb_log_event_encoder_primitives.h:161-164`): reads
+//   `value->tm.tv_sec` into a stack `uint64_t` and forwards to
+//   `flb_log_event_encoder_append_value`; borrows all args.
+// - `flb_log_event_encoder_append_fluent_bit_v2_timestamp`
+//   (`src/flb_log_event_encoder_primitives.c:543-551`,
+//   `include/fluent-bit/flb_log_event_encoder_primitives.h:176-179`): forwards
+//   directly to `flb_log_event_encoder_append_fluent_bit_v1_timestamp`;
+//   borrows all args.
+
+extern fn flb_log_event_encoder_append_character(context: ptr<mut, u8>,
+                                                 target_field: i32,
+                                                 value: i8) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(target_field);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_log_event_encoder_append_msgpack_object(context: ptr<mut, u8>,
+                                                      target_field: i32,
+                                                      value: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(target_field);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_log_event_encoder_append_legacy_timestamp(context: ptr<mut, u8>,
+                                                        target_field: i32,
+                                                        value: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(target_field);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_log_event_encoder_append_fluent_bit_v2_timestamp(context: ptr<mut, u8>,
+                                                               target_field: i32,
+                                                               value: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(target_field);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};

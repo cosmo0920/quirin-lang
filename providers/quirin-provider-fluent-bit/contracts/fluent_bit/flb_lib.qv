@@ -89,3 +89,59 @@ contract {
     ensures normal resource_retained_by(cf, global);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AL1):
+// - `flb_output_property_check` (`src/flb_lib.c:442-467`,
+//   `include/fluent-bit/flb_lib.h:67`): looks up output instance by `ffd`,
+//   creates a temporary `config_map`, checks `(key, val)` via
+//   `flb_config_map_property_check`, destroys `config_map`, and returns status;
+//   borrows all arguments.
+// - `flb_input_property_check` (`src/flb_lib.c:470-500`,
+//   `include/fluent-bit/flb_lib.h:66`): looks up input instance by `ffd`,
+//   creates a temporary `config_map`, checks `(key, val)` via
+//   `flb_config_map_property_check`, destroys `config_map`, and returns status;
+//   borrows all arguments.
+// - `flb_filter_property_check` (`src/flb_lib.c:503-528`,
+//   `include/fluent-bit/flb_lib.h:68`): looks up filter instance by `ffd`,
+//   creates a temporary `config_map`, checks `(key, val)` via
+//   `flb_config_map_property_check`, destroys `config_map`, and returns status;
+//   borrows all arguments.
+
+extern fn flb_output_property_check(ctx: ptr<mut, u8>,
+                                    ffd: i32,
+                                    key: ptr<mut, u8>,
+                                    val: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(ffd);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_input_property_check(ctx: ptr<mut, u8>,
+                                   ffd: i32,
+                                   key: ptr<mut, u8>,
+                                   val: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(ffd);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_filter_property_check(ctx: ptr<mut, u8>,
+                                    ffd: i32,
+                                    key: ptr<mut, u8>,
+                                    val: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(ffd);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};

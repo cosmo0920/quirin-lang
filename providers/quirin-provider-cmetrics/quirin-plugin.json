@@ -13,6 +13,7 @@
     },
     {
       "functions": [
+        "cat_scalar_value",
         "cmt_cat_copy_map",
         "cmt_cat_counter",
         "cmt_cat_exp_histogram",
@@ -20,9 +21,14 @@
         "cmt_cat_histogram",
         "cmt_cat_summary",
         "cmt_cat_untyped",
+        "cmt_opts_compare",
+        "copy_point_metadata",
         "init_family",
         "label_keys_match",
-        "sample_labels_match"
+        "map_has_label_key",
+        "same_data_point",
+        "sample_labels_match",
+        "units_compatible"
       ],
       "module": "cmetrics/cmt_cat.qv",
       "package": "checkers/cmetrics-check"

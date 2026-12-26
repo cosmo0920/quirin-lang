@@ -641,3 +641,65 @@ contract {
     ensures normal resource_borrowed(buf_size);
     ensures normal resource_return_none();
 };
+
+// `miniz_zip.c:4760-4766`: reads up to `n` raw bytes at offset `file_ofs`
+// from `pZip` into caller-owned `pBuf`, returning byte count read.
+extern fn mz_zip_read_archive_data(
+    pZip: ptr<mut, u8>,
+    file_ofs: u64,
+    pBuf: ptr<mut, u8>,
+    n: usize
+) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pZip);
+    ensures normal resource_borrowed(file_ofs);
+    ensures normal resource_borrowed(pBuf);
+    ensures normal resource_borrowed(n);
+    ensures normal resource_return_none();
+};
+
+// `miniz_zip.c:2270-2483`: validates entry `file_index` in `pZip` (freeing
+// its temporary `file_data_array` on all paths), returning `MZ_TRUE`/`MZ_FALSE`.
+extern fn mz_zip_validate_file(
+    pZip: ptr<mut, u8>,
+    file_index: u32,
+    flags: u32
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pZip);
+    ensures normal resource_borrowed(file_index);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_return_none();
+};
+
+// `miniz_zip.c:2485-2533`: validates all entries in `pZip`, returning
+// `MZ_TRUE`/`MZ_FALSE` (`mz_bool` = `int`).
+extern fn mz_zip_validate_archive(
+    pZip: ptr<mut, u8>,
+    flags: u32
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pZip);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_return_none();
+};
+
+// `miniz_zip.c:2535-2574`: validates an in-memory ZIP archive `pMem[0..size)`
+// using a stack-local `mz_zip_archive`, writing optional error code to `*pErr`.
+extern fn mz_zip_validate_mem_archive(
+    pMem: ptr<const, u8>,
+    size: usize,
+    flags: u32,
+    pErr: ptr<mut, u8>
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pMem);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_borrowed(pErr);
+    ensures normal resource_return_none();
+};

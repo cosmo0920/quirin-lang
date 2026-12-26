@@ -75,3 +75,78 @@ contract {
     ensures normal resource_borrowed(l2cc);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AL1):
+// - `flb_lua_enable_flb_null` (`src/flb_lua.c:30-39`,
+//   `include/fluent-bit/flb_lua.h:102`): pushes lightuserdata NULL and binds
+//   global `flb_null` on `l`; borrows `l` and returns scalar `0`.
+// - `flb_lua_pushtimetable` (`src/flb_lua.c:41-54`,
+//   `include/fluent-bit/flb_lua.h:89`): creates a 2-entry Lua table on `l`
+//   populated with `tm->tm.tv_sec` and `tm->tm.tv_nsec`; borrows `l` and `tm`.
+// - `flb_lua_is_valid_func` (`src/flb_lua.c:56-66`,
+//   `include/fluent-bit/flb_lua.h:90`): looks up global `func` on `lua`,
+//   checks `lua_isfunction`, pops the stack slot, and returns `FLB_TRUE`/`FLB_FALSE`;
+//   borrows `lua` and `func`.
+// - `flb_lua_pushmpack` (`src/flb_lua.c:230-242`,
+//   `include/fluent-bit/flb_lua.h:91`): saves stack top, delegates to
+//   `lua_pushmpack_value(l, reader, 0)` (restoring top on failure), and returns
+//   scalar status; borrows `l` and `reader`.
+// - `flb_lua_arraylength` (`src/flb_lua.c:422-468`,
+//   `include/fluent-bit/flb_lua.h:88`): inspects the Lua table at `index` on `l`
+//   via `lua_table_maxn` / `lua_next` without retaining or freeing arguments;
+//   borrows `l` and `index`.
+// - `flb_lua_dump_stack` (`src/flb_lua.c:966-982`,
+//   `include/fluent-bit/flb_lua.h:101`): prints the Lua stack of `l` to `out`
+//   via `fprintf` and `print_lua_value`; borrows `out` and `l`.
+
+extern fn flb_lua_enable_flb_null(l: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(l);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_lua_pushtimetable(l: ptr<mut, u8>,
+                                tm: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(l);
+    ensures normal resource_borrowed(tm);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_lua_is_valid_func(lua: ptr<mut, u8>,
+                                func: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(lua);
+    ensures normal resource_borrowed(func);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_lua_pushmpack(l: ptr<mut, u8>,
+                            reader: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(l);
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_lua_arraylength(l: ptr<mut, u8>,
+                              index: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(l);
+    ensures normal resource_borrowed(index);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_lua_dump_stack(out: ptr<mut, u8>,
+                             l: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(out);
+    ensures normal resource_borrowed(l);
+    ensures normal resource_return_none();
+};

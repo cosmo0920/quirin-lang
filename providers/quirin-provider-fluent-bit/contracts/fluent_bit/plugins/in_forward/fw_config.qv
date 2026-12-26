@@ -67,3 +67,28 @@ contract {
     ensures normal resource_borrowed(helo);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `fw_destroy_shared_key` (`plugins/in_forward/fw_config.c:29-37`): destroys
+//   `config->shared_key` when `config->owns_shared_key` is set and resets the
+//   fields without freeing `config`. Borrows `config`.
+// - `fw_create_empty_shared_key` (`plugins/in_forward/fw_config.c:39-56`):
+//   allocates an empty SDS string, replaces any prior owned
+//   `config->shared_key` (destroying it first), and returns `0` or `-1`.
+//   Borrows `config` and `i_ins`.
+
+extern fn fw_destroy_shared_key(config: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};
+
+extern fn fw_create_empty_shared_key(config: ptr<mut, u8>,
+                                     i_ins: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(i_ins);
+    ensures normal resource_return_none();
+};

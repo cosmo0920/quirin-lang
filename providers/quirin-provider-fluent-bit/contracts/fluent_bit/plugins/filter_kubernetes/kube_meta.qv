@@ -280,3 +280,19 @@ contract {
     ensures normal resource_borrowed(meta);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `kube_name_valid` (`plugins/filter_kubernetes/kube_meta.c:1825-1852`):
+//   pure DNS label/subdomain validation over `name[0..len]` returning
+//   `FLB_TRUE` or `FLB_FALSE`; borrows `name`, `len`, and `subdomain`.
+
+extern fn kube_name_valid(name: ptr<const, u8>,
+                          len: i32,
+                          subdomain: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(subdomain);
+    ensures normal resource_return_none();
+};

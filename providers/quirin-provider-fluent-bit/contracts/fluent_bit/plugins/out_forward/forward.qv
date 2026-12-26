@@ -49,3 +49,127 @@ contract {
     ensures normal resource_borrowed(config);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `io_unix_write` (`plugins/out_forward/forward.c:201-209`) and
+//   `io_net_write` (`:247-251`): delegate to `flb_io_fd_write` /
+//   `flb_io_net_write`; borrow all arguments.
+// - `io_unix_read` (`plugins/out_forward/forward.c:211-218`) and
+//   `io_net_read` (`:253-257`): delegate to `flb_io_fd_read` /
+//   `flb_io_net_read`; borrow all arguments.
+// - `secure_forward_init` (`plugins/out_forward/forward.c:259-263`): returns
+//   `0` without allocating or freeing; borrows `ctx` and `fc`.
+// - `print_msgpack_status` (`plugins/out_forward/forward.c:267-284`): logs
+//   msgpack unpack status; borrows `ctx`, `ret`, and `context`.
+// - `secure_forward_hash_key_digest` (`plugins/out_forward/forward.c:385-426`):
+//   computes SHA-512 hex digest into caller-supplied `buf` using stack storage
+//   only; borrows all arguments.
+// - `pack_metricses_payload` (`plugins/out_forward/forward.c:1405-1418`):
+//   packs the forward event-stream msgpack header into `mp_pck`; borrows
+//   `mp_pck`, `data`, and `bytes`.
+
+extern fn io_unix_write(unused: ptr<mut, u8>,
+                        deprecated_fd: i32,
+                        data: ptr<const, u8>,
+                        len: usize,
+                        out_len: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(unused);
+    ensures normal resource_borrowed(deprecated_fd);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(out_len);
+    ensures normal resource_return_none();
+};
+
+extern fn io_unix_read(unused: ptr<mut, u8>,
+                       deprecated_fd: i32,
+                       buf: ptr<mut, u8>,
+                       len: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(unused);
+    ensures normal resource_borrowed(deprecated_fd);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+extern fn io_net_write(conn: ptr<mut, u8>,
+                       unused_fd: i32,
+                       data: ptr<const, u8>,
+                       len: usize,
+                       out_len: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(conn);
+    ensures normal resource_borrowed(unused_fd);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(out_len);
+    ensures normal resource_return_none();
+};
+
+extern fn io_net_read(conn: ptr<mut, u8>,
+                      unused_fd: i32,
+                      buf: ptr<mut, u8>,
+                      len: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(conn);
+    ensures normal resource_borrowed(unused_fd);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+extern fn secure_forward_init(ctx: ptr<mut, u8>,
+                              fc: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(fc);
+    ensures normal resource_return_none();
+};
+
+extern fn print_msgpack_status(ctx: ptr<mut, u8>,
+                               ret: i32,
+                               context: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(ret);
+    ensures normal resource_borrowed(context);
+    ensures normal resource_return_none();
+};
+
+extern fn secure_forward_hash_key_digest(fc: ptr<mut, u8>,
+                                         hostname: ptr<const, u8>,
+                                         hostname_len: usize,
+                                         nonce: ptr<const, u8>,
+                                         nonce_len: usize,
+                                         buf: ptr<mut, u8>,
+                                         buflen: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fc);
+    ensures normal resource_borrowed(hostname);
+    ensures normal resource_borrowed(hostname_len);
+    ensures normal resource_borrowed(nonce);
+    ensures normal resource_borrowed(nonce_len);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(buflen);
+    ensures normal resource_return_none();
+};
+
+extern fn pack_metricses_payload(mp_pck: ptr<mut, u8>,
+                                 data: ptr<const, u8>,
+                                 bytes: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mp_pck);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_return_none();
+};

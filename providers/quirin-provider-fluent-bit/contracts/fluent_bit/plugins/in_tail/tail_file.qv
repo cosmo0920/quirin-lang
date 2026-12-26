@@ -180,3 +180,44 @@ contract {
     ensures normal resource_borrowed(processed_bytes);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `ml_stream_buffer_append` (`plugins/in_tail/tail_file.c:629-646`): emits
+//   a raw record copy of `(buf_data, buf_size)` into
+//   `file->ml_log_event_encoder` and returns `0` or `-1`; borrows all
+//   arguments.
+// - `ml_stream_buffer_flush` (`plugins/in_tail/tail_file.c:648-661`): appends
+//   any buffered bytes in `file->ml_log_event_encoder` to `ctx->ins`, resets
+//   the encoder, and returns `0`; borrows `ctx` and `file`.
+// - `flb_tail_file_exists` (`plugins/in_tail/tail_file.c:1240-1262`): hashes
+//   `st` and checks `ctx->static_hash` and `ctx->event_hash`, returning
+//   `FLB_TRUE`, `FLB_FALSE`, or `-1`; borrows `st` and `ctx`.
+
+extern fn ml_stream_buffer_append(file: ptr<mut, u8>,
+                                  buf_data: ptr<mut, u8>,
+                                  buf_size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(file);
+    ensures normal resource_borrowed(buf_data);
+    ensures normal resource_borrowed(buf_size);
+    ensures normal resource_return_none();
+};
+
+extern fn ml_stream_buffer_flush(ctx: ptr<mut, u8>,
+                                 file: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(file);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_tail_file_exists(st: ptr<mut, u8>,
+                               ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(st);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};

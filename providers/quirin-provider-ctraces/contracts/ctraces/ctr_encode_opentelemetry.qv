@@ -458,3 +458,70 @@ contract {
     ensures normal resource_borrowed(span);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/ctraces/src/ctr_encode_opentelemetry.c`, static setters and
+// constructors with unique definitions across the tree):
+// - `otel_span_set_name` (`:768-772`): stores non-owning alias `name` into
+//   `otel_span->name` (cleared without `free` in `destroy_span`). Borrows
+//   `otel_span` and `name`; returns `unit`.
+// - `otel_span_set_trace_state` (`:774-778`): stores non-owning alias
+//   `trace_state` into `otel_span->trace_state` (cleared without `free` in
+//   `destroy_span`). Borrows `otel_span` and `trace_state`; returns `unit`.
+// - `initialize_span` (`:925-938`): allocates an
+//   `Opentelemetry__Proto__Trace__V1__Span` via `calloc`, initializes it, and
+//   returns the owned pointer or `NULL` on allocation failure
+//   (`resource_return_owned(nullable)`).
+// - `initialize_scope_span` (`:1040-1053`): allocates an
+//   `Opentelemetry__Proto__Trace__V1__ScopeSpans` via `calloc`, initializes
+//   it, and returns the owned pointer or `NULL` on allocation failure
+//   (`resource_return_owned(nullable)`).
+// - `initialize_resource_span` (`:1125-1138`): allocates an
+//   `Opentelemetry__Proto__Trace__V1__ResourceSpans` via `calloc`, initializes
+//   it, and returns the owned pointer or `NULL` on allocation failure
+//   (`resource_return_owned(nullable)`).
+// - `initialize_export_service_request` (`:1196-1208`): allocates an
+//   `Opentelemetry__Proto__Collector__Trace__V1__ExportTraceServiceRequest`
+//   via `malloc`, initializes it, and returns the owned pointer or `NULL` on
+//   allocation failure (`resource_return_owned(nullable)`).
+extern fn otel_span_set_name(otel_span: ptr<mut, u8>,
+                             name: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(otel_span);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_none();
+};
+
+extern fn otel_span_set_trace_state(otel_span: ptr<mut, u8>,
+                                    trace_state: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(otel_span);
+    ensures normal resource_borrowed(trace_state);
+    ensures normal resource_return_none();
+};
+
+extern fn initialize_span() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn initialize_scope_span() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn initialize_resource_span() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn initialize_export_service_request() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_owned(nullable);
+};

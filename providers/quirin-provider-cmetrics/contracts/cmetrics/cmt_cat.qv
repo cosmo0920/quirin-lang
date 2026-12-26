@@ -161,3 +161,80 @@ contract {
     ensures normal resource_borrowed(points);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_cat.c`, static helpers with unique definitions across
+// the tree):
+// - `cat_scalar_value` (`:476-502`): copies scalar value, timestamp, and
+//   optional start timestamp from `metric_src` into `metric_dst` with no
+//   allocations or ownership transfers. Borrows `metric_dst` and `metric_src`;
+//   returns `unit`.
+// - `copy_point_metadata` (`:504-523`): when `src->otlp_metadata == NULL`,
+//   destroys `dst->otlp_metadata` and clears it; otherwise deep-clones
+//   `src->otlp_metadata` via `cmt_otlp_metadata_clone` and replaces
+//   `dst->otlp_metadata` (destroying prior value), returning `0` or `-1`.
+//   Borrows `dst` and `src`.
+// - `same_data_point` (`:552-568`): read-only comparison of timestamp and
+//   start timestamp between `a` and `b`. Borrows `a` and `b`; returns `i32`.
+// - `units_compatible` (`:707-715`): read-only comparison of `dst->unit` and
+//   `src->unit` via `cfl_sds_len` and `memcmp`. Borrows `dst` and `src`;
+//   returns `i32`.
+// - `cmt_opts_compare` (`:872-892`): read-only `strcmp` comparison of `ns`,
+//   `subsystem`, `name`, and `description` on `a` and `b`. Borrows `a` and
+//   `b`; returns `i32`.
+// - `map_has_label_key` (`:1474-1487`): read-only traversal of
+//   `map->label_keys` comparing each `label->name` against `key` via `strcmp`.
+//   Borrows `map` and `key`; returns `i32`.
+extern fn cat_scalar_value(metric_dst: ptr<mut, u8>,
+                           metric_src: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(metric_dst);
+    ensures normal resource_borrowed(metric_src);
+    ensures normal resource_return_none();
+};
+
+extern fn copy_point_metadata(dst: ptr<mut, u8>,
+                              src: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(dst);
+    ensures normal resource_borrowed(src);
+    ensures normal resource_return_none();
+};
+
+extern fn same_data_point(a: ptr<mut, u8>,
+                          b: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(a);
+    ensures normal resource_borrowed(b);
+    ensures normal resource_return_none();
+};
+
+extern fn units_compatible(dst: ptr<mut, u8>,
+                           src: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(dst);
+    ensures normal resource_borrowed(src);
+    ensures normal resource_return_none();
+};
+
+extern fn cmt_opts_compare(a: ptr<mut, u8>,
+                           b: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(a);
+    ensures normal resource_borrowed(b);
+    ensures normal resource_return_none();
+};
+
+extern fn map_has_label_key(map: ptr<mut, u8>,
+                            key: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_return_none();
+};

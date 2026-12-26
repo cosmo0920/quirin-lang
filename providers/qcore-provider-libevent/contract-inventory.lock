@@ -2295,8 +2295,8 @@
       "sha256": "ca68fd35d557accac10dfb043d60e57fa096aeb97c53de09a38416e1f8c25303"
     },
     "monkey/server_core.qv": {
-      "clause_count": 198,
-      "declaration_count": 45,
+      "clause_count": 208,
+      "declaration_count": 49,
       "declarations": [
         {
           "clauses": 3,
@@ -2869,13 +2869,53 @@
             }
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "mk_clock_sequential_init",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "mk_clock_exit",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 2,
+          "name": "mk_cache_worker_init",
+          "resource_mode": {
+            "parameters": [],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 2,
+          "name": "mk_cache_worker_exit",
+          "resource_mode": {
+            "parameters": [],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "cda74283a2da36f1b0fe7c474baa5af263e18b2dcddc673b01e5fa0c1dbc6b9f"
+      "sha256": "70efd6803db12758c82dac47d97a70402753986cdb892581bca38fab86e4f5cd"
     },
     "monkey/string.qv": {
       "clause_count": 3,

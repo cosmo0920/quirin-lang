@@ -525,3 +525,44 @@ contract {
     ensures normal resource_borrowed(filename);
     ensures normal resource_return_borrowed_from(server, nullable);
 };
+
+// Card AL7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/monkey/mk_server/mk_clock.c:130-171`, `mk_cache.c:31-81`, prototypes
+// in `lib/monkey/include/monkey/mk_clock.h:56-57` and `mk_cache.h:23-24`):
+// - `mk_clock_sequential_init` (`mk_clock.c:144-171`, `mk_clock.h:56`):
+//   allocates `server->clock_context` and its four time buffers owned by
+//   `server` and initializes timestamps. Borrows `server`; returns `unit`.
+// - `mk_clock_exit` (`mk_clock.c:130-141`, `mk_clock.h:57`): cancels/joins
+//   the clock thread and frees `server->clock_context` and its internal
+//   buffers without freeing `server`. Borrows `server`; returns `unit`.
+// - `mk_cache_worker_init` (`mk_cache.c:31-58`, `mk_cache.h:23`): allocates
+//   per-worker TLS cache buffers stored in thread-local storage. Takes no
+//   arguments; returns `unit`.
+// - `mk_cache_worker_exit` (`mk_cache.c:60-81`, `mk_cache.h:24`): frees the
+//   per-worker TLS cache buffers stored in thread-local storage. Takes no
+//   arguments; returns `unit`.
+extern fn mk_clock_sequential_init(server: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(server);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_clock_exit(server: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(server);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_cache_worker_init() -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+extern fn mk_cache_worker_exit() -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};

@@ -517,7 +517,17 @@
     },
     {
       "functions": [
-        "ENGINE_free"
+        "ENGINE_free",
+        "ENGINE_get_RSA",
+        "ENGINE_get_destroy_function",
+        "ENGINE_get_finish_function",
+        "ENGINE_get_flags",
+        "ENGINE_get_id",
+        "ENGINE_get_init_function",
+        "ENGINE_get_name",
+        "ENGINE_get_table_flags",
+        "ENGINE_set_flags",
+        "ENGINE_set_table_flags"
       ],
       "module": "openssl/engine.qv",
       "package": "checkers/openssl-check"
@@ -1995,6 +2005,7 @@
         "SSL_get_default_passwd_cb",
         "SSL_get_default_passwd_cb_userdata",
         "SSL_get_early_data_status",
+        "SSL_get_ex_data_X509_STORE_CTX_idx",
         "SSL_get_max_early_data",
         "SSL_get_options",
         "SSL_get_privatekey",
@@ -2005,6 +2016,7 @@
         "SSL_get_srp_g",
         "SSL_get_srp_userinfo",
         "SSL_get_srp_username",
+        "SSL_has_matching_session_id",
         "SSL_is_server",
         "SSL_new",
         "SSL_rstate_string",
@@ -2051,6 +2063,7 @@
         "SSL_get_default_passwd_cb",
         "SSL_get_default_passwd_cb_userdata",
         "SSL_get_early_data_status",
+        "SSL_get_ex_data_X509_STORE_CTX_idx",
         "SSL_get_max_early_data",
         "SSL_get_options",
         "SSL_get_privatekey",
@@ -2061,6 +2074,7 @@
         "SSL_get_srp_g",
         "SSL_get_srp_userinfo",
         "SSL_get_srp_username",
+        "SSL_has_matching_session_id",
         "SSL_is_server",
         "SSL_new",
         "SSL_rstate_string",
@@ -2107,6 +2121,7 @@
         "SSL_get_default_passwd_cb",
         "SSL_get_default_passwd_cb_userdata",
         "SSL_get_early_data_status",
+        "SSL_get_ex_data_X509_STORE_CTX_idx",
         "SSL_get_max_early_data",
         "SSL_get_options",
         "SSL_get_privatekey",
@@ -2117,6 +2132,7 @@
         "SSL_get_srp_g",
         "SSL_get_srp_userinfo",
         "SSL_get_srp_username",
+        "SSL_has_matching_session_id",
         "SSL_is_server",
         "SSL_new",
         "SSL_rstate_string",
@@ -2163,6 +2179,7 @@
         "SSL_get_default_passwd_cb",
         "SSL_get_default_passwd_cb_userdata",
         "SSL_get_early_data_status",
+        "SSL_get_ex_data_X509_STORE_CTX_idx",
         "SSL_get_max_early_data",
         "SSL_get_options",
         "SSL_get_privatekey",
@@ -2173,6 +2190,7 @@
         "SSL_get_srp_g",
         "SSL_get_srp_userinfo",
         "SSL_get_srp_username",
+        "SSL_has_matching_session_id",
         "SSL_is_server",
         "SSL_new",
         "SSL_rstate_string",
@@ -2219,6 +2237,7 @@
         "SSL_get_default_passwd_cb",
         "SSL_get_default_passwd_cb_userdata",
         "SSL_get_early_data_status",
+        "SSL_get_ex_data_X509_STORE_CTX_idx",
         "SSL_get_max_early_data",
         "SSL_get_options",
         "SSL_get_privatekey",
@@ -2229,6 +2248,7 @@
         "SSL_get_srp_g",
         "SSL_get_srp_userinfo",
         "SSL_get_srp_username",
+        "SSL_has_matching_session_id",
         "SSL_is_server",
         "SSL_new",
         "SSL_rstate_string",
@@ -2275,6 +2295,7 @@
         "SSL_get_default_passwd_cb",
         "SSL_get_default_passwd_cb_userdata",
         "SSL_get_early_data_status",
+        "SSL_get_ex_data_X509_STORE_CTX_idx",
         "SSL_get_max_early_data",
         "SSL_get_options",
         "SSL_get_privatekey",
@@ -2285,6 +2306,7 @@
         "SSL_get_srp_g",
         "SSL_get_srp_userinfo",
         "SSL_get_srp_username",
+        "SSL_has_matching_session_id",
         "SSL_is_server",
         "SSL_new",
         "SSL_rstate_string",
@@ -2331,6 +2353,7 @@
         "SSL_get_default_passwd_cb",
         "SSL_get_default_passwd_cb_userdata",
         "SSL_get_early_data_status",
+        "SSL_get_ex_data_X509_STORE_CTX_idx",
         "SSL_get_max_early_data",
         "SSL_get_options",
         "SSL_get_privatekey",
@@ -2341,6 +2364,7 @@
         "SSL_get_srp_g",
         "SSL_get_srp_userinfo",
         "SSL_get_srp_username",
+        "SSL_has_matching_session_id",
         "SSL_is_server",
         "SSL_new",
         "SSL_rstate_string",
@@ -2387,6 +2411,7 @@
         "SSL_get_default_passwd_cb",
         "SSL_get_default_passwd_cb_userdata",
         "SSL_get_early_data_status",
+        "SSL_get_ex_data_X509_STORE_CTX_idx",
         "SSL_get_max_early_data",
         "SSL_get_options",
         "SSL_get_privatekey",
@@ -2397,6 +2422,7 @@
         "SSL_get_srp_g",
         "SSL_get_srp_userinfo",
         "SSL_get_srp_username",
+        "SSL_has_matching_session_id",
         "SSL_is_server",
         "SSL_new",
         "SSL_rstate_string",
@@ -2443,6 +2469,7 @@
         "SSL_get_default_passwd_cb",
         "SSL_get_default_passwd_cb_userdata",
         "SSL_get_early_data_status",
+        "SSL_get_ex_data_X509_STORE_CTX_idx",
         "SSL_get_max_early_data",
         "SSL_get_options",
         "SSL_get_privatekey",
@@ -2453,6 +2480,7 @@
         "SSL_get_srp_g",
         "SSL_get_srp_userinfo",
         "SSL_get_srp_username",
+        "SSL_has_matching_session_id",
         "SSL_is_server",
         "SSL_new",
         "SSL_rstate_string",
@@ -2499,6 +2527,7 @@
         "SSL_get_default_passwd_cb",
         "SSL_get_default_passwd_cb_userdata",
         "SSL_get_early_data_status",
+        "SSL_get_ex_data_X509_STORE_CTX_idx",
         "SSL_get_max_early_data",
         "SSL_get_options",
         "SSL_get_privatekey",
@@ -2509,6 +2538,7 @@
         "SSL_get_srp_g",
         "SSL_get_srp_userinfo",
         "SSL_get_srp_username",
+        "SSL_has_matching_session_id",
         "SSL_is_server",
         "SSL_new",
         "SSL_rstate_string",
@@ -2555,6 +2585,7 @@
         "SSL_get_default_passwd_cb",
         "SSL_get_default_passwd_cb_userdata",
         "SSL_get_early_data_status",
+        "SSL_get_ex_data_X509_STORE_CTX_idx",
         "SSL_get_max_early_data",
         "SSL_get_options",
         "SSL_get_privatekey",
@@ -2565,6 +2596,7 @@
         "SSL_get_srp_g",
         "SSL_get_srp_userinfo",
         "SSL_get_srp_username",
+        "SSL_has_matching_session_id",
         "SSL_is_server",
         "SSL_new",
         "SSL_rstate_string",
@@ -2611,6 +2643,7 @@
         "SSL_get_default_passwd_cb",
         "SSL_get_default_passwd_cb_userdata",
         "SSL_get_early_data_status",
+        "SSL_get_ex_data_X509_STORE_CTX_idx",
         "SSL_get_max_early_data",
         "SSL_get_options",
         "SSL_get_privatekey",
@@ -2621,6 +2654,7 @@
         "SSL_get_srp_g",
         "SSL_get_srp_userinfo",
         "SSL_get_srp_username",
+        "SSL_has_matching_session_id",
         "SSL_is_server",
         "SSL_new",
         "SSL_rstate_string",
@@ -2667,6 +2701,7 @@
         "SSL_get_default_passwd_cb",
         "SSL_get_default_passwd_cb_userdata",
         "SSL_get_early_data_status",
+        "SSL_get_ex_data_X509_STORE_CTX_idx",
         "SSL_get_max_early_data",
         "SSL_get_options",
         "SSL_get_privatekey",
@@ -2677,6 +2712,7 @@
         "SSL_get_srp_g",
         "SSL_get_srp_userinfo",
         "SSL_get_srp_username",
+        "SSL_has_matching_session_id",
         "SSL_is_server",
         "SSL_new",
         "SSL_rstate_string",
@@ -2723,6 +2759,7 @@
         "SSL_get_default_passwd_cb",
         "SSL_get_default_passwd_cb_userdata",
         "SSL_get_early_data_status",
+        "SSL_get_ex_data_X509_STORE_CTX_idx",
         "SSL_get_max_early_data",
         "SSL_get_options",
         "SSL_get_privatekey",
@@ -2733,6 +2770,7 @@
         "SSL_get_srp_g",
         "SSL_get_srp_userinfo",
         "SSL_get_srp_username",
+        "SSL_has_matching_session_id",
         "SSL_is_server",
         "SSL_new",
         "SSL_rstate_string",
@@ -2779,6 +2817,7 @@
         "SSL_get_default_passwd_cb",
         "SSL_get_default_passwd_cb_userdata",
         "SSL_get_early_data_status",
+        "SSL_get_ex_data_X509_STORE_CTX_idx",
         "SSL_get_max_early_data",
         "SSL_get_options",
         "SSL_get_privatekey",
@@ -2789,6 +2828,7 @@
         "SSL_get_srp_g",
         "SSL_get_srp_userinfo",
         "SSL_get_srp_username",
+        "SSL_has_matching_session_id",
         "SSL_is_server",
         "SSL_new",
         "SSL_rstate_string",
@@ -2835,6 +2875,7 @@
         "SSL_get_default_passwd_cb",
         "SSL_get_default_passwd_cb_userdata",
         "SSL_get_early_data_status",
+        "SSL_get_ex_data_X509_STORE_CTX_idx",
         "SSL_get_max_early_data",
         "SSL_get_options",
         "SSL_get_privatekey",
@@ -2845,6 +2886,7 @@
         "SSL_get_srp_g",
         "SSL_get_srp_userinfo",
         "SSL_get_srp_username",
+        "SSL_has_matching_session_id",
         "SSL_is_server",
         "SSL_new",
         "SSL_rstate_string",
@@ -2891,6 +2933,7 @@
         "SSL_get_default_passwd_cb",
         "SSL_get_default_passwd_cb_userdata",
         "SSL_get_early_data_status",
+        "SSL_get_ex_data_X509_STORE_CTX_idx",
         "SSL_get_max_early_data",
         "SSL_get_options",
         "SSL_get_privatekey",
@@ -2901,6 +2944,7 @@
         "SSL_get_srp_g",
         "SSL_get_srp_userinfo",
         "SSL_get_srp_username",
+        "SSL_has_matching_session_id",
         "SSL_is_server",
         "SSL_new",
         "SSL_rstate_string",
@@ -7957,6 +8001,84 @@
       "variadic": false
     },
     {
+      "arity": 1,
+      "function": "ENGINE_get_RSA",
+      "module": "openssl/engine.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ENGINE_get_destroy_function",
+      "module": "openssl/engine.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "fnptr",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ENGINE_get_finish_function",
+      "module": "openssl/engine.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "fnptr",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ENGINE_get_flags",
+      "module": "openssl/engine.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ENGINE_get_id",
+      "module": "openssl/engine.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ENGINE_get_init_function",
+      "module": "openssl/engine.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "fnptr",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ENGINE_get_name",
+      "module": "openssl/engine.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 0,
+      "function": "ENGINE_get_table_flags",
+      "module": "openssl/engine.qv",
+      "parameters": [],
+      "result": "u32",
+      "variadic": false
+    },
+    {
       "arity": 2,
       "function": "ENGINE_set_destroy_function",
       "module": "openssl/teardown_slots.qv",
@@ -7974,6 +8096,17 @@
       "parameters": [
         "ptr<mut, u8>",
         "fnptr"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ENGINE_set_flags",
+      "module": "openssl/engine.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32"
       ],
       "result": "i32",
       "variadic": false
@@ -8009,6 +8142,16 @@
         "fnptr"
       ],
       "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "ENGINE_set_table_flags",
+      "module": "openssl/engine.qv",
+      "parameters": [
+        "u32"
+      ],
+      "result": "unit",
       "variadic": false
     },
     {
@@ -10036,6 +10179,14 @@
       "variadic": false
     },
     {
+      "arity": 0,
+      "function": "SSL_get_ex_data_X509_STORE_CTX_idx",
+      "module": "openssl/ssl.qv",
+      "parameters": [],
+      "result": "i32",
+      "variadic": false
+    },
+    {
       "arity": 1,
       "function": "SSL_get_max_early_data",
       "module": "openssl/ssl.qv",
@@ -10133,6 +10284,18 @@
         "ptr<mut, u8>"
       ],
       "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "SSL_has_matching_session_id",
+      "module": "openssl/ssl.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "ptr<const, u8>",
+        "u32"
+      ],
+      "result": "i32",
       "variadic": false
     },
     {

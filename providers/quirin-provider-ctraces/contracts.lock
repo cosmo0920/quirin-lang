@@ -4659,6 +4659,102 @@
       ]
     },
     {
+      "function": "initialize_export_service_request",
+      "module": "ctraces/ctr_encode_opentelemetry.qv",
+      "contract_sha256": "ee338273bdda2a209f011bf221251b0c9e74da41f6f98a0c50e636f65d0cd19b",
+      "pinned_at": "2026-12-26T03:50:30Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/ctraces/src/ctr_encode_opentelemetry.c",
+              "kind": "definition",
+              "declaration_sha256": "d44ee25f87f1b690226f70f70d379947e5f89e379d473192d050fbffe88844db",
+              "body_sha256": "7a2bf0945845732202d6571046488a035c6738cc57a0dca1e7c39ae589ab2795"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "initialize_resource_span",
+      "module": "ctraces/ctr_encode_opentelemetry.qv",
+      "contract_sha256": "a751eb6ff8ab62fa5d3d72d45218d39eb68367f224bad11dace1e5c17e07233a",
+      "pinned_at": "2026-12-26T03:50:30Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/ctraces/src/ctr_encode_opentelemetry.c",
+              "kind": "definition",
+              "declaration_sha256": "86745f5a99a5de8f28dd0edca604ab5ddcee5df37a46d65df8d6e15e34135c5f",
+              "body_sha256": "f10d34dc51fe1a53d3e32031045e7b2bba685cd359e4a09e3aebf2e1e1b22566"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "initialize_scope_span",
+      "module": "ctraces/ctr_encode_opentelemetry.qv",
+      "contract_sha256": "25be15537db53807657f6d2e999838876b70ce6eede3c522fb5243e3481d8bb3",
+      "pinned_at": "2026-12-26T03:50:30Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/ctraces/src/ctr_encode_opentelemetry.c",
+              "kind": "definition",
+              "declaration_sha256": "0315d551f4094906b83ecc66ee54983914e13b2cecb6350eb33082cb2d04c256",
+              "body_sha256": "a270f818af80adcaae551cf5a9d648f553da02ac8ef9c9df57bb2e149fa05b00"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "initialize_span",
+      "module": "ctraces/ctr_encode_opentelemetry.qv",
+      "contract_sha256": "2e44ba049248771044fff8ab8fba4b2d8a7f8bab33c2c78c873b0fc989515b66",
+      "pinned_at": "2026-12-26T03:50:30Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/ctraces/src/ctr_encode_opentelemetry.c",
+              "kind": "definition",
+              "declaration_sha256": "cec7f3334a8af98d33c80f2666ce551e4872ab06945213b495710aa5fb50fd8e",
+              "body_sha256": "c42392d2fd1e382385435833b8099f609e7809346c072e4002500e2d61fcd1e5"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "otel_span_set_attributes",
       "module": "ctraces/ctr_encode_opentelemetry.qv",
       "contract_sha256": "7824ca54937de852bdc1db643fb80935db2f2f652eefe0c6f6d0f657a1487d27",
@@ -4779,6 +4875,30 @@
       ]
     },
     {
+      "function": "otel_span_set_name",
+      "module": "ctraces/ctr_encode_opentelemetry.qv",
+      "contract_sha256": "24de1a381b1c8a5d9435eb7b1137303823dec89e8aaeeaf6dd495c44f4b30e89",
+      "pinned_at": "2026-12-26T03:50:30Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/ctraces/src/ctr_encode_opentelemetry.c",
+              "kind": "definition",
+              "declaration_sha256": "ca666d333e2fa9d74f165f8ebfd95e3002f3b77a1aaf4b9eb706b1905db76f9a",
+              "body_sha256": "916e77cb1ffa00cf82e126728742dfd9da67146e29883cfcc5fa610fa9d86ec9"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "otel_span_set_parent_span_id",
       "module": "ctraces/ctr_encode_opentelemetry.qv",
       "contract_sha256": "e218d03d395d1e89ae5f6e00c5e5fe3f64254e066d09902f94bf9b159c61d716",
@@ -4869,6 +4989,30 @@
               "kind": "definition",
               "declaration_sha256": "2789bf291e3215c467c753a22eb2d84a0b083796678dd1e8bdedd50f5692a9c3",
               "body_sha256": "83b9bb31c56c4b00ac45625664f8e51b97edea1f72bacfa544fd7186750e6974"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "otel_span_set_trace_state",
+      "module": "ctraces/ctr_encode_opentelemetry.qv",
+      "contract_sha256": "916ab65ccd5c8071fbd17a3181d03208d09a5940ac97be854fd4eaad1f00b8ac",
+      "pinned_at": "2026-12-26T03:50:30Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/ctraces/src/ctr_encode_opentelemetry.c",
+              "kind": "definition",
+              "declaration_sha256": "982733713019b30e2c03c0337ee57db60fe05d3f14cca942afcae0e3bb2f33d5",
+              "body_sha256": "2c430039de7bab73b9248401d434541131f5694120ff8335901fccbf6857051a"
             }
           ]
         }

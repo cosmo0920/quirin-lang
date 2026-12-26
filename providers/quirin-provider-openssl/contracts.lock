@@ -404,6 +404,54 @@
       "pinned_at": "2026-11-21T03:22:32Z"
     },
     {
+      "function": "ENGINE_get_RSA",
+      "module": "openssl/engine.qv",
+      "contract_sha256": "d09cba778cf141f580799c238783061f75f55d125a51a83f3384e873c2614998",
+      "pinned_at": "2026-12-26T03:50:32Z"
+    },
+    {
+      "function": "ENGINE_get_destroy_function",
+      "module": "openssl/engine.qv",
+      "contract_sha256": "6ff09874ff536f848e20b5347ce2e665d0b993252f72d2a03da5d15956460777",
+      "pinned_at": "2026-12-26T03:50:32Z"
+    },
+    {
+      "function": "ENGINE_get_finish_function",
+      "module": "openssl/engine.qv",
+      "contract_sha256": "53704deadcd326568b5df25153e83c805820865e7c686462254a8d8b3f788a51",
+      "pinned_at": "2026-12-26T03:50:32Z"
+    },
+    {
+      "function": "ENGINE_get_flags",
+      "module": "openssl/engine.qv",
+      "contract_sha256": "d15d6578a31fac5dcfea9757e88e88111b4989a72c5e740f63391349b7ca183c",
+      "pinned_at": "2026-12-26T03:50:32Z"
+    },
+    {
+      "function": "ENGINE_get_id",
+      "module": "openssl/engine.qv",
+      "contract_sha256": "f2b6544cb36306bf92aba05f3b4ec723f60d71a995df288e648802ed89e7822e",
+      "pinned_at": "2026-12-26T03:50:32Z"
+    },
+    {
+      "function": "ENGINE_get_init_function",
+      "module": "openssl/engine.qv",
+      "contract_sha256": "c60c484804f642ac9a3009ceb6e6c9ad9d92318f0a6bc725e85bf92693f18ea0",
+      "pinned_at": "2026-12-26T03:50:32Z"
+    },
+    {
+      "function": "ENGINE_get_name",
+      "module": "openssl/engine.qv",
+      "contract_sha256": "e08eb969d23d83dc36b801e6cd0c6418a3547b9a1ab2d5094dd86c7555a60fdb",
+      "pinned_at": "2026-12-26T03:50:32Z"
+    },
+    {
+      "function": "ENGINE_get_table_flags",
+      "module": "openssl/engine.qv",
+      "contract_sha256": "7b370b829b40330b71dcaed276c95811fff1808c07b507fbdd617093335b6cc3",
+      "pinned_at": "2026-12-26T03:50:32Z"
+    },
+    {
       "function": "ENGINE_set_destroy_function",
       "module": "openssl/teardown_slots.qv",
       "contract_sha256": "31ca3cb41dbdbc7a6ae93336d35252c117e4e29dea97b8d08fbc2eb0a4420a3b",
@@ -414,6 +462,12 @@
       "module": "openssl/teardown_slots.qv",
       "contract_sha256": "7781279568a477348ef6f9cd925dd04dff53627de2c9d90ce2c4022194f0939c",
       "pinned_at": "2026-11-20T18:45:11Z"
+    },
+    {
+      "function": "ENGINE_set_flags",
+      "module": "openssl/engine.qv",
+      "contract_sha256": "721c5ae169e5c21e5b0f907e833c634d28bc5efa76102d443c802989a9e5db2f",
+      "pinned_at": "2026-12-26T03:50:32Z"
     },
     {
       "function": "ENGINE_set_init_function",
@@ -432,6 +486,12 @@
       "module": "openssl/teardown_slots.qv",
       "contract_sha256": "1af9f1d27abdd686b5a7f370733469927ece81944af82b485bf4f1ace8b65cfa",
       "pinned_at": "2026-11-20T18:45:11Z"
+    },
+    {
+      "function": "ENGINE_set_table_flags",
+      "module": "openssl/engine.qv",
+      "contract_sha256": "b291e6076f32ec4c0a3cae7f7dd1d58bf8ca3b846e8478080f3a144dea95ef3d",
+      "pinned_at": "2026-12-26T03:50:32Z"
     },
     {
       "function": "ERR_clear_error",
@@ -1574,6 +1634,12 @@
       "pinned_at": "2026-11-17T12:03:50Z"
     },
     {
+      "function": "SSL_get_ex_data_X509_STORE_CTX_idx",
+      "module": "openssl/ssl.qv",
+      "contract_sha256": "d1fc2b93570882ccbd5969a8d7e811b42b56a0b1227b0a034027b939e5182968",
+      "pinned_at": "2026-12-26T03:50:32Z"
+    },
+    {
       "function": "SSL_get_max_early_data",
       "module": "openssl/ssl.qv",
       "contract_sha256": "cbf99747914b8d15427ac83336266ba99cd2a1d947b70fc443e7bf1c46d229e5",
@@ -1632,6 +1698,12 @@
       "module": "openssl/ssl.qv",
       "contract_sha256": "d3ab6bfe8e66b4b7665cfa4c73ca3a036b3933702a6f6a5744970ce7d554e886",
       "pinned_at": "2026-12-26T00:52:31Z"
+    },
+    {
+      "function": "SSL_has_matching_session_id",
+      "module": "openssl/ssl.qv",
+      "contract_sha256": "ef06a8de4835a04b6b29a2cc18263c38b3c8ab351fabe1fffc4ee972da54b681",
+      "pinned_at": "2026-12-26T03:50:32Z"
     },
     {
       "function": "SSL_is_server",

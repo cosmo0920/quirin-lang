@@ -590,3 +590,55 @@ contract {
     ensures normal resource_borrowed(count);
     ensures normal resource_return_none();
 };
+
+// Card AL7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/mpack-amalgamation-1.1.1/src/mpack/mpack.c:4339,4476-4486,4590-4596`,
+// `mpack.h:6050,6115,6365,6378-6385`; identical in vendored `ctraces`,
+// `cmetrics`, and `cprofiles` copies):
+// - `mpack_expect_array_max_or_nil` (`mpack.c:4476-4486`, `mpack.h:6115`):
+//   delegates to `mpack_expect_array_or_nil(reader, count)` and flags
+//   `mpack_error_type` if `*count > max_count`; writes `*count` (`uint32_t *`,
+//   spelled `ptr<mut, u8>`). Borrows `reader`, `max_count`, and `count`;
+//   returns `bool`.
+// - `mpack_expect_array_range` (`mpack.c:4339`, `mpack.h:6050`): reads an
+//   array header tag via `MPACK_EXPECT_RANGE_IMPL(array, uint32_t)`, flags
+//   `mpack_error_range` if outside `[min_value, max_value]`, and returns the
+//   element count (`u32`). Borrows `reader`, `min_value`, and `max_value`.
+// - `mpack_expect_bin` (`mpack.c:4590-4596`, `mpack.h:6365`): reads one tag
+//   via `mpack_read_tag(reader)`, returning `var.v.l` on `mpack_type_bin` or
+//   flagging `mpack_error_type` and returning `0`. Borrows `reader`.
+// - `mpack_expect_bin_max` (`mpack.h:6378-6385`, `MPACK_INLINE`): calls
+//   `mpack_expect_bin(reader)` and flags `mpack_error_type` if `length >
+//   maxsize`. Borrows `reader` and `maxsize`; returns `u32`.
+extern fn mpack_expect_array_max_or_nil(reader: ptr<mut, u8>, max_count: u32, count: ptr<mut, u8>) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(max_count);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_return_none();
+};
+
+extern fn mpack_expect_array_range(reader: ptr<mut, u8>, min_value: u32, max_value: u32) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(min_value);
+    ensures normal resource_borrowed(max_value);
+    ensures normal resource_return_none();
+};
+
+extern fn mpack_expect_bin(reader: ptr<mut, u8>) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_return_none();
+};
+
+extern fn mpack_expect_bin_max(reader: ptr<mut, u8>, maxsize: u32) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(maxsize);
+    ensures normal resource_return_none();
+};

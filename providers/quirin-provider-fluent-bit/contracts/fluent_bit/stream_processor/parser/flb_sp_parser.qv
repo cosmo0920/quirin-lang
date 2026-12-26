@@ -84,3 +84,141 @@ contract {
     ensures normal resource_borrowed(cmd);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AL4,
+// `src/stream_processor/parser/flb_sp_parser.c`,
+// `include/fluent-bit/stream_processor/flb_sp_parser.h`, single external
+// definitions across the tree):
+// - `flb_sp_cmd_key_add` (`:299-318`): allocates a key via `flb_sp_key_create`
+//   (duplicating `key_name`), links it into `&cmd->keys`, frees any pending
+//   `cmd->alias`, and returns `0` or `-1`. Borrows all arguments.
+// - `flb_sp_cmd_source` (`:325-335`): sets `cmd->source_type` and duplicates
+//   `source` into `cmd->source_name` via `flb_sds_create`, returning `0` or
+//   `-1`. Borrows all arguments.
+// - `flb_sp_cmd_dump` (`:337-358`): read-only `printf` dump of `cmd->keys` and
+//   `cmd->source_name`. Borrows `cmd`.
+// - `flb_sp_cmd_stream_new` (`:409-418`): duplicates `stream_name` into
+//   `cmd->stream_name` via `flb_sds_create`, sets `cmd->type`, and returns `0`
+//   or `-1`. Borrows all arguments.
+// - `flb_sp_cmd_snapshot_new` (`:420-440`): duplicates `snapshot_name` into
+//   `cmd->stream_name` via `flb_sds_create`, verifies `"tag"` stream property,
+//   and returns `0` or `-1`. Borrows all arguments.
+// - `flb_sp_cmd_window` (`:521-558`): writes scalar window configuration fields
+//   in `cmd->window` and returns `0` or `-1`. Borrows all arguments.
+// - `flb_sp_cmd_condition_integer` (`:633-649`): allocates `struct flb_exp_val`
+//   via `flb_malloc`, links `&val->_head` into `&cmd->cond_list` (freed by
+//   `flb_sp_cmd_condition_del(cmd)`), and returns a nullable pointer borrowed
+//   from `cmd`. Borrows `cmd` and `integer`.
+// - `flb_sp_cmd_gb_key_add` (`:758-790`): allocates `struct flb_sp_cmd_gb_key`,
+//   duplicates `key` via `flb_sds_create`, links into `&cmd->gb_keys`, swaps
+//   `cmd->tmp_subkeys`, cleans up on error, and returns `0` or `-1`. Borrows
+//   `cmd` and `key`.
+// - `flb_sp_cmd_limit_add` (`:825-828`): sets `cmd->limit = limit`. Borrows
+//   `cmd` and `limit`.
+// - `flb_sp_cmd_timeseries_forecast` (`:830-851`): creates key via
+//   `flb_sp_key_create` (duplicating `key_name`), links into `&cmd->keys`,
+//   sets `key->constant = seconds`, frees any pending `cmd->alias`, and returns
+//   `0` or `-1`. Borrows all arguments.
+extern fn flb_sp_cmd_key_add(cmd: ptr<mut, u8>,
+                             func: i32,
+                             key_name: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmd);
+    ensures normal resource_borrowed(func);
+    ensures normal resource_borrowed(key_name);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_sp_cmd_source(cmd: ptr<mut, u8>,
+                            source_type: i32,
+                            source: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmd);
+    ensures normal resource_borrowed(source_type);
+    ensures normal resource_borrowed(source);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_sp_cmd_dump(cmd: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmd);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_sp_cmd_stream_new(cmd: ptr<mut, u8>,
+                                stream_name: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmd);
+    ensures normal resource_borrowed(stream_name);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_sp_cmd_snapshot_new(cmd: ptr<mut, u8>,
+                                  snapshot_name: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmd);
+    ensures normal resource_borrowed(snapshot_name);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_sp_cmd_window(cmd: ptr<mut, u8>,
+                            window_type: i32,
+                            size: i32,
+                            time_unit: i32,
+                            advance_by_size: i32,
+                            advance_by_time_unit: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmd);
+    ensures normal resource_borrowed(window_type);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_borrowed(time_unit);
+    ensures normal resource_borrowed(advance_by_size);
+    ensures normal resource_borrowed(advance_by_time_unit);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_sp_cmd_condition_integer(cmd: ptr<mut, u8>,
+                                       integer: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmd);
+    ensures normal resource_borrowed(integer);
+    ensures normal resource_return_borrowed_from(cmd, nullable);
+};
+
+extern fn flb_sp_cmd_gb_key_add(cmd: ptr<mut, u8>,
+                                key: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmd);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_sp_cmd_limit_add(cmd: ptr<mut, u8>,
+                               limit: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmd);
+    ensures normal resource_borrowed(limit);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_sp_cmd_timeseries_forecast(cmd: ptr<mut, u8>,
+                                         func: i32,
+                                         key_name: ptr<const, u8>,
+                                         seconds: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmd);
+    ensures normal resource_borrowed(func);
+    ensures normal resource_borrowed(key_name);
+    ensures normal resource_borrowed(seconds);
+    ensures normal resource_return_none();
+};
