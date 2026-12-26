@@ -29,3 +29,27 @@ contract {
     quant live #ctx: flb_syslog.downstream |-> #released;
     quant live #ctx: flb_syslog.port |-> {#released, #kept};
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `syslog_prot_process` (`plugins/in_syslog/syslog_prot.c:204-340`): parses
+//   newline- or octet-counted syslog frames from `conn->buf_data`, frees each
+//   temporary `out_buf` from `flb_parser_do`, compacts unparsed bytes, and
+//   appends encoded log events; borrows `conn`, returns `0` or `-1`.
+// - `syslog_prot_process_udp` (`plugins/in_syslog/syslog_prot.c:342-387`):
+//   parses a UDP syslog datagram from `conn->buf_data`, frees temporary
+//   `out_buf` from `flb_parser_do`, and appends encoded log events; borrows
+//   `conn`, returns `0` or `-1`.
+
+extern fn syslog_prot_process(conn: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(conn);
+    ensures normal resource_return_none();
+};
+
+extern fn syslog_prot_process_udp(conn: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(conn);
+    ensures normal resource_return_none();
+};

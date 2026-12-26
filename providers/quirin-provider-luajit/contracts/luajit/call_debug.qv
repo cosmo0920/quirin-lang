@@ -223,3 +223,28 @@ contract {
     ensures normal resource_borrowed(mode);
     ensures normal resource_return_none();
 };
+
+// `lj_api.c:1168-1179`: invokes metamethod `field` on stack object at `idx`,
+// returning 1 if a metamethod was called or 0 otherwise.
+extern fn luaL_callmeta(
+    L: ptr<mut, u8>,
+    idx: i32,
+    field: ptr<const, u8>
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(idx);
+    ensures normal resource_borrowed(field);
+    ensures normal resource_return_none();
+};
+
+// `lj_api.c:1224-1234`: starts or resumes coroutine `L` with `nargs` arguments
+// on stack, returning status code (`LUA_OK`, `LUA_YIELD`, or error).
+extern fn lua_resume(L: ptr<mut, u8>, nargs: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(nargs);
+    ensures normal resource_return_none();
+};

@@ -192,3 +192,50 @@ contract {
     ensures normal resource_borrowed(arena);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AK4,
+// `src/opentelemetry/flb_opentelemetry_otlp_proto.c`, single `static` definitions
+// across the tree):
+// - `otlp_proto_arena_init` (`:90-106`): initializes `arena->backend` via
+//   `cfl_arena_create_with_options(&options)` on caller/stack-owned `arena`,
+//   returning `0` or `-1` (paired with `otlp_proto_arena_destroy`). Borrows
+//   `arena`.
+// - `add_msgpack_attributes_to_resource` (`:905-938`): populates
+//   `resource->attributes` from `arena` via `msgpack_map_to_otlp_kvarray` and
+//   copies `dropped_attributes_count` from `resource_object`, returning `0` or
+//   `-1`. Borrows all arguments; `arena` is retained by `resource`.
+// - `add_msgpack_scope_fields` (`:940-987`): populates `scope->name`,
+//   `scope->version`, and `scope->attributes` from `arena` via
+//   `otlp_proto_arena_strndup` / `msgpack_map_to_otlp_kvarray` and copies
+//   `dropped_attributes_count` from `scope_object`, returning `0` or `-1`.
+//   Borrows all arguments; `arena` is retained by `scope`.
+extern fn otlp_proto_arena_init(arena: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(arena);
+    ensures normal resource_return_none();
+};
+
+extern fn add_msgpack_attributes_to_resource(arena: ptr<mut, u8>,
+                                             resource: ptr<mut, u8>,
+                                             resource_object: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(arena);
+    ensures normal resource_borrowed(resource);
+    ensures normal resource_borrowed(resource_object);
+    ensures normal resource_retained_by(arena, resource);
+    ensures normal resource_return_none();
+};
+
+extern fn add_msgpack_scope_fields(arena: ptr<mut, u8>,
+                                   scope: ptr<mut, u8>,
+                                   scope_object: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(arena);
+    ensures normal resource_borrowed(scope);
+    ensures normal resource_borrowed(scope_object);
+    ensures normal resource_retained_by(arena, scope);
+    ensures normal resource_return_none();
+};

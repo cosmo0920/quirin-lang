@@ -165,3 +165,17 @@ contract {
     ensures normal resource_borrowed(telemetry);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AK1):
+// - `set_service_property` (`src/flb_config.c:1567-1600`, static, unique across
+//   tree): dispatches string service properties to `flb_config_set_property`
+//   and nested `telemetry` kvlist blocks to `config_apply_telemetry_block`;
+//   borrows `config` and `kv`, invokes no callbacks, and returns `0` or `-1`.
+extern fn set_service_property(config: ptr<mut, u8>,
+                               kv: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(kv);
+    ensures normal resource_return_none();
+};

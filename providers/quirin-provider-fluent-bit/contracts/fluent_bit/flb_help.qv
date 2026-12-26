@@ -170,3 +170,29 @@ contract {
     ensures normal resource_borrowed(config);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AK1):
+// - `build_plugin_help` (`src/flb_help.c:659-720`, static, unique across tree):
+//   instantiates a temporary plugin instance (`flb_*_new` /
+//   `flb_processor_instance_create`, without invoking `cb_init`), generates its
+//   msgpack help buffer via `flb_help_*`, destroys the temporary instance via
+//   `flb_*_instance_destroy` (without invoking `cb_exit`), and on `0` return
+//   writes the owned `*out_buf` (nullable) and `*out_size`; on `-1` return
+//   leaves `*out_buf` and `*out_size` unwritten. Borrows `config`, `type`, and
+//   `name`.
+extern fn build_plugin_help(config: ptr<mut, u8>,
+                            type: i32,
+                            name: ptr<mut, u8>,
+                            out_buf: ptr<mut, ptr<mut, u8>>,
+                            out_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(type);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_on_return(eq, 0, resource_out(out_buf, nullable));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_buf));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_on_return(eq, 0, resource_written(out_size));
+    ensures normal resource_return_none();
+};

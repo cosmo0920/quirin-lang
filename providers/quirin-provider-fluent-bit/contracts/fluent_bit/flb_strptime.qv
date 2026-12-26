@@ -65,3 +65,30 @@ contract {
     ensures normal resource_borrowed(c);
     ensures normal resource_return_interior(bp, nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AK3):
+// - `_flb_strptime` (`src/flb_strptime.c:254-816`, `static`, unique across
+//   the tree): backing implementation of `flb_strptime`; parses `buf` per
+//   `fmt` into `tm` without allocating, freeing, or retaining any pointer,
+//   returning either `NULL` or an interior pointer `(char *)bp` into `buf`.
+// - `leaps_thru_end_of` (`src/flb_strptime.c:903-907`, `static`, unique
+//   across the tree): pure integer leap-year calculation on `y`.
+extern fn _flb_strptime(buf: ptr<const, u8>,
+                        fmt: ptr<const, u8>,
+                        tm: ptr<mut, u8>,
+                        initialize: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(fmt);
+    ensures normal resource_borrowed(tm);
+    ensures normal resource_borrowed(initialize);
+    ensures normal resource_return_interior(buf, nullable);
+};
+
+extern fn leaps_thru_end_of(y: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(y);
+    ensures normal resource_return_none();
+};

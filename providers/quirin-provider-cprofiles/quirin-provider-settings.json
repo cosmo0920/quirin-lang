@@ -118,12 +118,15 @@
         "destroy_resource_profiles",
         "destroy_sample",
         "destroy_scope_profiles",
+        "destroy_stack",
         "destroy_value_type",
         "dict_add_string",
         "dict_build_function",
         "dict_build_link",
         "dict_build_location",
         "dict_build_mapping",
+        "initialize_location",
+        "initialize_sample",
         "otlp_kvpair_list_destroy",
         "otlp_kvpair_list_initialize"
       ],
@@ -146,12 +149,15 @@
         "destroy_resource_profiles",
         "destroy_sample",
         "destroy_scope_profiles",
+        "destroy_stack",
         "destroy_value_type",
         "dict_add_string",
         "dict_build_function",
         "dict_build_link",
         "dict_build_location",
         "dict_build_mapping",
+        "initialize_location",
+        "initialize_sample",
         "otlp_kvpair_list_destroy",
         "otlp_kvpair_list_initialize"
       ],
@@ -174,12 +180,15 @@
         "destroy_resource_profiles",
         "destroy_sample",
         "destroy_scope_profiles",
+        "destroy_stack",
         "destroy_value_type",
         "dict_add_string",
         "dict_build_function",
         "dict_build_link",
         "dict_build_location",
         "dict_build_mapping",
+        "initialize_location",
+        "initialize_sample",
         "otlp_kvpair_list_destroy",
         "otlp_kvpair_list_initialize"
       ],
@@ -202,12 +211,15 @@
         "destroy_resource_profiles",
         "destroy_sample",
         "destroy_scope_profiles",
+        "destroy_stack",
         "destroy_value_type",
         "dict_add_string",
         "dict_build_function",
         "dict_build_link",
         "dict_build_location",
         "dict_build_mapping",
+        "initialize_location",
+        "initialize_sample",
         "otlp_kvpair_list_destroy",
         "otlp_kvpair_list_initialize"
       ],
@@ -230,12 +242,15 @@
         "destroy_resource_profiles",
         "destroy_sample",
         "destroy_scope_profiles",
+        "destroy_stack",
         "destroy_value_type",
         "dict_add_string",
         "dict_build_function",
         "dict_build_link",
         "dict_build_location",
         "dict_build_mapping",
+        "initialize_location",
+        "initialize_sample",
         "otlp_kvpair_list_destroy",
         "otlp_kvpair_list_initialize"
       ],
@@ -258,12 +273,15 @@
         "destroy_resource_profiles",
         "destroy_sample",
         "destroy_scope_profiles",
+        "destroy_stack",
         "destroy_value_type",
         "dict_add_string",
         "dict_build_function",
         "dict_build_link",
         "dict_build_location",
         "dict_build_mapping",
+        "initialize_location",
+        "initialize_sample",
         "otlp_kvpair_list_destroy",
         "otlp_kvpair_list_initialize"
       ],
@@ -286,12 +304,15 @@
         "destroy_resource_profiles",
         "destroy_sample",
         "destroy_scope_profiles",
+        "destroy_stack",
         "destroy_value_type",
         "dict_add_string",
         "dict_build_function",
         "dict_build_link",
         "dict_build_location",
         "dict_build_mapping",
+        "initialize_location",
+        "initialize_sample",
         "otlp_kvpair_list_destroy",
         "otlp_kvpair_list_initialize"
       ],
@@ -300,14 +321,17 @@
     },
     {
       "functions": [
+        "append_escaped_string",
         "cprof_encode_text_create",
         "cprof_encode_text_destroy",
         "decrement_indentation_level",
         "encode_attribute_index_array",
         "encode_bool",
         "encode_bytes",
+        "encode_cfl_array",
         "encode_cfl_kvlist",
         "encode_cfl_variant",
+        "encode_double",
         "encode_int64_string_ref",
         "encode_int64_t",
         "encode_item_header",
@@ -328,14 +352,17 @@
     },
     {
       "functions": [
+        "append_escaped_string",
         "cprof_encode_text_create",
         "cprof_encode_text_destroy",
         "decrement_indentation_level",
         "encode_attribute_index_array",
         "encode_bool",
         "encode_bytes",
+        "encode_cfl_array",
         "encode_cfl_kvlist",
         "encode_cfl_variant",
+        "encode_double",
         "encode_int64_string_ref",
         "encode_int64_t",
         "encode_item_header",
@@ -356,14 +383,17 @@
     },
     {
       "functions": [
+        "append_escaped_string",
         "cprof_encode_text_create",
         "cprof_encode_text_destroy",
         "decrement_indentation_level",
         "encode_attribute_index_array",
         "encode_bool",
         "encode_bytes",
+        "encode_cfl_array",
         "encode_cfl_kvlist",
         "encode_cfl_variant",
+        "encode_double",
         "encode_int64_string_ref",
         "encode_int64_t",
         "encode_item_header",
@@ -384,14 +414,17 @@
     },
     {
       "functions": [
+        "append_escaped_string",
         "cprof_encode_text_create",
         "cprof_encode_text_destroy",
         "decrement_indentation_level",
         "encode_attribute_index_array",
         "encode_bool",
         "encode_bytes",
+        "encode_cfl_array",
         "encode_cfl_kvlist",
         "encode_cfl_variant",
+        "encode_double",
         "encode_int64_string_ref",
         "encode_int64_t",
         "encode_item_header",
@@ -412,14 +445,17 @@
     },
     {
       "functions": [
+        "append_escaped_string",
         "cprof_encode_text_create",
         "cprof_encode_text_destroy",
         "decrement_indentation_level",
         "encode_attribute_index_array",
         "encode_bool",
         "encode_bytes",
+        "encode_cfl_array",
         "encode_cfl_kvlist",
         "encode_cfl_variant",
+        "encode_double",
         "encode_int64_string_ref",
         "encode_int64_t",
         "encode_item_header",
@@ -440,14 +476,17 @@
     },
     {
       "functions": [
+        "append_escaped_string",
         "cprof_encode_text_create",
         "cprof_encode_text_destroy",
         "decrement_indentation_level",
         "encode_attribute_index_array",
         "encode_bool",
         "encode_bytes",
+        "encode_cfl_array",
         "encode_cfl_kvlist",
         "encode_cfl_variant",
+        "encode_double",
         "encode_int64_string_ref",
         "encode_int64_t",
         "encode_item_header",
@@ -1053,6 +1092,17 @@
     "version": "0.1.0"
   },
   "functions": [
+    {
+      "arity": 2,
+      "function": "append_escaped_string",
+      "module": "cprofiles/cprof_encode_text.qv",
+      "parameters": [
+        "ptr<mut, ptr<mut, u8>>",
+        "ptr<const, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
     {
       "arity": 4,
       "function": "build_profiles_dictionary",
@@ -2050,6 +2100,16 @@
     },
     {
       "arity": 1,
+      "function": "destroy_stack",
+      "module": "cprofiles/cprof_encode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
       "function": "destroy_value_type",
       "module": "cprofiles/cprof_encode_opentelemetry.qv",
       "parameters": [
@@ -2170,6 +2230,21 @@
     },
     {
       "arity": 6,
+      "function": "encode_cfl_array",
+      "module": "cprofiles/cprof_encode_text.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 6,
       "function": "encode_cfl_kvlist",
       "module": "cprofiles/cprof_encode_text.qv",
       "parameters": [
@@ -2259,6 +2334,20 @@
       "parameters": [
         "ptr<mut, u8>",
         "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 5,
+      "function": "encode_double",
+      "module": "cprofiles/cprof_encode_text.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "f64"
       ],
       "result": "i32",
       "variadic": false
@@ -2368,6 +2457,29 @@
         "ptr<mut, u8>"
       ],
       "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "initialize_location",
+      "module": "cprofiles/cprof_encode_opentelemetry.qv",
+      "parameters": [
+        "usize",
+        "usize"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "initialize_sample",
+      "module": "cprofiles/cprof_encode_opentelemetry.qv",
+      "parameters": [
+        "usize",
+        "usize",
+        "usize"
+      ],
+      "result": "ptr<mut, u8>",
       "variadic": false
     },
     {

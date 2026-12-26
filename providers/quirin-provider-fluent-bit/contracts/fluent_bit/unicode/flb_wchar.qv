@@ -195,3 +195,20 @@ contract {
     ensures normal resource_borrowed(len);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AK4,
+// `src/unicode/flb_wchar.c:48-60`, `static`, unique): widens up to `len` ASCII
+// bytes from `from` into `to`, NUL-terminates `*to = 0`, and returns the
+// converted count. Allocates, frees, and retains nothing; borrows `from`, `to`,
+// and `len`; writes `to`.
+extern fn flb_ascii2wchar_with_len(from: ptr<const, u8>,
+                                   to: ptr<mut, u8>,
+                                   len: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(from);
+    ensures normal resource_borrowed(to);
+    ensures normal resource_written(to);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};

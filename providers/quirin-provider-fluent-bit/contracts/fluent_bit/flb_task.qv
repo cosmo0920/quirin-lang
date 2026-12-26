@@ -341,3 +341,35 @@ contract {
     ensures normal resource_borrowed(output);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AK3):
+// - `flb_task_get_route_retry_context` (`include/fluent-bit/flb_task.h:353-377`,
+//   `static FLB_INLINE`, unique across the tree): scans `&task->routes` for
+//   `route->out == o_ins`, optionally writes `*records` and `*bytes` when
+//   non-NULL, and returns `route->retry_context` (owned by `task`'s route) or
+//   `NULL`. Borrows all four arguments.
+// - `flb_task_drop_route` (`include/fluent-bit/flb_task.h:433-438`,
+//   `static FLB_INLINE`, unique across the tree): delegates to
+//   `flb_task_set_route_status(task, o_ins, FLB_TASK_ROUTE_DROPPED)`. Borrows
+//   `task` and `o_ins`.
+extern fn flb_task_get_route_retry_context(task: ptr<mut, u8>,
+                                           o_ins: ptr<mut, u8>,
+                                           records: ptr<mut, u8>,
+                                           bytes: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(task);
+    ensures normal resource_borrowed(o_ins);
+    ensures normal resource_borrowed(records);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_return_borrowed_from(task, nullable);
+};
+
+extern fn flb_task_drop_route(task: ptr<mut, u8>,
+                              o_ins: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(task);
+    ensures normal resource_borrowed(o_ins);
+    ensures normal resource_return_none();
+};

@@ -285,3 +285,45 @@ contract {
     ensures normal resource_released(instance, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cprofiles/src/cprof_encode_opentelemetry.c`, static helpers with
+// unique definitions across the tree):
+// - `destroy_stack` (`:846-854`): leading `if (instance != NULL)` guard,
+//   frees `instance->location_indices` (if non-NULL) and calls
+//   `free(instance)`. Releases `instance` (`nullable`).
+// - `initialize_location` (`:2007-2044`): allocates an OTLP Location struct
+//   via `calloc` and optional `lines`/`attribute_indices` arrays (destroying
+//   `instance` and returning `NULL` on failure). Borrows `line_count` and
+//   `attribute_count`; returns owned nullable pointer.
+// - `initialize_sample` (`:1903-1955`): allocates an OTLP Sample struct via
+//   `calloc` and optional `values`/`attribute_indices`/`timestamps_unix_nano`
+//   arrays (destroying `instance` and returning `NULL` on failure). Borrows
+//   `value_count`, `attributes_count`, and `timestamps_count`; returns owned
+//   nullable pointer.
+extern fn destroy_stack(instance: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(instance, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn initialize_location(line_count: usize,
+                              attribute_count: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(line_count);
+    ensures normal resource_borrowed(attribute_count);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn initialize_sample(value_count: usize,
+                            attributes_count: usize,
+                            timestamps_count: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(value_count);
+    ensures normal resource_borrowed(attributes_count);
+    ensures normal resource_borrowed(timestamps_count);
+    ensures normal resource_return_owned(nullable);
+};

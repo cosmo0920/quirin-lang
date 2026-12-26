@@ -617,3 +617,49 @@ contract {
     ensures normal resource_borrowed(conf);
     ensures normal resource_return_borrowed_from(conf, nullable);
 };
+
+// Card AK7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/librdkafka-2.15.0/src/rdkafka_header.c:36-73,218-220`, public
+// prototypes in `lib/librdkafka-2.15.0/src/rdkafka.h:1372,1378,1384,1719`):
+// - `rd_kafka_headers_new` (`rdkafka_header.c:41-50`, `rdkafka.h:1372`):
+//   allocates a fresh `rd_kafka_headers_t` via `rd_malloc(sizeof(*hdrs))`,
+//   initializes `hdrs->rkhdrs_list`, and returns the owned pointer (released
+//   by `rd_kafka_headers_destroy`). Borrows `initial_count`.
+// - `rd_kafka_headers_destroy` (`rdkafka_header.c:36-39`, `rdkafka.h:1378`):
+//   destroys `&hdrs->rkhdrs_list` without a leading NULL guard (`nonnull`) and
+//   calls `rd_free(hdrs)`.
+// - `rd_kafka_headers_copy` (`rdkafka_header.c:61-72`, `rdkafka.h:1384`):
+//   allocates a fresh `rd_kafka_headers_t` via `rd_malloc`, deep-copies every
+//   header entry from `src` via `rd_list_copy_to(..., rd_kafka_header_copy)`,
+//   and returns the owned pointer (released by `rd_kafka_headers_destroy`).
+//   Borrows `src`.
+// - `rd_kafka_header_cnt` (`rdkafka_header.c:218-220`, `rdkafka.h:1719`):
+//   pure read returning `(size_t)rd_list_cnt(&hdrs->rkhdrs_list)`. Borrows
+//   `hdrs`.
+extern fn rd_kafka_headers_new(initial_count: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(initial_count);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn rd_kafka_headers_destroy(hdrs: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(hdrs, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn rd_kafka_headers_copy(src: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(src);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn rd_kafka_header_cnt(hdrs: ptr<const, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(hdrs);
+    ensures normal resource_return_none();
+};

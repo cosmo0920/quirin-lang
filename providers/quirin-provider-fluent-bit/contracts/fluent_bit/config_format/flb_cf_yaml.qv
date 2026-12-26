@@ -293,3 +293,22 @@ contract {
     ensures normal resource_borrowed(value);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AK4,
+// `src/config_format/flb_cf_yaml.c:3012-3036`, `static`, unique):
+// - `state_variant_set_child`: appends `variant` to `state->variant` array via
+//   `cfl_array_append` or inserts it into `state->variant` kvlist via
+//   `cfl_kvlist_insert` (destroying `state->variant_kvlist_key` on success).
+//   Consumes `variant` on `0` return and leaves caller ownership intact on
+//   nonzero return. Borrows `ctx` and `state`.
+extern fn state_variant_set_child(ctx: ptr<mut, u8>,
+                                  state: ptr<mut, u8>,
+                                  variant: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(state);
+    ensures normal resource_on_return(eq, 0, resource_consumed(variant, nullable));
+    ensures normal resource_on_return(ne, 0, resource_owned(variant, nullable));
+    ensures normal resource_return_none();
+};

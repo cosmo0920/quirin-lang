@@ -273,3 +273,23 @@ contract {
     ensures normal resource_borrowed(t1);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AK3):
+// - `is_valid_format` (`src/flb_time.c:45-49`, `static`, unique across the
+//   tree): pure range predicate on `fmt`. Borrows `fmt`.
+// - `is_eventtime` (`src/flb_time.c:269-275`, `static inline`, unique across
+//   the tree): checks `obj->via.ext.type == 0 && obj->via.ext.size == 8`.
+//   No allocations, frees, or retention; borrows `obj`.
+extern fn is_valid_format(fmt: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(fmt);
+    ensures normal resource_return_none();
+};
+
+extern fn is_eventtime(obj: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(obj);
+    ensures normal resource_return_none();
+};

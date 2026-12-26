@@ -388,3 +388,60 @@ contract {
     ensures normal resource_borrowed(ctx);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `parse_kv` (`plugins/out_loki/loki.c:835-888`): iterates `kv`, appends
+//   entries into `list` via `flb_loki_kv_append`, destroys temporary `key`
+//   SDS on every iteration, and updates `*ra_used`; borrows all arguments.
+// - `key_is_duplicated` (`plugins/out_loki/loki.c:982-996`): scans `list`
+//   comparing `str`/`len` against `flb_slist_entry` strings; borrows all
+//   arguments and returns `FLB_TRUE`/`FLB_FALSE`.
+// - `loki_config_create` (`plugins/out_loki/loki.c:1085-1231`): allocates
+//   `struct flb_loki` via `flb_calloc`, populates config/labels/upstream,
+//   cleans up via `loki_config_destroy` on any error path, and returns owned
+//   `ctx` or `NULL`; borrows `ins` and `config`.
+// - `pack_timestamp` (`plugins/out_loki/loki.c:1237-1252`): formats `tms`
+//   as nanoseconds into a stack buffer and packs it into `mp_pck`; borrows
+//   all arguments.
+
+extern fn parse_kv(ctx: ptr<mut, u8>,
+                   kv: ptr<mut, u8>,
+                   list: ptr<mut, u8>,
+                   ra_used: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(kv);
+    ensures normal resource_borrowed(list);
+    ensures normal resource_borrowed(ra_used);
+    ensures normal resource_return_none();
+};
+
+extern fn key_is_duplicated(list: ptr<mut, u8>,
+                            str: ptr<mut, u8>,
+                            len: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(list);
+    ensures normal resource_borrowed(str);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+extern fn loki_config_create(ins: ptr<mut, u8>,
+                             config: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn pack_timestamp(mp_pck: ptr<mut, u8>,
+                         tms: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mp_pck);
+    ensures normal resource_borrowed(tms);
+    ensures normal resource_return_none();
+};

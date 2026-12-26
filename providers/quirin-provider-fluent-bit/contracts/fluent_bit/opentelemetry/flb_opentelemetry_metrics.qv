@@ -209,3 +209,88 @@ contract {
     ensures normal resource_borrowed(metric_map);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AK4,
+// `src/opentelemetry/flb_opentelemetry_metrics.c`, single `static` definitions
+// across the tree):
+// - `parse_histogram_bounds` (`:1805-1850`): zeroes `*out_bounds` and
+//   `*out_count` at entry; on `0` return, writes a freshly `flb_calloc`-allocated
+//   non-NULL `double *` array into `*out_bounds` and its length into `*out_count`;
+//   on `-1` return, frees partial allocations and leaves `*out_bounds == NULL`.
+//   Borrows `explicit_bounds_object` and `out_count`.
+// - `parse_histogram_bucket_counts` (`:1869-1913`): zeroes `*out_bucket_counts`
+//   and `*out_count` at entry; on `0` return, writes a freshly
+//   `flb_calloc`-allocated non-NULL `uint64_t *` array into `*out_bucket_counts`
+//   and its length into `*out_count`; on `-1` return, frees partial allocations
+//   and leaves `*out_bucket_counts == NULL`. Borrows `bucket_counts_object` and
+//   `out_count`.
+// - `parse_exponential_histogram_buckets` (`:1962-2012`): zeroes `*out_offset`,
+//   `*out_counts`, and `*out_count` at entry; on `0` return, writes `*out_offset`
+//   and `*out_count` and transfers a nullable freshly `flb_calloc`-allocated
+//   `uint64_t *` into `*out_counts` (`NULL` when `bucket_object == NULL`, no
+//   `bucketCounts` entry, or empty array); on `-1` return, leaves
+//   `*out_counts == NULL`. Borrows `bucket_object`, `out_offset`, and `out_count`.
+// - `parse_summary_quantile_values` (`:2014-2101`): zeroes `*out_quantiles`,
+//   `*out_values`, and `*out_count` at entry; on `0` return, transfers nullable
+//   freshly `flb_calloc`-allocated `double *` arrays into `*out_quantiles` and
+//   `*out_values` (both `NULL` when input is `NULL` or empty) and writes
+//   `*out_count`; on `-1` return, frees both arrays and leaves both out-params
+//   `NULL`. Borrows `quantile_values_object` and `out_count`.
+
+extern fn parse_histogram_bounds(explicit_bounds_object: ptr<mut, u8>,
+                                 out_bounds: ptr<mut, ptr<mut, u8>>,
+                                 out_count: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(explicit_bounds_object);
+    ensures normal resource_on_return(eq, 0, resource_out(out_bounds, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_bounds));
+    ensures normal resource_borrowed(out_count);
+    ensures normal resource_on_return(eq, 0, resource_written(out_count));
+    ensures normal resource_return_none();
+};
+
+extern fn parse_histogram_bucket_counts(bucket_counts_object: ptr<mut, u8>,
+                                        out_bucket_counts: ptr<mut, ptr<mut, u8>>,
+                                        out_count: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(bucket_counts_object);
+    ensures normal resource_on_return(eq, 0, resource_out(out_bucket_counts, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_bucket_counts));
+    ensures normal resource_borrowed(out_count);
+    ensures normal resource_on_return(eq, 0, resource_written(out_count));
+    ensures normal resource_return_none();
+};
+
+extern fn parse_exponential_histogram_buckets(bucket_object: ptr<mut, u8>,
+                                              out_offset: ptr<mut, u8>,
+                                              out_counts: ptr<mut, ptr<mut, u8>>,
+                                              out_count: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(bucket_object);
+    ensures normal resource_borrowed(out_offset);
+    ensures normal resource_on_return(eq, 0, resource_written(out_offset));
+    ensures normal resource_on_return(eq, 0, resource_out(out_counts, nullable));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_counts));
+    ensures normal resource_borrowed(out_count);
+    ensures normal resource_on_return(eq, 0, resource_written(out_count));
+    ensures normal resource_return_none();
+};
+
+extern fn parse_summary_quantile_values(quantile_values_object: ptr<mut, u8>,
+                                        out_quantiles: ptr<mut, ptr<mut, u8>>,
+                                        out_values: ptr<mut, ptr<mut, u8>>,
+                                        out_count: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(quantile_values_object);
+    ensures normal resource_on_return(eq, 0, resource_out(out_quantiles, nullable));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_quantiles));
+    ensures normal resource_on_return(eq, 0, resource_out(out_values, nullable));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_values));
+    ensures normal resource_borrowed(out_count);
+    ensures normal resource_on_return(eq, 0, resource_written(out_count));
+    ensures normal resource_return_none();
+};

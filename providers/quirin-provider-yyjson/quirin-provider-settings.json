@@ -63,11 +63,14 @@
     {
       "functions": [
         "yyjson_arr_get",
+        "yyjson_arr_get_first",
         "yyjson_arr_size",
         "yyjson_doc_free",
         "yyjson_doc_get_read_size",
         "yyjson_doc_get_root",
         "yyjson_doc_get_val_count",
+        "yyjson_equals_str",
+        "yyjson_equals_strn",
         "yyjson_get_bool",
         "yyjson_get_int",
         "yyjson_get_len",
@@ -75,6 +78,7 @@
         "yyjson_get_real",
         "yyjson_get_sint",
         "yyjson_get_str",
+        "yyjson_get_type_desc",
         "yyjson_get_uint",
         "yyjson_is_arr",
         "yyjson_is_bool",
@@ -115,11 +119,14 @@
     {
       "functions": [
         "yyjson_arr_get",
+        "yyjson_arr_get_first",
         "yyjson_arr_size",
         "yyjson_doc_free",
         "yyjson_doc_get_read_size",
         "yyjson_doc_get_root",
         "yyjson_doc_get_val_count",
+        "yyjson_equals_str",
+        "yyjson_equals_strn",
         "yyjson_get_bool",
         "yyjson_get_int",
         "yyjson_get_len",
@@ -127,6 +134,7 @@
         "yyjson_get_real",
         "yyjson_get_sint",
         "yyjson_get_str",
+        "yyjson_get_type_desc",
         "yyjson_get_uint",
         "yyjson_is_arr",
         "yyjson_is_bool",
@@ -167,11 +175,14 @@
     {
       "functions": [
         "yyjson_arr_get",
+        "yyjson_arr_get_first",
         "yyjson_arr_size",
         "yyjson_doc_free",
         "yyjson_doc_get_read_size",
         "yyjson_doc_get_root",
         "yyjson_doc_get_val_count",
+        "yyjson_equals_str",
+        "yyjson_equals_strn",
         "yyjson_get_bool",
         "yyjson_get_int",
         "yyjson_get_len",
@@ -179,6 +190,7 @@
         "yyjson_get_real",
         "yyjson_get_sint",
         "yyjson_get_str",
+        "yyjson_get_type_desc",
         "yyjson_get_uint",
         "yyjson_is_arr",
         "yyjson_is_bool",
@@ -219,11 +231,14 @@
     {
       "functions": [
         "yyjson_arr_get",
+        "yyjson_arr_get_first",
         "yyjson_arr_size",
         "yyjson_doc_free",
         "yyjson_doc_get_read_size",
         "yyjson_doc_get_root",
         "yyjson_doc_get_val_count",
+        "yyjson_equals_str",
+        "yyjson_equals_strn",
         "yyjson_get_bool",
         "yyjson_get_int",
         "yyjson_get_len",
@@ -231,6 +246,7 @@
         "yyjson_get_real",
         "yyjson_get_sint",
         "yyjson_get_str",
+        "yyjson_get_type_desc",
         "yyjson_get_uint",
         "yyjson_is_arr",
         "yyjson_is_bool",
@@ -271,11 +287,14 @@
     {
       "functions": [
         "yyjson_arr_get",
+        "yyjson_arr_get_first",
         "yyjson_arr_size",
         "yyjson_doc_free",
         "yyjson_doc_get_read_size",
         "yyjson_doc_get_root",
         "yyjson_doc_get_val_count",
+        "yyjson_equals_str",
+        "yyjson_equals_strn",
         "yyjson_get_bool",
         "yyjson_get_int",
         "yyjson_get_len",
@@ -283,6 +302,7 @@
         "yyjson_get_real",
         "yyjson_get_sint",
         "yyjson_get_str",
+        "yyjson_get_type_desc",
         "yyjson_get_uint",
         "yyjson_is_arr",
         "yyjson_is_bool",
@@ -323,11 +343,14 @@
     {
       "functions": [
         "yyjson_arr_get",
+        "yyjson_arr_get_first",
         "yyjson_arr_size",
         "yyjson_doc_free",
         "yyjson_doc_get_read_size",
         "yyjson_doc_get_root",
         "yyjson_doc_get_val_count",
+        "yyjson_equals_str",
+        "yyjson_equals_strn",
         "yyjson_get_bool",
         "yyjson_get_int",
         "yyjson_get_len",
@@ -335,6 +358,7 @@
         "yyjson_get_real",
         "yyjson_get_sint",
         "yyjson_get_str",
+        "yyjson_get_type_desc",
         "yyjson_get_uint",
         "yyjson_is_arr",
         "yyjson_is_bool",
@@ -375,11 +399,14 @@
     {
       "functions": [
         "yyjson_arr_get",
+        "yyjson_arr_get_first",
         "yyjson_arr_size",
         "yyjson_doc_free",
         "yyjson_doc_get_read_size",
         "yyjson_doc_get_root",
         "yyjson_doc_get_val_count",
+        "yyjson_equals_str",
+        "yyjson_equals_strn",
         "yyjson_get_bool",
         "yyjson_get_int",
         "yyjson_get_len",
@@ -387,6 +414,7 @@
         "yyjson_get_real",
         "yyjson_get_sint",
         "yyjson_get_str",
+        "yyjson_get_type_desc",
         "yyjson_get_uint",
         "yyjson_is_arr",
         "yyjson_is_bool",
@@ -427,11 +455,14 @@
     {
       "functions": [
         "yyjson_arr_get",
+        "yyjson_arr_get_first",
         "yyjson_arr_size",
         "yyjson_doc_free",
         "yyjson_doc_get_read_size",
         "yyjson_doc_get_root",
         "yyjson_doc_get_val_count",
+        "yyjson_equals_str",
+        "yyjson_equals_strn",
         "yyjson_get_bool",
         "yyjson_get_int",
         "yyjson_get_len",
@@ -439,6 +470,7 @@
         "yyjson_get_real",
         "yyjson_get_sint",
         "yyjson_get_str",
+        "yyjson_get_type_desc",
         "yyjson_get_uint",
         "yyjson_is_arr",
         "yyjson_is_bool",
@@ -479,11 +511,14 @@
     {
       "functions": [
         "yyjson_arr_get",
+        "yyjson_arr_get_first",
         "yyjson_arr_size",
         "yyjson_doc_free",
         "yyjson_doc_get_read_size",
         "yyjson_doc_get_root",
         "yyjson_doc_get_val_count",
+        "yyjson_equals_str",
+        "yyjson_equals_strn",
         "yyjson_get_bool",
         "yyjson_get_int",
         "yyjson_get_len",
@@ -491,6 +526,7 @@
         "yyjson_get_real",
         "yyjson_get_sint",
         "yyjson_get_str",
+        "yyjson_get_type_desc",
         "yyjson_get_uint",
         "yyjson_is_arr",
         "yyjson_is_bool",
@@ -531,11 +567,14 @@
     {
       "functions": [
         "yyjson_arr_get",
+        "yyjson_arr_get_first",
         "yyjson_arr_size",
         "yyjson_doc_free",
         "yyjson_doc_get_read_size",
         "yyjson_doc_get_root",
         "yyjson_doc_get_val_count",
+        "yyjson_equals_str",
+        "yyjson_equals_strn",
         "yyjson_get_bool",
         "yyjson_get_int",
         "yyjson_get_len",
@@ -543,6 +582,7 @@
         "yyjson_get_real",
         "yyjson_get_sint",
         "yyjson_get_str",
+        "yyjson_get_type_desc",
         "yyjson_get_uint",
         "yyjson_is_arr",
         "yyjson_is_bool",
@@ -583,11 +623,14 @@
     {
       "functions": [
         "yyjson_arr_get",
+        "yyjson_arr_get_first",
         "yyjson_arr_size",
         "yyjson_doc_free",
         "yyjson_doc_get_read_size",
         "yyjson_doc_get_root",
         "yyjson_doc_get_val_count",
+        "yyjson_equals_str",
+        "yyjson_equals_strn",
         "yyjson_get_bool",
         "yyjson_get_int",
         "yyjson_get_len",
@@ -595,6 +638,7 @@
         "yyjson_get_real",
         "yyjson_get_sint",
         "yyjson_get_str",
+        "yyjson_get_type_desc",
         "yyjson_get_uint",
         "yyjson_is_arr",
         "yyjson_is_bool",
@@ -635,11 +679,14 @@
     {
       "functions": [
         "yyjson_arr_get",
+        "yyjson_arr_get_first",
         "yyjson_arr_size",
         "yyjson_doc_free",
         "yyjson_doc_get_read_size",
         "yyjson_doc_get_root",
         "yyjson_doc_get_val_count",
+        "yyjson_equals_str",
+        "yyjson_equals_strn",
         "yyjson_get_bool",
         "yyjson_get_int",
         "yyjson_get_len",
@@ -647,6 +694,7 @@
         "yyjson_get_real",
         "yyjson_get_sint",
         "yyjson_get_str",
+        "yyjson_get_type_desc",
         "yyjson_get_uint",
         "yyjson_is_arr",
         "yyjson_is_bool",
@@ -687,11 +735,14 @@
     {
       "functions": [
         "yyjson_arr_get",
+        "yyjson_arr_get_first",
         "yyjson_arr_size",
         "yyjson_doc_free",
         "yyjson_doc_get_read_size",
         "yyjson_doc_get_root",
         "yyjson_doc_get_val_count",
+        "yyjson_equals_str",
+        "yyjson_equals_strn",
         "yyjson_get_bool",
         "yyjson_get_int",
         "yyjson_get_len",
@@ -699,6 +750,7 @@
         "yyjson_get_real",
         "yyjson_get_sint",
         "yyjson_get_str",
+        "yyjson_get_type_desc",
         "yyjson_get_uint",
         "yyjson_is_arr",
         "yyjson_is_bool",
@@ -739,11 +791,14 @@
     {
       "functions": [
         "yyjson_arr_get",
+        "yyjson_arr_get_first",
         "yyjson_arr_size",
         "yyjson_doc_free",
         "yyjson_doc_get_read_size",
         "yyjson_doc_get_root",
         "yyjson_doc_get_val_count",
+        "yyjson_equals_str",
+        "yyjson_equals_strn",
         "yyjson_get_bool",
         "yyjson_get_int",
         "yyjson_get_len",
@@ -751,6 +806,7 @@
         "yyjson_get_real",
         "yyjson_get_sint",
         "yyjson_get_str",
+        "yyjson_get_type_desc",
         "yyjson_get_uint",
         "yyjson_is_arr",
         "yyjson_is_bool",
@@ -791,11 +847,14 @@
     {
       "functions": [
         "yyjson_arr_get",
+        "yyjson_arr_get_first",
         "yyjson_arr_size",
         "yyjson_doc_free",
         "yyjson_doc_get_read_size",
         "yyjson_doc_get_root",
         "yyjson_doc_get_val_count",
+        "yyjson_equals_str",
+        "yyjson_equals_strn",
         "yyjson_get_bool",
         "yyjson_get_int",
         "yyjson_get_len",
@@ -803,6 +862,7 @@
         "yyjson_get_real",
         "yyjson_get_sint",
         "yyjson_get_str",
+        "yyjson_get_type_desc",
         "yyjson_get_uint",
         "yyjson_is_arr",
         "yyjson_is_bool",
@@ -905,6 +965,16 @@
     },
     {
       "arity": 1,
+      "function": "yyjson_arr_get_first",
+      "module": "yyjson/inlines.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
       "function": "yyjson_arr_size",
       "module": "yyjson/inlines.qv",
       "parameters": [
@@ -951,6 +1021,29 @@
         "ptr<const, u8>"
       ],
       "result": "usize",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "yyjson_equals_str",
+      "module": "yyjson/inlines.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "ptr<const, u8>"
+      ],
+      "result": "bool",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "yyjson_equals_strn",
+      "module": "yyjson/inlines.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "ptr<const, u8>",
+        "usize"
+      ],
+      "result": "bool",
       "variadic": false
     },
     {
@@ -1016,6 +1109,16 @@
     {
       "arity": 1,
       "function": "yyjson_get_str",
+      "module": "yyjson/inlines.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "yyjson_get_type_desc",
       "module": "yyjson/inlines.qv",
       "parameters": [
         "ptr<const, u8>"

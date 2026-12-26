@@ -298,3 +298,27 @@ contract {
     ensures normal resource_borrowed(size);
     ensures normal resource_return_borrowed_from(zone, nullable);
 };
+
+// Card AK7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/msgpack-c/include/msgpack/zone.h:67,90-103`,
+// `lib/msgpack-c/src/version.c:3-6`, `include/msgpack/version.h:18`):
+// - `msgpack_zone_malloc_no_align` (`zone.h:90-103`): static inline allocating
+//   `size` unaligned bytes from `zone`'s current chunk or delegating to
+//   `msgpack_zone_malloc_expand(zone, size)`, returning a nullable interior
+//   pointer borrowed from `zone`. Borrows `zone` and `size`.
+// - `msgpack_version` (`version.c:3-6`, `version.h:18`): returns the static
+//   string literal `MSGPACK_VERSION`. Allocates, frees, and retains nothing;
+//   caller acquires no ownership (`resource_return_none()`).
+extern fn msgpack_zone_malloc_no_align(zone: ptr<mut, u8>, size: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(zone);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_borrowed_from(zone, nullable);
+};
+
+extern fn msgpack_version() -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};

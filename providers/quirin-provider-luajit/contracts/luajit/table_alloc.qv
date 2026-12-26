@@ -249,3 +249,30 @@ contract {
     ensures normal resource_borrowed(tname);
     ensures normal resource_return_interior(L, nullable);
 };
+
+// `lj_api.c:1053-1057`: looks up metatable `tname` in registry and sets it on
+// the value at top of `L`'s stack.
+extern fn luaL_setmetatable(L: ptr<mut, u8>, tname: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(tname);
+    ensures normal resource_return_none();
+};
+
+// `lib_aux.c:158-171`: replaces occurrences of `p` with `r` in `s`, pushes the
+// resulting string onto `L`'s stack, and returns interior pointer owned by `L`.
+extern fn luaL_gsub(
+    L: ptr<mut, u8>,
+    s: ptr<const, u8>,
+    p: ptr<const, u8>,
+    r: ptr<const, u8>
+) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(p);
+    ensures normal resource_borrowed(r);
+    ensures normal resource_return_interior(L, nullable);
+};

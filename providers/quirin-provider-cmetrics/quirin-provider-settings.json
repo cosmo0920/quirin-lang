@@ -114,8 +114,14 @@
         "cmt_encode_opentelemetry_destroy",
         "destroy_data_point",
         "destroy_exemplar",
+        "destroy_exponential_histogram_data_point",
+        "destroy_histogram_data_point",
         "destroy_metric",
+        "destroy_metrics_data",
+        "destroy_numerical_data_point",
+        "destroy_opentelemetry_context",
         "destroy_resource_metrics",
+        "destroy_scope_metrics",
         "get_legacy_metric_otlp_metadata_context",
         "is_metric_empty",
         "resolve_data_point_start_timestamp"
@@ -2814,6 +2820,26 @@
     },
     {
       "arity": 1,
+      "function": "destroy_exponential_histogram_data_point",
+      "module": "cmetrics/cmt_encode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "destroy_histogram_data_point",
+      "module": "cmetrics/cmt_encode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
       "function": "destroy_label_list",
       "module": "cmetrics/resource_map.qv",
       "parameters": [
@@ -2825,6 +2851,36 @@
     {
       "arity": 1,
       "function": "destroy_metric",
+      "module": "cmetrics/cmt_encode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "destroy_metrics_data",
+      "module": "cmetrics/cmt_encode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "destroy_numerical_data_point",
+      "module": "cmetrics/cmt_encode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "destroy_opentelemetry_context",
       "module": "cmetrics/cmt_encode_opentelemetry.qv",
       "parameters": [
         "ptr<mut, u8>"
@@ -2857,6 +2913,16 @@
     {
       "arity": 1,
       "function": "destroy_resource_metrics",
+      "module": "cmetrics/cmt_encode_opentelemetry.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "destroy_scope_metrics",
       "module": "cmetrics/cmt_encode_opentelemetry.qv",
       "parameters": [
         "ptr<mut, u8>"

@@ -57,3 +57,50 @@ contract {
     ensures normal resource_written(error_status);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AK4,
+// `src/opentelemetry/flb_opentelemetry_traces.c`, single `static` definitions
+// across the tree):
+// - `process_resource_attributes` (`:47-67`): deep-copies `attributes` via
+//   `convert_attributes` and attaches them to `resource_span`'s resource via
+//   `ctr_resource_set_attributes`, writing `*error_status` (when non-NULL) on
+//   `-1` return. Borrows all four arguments.
+// - `process_scope_attributes` (`:69-130`): deep-copies `attributes` via
+//   `convert_attributes`, duplicates `name`/`version` into temporary `cfl_sds_t`
+//   buffers destroyed on all paths (`:107,:110,:122,:125`), creates and attaches
+//   the instrumentation scope to `scope_span` (destroying `attr` on failure),
+//   and writes `*error_status` (when non-NULL) on `-1` return. Borrows all
+//   seven arguments.
+extern fn process_resource_attributes(ctr: ptr<mut, u8>,
+                                      resource_span: ptr<mut, u8>,
+                                      attributes: ptr<mut, u8>,
+                                      error_status: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctr);
+    ensures normal resource_borrowed(resource_span);
+    ensures normal resource_borrowed(attributes);
+    ensures normal resource_borrowed(error_status);
+    ensures normal resource_on_return(ne, 0, resource_written(error_status));
+    ensures normal resource_return_none();
+};
+
+extern fn process_scope_attributes(ctr: ptr<mut, u8>,
+                                   scope_span: ptr<mut, u8>,
+                                   name: ptr<mut, u8>,
+                                   version: ptr<mut, u8>,
+                                   attributes: ptr<mut, u8>,
+                                   dropped_attributes_count: ptr<mut, u8>,
+                                   error_status: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctr);
+    ensures normal resource_borrowed(scope_span);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(version);
+    ensures normal resource_borrowed(attributes);
+    ensures normal resource_borrowed(dropped_attributes_count);
+    ensures normal resource_borrowed(error_status);
+    ensures normal resource_on_return(ne, 0, resource_written(error_status));
+    ensures normal resource_return_none();
+};

@@ -664,3 +664,43 @@ contract {
     ensures normal resource_on_return(eq, 0, resource_written(output_data_size));
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AK2):
+// - `flb_net_server` (`src/flb_network.c:1689-1763`,
+//   `include/fluent-bit/flb_network.h:158`, Linux definition): optionally
+//   duplicates bracket-stripped `listen_addr` (freed on every exit), resolves
+//   addresses via `getaddrinfo` (freed via `freeaddrinfo` on every exit),
+//   creates and binds a TCP listening socket (`flb_net_socket_create` /
+//   `flb_net_bind`, closing intermediate fds on failure), and returns the
+//   fresh caller-owned socket descriptor (`flb_sockfd_t` -> `i32` on Linux) or
+//   `-1` (`FLB_INVALID_SOCKET`). Borrows all arguments.
+// - `flb_net_server_udp` (`src/flb_network.c:1765-1834`,
+//   `include/fluent-bit/flb_network.h:160`, Linux definition): identical
+//   lifecycle for a UDP server socket (`SOCK_DGRAM`,
+//   `flb_net_socket_create_udp` / `flb_net_bind_udp`), returning a fresh
+//   caller-owned descriptor or `-1`. Borrows all arguments.
+extern fn flb_net_server(port: ptr<const, u8>,
+                         listen_addr: ptr<const, u8>,
+                         backlog: i32,
+                         share_port: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(port);
+    ensures normal resource_borrowed(listen_addr);
+    ensures normal resource_borrowed(backlog);
+    ensures normal resource_borrowed(share_port);
+    ensures normal resource_return_owned(sentinel);
+    ensures normal resource_return_kind(descriptor);
+};
+
+extern fn flb_net_server_udp(port: ptr<const, u8>,
+                             listen_addr: ptr<const, u8>,
+                             share_port: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(port);
+    ensures normal resource_borrowed(listen_addr);
+    ensures normal resource_borrowed(share_port);
+    ensures normal resource_return_owned(sentinel);
+    ensures normal resource_return_kind(descriptor);
+};

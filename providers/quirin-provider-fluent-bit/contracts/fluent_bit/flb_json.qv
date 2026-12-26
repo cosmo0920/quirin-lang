@@ -277,3 +277,19 @@ contract {
     ensures normal resource_borrowed(length);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AK1):
+// - `parsed_value_wrap` (`src/flb_json.c:143-160`, static, unique across tree):
+//   allocates `struct flb_json_val` via `flb_calloc`, records `wrapper->owner = doc`
+//   and `wrapper->object = object`, links `wrapper` onto `doc->wrappers` (freed
+//   by `flb_json_doc_destroy`), and returns `wrapper` (nullable, borrowed from
+//   `doc`). Borrows `doc` and `object`, and `doc` retains `object`.
+extern fn parsed_value_wrap(doc: ptr<mut, u8>,
+                            object: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(doc);
+    ensures normal resource_borrowed(object);
+    ensures normal resource_retained_by(object, doc);
+    ensures normal resource_return_borrowed_from(doc, nullable);
+};

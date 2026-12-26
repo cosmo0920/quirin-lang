@@ -313,10 +313,78 @@
       ]
     },
     {
+      "function": "XXH_INLINE_XXH64_createState",
+      "module": "cfl/xxhash.qv",
+      "contract_sha256": "75673701eecfd3718b05ed406668b9b07f6e964eaf8280dc7e15d32a5c187991",
+      "pinned_at": "2026-12-26T03:37:00Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": []
+        }
+      ]
+    },
+    {
+      "function": "XXH_INLINE_XXH64_digest",
+      "module": "cfl/xxhash.qv",
+      "contract_sha256": "3fb971ebe87a84a2b946d328fe4c482c69cf0bb8c1e09a8fdde09a9fecf5ebb7",
+      "pinned_at": "2026-12-26T03:37:00Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": []
+        }
+      ]
+    },
+    {
+      "function": "XXH_INLINE_XXH64_freeState",
+      "module": "cfl/xxhash.qv",
+      "contract_sha256": "960e03c3134df57fa23a12504ec238e6a122febf808dddda41c6dde2ae5c8b94",
+      "pinned_at": "2026-12-26T03:37:00Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": []
+        }
+      ]
+    },
+    {
       "function": "XXH_INLINE_XXH64_reset",
       "module": "cfl/xxhash.qv",
       "contract_sha256": "6ab7ae402c2715cfc2528846ec46cd34e6932cf7730758a9129b0b1e149daef4",
       "pinned_at": "2026-12-26T02:57:55Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": []
+        }
+      ]
+    },
+    {
+      "function": "XXH_INLINE_XXH64_update",
+      "module": "cfl/xxhash.qv",
+      "contract_sha256": "02b1b2bb9d2845e3d5d7e15172899fb683586b5d0a2024e59e89a7ba1160e671",
+      "pinned_at": "2026-12-26T03:37:00Z",
       "identities": [
         {
           "reviewed_at": [

@@ -420,3 +420,37 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AK1):
+// - `log_pipeline_mirror` (`src/flb_log.c:335-382`, static, unique across tree):
+//   clones `record` via `log_record_clone` (enqueuing the clone onto
+//   `log->pipeline_queue` or destroying it if the queue is full), unlocks
+//   `log->pipeline_queue.mutex` on every path, and signals `log->pipeline_ch[1]`
+//   if needed; borrows `log` and `record`, invokes no callbacks.
+// - `log_queue_enqueue` (`src/flb_log.c:401-455`, static, unique across tree):
+//   clones `(type, timestamp, msg[0..size])` via `log_record_clone`, enqueues
+//   onto `log->queue_head`/`tail` under `log->queue_mutex` (or frees the clone
+//   when at `queue_limit`), unlocks on every path, and signals the drain pipe;
+//   borrows all arguments, invokes no callbacks, and returns `0` or `-1`.
+extern fn log_pipeline_mirror(log: ptr<mut, u8>, record: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(log);
+    ensures normal resource_borrowed(record);
+    ensures normal resource_return_none();
+};
+
+extern fn log_queue_enqueue(log: ptr<mut, u8>,
+                            type: i32,
+                            timestamp: ptr<const, u8>,
+                            msg: ptr<const, u8>,
+                            size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(log);
+    ensures normal resource_borrowed(type);
+    ensures normal resource_borrowed(timestamp);
+    ensures normal resource_borrowed(msg);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_none();
+};

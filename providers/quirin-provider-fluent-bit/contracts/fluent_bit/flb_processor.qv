@@ -404,3 +404,40 @@ contract {
     ensures normal resource_retained_by(v, ins);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AK2):
+// - `flb_processor_instance_get_name` (`src/flb_processor.c:3325-3332`,
+//   `include/fluent-bit/flb_processor.h:350`): returns `ins->alias` when
+//   non-NULL, else `ins->name` (both owned by `ins`). Borrows `ins`.
+// - `flb_processor_instance_set_context` (`src/flb_processor.c:3460-3463`,
+//   `include/fluent-bit/flb_processor.h:353`): records `ins->context = context`
+//   without freeing any prior context (`flb_processor_instance_destroy` does
+//   not free `ins->context`). Borrows `ins` and retains `context` on `ins`.
+// - `flb_processor_instance_destroy` (`src/flb_processor.c:3465-3510`,
+//   `include/fluent-bit/flb_processor.h:355`): returns early when `ins == NULL`;
+//   otherwise destroys `config_map`, `variant_properties`, `properties`, `cmt`,
+//   `alias`, `log_encoder`, `log_decoder`, and calls `flb_free(ins)` with no
+//   plugin callbacks. Releases nullable `ins`.
+extern fn flb_processor_instance_get_name(ins: ptr<mut, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_borrowed_from(ins, nullable);
+};
+
+extern fn flb_processor_instance_set_context(ins: ptr<mut, u8>,
+                                             context: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(context);
+    ensures normal resource_retained_by(context, ins);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_processor_instance_destroy(ins: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(ins, nullable);
+    ensures normal resource_return_none();
+};

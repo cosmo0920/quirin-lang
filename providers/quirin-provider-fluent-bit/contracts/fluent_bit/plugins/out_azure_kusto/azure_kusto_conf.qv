@@ -98,3 +98,43 @@ contract {
     ensures normal resource_borrowed(rng);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `flb_upstream_node_create_url`
+//   (`plugins/out_azure_kusto/azure_kusto_conf.c:43-129`): splits `url`,
+//   creates `kv` hash table and `struct flb_upstream_node` via
+//   `flb_upstream_node_create` (which takes ownership of `sds_host`,
+//   `sds_port`, and `kv`), frees `prot`/`host`/`port`/`uri` and any
+//   untransferred `kv` on all paths, and returns owned `node` or `NULL`;
+//   borrows all arguments.
+// - `parse_storage_resources`
+//   (`plugins/out_azure_kusto/azure_kusto_conf.c:188-386`): parses JSON
+//   `response` using temporary `resource_uri` and `tokens` (both freed in
+//   `cleanup`), creates upstream nodes and registers them onto `blob_ha` or
+//   `queue_ha`, and returns `0` or `-1`; borrows all arguments.
+
+extern fn flb_upstream_node_create_url(ctx: ptr<mut, u8>,
+                                       config: ptr<mut, u8>,
+                                       url: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(url);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn parse_storage_resources(ctx: ptr<mut, u8>,
+                                  config: ptr<mut, u8>,
+                                  response: ptr<mut, u8>,
+                                  blob_ha: ptr<mut, u8>,
+                                  queue_ha: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(response);
+    ensures normal resource_borrowed(blob_ha);
+    ensures normal resource_borrowed(queue_ha);
+    ensures normal resource_return_none();
+};

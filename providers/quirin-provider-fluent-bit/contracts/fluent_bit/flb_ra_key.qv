@@ -160,3 +160,29 @@ contract {
     ensures normal resource_out_derived(out_val, map, nonnull);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AK2):
+// - `flb_ra_key_value_get` (`src/flb_ra_key.c:303-340`,
+//   `include/fluent-bit/flb_ra_key.h:77`): looks up `ckey` (and optional
+//   `subkeys`) in by-value `msgpack_object map` (projected as `record`);
+//   writes interior pointers into `map` to `*start_key` (whenever `ckey` is
+//   found) and to `*out_key`/`*out_val` on every `return 0` path, returning
+//   `0` or `-1`. Allocates, frees, and retains nothing; borrows all arguments.
+extern fn flb_ra_key_value_get(ckey: ptr<mut, u8>,
+                               map: record,
+                               subkeys: ptr<mut, u8>,
+                               start_key: ptr<mut, ptr<mut, u8>>,
+                               out_key: ptr<mut, ptr<mut, u8>>,
+                               out_val: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ckey);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(subkeys);
+    ensures normal resource_borrowed(start_key);
+    ensures normal resource_borrowed(out_key);
+    ensures normal resource_on_return(eq, 0, resource_written(out_key));
+    ensures normal resource_borrowed(out_val);
+    ensures normal resource_on_return(eq, 0, resource_written(out_val));
+    ensures normal resource_return_none();
+};

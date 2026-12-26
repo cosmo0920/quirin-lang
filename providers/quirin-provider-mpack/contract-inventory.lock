@@ -4,8 +4,8 @@
   "crate": "quirin-provider-mpack",
   "files": {
     "mpack/reader.qv": {
-      "clause_count": 131,
-      "declaration_count": 35,
+      "clause_count": 148,
+      "declaration_count": 39,
       "declarations": [
         {
           "clauses": 6,
@@ -416,13 +416,62 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "mpack_expect_int_match",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "mpack_expect_map_or_nil",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "mpack_expect_map_max_or_nil",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "mpack_expect_array_or_nil",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "e0c805ece0901e7f2a10ce960bbe2e717e46efb9310b72ae004099be4017f30b"
+      "sha256": "e662d9fcd9c7545e8947a8143e57710c6f33685b5d1d163a60582f3453143240"
     },
     "mpack/writer.qv": {
       "clause_count": 201,

@@ -541,3 +541,40 @@ contract {
     ensures normal resource_borrowed(input_chunk);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AK1):
+// - `input_chunk_metadata_view` (`src/flb_input_chunk.c:291-372`, static,
+//   unique across tree): reads `ic->chunk` metadata via `cio_meta_read` and
+//   populates `view` fields (`buffer`, `tag`, `routing_data`) with pointers
+//   interior to `ic->chunk`, returning `-1`, `0`, or `1`; borrows `ic` and
+//   `view`, and `view` retains pointers derived from `ic`.
+// - `update_logs_tag_records_metrics` (`src/flb_input_chunk.c:121-251`,
+//   static, unique across tree): builds a temporary cardinality key (stack or
+//   `flb_malloc`, freed on every path), updates `config->telemetry_metrics_logs_tag_records_ht`
+//   under mutex (unlocked on every path), creates and destroys a temporary
+//   `tag_sds`, and increments `in->cmt_logs_tag_records`; borrows all arguments
+//   and invokes no callbacks.
+extern fn input_chunk_metadata_view(ic: ptr<mut, u8>,
+                                    view: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ic);
+    ensures normal resource_borrowed(view);
+    ensures normal resource_retained_by(ic, view);
+    ensures normal resource_return_none();
+};
+
+extern fn update_logs_tag_records_metrics(in_ins: ptr<mut, u8>,
+                                          ts: u64,
+                                          records: usize,
+                                          tag: ptr<const, u8>,
+                                          tag_len: usize) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(in_ins);
+    ensures normal resource_borrowed(ts);
+    ensures normal resource_borrowed(records);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_return_none();
+};

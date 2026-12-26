@@ -96,3 +96,16 @@ contract {
     ensures normal resource_out_derived(host_for_authority, host, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AK1):
+// - `http2_request_set_authority` (`src/flb_http_client_http2.c:135-171`,
+//   static, unique across tree): allocates and formats `request->authority`
+//   from `request->host` and `request->port` using `cfl_sds_create_size`,
+//   `http2_is_ipv6_literal`, and `cfl_sds_printf`; borrows `request`, invokes
+//   no callbacks, and returns `0` or `-1`.
+extern fn http2_request_set_authority(request: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(request);
+    ensures normal resource_return_none();
+};

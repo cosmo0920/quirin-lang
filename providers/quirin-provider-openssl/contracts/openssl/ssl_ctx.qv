@@ -1092,3 +1092,40 @@ contract {
     ensures normal resource_retained_by(ex, ctx);
     ensures normal resource_return_none();
 };
+
+// Card AK10-OpenSSL-Wave-18. SSL_CTX_get_default_passwd_cb:
+// https://docs.openssl.org/3.5/man3/SSL_CTX_set_default_passwd_cb/ (also 1.1.1;
+// in `doc-snapshots.json`). HISTORY (3.5, 1.1.1):
+// "SSL_CTX_get_default_passwd_cb(), SSL_CTX_get_default_passwd_cb_userdata(),
+// ... were added in OpenSSL 1.1.0." DESCRIPTION (3.5): returns the default
+// password callback function pointer configured on `ctx`, or NULL if none is
+// set. Borrows `ctx`, returns a function pointer (`fnptr`), transfers or
+// returns no custody, invokes no callbacks.
+// Pinned prototype: `pem_password_cb *SSL_CTX_get_default_passwd_cb(SSL_CTX *ctx)`
+// (openssl/ssl.h).
+extern fn SSL_CTX_get_default_passwd_cb(ctx: ptr<mut, u8>) -> fnptr
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+// Card AK10-OpenSSL-Wave-18. SSL_CTX_get_keylog_callback:
+// https://docs.openssl.org/1.1.1/man3/SSL_CTX_set_keylog_callback/ (also 3.5;
+// in `doc-snapshots.json`). No HISTORY entry names its introduction, so the
+// bound is the oldest series checked that documents it (`1.1.1`). DESCRIPTION
+// (3.5): returns the key logging callback function pointer configured on `ctx`,
+// or NULL if none is set. Borrows `ctx`, returns a function pointer (`fnptr`),
+// transfers or returns no custody, invokes no callbacks.
+// Pinned prototype: `SSL_CTX_keylog_cb_func SSL_CTX_get_keylog_callback(const SSL_CTX *ctx)`
+// (openssl/ssl.h).
+extern fn SSL_CTX_get_keylog_callback(ctx: ptr<const, u8>) -> fnptr
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};

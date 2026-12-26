@@ -93,3 +93,16 @@ contract {
     ensures normal resource_borrowed(ins);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AK1):
+// - `input_thread_instance_destroy` (`src/flb_input_thread.c:195-235`, static,
+//   unique across tree): unconditionally dereferences `thi`, tears down
+//   `notification_channels`, destroys `thi->evl`, closes `ch_parent_events`
+//   and `ch_thread_events` sockets, destroys `thi->tp`, and frees `thi` via
+//   `flb_free(thi)`. Releases nonnull `thi`; invokes no callbacks.
+extern fn input_thread_instance_destroy(thi: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(thi, nonnull);
+    ensures normal resource_return_none();
+};

@@ -97,3 +97,46 @@ contract {
     ensures normal resource_borrowed(response);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AK1):
+// - `parse_term` (`src/flb_http_client_http1.c:683-721`, static, unique across
+//   tree): pure scan of `current_term` for `delimiter_character`. On `-1`
+//   return, writes no out-parameters; on `0` return, writes `*term_start` and
+//   `*next_term` with nonnull pointers derived from `current_term`, and writes
+//   scalar `*term_length`. Borrows all arguments.
+// - `parse_headers` (`src/flb_http_client_http1.c:724-797`, static, unique
+//   across tree): parses HTTP/1.x header lines from `headers` via `parse_term`,
+//   allocates `response->content_type` when matched, parses `content-length`,
+//   and inserts copies via `flb_http_response_set_header`; borrows `response`
+//   and `headers`, invokes no callbacks, and returns `0` or `-1`.
+extern fn parse_term(term_start: ptr<mut, ptr<mut, u8>>,
+                     term_length: ptr<mut, u8>,
+                     next_term: ptr<mut, ptr<mut, u8>>,
+                     current_term: ptr<mut, u8>,
+                     delimiter_character: i8,
+                     trim_leading_spaces: i32,
+                     trim_trailing_spaces: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(term_start);
+    ensures normal resource_on_return(eq, 0, resource_written(term_start));
+    ensures normal resource_out_derived(term_start, current_term, nonnull);
+    ensures normal resource_borrowed(term_length);
+    ensures normal resource_on_return(eq, 0, resource_written(term_length));
+    ensures normal resource_borrowed(next_term);
+    ensures normal resource_on_return(eq, 0, resource_written(next_term));
+    ensures normal resource_out_derived(next_term, current_term, nonnull);
+    ensures normal resource_borrowed(current_term);
+    ensures normal resource_borrowed(delimiter_character);
+    ensures normal resource_borrowed(trim_leading_spaces);
+    ensures normal resource_borrowed(trim_trailing_spaces);
+    ensures normal resource_return_none();
+};
+
+extern fn parse_headers(response: ptr<mut, u8>, headers: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(response);
+    ensures normal resource_borrowed(headers);
+    ensures normal resource_return_none();
+};

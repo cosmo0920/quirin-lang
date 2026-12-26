@@ -58,3 +58,18 @@ contract {
     ensures normal resource_borrowed(payload_size);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `flb_azure_blob_apply_remote_configuration`
+//   (`plugins/out_azure_blob/azure_blob_conf.c:306-558`): splits
+//   `context->configuration_endpoint_url`, creates temporary TLS, upstream,
+//   connection, and HTTP client, applies remote configuration payload to
+//   `context`, and destroys/frees all temporary resources on every path;
+//   borrows `context`.
+
+extern fn flb_azure_blob_apply_remote_configuration(context: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_return_none();
+};

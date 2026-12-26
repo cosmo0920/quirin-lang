@@ -97,3 +97,26 @@ contract {
     ensures normal resource_borrowed(generation);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AK2):
+// - `local_ceiling` (`src/flb_output_throttle.c:39-58`, static, unique): pure
+//   exponential backoff computation reading scalar fields of `throttle` and
+//   returning `uint64_t`. Borrows `throttle`.
+// - `expire_locked` (`src/flb_output_throttle.c:60-66`, static, unique): scalar
+//   state transition from cooldown to ready on `throttle` when
+//   `now_ms >= throttle->until_ms`. Borrows `throttle` and `now_ms`.
+extern fn local_ceiling(throttle: ptr<mut, u8>) -> u64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(throttle);
+    ensures normal resource_return_none();
+};
+
+extern fn expire_locked(throttle: ptr<mut, u8>,
+                        now_ms: u64) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(throttle);
+    ensures normal resource_borrowed(now_ms);
+    ensures normal resource_return_none();
+};

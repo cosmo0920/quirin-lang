@@ -258,3 +258,22 @@ contract {
     ensures normal resource_borrowed(cmd);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AK4,
+// `src/stream_processor/flb_sp.c:423-570`,
+// `include/fluent-bit/stream_processor/flb_sp.h:168`, single external
+// definition): parses `query` via `flb_sp_cmd_create`, allocates a
+// `struct flb_sp_task` copying `name` and `query` via `flb_sds_create`, links
+// `task` into `&sp->tasks` (`:474`, owned by `sp` and released by
+// `flb_sp_destroy`), and returns `task` (or `NULL` on failure). Borrows `sp`,
+// `name`, and `query`; returns a nullable pointer borrowed from `sp`.
+extern fn flb_sp_task_create(sp: ptr<mut, u8>,
+                             name: ptr<const, u8>,
+                             query: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(sp);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(query);
+    ensures normal resource_return_borrowed_from(sp, nullable);
+};

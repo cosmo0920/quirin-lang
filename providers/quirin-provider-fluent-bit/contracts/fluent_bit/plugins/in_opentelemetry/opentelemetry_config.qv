@@ -38,3 +38,91 @@ contract {
     quant live #ctx: flb_opentelemetry.listen |-> #released;
     quant live #ctx: flb_opentelemetry.tcp_port |-> #released;
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `opentelemetry_prot_authorize_ng`
+//   (`plugins/in_opentelemetry/opentelemetry_prot.c:865-902`): validates
+//   OAuth2 JWT authorization header when configured and writes an HTTP/gRPC
+//   error response on failure; borrows `request` and `response`, returns `0`
+//   or `-1`.
+// - `opentelemetry_prot_handle_ng`
+//   (`plugins/in_opentelemetry/opentelemetry_prot.c:912-1164`): validates and
+//   dispatches HTTP/gRPC OTLP metrics/traces/logs/profiles payloads, destroys
+//   local `tag` and decompressed `frames` on every exit, and sends the
+//   response; borrows `request` and `response`, returns status `i32`.
+// - `opentelemetry_traces_process_protobuf`
+//   (`plugins/in_opentelemetry/opentelemetry_traces.c:32-55`): decodes
+//   protobuf traces and ingests them into `ctx` (destroying the decoded
+//   context on synchronous failure); borrows all 5 arguments, returns status.
+// - `opentelemetry_traces_process_raw_traces`
+//   (`plugins/in_opentelemetry/opentelemetry_traces.c:100-149`): packs JSON or
+//   raw trace payload into a temporary msgpack buffer, frees `out_buf` and
+//   `mp_sbuf` on every path, and ingests logs; borrows all 5 arguments.
+// - `opentelemetry_process_traces`
+//   (`plugins/in_opentelemetry/opentelemetry_traces.c:151-207`): dispatches
+//   trace ingestion by `content_type`; borrows all 6 arguments, returns status.
+
+extern fn opentelemetry_prot_authorize_ng(request: ptr<mut, u8>,
+                                          response: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(request);
+    ensures normal resource_borrowed(response);
+    ensures normal resource_return_none();
+};
+
+extern fn opentelemetry_prot_handle_ng(request: ptr<mut, u8>,
+                                       response: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(request);
+    ensures normal resource_borrowed(response);
+    ensures normal resource_return_none();
+};
+
+extern fn opentelemetry_traces_process_protobuf(ctx: ptr<mut, u8>,
+                                                tag: ptr<mut, u8>,
+                                                tag_len: usize,
+                                                data: ptr<mut, u8>,
+                                                size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_none();
+};
+
+extern fn opentelemetry_traces_process_raw_traces(ctx: ptr<mut, u8>,
+                                                  tag: ptr<mut, u8>,
+                                                  tag_len: usize,
+                                                  data: ptr<mut, u8>,
+                                                  size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_none();
+};
+
+extern fn opentelemetry_process_traces(ctx: ptr<mut, u8>,
+                                       content_type: ptr<mut, u8>,
+                                       tag: ptr<mut, u8>,
+                                       tag_len: usize,
+                                       data: ptr<mut, u8>,
+                                       size: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(content_type);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(size);
+    ensures normal resource_return_none();
+};

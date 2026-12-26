@@ -34,3 +34,33 @@ contract {
     ensures normal resource_borrowed(map_size);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AK2):
+// - `flb_parser_logfmt_do` (`src/flb_parser_logfmt.c:256-326`,
+//   `include/fluent-bit/flb_parser.h:158`): counts logfmt pairs via
+//   `logfmt_parser` (returning `-1` if `map_size == 0`), packs into a fresh
+//   `msgpack_sbuffer` (destroying it on `last_byte < 0`), optionally replaces
+//   it with `flb_parser_decoder_do`'s output buffer (destroying the original
+//   `tmp_sbuf` on decoder success), and on `last_byte >= 0` writes the fresh
+//   caller-owned buffer to `*out_buf` (`nullable`), its byte length to
+//   `*out_size`, and the parsed timestamp to `*out_time`. Borrows all other
+//   arguments.
+extern fn flb_parser_logfmt_do(parser: ptr<mut, u8>,
+                               in_buf: ptr<const, u8>,
+                               in_size: usize,
+                               out_buf: ptr<mut, ptr<mut, u8>>,
+                               out_size: ptr<mut, u8>,
+                               out_time: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(parser);
+    ensures normal resource_borrowed(in_buf);
+    ensures normal resource_borrowed(in_size);
+    ensures normal resource_on_return(ge, 0, resource_out(out_buf, nullable));
+    ensures normal resource_on_return(lt, 0, resource_borrowed(out_buf));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_on_return(ge, 0, resource_written(out_size));
+    ensures normal resource_borrowed(out_time);
+    ensures normal resource_on_return(ge, 0, resource_written(out_time));
+    ensures normal resource_return_none();
+};

@@ -130,3 +130,31 @@ contract {
     ensures normal resource_borrowed(str);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `get_net_data_from_proc`
+//   (`plugins/in_podman_metrics/podman_metrics_data.c:232-327`): reads
+//   `/proc/<pid>/net/dev` and appends non-veth `struct net_iface` entries to
+//   `cnt->net_data`; borrows `ctx`, `cnt`, and `pid`, returns `0` or `-1`.
+// - `get_cgroup_version`
+//   (`plugins/in_podman_metrics/podman_metrics_data.c:471-476`): probes
+//   `<sysfs_path>/cgroup.controllers` via `access`; borrows `ctx` and returns
+//   `CGROUP_V2` or `CGROUP_V1`.
+
+extern fn get_net_data_from_proc(ctx: ptr<mut, u8>,
+                                 cnt: ptr<mut, u8>,
+                                 pid: u64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(cnt);
+    ensures normal resource_borrowed(pid);
+    ensures normal resource_return_none();
+};
+
+extern fn get_cgroup_version(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};

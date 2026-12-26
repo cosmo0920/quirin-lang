@@ -401,3 +401,45 @@ contract {
     ensures normal resource_borrowed(val);
     ensures normal resource_return_none();
 };
+
+// `yyjson.h:5457-5473`: returns static type description string literal for `val`.
+extern fn yyjson_get_type_desc(val: ptr<const, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
+
+// `yyjson.h:5511-5518`: returns true if `val` is a JSON string equal to
+// NUL-terminated `str`.
+extern fn yyjson_equals_str(val: ptr<const, u8>, str: ptr<const, u8>) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(val);
+    ensures normal resource_borrowed(str);
+    ensures normal resource_return_none();
+};
+
+// `yyjson.h:5520-5527`: returns true if `val` is a JSON string equal to
+// `str[0..len)`.
+extern fn yyjson_equals_strn(
+    val: ptr<const, u8>,
+    str: ptr<const, u8>,
+    len: usize
+) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(val);
+    ensures normal resource_borrowed(str);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+// `yyjson.h:5651-5658`: returns interior first element pointer within array
+// `arr`'s document buffer (NULL if `arr` is not an array or is empty).
+extern fn yyjson_arr_get_first(arr: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(arr);
+    ensures normal resource_return_interior(arr, nullable);
+};

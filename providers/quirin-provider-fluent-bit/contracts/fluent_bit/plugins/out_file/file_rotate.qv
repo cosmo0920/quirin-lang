@@ -172,3 +172,20 @@ contract {
     ensures normal resource_borrowed(entry);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `file_rotate_entry_create` (`plugins/out_file/file_rotate.c:667-705`):
+//   allocates `struct file_rotate_entry`, initializes `entry->path` and
+//   `entry->lock`, registers `entry` in `rot->index` and `rot->entries`
+//   (cleaning up on any failure path), and returns a pointer borrowed from
+//   `rot` (released by `file_rotate_ctx_destroy`) or `NULL`; borrows `rot`
+//   and `path`.
+
+extern fn file_rotate_entry_create(rot: ptr<mut, u8>,
+                                   path: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(rot);
+    ensures normal resource_borrowed(path);
+    ensures normal resource_return_borrowed_from(rot, nullable);
+};

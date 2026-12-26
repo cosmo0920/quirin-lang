@@ -29,3 +29,20 @@ contract {
     ensures normal resource_borrowed(config);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `print_traces_text` (`plugins/out_stdout/stdout.c:146-173`): decodes
+//   `ctrace` contexts from `data`/`bytes`, encodes each to text, prints to
+//   `stdout`, and destroys both `ctr` and `text` on every iteration; borrows
+//   all arguments.
+
+extern fn print_traces_text(ins: ptr<mut, u8>,
+                            data: ptr<const, u8>,
+                            bytes: usize) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_return_none();
+};

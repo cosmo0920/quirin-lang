@@ -116,3 +116,70 @@ contract {
     ensures normal resource_released(resource_metrics, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_encode_opentelemetry.c`, static destructors with
+// unique definitions across the tree):
+// - `destroy_metrics_data` (`:1810-1818`): leading `if (metrics_data != NULL)`
+//   guard, destroys `resource_metrics`, and calls `free(metrics_data)`.
+//   Releases `metrics_data` (`nullable`).
+// - `destroy_scope_metrics` (`:1978-1991`): leading `if (metric != NULL)`
+//   guard, releases `schema_url`, destroys `scope` and `metrics`, and calls
+//   `free(metric)`. Releases `metric` (`nullable`).
+// - `destroy_opentelemetry_context` (`:3103-3122`): leading
+//   `if (context != NULL)` guard, frees `scope_metrics_list`, destroys
+//   `metrics_data`, destroys `encoder->arena`, and calls `free(encoder)`.
+//   Releases `context` (`nullable`).
+// - `destroy_numerical_data_point` (`:2222-2240`): leading
+//   `if (data_point != NULL)` guard, releases interior `attributes` and
+//   `exemplars` allocations without freeing arena-owned `data_point`. Borrows
+//   `data_point`.
+// - `destroy_histogram_data_point` (`:2248-2264`): leading
+//   `if (data_point != NULL)` guard, releases interior `exemplars`
+//   allocations without freeing arena-owned `data_point`. Borrows
+//   `data_point`.
+// - `destroy_exponential_histogram_data_point` (`:2266-2282`): leading
+//   `if (data_point != NULL)` guard, releases interior `exemplars`
+//   allocations without freeing arena-owned `data_point`. Borrows
+//   `data_point`.
+extern fn destroy_metrics_data(metrics_data: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(metrics_data, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn destroy_scope_metrics(metric: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(metric, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn destroy_opentelemetry_context(context: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(context, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn destroy_numerical_data_point(data_point: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(data_point);
+    ensures normal resource_return_none();
+};
+
+extern fn destroy_histogram_data_point(data_point: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(data_point);
+    ensures normal resource_return_none();
+};
+
+extern fn destroy_exponential_histogram_data_point(data_point: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(data_point);
+    ensures normal resource_return_none();
+};

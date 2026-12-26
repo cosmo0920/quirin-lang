@@ -406,3 +406,55 @@ contract {
     ensures normal resource_released(req, nonnull);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/ctraces/src/ctr_encode_opentelemetry.c`, static span setters with
+// unique definitions across the tree):
+// - `otel_span_set_trace_id` (`:607-622`): when `trace_id != NULL`, copies
+//   non-owning `len`/`data` alias from `trace_id` into `span->trace_id`.
+//   Borrows `span` and `trace_id`; returns `unit`.
+// - `otel_span_set_span_id` (`:624-639`): when `span_id != NULL`, copies
+//   non-owning `len`/`data` alias from `span_id` into `span->span_id`.
+//   Borrows `span` and `span_id`; returns `unit`.
+// - `otel_span_set_parent_span_id` (`:641-656`): when `parent != NULL`,
+//   copies non-owning `len`/`data` alias from `parent` into
+//   `span->parent_span_id`. Borrows `span` and `parent`; returns `unit`.
+// - `set_span` (`:879-910`): populates `otel_span` from `span` (aliasing
+//   non-owning strings/IDs and deep-copying attributes, events, links, and
+//   status into `otel_span`-owned storage), returning `0` or `-1`. Borrows
+//   `otel_span` and `span`.
+extern fn otel_span_set_trace_id(span: ptr<mut, u8>,
+                                 trace_id: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(span);
+    ensures normal resource_borrowed(trace_id);
+    ensures normal resource_return_none();
+};
+
+extern fn otel_span_set_span_id(span: ptr<mut, u8>,
+                                span_id: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(span);
+    ensures normal resource_borrowed(span_id);
+    ensures normal resource_return_none();
+};
+
+extern fn otel_span_set_parent_span_id(span: ptr<mut, u8>,
+                                       parent: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(span);
+    ensures normal resource_borrowed(parent);
+    ensures normal resource_return_none();
+};
+
+extern fn set_span(otel_span: ptr<mut, u8>,
+                   span: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(otel_span);
+    ensures normal resource_borrowed(span);
+    ensures normal resource_return_none();
+};

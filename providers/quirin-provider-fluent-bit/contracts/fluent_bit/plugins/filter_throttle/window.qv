@@ -39,3 +39,15 @@ contract {
     ensures normal resource_borrowed(val);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `time_ticker` (`plugins/filter_throttle/throttle.c:72-100`): background
+//   ticker thread entry point; borrows `args` (`struct flb_filter_throttle_ctx *`)
+//   and advances the throttle window until pthread cancellation.
+
+extern fn time_ticker(args: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(args);
+    ensures normal resource_return_none();
+};

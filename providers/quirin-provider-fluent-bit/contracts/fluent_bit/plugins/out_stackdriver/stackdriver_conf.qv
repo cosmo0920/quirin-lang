@@ -41,3 +41,48 @@ contract {
     ensures normal resource_borrowed(ctx);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `read_credentials_file`
+//   (`plugins/out_stackdriver/stackdriver_conf.c:46-172`): reads `cred_file`
+//   into temporary `buf`, parses JSON via temporary `tokens`, populates SDS
+//   fields on `ctx`/`ctx->creds` (destroying prior `ctx->project_id` and
+//   temporary `tmp`), and frees `buf` and `tokens` on every path; borrows
+//   all arguments.
+// - `parse_key_value_list`
+//   (`plugins/out_stackdriver/stackdriver_conf.c:181-266`): parses `key=val`
+//   entries from `origin` into `dest` via `flb_kv_item_create`, destroying
+//   temporary `key`/`val` SDS strings on every path; borrows all arguments.
+// - `parse_resource_labels`
+//   (`plugins/out_stackdriver/stackdriver_conf.c:284-288`): delegates to
+//   `parse_key_value_list(ctx, ctx->resource_labels, &ctx->resource_labels_kvs, FLB_TRUE)`;
+//   borrows `ctx`.
+
+extern fn read_credentials_file(cred_file: ptr<const, u8>,
+                                ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cred_file);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn parse_key_value_list(ctx: ptr<mut, u8>,
+                               origin: ptr<mut, u8>,
+                               dest: ptr<mut, u8>,
+                               shouldTrim: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(origin);
+    ensures normal resource_borrowed(dest);
+    ensures normal resource_borrowed(shouldTrim);
+    ensures normal resource_return_none();
+};
+
+extern fn parse_resource_labels(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};

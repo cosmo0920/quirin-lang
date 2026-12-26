@@ -559,3 +559,31 @@ contract {
     ensures normal resource_borrowed(uri_part);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AK3):
+// - `encoded_to_buf` (`src/flb_utils.c:916-924`, `static inline`, unique
+//   across the tree): copies `len` bytes from `in` into `out` without
+//   allocating, freeing, or retaining any pointer. Borrows `out`, `in`, and
+//   `len`.
+// - `create_uri_with_slash_sds` (`src/flb_utils.c:1586-1602`, `static`,
+//   unique across the tree): calls `create_uri_with_slash(uri_part)`, converts
+//   the temporary C string into a fresh `flb_sds_t` via `flb_sds_create`,
+//   frees the temporary buffer, and returns the caller-owned `flb_sds_t` (or
+//   `NULL` on allocation failure). Borrows `uri_part`.
+extern fn encoded_to_buf(out: ptr<mut, u8>,
+                         in: ptr<const, u8>,
+                         len: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(out);
+    ensures normal resource_borrowed(in);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+extern fn create_uri_with_slash_sds(uri_part: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(uri_part);
+    ensures normal resource_return_owned(nullable);
+};

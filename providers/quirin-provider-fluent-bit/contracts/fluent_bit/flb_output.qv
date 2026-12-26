@@ -334,3 +334,28 @@ contract {
     ensures normal resource_borrowed(config);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AK2):
+// - `flb_output_free_properties` (`src/flb_output.c:474-529`, static, unique):
+//   releases interior property kv-lists and TLS `flb_sds_t` fields on `ins`
+//   without freeing `ins` itself. Borrows `ins`.
+// - `flb_output_task_flush_error` (`src/flb_output.c:785-821`,
+//   `include/fluent-bit/flb_output.h:1580`): locks `task`, updates route data
+//   and deactivates the route for `out_ins`, unlocks `task`, writes an 8-byte
+//   scalar notification to `out_ins->ch_events[1]` via `flb_pipe_w`, and
+//   returns `0` or `-1`. Borrows `task` and `out_ins`.
+extern fn flb_output_free_properties(ins: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_output_task_flush_error(task: ptr<mut, u8>,
+                                      out_ins: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(task);
+    ensures normal resource_borrowed(out_ins);
+    ensures normal resource_return_none();
+};

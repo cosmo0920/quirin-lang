@@ -258,3 +258,39 @@ contract {
     ensures normal resource_borrowed(error);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AK2):
+// - `copy_from_cfl_sds` (`src/flb_router_config.c:41-48`, static, unique):
+//   returns `NULL` if `value == NULL`, else copies `value` into a fresh
+//   caller-owned `flb_sds_t` via `flb_sds_create_len` (released by
+//   `flb_sds_destroy`). Borrows `value`.
+// - `input_has_direct_route` (`src/flb_router_config.c:1469-1487`, static,
+//   unique): read-only walk of `&in->routes_direct` checking whether any entry
+//   targets `out`; returns `FLB_TRUE` or `FLB_FALSE`. Borrows `in` and `out`.
+// - `output_supports_signals` (`src/flb_router_config.c:1489-1511`, static,
+//   unique): pure bitmask check of `out->event_type` against `signals`;
+//   returns `FLB_TRUE` or `FLB_FALSE`. Borrows `out` and `signals`.
+extern fn copy_from_cfl_sds(value: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn input_has_direct_route(in_ins: ptr<mut, u8>,
+                                 out: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(in_ins);
+    ensures normal resource_borrowed(out);
+    ensures normal resource_return_none();
+};
+
+extern fn output_supports_signals(out: ptr<mut, u8>,
+                                  signals: u32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(out);
+    ensures normal resource_borrowed(signals);
+    ensures normal resource_return_none();
+};

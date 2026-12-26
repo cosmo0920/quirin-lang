@@ -534,3 +534,59 @@ contract {
     ensures normal resource_borrowed(value);
     ensures normal resource_return_none();
 };
+
+// Card AK7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/mpack-amalgamation-1.1.1/src/mpack/mpack.c` and
+// `lib/cmetrics/lib/mpack/src/mpack/mpack.c`, prototypes in
+// `lib/mpack-amalgamation-1.1.1/src/mpack/mpack.h`), on the same callback-free
+// reader boundary as the declarations above:
+// - `mpack_expect_int_match` (`mpack.c:4349-4352` / `:3597-3600`,
+//   `mpack.h:5827`): calls `mpack_expect_i64(reader)` and flags
+//   `mpack_error_type` if `!= value`. Borrows `reader` and `value`.
+// - `mpack_expect_map_or_nil` (`mpack.c:4416-4431` / `:3664-3679`,
+//   `mpack.h:5999`): reads one tag via `mpack_read_tag(reader)`, writes
+//   `*count` (`uint32_t *`, spelled `ptr<mut, u8>`), and returns `true` on
+//   `mpack_type_map` or `false` on `mpack_type_nil`/error. Borrows `reader`
+//   and `count`.
+// - `mpack_expect_map_max_or_nil` (`mpack.c:4433-4444` / `:3681-3692`,
+//   `mpack.h:6019`): calls `mpack_expect_map_or_nil(reader, count)`, flags
+//   `mpack_error_type` and clears `*count = 0` if `has_map && *count >
+//   max_count`, and returns `bool`. Borrows `reader`, `max_count`, and
+//   `count`.
+// - `mpack_expect_array_or_nil` (`mpack.c:4459-4474` / `:3707-3722`,
+//   `mpack.h:6100`): reads one tag via `mpack_read_tag(reader)`, writes
+//   `*count` (`uint32_t *`, spelled `ptr<mut, u8>`), and returns `true` on
+//   `mpack_type_array` or `false` on `mpack_type_nil`/error. Borrows `reader`
+//   and `count`.
+extern fn mpack_expect_int_match(reader: ptr<mut, u8>, value: i64) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};
+
+extern fn mpack_expect_map_or_nil(reader: ptr<mut, u8>, count: ptr<mut, u8>) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_return_none();
+};
+
+extern fn mpack_expect_map_max_or_nil(reader: ptr<mut, u8>, max_count: u32, count: ptr<mut, u8>) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(max_count);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_return_none();
+};
+
+extern fn mpack_expect_array_or_nil(reader: ptr<mut, u8>, count: ptr<mut, u8>) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_return_none();
+};

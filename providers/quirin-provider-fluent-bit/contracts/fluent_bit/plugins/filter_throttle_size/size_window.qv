@@ -60,3 +60,16 @@ contract {
     ensures normal resource_borrowed(ht);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `size_time_ticker` (`plugins/filter_throttle_size/throttle_size.c:169-192`):
+//   background ticker thread entry point; borrows `args`
+//   (`struct flb_filter_throttle_size_ctx *`) until `ctx->done` and returns
+//   `NULL`.
+
+extern fn size_time_ticker(args: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(args);
+    ensures normal resource_return_none();
+};

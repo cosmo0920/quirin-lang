@@ -226,3 +226,52 @@ contract {
     ensures normal resource_on_return(ne, 0, resource_borrowed(out_token));
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `gcs_utc_to_epoch` (`plugins/out_gcs/gcs.c:838-856`): pure arithmetic
+//   conversion from UTC civil date/time components to `time_t`; borrows all
+//   scalar arguments.
+// - `gcs_federation_token_expiry` (`plugins/out_gcs/gcs.c:860-901`): parses
+//   `expireTime` or `expires_in` from `iam_c`/`sts_c` payloads, destroys any
+//   temporary `flb_sds_t` via `flb_sds_destroy`, and returns `time_t`;
+//   borrows all arguments.
+// - `gcs_exchange_identity_federation_token`
+//   (`plugins/out_gcs/gcs.c:906-1092`): exchanges OIDC token via STS and
+//   optional IAM Credentials, replaces `ctx->federation_token` (destroying
+//   any previous token), and releases all temporary SDS strings, HTTP
+//   clients, and upstream connections in `cleanup`; borrows `ctx`.
+
+extern fn gcs_utc_to_epoch(year: i32,
+                           mon: i32,
+                           mday: i32,
+                           hour: i32,
+                           min: i32,
+                           sec: i32) -> i64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(year);
+    ensures normal resource_borrowed(mon);
+    ensures normal resource_borrowed(mday);
+    ensures normal resource_borrowed(hour);
+    ensures normal resource_borrowed(min);
+    ensures normal resource_borrowed(sec);
+    ensures normal resource_return_none();
+};
+
+extern fn gcs_federation_token_expiry(ctx: ptr<mut, u8>,
+                                      sts_c: ptr<mut, u8>,
+                                      iam_c: ptr<mut, u8>) -> i64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(sts_c);
+    ensures normal resource_borrowed(iam_c);
+    ensures normal resource_return_none();
+};
+
+extern fn gcs_exchange_identity_federation_token(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};

@@ -3,12 +3,16 @@
     {
       "functions": [
         "BIO_free",
+        "BIO_get_callback",
+        "BIO_get_callback_arg",
+        "BIO_get_callback_ex",
         "BIO_get_new_index",
         "BIO_new_mem_buf",
         "BIO_s_dgram_mem",
         "BIO_s_file",
         "BIO_s_mem",
-        "BIO_s_secmem"
+        "BIO_s_secmem",
+        "BIO_set_callback_arg"
       ],
       "module": "openssl/bio.qv",
       "package": "checkers/openssl-check"
@@ -16,12 +20,16 @@
     {
       "functions": [
         "BIO_free",
+        "BIO_get_callback",
+        "BIO_get_callback_arg",
+        "BIO_get_callback_ex",
         "BIO_get_new_index",
         "BIO_new_mem_buf",
         "BIO_s_dgram_mem",
         "BIO_s_file",
         "BIO_s_mem",
-        "BIO_s_secmem"
+        "BIO_s_secmem",
+        "BIO_set_callback_arg"
       ],
       "module": "openssl/bio.qv",
       "package": "checkers/openssl-check"
@@ -29,12 +37,16 @@
     {
       "functions": [
         "BIO_free",
+        "BIO_get_callback",
+        "BIO_get_callback_arg",
+        "BIO_get_callback_ex",
         "BIO_get_new_index",
         "BIO_new_mem_buf",
         "BIO_s_dgram_mem",
         "BIO_s_file",
         "BIO_s_mem",
-        "BIO_s_secmem"
+        "BIO_s_secmem",
+        "BIO_set_callback_arg"
       ],
       "module": "openssl/bio.qv",
       "package": "checkers/openssl-check"
@@ -1980,6 +1992,7 @@
         "SSL_get0_peer_certificate",
         "SSL_get0_security_ex_data",
         "SSL_get_async_status",
+        "SSL_get_default_passwd_cb",
         "SSL_get_default_passwd_cb_userdata",
         "SSL_get_early_data_status",
         "SSL_get_max_early_data",
@@ -2035,6 +2048,7 @@
         "SSL_get0_peer_certificate",
         "SSL_get0_security_ex_data",
         "SSL_get_async_status",
+        "SSL_get_default_passwd_cb",
         "SSL_get_default_passwd_cb_userdata",
         "SSL_get_early_data_status",
         "SSL_get_max_early_data",
@@ -2090,6 +2104,7 @@
         "SSL_get0_peer_certificate",
         "SSL_get0_security_ex_data",
         "SSL_get_async_status",
+        "SSL_get_default_passwd_cb",
         "SSL_get_default_passwd_cb_userdata",
         "SSL_get_early_data_status",
         "SSL_get_max_early_data",
@@ -2145,6 +2160,7 @@
         "SSL_get0_peer_certificate",
         "SSL_get0_security_ex_data",
         "SSL_get_async_status",
+        "SSL_get_default_passwd_cb",
         "SSL_get_default_passwd_cb_userdata",
         "SSL_get_early_data_status",
         "SSL_get_max_early_data",
@@ -2200,6 +2216,7 @@
         "SSL_get0_peer_certificate",
         "SSL_get0_security_ex_data",
         "SSL_get_async_status",
+        "SSL_get_default_passwd_cb",
         "SSL_get_default_passwd_cb_userdata",
         "SSL_get_early_data_status",
         "SSL_get_max_early_data",
@@ -2255,6 +2272,7 @@
         "SSL_get0_peer_certificate",
         "SSL_get0_security_ex_data",
         "SSL_get_async_status",
+        "SSL_get_default_passwd_cb",
         "SSL_get_default_passwd_cb_userdata",
         "SSL_get_early_data_status",
         "SSL_get_max_early_data",
@@ -2310,6 +2328,7 @@
         "SSL_get0_peer_certificate",
         "SSL_get0_security_ex_data",
         "SSL_get_async_status",
+        "SSL_get_default_passwd_cb",
         "SSL_get_default_passwd_cb_userdata",
         "SSL_get_early_data_status",
         "SSL_get_max_early_data",
@@ -2365,6 +2384,7 @@
         "SSL_get0_peer_certificate",
         "SSL_get0_security_ex_data",
         "SSL_get_async_status",
+        "SSL_get_default_passwd_cb",
         "SSL_get_default_passwd_cb_userdata",
         "SSL_get_early_data_status",
         "SSL_get_max_early_data",
@@ -2420,6 +2440,7 @@
         "SSL_get0_peer_certificate",
         "SSL_get0_security_ex_data",
         "SSL_get_async_status",
+        "SSL_get_default_passwd_cb",
         "SSL_get_default_passwd_cb_userdata",
         "SSL_get_early_data_status",
         "SSL_get_max_early_data",
@@ -2475,6 +2496,7 @@
         "SSL_get0_peer_certificate",
         "SSL_get0_security_ex_data",
         "SSL_get_async_status",
+        "SSL_get_default_passwd_cb",
         "SSL_get_default_passwd_cb_userdata",
         "SSL_get_early_data_status",
         "SSL_get_max_early_data",
@@ -2530,6 +2552,7 @@
         "SSL_get0_peer_certificate",
         "SSL_get0_security_ex_data",
         "SSL_get_async_status",
+        "SSL_get_default_passwd_cb",
         "SSL_get_default_passwd_cb_userdata",
         "SSL_get_early_data_status",
         "SSL_get_max_early_data",
@@ -2585,6 +2608,7 @@
         "SSL_get0_peer_certificate",
         "SSL_get0_security_ex_data",
         "SSL_get_async_status",
+        "SSL_get_default_passwd_cb",
         "SSL_get_default_passwd_cb_userdata",
         "SSL_get_early_data_status",
         "SSL_get_max_early_data",
@@ -2640,6 +2664,7 @@
         "SSL_get0_peer_certificate",
         "SSL_get0_security_ex_data",
         "SSL_get_async_status",
+        "SSL_get_default_passwd_cb",
         "SSL_get_default_passwd_cb_userdata",
         "SSL_get_early_data_status",
         "SSL_get_max_early_data",
@@ -2695,6 +2720,7 @@
         "SSL_get0_peer_certificate",
         "SSL_get0_security_ex_data",
         "SSL_get_async_status",
+        "SSL_get_default_passwd_cb",
         "SSL_get_default_passwd_cb_userdata",
         "SSL_get_early_data_status",
         "SSL_get_max_early_data",
@@ -2750,6 +2776,7 @@
         "SSL_get0_peer_certificate",
         "SSL_get0_security_ex_data",
         "SSL_get_async_status",
+        "SSL_get_default_passwd_cb",
         "SSL_get_default_passwd_cb_userdata",
         "SSL_get_early_data_status",
         "SSL_get_max_early_data",
@@ -2805,6 +2832,7 @@
         "SSL_get0_peer_certificate",
         "SSL_get0_security_ex_data",
         "SSL_get_async_status",
+        "SSL_get_default_passwd_cb",
         "SSL_get_default_passwd_cb_userdata",
         "SSL_get_early_data_status",
         "SSL_get_max_early_data",
@@ -2860,6 +2888,7 @@
         "SSL_get0_peer_certificate",
         "SSL_get0_security_ex_data",
         "SSL_get_async_status",
+        "SSL_get_default_passwd_cb",
         "SSL_get_default_passwd_cb_userdata",
         "SSL_get_early_data_status",
         "SSL_get_max_early_data",
@@ -2907,7 +2936,9 @@
         "SSL_CTX_get0_privatekey",
         "SSL_CTX_get0_security_ex_data",
         "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_default_passwd_cb",
         "SSL_CTX_get_default_passwd_cb_userdata",
+        "SSL_CTX_get_keylog_callback",
         "SSL_CTX_get_max_early_data",
         "SSL_CTX_get_options",
         "SSL_CTX_get_record_padding_callback_arg",
@@ -2956,7 +2987,9 @@
         "SSL_CTX_get0_privatekey",
         "SSL_CTX_get0_security_ex_data",
         "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_default_passwd_cb",
         "SSL_CTX_get_default_passwd_cb_userdata",
+        "SSL_CTX_get_keylog_callback",
         "SSL_CTX_get_max_early_data",
         "SSL_CTX_get_options",
         "SSL_CTX_get_record_padding_callback_arg",
@@ -3005,7 +3038,9 @@
         "SSL_CTX_get0_privatekey",
         "SSL_CTX_get0_security_ex_data",
         "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_default_passwd_cb",
         "SSL_CTX_get_default_passwd_cb_userdata",
+        "SSL_CTX_get_keylog_callback",
         "SSL_CTX_get_max_early_data",
         "SSL_CTX_get_options",
         "SSL_CTX_get_record_padding_callback_arg",
@@ -3054,7 +3089,9 @@
         "SSL_CTX_get0_privatekey",
         "SSL_CTX_get0_security_ex_data",
         "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_default_passwd_cb",
         "SSL_CTX_get_default_passwd_cb_userdata",
+        "SSL_CTX_get_keylog_callback",
         "SSL_CTX_get_max_early_data",
         "SSL_CTX_get_options",
         "SSL_CTX_get_record_padding_callback_arg",
@@ -3103,7 +3140,9 @@
         "SSL_CTX_get0_privatekey",
         "SSL_CTX_get0_security_ex_data",
         "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_default_passwd_cb",
         "SSL_CTX_get_default_passwd_cb_userdata",
+        "SSL_CTX_get_keylog_callback",
         "SSL_CTX_get_max_early_data",
         "SSL_CTX_get_options",
         "SSL_CTX_get_record_padding_callback_arg",
@@ -3152,7 +3191,9 @@
         "SSL_CTX_get0_privatekey",
         "SSL_CTX_get0_security_ex_data",
         "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_default_passwd_cb",
         "SSL_CTX_get_default_passwd_cb_userdata",
+        "SSL_CTX_get_keylog_callback",
         "SSL_CTX_get_max_early_data",
         "SSL_CTX_get_options",
         "SSL_CTX_get_record_padding_callback_arg",
@@ -3201,7 +3242,9 @@
         "SSL_CTX_get0_privatekey",
         "SSL_CTX_get0_security_ex_data",
         "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_default_passwd_cb",
         "SSL_CTX_get_default_passwd_cb_userdata",
+        "SSL_CTX_get_keylog_callback",
         "SSL_CTX_get_max_early_data",
         "SSL_CTX_get_options",
         "SSL_CTX_get_record_padding_callback_arg",
@@ -3250,7 +3293,9 @@
         "SSL_CTX_get0_privatekey",
         "SSL_CTX_get0_security_ex_data",
         "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_default_passwd_cb",
         "SSL_CTX_get_default_passwd_cb_userdata",
+        "SSL_CTX_get_keylog_callback",
         "SSL_CTX_get_max_early_data",
         "SSL_CTX_get_options",
         "SSL_CTX_get_record_padding_callback_arg",
@@ -3299,7 +3344,9 @@
         "SSL_CTX_get0_privatekey",
         "SSL_CTX_get0_security_ex_data",
         "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_default_passwd_cb",
         "SSL_CTX_get_default_passwd_cb_userdata",
+        "SSL_CTX_get_keylog_callback",
         "SSL_CTX_get_max_early_data",
         "SSL_CTX_get_options",
         "SSL_CTX_get_record_padding_callback_arg",
@@ -3348,7 +3395,9 @@
         "SSL_CTX_get0_privatekey",
         "SSL_CTX_get0_security_ex_data",
         "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_default_passwd_cb",
         "SSL_CTX_get_default_passwd_cb_userdata",
+        "SSL_CTX_get_keylog_callback",
         "SSL_CTX_get_max_early_data",
         "SSL_CTX_get_options",
         "SSL_CTX_get_record_padding_callback_arg",
@@ -3397,7 +3446,9 @@
         "SSL_CTX_get0_privatekey",
         "SSL_CTX_get0_security_ex_data",
         "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_default_passwd_cb",
         "SSL_CTX_get_default_passwd_cb_userdata",
+        "SSL_CTX_get_keylog_callback",
         "SSL_CTX_get_max_early_data",
         "SSL_CTX_get_options",
         "SSL_CTX_get_record_padding_callback_arg",
@@ -3446,7 +3497,9 @@
         "SSL_CTX_get0_privatekey",
         "SSL_CTX_get0_security_ex_data",
         "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_default_passwd_cb",
         "SSL_CTX_get_default_passwd_cb_userdata",
+        "SSL_CTX_get_keylog_callback",
         "SSL_CTX_get_max_early_data",
         "SSL_CTX_get_options",
         "SSL_CTX_get_record_padding_callback_arg",
@@ -3495,7 +3548,9 @@
         "SSL_CTX_get0_privatekey",
         "SSL_CTX_get0_security_ex_data",
         "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_default_passwd_cb",
         "SSL_CTX_get_default_passwd_cb_userdata",
+        "SSL_CTX_get_keylog_callback",
         "SSL_CTX_get_max_early_data",
         "SSL_CTX_get_options",
         "SSL_CTX_get_record_padding_callback_arg",
@@ -3544,7 +3599,9 @@
         "SSL_CTX_get0_privatekey",
         "SSL_CTX_get0_security_ex_data",
         "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_default_passwd_cb",
         "SSL_CTX_get_default_passwd_cb_userdata",
+        "SSL_CTX_get_keylog_callback",
         "SSL_CTX_get_max_early_data",
         "SSL_CTX_get_options",
         "SSL_CTX_get_record_padding_callback_arg",
@@ -3593,7 +3650,9 @@
         "SSL_CTX_get0_privatekey",
         "SSL_CTX_get0_security_ex_data",
         "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_default_passwd_cb",
         "SSL_CTX_get_default_passwd_cb_userdata",
+        "SSL_CTX_get_keylog_callback",
         "SSL_CTX_get_max_early_data",
         "SSL_CTX_get_options",
         "SSL_CTX_get_record_padding_callback_arg",
@@ -3642,7 +3701,9 @@
         "SSL_CTX_get0_privatekey",
         "SSL_CTX_get0_security_ex_data",
         "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_default_passwd_cb",
         "SSL_CTX_get_default_passwd_cb_userdata",
+        "SSL_CTX_get_keylog_callback",
         "SSL_CTX_get_max_early_data",
         "SSL_CTX_get_options",
         "SSL_CTX_get_record_padding_callback_arg",
@@ -3691,7 +3752,9 @@
         "SSL_CTX_get0_privatekey",
         "SSL_CTX_get0_security_ex_data",
         "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_default_passwd_cb",
         "SSL_CTX_get_default_passwd_cb_userdata",
+        "SSL_CTX_get_keylog_callback",
         "SSL_CTX_get_max_early_data",
         "SSL_CTX_get_options",
         "SSL_CTX_get_record_padding_callback_arg",
@@ -3740,7 +3803,9 @@
         "SSL_CTX_get0_privatekey",
         "SSL_CTX_get0_security_ex_data",
         "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_default_passwd_cb",
         "SSL_CTX_get_default_passwd_cb_userdata",
+        "SSL_CTX_get_keylog_callback",
         "SSL_CTX_get_max_early_data",
         "SSL_CTX_get_options",
         "SSL_CTX_get_record_padding_callback_arg",
@@ -3789,7 +3854,9 @@
         "SSL_CTX_get0_privatekey",
         "SSL_CTX_get0_security_ex_data",
         "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_default_passwd_cb",
         "SSL_CTX_get_default_passwd_cb_userdata",
+        "SSL_CTX_get_keylog_callback",
         "SSL_CTX_get_max_early_data",
         "SSL_CTX_get_options",
         "SSL_CTX_get_record_padding_callback_arg",
@@ -3838,7 +3905,9 @@
         "SSL_CTX_get0_privatekey",
         "SSL_CTX_get0_security_ex_data",
         "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_default_passwd_cb",
         "SSL_CTX_get_default_passwd_cb_userdata",
+        "SSL_CTX_get_keylog_callback",
         "SSL_CTX_get_max_early_data",
         "SSL_CTX_get_options",
         "SSL_CTX_get_record_padding_callback_arg",
@@ -3887,7 +3956,9 @@
         "SSL_CTX_get0_privatekey",
         "SSL_CTX_get0_security_ex_data",
         "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_default_passwd_cb",
         "SSL_CTX_get_default_passwd_cb_userdata",
+        "SSL_CTX_get_keylog_callback",
         "SSL_CTX_get_max_early_data",
         "SSL_CTX_get_options",
         "SSL_CTX_get_record_padding_callback_arg",
@@ -3936,7 +4007,9 @@
         "SSL_CTX_get0_privatekey",
         "SSL_CTX_get0_security_ex_data",
         "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_default_passwd_cb",
         "SSL_CTX_get_default_passwd_cb_userdata",
+        "SSL_CTX_get_keylog_callback",
         "SSL_CTX_get_max_early_data",
         "SSL_CTX_get_options",
         "SSL_CTX_get_record_padding_callback_arg",
@@ -3985,7 +4058,9 @@
         "SSL_CTX_get0_privatekey",
         "SSL_CTX_get0_security_ex_data",
         "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_default_passwd_cb",
         "SSL_CTX_get_default_passwd_cb_userdata",
+        "SSL_CTX_get_keylog_callback",
         "SSL_CTX_get_max_early_data",
         "SSL_CTX_get_options",
         "SSL_CTX_get_record_padding_callback_arg",
@@ -4034,7 +4109,9 @@
         "SSL_CTX_get0_privatekey",
         "SSL_CTX_get0_security_ex_data",
         "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_default_passwd_cb",
         "SSL_CTX_get_default_passwd_cb_userdata",
+        "SSL_CTX_get_keylog_callback",
         "SSL_CTX_get_max_early_data",
         "SSL_CTX_get_options",
         "SSL_CTX_get_record_padding_callback_arg",
@@ -4083,7 +4160,9 @@
         "SSL_CTX_get0_privatekey",
         "SSL_CTX_get0_security_ex_data",
         "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_default_passwd_cb",
         "SSL_CTX_get_default_passwd_cb_userdata",
+        "SSL_CTX_get_keylog_callback",
         "SSL_CTX_get_max_early_data",
         "SSL_CTX_get_options",
         "SSL_CTX_get_record_padding_callback_arg",
@@ -4132,7 +4211,9 @@
         "SSL_CTX_get0_privatekey",
         "SSL_CTX_get0_security_ex_data",
         "SSL_CTX_get_cert_store",
+        "SSL_CTX_get_default_passwd_cb",
         "SSL_CTX_get_default_passwd_cb_userdata",
+        "SSL_CTX_get_keylog_callback",
         "SSL_CTX_get_max_early_data",
         "SSL_CTX_get_options",
         "SSL_CTX_get_record_padding_callback_arg",
@@ -5881,6 +5962,11 @@
     },
     {
       "functions": [
+        "X509_LOOKUP_meth_get_ctrl",
+        "X509_LOOKUP_meth_get_get_by_alias",
+        "X509_LOOKUP_meth_get_get_by_fingerprint",
+        "X509_LOOKUP_meth_get_get_by_issuer_serial",
+        "X509_LOOKUP_meth_get_get_by_subject",
         "X509_LOOKUP_meth_set_ctrl",
         "X509_LOOKUP_meth_set_free",
         "X509_LOOKUP_meth_set_get_by_alias",
@@ -5896,6 +5982,11 @@
     },
     {
       "functions": [
+        "X509_LOOKUP_meth_get_ctrl",
+        "X509_LOOKUP_meth_get_get_by_alias",
+        "X509_LOOKUP_meth_get_get_by_fingerprint",
+        "X509_LOOKUP_meth_get_get_by_issuer_serial",
+        "X509_LOOKUP_meth_get_get_by_subject",
         "X509_LOOKUP_meth_set_ctrl",
         "X509_LOOKUP_meth_set_free",
         "X509_LOOKUP_meth_set_get_by_alias",
@@ -5911,6 +6002,11 @@
     },
     {
       "functions": [
+        "X509_LOOKUP_meth_get_ctrl",
+        "X509_LOOKUP_meth_get_get_by_alias",
+        "X509_LOOKUP_meth_get_get_by_fingerprint",
+        "X509_LOOKUP_meth_get_get_by_issuer_serial",
+        "X509_LOOKUP_meth_get_get_by_subject",
         "X509_LOOKUP_meth_set_ctrl",
         "X509_LOOKUP_meth_set_free",
         "X509_LOOKUP_meth_set_get_by_alias",
@@ -5926,6 +6022,11 @@
     },
     {
       "functions": [
+        "X509_LOOKUP_meth_get_ctrl",
+        "X509_LOOKUP_meth_get_get_by_alias",
+        "X509_LOOKUP_meth_get_get_by_fingerprint",
+        "X509_LOOKUP_meth_get_get_by_issuer_serial",
+        "X509_LOOKUP_meth_get_get_by_subject",
         "X509_LOOKUP_meth_set_ctrl",
         "X509_LOOKUP_meth_set_free",
         "X509_LOOKUP_meth_set_get_by_alias",
@@ -5941,6 +6042,11 @@
     },
     {
       "functions": [
+        "X509_LOOKUP_meth_get_ctrl",
+        "X509_LOOKUP_meth_get_get_by_alias",
+        "X509_LOOKUP_meth_get_get_by_fingerprint",
+        "X509_LOOKUP_meth_get_get_by_issuer_serial",
+        "X509_LOOKUP_meth_get_get_by_subject",
         "X509_LOOKUP_meth_set_ctrl",
         "X509_LOOKUP_meth_set_free",
         "X509_LOOKUP_meth_set_get_by_alias",
@@ -5956,6 +6062,11 @@
     },
     {
       "functions": [
+        "X509_LOOKUP_meth_get_ctrl",
+        "X509_LOOKUP_meth_get_get_by_alias",
+        "X509_LOOKUP_meth_get_get_by_fingerprint",
+        "X509_LOOKUP_meth_get_get_by_issuer_serial",
+        "X509_LOOKUP_meth_get_get_by_subject",
         "X509_LOOKUP_meth_set_ctrl",
         "X509_LOOKUP_meth_set_free",
         "X509_LOOKUP_meth_set_get_by_alias",
@@ -5971,6 +6082,11 @@
     },
     {
       "functions": [
+        "X509_LOOKUP_meth_get_ctrl",
+        "X509_LOOKUP_meth_get_get_by_alias",
+        "X509_LOOKUP_meth_get_get_by_fingerprint",
+        "X509_LOOKUP_meth_get_get_by_issuer_serial",
+        "X509_LOOKUP_meth_get_get_by_subject",
         "X509_LOOKUP_meth_set_ctrl",
         "X509_LOOKUP_meth_set_free",
         "X509_LOOKUP_meth_set_get_by_alias",
@@ -5986,6 +6102,11 @@
     },
     {
       "functions": [
+        "X509_LOOKUP_meth_get_ctrl",
+        "X509_LOOKUP_meth_get_get_by_alias",
+        "X509_LOOKUP_meth_get_get_by_fingerprint",
+        "X509_LOOKUP_meth_get_get_by_issuer_serial",
+        "X509_LOOKUP_meth_get_get_by_subject",
         "X509_LOOKUP_meth_set_ctrl",
         "X509_LOOKUP_meth_set_free",
         "X509_LOOKUP_meth_set_get_by_alias",
@@ -6001,6 +6122,11 @@
     },
     {
       "functions": [
+        "X509_LOOKUP_meth_get_ctrl",
+        "X509_LOOKUP_meth_get_get_by_alias",
+        "X509_LOOKUP_meth_get_get_by_fingerprint",
+        "X509_LOOKUP_meth_get_get_by_issuer_serial",
+        "X509_LOOKUP_meth_get_get_by_subject",
         "X509_LOOKUP_meth_set_ctrl",
         "X509_LOOKUP_meth_set_free",
         "X509_LOOKUP_meth_set_get_by_alias",
@@ -7168,6 +7294,36 @@
       "variadic": false
     },
     {
+      "arity": 1,
+      "function": "BIO_get_callback",
+      "module": "openssl/bio.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "fnptr",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "BIO_get_callback_arg",
+      "module": "openssl/bio.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "BIO_get_callback_ex",
+      "module": "openssl/bio.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "fnptr",
+      "variadic": false
+    },
+    {
       "arity": 0,
       "function": "BIO_get_new_index",
       "module": "openssl/bio.qv",
@@ -7368,6 +7524,17 @@
       "parameters": [
         "ptr<mut, u8>",
         "fnptr"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "BIO_set_callback_arg",
+      "module": "openssl/bio.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
       ],
       "result": "unit",
       "variadic": false
@@ -8926,12 +9093,32 @@
     },
     {
       "arity": 1,
+      "function": "SSL_CTX_get_default_passwd_cb",
+      "module": "openssl/ssl_ctx.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "fnptr",
+      "variadic": false
+    },
+    {
+      "arity": 1,
       "function": "SSL_CTX_get_default_passwd_cb_userdata",
       "module": "openssl/ssl_ctx.qv",
       "parameters": [
         "ptr<mut, u8>"
       ],
       "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "SSL_CTX_get_keylog_callback",
+      "module": "openssl/ssl_ctx.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "fnptr",
       "variadic": false
     },
     {
@@ -9809,6 +9996,16 @@
     },
     {
       "arity": 1,
+      "function": "SSL_get_default_passwd_cb",
+      "module": "openssl/ssl.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "fnptr",
+      "variadic": false
+    },
+    {
+      "arity": 1,
       "function": "SSL_get_default_passwd_cb_userdata",
       "module": "openssl/ssl.qv",
       "parameters": [
@@ -10443,6 +10640,56 @@
         "ptr<const, u8>"
       ],
       "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "X509_LOOKUP_meth_get_ctrl",
+      "module": "openssl/x509_lookup_slots.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "fnptr",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "X509_LOOKUP_meth_get_get_by_alias",
+      "module": "openssl/x509_lookup_slots.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "fnptr",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "X509_LOOKUP_meth_get_get_by_fingerprint",
+      "module": "openssl/x509_lookup_slots.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "fnptr",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "X509_LOOKUP_meth_get_get_by_issuer_serial",
+      "module": "openssl/x509_lookup_slots.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "fnptr",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "X509_LOOKUP_meth_get_get_by_subject",
+      "module": "openssl/x509_lookup_slots.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "fnptr",
       "variadic": false
     },
     {

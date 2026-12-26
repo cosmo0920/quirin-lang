@@ -56,3 +56,57 @@ contract {
     ensures normal resource_on_return(eq, 0, resource_written(offset));
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AK3):
+// File-static `qsort`/`bsearch` comparators and one-time table initializer in
+// `src/flb_time_tz.c` (all unique across the tree). None allocates, frees, or
+// retains caller pointers:
+// - `compare_windows` (`:515-520`): compares two `const struct flb_time_tz_map **`
+//   entries by `windows` via `strcasecmp`; borrows `a` and `b`.
+// - `compare_iana` (`:522-527`): compares two `const struct flb_time_tz_map **`
+//   entries by `iana` via `strcmp`; borrows `a` and `b`.
+// - `compare_search_windows` (`:529-534`): compares `key` against
+//   `(*member)->windows` via `strcasecmp`; borrows `key` and `member`.
+// - `compare_search_iana` (`:536-541`): compares `key` against
+//   `(*member)->iana` via `strcmp`; borrows `key` and `member`.
+// - `flb_time_tz_init` (`:543-571`): populates and sorts static index arrays
+//   `tz_by_windows`/`tz_by_iana` pointing into static `windows_iana_timezones`.
+extern fn compare_windows(a: ptr<const, u8>, b: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(a);
+    ensures normal resource_borrowed(b);
+    ensures normal resource_return_none();
+};
+
+extern fn compare_iana(a: ptr<const, u8>, b: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(a);
+    ensures normal resource_borrowed(b);
+    ensures normal resource_return_none();
+};
+
+extern fn compare_search_windows(key: ptr<const, u8>,
+                                 member: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(member);
+    ensures normal resource_return_none();
+};
+
+extern fn compare_search_iana(key: ptr<const, u8>,
+                              member: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(member);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_time_tz_init() -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};

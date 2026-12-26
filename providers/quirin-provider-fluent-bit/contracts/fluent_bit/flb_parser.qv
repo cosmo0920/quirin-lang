@@ -406,3 +406,42 @@ contract {
     ensures normal resource_borrowed(config);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AK2):
+// - `tzif_destroy` (`src/flb_parser.c:316-325`, static, unique): returns early
+//   if `tz == NULL`; otherwise frees interior arrays `tz->transitions`,
+//   `tz->transition_types`, and `tz->types` without freeing `tz` itself.
+//   Borrows `tz`.
+// - `tzif_data_size` (`src/flb_parser.c:327-357`, static, unique): computes
+//   the TZif payload byte length from big-endian header counts, unconditionally
+//   writes `*out_size`, and returns `0`. Borrows all arguments (`out_size`
+//   typed `ptr<mut, u8>` per LLP64 rule).
+// - `validate_time_zone` (`src/flb_parser.c:606-637`, static, unique):
+//   validates `iana_zone` against Fluent Bit's IANA timezone index and host
+//   zoneinfo file without allocating or retaining anything; returns `0` or
+//   `-1`. Borrows `iana_zone`.
+extern fn tzif_destroy(tz: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tz);
+    ensures normal resource_return_none();
+};
+
+extern fn tzif_data_size(header: ptr<const, u8>,
+                         time_size: i32,
+                         out_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(header);
+    ensures normal resource_borrowed(time_size);
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_written(out_size);
+    ensures normal resource_return_none();
+};
+
+extern fn validate_time_zone(iana_zone: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(iana_zone);
+    ensures normal resource_return_none();
+};

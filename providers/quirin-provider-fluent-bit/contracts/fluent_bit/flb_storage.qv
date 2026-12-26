@@ -269,3 +269,43 @@ contract {
     ensures normal resource_borrowed(storage_type);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AK3):
+// - `cb_storage_metrics_collect` (`src/flb_storage.c:344-364`, `static`,
+//   unique across the tree): initializes a stack-local `msgpack_sbuffer`,
+//   packs general and input storage metrics via `metrics_append_general` /
+//   `metrics_append_input`, pushes a copy to HTTP metrics when enabled, and
+//   destroys the local `msgpack_sbuffer`. Borrows `ctx` and `data`.
+// - `sort_chunk_cmp` (`src/flb_storage.c:414-468`, `static`, unique across
+//   the tree): `qsort` comparator for `struct cio_chunk *` entries comparing
+//   parsed timestamps or names. No allocations, frees, or retention; borrows
+//   `a_arg` and `b_arg`.
+// - `print_storage_info` (`src/flb_storage.c:470-506`, `static`, unique
+//   across the tree): logs storage configuration summary via `flb_info`. No
+//   allocations, frees, or pointer retention; borrows `ctx` and `cio`.
+extern fn cb_storage_metrics_collect(ctx: ptr<mut, u8>,
+                                     data: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_return_none();
+};
+
+extern fn sort_chunk_cmp(a_arg: ptr<const, u8>,
+                         b_arg: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(a_arg);
+    ensures normal resource_borrowed(b_arg);
+    ensures normal resource_return_none();
+};
+
+extern fn print_storage_info(ctx: ptr<mut, u8>,
+                             cio: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(cio);
+    ensures normal resource_return_none();
+};

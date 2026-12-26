@@ -301,3 +301,19 @@ contract {
     ensures normal resource_borrowed(global_name);
     ensures normal resource_return_none();
 };
+
+// `wasm_runtime_common.c:1842-1863`: initializes per-thread WAMR execution
+// environment (platform signal/thread hooks).
+extern fn wasm_runtime_init_thread_env() -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+// `wasm_runtime_common.c:1866-1875`: destroys per-thread WAMR execution
+// environment (platform signal/thread hooks).
+extern fn wasm_runtime_destroy_thread_env() -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};

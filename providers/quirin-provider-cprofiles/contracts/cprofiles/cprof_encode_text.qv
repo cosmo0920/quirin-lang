@@ -361,3 +361,58 @@ contract {
     ensures normal resource_borrowed(value);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cprofiles/src/cprof_encode_text.c`, static helpers with unique
+// definitions across the tree):
+// - `encode_cfl_array` (`:1117-1176`): formats `prefix`, each entry of
+//   `value` via `encode_cfl_variant`, and `suffix` into
+//   `context->output_buffer`, returning status `int`. Borrows all parameters.
+// - `encode_double` (`:369-398`): appends optional indentation, `prefix`,
+//   formatted `value`, and `suffix` into `context->output_buffer` via
+//   `cfl_sds_printf`, returning status `int`. Borrows all parameters.
+// - `append_escaped_string` (`:578-601`): appends `str` (escaping `"` as
+//   `\"`) into `*buf` via `cfl_sds_cat`/`cfl_sds_printf`
+//   (`resource_slot_moved(buf, nullable)`), returning status `int`. Borrows
+//   `buf` and `str`.
+extern fn encode_cfl_array(context: ptr<mut, u8>,
+                           indent: i32,
+                           prefix: ptr<mut, u8>,
+                           separator: ptr<mut, u8>,
+                           suffix: ptr<mut, u8>,
+                           value: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(indent);
+    ensures normal resource_borrowed(prefix);
+    ensures normal resource_borrowed(separator);
+    ensures normal resource_borrowed(suffix);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};
+
+extern fn encode_double(context: ptr<mut, u8>,
+                        indent: i32,
+                        prefix: ptr<mut, u8>,
+                        suffix: ptr<mut, u8>,
+                        value: f64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(context);
+    ensures normal resource_borrowed(indent);
+    ensures normal resource_borrowed(prefix);
+    ensures normal resource_borrowed(suffix);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};
+
+extern fn append_escaped_string(buf: ptr<mut, ptr<mut, u8>>,
+                                str: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_slot_moved(buf, nullable);
+    ensures normal resource_borrowed(str);
+    ensures normal resource_return_none();
+};

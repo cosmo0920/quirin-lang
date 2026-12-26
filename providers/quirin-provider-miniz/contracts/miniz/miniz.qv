@@ -559,3 +559,85 @@ contract {
     ensures normal resource_borrowed(flags);
     ensures normal resource_return_none();
 };
+
+// `miniz_zip.c:1628-1631`: locates `pFilename` in `pZip` and extracts it into
+// caller-owned buffer `pBuf` (`buf_size` bytes), returning `MZ_TRUE`/`MZ_FALSE`.
+extern fn mz_zip_reader_extract_file_to_mem(
+    pZip: ptr<mut, u8>,
+    pFilename: ptr<const, u8>,
+    pBuf: ptr<mut, u8>,
+    buf_size: usize,
+    flags: u32
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pZip);
+    ensures normal resource_borrowed(pFilename);
+    ensures normal resource_borrowed(pBuf);
+    ensures normal resource_borrowed(buf_size);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_return_none();
+};
+
+// `miniz_zip.c:1609-1612`: extracts archive entry `file_index` into caller-owned
+// buffer `pBuf` using caller-supplied scratch buffer `pUser_read_buf` without
+// heap allocation, returning `MZ_TRUE`/`MZ_FALSE` (`mz_bool` = `int`).
+extern fn mz_zip_reader_extract_to_mem_no_alloc(
+    pZip: ptr<mut, u8>,
+    file_index: u32,
+    pBuf: ptr<mut, u8>,
+    buf_size: usize,
+    flags: u32,
+    pUser_read_buf: ptr<mut, u8>,
+    user_read_buf_size: usize
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pZip);
+    ensures normal resource_borrowed(file_index);
+    ensures normal resource_borrowed(pBuf);
+    ensures normal resource_borrowed(buf_size);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_borrowed(pUser_read_buf);
+    ensures normal resource_borrowed(user_read_buf_size);
+    ensures normal resource_return_none();
+};
+
+// `miniz_zip.c:1614-1621`: locates `pFilename` in `pZip` and extracts it into
+// caller-owned buffer `pBuf` using caller-supplied scratch buffer `pUser_read_buf`,
+// returning `MZ_TRUE`/`MZ_FALSE` (`mz_bool` = `int`).
+extern fn mz_zip_reader_extract_file_to_mem_no_alloc(
+    pZip: ptr<mut, u8>,
+    pFilename: ptr<const, u8>,
+    pBuf: ptr<mut, u8>,
+    buf_size: usize,
+    flags: u32,
+    pUser_read_buf: ptr<mut, u8>,
+    user_read_buf_size: usize
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pZip);
+    ensures normal resource_borrowed(pFilename);
+    ensures normal resource_borrowed(pBuf);
+    ensures normal resource_borrowed(buf_size);
+    ensures normal resource_borrowed(flags);
+    ensures normal resource_borrowed(pUser_read_buf);
+    ensures normal resource_borrowed(user_read_buf_size);
+    ensures normal resource_return_none();
+};
+
+// `miniz_zip.c:2029-2150`: reads up to `buf_size` decompressed bytes from
+// iterator `pState` into caller-owned `pvBuf`, returning byte count copied.
+extern fn mz_zip_reader_extract_iter_read(
+    pState: ptr<mut, u8>,
+    pvBuf: ptr<mut, u8>,
+    buf_size: usize
+) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pState);
+    ensures normal resource_borrowed(pvBuf);
+    ensures normal resource_borrowed(buf_size);
+    ensures normal resource_return_none();
+};

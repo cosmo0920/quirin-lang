@@ -12,7 +12,7 @@
     "contracts/cmetrics/cmt_decode_statsd.qv": "36094a8cf8ac45f547bc4145959b3b28dfd9678be7b8bb9a31836a5d4feb6166",
     "contracts/cmetrics/cmt_encode_cloudwatch_emf.qv": "f8cc2dea43c6c1a7ac5675e467b4cdc763eb8d8390993369e6c4d48596ea00a6",
     "contracts/cmetrics/cmt_encode_msgpack.qv": "563d6e59428f261a6063d52808230c5e321747f051137c35ea620aa4a30ea5ae",
-    "contracts/cmetrics/cmt_encode_opentelemetry.qv": "7c11df28855c34aeaf30e04183f5f4e157ffcdc11f5164b146581fafd643c2e4",
+    "contracts/cmetrics/cmt_encode_opentelemetry.qv": "e30381c1581b051a1480e15164a6113eb50199603160d5d934e6f8db83a20170",
     "contracts/cmetrics/cmt_encode_opentelemetry_batch.qv": "62966ba4647fcdf43ad1d7f71d94332952598cda77fe9db6f51453fcaa980339",
     "contracts/cmetrics/cmt_encode_prometheus.qv": "36c133adacdcf6fdca1ec6b42a2f9d45ba374725f8f483cef4e3101ea15fda8b",
     "contracts/cmetrics/cmt_encode_prometheus_remote_write.qv": "80c6a498b1d7372112459610f469389234396797e4f6761b928e38f9575e8d2b",

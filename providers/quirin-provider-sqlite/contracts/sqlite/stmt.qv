@@ -352,3 +352,35 @@ contract {
     ensures normal resource_borrowed(pValue);
     ensures normal resource_return_none();
 };
+
+// `vdbeapi.c:250-321`: returns `SQLITE_*` fundamental datatype code of `pVal`.
+extern fn sqlite3_value_type(pVal: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pVal);
+    ensures normal resource_return_none();
+};
+
+// `vdbeapi.c:208-210`: extracts 32-bit signed integer value from `pVal`.
+extern fn sqlite3_value_int(pVal: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pVal);
+    ensures normal resource_return_none();
+};
+
+// `vdbeapi.c:211-213`: extracts 64-bit signed integer value from `pVal`.
+extern fn sqlite3_value_int64(pVal: ptr<mut, u8>) -> i64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pVal);
+    ensures normal resource_return_none();
+};
+
+// `vdbeapi.c:205-207`: extracts 64-bit floating-point value from `pVal`.
+extern fn sqlite3_value_double(pVal: ptr<mut, u8>) -> f64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pVal);
+    ensures normal resource_return_none();
+};

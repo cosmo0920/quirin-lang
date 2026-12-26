@@ -4165,6 +4165,30 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         },
         BIO_FREED,
     ),
+    // Card AK10-OpenSSL-Wave-18.
+    entry(
+        "BIO_get_callback",
+        "BIO_set_callback",
+        "1.1.1",
+        DOC_1_1_1,
+        Plain,
+    ),
+    // Card AK10-OpenSSL-Wave-18.
+    entry(
+        "BIO_get_callback_arg",
+        "BIO_set_callback",
+        "1.1.1",
+        DOC_1_1_1,
+        BorrowedResult(0, Nullable),
+    ),
+    // Card AK10-OpenSSL-Wave-18.
+    entry(
+        "BIO_get_callback_ex",
+        "BIO_set_callback",
+        "1.1.1",
+        DOC_1_1_1,
+        Plain,
+    ),
     // Card AE10-OpenSSL-Wave-12.
     entry("BIO_get_new_index", "BIO_meth_new", "3.5", SINCE_1_1_0, Plain),
     meth(
@@ -4226,6 +4250,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         "1.1.1",
         DOC_1_1_1,
         registers(1, "bio_st.bio_callback"),
+    ),
+    // Card AK10-OpenSSL-Wave-18.
+    entry(
+        "BIO_set_callback_arg",
+        "BIO_set_callback",
+        "1.1.1",
+        DOC_1_1_1,
+        Retains { item: 1, holder: 0 },
     ),
     entry(
         "BIO_set_callback_ex",
@@ -5136,6 +5168,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         DOC_1_0_2,
         BorrowedResult(0, Nullable),
     ),
+    // Card AK10-OpenSSL-Wave-18.
+    entry(
+        "SSL_CTX_get_default_passwd_cb",
+        "SSL_CTX_set_default_passwd_cb",
+        "3.5",
+        SINCE_1_1_0,
+        Plain,
+    ),
     // Card AE10-OpenSSL-Wave-12.
     entry(
         "SSL_CTX_get_default_passwd_cb_userdata",
@@ -5143,6 +5183,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         "3.5",
         SINCE_1_1_0,
         BorrowedResult(0, Nullable),
+    ),
+    // Card AK10-OpenSSL-Wave-18.
+    entry(
+        "SSL_CTX_get_keylog_callback",
+        "SSL_CTX_set_keylog_callback",
+        "1.1.1",
+        DOC_1_1_1,
+        Plain,
     ),
     // Card AI10-OpenSSL-Wave-16.
     entry(
@@ -5804,6 +5852,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         DOC_1_0_2,
         BorrowedResult(0, Nullable),
     ),
+    // Card AK10-OpenSSL-Wave-18.
+    entry(
+        "SSL_get_default_passwd_cb",
+        "SSL_CTX_set_default_passwd_cb",
+        "3.5",
+        DOC_3_5,
+        Plain,
+    ),
     // Card AF10-OpenSSL-Wave-13.
     entry(
         "SSL_get_default_passwd_cb_userdata",
@@ -6232,6 +6288,46 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
     entry(
         "X509_CRL_set_issuer_name",
         "X509_get_subject_name",
+        "1.1.1",
+        DOC_1_1_1,
+        Plain,
+    ),
+    // Card AK10-OpenSSL-Wave-18.
+    entry(
+        "X509_LOOKUP_meth_get_ctrl",
+        "X509_LOOKUP_meth_new",
+        "1.1.1",
+        DOC_1_1_1,
+        Plain,
+    ),
+    // Card AK10-OpenSSL-Wave-18.
+    entry(
+        "X509_LOOKUP_meth_get_get_by_alias",
+        "X509_LOOKUP_meth_new",
+        "1.1.1",
+        DOC_1_1_1,
+        Plain,
+    ),
+    // Card AK10-OpenSSL-Wave-18.
+    entry(
+        "X509_LOOKUP_meth_get_get_by_fingerprint",
+        "X509_LOOKUP_meth_new",
+        "1.1.1",
+        DOC_1_1_1,
+        Plain,
+    ),
+    // Card AK10-OpenSSL-Wave-18.
+    entry(
+        "X509_LOOKUP_meth_get_get_by_issuer_serial",
+        "X509_LOOKUP_meth_new",
+        "1.1.1",
+        DOC_1_1_1,
+        Plain,
+    ),
+    // Card AK10-OpenSSL-Wave-18.
+    entry(
+        "X509_LOOKUP_meth_get_get_by_subject",
+        "X509_LOOKUP_meth_new",
         "1.1.1",
         DOC_1_1_1,
         Plain,

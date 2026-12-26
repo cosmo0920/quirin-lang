@@ -28,7 +28,11 @@
         "mz_zip_get_central_dir_size",
         "mz_zip_get_cfile",
         "mz_zip_is_zip64",
+        "mz_zip_reader_extract_file_to_mem",
+        "mz_zip_reader_extract_file_to_mem_no_alloc",
+        "mz_zip_reader_extract_iter_read",
         "mz_zip_reader_extract_to_mem",
+        "mz_zip_reader_extract_to_mem_no_alloc",
         "mz_zip_reader_file_stat",
         "mz_zip_reader_get_filename",
         "mz_zip_reader_get_num_files",
@@ -62,7 +66,7 @@
     "name": "quirin-provider-miniz",
     "namespace": "miniz",
     "published": {
-      "miniz/miniz.qv": "278807928d5a300dd4c259ef803e71f3b59d6d4638f1a11ee1ddf4b9a70a591d"
+      "miniz/miniz.qv": "721146cb1e002b8738dfacdd7f7ccfea03c71e61c04da3f1bac64967221b0c3f"
     },
     "resource_view": [
       "miniz/miniz.qv"
@@ -357,6 +361,48 @@
     },
     {
       "arity": 5,
+      "function": "mz_zip_reader_extract_file_to_mem",
+      "module": "miniz/miniz.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "ptr<mut, u8>",
+        "usize",
+        "u32"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 7,
+      "function": "mz_zip_reader_extract_file_to_mem_no_alloc",
+      "module": "miniz/miniz.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "ptr<mut, u8>",
+        "usize",
+        "u32",
+        "ptr<mut, u8>",
+        "usize"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "mz_zip_reader_extract_iter_read",
+      "module": "miniz/miniz.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "usize"
+      ],
+      "result": "usize",
+      "variadic": false
+    },
+    {
+      "arity": 5,
       "function": "mz_zip_reader_extract_to_mem",
       "module": "miniz/miniz.qv",
       "parameters": [
@@ -365,6 +411,22 @@
         "ptr<mut, u8>",
         "usize",
         "u32"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 7,
+      "function": "mz_zip_reader_extract_to_mem_no_alloc",
+      "module": "miniz/miniz.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u32",
+        "ptr<mut, u8>",
+        "usize",
+        "u32",
+        "ptr<mut, u8>",
+        "usize"
       ],
       "result": "i32",
       "variadic": false

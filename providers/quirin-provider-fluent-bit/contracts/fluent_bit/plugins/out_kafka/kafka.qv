@@ -56,3 +56,59 @@ contract {
     ensures normal resource_borrowed(config);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `init_otlp_logs_options` (`plugins/out_kafka/kafka.c:53-61`): zero-inits
+//   `*options` and assigns static default log body keys; borrows `options`.
+// - `reject_record` (`plugins/out_kafka/kafka.c:138-146`): logs permanent
+//   rejection and increments `ctx->cmt_rejected_records`; borrows all
+//   arguments and returns `FLB_OK`.
+// - `produce_raw_payload_with_key` (`plugins/out_kafka/kafka.c:644-655`):
+//   delegates to `produce_raw_payload_with_key_retry_control`, which copies
+//   `payload`/`key` via `rd_kafka_produce(..., RD_KAFKA_MSG_F_COPY, ...)`;
+//   borrows all arguments.
+// - `produce_raw_payload` (`plugins/out_kafka/kafka.c:657-661`): delegates
+//   to `produce_raw_payload_with_key` with `NULL`/`0` key; borrows all
+//   arguments.
+
+extern fn init_otlp_logs_options(options: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(options);
+    ensures normal resource_return_none();
+};
+
+extern fn reject_record(ctx: ptr<mut, u8>,
+                        format: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(format);
+    ensures normal resource_return_none();
+};
+
+extern fn produce_raw_payload_with_key(payload: ptr<const, u8>,
+                                       payload_size: usize,
+                                       key: ptr<mut, u8>,
+                                       key_len: usize,
+                                       ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(payload);
+    ensures normal resource_borrowed(payload_size);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(key_len);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn produce_raw_payload(payload: ptr<const, u8>,
+                              payload_size: usize,
+                              ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(payload);
+    ensures normal resource_borrowed(payload_size);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};

@@ -181,3 +181,29 @@ contract {
     ensures normal resource_borrowed(status);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AK3):
+// - `supervisor_parent_signal` (`src/flb_supervisor.c:282-290`, `static`,
+//   unique across the tree): signal handler updating file-static
+//   `sv_restart_requested` or `sv_stop_signal`. Borrows `sig`.
+// - `supervisor_wait_child` (`src/flb_supervisor.c:306-332`, `static`, unique
+//   across the tree): polls `waitpid(pid, status, WNOHANG)` until child exit
+//   (`0`) or timeout/error (`-1`). No allocations, frees, or pointer
+//   retention; borrows `pid`, `status`, and `timeout`.
+extern fn supervisor_parent_signal(sig: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(sig);
+    ensures normal resource_return_none();
+};
+
+extern fn supervisor_wait_child(pid: i32,
+                                status: ptr<mut, u8>,
+                                timeout: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(pid);
+    ensures normal resource_borrowed(status);
+    ensures normal resource_borrowed(timeout);
+    ensures normal resource_return_none();
+};

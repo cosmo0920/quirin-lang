@@ -224,3 +224,94 @@ contract {
     ensures normal resource_callback_slot_registered(method, x509_lookup_method_st.lookup_meth_get_by_alias, by_fn);
     ensures normal resource_return_none();
 };
+
+// Card AK10-OpenSSL-Wave-18. X509_LOOKUP_meth_get_ctrl:
+// https://docs.openssl.org/1.1.1/man3/X509_LOOKUP_meth_new/ (also 3.0, 3.5; in
+// `doc-snapshots.json`). HISTORY (3.5, 3.0, 1.1.1): "The functions described
+// here were added in OpenSSL 1.1.0i." Bound is `documented "1.1.1"` (see file
+// header). DESCRIPTION (3.5): returns the `ctrl` function pointer assigned on
+// `method`, or NULL if none is set. Borrows `method`, returns a function
+// pointer (`fnptr`), transfers or returns no custody, invokes no callbacks.
+// Pinned prototype: `X509_LOOKUP_ctrl_fn X509_LOOKUP_meth_get_ctrl(const X509_LOOKUP_METHOD *method)`
+// (openssl/x509_vfy.h).
+extern fn X509_LOOKUP_meth_get_ctrl(method: ptr<const, u8>) -> fnptr
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(method);
+    ensures normal resource_return_none();
+};
+
+// Card AK10-OpenSSL-Wave-18. X509_LOOKUP_meth_get_get_by_subject:
+// https://docs.openssl.org/1.1.1/man3/X509_LOOKUP_meth_new/ (also 3.0, 3.5; in
+// `doc-snapshots.json`). HISTORY (3.5, 3.0, 1.1.1): "The functions described
+// here were added in OpenSSL 1.1.0i." Bound is `documented "1.1.1"`.
+// DESCRIPTION (3.5): returns the `get_by_subject` function pointer assigned on
+// `method`, or NULL if none is set. Borrows `method`, returns a function
+// pointer (`fnptr`), transfers or returns no custody, invokes no callbacks.
+// Pinned prototype: `X509_LOOKUP_get_by_subject_fn X509_LOOKUP_meth_get_get_by_subject(const X509_LOOKUP_METHOD *method)`
+// (openssl/x509_vfy.h).
+extern fn X509_LOOKUP_meth_get_get_by_subject(method: ptr<const, u8>) -> fnptr
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(method);
+    ensures normal resource_return_none();
+};
+
+// Card AK10-OpenSSL-Wave-18. X509_LOOKUP_meth_get_get_by_issuer_serial:
+// https://docs.openssl.org/1.1.1/man3/X509_LOOKUP_meth_new/ (also 3.0, 3.5; in
+// `doc-snapshots.json`). HISTORY (3.5, 3.0, 1.1.1): "The functions described
+// here were added in OpenSSL 1.1.0i." Bound is `documented "1.1.1"`.
+// DESCRIPTION (3.5): returns the `get_by_issuer_serial` function pointer
+// assigned on `method`, or NULL if none is set. Borrows `method`, returns a
+// function pointer (`fnptr`), transfers or returns no custody, invokes no
+// callbacks.
+// Pinned prototype: `X509_LOOKUP_get_by_issuer_serial_fn X509_LOOKUP_meth_get_get_by_issuer_serial(const X509_LOOKUP_METHOD *method)`
+// (openssl/x509_vfy.h).
+extern fn X509_LOOKUP_meth_get_get_by_issuer_serial(method: ptr<const, u8>) -> fnptr
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(method);
+    ensures normal resource_return_none();
+};
+
+// Card AK10-OpenSSL-Wave-18. X509_LOOKUP_meth_get_get_by_fingerprint:
+// https://docs.openssl.org/1.1.1/man3/X509_LOOKUP_meth_new/ (also 3.0, 3.5; in
+// `doc-snapshots.json`). HISTORY (3.5, 3.0, 1.1.1): "The functions described
+// here were added in OpenSSL 1.1.0i." Bound is `documented "1.1.1"`.
+// DESCRIPTION (3.5): returns the `get_by_fingerprint` function pointer assigned
+// on `method`, or NULL if none is set. Borrows `method`, returns a function
+// pointer (`fnptr`), transfers or returns no custody, invokes no callbacks.
+// Pinned prototype: `X509_LOOKUP_get_by_fingerprint_fn X509_LOOKUP_meth_get_get_by_fingerprint(const X509_LOOKUP_METHOD *method)`
+// (openssl/x509_vfy.h).
+extern fn X509_LOOKUP_meth_get_get_by_fingerprint(method: ptr<const, u8>) -> fnptr
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(method);
+    ensures normal resource_return_none();
+};
+
+// Card AK10-OpenSSL-Wave-18. X509_LOOKUP_meth_get_get_by_alias:
+// https://docs.openssl.org/1.1.1/man3/X509_LOOKUP_meth_new/ (also 3.0, 3.5; in
+// `doc-snapshots.json`). HISTORY (3.5, 3.0, 1.1.1): "The functions described
+// here were added in OpenSSL 1.1.0i." Bound is `documented "1.1.1"`.
+// DESCRIPTION (3.5): returns the `get_by_alias` function pointer assigned on
+// `method`, or NULL if none is set. Borrows `method`, returns a function
+// pointer (`fnptr`), transfers or returns no custody, invokes no callbacks.
+// Pinned prototype: `X509_LOOKUP_get_by_alias_fn X509_LOOKUP_meth_get_get_by_alias(const X509_LOOKUP_METHOD *method)`
+// (openssl/x509_vfy.h).
+extern fn X509_LOOKUP_meth_get_get_by_alias(method: ptr<const, u8>) -> fnptr
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(method);
+    ensures normal resource_return_none();
+};

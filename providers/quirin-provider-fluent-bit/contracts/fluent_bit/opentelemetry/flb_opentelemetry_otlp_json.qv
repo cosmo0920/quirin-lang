@@ -480,3 +480,114 @@ contract {
     ensures normal resource_borrowed(value);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AK4,
+// `src/opentelemetry/flb_opentelemetry_otlp_json.c`, single `static` definitions
+// across the tree; note `flb_json_mut_obj_add_strn` at `src/flb_json.c:1790-1796`
+// delegates directly to `flb_json_mut_obj_add_strncpy`, copying all strings into
+// `doc` without retaining pointers into input structs):
+// - `msgpack_map_to_otlp_kv_array_filtered` (`:612-667`): allocates a `doc`-owned
+//   mutable JSON array copying entries from `map` while skipping `skip_key`;
+//   borrows all arguments and returns `doc`-borrowed nullable node.
+// - `create_metrics_resource_json` (`:2197-2236`), `create_metrics_scope_json`
+//   (`:2238-2290`): allocate `doc`-owned mutable JSON objects copying attributes
+//   and metadata from borrowed `resource_root`/`scope_root`; return `doc`-borrowed
+//   nullable node.
+// - `add_metric_metadata_json` (`:2292-2314`): looks up metric OTLP metadata in
+//   `cmt`/`map`, converts it into `doc`-owned JSON entries, and attaches them to
+//   `metric`, returning `0` or `-1`. Borrows all four arguments.
+// - `create_trace_status_json` (`:3519-3549`), `create_trace_event_json`
+//   (`:3551-3588`), `create_trace_link_json` (`:3590-3632`),
+//   `create_trace_scope_json` (`:3761-3805`), `create_trace_resource_json`
+//   (`:3807-3839`): allocate `doc`-owned mutable JSON objects copying trace
+//   status/event/link/scope/resource fields from their borrowed input structs;
+//   return `doc`-borrowed nullable node.
+
+extern fn msgpack_map_to_otlp_kv_array_filtered(doc: ptr<mut, u8>,
+                                                map: ptr<mut, u8>,
+                                                skip_key: ptr<const, u8>,
+                                                skip_key_length: usize) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(doc);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(skip_key);
+    ensures normal resource_borrowed(skip_key_length);
+    ensures normal resource_return_borrowed_from(doc, nullable);
+};
+
+extern fn create_metrics_resource_json(doc: ptr<mut, u8>,
+                                       resource_root: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(doc);
+    ensures normal resource_borrowed(resource_root);
+    ensures normal resource_return_borrowed_from(doc, nullable);
+};
+
+extern fn create_metrics_scope_json(doc: ptr<mut, u8>,
+                                    scope_root: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(doc);
+    ensures normal resource_borrowed(scope_root);
+    ensures normal resource_return_borrowed_from(doc, nullable);
+};
+
+extern fn add_metric_metadata_json(doc: ptr<mut, u8>,
+                                   metric: ptr<mut, u8>,
+                                   cmt: ptr<mut, u8>,
+                                   map: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(doc);
+    ensures normal resource_borrowed(metric);
+    ensures normal resource_borrowed(cmt);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_return_none();
+};
+
+extern fn create_trace_status_json(doc: ptr<mut, u8>,
+                                   status: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(doc);
+    ensures normal resource_borrowed(status);
+    ensures normal resource_return_borrowed_from(doc, nullable);
+};
+
+extern fn create_trace_event_json(doc: ptr<mut, u8>,
+                                  event: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(doc);
+    ensures normal resource_borrowed(event);
+    ensures normal resource_return_borrowed_from(doc, nullable);
+};
+
+extern fn create_trace_link_json(doc: ptr<mut, u8>,
+                                 link: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(doc);
+    ensures normal resource_borrowed(link);
+    ensures normal resource_return_borrowed_from(doc, nullable);
+};
+
+extern fn create_trace_scope_json(doc: ptr<mut, u8>,
+                                  scope: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(doc);
+    ensures normal resource_borrowed(scope);
+    ensures normal resource_return_borrowed_from(doc, nullable);
+};
+
+extern fn create_trace_resource_json(doc: ptr<mut, u8>,
+                                     resource: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(doc);
+    ensures normal resource_borrowed(resource);
+    ensures normal resource_return_borrowed_from(doc, nullable);
+};

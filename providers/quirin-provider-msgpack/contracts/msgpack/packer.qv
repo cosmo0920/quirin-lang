@@ -523,3 +523,32 @@ contract {
     ensures normal resource_released(pk, nullable);
     ensures normal resource_return_none();
 };
+
+// Card AK7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/msgpack-c/src/objectc.c:287-482`, prototypes in
+// `lib/msgpack-c/include/msgpack/object.h:106,109`):
+// - `msgpack_object_print_buffer` (`objectc.c:287-403`, `object.h:106`):
+//   formats by-value `msgpack_object o` into caller buffer
+//   `buffer[0..buffer_size)` via `snprintf`/`memcpy` without allocating,
+//   freeing, or retaining any pointer; returns bytes written (`i32`). Borrows
+//   `buffer`, `buffer_size`, and `o`.
+// - `msgpack_object_equal` (`objectc.c:407-482`, `object.h:109`): pure
+//   read-only structural equality over two by-value `msgpack_object` records;
+//   allocates, frees, mutates, and retains nothing. Borrows `x` and `y`;
+//   returns `bool`.
+extern fn msgpack_object_print_buffer(buffer: ptr<mut, u8>, buffer_size: usize, o: record) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buffer);
+    ensures normal resource_borrowed(buffer_size);
+    ensures normal resource_borrowed(o);
+    ensures normal resource_return_none();
+};
+
+extern fn msgpack_object_equal(x: record, y: record) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(x);
+    ensures normal resource_borrowed(y);
+    ensures normal resource_return_none();
+};

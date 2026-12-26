@@ -178,3 +178,76 @@ contract {
     requires resource_library_version(openssl, since "1.1.0");
     ensures normal resource_return_none();
 };
+
+// Card AK10-OpenSSL-Wave-18. BIO_get_callback:
+// https://docs.openssl.org/1.1.1/man3/BIO_set_callback/ (also 3.5; in
+// `doc-snapshots.json`). The 1.0.2 page documents it as a macro, so the
+// function's bound is `documented "1.1.1"`. HISTORY (3.5): deprecated in
+// OpenSSL 3.0 (not removed; still declared in 3.5.5). DESCRIPTION (3.5):
+// retrieves the old-format BIO callback function pointer on `b`, or NULL if
+// none is set. Borrows `b`, returns a function pointer (`fnptr`), transfers or
+// returns no custody, invokes no callbacks.
+// Pinned prototype: `BIO_callback_fn BIO_get_callback(const BIO *b)`
+// (openssl/bio.h).
+extern fn BIO_get_callback(b: ptr<const, u8>) -> fnptr
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(b);
+    ensures normal resource_return_none();
+};
+
+// Card AK10-OpenSSL-Wave-18. BIO_get_callback_ex:
+// https://docs.openssl.org/1.1.1/man3/BIO_set_callback/ (also 3.5; in
+// `doc-snapshots.json`). No HISTORY entry names its introduction, so the bound
+// is the oldest series checked that documents it (`1.1.1`). DESCRIPTION (3.5):
+// retrieves the extended BIO callback function pointer on `b`, or NULL if none
+// is set. Borrows `b`, returns a function pointer (`fnptr`), transfers or
+// returns no custody, invokes no callbacks.
+// Pinned prototype: `BIO_callback_fn_ex BIO_get_callback_ex(const BIO *b)`
+// (openssl/bio.h).
+extern fn BIO_get_callback_ex(b: ptr<const, u8>) -> fnptr
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(b);
+    ensures normal resource_return_none();
+};
+
+// Card AK10-OpenSSL-Wave-18. BIO_get_callback_arg:
+// https://docs.openssl.org/1.1.1/man3/BIO_set_callback/ (also 3.5; in
+// `doc-snapshots.json`). The 1.0.2 page documents it as a macro, so the
+// function's bound is `documented "1.1.1"`. DESCRIPTION (3.5): returns the
+// callback argument pointer stored on `b`, or NULL if none is set. Borrowed
+// internal pointer owned by `b`; caller owes nothing and must not free it.
+// Invokes no callbacks.
+// Pinned prototype: `char *BIO_get_callback_arg(const BIO *b)` (openssl/bio.h).
+extern fn BIO_get_callback_arg(b: ptr<const, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(b);
+    ensures normal resource_return_borrowed_from(b, nullable);
+};
+
+// Card AK10-OpenSSL-Wave-18. BIO_set_callback_arg:
+// https://docs.openssl.org/1.1.1/man3/BIO_set_callback/ (also 3.5; in
+// `doc-snapshots.json`). The 1.0.2 page documents it as a macro, so the
+// function's bound is `documented "1.1.1"`. DESCRIPTION (3.5): stores the
+// callback argument pointer `arg` on `b` (`resource_retained_by(arg, b)`);
+// caller keeps custody of `arg`. Invokes no callbacks.
+// Pinned prototype: `void BIO_set_callback_arg(BIO *b, char *arg)`
+// (openssl/bio.h).
+extern fn BIO_set_callback_arg(b: ptr<mut, u8>, arg: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(b);
+    ensures normal resource_borrowed(arg);
+    ensures normal resource_retained_by(arg, b);
+    ensures normal resource_return_none();
+};

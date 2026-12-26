@@ -200,3 +200,14 @@ contract {
     ensures normal resource_on_return(eq, 0, resource_written(offset));
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AK3):
+// - `json_is_hexadecimal` (`src/flb_search_bulk.c:47-56`, `static`, unique
+//   across the tree): pure ASCII hex-digit predicate returning `FLB_TRUE` or
+//   `FLB_FALSE`. Borrows scalar `value`.
+extern fn json_is_hexadecimal(value: i8) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};

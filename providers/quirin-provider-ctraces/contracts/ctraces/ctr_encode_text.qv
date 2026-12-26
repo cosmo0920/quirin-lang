@@ -140,3 +140,42 @@ contract {
     ensures normal resource_borrowed(scope_spans);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/ctraces/src/ctr_encode_text.c`, static text-formatting helpers with
+// unique definitions across the tree):
+// - `format_span` (`:210-387`): formats span header, IDs (destroying all
+//   temporary hex strings), timestamps, status, attributes, events, and links
+//   into `*buf` via `sds_cat_safe` and helper formatters
+//   (`resource_slot_moved(buf, nullable)`). Borrows `buf`, `ctx`, `id`,
+//   `span`, and `level`.
+// - `format_spans` (`:389-405`): appends `[spans]` header via
+//   `cfl_sds_printf` and iterates `spans` calling `format_span`
+//   (`resource_slot_moved(buf, nullable)`). Borrows `buf`, `ctx`, and `spans`.
+extern fn format_span(buf: ptr<mut, ptr<mut, u8>>,
+                      ctx: ptr<mut, u8>,
+                      id: i32,
+                      span: ptr<mut, u8>,
+                      level: i32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_slot_moved(buf, nullable);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(id);
+    ensures normal resource_borrowed(span);
+    ensures normal resource_borrowed(level);
+    ensures normal resource_return_none();
+};
+
+extern fn format_spans(buf: ptr<mut, ptr<mut, u8>>,
+                       ctx: ptr<mut, u8>,
+                       spans: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_slot_moved(buf, nullable);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(spans);
+    ensures normal resource_return_none();
+};

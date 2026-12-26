@@ -59,3 +59,15 @@ contract {
     ensures normal resource_borrowed(uri);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AK3):
+// - `flb_uri_to_encode` (`include/fluent-bit/flb_uri.h:43-55`, `static inline`,
+//   unique across the tree): pure ASCII character predicate returning
+//   `FLB_FALSE` for unreserved/URI-safe characters and `FLB_TRUE` otherwise.
+//   Borrows scalar `c`.
+extern fn flb_uri_to_encode(c: i8) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_return_none();
+};

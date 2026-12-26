@@ -273,3 +273,49 @@ contract {
     ensures normal resource_borrowed(seed);
     ensures normal resource_return_none();
 };
+
+// Card AK7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cfl/lib/xxhash/xxhash.h:3722-3809`, namespace-prefixed via
+// `lib/cfl/include/cfl/cfl_hash.h:26` -> `xxh3.h:54` `#define XXH_INLINE_ALL`
+// -> `xxhash.h:475-479` `XXH_NAMESPACE = XXH_INLINE_`):
+// - `XXH_INLINE_XXH64_createState` (`xxhash.h:3722-3725`): allocates an
+//   `XXH64_state_t` via `XXH_malloc(sizeof(XXH64_state_t))` and returns the
+//   owned nullable pointer released by `XXH_INLINE_XXH64_freeState`.
+// - `XXH_INLINE_XXH64_freeState` (`xxhash.h:3727-3731`): calls
+//   `XXH_free(statePtr)` (`free`, NULL-safe -> `nullable`) and returns
+//   `XXH_OK` (`u32`).
+// - `XXH_INLINE_XXH64_update` (`xxhash.h:3750-3792`): returns `XXH_OK` when
+//   `input == NULL`, otherwise updates `*state` in place from `input[0..len]`;
+//   allocates, frees, and retains nothing. Borrows all arguments; returns
+//   `XXH_errorcode` (`u32`).
+// - `XXH_INLINE_XXH64_digest` (`xxhash.h:3796-3809`): pure read-only 64-bit
+//   xxHash64 digest computation over `*state`; allocates, frees, mutates, and
+//   retains nothing. Borrows `state`; returns scalar `XXH64_hash_t` (`u64`).
+extern fn XXH_INLINE_XXH64_createState() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn XXH_INLINE_XXH64_freeState(statePtr: ptr<mut, u8>) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(statePtr, nullable);
+    ensures normal resource_return_none();
+};
+
+extern fn XXH_INLINE_XXH64_update(state: ptr<mut, u8>, input: ptr<const, u8>, len: usize) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(state);
+    ensures normal resource_borrowed(input);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+extern fn XXH_INLINE_XXH64_digest(state: ptr<const, u8>) -> u64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(state);
+    ensures normal resource_return_none();
+};

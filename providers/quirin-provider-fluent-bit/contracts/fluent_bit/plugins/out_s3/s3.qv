@@ -406,3 +406,50 @@ contract {
     ensures normal resource_borrowed(config);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `s3_claim_end` (`plugins/out_s3/s3.c:217-220`): unlinks `claim->_head`
+//   via `mk_list_del`; borrows `claim`.
+// - `s3_blob_request` (`plugins/out_s3/s3.c:452-469`): locks
+//   `ctx->files_mutex`, delegates to `s3_presigned_request` or `s3_request`,
+//   unlocks, and returns the owned `struct flb_http_client *` or `NULL`;
+//   borrows all arguments.
+// - `s3_init_user_agent` (`plugins/out_s3/s3.c:1217-1234`): inspects
+//   `config->env` and `ECS_CONTAINER_METADATA_URI_V4`, sets
+//   `FLB_AWS_USER_AGENT` via `flb_env_set`, and returns `0` or `-1`;
+//   borrows `config`.
+
+extern fn s3_claim_end(claim: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(claim);
+    ensures normal resource_return_none();
+};
+
+extern fn s3_blob_request(ctx: ptr<mut, u8>,
+                          method: i32,
+                          uri: ptr<const, u8>,
+                          body: ptr<const, u8>,
+                          body_size: usize,
+                          headers: ptr<mut, u8>,
+                          headers_count: usize,
+                          deferred: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(method);
+    ensures normal resource_borrowed(uri);
+    ensures normal resource_borrowed(body);
+    ensures normal resource_borrowed(body_size);
+    ensures normal resource_borrowed(headers);
+    ensures normal resource_borrowed(headers_count);
+    ensures normal resource_borrowed(deferred);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn s3_init_user_agent(config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

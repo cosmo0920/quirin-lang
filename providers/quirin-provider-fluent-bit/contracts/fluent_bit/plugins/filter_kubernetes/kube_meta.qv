@@ -181,3 +181,102 @@ contract {
     ensures normal resource_borrowed(config);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `flb_kube_meta_get` (`plugins/filter_kubernetes/kube_meta.c:2810-2844`) and
+//   `flb_kube_meta_get_local` (`:2846-2877`): look up pod and namespace
+//   metadata in `ctx`'s hash tables, writing borrowed cache pointers (or
+//   `NULL`) into `*out_buf` / `*namespace_out_buf` and their byte lengths into
+//   `*out_size` / `*namespace_out_size`, populating caller-owned `meta` /
+//   `props` structs in place; borrow all arguments and return `0` or `-1`.
+// - `fetch_pod_service_map` (`plugins/filter_kubernetes/kubernetes_aws.c:194-307`):
+//   fetches and parses AWS pod-to-service map via file or HTTP, freeing local
+//   buffers, HTTP client, TLS session, and releasing upstream connections on
+//   every path; borrows `ctx`, `api_server_url`, and `mutex`, returns `0` or `-1`.
+// - `determine_platform` (`plugins/filter_kubernetes/kubernetes_aws.c:310-449`):
+//   reads the serviceaccount JWT token and checks the issuer claim for EKS,
+//   freeing all temporary buffers on every path; borrows `ctx`, returns `1` or `-1`.
+// - `get_cluster_from_environment` (`plugins/filter_kubernetes/kubernetes_aws.c:452-463`):
+//   duplicates `CLUSTER_NAME` into `meta->cluster` when unset; borrows `ctx`
+//   and `meta`, returns `unit`.
+
+extern fn flb_kube_meta_get(ctx: ptr<mut, u8>,
+                            tag: ptr<const, u8>,
+                            tag_len: i32,
+                            data: ptr<const, u8>,
+                            data_size: usize,
+                            out_buf: ptr<mut, ptr<const, u8>>,
+                            out_size: ptr<mut, u8>,
+                            namespace_out_buf: ptr<mut, ptr<const, u8>>,
+                            namespace_out_size: ptr<mut, u8>,
+                            meta: ptr<mut, u8>,
+                            props: ptr<mut, u8>,
+                            namespace_meta: ptr<mut, u8>,
+                            namespace_props: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(data_size);
+    ensures normal resource_borrowed(out_buf);
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_borrowed(namespace_out_buf);
+    ensures normal resource_borrowed(namespace_out_size);
+    ensures normal resource_borrowed(meta);
+    ensures normal resource_borrowed(props);
+    ensures normal resource_borrowed(namespace_meta);
+    ensures normal resource_borrowed(namespace_props);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_kube_meta_get_local(ctx: ptr<mut, u8>,
+                                  out_buf: ptr<mut, ptr<const, u8>>,
+                                  out_size: ptr<mut, u8>,
+                                  namespace_out_buf: ptr<mut, ptr<const, u8>>,
+                                  namespace_out_size: ptr<mut, u8>,
+                                  meta: ptr<mut, u8>,
+                                  props: ptr<mut, u8>,
+                                  namespace_meta: ptr<mut, u8>,
+                                  namespace_props: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(out_buf);
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_borrowed(namespace_out_buf);
+    ensures normal resource_borrowed(namespace_out_size);
+    ensures normal resource_borrowed(meta);
+    ensures normal resource_borrowed(props);
+    ensures normal resource_borrowed(namespace_meta);
+    ensures normal resource_borrowed(namespace_props);
+    ensures normal resource_return_none();
+};
+
+extern fn fetch_pod_service_map(ctx: ptr<mut, u8>,
+                                api_server_url: ptr<mut, u8>,
+                                mutex: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(api_server_url);
+    ensures normal resource_borrowed(mutex);
+    ensures normal resource_return_none();
+};
+
+extern fn determine_platform(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn get_cluster_from_environment(ctx: ptr<mut, u8>,
+                                       meta: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(meta);
+    ensures normal resource_return_none();
+};

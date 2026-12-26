@@ -265,3 +265,19 @@ contract {
     ensures normal resource_borrowed(wrapper_object);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AK4,
+// `src/opentelemetry/flb_opentelemetry_utils.c:782-824`, `static`, unique):
+// - `parse_double_from_msgpack_object`: converts float/integer msgpack objects
+//   directly or parses string objects via a temporary `flb_sds_create_len`
+//   buffer destroyed on all paths (`:817,:821`), writing `*value` on `0` return.
+//   Borrows `object` and `value`.
+extern fn parse_double_from_msgpack_object(object: ptr<mut, u8>,
+                                           value: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(object);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_on_return(eq, 0, resource_written(value));
+    ensures normal resource_return_none();
+};

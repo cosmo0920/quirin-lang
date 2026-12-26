@@ -470,3 +470,58 @@ contract {
     ensures normal resource_released(list, nullable);
     ensures normal resource_return_none();
 };
+
+// Card AK7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/monkey/mk_server/mk_mimetype.c:45-138,198-219`, prototypes in
+// `lib/monkey/include/monkey/mk_mimetype.h:38-42`):
+// - `mk_mimetype_lookup` (`mk_mimetype.c:45-62`, `mk_mimetype.h:42`): walks
+//   `server->mimetype_rb_head` comparing `name` and returns the matching
+//   `server`-owned `struct mk_mimetype *` (released by `mk_mimetype_free_all`)
+//   or `NULL`. Borrows `server` and `name`; returns nullable pointer borrowed
+//   from `server`.
+// - `mk_mimetype_add` (`mk_mimetype.c:64-112`, `mk_mimetype.h:39`): lowercases
+//   `name` in place, allocates a `struct mk_mimetype` and copies `name` and
+//   `type` (freeing all partial allocations on any OOM), inserts the entry
+//   into `server->mimetype_rb_head` and `server->mimetype_list`, and returns
+//   `0` or `-1`. Borrows `server`, `name`, and `mime_type`.
+// - `mk_mimetype_init` (`mk_mimetype.c:115-138`, `mk_mimetype.h:38`):
+//   initializes `server->mimetype_list` and `server->mimetype_rb_head`,
+//   duplicates `MIMETYPE_DEFAULT_NAME`, registers the default entry via
+//   `mk_mimetype_add`, frees the temporary `name`, and returns `0` or `-1`.
+//   Borrows `server`.
+// - `mk_mimetype_find` (`mk_mimetype.c:198-219`, `mk_mimetype.h:41`): scans
+//   `filename->data` for the last `.` and delegates to
+//   `mk_mimetype_lookup(server, filename->data + j + 1)`, returning a
+//   `server`-owned `struct mk_mimetype *` or `NULL`. Borrows `server` and
+//   `filename`; returns nullable pointer borrowed from `server`.
+extern fn mk_mimetype_lookup(server: ptr<mut, u8>, name: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(server);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_return_borrowed_from(server, nullable);
+};
+
+extern fn mk_mimetype_add(server: ptr<mut, u8>, name: ptr<mut, u8>, mime_type: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(server);
+    ensures normal resource_borrowed(name);
+    ensures normal resource_borrowed(mime_type);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_mimetype_init(server: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(server);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_mimetype_find(server: ptr<mut, u8>, filename: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(server);
+    ensures normal resource_borrowed(filename);
+    ensures normal resource_return_borrowed_from(server, nullable);
+};

@@ -34,7 +34,11 @@
         "sqlite3_stmt_busy",
         "sqlite3_stmt_isexplain",
         "sqlite3_stmt_readonly",
-        "sqlite3_stmt_status"
+        "sqlite3_stmt_status",
+        "sqlite3_value_double",
+        "sqlite3_value_int",
+        "sqlite3_value_int64",
+        "sqlite3_value_type"
       ],
       "module": "sqlite/stmt.qv",
       "package": "checkers/sqlite-check"
@@ -73,7 +77,11 @@
         "sqlite3_stmt_busy",
         "sqlite3_stmt_isexplain",
         "sqlite3_stmt_readonly",
-        "sqlite3_stmt_status"
+        "sqlite3_stmt_status",
+        "sqlite3_value_double",
+        "sqlite3_value_int",
+        "sqlite3_value_int64",
+        "sqlite3_value_type"
       ],
       "module": "sqlite/stmt.qv",
       "package": "checkers/sqlite-check"
@@ -112,7 +120,11 @@
         "sqlite3_stmt_busy",
         "sqlite3_stmt_isexplain",
         "sqlite3_stmt_readonly",
-        "sqlite3_stmt_status"
+        "sqlite3_stmt_status",
+        "sqlite3_value_double",
+        "sqlite3_value_int",
+        "sqlite3_value_int64",
+        "sqlite3_value_type"
       ],
       "module": "sqlite/stmt.qv",
       "package": "checkers/sqlite-check"
@@ -151,7 +163,11 @@
         "sqlite3_stmt_busy",
         "sqlite3_stmt_isexplain",
         "sqlite3_stmt_readonly",
-        "sqlite3_stmt_status"
+        "sqlite3_stmt_status",
+        "sqlite3_value_double",
+        "sqlite3_value_int",
+        "sqlite3_value_int64",
+        "sqlite3_value_type"
       ],
       "module": "sqlite/stmt.qv",
       "package": "checkers/sqlite-check"
@@ -190,7 +206,11 @@
         "sqlite3_stmt_busy",
         "sqlite3_stmt_isexplain",
         "sqlite3_stmt_readonly",
-        "sqlite3_stmt_status"
+        "sqlite3_stmt_status",
+        "sqlite3_value_double",
+        "sqlite3_value_int",
+        "sqlite3_value_int64",
+        "sqlite3_value_type"
       ],
       "module": "sqlite/stmt.qv",
       "package": "checkers/sqlite-check"
@@ -229,7 +249,11 @@
         "sqlite3_stmt_busy",
         "sqlite3_stmt_isexplain",
         "sqlite3_stmt_readonly",
-        "sqlite3_stmt_status"
+        "sqlite3_stmt_status",
+        "sqlite3_value_double",
+        "sqlite3_value_int",
+        "sqlite3_value_int64",
+        "sqlite3_value_type"
       ],
       "module": "sqlite/stmt.qv",
       "package": "checkers/sqlite-check"
@@ -268,7 +292,11 @@
         "sqlite3_stmt_busy",
         "sqlite3_stmt_isexplain",
         "sqlite3_stmt_readonly",
-        "sqlite3_stmt_status"
+        "sqlite3_stmt_status",
+        "sqlite3_value_double",
+        "sqlite3_value_int",
+        "sqlite3_value_int64",
+        "sqlite3_value_type"
       ],
       "module": "sqlite/stmt.qv",
       "package": "checkers/sqlite-check"
@@ -307,7 +335,11 @@
         "sqlite3_stmt_busy",
         "sqlite3_stmt_isexplain",
         "sqlite3_stmt_readonly",
-        "sqlite3_stmt_status"
+        "sqlite3_stmt_status",
+        "sqlite3_value_double",
+        "sqlite3_value_int",
+        "sqlite3_value_int64",
+        "sqlite3_value_type"
       ],
       "module": "sqlite/stmt.qv",
       "package": "checkers/sqlite-check"
@@ -346,7 +378,11 @@
         "sqlite3_stmt_busy",
         "sqlite3_stmt_isexplain",
         "sqlite3_stmt_readonly",
-        "sqlite3_stmt_status"
+        "sqlite3_stmt_status",
+        "sqlite3_value_double",
+        "sqlite3_value_int",
+        "sqlite3_value_int64",
+        "sqlite3_value_type"
       ],
       "module": "sqlite/stmt.qv",
       "package": "checkers/sqlite-check"
@@ -385,7 +421,11 @@
         "sqlite3_stmt_busy",
         "sqlite3_stmt_isexplain",
         "sqlite3_stmt_readonly",
-        "sqlite3_stmt_status"
+        "sqlite3_stmt_status",
+        "sqlite3_value_double",
+        "sqlite3_value_int",
+        "sqlite3_value_int64",
+        "sqlite3_value_type"
       ],
       "module": "sqlite/stmt.qv",
       "package": "checkers/sqlite-check"
@@ -424,7 +464,11 @@
         "sqlite3_stmt_busy",
         "sqlite3_stmt_isexplain",
         "sqlite3_stmt_readonly",
-        "sqlite3_stmt_status"
+        "sqlite3_stmt_status",
+        "sqlite3_value_double",
+        "sqlite3_value_int",
+        "sqlite3_value_int64",
+        "sqlite3_value_type"
       ],
       "module": "sqlite/stmt.qv",
       "package": "checkers/sqlite-check"
@@ -463,7 +507,11 @@
         "sqlite3_stmt_busy",
         "sqlite3_stmt_isexplain",
         "sqlite3_stmt_readonly",
-        "sqlite3_stmt_status"
+        "sqlite3_stmt_status",
+        "sqlite3_value_double",
+        "sqlite3_value_int",
+        "sqlite3_value_int64",
+        "sqlite3_value_type"
       ],
       "module": "sqlite/stmt.qv",
       "package": "checkers/sqlite-check"
@@ -1279,6 +1327,46 @@
         "ptr<mut, u8>"
       ],
       "result": "i64",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "sqlite3_value_double",
+      "module": "sqlite/stmt.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "f64",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "sqlite3_value_int",
+      "module": "sqlite/stmt.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "sqlite3_value_int64",
+      "module": "sqlite/stmt.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i64",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "sqlite3_value_type",
+      "module": "sqlite/stmt.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
       "variadic": false
     },
     {

@@ -304,3 +304,27 @@ contract {
     ensures normal resource_borrowed(buf);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AK2):
+// - `flb_ra_get_kv_pair` (`src/flb_record_accessor.c:788-801`,
+//   `include/fluent-bit/flb_record_accessor.h:59`): looks up the first key
+//   parser on `ra` via `get_ra_parser(ra)` (returning `-1` if `NULL`), then
+//   delegates to `flb_ra_key_value_get`, writing interior pointers into
+//   by-value `msgpack_object map` to `*start_key`, `*out_key`, and `*out_val`
+//   on `return 0`. Borrows all arguments.
+extern fn flb_ra_get_kv_pair(ra: ptr<mut, u8>,
+                             map: record,
+                             start_key: ptr<mut, ptr<mut, u8>>,
+                             out_key: ptr<mut, ptr<mut, u8>>,
+                             out_val: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ra);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(start_key);
+    ensures normal resource_borrowed(out_key);
+    ensures normal resource_on_return(eq, 0, resource_written(out_key));
+    ensures normal resource_borrowed(out_val);
+    ensures normal resource_on_return(eq, 0, resource_written(out_val));
+    ensures normal resource_return_none();
+};

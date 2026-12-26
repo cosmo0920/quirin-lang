@@ -173,3 +173,51 @@ contract {
     ensures normal resource_borrowed(cra);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AK1):
+// - `cfl_ra_parse_buffer` (`src/flb_cfl_record_accessor.c:73-229`, static,
+//   unique across tree): parses `buf` into newly allocated `struct flb_ra_parser`
+//   entries linked into `cra->list` (owned by `cra` and released by
+//   `flb_cfl_ra_destroy`); copies substrings without retaining `buf` and returns
+//   `0` or `-1`. Borrows `cra` and `buf`.
+// - `cfl_ra_translate_regex_id` (`src/flb_cfl_record_accessor.c:455-471`,
+//   static, unique across tree): looks up capture `rp->id` in `result` via
+//   `flb_regex_results_get`, returning `buf` unchanged on `-1` or
+//   `flb_sds_cat(buf, ...)` otherwise; borrows `rp` and `result`, reallocates
+//   owned nonnull `buf` (nullable on OOM).
+// - `cfl_ra_translate_tag_part` (`src/flb_cfl_record_accessor.c:482-514`,
+//   static, unique across tree): splits `tag[0..tag_len]` on `.` and appends
+//   the `rp->id`-th part to `buf` via `flb_sds_cat`, returning `buf` unchanged
+//   if unmatched or the reallocated sds (nullable on OOM); borrows `rp`, `tag`,
+//   and `tag_len`, reallocates owned nonnull `buf`.
+extern fn cfl_ra_parse_buffer(cra: ptr<mut, u8>, buf: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cra);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_return_none();
+};
+
+extern fn cfl_ra_translate_regex_id(rp: ptr<mut, u8>,
+                                    result: ptr<mut, u8>,
+                                    buf: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(rp);
+    ensures normal resource_borrowed(result);
+    ensures normal resource_owned(buf, nonnull);
+    ensures normal resource_return_reallocated(buf, nullable);
+};
+
+extern fn cfl_ra_translate_tag_part(rp: ptr<mut, u8>,
+                                    buf: ptr<mut, u8>,
+                                    tag: ptr<mut, u8>,
+                                    tag_len: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(rp);
+    ensures normal resource_owned(buf, nonnull);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_return_reallocated(buf, nullable);
+};

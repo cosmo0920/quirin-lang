@@ -109,10 +109,14 @@
         "otel_span_set_dropped_events_count",
         "otel_span_set_end_time",
         "otel_span_set_kind",
+        "otel_span_set_parent_span_id",
+        "otel_span_set_span_id",
         "otel_span_set_start_time",
+        "otel_span_set_trace_id",
         "set_attributes_from_ctr",
         "set_event",
-        "set_resource_spans"
+        "set_resource_spans",
+        "set_span"
       ],
       "module": "ctraces/ctr_encode_opentelemetry.qv",
       "package": "checkers/ctraces-check"
@@ -126,7 +130,9 @@
         "format_event",
         "format_instrumentation_scope",
         "format_resource",
-        "format_scope_spans"
+        "format_scope_spans",
+        "format_span",
+        "format_spans"
       ],
       "module": "ctraces/ctr_encode_text.qv",
       "package": "checkers/ctraces-check"

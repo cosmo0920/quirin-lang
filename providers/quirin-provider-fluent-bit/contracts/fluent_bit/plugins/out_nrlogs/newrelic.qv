@@ -59,3 +59,28 @@ contract {
     ensures normal resource_borrowed(config);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `time_to_milliseconds` (`plugins/out_nrlogs/newrelic.c:31-34`): computes
+//   millisecond timestamp from `tms->tm`; borrows `tms`.
+// - `package_record` (`plugins/out_nrlogs/newrelic.c:53-141`): packs
+//   timestamp, optional message, and remaining attributes from `map` into
+//   `mp_pck` without allocating; borrows all arguments and returns `0`.
+
+extern fn time_to_milliseconds(tms: ptr<mut, u8>) -> u64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tms);
+    ensures normal resource_return_none();
+};
+
+extern fn package_record(ts: ptr<mut, u8>,
+                         map: ptr<mut, u8>,
+                         mp_pck: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ts);
+    ensures normal resource_borrowed(map);
+    ensures normal resource_borrowed(mp_pck);
+    ensures normal resource_return_none();
+};

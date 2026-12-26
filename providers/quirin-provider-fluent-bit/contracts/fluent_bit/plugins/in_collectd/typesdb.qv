@@ -95,3 +95,34 @@ contract {
     ensures normal resource_borrowed(tdb);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `netprot_to_msgpack` (`plugins/in_collectd/netprot.c:265-349`): parses
+//   collectd binary protocol packets in `buf[0..len]` using `tdb` and encodes
+//   records into `encoder`; borrows all arguments and returns `0` or `-1`.
+// - `typesdb_parse` (`plugins/in_collectd/typesdb_parser.c:166-214`): reads
+//   types.db definitions from file descriptor `fp` (without closing `fp`) and
+//   appends nodes/fields into `tdb`; borrows `tdb` and `fp`, returns `0` or a
+//   negative error code.
+
+extern fn netprot_to_msgpack(buf: ptr<mut, u8>,
+                             len: i32,
+                             tdb: ptr<mut, u8>,
+                             encoder: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(tdb);
+    ensures normal resource_borrowed(encoder);
+    ensures normal resource_return_none();
+};
+
+extern fn typesdb_parse(tdb: ptr<mut, u8>,
+                        fp: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(tdb);
+    ensures normal resource_borrowed(fp);
+    ensures normal resource_return_none();
+};

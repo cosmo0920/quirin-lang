@@ -99,6 +99,18 @@
    "declaration": "int BIO_free(BIO *a)",
    "header": "/usr/include/openssl/bio.h"
   },
+  "BIO_get_callback": {
+   "declaration": "BIO_callback_fn BIO_get_callback(const BIO *b)",
+   "header": "/usr/include/openssl/bio.h"
+  },
+  "BIO_get_callback_arg": {
+   "declaration": "char *BIO_get_callback_arg(const BIO *b)",
+   "header": "/usr/include/openssl/bio.h"
+  },
+  "BIO_get_callback_ex": {
+   "declaration": "BIO_callback_fn_ex BIO_get_callback_ex(const BIO *b)",
+   "header": "/usr/include/openssl/bio.h"
+  },
   "BIO_get_new_index": {
    "declaration": "int BIO_get_new_index(void)",
    "header": "/usr/include/openssl/bio.h"
@@ -177,6 +189,10 @@
   },
   "BIO_set_callback": {
    "declaration": "void BIO_set_callback(BIO *b, BIO_callback_fn callback)",
+   "header": "/usr/include/openssl/bio.h"
+  },
+  "BIO_set_callback_arg": {
+   "declaration": "void BIO_set_callback_arg(BIO *b, char *arg)",
    "header": "/usr/include/openssl/bio.h"
   },
   "BIO_set_callback_ex": {
@@ -763,8 +779,16 @@
    "declaration": "X509_STORE *SSL_CTX_get_cert_store(const SSL_CTX *)",
    "header": "/usr/include/openssl/ssl.h"
   },
+  "SSL_CTX_get_default_passwd_cb": {
+   "declaration": "pem_password_cb *SSL_CTX_get_default_passwd_cb(SSL_CTX *ctx)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
   "SSL_CTX_get_default_passwd_cb_userdata": {
    "declaration": "void *SSL_CTX_get_default_passwd_cb_userdata(SSL_CTX *ctx)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
+  "SSL_CTX_get_keylog_callback": {
+   "declaration": "SSL_CTX_keylog_cb_func SSL_CTX_get_keylog_callback(const SSL_CTX *ctx)",
    "header": "/usr/include/openssl/ssl.h"
   },
   "SSL_CTX_get_max_early_data": {
@@ -1087,6 +1111,10 @@
    "declaration": "struct stack_st_X509_NAME *SSL_get_client_CA_list(const SSL *s)",
    "header": "/usr/include/openssl/ssl.h"
   },
+  "SSL_get_default_passwd_cb": {
+   "declaration": "pem_password_cb *SSL_get_default_passwd_cb(SSL *s)",
+   "header": "/usr/include/openssl/ssl.h"
+  },
   "SSL_get_default_passwd_cb_userdata": {
    "declaration": "void *SSL_get_default_passwd_cb_userdata(SSL *s)",
    "header": "/usr/include/openssl/ssl.h"
@@ -1326,6 +1354,26 @@
   "X509_CRL_set_issuer_name": {
    "declaration": "int X509_CRL_set_issuer_name(X509_CRL *x, const X509_NAME *name)",
    "header": "/usr/include/openssl/x509.h"
+  },
+  "X509_LOOKUP_meth_get_ctrl": {
+   "declaration": "X509_LOOKUP_ctrl_fn X509_LOOKUP_meth_get_ctrl(const X509_LOOKUP_METHOD *method)",
+   "header": "/usr/include/openssl/x509_vfy.h"
+  },
+  "X509_LOOKUP_meth_get_get_by_alias": {
+   "declaration": "X509_LOOKUP_get_by_alias_fn X509_LOOKUP_meth_get_get_by_alias( const X509_LOOKUP_METHOD *method)",
+   "header": "/usr/include/openssl/x509_vfy.h"
+  },
+  "X509_LOOKUP_meth_get_get_by_fingerprint": {
+   "declaration": "X509_LOOKUP_get_by_fingerprint_fn X509_LOOKUP_meth_get_get_by_fingerprint( const X509_LOOKUP_METHOD *method)",
+   "header": "/usr/include/openssl/x509_vfy.h"
+  },
+  "X509_LOOKUP_meth_get_get_by_issuer_serial": {
+   "declaration": "X509_LOOKUP_get_by_issuer_serial_fn X509_LOOKUP_meth_get_get_by_issuer_serial( const X509_LOOKUP_METHOD *method)",
+   "header": "/usr/include/openssl/x509_vfy.h"
+  },
+  "X509_LOOKUP_meth_get_get_by_subject": {
+   "declaration": "X509_LOOKUP_get_by_subject_fn X509_LOOKUP_meth_get_get_by_subject( const X509_LOOKUP_METHOD *method)",
+   "header": "/usr/include/openssl/x509_vfy.h"
   },
   "X509_LOOKUP_meth_set_ctrl": {
    "declaration": "int X509_LOOKUP_meth_set_ctrl(X509_LOOKUP_METHOD *method, X509_LOOKUP_ctrl_fn ctrl_fn)",

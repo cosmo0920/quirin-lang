@@ -95,3 +95,22 @@ contract {
     ensures normal resource_borrowed(node);
     ensures normal resource_return_borrowed_from(node, nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AK3):
+// - `upstream_node_args_destroy` (`src/flb_upstream_node.c:31-42`, `static`,
+//   unique across the tree): destroys `name`, `host`, and `port` via
+//   `flb_sds_destroy` (NULL-safe) and destroys `ht` via
+//   `flb_hash_table_destroy` when non-NULL. Releases all four arguments
+//   (nullable) and returns `void`.
+extern fn upstream_node_args_destroy(name: ptr<mut, u8>,
+                                     host: ptr<mut, u8>,
+                                     port: ptr<mut, u8>,
+                                     ht: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(name, nullable);
+    ensures normal resource_released(host, nullable);
+    ensures normal resource_released(port, nullable);
+    ensures normal resource_released(ht, nullable);
+    ensures normal resource_return_none();
+};
