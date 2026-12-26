@@ -70,3 +70,179 @@ contract {
     ensures normal resource_borrowed(size);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AN3):
+// `extern "C"` simdutf connector entry points declared in
+// `include/fluent-bit/simdutf/flb_simdutf_connector.h:67-84` and defined in
+// `src/simdutf/flb_simdutf_connector.cpp:66-243` (all unique across the tree;
+// backing `flb_unicode_convert` and `flb_unicode_validate` in `src/flb_unicode.c`):
+// - `flb_simdutf_connector_utf8_length_from_utf16le` (`:66-69`),
+//   `flb_simdutf_connector_utf8_length_from_utf16be` (`:71-74`),
+//   `flb_simdutf_connector_utf8_length_from_utf16` (`:76-79`),
+//   `flb_simdutf_connector_validate_utf8` (`:81-84`),
+//   `flb_simdutf_connector_validate_utf16le` (`:86-89`),
+//   `flb_simdutf_connector_validate_utf16be` (`:91-94`),
+//   `flb_simdutf_connector_validate_utf16` (`:96-99`),
+//   `flb_simdutf_connector_detect_encodings` (`:193-196`): pure read-only
+//   queries over `buf`/`input`; no allocations, frees, or pointer retention.
+// - `flb_simdutf_connector_change_endianness_utf16` (`:188-191`): writes
+//   byte-swapped UTF-16 code units into caller-owned `output`; borrows all
+//   parameters.
+// - `flb_simdutf_connector_convert_utf16le_to_utf8` (`:101-128`),
+//   `flb_simdutf_connector_convert_utf16be_to_utf8` (`:130-157`),
+//   `flb_simdutf_connector_convert_utf16_to_utf8` (`:159-186`): allocates
+//   `*utf8_output` with `flb_malloc(clen + 1)`; on `FLB_SIMDUTF_ERROR_CODE_SUCCESS`
+//   (`0`) with `result.count > 0`, returns `0` with caller-owned `*utf8_output`
+//   and writes `*out_size = result.count`; otherwise frees `*utf8_output`, sets
+//   `*utf8_output = NULL` and `*out_size = 0`, and returns `result.error` (so
+//   `eq, 0` yields nullable owned `*utf8_output` and written `*out_size`, while
+//   `ne, 0` leaves no owned output).
+// - `flb_simdutf_connector_convert_from_unicode` (`:198-243`): dispatches
+//   UTF-16LE/BE inputs via `convert_from_unicode` (which frees any temporary
+//   alignment buffer via `std::unique_ptr<char16_t, decltype(&flb_free)>`) to
+//   the UTF-16 converters above, or returns negative `NOP`/`UNSUPPORTED`/`ERROR`
+//   without allocating `*output`.
+extern fn flb_simdutf_connector_utf8_length_from_utf16le(buf: ptr<const, u8>,
+                                                         len: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_simdutf_connector_utf8_length_from_utf16be(buf: ptr<const, u8>,
+                                                         len: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_simdutf_connector_utf8_length_from_utf16(buf: ptr<const, u8>,
+                                                       len: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_simdutf_connector_validate_utf8(buf: ptr<const, u8>,
+                                              len: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_simdutf_connector_validate_utf16le(buf: ptr<const, u8>,
+                                                 len: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_simdutf_connector_validate_utf16be(buf: ptr<const, u8>,
+                                                 len: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_simdutf_connector_validate_utf16(buf: ptr<const, u8>,
+                                               len: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_simdutf_connector_convert_utf16le_to_utf8(buf: ptr<const, u8>,
+                                                        len: usize,
+                                                        utf8_output: ptr<mut, ptr<mut, u8>>,
+                                                        out_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_on_return(eq, 0, resource_out(utf8_output, nullable));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(utf8_output));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_on_return(eq, 0, resource_written(out_size));
+    ensures normal resource_return_none();
+};
+
+extern fn flb_simdutf_connector_convert_utf16be_to_utf8(buf: ptr<const, u8>,
+                                                        len: usize,
+                                                        utf8_output: ptr<mut, ptr<mut, u8>>,
+                                                        out_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_on_return(eq, 0, resource_out(utf8_output, nullable));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(utf8_output));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_on_return(eq, 0, resource_written(out_size));
+    ensures normal resource_return_none();
+};
+
+extern fn flb_simdutf_connector_convert_utf16_to_utf8(buf: ptr<const, u8>,
+                                                      len: usize,
+                                                      utf8_output: ptr<mut, ptr<mut, u8>>,
+                                                      out_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_on_return(eq, 0, resource_out(utf8_output, nullable));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(utf8_output));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_on_return(eq, 0, resource_written(out_size));
+    ensures normal resource_return_none();
+};
+
+extern fn flb_simdutf_connector_change_endianness_utf16(input: ptr<const, u8>,
+                                                        length: usize,
+                                                        output: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(input);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_borrowed(output);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_simdutf_connector_detect_encodings(input: ptr<const, u8>,
+                                                 length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(input);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_simdutf_connector_convert_from_unicode(preferred_encoding: i32,
+                                                     input: ptr<const, u8>,
+                                                     length: usize,
+                                                     output: ptr<mut, ptr<mut, u8>>,
+                                                     out_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(preferred_encoding);
+    ensures normal resource_borrowed(input);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_on_return(eq, 0, resource_out(output, nullable));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(output));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_on_return(eq, 0, resource_written(out_size));
+    ensures normal resource_return_none();
+};

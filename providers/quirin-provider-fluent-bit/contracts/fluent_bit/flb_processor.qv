@@ -587,3 +587,16 @@ contract {
     ensures normal resource_borrowed(codec);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AN2):
+// - `chunk_cobj_materialize` (`src/flb_processor.c:1784-1804`, static,
+//   unique): decodes remaining records into `chunk_cobj` via
+//   `flb_mp_chunk_cobj_record_next`, resetting `chunk_cobj->log_decoder` on
+//   partial decode, and returns `CHUNK_MATERIALIZE_OK` or
+//   `CHUNK_MATERIALIZE_PARTIAL`. Borrows `chunk_cobj`.
+extern fn chunk_cobj_materialize(chunk_cobj: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(chunk_cobj);
+    ensures normal resource_return_none();
+};

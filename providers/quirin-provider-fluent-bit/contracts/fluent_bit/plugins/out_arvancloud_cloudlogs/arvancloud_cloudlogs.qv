@@ -51,3 +51,41 @@ contract {
     ensures normal resource_borrowed(config);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `cb_arvancloud_flush`
+//   (`plugins/out_arvancloud_cloudlogs/arvancloud_cloudlogs.c:240-426`):
+//   formats the chunk, optionally gzips the payload, sends an HTTP POST, and
+//   releases all temporary buffers, HTTP client, and upstream connection on
+//   every path; borrows all arguments.
+// - `cb_arvancloud_init`
+//   (`plugins/out_arvancloud_cloudlogs/arvancloud_cloudlogs.c:428-441`):
+//   creates the plugin context via `flb_arvancloud_conf_create` and attaches
+//   it to `ins` via `flb_output_set_context`; borrows all arguments and
+//   returns `0` or `-1`.
+
+extern fn cb_arvancloud_flush(event_chunk: ptr<mut, u8>,
+                              out_flush: ptr<mut, u8>,
+                              i_ins: ptr<mut, u8>,
+                              out_context: ptr<mut, u8>,
+                              config: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(event_chunk);
+    ensures normal resource_borrowed(out_flush);
+    ensures normal resource_borrowed(i_ins);
+    ensures normal resource_borrowed(out_context);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};
+
+extern fn cb_arvancloud_init(ins: ptr<mut, u8>,
+                             config: ptr<mut, u8>,
+                             data: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_return_none();
+};

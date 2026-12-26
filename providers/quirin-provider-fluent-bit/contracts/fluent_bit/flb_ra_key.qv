@@ -186,3 +186,48 @@ contract {
     ensures normal resource_on_return(eq, 0, resource_written(out_val));
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AN2):
+// - `update_subkey_map` (`src/flb_ra_key.c:495-557`, static, unique):
+//   recursively repacks `obj` into caller-owned `mp_pck` while updating the
+//   nested map entry identified by `subkeys` with `in_key`/`in_val` and
+//   updating `*matched`, returning `0` or `-1`. Borrows all arguments.
+// - `append_subkey_map` (`src/flb_ra_key.c:708-772`, static, unique):
+//   recursively repacks `obj` into caller-owned `mp_pck` while appending
+//   `in_val` under `subkeys` and updating `*matched`, returning `0` or `-1`.
+//   Borrows all arguments.
+extern fn update_subkey_map(obj: ptr<mut, u8>,
+                            subkeys: ptr<mut, u8>,
+                            levels: i32,
+                            matched: ptr<mut, u8>,
+                            in_key: ptr<mut, u8>,
+                            in_val: ptr<mut, u8>,
+                            mp_pck: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(obj);
+    ensures normal resource_borrowed(subkeys);
+    ensures normal resource_borrowed(levels);
+    ensures normal resource_borrowed(matched);
+    ensures normal resource_borrowed(in_key);
+    ensures normal resource_borrowed(in_val);
+    ensures normal resource_borrowed(mp_pck);
+    ensures normal resource_return_none();
+};
+
+extern fn append_subkey_map(obj: ptr<mut, u8>,
+                            subkeys: ptr<mut, u8>,
+                            levels: i32,
+                            matched: ptr<mut, u8>,
+                            in_val: ptr<mut, u8>,
+                            mp_pck: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(obj);
+    ensures normal resource_borrowed(subkeys);
+    ensures normal resource_borrowed(levels);
+    ensures normal resource_borrowed(matched);
+    ensures normal resource_borrowed(in_val);
+    ensures normal resource_borrowed(mp_pck);
+    ensures normal resource_return_none();
+};

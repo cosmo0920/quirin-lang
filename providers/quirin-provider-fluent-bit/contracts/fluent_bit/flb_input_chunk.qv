@@ -578,3 +578,28 @@ contract {
     ensures normal resource_borrowed(tag_len);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AN1):
+// - `input_chunk_output_size_add` (`src/flb_input_chunk.c:84-96`, static,
+//   unique across tree): saturating addition of `bytes` to
+//   `o_ins->fs_chunks_size`; borrows `o_ins` and `bytes`.
+// - `logs_tag_records_metrics_enabled` (`src/flb_input_chunk.c:98-105`, static,
+//   unique across tree): read-only check of
+//   `in->telemetry_metrics_logs_tag_records` falling back to
+//   `in->config->telemetry_metrics_logs_tag_records`; borrows `in_ins`.
+
+extern fn input_chunk_output_size_add(o_ins: ptr<mut, u8>,
+                                      bytes: usize) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(o_ins);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_return_none();
+};
+
+extern fn logs_tag_records_metrics_enabled(in_ins: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(in_ins);
+    ensures normal resource_return_none();
+};

@@ -569,6 +569,9 @@
         "sqlite3_busy_timeout",
         "sqlite3_changes",
         "sqlite3_changes64",
+        "sqlite3_compileoption_get",
+        "sqlite3_compileoption_used",
+        "sqlite3_complete",
         "sqlite3_db_readonly",
         "sqlite3_db_release_memory",
         "sqlite3_errcode",
@@ -585,6 +588,7 @@
         "sqlite3_libversion_number",
         "sqlite3_limit",
         "sqlite3_sourceid",
+        "sqlite3_status",
         "sqlite3_system_errno",
         "sqlite3_threadsafe",
         "sqlite3_total_changes",
@@ -599,6 +603,9 @@
         "sqlite3_busy_timeout",
         "sqlite3_changes",
         "sqlite3_changes64",
+        "sqlite3_compileoption_get",
+        "sqlite3_compileoption_used",
+        "sqlite3_complete",
         "sqlite3_db_readonly",
         "sqlite3_db_release_memory",
         "sqlite3_errcode",
@@ -615,6 +622,7 @@
         "sqlite3_libversion_number",
         "sqlite3_limit",
         "sqlite3_sourceid",
+        "sqlite3_status",
         "sqlite3_system_errno",
         "sqlite3_threadsafe",
         "sqlite3_total_changes",
@@ -629,6 +637,9 @@
         "sqlite3_busy_timeout",
         "sqlite3_changes",
         "sqlite3_changes64",
+        "sqlite3_compileoption_get",
+        "sqlite3_compileoption_used",
+        "sqlite3_complete",
         "sqlite3_db_readonly",
         "sqlite3_db_release_memory",
         "sqlite3_errcode",
@@ -645,6 +656,7 @@
         "sqlite3_libversion_number",
         "sqlite3_limit",
         "sqlite3_sourceid",
+        "sqlite3_status",
         "sqlite3_system_errno",
         "sqlite3_threadsafe",
         "sqlite3_total_changes",
@@ -659,6 +671,9 @@
         "sqlite3_busy_timeout",
         "sqlite3_changes",
         "sqlite3_changes64",
+        "sqlite3_compileoption_get",
+        "sqlite3_compileoption_used",
+        "sqlite3_complete",
         "sqlite3_db_readonly",
         "sqlite3_db_release_memory",
         "sqlite3_errcode",
@@ -675,6 +690,7 @@
         "sqlite3_libversion_number",
         "sqlite3_limit",
         "sqlite3_sourceid",
+        "sqlite3_status",
         "sqlite3_system_errno",
         "sqlite3_threadsafe",
         "sqlite3_total_changes",
@@ -689,6 +705,9 @@
         "sqlite3_busy_timeout",
         "sqlite3_changes",
         "sqlite3_changes64",
+        "sqlite3_compileoption_get",
+        "sqlite3_compileoption_used",
+        "sqlite3_complete",
         "sqlite3_db_readonly",
         "sqlite3_db_release_memory",
         "sqlite3_errcode",
@@ -705,6 +724,7 @@
         "sqlite3_libversion_number",
         "sqlite3_limit",
         "sqlite3_sourceid",
+        "sqlite3_status",
         "sqlite3_system_errno",
         "sqlite3_threadsafe",
         "sqlite3_total_changes",
@@ -719,6 +739,9 @@
         "sqlite3_busy_timeout",
         "sqlite3_changes",
         "sqlite3_changes64",
+        "sqlite3_compileoption_get",
+        "sqlite3_compileoption_used",
+        "sqlite3_complete",
         "sqlite3_db_readonly",
         "sqlite3_db_release_memory",
         "sqlite3_errcode",
@@ -735,6 +758,7 @@
         "sqlite3_libversion_number",
         "sqlite3_limit",
         "sqlite3_sourceid",
+        "sqlite3_status",
         "sqlite3_system_errno",
         "sqlite3_threadsafe",
         "sqlite3_total_changes",
@@ -749,6 +773,9 @@
         "sqlite3_busy_timeout",
         "sqlite3_changes",
         "sqlite3_changes64",
+        "sqlite3_compileoption_get",
+        "sqlite3_compileoption_used",
+        "sqlite3_complete",
         "sqlite3_db_readonly",
         "sqlite3_db_release_memory",
         "sqlite3_errcode",
@@ -765,6 +792,7 @@
         "sqlite3_libversion_number",
         "sqlite3_limit",
         "sqlite3_sourceid",
+        "sqlite3_status",
         "sqlite3_system_errno",
         "sqlite3_threadsafe",
         "sqlite3_total_changes",
@@ -1095,6 +1123,36 @@
     },
     {
       "arity": 1,
+      "function": "sqlite3_compileoption_get",
+      "module": "sqlite/db.qv",
+      "parameters": [
+        "i32"
+      ],
+      "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "sqlite3_compileoption_used",
+      "module": "sqlite/db.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "sqlite3_complete",
+      "module": "sqlite/db.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
       "function": "sqlite3_data_count",
       "module": "sqlite/stmt.qv",
       "parameters": [
@@ -1351,6 +1409,19 @@
         "ptr<mut, u8>"
       ],
       "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 4,
+      "function": "sqlite3_status",
+      "module": "sqlite/db.qv",
+      "parameters": [
+        "i32",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "i32"
+      ],
+      "result": "i32",
       "variadic": false
     },
     {

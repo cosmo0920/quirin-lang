@@ -28,3 +28,24 @@ contract {
     ensures normal resource_borrowed(config);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `cb_counter_flush` (`plugins/out_counter/counter.c:39-74`): counts
+//   msgpack events and log records in `event_chunk`, prints the summary JSON
+//   line, and returns `FLB_OK` without allocating or releasing; borrows all
+//   arguments.
+
+extern fn cb_counter_flush(event_chunk: ptr<mut, u8>,
+                           out_flush: ptr<mut, u8>,
+                           i_ins: ptr<mut, u8>,
+                           out_context: ptr<mut, u8>,
+                           config: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(event_chunk);
+    ensures normal resource_borrowed(out_flush);
+    ensures normal resource_borrowed(i_ins);
+    ensures normal resource_borrowed(out_context);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

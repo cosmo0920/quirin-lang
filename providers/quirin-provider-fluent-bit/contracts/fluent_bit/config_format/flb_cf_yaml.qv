@@ -312,3 +312,13 @@ contract {
     ensures normal resource_on_return(ne, 0, resource_owned(variant, nullable));
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AN4,
+// `src/config_format/flb_cf_yaml.c:3232-3235`, `static`, unique):
+// - `state_destroy`: calls `flb_free(s)` (NULL-safe). Releases nullable `s`.
+extern fn state_destroy(s: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(s, nullable);
+    ensures normal resource_return_none();
+};

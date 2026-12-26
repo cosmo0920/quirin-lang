@@ -116,3 +116,117 @@ contract {
     ensures normal resource_borrowed(length);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AN1):
+// - `parse_digits` (`src/flb_http_retry_after.c:53-68`, static, unique across
+//   tree): parses `length` ASCII digits from `value`, writing `*result` on
+//   `return 0` and leaving `*result` unwritten on `return -1`; borrows all
+//   arguments.
+// - `parse_month` (`src/flb_http_retry_after.c:70-85`, static, unique across
+//   tree): pure ASCII month-name lookup; borrows `value`, returns `1..12` or `-1`.
+// - `parse_weekday` (`src/flb_http_retry_after.c:87-112`, static, unique across
+//   tree): pure ASCII weekday-name lookup; borrows `value` and `length`,
+//   returns `0..6` or `-1`.
+// - `days_in_month` (`src/flb_http_retry_after.c:119-130`, static, unique across
+//   tree): pure scalar calendar arithmetic; borrows `year` and `month`.
+// - `days_from_civil` (`src/flb_http_retry_after.c:133-149`, static, unique
+//   across tree): pure scalar civil-date-to-epoch-days calculation; borrows
+//   `year`, `month`, and `day`.
+// - `year_from_days` (`src/flb_http_retry_after.c:151-167`, static, unique
+//   across tree): pure scalar epoch-days-to-year calculation; borrows `days`.
+// - `validate_date` (`src/flb_http_retry_after.c:169-191`, static, unique across
+//   tree): pure scalar date/weekday validation; borrows all seven arguments,
+//   returns `0` or `-1`.
+// - `parse_time` (`src/flb_http_retry_after.c:193-203`, static, unique across
+//   tree): parses `HH:MM:SS` via `parse_digits`, guaranteeing `*hour`,
+//   `*minute`, and `*second` are written on `return 0`; borrows all arguments.
+
+extern fn parse_digits(value: ptr<const, u8>,
+                       length: usize,
+                       result: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_borrowed(result);
+    ensures normal resource_on_return(eq, 0, resource_written(result));
+    ensures normal resource_return_none();
+};
+
+extern fn parse_month(value: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};
+
+extern fn parse_weekday(value: ptr<const, u8>,
+                        length: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_return_none();
+};
+
+extern fn days_in_month(year: i32,
+                        month: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(year);
+    ensures normal resource_borrowed(month);
+    ensures normal resource_return_none();
+};
+
+extern fn days_from_civil(year: i32,
+                          month: i32,
+                          day: i32) -> i64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(year);
+    ensures normal resource_borrowed(month);
+    ensures normal resource_borrowed(day);
+    ensures normal resource_return_none();
+};
+
+extern fn year_from_days(days: i64) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(days);
+    ensures normal resource_return_none();
+};
+
+extern fn validate_date(year: i32,
+                        month: i32,
+                        day: i32,
+                        hour: i32,
+                        minute: i32,
+                        second: i32,
+                        weekday: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(year);
+    ensures normal resource_borrowed(month);
+    ensures normal resource_borrowed(day);
+    ensures normal resource_borrowed(hour);
+    ensures normal resource_borrowed(minute);
+    ensures normal resource_borrowed(second);
+    ensures normal resource_borrowed(weekday);
+    ensures normal resource_return_none();
+};
+
+extern fn parse_time(value: ptr<const, u8>,
+                     hour: ptr<mut, u8>,
+                     minute: ptr<mut, u8>,
+                     second: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(hour);
+    ensures normal resource_on_return(eq, 0, resource_written(hour));
+    ensures normal resource_borrowed(minute);
+    ensures normal resource_on_return(eq, 0, resource_written(minute));
+    ensures normal resource_borrowed(second);
+    ensures normal resource_on_return(eq, 0, resource_written(second));
+    ensures normal resource_return_none();
+};

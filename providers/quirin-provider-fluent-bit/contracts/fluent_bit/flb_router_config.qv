@@ -388,3 +388,33 @@ contract {
     ensures normal resource_borrowed(candidate);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AN2):
+// - `parse_outputs` (`src/flb_router_config.c:908-945`, static, unique):
+//   validates `variant` (array or single entry), copies output descriptors
+//   into `route` via `add_output_from_variant`, and returns `0` or `-1`.
+//   Borrows `variant` and `route`.
+// - `parse_routes_block` (`src/flb_router_config.c:1089-1131`, static,
+//   unique): parses a route array or single kvlist `variant` into `input` via
+//   `parse_route`, returning `0` or `-1`. Borrows all arguments.
+extern fn parse_outputs(variant: ptr<mut, u8>,
+                        route: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(variant);
+    ensures normal resource_borrowed(route);
+    ensures normal resource_return_none();
+};
+
+extern fn parse_routes_block(variant: ptr<mut, u8>,
+                             input: ptr<mut, u8>,
+                             config: ptr<mut, u8>,
+                             signals: u32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(variant);
+    ensures normal resource_borrowed(input);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(signals);
+    ensures normal resource_return_none();
+};

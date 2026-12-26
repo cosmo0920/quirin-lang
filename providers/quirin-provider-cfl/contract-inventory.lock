@@ -2764,8 +2764,8 @@
       "sha256": "e0ad87ddc2776df603fc49604bcc7a2c1b4896b4b275977a052f5a89bf8ea75e"
     },
     "cfl/xxhash.qv": {
-      "clause_count": 122,
-      "declaration_count": 31,
+      "clause_count": 133,
+      "declaration_count": 34,
       "declarations": [
         {
           "clauses": 4,
@@ -3157,13 +3157,48 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "XXH_INLINE_XXH64_copyState",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "XXH_INLINE_XXH64_canonicalFromHash",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "XXH_INLINE_XXH64_hashFromCanonical",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "14d0f4c552f6522051578bec217ad77c77b27b0b42ff9158403a31c9ec4144c0"
+      "sha256": "f145a0d99c767f3716a0e1d5935fbc0b2505e79b43b2743cfd69a7547c164b0c"
     }
   },
   "outer_view": [],

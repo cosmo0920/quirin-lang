@@ -132,3 +132,16 @@ contract {
     ensures normal resource_released(text, nullable);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_encode_text.c:34-52`, static, unique definition
+// across the tree):
+// - `map_type_to_otlp_key`: pure switch mapping `map_type` to a static string
+//   literal or `NULL` without allocations. Borrows `map_type`; non-owned
+//   return (`resource_return_none()`).
+extern fn map_type_to_otlp_key(map_type: i32) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(map_type);
+    ensures normal resource_return_none();
+};

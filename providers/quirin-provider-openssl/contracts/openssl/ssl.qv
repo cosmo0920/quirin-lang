@@ -1298,3 +1298,29 @@ contract {
     ensures normal resource_borrowed(s);
     ensures normal resource_return_none();
 };
+
+// Card AN10-OpenSSL-Wave-21. SSL_client_hello_get_extension_order:
+// https://docs.openssl.org/3.5/man3/SSL_CTX_set_client_hello_cb/ (in
+// `doc-snapshots.json`). HISTORY (3.5):
+// "SSL_client_hello_get_extension_order() was added in OpenSSL 3.2.0."
+// DESCRIPTION (3.5): populates caller array `exts` (when non-NULL) with the
+// uint16_t extension types received in the ClientHello in wire order and
+// writes the count to `*num_exts`, returning 1 on success or 0 on failure.
+// Pure getter writing integer scalars only; borrows `s`, `exts`, and
+// `num_exts`, transfers or returns no custody, invokes no callbacks.
+// Pinned prototype: `int SSL_client_hello_get_extension_order(SSL *s, uint16_t *exts, size_t *num_exts)`
+// (openssl/ssl.h).
+extern fn SSL_client_hello_get_extension_order(
+    s: ptr<mut, u8>,
+    exts: ptr<mut, u8>,
+    num_exts: ptr<mut, u8>
+) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "3.2.0");
+    ensures normal resource_borrowed(s);
+    ensures normal resource_borrowed(exts);
+    ensures normal resource_borrowed(num_exts);
+    ensures normal resource_return_none();
+};

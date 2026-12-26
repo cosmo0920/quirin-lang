@@ -26,10 +26,16 @@
         "unpack_profile_mapping_memory_limit",
         "unpack_profile_mapping_memory_start",
         "unpack_profile_profile_id",
+        "unpack_profile_sample_attributes_entry",
+        "unpack_profile_sample_location_index_entry",
+        "unpack_profile_sample_locations_length",
+        "unpack_profile_sample_locations_start_index",
+        "unpack_profile_sample_values_entry",
         "unpack_profile_start_time_unix_nano",
         "unpack_resource_dropped_attribute_count",
         "unpack_resource_profiles_entry_resource",
         "unpack_scope_profiles_entry_instrumentation_scope",
+        "unpack_value_type_aggregation_temporality",
         "unpack_value_type_type",
         "unpack_value_type_unit"
       ],
@@ -48,10 +54,16 @@
         "unpack_profile_mapping_memory_limit",
         "unpack_profile_mapping_memory_start",
         "unpack_profile_profile_id",
+        "unpack_profile_sample_attributes_entry",
+        "unpack_profile_sample_location_index_entry",
+        "unpack_profile_sample_locations_length",
+        "unpack_profile_sample_locations_start_index",
+        "unpack_profile_sample_values_entry",
         "unpack_profile_start_time_unix_nano",
         "unpack_resource_dropped_attribute_count",
         "unpack_resource_profiles_entry_resource",
         "unpack_scope_profiles_entry_instrumentation_scope",
+        "unpack_value_type_aggregation_temporality",
         "unpack_value_type_type",
         "unpack_value_type_unit"
       ],
@@ -2710,6 +2722,66 @@
     },
     {
       "arity": 3,
+      "function": "unpack_profile_sample_attributes_entry",
+      "module": "cprofiles/cprof_decode_msgpack.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "usize",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "unpack_profile_sample_location_index_entry",
+      "module": "cprofiles/cprof_decode_msgpack.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "usize",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "unpack_profile_sample_locations_length",
+      "module": "cprofiles/cprof_decode_msgpack.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "usize",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "unpack_profile_sample_locations_start_index",
+      "module": "cprofiles/cprof_decode_msgpack.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "usize",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "unpack_profile_sample_values_entry",
+      "module": "cprofiles/cprof_decode_msgpack.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "usize",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
       "function": "unpack_profile_start_time_unix_nano",
       "module": "cprofiles/cprof_decode_msgpack.qv",
       "parameters": [
@@ -2747,6 +2819,18 @@
     {
       "arity": 3,
       "function": "unpack_scope_profiles_entry_instrumentation_scope",
+      "module": "cprofiles/cprof_decode_msgpack.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "usize",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "unpack_value_type_aggregation_temporality",
       "module": "cprofiles/cprof_decode_msgpack.qv",
       "parameters": [
         "ptr<mut, u8>",

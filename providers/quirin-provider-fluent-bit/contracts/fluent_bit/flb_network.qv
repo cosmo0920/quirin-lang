@@ -740,3 +740,13 @@ contract {
     ensures normal resource_on_return(eq, 0, resource_written(address));
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AN2):
+// - `flb_net_dns_ctx_get` (`src/flb_network.c:112-115`): returns the
+//   thread-local `struct flb_net_dns *` via `FLB_TLS_GET(flb_net_dns_ctx)`
+//   without allocating or transferring ownership.
+extern fn flb_net_dns_ctx_get() -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};

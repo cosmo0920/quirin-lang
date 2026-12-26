@@ -103,3 +103,96 @@ contract {
     ensures normal resource_borrowed(st);
     ensures normal resource_return_none();
 };
+
+// Card AN10-OpenSSL-Wave-21. OPENSSL_sk_insert:
+// https://docs.openssl.org/3.0/man3/DEFINE_STACK_OF/ (also 3.5; in
+// `doc-snapshots.json`). DESCRIPTION (3.5): "sk_TYPE_insert() inserts ptr
+// into sk at position idx." Twin of OPENSSL_sk_push: the stack retains `data`
+// (C04.14) while the caller keeps custody of `data`'s object. Borrows `sk`,
+// `data`, and `loc`; returns total element count or 0 on error; invokes no
+// callbacks.
+// Pinned prototype: `int OPENSSL_sk_insert(OPENSSL_STACK *sk, const void *data, int where)`
+// (openssl/stack.h).
+extern fn OPENSSL_sk_insert(sk: ptr<mut, u8>, data: ptr<const, u8>, loc: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "3.0");
+    ensures normal resource_borrowed(sk);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(loc);
+    ensures normal resource_retained_by(data, sk);
+    ensures normal resource_return_none();
+};
+
+// Card AN10-OpenSSL-Wave-21. OPENSSL_sk_is_sorted:
+// https://docs.openssl.org/3.0/man3/DEFINE_STACK_OF/ (also 3.5; in
+// `doc-snapshots.json`). DESCRIPTION (3.5): "sk_TYPE_is_sorted() returns 1 if
+// sk is sorted and 0 otherwise." Pure scalar getter; borrows `st`, transfers
+// or returns no custody, invokes no callbacks.
+// Pinned prototype: `int OPENSSL_sk_is_sorted(const OPENSSL_STACK *st)`
+// (openssl/stack.h).
+extern fn OPENSSL_sk_is_sorted(st: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "3.0");
+    ensures normal resource_borrowed(st);
+    ensures normal resource_return_none();
+};
+
+// Card AN10-OpenSSL-Wave-21. OPENSSL_sk_reserve:
+// https://docs.openssl.org/3.0/man3/DEFINE_STACK_OF/ (also 3.5; in
+// `doc-snapshots.json`). DESCRIPTION (3.5): "sk_TYPE_reserve() allocates
+// additional memory in the sk structure such that the next n calls to
+// sk_TYPE_insert(), sk_TYPE_push() or sk_TYPE_unshift() will not fail or
+// cause memory to be allocated or reallocated." Borrows `st` and `n`; returns
+// 1 on success or 0 on error; transfers or returns no custody, invokes no
+// callbacks.
+// Pinned prototype: `int OPENSSL_sk_reserve(OPENSSL_STACK *st, int n)`
+// (openssl/stack.h).
+extern fn OPENSSL_sk_reserve(st: ptr<mut, u8>, n: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "3.0");
+    ensures normal resource_borrowed(st);
+    ensures normal resource_borrowed(n);
+    ensures normal resource_return_none();
+};
+
+// Card AN10-OpenSSL-Wave-21. OPENSSL_sk_unshift:
+// https://docs.openssl.org/3.0/man3/DEFINE_STACK_OF/ (also 3.5; in
+// `doc-snapshots.json`). DESCRIPTION (3.5): "sk_TYPE_unshift() appends ptr to
+// the start of the stack." Twin of OPENSSL_sk_push: the stack retains `data`
+// (C04.14) while the caller keeps custody of `data`'s object. Borrows `st`
+// and `data`; returns total element count or 0 on error; invokes no callbacks.
+// Pinned prototype: `int OPENSSL_sk_unshift(OPENSSL_STACK *st, const void *data)`
+// (openssl/stack.h).
+extern fn OPENSSL_sk_unshift(st: ptr<mut, u8>, data: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "3.0");
+    ensures normal resource_borrowed(st);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_retained_by(data, st);
+    ensures normal resource_return_none();
+};
+
+// Card AN10-OpenSSL-Wave-21. OPENSSL_sk_zero:
+// https://docs.openssl.org/3.0/man3/DEFINE_STACK_OF/ (also 3.5; in
+// `doc-snapshots.json`). DESCRIPTION (3.5): "sk_TYPE_zero() sets the number
+// of elements in sk to zero. It does not free sk so after this call sk is
+// still valid." Does not free the stack or its elements. Borrows `st`,
+// returns `unit`, transfers or returns no custody, invokes no callbacks.
+// Pinned prototype: `void OPENSSL_sk_zero(OPENSSL_STACK *st)`
+// (openssl/stack.h).
+extern fn OPENSSL_sk_zero(st: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "3.0");
+    ensures normal resource_borrowed(st);
+    ensures normal resource_return_none();
+};

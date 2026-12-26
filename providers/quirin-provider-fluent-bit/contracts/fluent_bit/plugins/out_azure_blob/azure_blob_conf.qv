@@ -73,3 +73,81 @@ contract {
     ensures normal resource_borrowed(context);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `azure_blob_format` (`plugins/out_azure_blob/azure_blob.c:64-86`):
+//   converts msgpack `data` into a fresh owned JSON `flb_sds_t` stored in
+//   `*out_data` on `0` return (nonnull), leaving `out_data` unowned on `-1`;
+//   borrows all other arguments.
+// - `azure_blob_compress_payload`
+//   (`plugins/out_azure_blob/azure_blob.c:165-177`): dispatches to
+//   `flb_gzip_compress` or `flb_zstd_compress`, writing an owned nonnull
+//   compressed buffer into `*out_data` on `0` return and leaving `out_data`
+//   unowned on non-zero return; borrows all other arguments.
+// - `azure_blob_compression_name`
+//   (`plugins/out_azure_blob/azure_blob.c:180-190`): returns a static string
+//   literal (`"gzip"`, `"zstd"`, or `"unknown"`); borrows `algorithm`.
+// - `generate_random_string_blob`
+//   (`plugins/out_azure_blob/azure_blob.c:196-233`): fills `str[0..length]`
+//   using a temporary `flb_malloc` buffer freed before return; borrows `str`
+//   and `length`.
+
+extern fn azure_blob_format(config: ptr<mut, u8>,
+                            ins: ptr<mut, u8>,
+                            plugin_context: ptr<mut, u8>,
+                            flush_ctx: ptr<mut, u8>,
+                            event_type: i32,
+                            tag: ptr<const, u8>,
+                            tag_len: i32,
+                            data: ptr<const, u8>,
+                            bytes: usize,
+                            out_data: ptr<mut, ptr<mut, u8>>,
+                            out_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(plugin_context);
+    ensures normal resource_borrowed(flush_ctx);
+    ensures normal resource_borrowed(event_type);
+    ensures normal resource_borrowed(tag);
+    ensures normal resource_borrowed(tag_len);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(bytes);
+    ensures normal resource_on_return(eq, 0, resource_out(out_data, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_data));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_return_none();
+};
+
+extern fn azure_blob_compress_payload(algorithm: i32,
+                                      in_data: ptr<mut, u8>,
+                                      in_len: usize,
+                                      out_data: ptr<mut, ptr<mut, u8>>,
+                                      out_len: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(algorithm);
+    ensures normal resource_borrowed(in_data);
+    ensures normal resource_borrowed(in_len);
+    ensures normal resource_on_return(eq, 0, resource_out(out_data, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_data));
+    ensures normal resource_borrowed(out_len);
+    ensures normal resource_return_none();
+};
+
+extern fn azure_blob_compression_name(algorithm: i32) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(algorithm);
+    ensures normal resource_return_none();
+};
+
+extern fn generate_random_string_blob(str: ptr<mut, u8>,
+                                      length: usize) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(str);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_return_none();
+};

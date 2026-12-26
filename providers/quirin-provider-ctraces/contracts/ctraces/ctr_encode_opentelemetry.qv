@@ -600,3 +600,28 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/ctraces/src/ctr_encode_opentelemetry.c`, static array constructors
+// with unique definitions across the tree):
+// - `initialize_scope_spans` (`:1027-1038`): allocates an array of `count`
+//   `Opentelemetry__Proto__Trace__V1__ScopeSpans *` pointers via `calloc` and
+//   returns the owned pointer or `NULL` (`resource_return_owned(nullable)`).
+//   Borrows `count`.
+// - `initialize_resource_spans` (`:1112-1123`): allocates an array of `count`
+//   `Opentelemetry__Proto__Trace__V1__ResourceSpans *` pointers via `calloc`
+//   and returns the owned pointer or `NULL`
+//   (`resource_return_owned(nullable)`). Borrows `count`.
+extern fn initialize_scope_spans(count: usize) -> ptr<mut, ptr<mut, u8>>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(count);
+    ensures normal resource_return_owned(nullable);
+};
+
+extern fn initialize_resource_spans(count: usize) -> ptr<mut, ptr<mut, u8>>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(count);
+    ensures normal resource_return_owned(nullable);
+};

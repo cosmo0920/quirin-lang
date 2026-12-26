@@ -98,3 +98,18 @@ contract {
     ensures normal resource_borrowed(label_value);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_filter.c:181-197`, static, unique definition across
+// the tree):
+// - `filter_get_label_index`: read-only scan of `src->label_keys` comparing
+//   `label->name` against `label_key` via `strcmp`, returning the matching
+//   index or `-1`. Borrows `src` and `label_key`.
+extern fn filter_get_label_index(src: ptr<mut, u8>,
+                                 label_key: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(src);
+    ensures normal resource_borrowed(label_key);
+    ensures normal resource_return_none();
+};

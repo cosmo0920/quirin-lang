@@ -667,3 +667,25 @@ contract {
     ensures normal resource_borrowed(budget);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AN1):
+// - `flb_http_request_get_version` (`src/flb_http_common.c:78-90`, static,
+//   unique across tree): read-only getter returning the protocol version from
+//   `request->stream->parent`; borrows `request`.
+// - `flb_http_response_get_version` (`src/flb_http_common.c:998-1010`, static,
+//   unique across tree): read-only getter returning the protocol version from
+//   `response->stream->parent`; borrows `response`.
+
+extern fn flb_http_request_get_version(request: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(request);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_http_response_get_version(response: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(response);
+    ensures normal resource_return_none();
+};

@@ -364,3 +364,15 @@ contract {
     ensures normal resource_borrowed(ts);
     ensures normal resource_return_none();
 };
+
+// Card AN7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/msgpack-c/src/unpack.c:504-513`):
+// - `msgpack_unpacker_execute`: runs `template_execute` over `mpac->buffer`,
+//   updates `mpac->off` and `mpac->parsed`, and returns the unpacker status
+//   code (`int`). Never frees `mpac`; borrows `mpac`; returns `i32`.
+extern fn msgpack_unpacker_execute(mpac: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(mpac);
+    ensures normal resource_return_none();
+};

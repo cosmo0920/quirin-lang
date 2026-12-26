@@ -222,3 +222,48 @@ contract {
     ensures normal resource_borrowed(db);
     ensures normal resource_return_none();
 };
+
+// `complete.c:340-342`: scans NUL-terminated UTF-8 SQL string `zSql` without
+// allocating or retaining memory, returning 1 if it forms a complete statement.
+extern fn sqlite3_complete(zSql: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(zSql);
+    ensures normal resource_return_none();
+};
+
+// `main.c:5224-5251`: searches static `sqlite3azCompileOpt[]` for `zOptName`,
+// returning 1 if the compile-time option was enabled and 0 otherwise.
+extern fn sqlite3_compileoption_used(zOptName: ptr<const, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(zOptName);
+    ensures normal resource_return_none();
+};
+
+// `main.c:5257-5265`: returns the `N`-th static compile-time option string
+// from `sqlite3azCompileOpt[]` (never freed by caller), or NULL out of range.
+extern fn sqlite3_compileoption_get(N: i32) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(N);
+    ensures normal resource_return_none();
+};
+
+// `status.c:151-162`: queries global runtime status counter `op` via
+// `sqlite3_status64`, writing scalar integer outputs into `*pCurrent` and
+// `*pHighwater` on `SQLITE_OK`.
+extern fn sqlite3_status(
+    op: i32,
+    pCurrent: ptr<mut, u8>,
+    pHighwater: ptr<mut, u8>,
+    resetFlag: i32
+) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(op);
+    ensures normal resource_borrowed(pCurrent);
+    ensures normal resource_borrowed(pHighwater);
+    ensures normal resource_borrowed(resetFlag);
+    ensures normal resource_return_none();
+};

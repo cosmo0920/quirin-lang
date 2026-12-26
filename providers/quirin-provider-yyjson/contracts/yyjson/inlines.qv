@@ -511,3 +511,39 @@ contract {
     ensures normal resource_borrowed(val);
     ensures normal resource_return_none();
 };
+
+// `yyjson.h:5984-5986`: returns whether mutable value `val` is an unsigned
+// integer JSON number.
+extern fn yyjson_mut_is_uint(val: ptr<const, u8>) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
+
+// `yyjson.h:5988-5990`: returns whether mutable value `val` is a signed
+// integer JSON number.
+extern fn yyjson_mut_is_sint(val: ptr<const, u8>) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
+
+// `yyjson.h:5992-5994`: returns whether mutable value `val` is an integer
+// (signed or unsigned) JSON number.
+extern fn yyjson_mut_is_int(val: ptr<const, u8>) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};
+
+// `yyjson.h:5996-5998`: returns whether mutable value `val` is a real
+// (floating-point) JSON number.
+extern fn yyjson_mut_is_real(val: ptr<const, u8>) -> bool
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(val);
+    ensures normal resource_return_none();
+};

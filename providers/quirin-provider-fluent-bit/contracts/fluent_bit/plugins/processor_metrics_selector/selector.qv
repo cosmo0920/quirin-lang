@@ -61,3 +61,48 @@ contract {
     ensures normal resource_borrowed(slen);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `selector_metrics_process_fqname`
+//   (`plugins/processor_metrics_selector/selector.c:279-341`) and
+//   `selector_metrics_process_delete_label_value` (`:343-378`): allocate a
+//   temporary `struct cmt *filtered`, filter `cmt` into `filtered`, merge
+//   into `out_cmt` via `cmt_cat`, destroy `filtered` on every exit path, and
+//   return a status code; borrow `cmt`, `out_cmt`, and `ctx`.
+// - `selector_metrics` (`plugins/processor_metrics_selector/selector.c:381-392`):
+//   dispatches to `selector_metrics_process_fqname` or
+//   `selector_metrics_process_delete_label_value` based on
+//   `ctx->context_type`; borrows `cmt`, `out_cmt`, and `ctx`.
+
+extern fn selector_metrics_process_fqname(cmt: ptr<mut, u8>,
+                                          out_cmt: ptr<mut, u8>,
+                                          ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmt);
+    ensures normal resource_borrowed(out_cmt);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn selector_metrics_process_delete_label_value(cmt: ptr<mut, u8>,
+                                                      out_cmt: ptr<mut, u8>,
+                                                      ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmt);
+    ensures normal resource_borrowed(out_cmt);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn selector_metrics(cmt: ptr<mut, u8>,
+                           out_cmt: ptr<mut, u8>,
+                           ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(cmt);
+    ensures normal resource_borrowed(out_cmt);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};

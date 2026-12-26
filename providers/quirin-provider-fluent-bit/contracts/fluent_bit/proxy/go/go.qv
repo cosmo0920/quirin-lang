@@ -13,3 +13,25 @@ contract {
     ensures normal resource_released(data, nonnull);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AN4,
+// `src/proxy/go/go.c`, unique external definitions across the tree):
+// - `proxy_go_output_unregister` (`:165-171`): unconditionally dereferences
+//   `data` as `struct flbgo_output_plugin *plugin`, calls
+//   `flb_free(plugin->name)` and `flb_free(plugin)`. Releases nonnull `data`.
+// - `proxy_go_input_unregister` (`:293-299`): unconditionally dereferences
+//   `data` as `struct flbgo_input_plugin *plugin`, calls
+//   `flb_free(plugin->name)` and `flb_free(plugin)`. Releases nonnull `data`.
+extern fn proxy_go_output_unregister(data: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(data, nonnull);
+    ensures normal resource_return_none();
+};
+
+extern fn proxy_go_input_unregister(data: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_released(data, nonnull);
+    ensures normal resource_return_none();
+};

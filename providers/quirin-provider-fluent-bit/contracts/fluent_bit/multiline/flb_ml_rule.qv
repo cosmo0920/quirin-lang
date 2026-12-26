@@ -84,3 +84,30 @@ contract {
     ensures normal resource_borrowed(list);
     ensures normal resource_return_borrowed_from(list, nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AN4,
+// `src/multiline/flb_ml_rule.c`, unique `static inline` definitions across the
+// tree):
+// - `to_states_exists` (`:160-180`): read-only scan over
+//   `ml_parser->regex_rules` and each rule's `from_states` comparing `e->str`
+//   against `state` via `strcmp`. Borrows `ml_parser` and `state`.
+// - `to_states_matches_rule` (`:182-196`): read-only scan over
+//   `rule->from_states` comparing `e->str` against `state` via `strcmp`.
+//   Borrows `rule` and `state`.
+extern fn to_states_exists(ml_parser: ptr<mut, u8>,
+                           state: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ml_parser);
+    ensures normal resource_borrowed(state);
+    ensures normal resource_return_none();
+};
+
+extern fn to_states_matches_rule(rule: ptr<mut, u8>,
+                                 state: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(rule);
+    ensures normal resource_borrowed(state);
+    ensures normal resource_return_none();
+};

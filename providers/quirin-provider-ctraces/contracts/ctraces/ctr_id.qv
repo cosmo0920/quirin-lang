@@ -41,3 +41,16 @@ contract {
     ensures normal resource_borrowed(len);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/ctraces/src/ctr_id.c:170-188`, static, unique definition across the
+// tree):
+// - `decode_hex_digit`: converts ASCII hex digit `*digit` in place to its
+//   0..15 value and returns `CFL_TRUE` or `CFL_FALSE` with no allocations or
+//   ownership transfers. Borrows `digit`; returns `i32`.
+extern fn decode_hex_digit(digit: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(digit);
+    ensures normal resource_return_none();
+};

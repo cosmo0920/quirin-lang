@@ -45,3 +45,50 @@ contract {
     ensures normal resource_borrowed(auth_url_override);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `az_li_format`
+//   (`plugins/out_azure_logs_ingestion/azure_logs_ingestion.c:57-164`):
+//   decodes msgpack `in_buf` into a temporary msgpack buffer (destroyed on all
+//   paths) and converts to an owned `flb_sds_t` stored in `*out_buf` on `0`
+//   return (nonnull), leaving `out_buf` unowned on `-1`; borrows all other
+//   arguments.
+// - `cb_azure_logs_ingestion_flush`
+//   (`plugins/out_azure_logs_ingestion/azure_logs_ingestion.c:245-378`):
+//   formats logs, fetches an OAuth2 token, optionally gzips the payload,
+//   executes the HTTP request, and cleans up `json_payload`, compressed
+//   `final_payload`, `c`, `u_conn`, and `token` on every path; borrows all
+//   arguments.
+
+extern fn az_li_format(in_buf: ptr<const, u8>,
+                       in_bytes: usize,
+                       out_buf: ptr<mut, ptr<mut, u8>>,
+                       out_size: ptr<mut, u8>,
+                       ctx: ptr<mut, u8>,
+                       config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(in_buf);
+    ensures normal resource_borrowed(in_bytes);
+    ensures normal resource_on_return(eq, 0, resource_out(out_buf, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_buf));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};
+
+extern fn cb_azure_logs_ingestion_flush(event_chunk: ptr<mut, u8>,
+                                        out_flush: ptr<mut, u8>,
+                                        i_ins: ptr<mut, u8>,
+                                        out_context: ptr<mut, u8>,
+                                        config: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(event_chunk);
+    ensures normal resource_borrowed(out_flush);
+    ensures normal resource_borrowed(i_ins);
+    ensures normal resource_borrowed(out_context);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

@@ -86,3 +86,16 @@ contract {
     ensures normal resource_borrowed(count);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_histogram.c:196-207`, static, unique definition
+// across the tree):
+// - `check_buckets`: read-only monotonicity check over
+//   `buckets->upper_bounds[0..buckets->count)`, returning `0` or `-1`. Borrows
+//   `buckets`.
+extern fn check_buckets(buckets: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(buckets);
+    ensures normal resource_return_none();
+};

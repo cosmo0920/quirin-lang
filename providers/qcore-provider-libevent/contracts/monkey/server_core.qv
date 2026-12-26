@@ -613,3 +613,50 @@ contract {
     requires resource_contract_v1;
     ensures normal resource_return_none();
 };
+
+// Card AN7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/monkey/mk_server/mk_clock.c:106-127`, `mk_config.c:521-547`,
+// `mk_fifo.c:92-109`, `mk_http.c:62-105`):
+// - `mk_clock_worker_init` (`mk_clock.c:106-127`): casts `data` to
+//   `struct mk_server *`, loops updating `server->clock_context` buffers, and
+//   returns `NULL`. Never frees `data` or returns owned storage. Borrows
+//   `data`; returns `ptr<mut, u8>` (`resource_return_none()`).
+// - `mk_config_start_configure` (`mk_config.c:521-547`): reads config files
+//   and mime types into `server` and builds `server->server_software` without
+//   freeing `server`. Borrows `server`; returns `unit`.
+// - `mk_fifo_worker_setup` (`mk_fifo.c:92-109`): locks `ctx->mutex_init`,
+//   creates a `ctx`-owned worker context, binds it to `*ctx->key`, and
+//   unlocks the mutex without freeing `data`. Borrows `data`; returns `unit`.
+// - `mk_http_request_init` (`mk_http.c:62-105`): initializes caller-owned
+//   `*request` fields, resets response headers and stream, and links
+//   `request->in_headers` into `request->stream.inputs`. Allocates and frees
+//   nothing; borrows `session`, `request`, and `server`; returns `unit`.
+extern fn mk_clock_worker_init(data: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(data);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_config_start_configure(server: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(server);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_fifo_worker_setup(data: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(data);
+    ensures normal resource_return_none();
+};
+
+extern fn mk_http_request_init(session: ptr<mut, u8>, request: ptr<mut, u8>, server: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(session);
+    ensures normal resource_borrowed(request);
+    ensures normal resource_borrowed(server);
+    ensures normal resource_return_none();
+};

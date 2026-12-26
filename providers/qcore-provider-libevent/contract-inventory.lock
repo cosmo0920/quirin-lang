@@ -2295,8 +2295,8 @@
       "sha256": "ca68fd35d557accac10dfb043d60e57fa096aeb97c53de09a38416e1f8c25303"
     },
     "monkey/server_core.qv": {
-      "clause_count": 219,
-      "declaration_count": 53,
+      "clause_count": 233,
+      "declaration_count": 57,
       "declarations": [
         {
           "clauses": 3,
@@ -2951,13 +2951,59 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "mk_clock_worker_init",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "mk_config_start_configure",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "mk_fifo_worker_setup",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "mk_http_request_init",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "4c5b062187e5331acba84674a324687d83be4c0afd6693ee9b5fa53772ead84e"
+      "sha256": "8464f61b75d04331fc7ee4dffdcd8e680f2dffa785cd2c1ad809e40dcf99abd0"
     },
     "monkey/string.qv": {
       "clause_count": 3,

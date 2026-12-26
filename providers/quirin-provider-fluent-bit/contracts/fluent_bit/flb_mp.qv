@@ -954,3 +954,21 @@ contract {
     ensures normal resource_released(pointer, nonnull);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AN2):
+// - `cobj_remove_list_add` (`src/flb_mp.c:2719-2742`, static, unique): records
+//   a non-owning `record` pointer into the caller-owned `remove_list` array
+//   when not already present and within `remove_list_size`, incrementing
+//   `*remove_list_count`, and returns `0` or `-1`. Borrows all arguments.
+extern fn cobj_remove_list_add(remove_list: ptr<mut, ptr<mut, u8>>,
+                               remove_list_size: usize,
+                               remove_list_count: ptr<mut, u8>,
+                               record: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(remove_list);
+    ensures normal resource_borrowed(remove_list_size);
+    ensures normal resource_borrowed(remove_list_count);
+    ensures normal resource_borrowed(record);
+    ensures normal resource_return_none();
+};

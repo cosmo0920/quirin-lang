@@ -289,8 +289,8 @@
       "sha256": "37d94529fd91f76349516593126bb86a5cab3041bd2bc7ea59d325bcebfac7d6"
     },
     "msgpack/sbuffer.qv": {
-      "clause_count": 40,
-      "declaration_count": 11,
+      "clause_count": 52,
+      "declaration_count": 14,
       "declarations": [
         {
           "clauses": 4,
@@ -459,17 +459,53 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "msgpack_vrefbuffer_clear",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 5,
+          "name": "msgpack_vrefbuffer_append_copy",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "msgpack_vrefbuffer_migrate",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "5d6f1cf3612cbe259b9f3c46224f74426657af30de9047ea9bbe8da891954244"
+      "sha256": "f46daf751e1ff1f8d576d88ca3f7283a15416b7a072afacc280e54f6a19a28ec"
     },
     "msgpack/unpack.qv": {
-      "clause_count": 102,
-      "declaration_count": 31,
+      "clause_count": 105,
+      "declaration_count": 32,
       "declarations": [
         {
           "clauses": 3,
@@ -862,13 +898,24 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 3,
+          "name": "msgpack_unpacker_execute",
+          "resource_mode": {
+            "parameters": [
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
       "other_declarations": [],
       "premise_bindings": [],
       "premises": {},
-      "sha256": "eb4206554e3d42f3a6671d60c50b7df87c7dc73ad1e4c2735192c80cdbdbe893"
+      "sha256": "53d807357c37b0cd17242344d34c53d2dff4d3c4359fd0e5c7604e1146ec9f78"
     }
   },
   "outer_view": [],

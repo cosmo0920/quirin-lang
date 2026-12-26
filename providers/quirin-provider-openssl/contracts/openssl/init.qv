@@ -64,3 +64,64 @@ contract {
     ensures normal resource_borrowed(libctx);
     ensures normal resource_return_none();
 };
+
+// Card AN10-OpenSSL-Wave-21. OPENSSL_cleanse:
+// https://docs.openssl.org/1.1.1/man3/OPENSSL_malloc/ (also 3.5; in
+// `doc-snapshots.json`). No HISTORY version names its introduction, so the
+// bound is the oldest series checked (`documented "1.1.1"`). DESCRIPTION
+// (3.5): fills `len` bytes of memory at `buf` with zeros using a compiler-
+// resistant wipe. Borrows `buf` and `len`; allocates or frees nothing,
+// transfers or returns no custody, invokes no callbacks.
+// Pinned prototype: `void OPENSSL_cleanse(void *ptr, size_t len)`
+// (openssl/crypto.h).
+extern fn OPENSSL_cleanse(buf: ptr<mut, u8>, len: usize) -> unit
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+// Card AN10-OpenSSL-Wave-21. OPENSSL_strlcat:
+// https://docs.openssl.org/1.1.1/man3/OPENSSL_malloc/ (also 3.5; in
+// `doc-snapshots.json`). No HISTORY version names its introduction, so the
+// bound is the oldest series checked (`documented "1.1.1"`). DESCRIPTION
+// (3.5): appends NUL-terminated string `src` to `dst` within total buffer
+// size `siz` and returns the total length attempted. Borrows `dst`, `src`,
+// and `siz`; allocates or frees nothing, transfers or returns no custody,
+// invokes no callbacks.
+// Pinned prototype: `size_t OPENSSL_strlcat(char *dst, const char *src, size_t siz)`
+// (openssl/crypto.h).
+extern fn OPENSSL_strlcat(dst: ptr<mut, u8>, src: ptr<const, u8>, siz: usize) -> usize
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(dst);
+    ensures normal resource_borrowed(src);
+    ensures normal resource_borrowed(siz);
+    ensures normal resource_return_none();
+};
+
+// Card AN10-OpenSSL-Wave-21. OPENSSL_strlcpy:
+// https://docs.openssl.org/1.1.1/man3/OPENSSL_malloc/ (also 3.5; in
+// `doc-snapshots.json`). No HISTORY version names its introduction, so the
+// bound is the oldest series checked (`documented "1.1.1"`). DESCRIPTION
+// (3.5): copies NUL-terminated string `src` into `dst` within buffer size
+// `siz` and returns the length of `src`. Borrows `dst`, `src`, and `siz`;
+// allocates or frees nothing, transfers or returns no custody, invokes no
+// callbacks.
+// Pinned prototype: `size_t OPENSSL_strlcpy(char *dst, const char *src, size_t siz)`
+// (openssl/crypto.h).
+extern fn OPENSSL_strlcpy(dst: ptr<mut, u8>, src: ptr<const, u8>, siz: usize) -> usize
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(dst);
+    ensures normal resource_borrowed(src);
+    ensures normal resource_borrowed(siz);
+    ensures normal resource_return_none();
+};

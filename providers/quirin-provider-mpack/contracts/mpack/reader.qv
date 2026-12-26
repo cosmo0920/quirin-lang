@@ -700,3 +700,47 @@ contract {
     ensures normal resource_borrowed(size);
     ensures normal resource_return_owned(nullable);
 };
+
+// Card AN7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/mpack-amalgamation-1.1.1/src/mpack/mpack.c:4214-4271`; identical
+// signatures and semantics in vendored `cmetrics`, `ctraces`, and `cprofiles`
+// copies, e.g. `lib/cmetrics/lib/mpack/src/mpack/mpack.c:3500-3545`):
+// - `mpack_expect_float` (`mpack.c:4214-4233`): reads a tag from `reader` and
+//   converts uint/int/float/double to `float` (or flags `mpack_error_type`
+//   and returns `0.0f`). Borrows `reader`; returns `f32`.
+// - `mpack_expect_double` (`mpack.c:4237-4249`): reads a tag from `reader`
+//   and converts uint/int/float/double to `double` (or flags
+//   `mpack_error_type` and returns `0.0`). Borrows `reader`; returns `f64`.
+// - `mpack_expect_float_strict` (`mpack.c:4253-4259`): reads a tag from
+//   `reader` and returns `var.v.f` if `mpack_type_float` (else flags
+//   `mpack_error_type` and returns `0.0f`). Borrows `reader`; returns `f32`.
+// - `mpack_expect_double_strict` (`mpack.c:4263-4271`): reads a tag from
+//   `reader` and returns float/double as `double` (else flags
+//   `mpack_error_type` and returns `0.0`). Borrows `reader`; returns `f64`.
+extern fn mpack_expect_float(reader: ptr<mut, u8>) -> f32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_return_none();
+};
+
+extern fn mpack_expect_double(reader: ptr<mut, u8>) -> f64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_return_none();
+};
+
+extern fn mpack_expect_float_strict(reader: ptr<mut, u8>) -> f32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_return_none();
+};
+
+extern fn mpack_expect_double_strict(reader: ptr<mut, u8>) -> f64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_return_none();
+};

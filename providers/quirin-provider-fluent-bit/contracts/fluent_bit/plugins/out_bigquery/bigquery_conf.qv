@@ -54,3 +54,68 @@ contract {
     ensures normal resource_borrowed(ctx_creds);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `bigquery_jwt_base64_url_encode`
+//   (`plugins/out_bigquery/bigquery.c:50-79`): base64url-encodes `in_buf` into
+//   caller-supplied `out_buf` and stores output length in `*olen`; borrows all
+//   arguments and returns `0` or `-1`.
+// - `bigquery_jwt_encode` (`plugins/out_bigquery/bigquery.c:81-219`): encodes
+//   and signs a JWT into a fresh owned `flb_sds_t`, freeing temporary `buf`
+//   and `sigd` on all paths; stores nonnull owned `out` in `*out_signature` on
+//   `0` return and destroys `out` (leaving `out_signature` unowned) on
+//   non-zero return; borrows all other arguments.
+// - `bigquery_get_oauth2_token` (`plugins/out_bigquery/bigquery.c:222-285`):
+//   generates a temporary JWT assertion (destroyed on all paths), appends it
+//   to `ctx->o`, and fetches an OAuth2 token; borrows `ctx` and returns `0` or
+//   `-1`.
+// - `add_aws_signature` (`plugins/out_bigquery/bigquery.c:287-300`): signs
+//   `c` via `flb_signv4_do` and returns the owned `flb_sds_t` signature or
+//   `NULL`; borrows `c` and `ctx`.
+
+extern fn bigquery_jwt_base64_url_encode(out_buf: ptr<mut, u8>,
+                                         out_size: usize,
+                                         in_buf: ptr<mut, u8>,
+                                         in_size: usize,
+                                         olen: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(out_buf);
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_borrowed(in_buf);
+    ensures normal resource_borrowed(in_size);
+    ensures normal resource_borrowed(olen);
+    ensures normal resource_return_none();
+};
+
+extern fn bigquery_jwt_encode(ctx: ptr<mut, u8>,
+                              payload: ptr<mut, u8>,
+                              secret: ptr<mut, u8>,
+                              out_signature: ptr<mut, ptr<mut, u8>>,
+                              out_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(payload);
+    ensures normal resource_borrowed(secret);
+    ensures normal resource_on_return(eq, 0, resource_out(out_signature, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_signature));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_return_none();
+};
+
+extern fn bigquery_get_oauth2_token(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn add_aws_signature(c: ptr<mut, u8>,
+                            ctx: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_owned(nullable);
+};

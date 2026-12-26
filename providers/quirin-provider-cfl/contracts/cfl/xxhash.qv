@@ -411,3 +411,40 @@ contract {
     ensures normal resource_borrowed(src);
     ensures normal resource_return_none();
 };
+
+// Card AN7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cfl/lib/xxhash/xxhash.h:3733-3745,3815-3825` under `XXH_INLINE_ALL`,
+// which expands `XXH_NAMESPACE` to `XXH_INLINE_`; namespace defines
+// `:475-483`):
+// - `XXH_INLINE_XXH64_copyState` (`xxhash.h:3733-3736`): copies `*srcState`
+//   into `*dstState` via `XXH_memcpy`; allocates, frees, and retains nothing.
+//   Borrows `dstState` and `srcState`; returns `unit`.
+// - `XXH_INLINE_XXH64_canonicalFromHash` (`xxhash.h:3815-3820`): writes
+//   big-endian canonical 8-byte representation of `hash` into `*dst`;
+//   allocates, frees, and retains nothing. Borrows `dst` and `hash`; returns
+//   `unit`.
+// - `XXH_INLINE_XXH64_hashFromCanonical` (`xxhash.h:3823-3826`): pure read-only
+//   big-endian decode of `*src` via `XXH_readBE64(src)`. Borrows `src`; returns
+//   scalar `XXH64_hash_t` (`u64`).
+extern fn XXH_INLINE_XXH64_copyState(dstState: ptr<mut, u8>, srcState: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(dstState);
+    ensures normal resource_borrowed(srcState);
+    ensures normal resource_return_none();
+};
+
+extern fn XXH_INLINE_XXH64_canonicalFromHash(dst: ptr<mut, u8>, hash: u64) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(dst);
+    ensures normal resource_borrowed(hash);
+    ensures normal resource_return_none();
+};
+
+extern fn XXH_INLINE_XXH64_hashFromCanonical(src: ptr<const, u8>) -> u64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(src);
+    ensures normal resource_return_none();
+};

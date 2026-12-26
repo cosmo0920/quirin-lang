@@ -1327,6 +1327,130 @@
       ]
     },
     {
+      "function": "mpack_expect_double",
+      "module": "mpack/reader.qv",
+      "contract_sha256": "f05a46b062917466947146be5bd3cb49aa5ade0f39971d7faa475d9afa7e4257",
+      "pinned_at": "2026-12-26T04:54:11Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/lib/mpack/src/mpack/mpack.c",
+              "kind": "definition",
+              "declaration_sha256": "8515e79af5e141dc7f2b50401e82b8481244c341c81a4068920e639aef03697b",
+              "body_sha256": "627b8f7ce79f5b0415fc3d3492d3e70f680abda56b8324b9b4801faa84734bb4"
+            },
+            {
+              "path": "lib/cmetrics/lib/mpack/src/mpack/mpack.h",
+              "kind": "declaration",
+              "declaration_sha256": "8515e79af5e141dc7f2b50401e82b8481244c341c81a4068920e639aef03697b"
+            },
+            {
+              "path": "lib/cprofiles/lib/mpack/src/mpack/mpack.c",
+              "kind": "definition",
+              "declaration_sha256": "8515e79af5e141dc7f2b50401e82b8481244c341c81a4068920e639aef03697b",
+              "body_sha256": "627b8f7ce79f5b0415fc3d3492d3e70f680abda56b8324b9b4801faa84734bb4"
+            },
+            {
+              "path": "lib/cprofiles/lib/mpack/src/mpack/mpack.h",
+              "kind": "declaration",
+              "declaration_sha256": "8515e79af5e141dc7f2b50401e82b8481244c341c81a4068920e639aef03697b"
+            },
+            {
+              "path": "lib/ctraces/lib/mpack/src/mpack/mpack.c",
+              "kind": "definition",
+              "declaration_sha256": "8515e79af5e141dc7f2b50401e82b8481244c341c81a4068920e639aef03697b",
+              "body_sha256": "627b8f7ce79f5b0415fc3d3492d3e70f680abda56b8324b9b4801faa84734bb4"
+            },
+            {
+              "path": "lib/ctraces/lib/mpack/src/mpack/mpack.h",
+              "kind": "declaration",
+              "declaration_sha256": "8515e79af5e141dc7f2b50401e82b8481244c341c81a4068920e639aef03697b"
+            },
+            {
+              "path": "lib/mpack-amalgamation-1.1.1/src/mpack/mpack.c",
+              "kind": "definition",
+              "declaration_sha256": "8515e79af5e141dc7f2b50401e82b8481244c341c81a4068920e639aef03697b",
+              "body_sha256": "627b8f7ce79f5b0415fc3d3492d3e70f680abda56b8324b9b4801faa84734bb4"
+            },
+            {
+              "path": "lib/mpack-amalgamation-1.1.1/src/mpack/mpack.h",
+              "kind": "declaration",
+              "declaration_sha256": "8515e79af5e141dc7f2b50401e82b8481244c341c81a4068920e639aef03697b"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "mpack_expect_double_strict",
+      "module": "mpack/reader.qv",
+      "contract_sha256": "0c305864271007a341e183a3503d07c2fd9929acf3545c7b63d8760f45d775f7",
+      "pinned_at": "2026-12-26T04:54:11Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/lib/mpack/src/mpack/mpack.c",
+              "kind": "definition",
+              "declaration_sha256": "1d2b1f0144673a0c6a31aa515124df4cc67e77facdb62763fa53d4a2edc04980",
+              "body_sha256": "3ef47b4903322a95b7cb86354eb903e8afd9ef4ae370236eeccf56701e01c859"
+            },
+            {
+              "path": "lib/cmetrics/lib/mpack/src/mpack/mpack.h",
+              "kind": "declaration",
+              "declaration_sha256": "1d2b1f0144673a0c6a31aa515124df4cc67e77facdb62763fa53d4a2edc04980"
+            },
+            {
+              "path": "lib/cprofiles/lib/mpack/src/mpack/mpack.c",
+              "kind": "definition",
+              "declaration_sha256": "1d2b1f0144673a0c6a31aa515124df4cc67e77facdb62763fa53d4a2edc04980",
+              "body_sha256": "3ef47b4903322a95b7cb86354eb903e8afd9ef4ae370236eeccf56701e01c859"
+            },
+            {
+              "path": "lib/cprofiles/lib/mpack/src/mpack/mpack.h",
+              "kind": "declaration",
+              "declaration_sha256": "1d2b1f0144673a0c6a31aa515124df4cc67e77facdb62763fa53d4a2edc04980"
+            },
+            {
+              "path": "lib/ctraces/lib/mpack/src/mpack/mpack.c",
+              "kind": "definition",
+              "declaration_sha256": "1d2b1f0144673a0c6a31aa515124df4cc67e77facdb62763fa53d4a2edc04980",
+              "body_sha256": "3ef47b4903322a95b7cb86354eb903e8afd9ef4ae370236eeccf56701e01c859"
+            },
+            {
+              "path": "lib/ctraces/lib/mpack/src/mpack/mpack.h",
+              "kind": "declaration",
+              "declaration_sha256": "1d2b1f0144673a0c6a31aa515124df4cc67e77facdb62763fa53d4a2edc04980"
+            },
+            {
+              "path": "lib/mpack-amalgamation-1.1.1/src/mpack/mpack.c",
+              "kind": "definition",
+              "declaration_sha256": "1d2b1f0144673a0c6a31aa515124df4cc67e77facdb62763fa53d4a2edc04980",
+              "body_sha256": "3ef47b4903322a95b7cb86354eb903e8afd9ef4ae370236eeccf56701e01c859"
+            },
+            {
+              "path": "lib/mpack-amalgamation-1.1.1/src/mpack/mpack.h",
+              "kind": "declaration",
+              "declaration_sha256": "1d2b1f0144673a0c6a31aa515124df4cc67e77facdb62763fa53d4a2edc04980"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "mpack_expect_false",
       "module": "mpack/reader.qv",
       "contract_sha256": "7062b7d6f3c14abc43206642df40c66e601ae6020936a5e35eede34660cf00a6",
@@ -1383,6 +1507,130 @@
               "path": "lib/mpack-amalgamation-1.1.1/src/mpack/mpack.h",
               "kind": "declaration",
               "declaration_sha256": "d9b298233ce2e721565d656f5c20af258e6edfd2072e89cc47bdfcaa15906ddb"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "mpack_expect_float",
+      "module": "mpack/reader.qv",
+      "contract_sha256": "322a3ad01cf71cf911a75e1e10fa9c2ca4cfe3ea065163908d6e3144997d79b8",
+      "pinned_at": "2026-12-26T04:54:11Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/lib/mpack/src/mpack/mpack.c",
+              "kind": "definition",
+              "declaration_sha256": "502d1a54d7ea644ea7ec4745f67140607972ef7729c7579b371b4d09d7da7e3a",
+              "body_sha256": "626f3144206092673c884a50994f23c2dd164971ddb402f01a8dc8862fcbf6e4"
+            },
+            {
+              "path": "lib/cmetrics/lib/mpack/src/mpack/mpack.h",
+              "kind": "declaration",
+              "declaration_sha256": "502d1a54d7ea644ea7ec4745f67140607972ef7729c7579b371b4d09d7da7e3a"
+            },
+            {
+              "path": "lib/cprofiles/lib/mpack/src/mpack/mpack.c",
+              "kind": "definition",
+              "declaration_sha256": "502d1a54d7ea644ea7ec4745f67140607972ef7729c7579b371b4d09d7da7e3a",
+              "body_sha256": "626f3144206092673c884a50994f23c2dd164971ddb402f01a8dc8862fcbf6e4"
+            },
+            {
+              "path": "lib/cprofiles/lib/mpack/src/mpack/mpack.h",
+              "kind": "declaration",
+              "declaration_sha256": "502d1a54d7ea644ea7ec4745f67140607972ef7729c7579b371b4d09d7da7e3a"
+            },
+            {
+              "path": "lib/ctraces/lib/mpack/src/mpack/mpack.c",
+              "kind": "definition",
+              "declaration_sha256": "502d1a54d7ea644ea7ec4745f67140607972ef7729c7579b371b4d09d7da7e3a",
+              "body_sha256": "626f3144206092673c884a50994f23c2dd164971ddb402f01a8dc8862fcbf6e4"
+            },
+            {
+              "path": "lib/ctraces/lib/mpack/src/mpack/mpack.h",
+              "kind": "declaration",
+              "declaration_sha256": "502d1a54d7ea644ea7ec4745f67140607972ef7729c7579b371b4d09d7da7e3a"
+            },
+            {
+              "path": "lib/mpack-amalgamation-1.1.1/src/mpack/mpack.c",
+              "kind": "definition",
+              "declaration_sha256": "502d1a54d7ea644ea7ec4745f67140607972ef7729c7579b371b4d09d7da7e3a",
+              "body_sha256": "04a122100ca6b3ff03e70df5a529b4838b4b698e533a1fe04f8a452a6aa2aa47"
+            },
+            {
+              "path": "lib/mpack-amalgamation-1.1.1/src/mpack/mpack.h",
+              "kind": "declaration",
+              "declaration_sha256": "502d1a54d7ea644ea7ec4745f67140607972ef7729c7579b371b4d09d7da7e3a"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "mpack_expect_float_strict",
+      "module": "mpack/reader.qv",
+      "contract_sha256": "9e3f326124b94ca451f656bff4a7614a13849fb0b662472c70e7f42f9e3869c6",
+      "pinned_at": "2026-12-26T04:54:11Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/cmetrics/lib/mpack/src/mpack/mpack.c",
+              "kind": "definition",
+              "declaration_sha256": "fc2c585d04d1dec7b60be69d2f3965aa12a6b7a58e424ef8716ef493942655a6",
+              "body_sha256": "113f871cd8a0fe60c59f6a7f427947a7012e030a84f8f541debb568851418ac7"
+            },
+            {
+              "path": "lib/cmetrics/lib/mpack/src/mpack/mpack.h",
+              "kind": "declaration",
+              "declaration_sha256": "fc2c585d04d1dec7b60be69d2f3965aa12a6b7a58e424ef8716ef493942655a6"
+            },
+            {
+              "path": "lib/cprofiles/lib/mpack/src/mpack/mpack.c",
+              "kind": "definition",
+              "declaration_sha256": "fc2c585d04d1dec7b60be69d2f3965aa12a6b7a58e424ef8716ef493942655a6",
+              "body_sha256": "113f871cd8a0fe60c59f6a7f427947a7012e030a84f8f541debb568851418ac7"
+            },
+            {
+              "path": "lib/cprofiles/lib/mpack/src/mpack/mpack.h",
+              "kind": "declaration",
+              "declaration_sha256": "fc2c585d04d1dec7b60be69d2f3965aa12a6b7a58e424ef8716ef493942655a6"
+            },
+            {
+              "path": "lib/ctraces/lib/mpack/src/mpack/mpack.c",
+              "kind": "definition",
+              "declaration_sha256": "fc2c585d04d1dec7b60be69d2f3965aa12a6b7a58e424ef8716ef493942655a6",
+              "body_sha256": "113f871cd8a0fe60c59f6a7f427947a7012e030a84f8f541debb568851418ac7"
+            },
+            {
+              "path": "lib/ctraces/lib/mpack/src/mpack/mpack.h",
+              "kind": "declaration",
+              "declaration_sha256": "fc2c585d04d1dec7b60be69d2f3965aa12a6b7a58e424ef8716ef493942655a6"
+            },
+            {
+              "path": "lib/mpack-amalgamation-1.1.1/src/mpack/mpack.c",
+              "kind": "definition",
+              "declaration_sha256": "fc2c585d04d1dec7b60be69d2f3965aa12a6b7a58e424ef8716ef493942655a6",
+              "body_sha256": "113f871cd8a0fe60c59f6a7f427947a7012e030a84f8f541debb568851418ac7"
+            },
+            {
+              "path": "lib/mpack-amalgamation-1.1.1/src/mpack/mpack.h",
+              "kind": "declaration",
+              "declaration_sha256": "fc2c585d04d1dec7b60be69d2f3965aa12a6b7a58e424ef8716ef493942655a6"
             }
           ]
         }

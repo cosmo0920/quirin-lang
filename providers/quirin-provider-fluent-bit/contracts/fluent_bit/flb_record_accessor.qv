@@ -328,3 +328,21 @@ contract {
     ensures normal resource_on_return(eq, 0, resource_written(out_val));
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AN2):
+// - `ra_parse_meta` (`src/flb_record_accessor.c:51-64`, static, unique):
+//   allocates a `struct flb_ra_parser` from `buf[start..end]` via
+//   `flb_ra_parser_meta_create` and returns the fresh caller-owned pointer or
+//   `NULL`. Borrows `ra`, `buf`, `start`, and `end`.
+extern fn ra_parse_meta(ra: ptr<mut, u8>,
+                        buf: ptr<mut, u8>,
+                        start: i32,
+                        end: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ra);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(start);
+    ensures normal resource_borrowed(end);
+    ensures normal resource_return_owned(nullable);
+};

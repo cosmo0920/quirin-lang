@@ -305,3 +305,13 @@ contract {
     ensures normal resource_borrowed(fname);
     ensures normal resource_return_none();
 };
+
+// `lib_aux.c:50-77`: pushes process-exit status results (`true/nil, "exit"/"signal", code`)
+// onto `L`'s stack for wait status `stat` (delegating to `luaL_fileresult` on `-1`).
+extern fn luaL_execresult(L: ptr<mut, u8>, stat: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(stat);
+    ensures normal resource_return_none();
+};

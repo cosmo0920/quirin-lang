@@ -2661,8 +2661,8 @@
       "sha256": "ac4fadc5ffdf844d29450e291185165701b049115b41dc2b23089aec09833627"
     },
     "librdkafka/conf_poll_topic.qv": {
-      "clause_count": 197,
-      "declaration_count": 48,
+      "clause_count": 213,
+      "declaration_count": 52,
       "declarations": [
         {
           "clauses": 3,
@@ -3275,6 +3275,53 @@
             "result": "none"
           },
           "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "rd_kafka_thread_srand",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 2,
+          "name": "rd_kafka_global_init",
+          "resource_mode": {
+            "parameters": [],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 6,
+          "name": "rd_kafka_log_syslog",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed",
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
+        },
+        {
+          "clauses": 4,
+          "name": "rd_kafka_get_err_descs",
+          "resource_mode": {
+            "parameters": [
+              "borrowed",
+              "borrowed"
+            ],
+            "result": "none"
+          },
+          "resource_table": "functions"
         }
       ],
       "inherits": [],
@@ -3294,7 +3341,7 @@
           }
         ]
       },
-      "sha256": "043d03cf52d69957cec3a7f6d9dc780f8d01e83486ff68dc3ad5872ab4786036"
+      "sha256": "86cd2ef70c741c7e26c37b12a47c21a5709e17371535f64a5d2dd55e96844fec"
     },
     "librdkafka/header_inlines.qv": {
       "clause_count": 253,

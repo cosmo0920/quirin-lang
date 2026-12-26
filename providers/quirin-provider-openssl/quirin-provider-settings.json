@@ -652,6 +652,8 @@
     },
     {
       "functions": [
+        "ASYNC_WAIT_CTX_get_all_fds",
+        "ASYNC_WAIT_CTX_get_changed_fds",
         "ASYNC_WAIT_CTX_get_status",
         "ASYNC_WAIT_CTX_set_status",
         "DH_meth_get0_app_data",
@@ -668,6 +670,7 @@
         "EVP_CIPHER_meth_set_impl_ctx_size",
         "EVP_CIPHER_meth_set_iv_length",
         "EVP_PKEY_free",
+        "EVP_PKEY_get0_asn1",
         "EVP_PKEY_sign",
         "EVP_PKEY_sign_init",
         "EVP_PKEY_sign_message_final",
@@ -683,6 +686,8 @@
     },
     {
       "functions": [
+        "ASYNC_WAIT_CTX_get_all_fds",
+        "ASYNC_WAIT_CTX_get_changed_fds",
         "ASYNC_WAIT_CTX_get_status",
         "ASYNC_WAIT_CTX_set_status",
         "DH_meth_get0_app_data",
@@ -699,6 +704,7 @@
         "EVP_CIPHER_meth_set_impl_ctx_size",
         "EVP_CIPHER_meth_set_iv_length",
         "EVP_PKEY_free",
+        "EVP_PKEY_get0_asn1",
         "EVP_PKEY_sign",
         "EVP_PKEY_sign_init",
         "EVP_PKEY_sign_message_final",
@@ -714,6 +720,8 @@
     },
     {
       "functions": [
+        "ASYNC_WAIT_CTX_get_all_fds",
+        "ASYNC_WAIT_CTX_get_changed_fds",
         "ASYNC_WAIT_CTX_get_status",
         "ASYNC_WAIT_CTX_set_status",
         "DH_meth_get0_app_data",
@@ -730,6 +738,7 @@
         "EVP_CIPHER_meth_set_impl_ctx_size",
         "EVP_CIPHER_meth_set_iv_length",
         "EVP_PKEY_free",
+        "EVP_PKEY_get0_asn1",
         "EVP_PKEY_sign",
         "EVP_PKEY_sign_init",
         "EVP_PKEY_sign_message_final",
@@ -745,6 +754,8 @@
     },
     {
       "functions": [
+        "ASYNC_WAIT_CTX_get_all_fds",
+        "ASYNC_WAIT_CTX_get_changed_fds",
         "ASYNC_WAIT_CTX_get_status",
         "ASYNC_WAIT_CTX_set_status",
         "DH_meth_get0_app_data",
@@ -761,6 +772,7 @@
         "EVP_CIPHER_meth_set_impl_ctx_size",
         "EVP_CIPHER_meth_set_iv_length",
         "EVP_PKEY_free",
+        "EVP_PKEY_get0_asn1",
         "EVP_PKEY_sign",
         "EVP_PKEY_sign_init",
         "EVP_PKEY_sign_message_final",
@@ -776,6 +788,8 @@
     },
     {
       "functions": [
+        "ASYNC_WAIT_CTX_get_all_fds",
+        "ASYNC_WAIT_CTX_get_changed_fds",
         "ASYNC_WAIT_CTX_get_status",
         "ASYNC_WAIT_CTX_set_status",
         "DH_meth_get0_app_data",
@@ -792,6 +806,7 @@
         "EVP_CIPHER_meth_set_impl_ctx_size",
         "EVP_CIPHER_meth_set_iv_length",
         "EVP_PKEY_free",
+        "EVP_PKEY_get0_asn1",
         "EVP_PKEY_sign",
         "EVP_PKEY_sign_init",
         "EVP_PKEY_sign_message_final",
@@ -1929,7 +1944,10 @@
     {
       "functions": [
         "EVP_default_properties_is_fips_enabled",
-        "OPENSSL_init_ssl"
+        "OPENSSL_cleanse",
+        "OPENSSL_init_ssl",
+        "OPENSSL_strlcat",
+        "OPENSSL_strlcpy"
       ],
       "module": "openssl/init.qv",
       "package": "checkers/openssl-check"
@@ -1937,7 +1955,10 @@
     {
       "functions": [
         "EVP_default_properties_is_fips_enabled",
-        "OPENSSL_init_ssl"
+        "OPENSSL_cleanse",
+        "OPENSSL_init_ssl",
+        "OPENSSL_strlcat",
+        "OPENSSL_strlcpy"
       ],
       "module": "openssl/init.qv",
       "package": "checkers/openssl-check"
@@ -2000,6 +2021,7 @@
         "SSL_check_private_key",
         "SSL_clear_options",
         "SSL_client_hello_get0_legacy_version",
+        "SSL_client_hello_get_extension_order",
         "SSL_client_hello_isv2",
         "SSL_ct_is_enabled",
         "SSL_extension_supported",
@@ -2062,6 +2084,7 @@
         "SSL_check_private_key",
         "SSL_clear_options",
         "SSL_client_hello_get0_legacy_version",
+        "SSL_client_hello_get_extension_order",
         "SSL_client_hello_isv2",
         "SSL_ct_is_enabled",
         "SSL_extension_supported",
@@ -2124,6 +2147,7 @@
         "SSL_check_private_key",
         "SSL_clear_options",
         "SSL_client_hello_get0_legacy_version",
+        "SSL_client_hello_get_extension_order",
         "SSL_client_hello_isv2",
         "SSL_ct_is_enabled",
         "SSL_extension_supported",
@@ -2186,6 +2210,7 @@
         "SSL_check_private_key",
         "SSL_clear_options",
         "SSL_client_hello_get0_legacy_version",
+        "SSL_client_hello_get_extension_order",
         "SSL_client_hello_isv2",
         "SSL_ct_is_enabled",
         "SSL_extension_supported",
@@ -2248,6 +2273,7 @@
         "SSL_check_private_key",
         "SSL_clear_options",
         "SSL_client_hello_get0_legacy_version",
+        "SSL_client_hello_get_extension_order",
         "SSL_client_hello_isv2",
         "SSL_ct_is_enabled",
         "SSL_extension_supported",
@@ -2310,6 +2336,7 @@
         "SSL_check_private_key",
         "SSL_clear_options",
         "SSL_client_hello_get0_legacy_version",
+        "SSL_client_hello_get_extension_order",
         "SSL_client_hello_isv2",
         "SSL_ct_is_enabled",
         "SSL_extension_supported",
@@ -2372,6 +2399,7 @@
         "SSL_check_private_key",
         "SSL_clear_options",
         "SSL_client_hello_get0_legacy_version",
+        "SSL_client_hello_get_extension_order",
         "SSL_client_hello_isv2",
         "SSL_ct_is_enabled",
         "SSL_extension_supported",
@@ -2434,6 +2462,7 @@
         "SSL_check_private_key",
         "SSL_clear_options",
         "SSL_client_hello_get0_legacy_version",
+        "SSL_client_hello_get_extension_order",
         "SSL_client_hello_isv2",
         "SSL_ct_is_enabled",
         "SSL_extension_supported",
@@ -2496,6 +2525,7 @@
         "SSL_check_private_key",
         "SSL_clear_options",
         "SSL_client_hello_get0_legacy_version",
+        "SSL_client_hello_get_extension_order",
         "SSL_client_hello_isv2",
         "SSL_ct_is_enabled",
         "SSL_extension_supported",
@@ -2558,6 +2588,7 @@
         "SSL_check_private_key",
         "SSL_clear_options",
         "SSL_client_hello_get0_legacy_version",
+        "SSL_client_hello_get_extension_order",
         "SSL_client_hello_isv2",
         "SSL_ct_is_enabled",
         "SSL_extension_supported",
@@ -2620,6 +2651,7 @@
         "SSL_check_private_key",
         "SSL_clear_options",
         "SSL_client_hello_get0_legacy_version",
+        "SSL_client_hello_get_extension_order",
         "SSL_client_hello_isv2",
         "SSL_ct_is_enabled",
         "SSL_extension_supported",
@@ -2682,6 +2714,7 @@
         "SSL_check_private_key",
         "SSL_clear_options",
         "SSL_client_hello_get0_legacy_version",
+        "SSL_client_hello_get_extension_order",
         "SSL_client_hello_isv2",
         "SSL_ct_is_enabled",
         "SSL_extension_supported",
@@ -2744,6 +2777,7 @@
         "SSL_check_private_key",
         "SSL_clear_options",
         "SSL_client_hello_get0_legacy_version",
+        "SSL_client_hello_get_extension_order",
         "SSL_client_hello_isv2",
         "SSL_ct_is_enabled",
         "SSL_extension_supported",
@@ -2806,6 +2840,7 @@
         "SSL_check_private_key",
         "SSL_clear_options",
         "SSL_client_hello_get0_legacy_version",
+        "SSL_client_hello_get_extension_order",
         "SSL_client_hello_isv2",
         "SSL_ct_is_enabled",
         "SSL_extension_supported",
@@ -2868,6 +2903,7 @@
         "SSL_check_private_key",
         "SSL_clear_options",
         "SSL_client_hello_get0_legacy_version",
+        "SSL_client_hello_get_extension_order",
         "SSL_client_hello_isv2",
         "SSL_ct_is_enabled",
         "SSL_extension_supported",
@@ -2930,6 +2966,7 @@
         "SSL_check_private_key",
         "SSL_clear_options",
         "SSL_client_hello_get0_legacy_version",
+        "SSL_client_hello_get_extension_order",
         "SSL_client_hello_isv2",
         "SSL_ct_is_enabled",
         "SSL_extension_supported",
@@ -2992,6 +3029,7 @@
         "SSL_check_private_key",
         "SSL_clear_options",
         "SSL_client_hello_get0_legacy_version",
+        "SSL_client_hello_get_extension_order",
         "SSL_client_hello_isv2",
         "SSL_ct_is_enabled",
         "SSL_extension_supported",
@@ -5815,10 +5853,15 @@
     {
       "functions": [
         "OPENSSL_sk_free",
+        "OPENSSL_sk_insert",
+        "OPENSSL_sk_is_sorted",
         "OPENSSL_sk_new_null",
         "OPENSSL_sk_num",
         "OPENSSL_sk_push",
-        "OPENSSL_sk_value"
+        "OPENSSL_sk_reserve",
+        "OPENSSL_sk_unshift",
+        "OPENSSL_sk_value",
+        "OPENSSL_sk_zero"
       ],
       "module": "openssl/stack.qv",
       "package": "checkers/openssl-check"
@@ -5826,10 +5869,15 @@
     {
       "functions": [
         "OPENSSL_sk_free",
+        "OPENSSL_sk_insert",
+        "OPENSSL_sk_is_sorted",
         "OPENSSL_sk_new_null",
         "OPENSSL_sk_num",
         "OPENSSL_sk_push",
-        "OPENSSL_sk_value"
+        "OPENSSL_sk_reserve",
+        "OPENSSL_sk_unshift",
+        "OPENSSL_sk_value",
+        "OPENSSL_sk_zero"
       ],
       "module": "openssl/stack.qv",
       "package": "checkers/openssl-check"
@@ -5837,10 +5885,15 @@
     {
       "functions": [
         "OPENSSL_sk_free",
+        "OPENSSL_sk_insert",
+        "OPENSSL_sk_is_sorted",
         "OPENSSL_sk_new_null",
         "OPENSSL_sk_num",
         "OPENSSL_sk_push",
-        "OPENSSL_sk_value"
+        "OPENSSL_sk_reserve",
+        "OPENSSL_sk_unshift",
+        "OPENSSL_sk_value",
+        "OPENSSL_sk_zero"
       ],
       "module": "openssl/stack.qv",
       "package": "checkers/openssl-check"
@@ -5848,10 +5901,15 @@
     {
       "functions": [
         "OPENSSL_sk_free",
+        "OPENSSL_sk_insert",
+        "OPENSSL_sk_is_sorted",
         "OPENSSL_sk_new_null",
         "OPENSSL_sk_num",
         "OPENSSL_sk_push",
-        "OPENSSL_sk_value"
+        "OPENSSL_sk_reserve",
+        "OPENSSL_sk_unshift",
+        "OPENSSL_sk_value",
+        "OPENSSL_sk_zero"
       ],
       "module": "openssl/stack.qv",
       "package": "checkers/openssl-check"
@@ -5859,10 +5917,15 @@
     {
       "functions": [
         "OPENSSL_sk_free",
+        "OPENSSL_sk_insert",
+        "OPENSSL_sk_is_sorted",
         "OPENSSL_sk_new_null",
         "OPENSSL_sk_num",
         "OPENSSL_sk_push",
-        "OPENSSL_sk_value"
+        "OPENSSL_sk_reserve",
+        "OPENSSL_sk_unshift",
+        "OPENSSL_sk_value",
+        "OPENSSL_sk_zero"
       ],
       "module": "openssl/stack.qv",
       "package": "checkers/openssl-check"
@@ -7419,6 +7482,32 @@
   },
   "functions": [
     {
+      "arity": 3,
+      "function": "ASYNC_WAIT_CTX_get_all_fds",
+      "module": "openssl/evp.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 5,
+      "function": "ASYNC_WAIT_CTX_get_changed_fds",
+      "module": "openssl/evp.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
       "arity": 1,
       "function": "ASYNC_WAIT_CTX_get_status",
       "module": "openssl/evp.qv",
@@ -8972,6 +9061,16 @@
       "variadic": false
     },
     {
+      "arity": 1,
+      "function": "EVP_PKEY_get0_asn1",
+      "module": "openssl/evp.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
       "arity": 2,
       "function": "EVP_PKEY_meth_set_cleanup",
       "module": "openssl/teardown_slots.qv",
@@ -9122,6 +9221,17 @@
     },
     {
       "arity": 2,
+      "function": "OPENSSL_cleanse",
+      "module": "openssl/init.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "usize"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 2,
       "function": "OPENSSL_init_ssl",
       "module": "openssl/init.qv",
       "parameters": [
@@ -9139,6 +9249,28 @@
         "ptr<mut, u8>"
       ],
       "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "OPENSSL_sk_insert",
+      "module": "openssl/stack.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "i32"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "OPENSSL_sk_is_sorted",
+      "module": "openssl/stack.qv",
+      "parameters": [
+        "ptr<const, u8>"
+      ],
+      "result": "i32",
       "variadic": false
     },
     {
@@ -9172,6 +9304,28 @@
     },
     {
       "arity": 2,
+      "function": "OPENSSL_sk_reserve",
+      "module": "openssl/stack.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "i32"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "OPENSSL_sk_unshift",
+      "module": "openssl/stack.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 2,
       "function": "OPENSSL_sk_value",
       "module": "openssl/stack.qv",
       "parameters": [
@@ -9179,6 +9333,40 @@
         "i32"
       ],
       "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "OPENSSL_sk_zero",
+      "module": "openssl/stack.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "OPENSSL_strlcat",
+      "module": "openssl/init.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "usize"
+      ],
+      "result": "usize",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "OPENSSL_strlcpy",
+      "module": "openssl/init.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>",
+        "usize"
+      ],
+      "result": "usize",
       "variadic": false
     },
     {
@@ -10214,6 +10402,18 @@
         "ptr<mut, u8>"
       ],
       "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "SSL_client_hello_get_extension_order",
+      "module": "openssl/ssl.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
       "variadic": false
     },
     {

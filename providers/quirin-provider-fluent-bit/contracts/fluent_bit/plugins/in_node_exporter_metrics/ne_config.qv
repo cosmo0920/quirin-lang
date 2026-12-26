@@ -26,3 +26,148 @@ contract {
     ensures normal resource_return_none();
     quant live #ctx: flb_ne.cmt |-> #released;
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `ne_utils_str_to_double` (`plugins/in_node_exporter_metrics/ne_utils.c:66-78`):
+//   parses `str` via `strtod` into `*out_val` and returns `0` or `-1` without
+//   allocating or freeing; borrows `str` and `out_val`.
+// - `ne_utils_str_to_uint64` (`plugins/in_node_exporter_metrics/ne_utils.c:80-100`):
+//   parses `str` via `strtoll` into `*out_val` and returns `0` or `-1` without
+//   allocating or freeing; borrows `str` and `out_val`.
+// - `ne_utils_file_read_uint64` (`plugins/in_node_exporter_metrics/ne_utils.c:102-110`)
+//   and `ne_utils_file_read_uint64_at_level` (`:112-193`): compose the path in
+//   a temporary `flb_sds_t` (destroyed on every path), open/read/close the fd,
+//   parse into `*out_val`, and return `0` or `-1`; borrow all arguments.
+// - `ne_utils_file_read_lines` (`plugins/in_node_exporter_metrics/ne_utils.c:199-245`):
+//   initializes `list`, opens/reads/closes the file, appends lines via
+//   `flb_slist_add` (destroying `list` on error), and returns `0` or `-1`;
+//   borrows all arguments.
+// - `ne_utils_file_read_sds` (`plugins/in_node_exporter_metrics/ne_utils.c:250-259`)
+//   and `ne_utils_file_read_sds_at_level` (`:261-345`): compose the path in a
+//   temporary `flb_sds_t` (destroyed on every path), open/read/close the fd,
+//   and on `0` write a fresh non-NULL `flb_sds_t` into `*str`; on non-zero
+//   error, leave `*str` without an owned handle. Borrow all other arguments.
+// - `ne_utils_path_scan` (`plugins/in_node_exporter_metrics/ne_utils.c:347-423`):
+//   runs `glob`, frees `globbuf` on every post-glob path, populates `list` via
+//   `flb_slist_create`/`flb_slist_add` (destroying `list` on error), and
+//   returns `0` or `-1`; borrows all arguments.
+
+extern fn ne_utils_str_to_double(str: ptr<mut, u8>,
+                                 out_val: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(str);
+    ensures normal resource_borrowed(out_val);
+    ensures normal resource_return_none();
+};
+
+extern fn ne_utils_str_to_uint64(str: ptr<mut, u8>,
+                                 out_val: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(str);
+    ensures normal resource_borrowed(out_val);
+    ensures normal resource_return_none();
+};
+
+extern fn ne_utils_file_read_uint64(ctx: ptr<mut, u8>,
+                                    mount: ptr<const, u8>,
+                                    path: ptr<const, u8>,
+                                    join_a: ptr<const, u8>,
+                                    join_b: ptr<const, u8>,
+                                    out_val: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(mount);
+    ensures normal resource_borrowed(path);
+    ensures normal resource_borrowed(join_a);
+    ensures normal resource_borrowed(join_b);
+    ensures normal resource_borrowed(out_val);
+    ensures normal resource_return_none();
+};
+
+extern fn ne_utils_file_read_uint64_at_level(ctx: ptr<mut, u8>,
+                                             mount: ptr<const, u8>,
+                                             path: ptr<const, u8>,
+                                             join_a: ptr<const, u8>,
+                                             join_b: ptr<const, u8>,
+                                             out_val: ptr<mut, u8>,
+                                             log_level: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(mount);
+    ensures normal resource_borrowed(path);
+    ensures normal resource_borrowed(join_a);
+    ensures normal resource_borrowed(join_b);
+    ensures normal resource_borrowed(out_val);
+    ensures normal resource_borrowed(log_level);
+    ensures normal resource_return_none();
+};
+
+extern fn ne_utils_file_read_lines(ctx: ptr<mut, u8>,
+                                   mount: ptr<const, u8>,
+                                   path: ptr<const, u8>,
+                                   list: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(mount);
+    ensures normal resource_borrowed(path);
+    ensures normal resource_borrowed(list);
+    ensures normal resource_return_none();
+};
+
+extern fn ne_utils_file_read_sds(ctx: ptr<mut, u8>,
+                                 mount: ptr<const, u8>,
+                                 path: ptr<const, u8>,
+                                 join_a: ptr<const, u8>,
+                                 join_b: ptr<const, u8>,
+                                 str: ptr<mut, ptr<mut, u8>>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(mount);
+    ensures normal resource_borrowed(path);
+    ensures normal resource_borrowed(join_a);
+    ensures normal resource_borrowed(join_b);
+    ensures normal resource_on_return(eq, 0, resource_out(str, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(str));
+    ensures normal resource_return_none();
+};
+
+extern fn ne_utils_file_read_sds_at_level(ctx: ptr<mut, u8>,
+                                          mount: ptr<const, u8>,
+                                          path: ptr<const, u8>,
+                                          join_a: ptr<const, u8>,
+                                          join_b: ptr<const, u8>,
+                                          str: ptr<mut, ptr<mut, u8>>,
+                                          log_level: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(mount);
+    ensures normal resource_borrowed(path);
+    ensures normal resource_borrowed(join_a);
+    ensures normal resource_borrowed(join_b);
+    ensures normal resource_on_return(eq, 0, resource_out(str, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(str));
+    ensures normal resource_borrowed(log_level);
+    ensures normal resource_return_none();
+};
+
+extern fn ne_utils_path_scan(ctx: ptr<mut, u8>,
+                             mount: ptr<const, u8>,
+                             path: ptr<const, u8>,
+                             expected: i32,
+                             list: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(mount);
+    ensures normal resource_borrowed(path);
+    ensures normal resource_borrowed(expected);
+    ensures normal resource_borrowed(list);
+    ensures normal resource_return_none();
+};

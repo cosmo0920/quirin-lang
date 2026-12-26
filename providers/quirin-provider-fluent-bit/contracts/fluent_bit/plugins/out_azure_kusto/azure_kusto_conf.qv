@@ -138,3 +138,43 @@ contract {
     ensures normal resource_borrowed(queue_ha);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `azure_kusto_get_msi_token`
+//   (`plugins/out_azure_kusto/azure_kusto.c:48-60`),
+//   `azure_kusto_get_workload_identity_token` (`:68-82`), and
+//   `azure_kusto_get_service_principal_token` (`:94-136`): refresh the OAuth2
+//   token stored inside `ctx->o` and return `0` or `-1`; borrow `ctx`.
+// - `get_azure_kusto_token`
+//   (`plugins/out_azure_kusto/azure_kusto.c:148-194`): locks `ctx->token_mutex`,
+//   refreshes `ctx->o` if expired, formats a fresh owned `flb_sds_t` bearer
+//   token, unlocks the mutex (destroying `output` on unlock error), and
+//   returns owned `output` or `NULL`; borrows `ctx`.
+
+extern fn azure_kusto_get_msi_token(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn azure_kusto_get_workload_identity_token(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn azure_kusto_get_service_principal_token(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};
+
+extern fn get_azure_kusto_token(ctx: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_owned(nullable);
+};

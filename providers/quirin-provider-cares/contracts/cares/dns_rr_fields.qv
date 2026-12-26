@@ -240,3 +240,64 @@ contract {
     ensures normal resource_borrowed(len);
     ensures normal resource_return_none();
 };
+
+// `ares_dns_record.c:1004-1018`: returns the number of options stored in an
+// `ARES_DATATYPE_OPT` field of `dns_rr` (or 0 on NULL/key/datatype mismatch).
+extern fn ares_dns_rr_get_opt_cnt(
+    dns_rr: ptr<const, u8>,
+    key: u32
+) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(dns_rr);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_return_none();
+};
+
+// `ares_dns_record.c:1104-1120`: copies `sizeof(struct in_addr)` bytes from
+// `addr` into an `ARES_DATATYPE_INADDR` field of `dns_rr`, returning
+// `ares_status_t`.
+extern fn ares_dns_rr_set_addr(
+    dns_rr: ptr<mut, u8>,
+    key: u32,
+    addr: ptr<const, u8>
+) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(dns_rr);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(addr);
+    ensures normal resource_return_none();
+};
+
+// `ares_dns_record.c:1122-1140`: copies `sizeof(struct ares_in6_addr)` bytes
+// from `addr` into an `ARES_DATATYPE_INADDR6` field of `dns_rr`, returning
+// `ares_status_t`.
+extern fn ares_dns_rr_set_addr6(
+    dns_rr: ptr<mut, u8>,
+    key: u32,
+    addr: ptr<const, u8>
+) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(dns_rr);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(addr);
+    ensures normal resource_return_none();
+};
+
+// `ares_dns_record.c:1459-1495`: removes the option entry matching `opt` from
+// an `ARES_DATATYPE_OPT` field of `dns_rr`, freeing its internal option value
+// via `ares_dns_opt_free_cb` and returning `ares_status_t`.
+extern fn ares_dns_rr_del_opt_byid(
+    dns_rr: ptr<mut, u8>,
+    key: u32,
+    opt: u16
+) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(dns_rr);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(opt);
+    ensures normal resource_return_none();
+};

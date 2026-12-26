@@ -731,3 +731,27 @@ contract {
     ensures normal resource_borrowed(request);
     ensures normal resource_return_borrowed_from(request, nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AN1):
+// - `http_headers_destroy` (`src/flb_http_client.c:1481-1484`, static, unique
+//   across tree): releases entries in embedded `&c->headers` via
+//   `flb_kv_release` without freeing `c` itself; borrows `c`.
+// - `http_client_clamp_connection_io_timeout` (`src/flb_http_client.c:1539-1561`,
+//   static, unique across tree): read-only helper clamping `timeout` against
+//   `net_setup->io_timeout`; borrows `c` and `timeout`, returns clamped `int`.
+
+extern fn http_headers_destroy(c: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_return_none();
+};
+
+extern fn http_client_clamp_connection_io_timeout(c: ptr<mut, u8>,
+                                                  timeout: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_borrowed(timeout);
+    ensures normal resource_return_none();
+};

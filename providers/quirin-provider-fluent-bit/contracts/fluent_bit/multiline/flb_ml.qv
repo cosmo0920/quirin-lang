@@ -378,3 +378,29 @@ contract {
     ensures normal resource_borrowed(ml);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AN4,
+// `src/multiline/flb_ml.c`, unique `static` definitions across the tree):
+// - `bin_to_hex` (`:1257-1266`): encodes `len` bytes from `bin` as lowercase
+//   hex characters into caller buffer `out` without allocating, freeing, or
+//   retaining pointers. Borrows `bin`, `len`, and `out`.
+// - `flb_ml_stream_group_metadata_list_init` (`:1486-1492`): initializes
+//   `group->metadata_objects` in place when `metadata_objects_initialized` is
+//   false. Borrows `group`.
+extern fn bin_to_hex(bin: ptr<const, u8>,
+                     len: usize,
+                     out: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(bin);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_borrowed(out);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_ml_stream_group_metadata_list_init(group: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(group);
+    ensures normal resource_return_none();
+};

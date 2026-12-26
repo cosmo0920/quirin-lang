@@ -170,3 +170,60 @@ contract {
     ensures normal resource_borrowed(config);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AN1):
+// - `engine_has_fluentbit_logs_input` (`src/flb_engine.c:99-115`, static,
+//   unique across tree): read-only walk of `config->inputs` checking for a
+//   `"fluentbit_logs"` plugin; borrows `config`, returns `FLB_TRUE`/`FLB_FALSE`.
+// - `calculate_chunk_capacity_percent` (`src/flb_engine.c:267-277`, static
+//   inline, unique across tree): read-only calculation of remaining chunk
+//   capacity percent for `ins`; borrows `ins`, returns `double`.
+// - `adaptive_flush_clamp` (`src/flb_engine.c:279-290`, static inline, unique
+//   across tree): pure scalar clamp of `value` to `[min, max]`; borrows all
+//   arguments, returns `double`.
+// - `flb_engine_get_chunk_backpressure_percent` (`src/flb_engine.c:292-319`,
+//   static, unique across tree): read-only walk of `config->outputs` computing
+//   maximum clamped backpressure percent; borrows `config`, returns `double`.
+// - `flb_engine_adaptive_flush_init` (`src/flb_engine.c:469-518`, static,
+//   unique across tree): normalizes scalar adaptive-flush parameters on
+//   `config` and initializes `config->flush_adaptive_current_interval`;
+//   borrows `config`.
+
+extern fn engine_has_fluentbit_logs_input(config: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};
+
+extern fn calculate_chunk_capacity_percent(ins: ptr<mut, u8>) -> f64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_return_none();
+};
+
+extern fn adaptive_flush_clamp(value: f64,
+                               min: f64,
+                               max: f64) -> f64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(value);
+    ensures normal resource_borrowed(min);
+    ensures normal resource_borrowed(max);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_engine_get_chunk_backpressure_percent(config: ptr<mut, u8>) -> f64
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_engine_adaptive_flush_init(config: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

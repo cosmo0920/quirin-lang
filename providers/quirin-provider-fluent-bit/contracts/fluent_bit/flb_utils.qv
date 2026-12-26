@@ -925,3 +925,42 @@ contract {
     ensures normal resource_slot_moved(signed_headers, nonnull);
     ensures normal resource_return_owned(nullable);
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AN3):
+// Windows service lifecycle helpers in `src/win32/winsvc.c` (all unique across
+// the tree; no heap allocations, frees, or pointer retention):
+// - `update_default_workdir` (`:39-60`, `static`): copies `win32_argv[0]` into
+//   a stack buffer, strips the filename with `PathRemoveFileSpecA`, and updates
+//   cwd via `SetCurrentDirectoryA`; returns `0` or `-1`.
+// - `svc_notify` (`:62-83`, `static`): fills a stack `SERVICE_STATUS` and calls
+//   `SetServiceStatus(hstatus, &ss)`. Borrows `status`.
+// - `svc_handler` (`:85-96`, `static`): on `SERVICE_CONTROL_STOP`, calls
+//   `svc_notify(SERVICE_STOP_PENDING)` and `flb_engine_exit(config)`. Borrows
+//   `ctrl`.
+// - `win32_started` (`:118-123`): if `hstatus` is non-null, notifies SCM with
+//   `svc_notify(SERVICE_RUNNING)`.
+extern fn update_default_workdir() -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+extern fn svc_notify(status: u32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(status);
+    ensures normal resource_return_none();
+};
+
+extern fn svc_handler(ctrl: u32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctrl);
+    ensures normal resource_return_none();
+};
+
+extern fn win32_started() -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};

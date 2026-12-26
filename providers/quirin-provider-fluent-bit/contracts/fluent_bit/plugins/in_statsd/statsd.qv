@@ -18,3 +18,41 @@ contract {
     quant live #data: flb_statsd.log_encoder |-> #released;
     quant live #data: flb_statsd.buf |-> #released;
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `cb_statsd_receive` (`plugins/in_statsd/statsd.c:207-291`): reads a UDP
+//   datagram into `ctx->buf`, decodes statsd metrics (destroying temporary
+//   `cmt`) or splits/encodes lines (freeing temporary `kvs` and resetting
+//   `ctx->log_encoder`), and returns `0` or `-1`; borrows all arguments.
+// - `cb_statsd_pause` (`plugins/in_statsd/statsd.c:380-384`) and
+//   `cb_statsd_resume` (`:386-390`): pause or resume `ctx->coll_fd`; borrow
+//   `data` and `config`.
+
+extern fn cb_statsd_receive(ins: ptr<mut, u8>,
+                            config: ptr<mut, u8>,
+                            data: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_return_none();
+};
+
+extern fn cb_statsd_pause(data: ptr<mut, u8>,
+                          config: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};
+
+extern fn cb_statsd_resume(data: ptr<mut, u8>,
+                           config: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

@@ -41,3 +41,35 @@ contract {
     ensures normal resource_return_none();
     quant live #data: prom_scrape.upstream |-> #released;
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `cb_prom_scrape_collect` (`plugins/in_prometheus_scrape/prom_scrape.c:160-168`):
+//   delegates to `collect_metrics(ctx)` (which destroys its temporary `cmt`
+//   and `flb_http_client` and releases `u_conn` on every path) and returns
+//   its status; borrows all arguments.
+// - `cb_prom_scrape_init` (`plugins/in_prometheus_scrape/prom_scrape.c:170-188`):
+//   creates `struct prom_scrape` via `prom_scrape_create`, attaches it to
+//   `ins` via `flb_input_set_context`, registers the scrape timer, and returns
+//   `0` or `-1`; borrows all arguments.
+
+extern fn cb_prom_scrape_collect(ins: ptr<mut, u8>,
+                                 config: ptr<mut, u8>,
+                                 in_context: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(in_context);
+    ensures normal resource_return_none();
+};
+
+extern fn cb_prom_scrape_init(ins: ptr<mut, u8>,
+                              config: ptr<mut, u8>,
+                              data: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ins);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_return_none();
+};

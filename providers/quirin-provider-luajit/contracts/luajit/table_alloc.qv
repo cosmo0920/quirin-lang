@@ -308,3 +308,50 @@ contract {
     ensures normal resource_borrowed(B);
     ensures normal resource_return_none();
 };
+
+// `lib_aux.c:115-127`: looks up or creates module table `modname` in
+// `_LOADED` / globals with size hint `sizehint` and leaves it on `L`'s stack.
+extern fn luaL_pushmodule(
+    L: ptr<mut, u8>,
+    modname: ptr<const, u8>,
+    sizehint: i32
+) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(modname);
+    ensures normal resource_borrowed(sizehint);
+    ensures normal resource_return_none();
+};
+
+// `lib_aux.c:129-140`: opens library `libname` (if non-NULL) and registers
+// functions from `luaL_Reg` array `l` with `nup` upvalues on `L`'s stack.
+extern fn luaL_openlib(
+    L: ptr<mut, u8>,
+    libname: ptr<const, u8>,
+    l: ptr<const, u8>,
+    nup: i32
+) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(libname);
+    ensures normal resource_borrowed(l);
+    ensures normal resource_borrowed(nup);
+    ensures normal resource_return_none();
+};
+
+// `lib_aux.c:142-146`: delegates to `luaL_openlib(L, libname, l, 0)` to
+// register functions from `luaL_Reg` array `l` into module `libname`.
+extern fn luaL_register(
+    L: ptr<mut, u8>,
+    libname: ptr<const, u8>,
+    l: ptr<const, u8>
+) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(L);
+    ensures normal resource_borrowed(libname);
+    ensures normal resource_borrowed(l);
+    ensures normal resource_return_none();
+};

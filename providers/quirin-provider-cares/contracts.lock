@@ -1370,6 +1370,35 @@
       ]
     },
     {
+      "function": "ares_dns_rr_del_opt_byid",
+      "module": "cares/dns_rr_fields.qv",
+      "contract_sha256": "fe1ad391bc28d2c0d0c7fde7c075a36a5a6155f6c417e623429ff84492a77f5f",
+      "pinned_at": "2026-12-26T04:54:13Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/c-ares-1.34.9/include/ares_dns_record.h",
+              "kind": "declaration",
+              "declaration_sha256": "81576eef2da388a2ba6bf5d3b68ac7740c4d7917d0cf5f387a1a0872d2aa203b"
+            },
+            {
+              "path": "lib/c-ares-1.34.9/src/lib/record/ares_dns_record.c",
+              "kind": "definition",
+              "declaration_sha256": "cb3219b5eb32fadff124358263e5c259eee21fb913bb7dc22e80e5a62d8c29e3",
+              "body_sha256": "70077ecac4596f32e66ca8420de14c84d8e3ff4252c55179201ec3d48cd05b90"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "function": "ares_dns_rr_get_addr",
       "module": "cares/dns_rr_fields.qv",
       "contract_sha256": "06e9740ca8804a2cb1ed4cd86957a6082f441f14455b9d814bcccead2bc04c43",
@@ -1538,6 +1567,35 @@
               "kind": "definition",
               "declaration_sha256": "7558738e9d42a95c3a1c27e13a96cd358918e74e42a4662caf7d49c57c57ead1",
               "body_sha256": "e14a13da500493f3d7aaa3f6c8fadf89e9f80509e437a63e0c42f062dbf6f2cf"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "ares_dns_rr_get_opt_cnt",
+      "module": "cares/dns_rr_fields.qv",
+      "contract_sha256": "73f637f47b9e208c78a61486e16d62047b4d63ac7f6af76dd7ff14521c6f12d0",
+      "pinned_at": "2026-12-26T04:54:13Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/c-ares-1.34.9/include/ares_dns_record.h",
+              "kind": "declaration",
+              "declaration_sha256": "f845a3742e520afdf963fa1c464bcc3ba5d982371c1929c2a6935876044f3c60"
+            },
+            {
+              "path": "lib/c-ares-1.34.9/src/lib/record/ares_dns_record.c",
+              "kind": "definition",
+              "declaration_sha256": "06405693fc63fd0869ef754e1a37de2278c4f4f111eeb3b867391fcf575b0be6",
+              "body_sha256": "5ad200220e3ee44d63f546f7b945004dccbac5ad1cb24ee0e981a9aff2bd3511"
             }
           ]
         }
@@ -1799,6 +1857,64 @@
               "kind": "definition",
               "declaration_sha256": "256f7e4b93382febe5e04444d3b1e94d755bca7ab682e3c0542752999ef23aa6",
               "body_sha256": "ee3f0beabb7b83d92a30373c5eb60dce959bd16621c341991175ef0edfde51c6"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "ares_dns_rr_set_addr",
+      "module": "cares/dns_rr_fields.qv",
+      "contract_sha256": "2e5f0862845534ede4f90026586cd7687ab8f32c3e51554b3129c79878e3fce6",
+      "pinned_at": "2026-12-26T04:54:13Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/c-ares-1.34.9/include/ares_dns_record.h",
+              "kind": "declaration",
+              "declaration_sha256": "39baa32c73ab76b0319b9c7793da304e7c3cc7c97ce765f95fb3118768023fdf"
+            },
+            {
+              "path": "lib/c-ares-1.34.9/src/lib/record/ares_dns_record.c",
+              "kind": "definition",
+              "declaration_sha256": "138ca76dda87bba5787572319e3d3d30f41da6d5730285c3e8f0f3008795da1c",
+              "body_sha256": "b91d7bd7af835217134a538ec0ebf480e22e305fb82b26b749d113a390d437eb"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "function": "ares_dns_rr_set_addr6",
+      "module": "cares/dns_rr_fields.qv",
+      "contract_sha256": "a296b80923ef882badfb03d8e1fc0b9137b83508f7fc4615d3df0bbd7ca843cd",
+      "pinned_at": "2026-12-26T04:54:13Z",
+      "identities": [
+        {
+          "reviewed_at": [
+            {
+              "kind": "git",
+              "revision": "da48bebbd878116853252914d9766491449e770f"
+            }
+          ],
+          "sites": [
+            {
+              "path": "lib/c-ares-1.34.9/include/ares_dns_record.h",
+              "kind": "declaration",
+              "declaration_sha256": "761004222298ea8ad6e66bc0d982e822d17d2e985cb3a05c86d960dff8b74d77"
+            },
+            {
+              "path": "lib/c-ares-1.34.9/src/lib/record/ares_dns_record.c",
+              "kind": "definition",
+              "declaration_sha256": "67a9a8ebc2b97bf656ab7c15f40ee477702082dc6afc929983d6e58271f90ec8",
+              "body_sha256": "614b18dfcc33687c8a8aa307fa7433f473f7a35d0ea2d22319710a2724742623"
             }
           ]
         }

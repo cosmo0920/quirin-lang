@@ -525,3 +525,78 @@ contract {
     ensures normal resource_borrowed(status);
     ensures normal resource_return_none();
 };
+
+// Card AN10-OpenSSL-Wave-21. ASYNC_WAIT_CTX_get_all_fds:
+// https://docs.openssl.org/3.5/man3/ASYNC_WAIT_CTX_new/ (in
+// `doc-snapshots.json`). HISTORY (3.5): "ASYNC_WAIT_CTX_new(),
+// ASYNC_WAIT_CTX_free(), ASYNC_WAIT_CTX_set_wait_fd(),
+// ASYNC_WAIT_CTX_get_fd(), ASYNC_WAIT_CTX_get_all_fds(),
+// ASYNC_WAIT_CTX_get_changed_fds() and ASYNC_WAIT_CTX_clear_fd() were added
+// in OpenSSL 1.1.0." DESCRIPTION (3.5): writes the wait file descriptors
+// registered on `ctx` into caller buffer `fd` (when non-NULL) and stores the
+// count into `*numfds`, returning 1 on success or 0 on error. Pure getter
+// writing integer scalars only; borrows `ctx`, `fd`, and `numfds`, transfers
+// or returns no custody, invokes no callbacks.
+// Pinned prototype: `int ASYNC_WAIT_CTX_get_all_fds(ASYNC_WAIT_CTX *ctx, int *fd, size_t *numfds)`
+// (openssl/async.h).
+extern fn ASYNC_WAIT_CTX_get_all_fds(
+    ctx: ptr<mut, u8>,
+    fd: ptr<mut, u8>,
+    numfds: ptr<mut, u8>
+) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(fd);
+    ensures normal resource_borrowed(numfds);
+    ensures normal resource_return_none();
+};
+
+// Card AN10-OpenSSL-Wave-21. ASYNC_WAIT_CTX_get_changed_fds:
+// https://docs.openssl.org/3.5/man3/ASYNC_WAIT_CTX_new/ (in
+// `doc-snapshots.json`). HISTORY (3.5): added in OpenSSL 1.1.0. DESCRIPTION
+// (3.5): writes added/deleted wait file descriptors on `ctx` into caller
+// buffers `addfd`/`delfd` (when non-NULL) and their counts into
+// `*numaddfds`/`*numdelfds`, returning 1 on success or 0 on error. Pure
+// getter writing integer scalars only; borrows all five arguments, transfers
+// or returns no custody, invokes no callbacks.
+// Pinned prototype: `int ASYNC_WAIT_CTX_get_changed_fds(ASYNC_WAIT_CTX *ctx, int *addfd, size_t *numaddfds, int *delfd, size_t *numdelfds)`
+// (openssl/async.h).
+extern fn ASYNC_WAIT_CTX_get_changed_fds(
+    ctx: ptr<mut, u8>,
+    addfd: ptr<mut, u8>,
+    numaddfds: ptr<mut, u8>,
+    delfd: ptr<mut, u8>,
+    numdelfds: ptr<mut, u8>
+) -> i32
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, since "1.1.0");
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(addfd);
+    ensures normal resource_borrowed(numaddfds);
+    ensures normal resource_borrowed(delfd);
+    ensures normal resource_borrowed(numdelfds);
+    ensures normal resource_return_none();
+};
+
+// Card AN10-OpenSSL-Wave-21. EVP_PKEY_get0_asn1:
+// https://docs.openssl.org/1.1.1/man3/EVP_PKEY_ASN1_METHOD/ (also 3.0, 3.5;
+// in `doc-snapshots.json`). No HISTORY version names its introduction, so the
+// bound is the oldest series checked (`documented "1.1.1"`). DESCRIPTION
+// (3.5): returns the internal `EVP_PKEY_ASN1_METHOD` pointer associated with
+// `pkey`, or NULL if none. Borrowed pointer owned by `pkey`; caller owes
+// nothing and must not free it. Invokes no callbacks.
+// Pinned prototype: `const EVP_PKEY_ASN1_METHOD *EVP_PKEY_get0_asn1(const EVP_PKEY *pkey)`
+// (openssl/evp.h).
+extern fn EVP_PKEY_get0_asn1(pkey: ptr<const, u8>) -> ptr<const, u8>
+contract {
+    requires resource_contract_v1;
+    requires resource_revision(flexible);
+    requires resource_library_version(openssl, documented "1.1.1");
+    ensures normal resource_borrowed(pkey);
+    ensures normal resource_return_borrowed_from(pkey, nullable);
+};

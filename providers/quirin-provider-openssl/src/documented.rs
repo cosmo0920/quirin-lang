@@ -4154,6 +4154,22 @@ use Null::Nullable;
 
 /// The documented semantics of every contracted function, sorted by name.
 pub const DOCUMENTED: &[DocumentedFunction] = &[
+    // Card AN10-OpenSSL-Wave-21.
+    entry(
+        "ASYNC_WAIT_CTX_get_all_fds",
+        "ASYNC_WAIT_CTX_new",
+        "3.5",
+        SINCE_1_1_0,
+        Plain,
+    ),
+    // Card AN10-OpenSSL-Wave-21.
+    entry(
+        "ASYNC_WAIT_CTX_get_changed_fds",
+        "ASYNC_WAIT_CTX_new",
+        "3.5",
+        SINCE_1_1_0,
+        Plain,
+    ),
     with(
         "BIO_free",
         "BIO_new",
@@ -5020,6 +5036,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         },
         PKEY_FREED,
     ),
+    // Card AN10-OpenSSL-Wave-21.
+    entry(
+        "EVP_PKEY_get0_asn1",
+        "EVP_PKEY_ASN1_METHOD",
+        "1.1.1",
+        DOC_1_1_1,
+        BorrowedResult(0, Nullable),
+    ),
     // Card Q6-OpenSSL-EVP-X509.
     with(
         "EVP_PKEY_sign",
@@ -5084,6 +5108,8 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
     entry("EVP_sha512_224", "EVP_sha224", "1.1.1", DOC_1_1_1, Plain),
     // Card W4-OpenSSL-Batch.
     entry("EVP_sha512_256", "EVP_sha224", "1.1.1", DOC_1_1_1, Plain),
+    // Card AN10-OpenSSL-Wave-21.
+    entry("OPENSSL_cleanse", "OPENSSL_malloc", "1.1.1", DOC_1_1_1, Plain),
     with(
         "OPENSSL_init_ssl",
         "OPENSSL_init_ssl",
@@ -5099,6 +5125,16 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         DOC_3_0,
         Release(0, Nullable),
     ),
+    // Card AN10-OpenSSL-Wave-21.
+    entry(
+        "OPENSSL_sk_insert",
+        "DEFINE_STACK_OF",
+        "3.0",
+        DOC_3_0,
+        Retains { item: 1, holder: 0 },
+    ),
+    // Card AN10-OpenSSL-Wave-21.
+    entry("OPENSSL_sk_is_sorted", "DEFINE_STACK_OF", "3.0", DOC_3_0, Plain),
     entry(
         "OPENSSL_sk_new_null",
         "DEFINE_STACK_OF",
@@ -5115,6 +5151,16 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         DOC_3_0,
         Retains { item: 1, holder: 0 },
     ),
+    // Card AN10-OpenSSL-Wave-21.
+    entry("OPENSSL_sk_reserve", "DEFINE_STACK_OF", "3.0", DOC_3_0, Plain),
+    // Card AN10-OpenSSL-Wave-21.
+    entry(
+        "OPENSSL_sk_unshift",
+        "DEFINE_STACK_OF",
+        "3.0",
+        DOC_3_0,
+        Retains { item: 1, holder: 0 },
+    ),
     entry(
         "OPENSSL_sk_value",
         "DEFINE_STACK_OF",
@@ -5122,6 +5168,12 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         DOC_3_0,
         BorrowedResult(0, Nullable),
     ),
+    // Card AN10-OpenSSL-Wave-21.
+    entry("OPENSSL_sk_zero", "DEFINE_STACK_OF", "3.0", DOC_3_0, Plain),
+    // Card AN10-OpenSSL-Wave-21.
+    entry("OPENSSL_strlcat", "OPENSSL_malloc", "1.1.1", DOC_1_1_1, Plain),
+    // Card AN10-OpenSSL-Wave-21.
+    entry("OPENSSL_strlcpy", "OPENSSL_malloc", "1.1.1", DOC_1_1_1, Plain),
     with(
         "PEM_read_bio_PrivateKey",
         "pem",
@@ -5878,6 +5930,14 @@ pub const DOCUMENTED: &[DocumentedFunction] = &[
         "SSL_CTX_set_client_hello_cb",
         "3.5",
         DOC_3_5,
+        Plain,
+    ),
+    // Card AN10-OpenSSL-Wave-21.
+    entry(
+        "SSL_client_hello_get_extension_order",
+        "SSL_CTX_set_client_hello_cb",
+        "3.5",
+        SINCE_3_2_0,
         Plain,
     ),
     // Card AF10-OpenSSL-Wave-13.

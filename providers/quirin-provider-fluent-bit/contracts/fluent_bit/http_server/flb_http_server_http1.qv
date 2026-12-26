@@ -151,3 +151,15 @@ contract {
     ensures normal resource_borrowed(length);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AN4,
+// `src/http_server/flb_http_server_http1.c:69-82`, `static`, unique):
+// - `http1_request_body_length`: pure getter clamping
+//   `session->inner_request.data.len` against
+//   `session->inner_parser.header_content_length`. Borrows `session`.
+extern fn http1_request_body_length(session: ptr<mut, u8>) -> usize
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(session);
+    ensures normal resource_return_none();
+};

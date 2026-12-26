@@ -95,6 +95,7 @@
       "functions": [
         "cmt_decode_statsd_create",
         "cmt_decode_statsd_destroy",
+        "cmt_get_statsd_type",
         "decode_labels",
         "decode_metrics_lines",
         "decode_numerical_message"
@@ -163,8 +164,10 @@
         "cmt_encode_prometheus_create",
         "cmt_encode_prometheus_destroy",
         "label_keys_collide",
+        "prom_fmt_init",
         "prom_label_iter_init",
-        "prom_names_claim"
+        "prom_names_claim",
+        "sanitized_name_equal"
       ],
       "module": "cmetrics/cmt_encode_prometheus.qv",
       "package": "checkers/cmetrics-check"
@@ -204,7 +207,8 @@
         "cmt_encode_influx_create",
         "cmt_encode_influx_destroy",
         "cmt_encode_text_create",
-        "cmt_encode_text_destroy"
+        "cmt_encode_text_destroy",
+        "map_type_to_otlp_key"
       ],
       "module": "cmetrics/cmt_encode_text.qv",
       "package": "checkers/cmetrics-check"
@@ -231,6 +235,7 @@
         "cmt_filter_with_label_pair",
         "filter_context_fqname",
         "filter_context_label_key_value",
+        "filter_get_label_index",
         "metrics_check_label_value_existence",
         "metrics_map_drop_label_value_pairs"
       ],
@@ -247,6 +252,7 @@
     },
     {
       "functions": [
+        "check_buckets",
         "cmt_histogram_buckets_create_size",
         "cmt_histogram_buckets_default_create",
         "cmt_histogram_buckets_exponential_create",
@@ -767,6 +773,16 @@
         "ptr<mut, u8>"
       ],
       "result": "ptr<mut, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "check_buckets",
+      "module": "cmetrics/cmt_histogram.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "i32",
       "variadic": false
     },
     {
@@ -1571,6 +1587,16 @@
         "f64",
         "i32",
         "ptr<mut, ptr<mut, u8>>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "cmt_get_statsd_type",
+      "module": "cmetrics/cmt_decode_statsd.qv",
+      "parameters": [
+        "ptr<mut, u8>"
       ],
       "result": "i32",
       "variadic": false
@@ -3076,6 +3102,17 @@
       "variadic": false
     },
     {
+      "arity": 2,
+      "function": "filter_get_label_index",
+      "module": "cmetrics/cmt_filter.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<const, u8>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
       "arity": 3,
       "function": "find_point_id",
       "module": "cmetrics/cmt_otlp_metadata.qv",
@@ -3295,6 +3332,16 @@
       "variadic": false
     },
     {
+      "arity": 1,
+      "function": "map_type_to_otlp_key",
+      "module": "cmetrics/cmt_encode_text.qv",
+      "parameters": [
+        "i32"
+      ],
+      "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
       "arity": 2,
       "function": "metric_index_resize",
       "module": "cmetrics/resource_map.qv",
@@ -3455,6 +3502,16 @@
         "ptr<mut, u8>"
       ],
       "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 1,
+      "function": "prom_fmt_init",
+      "module": "cmetrics/cmt_encode_prometheus.qv",
+      "parameters": [
+        "ptr<mut, u8>"
+      ],
+      "result": "unit",
       "variadic": false
     },
     {
@@ -3671,6 +3728,18 @@
         "ptr<mut, u8>",
         "i32",
         "ptr<mut, ptr<mut, u8>>"
+      ],
+      "result": "i32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "sanitized_name_equal",
+      "module": "cmetrics/cmt_encode_prometheus.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "ptr<mut, u8>",
+        "bool"
       ],
       "result": "i32",
       "variadic": false

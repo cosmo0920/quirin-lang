@@ -362,3 +362,51 @@ contract {
     ensures normal resource_borrowed(module);
     ensures normal resource_return_none();
 };
+
+// `wasm_runtime_common.c:833-837`: sets global WAMR log verbosity via
+// `bh_log_set_verbose_level(level)`.
+extern fn wasm_runtime_set_log_level(level: u32) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(level);
+    ensures normal resource_return_none();
+};
+
+// `wasm_runtime_common.c:1690-1695`: sets `p->v1.default_stack_size = v` on
+// caller-owned `struct InstantiationArgs2`.
+extern fn wasm_runtime_instantiation_args_set_default_stack_size(
+    p: ptr<mut, u8>,
+    v: u32
+) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(p);
+    ensures normal resource_borrowed(v);
+    ensures normal resource_return_none();
+};
+
+// `wasm_runtime_common.c:1697-1702`: sets `p->v1.host_managed_heap_size = v`
+// on caller-owned `struct InstantiationArgs2`.
+extern fn wasm_runtime_instantiation_args_set_host_managed_heap_size(
+    p: ptr<mut, u8>,
+    v: u32
+) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(p);
+    ensures normal resource_borrowed(v);
+    ensures normal resource_return_none();
+};
+
+// `wasm_runtime_common.c:1704-1709`: sets `p->v1.max_memory_pages = v` on
+// caller-owned `struct InstantiationArgs2`.
+extern fn wasm_runtime_instantiation_args_set_max_memory_pages(
+    p: ptr<mut, u8>,
+    v: u32
+) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(p);
+    ensures normal resource_borrowed(v);
+    ensures normal resource_return_none();
+};

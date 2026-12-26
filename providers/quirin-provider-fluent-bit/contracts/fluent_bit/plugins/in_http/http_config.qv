@@ -29,3 +29,32 @@ contract {
     quant live #ctx: flb_http.listen |-> #released;
     quant live #ctx: flb_http.tcp_port |-> #released;
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `http_prot_authorize_ng` (`plugins/in_http/http_prot.c:921-961`):
+//   validates health endpoint request body and OAuth2 JWT authorization
+//   header when configured, sending a 400/401 response on failure; borrows
+//   `request` and `response`, returns `0` or `-1`.
+// - `http_prot_handle_ng` (`plugins/in_http/http_prot.c:963-1052`):
+//   validates path, Host header, and HTTP method, handles `/health` or
+//   delegates POST payloads to `process_payload_ng`, destroys temporary
+//   `tag`/`health` SDS buffers on every path, and writes the HTTP response;
+//   borrows `request` and `response`, returns status `i32`.
+
+extern fn http_prot_authorize_ng(request: ptr<mut, u8>,
+                                 response: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(request);
+    ensures normal resource_borrowed(response);
+    ensures normal resource_return_none();
+};
+
+extern fn http_prot_handle_ng(request: ptr<mut, u8>,
+                              response: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(request);
+    ensures normal resource_borrowed(response);
+    ensures normal resource_return_none();
+};

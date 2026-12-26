@@ -68,17 +68,21 @@
     },
     {
       "functions": [
+        "ares_dns_rr_del_opt_byid",
         "ares_dns_rr_get_addr",
         "ares_dns_rr_get_addr6",
         "ares_dns_rr_get_bin",
         "ares_dns_rr_get_class",
         "ares_dns_rr_get_name",
+        "ares_dns_rr_get_opt_cnt",
         "ares_dns_rr_get_str",
         "ares_dns_rr_get_ttl",
         "ares_dns_rr_get_type",
         "ares_dns_rr_get_u16",
         "ares_dns_rr_get_u32",
         "ares_dns_rr_get_u8",
+        "ares_dns_rr_set_addr",
+        "ares_dns_rr_set_addr6",
         "ares_dns_rr_set_bin",
         "ares_dns_rr_set_str",
         "ares_dns_rr_set_u16",
@@ -778,6 +782,18 @@
       "variadic": false
     },
     {
+      "arity": 3,
+      "function": "ares_dns_rr_del_opt_byid",
+      "module": "cares/dns_rr_fields.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u32",
+        "u16"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
       "arity": 2,
       "function": "ares_dns_rr_get_addr",
       "module": "cares/dns_rr_fields.qv",
@@ -840,6 +856,17 @@
         "ptr<const, u8>"
       ],
       "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 2,
+      "function": "ares_dns_rr_get_opt_cnt",
+      "module": "cares/dns_rr_fields.qv",
+      "parameters": [
+        "ptr<const, u8>",
+        "u32"
+      ],
+      "result": "usize",
       "variadic": false
     },
     {
@@ -934,6 +961,30 @@
         "u32"
       ],
       "result": "ptr<const, u8>",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ares_dns_rr_set_addr",
+      "module": "cares/dns_rr_fields.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u32",
+        "ptr<const, u8>"
+      ],
+      "result": "u32",
+      "variadic": false
+    },
+    {
+      "arity": 3,
+      "function": "ares_dns_rr_set_addr6",
+      "module": "cares/dns_rr_fields.qv",
+      "parameters": [
+        "ptr<mut, u8>",
+        "u32",
+        "ptr<const, u8>"
+      ],
+      "result": "u32",
       "variadic": false
     },
     {

@@ -222,3 +222,59 @@ contract {
     ensures normal resource_borrowed(cfg);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AN2):
+// - `oauth2_jwt_parse_header` (`src/flb_oauth2_jwt.c:384-482`, static,
+//   unique): packs `json[0..json_len]` into a temporary msgpack buffer (freed
+//   on all paths), populates `claims->kid`/`claims->alg` via
+//   `flb_sds_create_len`, and returns `FLB_OAUTH2_JWT_OK` or an error code.
+//   Borrows all arguments.
+// - `oauth2_jwt_parse_payload` (`src/flb_oauth2_jwt.c:484-639`, static,
+//   unique): packs `json[0..json_len]` into a temporary msgpack buffer (freed
+//   on all paths), replaces `claims->issuer`/`audience`/`client_id` via
+//   `flb_sds_destroy` + `flb_sds_create_len`, sets `claims->expiration`, and
+//   returns `FLB_OAUTH2_JWT_OK` or an error code. Borrows all arguments.
+// - `oauth2_jwt_verify_signature_rsa` (`src/flb_oauth2_jwt.c:946-997`, static,
+//   unique): decodes `modulus_b64` and `exponent_b64` into temporary buffers,
+//   verifies `signature[0..signature_len]` over
+//   `signing_input[0..signing_input_len]` via `flb_crypto_verify_simple`,
+//   frees both temporary buffers in `cleanup`, and returns `0` or `-1`.
+//   Borrows all arguments.
+extern fn oauth2_jwt_parse_header(json: ptr<const, u8>,
+                                  json_len: usize,
+                                  claims: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(json);
+    ensures normal resource_borrowed(json_len);
+    ensures normal resource_borrowed(claims);
+    ensures normal resource_return_none();
+};
+
+extern fn oauth2_jwt_parse_payload(json: ptr<const, u8>,
+                                   json_len: usize,
+                                   claims: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(json);
+    ensures normal resource_borrowed(json_len);
+    ensures normal resource_borrowed(claims);
+    ensures normal resource_return_none();
+};
+
+extern fn oauth2_jwt_verify_signature_rsa(signing_input: ptr<const, u8>,
+                                          signing_input_len: usize,
+                                          signature: ptr<const, u8>,
+                                          signature_len: usize,
+                                          modulus_b64: ptr<mut, u8>,
+                                          exponent_b64: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(signing_input);
+    ensures normal resource_borrowed(signing_input_len);
+    ensures normal resource_borrowed(signature);
+    ensures normal resource_borrowed(signature_len);
+    ensures normal resource_borrowed(modulus_b64);
+    ensures normal resource_borrowed(exponent_b64);
+    ensures normal resource_return_none();
+};

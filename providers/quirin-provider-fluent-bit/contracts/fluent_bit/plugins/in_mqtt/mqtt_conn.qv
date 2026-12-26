@@ -41,3 +41,17 @@ contract {
     ensures normal resource_borrowed(ctx);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `mqtt_prot_parser` (`plugins/in_mqtt/mqtt_prot.c:614-756`): parses
+//   buffered MQTT control packets on `conn`, dispatches CONNECT/PUBLISH/
+//   PUBREL/SUBSCRIBE/UNSUBSCRIBE/PINGREQ handlers (freeing any temporary
+//   SUBACK reply buffer on every path), and compacts consumed bytes without
+//   freeing `conn`; borrows `conn`, returns status `i32`.
+
+extern fn mqtt_prot_parser(conn: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(conn);
+    ensures normal resource_return_none();
+};

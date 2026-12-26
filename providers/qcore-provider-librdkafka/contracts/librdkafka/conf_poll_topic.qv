@@ -719,3 +719,53 @@ contract {
     ensures normal resource_borrowed(cnt);
     ensures normal resource_return_none();
 };
+
+// Card AN7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/librdkafka-2.15.0/src/rdkafka.c:169-181,208-210,392-406,793-797`,
+// `rdtypes.h:49`):
+// - `rd_kafka_thread_srand` (`rdkafka.c:169-181`): checks
+//   `rk->rk_conf.enable_random_seed` and `internal_thread` (`rd_bool_t`,
+//   `uint8_t`) and conditionally seeds the PRNG via `call_once`. Never frees
+//   or retains `rk`. Borrows `rk` and `internal_thread`; returns `unit`.
+// - `rd_kafka_global_init` (`rdkafka.c:208-210`): invokes
+//   `call_once(&rd_kafka_global_init_once, rd_kafka_global_init0)` for
+//   one-time process-global initialization. Returns `unit`.
+// - `rd_kafka_log_syslog` (`rdkafka.c:392-406`): formats and emits a syslog
+//   record reading `rk` (if non-null), `level`, `fac`, and `buf` without
+//   freeing or retaining any argument. Borrows all four arguments; returns
+//   `unit`.
+// - `rd_kafka_get_err_descs` (`rdkafka.c:793-797`): writes the address of the
+//   static `rd_kafka_err_descs` table to `*errdescs` and its element count to
+//   `*cntp` (`size_t *`, spelled `ptr<mut, u8>`). Allocates, frees, and
+//   retains nothing; borrows `errdescs` and `cntp`; returns `unit`.
+extern fn rd_kafka_thread_srand(rk: ptr<mut, u8>, internal_thread: u8) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(rk);
+    ensures normal resource_borrowed(internal_thread);
+    ensures normal resource_return_none();
+};
+
+extern fn rd_kafka_global_init() -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_return_none();
+};
+
+extern fn rd_kafka_log_syslog(rk: ptr<const, u8>, level: i32, fac: ptr<const, u8>, buf: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(rk);
+    ensures normal resource_borrowed(level);
+    ensures normal resource_borrowed(fac);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_return_none();
+};
+
+extern fn rd_kafka_get_err_descs(errdescs: ptr<mut, u8>, cntp: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(errdescs);
+    ensures normal resource_borrowed(cntp);
+    ensures normal resource_return_none();
+};

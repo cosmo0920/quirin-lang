@@ -335,3 +335,17 @@ contract {
     ensures normal resource_borrowed(previous);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AN4,
+// `src/tls/flb_tls.c:162-168`, `static inline`, unique):
+// - `io_tls_backup_event`: when both `connection` and `backup` are non-NULL,
+//   copies `connection->event` into `*backup` via `memcpy`. Borrows
+//   `connection` and `backup`.
+extern fn io_tls_backup_event(connection: ptr<mut, u8>,
+                              backup: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(connection);
+    ensures normal resource_borrowed(backup);
+    ensures normal resource_return_none();
+};

@@ -140,3 +140,41 @@ contract {
     ensures normal resource_released(vbuf, nullable);
     ensures normal resource_return_none();
 };
+
+// Card AN7, audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/msgpack-c/src/vrefbuffer.c:89-108,135-175,177-250`):
+// - `msgpack_vrefbuffer_clear` (`vrefbuffer.c:89-108`): frees secondary chunks
+//   in `vbuf->inner_buffer.head->next` and resets `ib->free`, `ib->ptr`, and
+//   `vbuf->tail = vbuf->array` without freeing `vbuf` itself. Borrows `vbuf`;
+//   returns `unit`.
+// - `msgpack_vrefbuffer_append_copy` (`vrefbuffer.c:135-175`): copies
+//   `buf[0..len]` into `vbuf`'s internal chunk storage (allocating a new chunk
+//   and growing `vbuf->array` if needed) without retaining `buf` or freeing
+//   `vbuf`. Borrows `vbuf`, `buf`, and `len`; returns `i32`.
+// - `msgpack_vrefbuffer_migrate` (`vrefbuffer.c:177-250`): moves `vbuf`'s
+//   buffered iovecs and chunk list into `to` and installs a fresh empty chunk
+//   in `vbuf`, freeing neither `vbuf` nor `to`. Borrows `vbuf` and `to`;
+//   returns `i32`.
+extern fn msgpack_vrefbuffer_clear(vbuf: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(vbuf);
+    ensures normal resource_return_none();
+};
+
+extern fn msgpack_vrefbuffer_append_copy(vbuf: ptr<mut, u8>, buf: ptr<const, u8>, len: usize) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(vbuf);
+    ensures normal resource_borrowed(buf);
+    ensures normal resource_borrowed(len);
+    ensures normal resource_return_none();
+};
+
+extern fn msgpack_vrefbuffer_migrate(vbuf: ptr<mut, u8>, to: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(vbuf);
+    ensures normal resource_borrowed(to);
+    ensures normal resource_return_none();
+};

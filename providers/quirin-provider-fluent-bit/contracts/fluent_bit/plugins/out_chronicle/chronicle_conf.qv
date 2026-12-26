@@ -135,3 +135,56 @@ contract {
     ensures normal resource_borrowed(ctx);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `chronicle_jwt_base64_url_encode`
+//   (`plugins/out_chronicle/chronicle.c:52-81`): base64url-encodes `in_buf`
+//   into caller-supplied `out_buf` and stores output length in `*olen`;
+//   borrows all arguments and returns `0` or `-1`.
+// - `chronicle_jwt_encode` (`plugins/out_chronicle/chronicle.c:83-185`):
+//   encodes and signs a JWT into a fresh owned `flb_sds_t`, freeing temporary
+//   `buf` and `sigd` on all paths; stores nonnull owned `out` in
+//   `*out_signature` on `0` return and destroys `out` (leaving `out_signature`
+//   unowned) on non-zero return; borrows all other arguments.
+// - `chronicle_get_oauth2_token`
+//   (`plugins/out_chronicle/chronicle.c:188-255`): generates a temporary JWT
+//   assertion (destroyed on all paths), appends it to `ctx->o`, and fetches an
+//   OAuth2 token; borrows `ctx` and returns `0` or `-1`.
+
+extern fn chronicle_jwt_base64_url_encode(out_buf: ptr<mut, u8>,
+                                          out_size: usize,
+                                          in_buf: ptr<mut, u8>,
+                                          in_size: usize,
+                                          olen: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(out_buf);
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_borrowed(in_buf);
+    ensures normal resource_borrowed(in_size);
+    ensures normal resource_borrowed(olen);
+    ensures normal resource_return_none();
+};
+
+extern fn chronicle_jwt_encode(ctx: ptr<mut, u8>,
+                               payload: ptr<mut, u8>,
+                               secret: ptr<mut, u8>,
+                               out_signature: ptr<mut, ptr<mut, u8>>,
+                               out_size: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(payload);
+    ensures normal resource_borrowed(secret);
+    ensures normal resource_on_return(eq, 0, resource_out(out_signature, nonnull));
+    ensures normal resource_on_return(ne, 0, resource_borrowed(out_signature));
+    ensures normal resource_borrowed(out_size);
+    ensures normal resource_return_none();
+};
+
+extern fn chronicle_get_oauth2_token(ctx: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_return_none();
+};

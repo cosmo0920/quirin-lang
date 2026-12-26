@@ -227,3 +227,61 @@ contract {
     ensures normal resource_borrowed(encoding);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AN3):
+// Pure scalar GB18030/UTF-8 word-conversion helpers in
+// `src/unicode/flb_utf8_and_gb18030.c` (all unique across the tree; no
+// allocations, frees, or pointer parameters):
+// - `flb_gb_linear` (`:33-42`, `static inline`): maps a 4-byte GB18030 code to
+//   linear code space.
+// - `flb_gb_unlinear` (`:45-53`, `static inline`): inverse mapping from linear
+//   code space to 4-byte GB18030 code.
+// - `flb_unicode_to_utf8word` (`:61-89`, `static inline`): packs a Unicode
+//   code point into a word-formatted UTF-8 `uint32_t`.
+// - `flb_utf8word_to_unicode` (`:92-119`, `static inline`): unpacks a
+//   word-formatted UTF-8 `uint32_t` into a Unicode code point.
+// - `flb_conv_18030_to_utf8` (`:129-149`, `static`): maps 4-byte GB18030 range
+//   codes to word-formatted UTF-8 (or `0` when unmapped).
+// - `flb_conv_utf8_to_18030` (`:156-177`, `static`): maps word-formatted UTF-8
+//   range codes to 4-byte GB18030 (or `0` when unmapped).
+extern fn flb_gb_linear(gb: u32) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(gb);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_gb_unlinear(lin: u32) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(lin);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_unicode_to_utf8word(c: u32) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_utf8word_to_unicode(c: u32) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(c);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_conv_18030_to_utf8(code: u32) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(code);
+    ensures normal resource_return_none();
+};
+
+extern fn flb_conv_utf8_to_18030(code: u32) -> u32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(code);
+    ensures normal resource_return_none();
+};

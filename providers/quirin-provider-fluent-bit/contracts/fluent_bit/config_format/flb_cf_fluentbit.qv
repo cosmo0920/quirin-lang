@@ -43,3 +43,19 @@ contract {
     ensures normal resource_borrowed(msg);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Wave AN4,
+// `src/config_format/flb_cf_fluentbit.c:83-88`, `static`, unique):
+// - `config_warn`: logs a configuration warning via `mk_warn` without
+//   allocating, freeing, or retaining arguments. Borrows `path`, `line`, and
+//   `msg`.
+extern fn config_warn(path: ptr<const, u8>,
+                      line: i32,
+                      msg: ptr<const, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(path);
+    ensures normal resource_borrowed(line);
+    ensures normal resource_borrowed(msg);
+    ensures normal resource_return_none();
+};

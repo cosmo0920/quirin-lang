@@ -33,7 +33,7 @@
     "contracts/monkey/rbtree.qv": "3ba562840f83c3d6240bbbe65734e4451941f37fa8675baed16c40212f040dc5",
     "contracts/monkey/result_range.qv": "d6ea9b348959caed059718d594b6a30f4290c130c0bc89116ed02ce92f1a82c7",
     "contracts/monkey/scalar_observation.qv": "ca68fd35d557accac10dfb043d60e57fa096aeb97c53de09a38416e1f8c25303",
-    "contracts/monkey/server_core.qv": "4c5b062187e5331acba84674a324687d83be4c0afd6693ee9b5fa53772ead84e",
+    "contracts/monkey/server_core.qv": "8464f61b75d04331fc7ee4dffdcd8e680f2dffa785cd2c1ad809e40dcf99abd0",
     "contracts/monkey/string.qv": "ee0d13e55f40331438e572703773a222c56a519e511a8ff885be1616fecba8a2",
     "contracts/monkey/timeout_teardown.qv": "404892b072c89ca07ede6b607661bb61b12bb1e43928f20fca09fa2ebe17b7f9",
     "contracts/monkey/vhost_set.qv": "1d9b9bad2a1e1f30cb2530cb600c831eeffee5c387c796b996f26efcc314af46",

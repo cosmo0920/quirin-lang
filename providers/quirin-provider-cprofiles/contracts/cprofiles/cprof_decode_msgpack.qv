@@ -239,3 +239,98 @@ contract {
     ensures normal resource_borrowed(user_data);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cprofiles/src/cprof_decode_msgpack.c`, static mpack callbacks with
+// unique definitions across the tree):
+// - `unpack_value_type_aggregation_temporality` (`:383-403`): NULL-guards
+//   `reader` and `user_data`, consumes a uint64 tag into local `value`, and
+//   assigns `sample_type->aggregation_temporality = (int) value` on success.
+//   Borrows `reader`, `index`, and `user_data`; returns status `i32`.
+// - `unpack_profile_sample_location_index_entry` (`:456-472`): NULL-guards
+//   `reader` and `user_data`, bounds-checks `index` against
+//   `sample->location_index_count`, and delegates to
+//   `cprof_mpack_consume_uint64_tag(reader, &sample->location_index[index])`.
+//   Borrows `reader`, `index`, and `user_data`; returns status `i32`.
+// - `unpack_profile_sample_locations_start_index` (`:509-521`): NULL-guards
+//   `reader` and `user_data`, and delegates to
+//   `cprof_mpack_consume_uint64_tag(reader, &sample->locations_start_index)`.
+//   Borrows `reader`, `index`, and `user_data`; returns status `i32`.
+// - `unpack_profile_sample_locations_length` (`:523-535`): NULL-guards
+//   `reader` and `user_data`, and delegates to
+//   `cprof_mpack_consume_uint64_tag(reader, &sample->locations_length)`.
+//   Borrows `reader`, `index`, and `user_data`; returns status `i32`.
+// - `unpack_profile_sample_values_entry` (`:537-553`): NULL-guards `reader`
+//   and `user_data`, bounds-checks `index` against `sample->value_count`, and
+//   delegates to `cprof_mpack_consume_int64_tag(reader, &sample->values[index])`.
+//   Borrows `reader`, `index`, and `user_data`; returns status `i32`.
+// - `unpack_profile_sample_attributes_entry` (`:590-606`): NULL-guards
+//   `reader` and `user_data`, bounds-checks `index` against
+//   `sample->attributes_count`, and delegates to
+//   `cprof_mpack_consume_uint64_tag(reader, &sample->attributes[index])`.
+//   Borrows `reader`, `index`, and `user_data`; returns status `i32`.
+extern fn unpack_value_type_aggregation_temporality(reader: ptr<mut, u8>,
+                                                    index: usize,
+                                                    user_data: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(index);
+    ensures normal resource_borrowed(user_data);
+    ensures normal resource_return_none();
+};
+
+extern fn unpack_profile_sample_location_index_entry(reader: ptr<mut, u8>,
+                                                     index: usize,
+                                                     user_data: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(index);
+    ensures normal resource_borrowed(user_data);
+    ensures normal resource_return_none();
+};
+
+extern fn unpack_profile_sample_locations_start_index(reader: ptr<mut, u8>,
+                                                      index: usize,
+                                                      user_data: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(index);
+    ensures normal resource_borrowed(user_data);
+    ensures normal resource_return_none();
+};
+
+extern fn unpack_profile_sample_locations_length(reader: ptr<mut, u8>,
+                                                 index: usize,
+                                                 user_data: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(index);
+    ensures normal resource_borrowed(user_data);
+    ensures normal resource_return_none();
+};
+
+extern fn unpack_profile_sample_values_entry(reader: ptr<mut, u8>,
+                                             index: usize,
+                                             user_data: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(index);
+    ensures normal resource_borrowed(user_data);
+    ensures normal resource_return_none();
+};
+
+extern fn unpack_profile_sample_attributes_entry(reader: ptr<mut, u8>,
+                                                 index: usize,
+                                                 user_data: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(reader);
+    ensures normal resource_borrowed(index);
+    ensures normal resource_borrowed(user_data);
+    ensures normal resource_return_none();
+};

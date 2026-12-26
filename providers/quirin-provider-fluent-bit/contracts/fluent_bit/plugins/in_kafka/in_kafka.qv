@@ -32,3 +32,16 @@ contract {
     quant live #in_context: flb_in_kafka_config.opaque |-> #released;
     quant live #in_context: flb_in_kafka_config.sasl_mechanism |-> #released;
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f:
+// - `in_kafka_resume` (`plugins/in_kafka/in_kafka.c:489-494`): resumes the
+//   Kafka collector `ctx->coll_fd`; borrows `data` and `config`.
+
+extern fn in_kafka_resume(data: ptr<mut, u8>,
+                          config: ptr<mut, u8>) -> unit
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(config);
+    ensures normal resource_return_none();
+};

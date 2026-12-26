@@ -118,3 +118,153 @@ contract {
     ensures normal resource_borrowed(allocate);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AN2):
+// - `preflight_root` (`src/flb_mp_preflight.c:94-97`, static, unique): no-op
+//   callback returning `0`. Borrows `budget`.
+// - `preflight_nil` (`:99-103`), `preflight_true` (`:105-109`),
+//   `preflight_false` (`:111-115`, all static, unique): unconditionally write
+//   `*object = 0` and return `0`. Borrow `budget` and `object`.
+// - `preflight_str` (`:177-182`), `preflight_bin` (`:184-189`),
+//   `preflight_ext` (`:191-199`, all static, unique): unconditionally write
+//   `*object = 0`, validate length (`preflight_ext`), and delegate to
+//   `preflight_zone(budget, 0, 0)`. Borrow all arguments.
+// - `preflight_array` (`:201-208`), `preflight_map` (`:210-217`, static,
+//   unique): unconditionally write `*object = 0`, check `count` against
+//   `budget->limit`, and charge `budget` via `preflight_zone`. Borrow all
+//   arguments.
+// - `preflight_array_item` (`:219-226`), `preflight_map_item` (`:228-235`,
+//   static, unique): check `budget->objects >= budget->object_limit`,
+//   increment `budget->objects`, and return `0` or `-1`. Borrow all arguments.
+extern fn preflight_root(budget: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(budget);
+    ensures normal resource_return_none();
+};
+
+extern fn preflight_nil(budget: ptr<mut, u8>,
+                        object: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(budget);
+    ensures normal resource_borrowed(object);
+    ensures normal resource_written(object);
+    ensures normal resource_return_none();
+};
+
+extern fn preflight_true(budget: ptr<mut, u8>,
+                         object: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(budget);
+    ensures normal resource_borrowed(object);
+    ensures normal resource_written(object);
+    ensures normal resource_return_none();
+};
+
+extern fn preflight_false(budget: ptr<mut, u8>,
+                          object: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(budget);
+    ensures normal resource_borrowed(object);
+    ensures normal resource_written(object);
+    ensures normal resource_return_none();
+};
+
+extern fn preflight_str(budget: ptr<mut, u8>,
+                        base: ptr<const, u8>,
+                        data: ptr<const, u8>,
+                        length: u32,
+                        object: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(budget);
+    ensures normal resource_borrowed(base);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_borrowed(object);
+    ensures normal resource_written(object);
+    ensures normal resource_return_none();
+};
+
+extern fn preflight_bin(budget: ptr<mut, u8>,
+                        base: ptr<const, u8>,
+                        data: ptr<const, u8>,
+                        length: u32,
+                        object: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(budget);
+    ensures normal resource_borrowed(base);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_borrowed(object);
+    ensures normal resource_written(object);
+    ensures normal resource_return_none();
+};
+
+extern fn preflight_ext(budget: ptr<mut, u8>,
+                        base: ptr<const, u8>,
+                        data: ptr<const, u8>,
+                        length: u32,
+                        object: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(budget);
+    ensures normal resource_borrowed(base);
+    ensures normal resource_borrowed(data);
+    ensures normal resource_borrowed(length);
+    ensures normal resource_borrowed(object);
+    ensures normal resource_written(object);
+    ensures normal resource_return_none();
+};
+
+extern fn preflight_array(budget: ptr<mut, u8>,
+                          count: u32,
+                          object: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(budget);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_borrowed(object);
+    ensures normal resource_written(object);
+    ensures normal resource_return_none();
+};
+
+extern fn preflight_map(budget: ptr<mut, u8>,
+                        count: u32,
+                        object: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(budget);
+    ensures normal resource_borrowed(count);
+    ensures normal resource_borrowed(object);
+    ensures normal resource_written(object);
+    ensures normal resource_return_none();
+};
+
+extern fn preflight_array_item(budget: ptr<mut, u8>,
+                               container: ptr<mut, u8>,
+                               object: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(budget);
+    ensures normal resource_borrowed(container);
+    ensures normal resource_borrowed(object);
+    ensures normal resource_return_none();
+};
+
+extern fn preflight_map_item(budget: ptr<mut, u8>,
+                             container: ptr<mut, u8>,
+                             key: i32,
+                             value: i32) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(budget);
+    ensures normal resource_borrowed(container);
+    ensures normal resource_borrowed(key);
+    ensures normal resource_borrowed(value);
+    ensures normal resource_return_none();
+};

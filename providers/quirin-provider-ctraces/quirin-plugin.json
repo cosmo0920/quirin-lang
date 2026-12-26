@@ -66,14 +66,17 @@
         "ctr_encode_msgpack_create",
         "ctr_encode_msgpack_destroy",
         "pack_attributes",
+        "pack_bytes",
         "pack_events",
         "pack_id",
         "pack_instrumentation_scope",
+        "pack_int64",
         "pack_kvlist",
         "pack_links",
         "pack_scope_spans",
         "pack_span",
         "pack_spans",
+        "pack_uint64",
         "pack_variant"
       ],
       "module": "ctraces/ctr_encode_msgpack.qv",
@@ -107,7 +110,9 @@
         "initialize_export_service_request",
         "initialize_instrumentation_scope",
         "initialize_resource_span",
+        "initialize_resource_spans",
         "initialize_scope_span",
+        "initialize_scope_spans",
         "initialize_span",
         "initialize_spans",
         "otel_span_set_attributes",
@@ -152,7 +157,8 @@
     {
       "functions": [
         "ctr_id_set",
-        "ctr_id_to_lower_base16"
+        "ctr_id_to_lower_base16",
+        "decode_hex_digit"
       ],
       "module": "ctraces/ctr_id.qv",
       "package": "checkers/ctraces-check"

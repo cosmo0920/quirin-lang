@@ -87,3 +87,15 @@ contract {
     ensures normal resource_borrowed(flags);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f
+// (`lib/cmetrics/src/cmt_decode_statsd.c:500-516`, static, unique definition
+// across the tree):
+// - `cmt_get_statsd_type`: read-only inspection of `str` returning the StatsD
+//   metric type enum (`int`). Borrows `str`.
+extern fn cmt_get_statsd_type(str: ptr<mut, u8>) -> i32
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(str);
+    ensures normal resource_return_none();
+};

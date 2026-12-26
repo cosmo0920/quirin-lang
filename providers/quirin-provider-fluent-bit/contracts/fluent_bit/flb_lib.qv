@@ -180,3 +180,44 @@ contract {
     ensures normal resource_borrowed(ctx);
     ensures normal resource_return_none();
 };
+
+// Audited against Fluent Bit da48bebbd878116853252914d9766491449e770f (Card AN1):
+// - `in_instance_get` (`src/flb_lib.c:82-96`, static inline, unique across
+//   tree): read-only lookup of input instance by `ffd` in `ctx->config->inputs`,
+//   returning a `ctx`-owned `struct flb_input_instance *` or `NULL`; borrows
+//   `ctx` and `ffd`.
+// - `out_instance_get` (`src/flb_lib.c:98-112`, static inline, unique across
+//   tree): read-only lookup of output instance by `ffd` in
+//   `ctx->config->outputs`, returning a `ctx`-owned `struct flb_output_instance *`
+//   or `NULL`; borrows `ctx` and `ffd`.
+// - `filter_instance_get` (`src/flb_lib.c:114-128`, static inline, unique across
+//   tree): read-only lookup of filter instance by `ffd` in
+//   `ctx->config->filters`, returning a `ctx`-owned `struct flb_filter_instance *`
+//   or `NULL`; borrows `ctx` and `ffd`.
+
+extern fn in_instance_get(ctx: ptr<mut, u8>,
+                          ffd: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(ffd);
+    ensures normal resource_return_borrowed_from(ctx, nullable);
+};
+
+extern fn out_instance_get(ctx: ptr<mut, u8>,
+                           ffd: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(ffd);
+    ensures normal resource_return_borrowed_from(ctx, nullable);
+};
+
+extern fn filter_instance_get(ctx: ptr<mut, u8>,
+                              ffd: i32) -> ptr<mut, u8>
+contract {
+    requires resource_contract_v1;
+    ensures normal resource_borrowed(ctx);
+    ensures normal resource_borrowed(ffd);
+    ensures normal resource_return_borrowed_from(ctx, nullable);
+};
