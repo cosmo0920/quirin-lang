@@ -22,7 +22,7 @@ decides every row against the Lean `lower`, and
 `compiler/tests/source_task_trace_vectors.rs` renders every row to source text
 and compares the compiler's acceptance and reference trace.
 
-Tables: `short_a..` every body of at most three statements over the names bound
+Tables: `short_0..` every body of at most three statements over the names bound
 so far (exhaustive); `accepted_*` random accepted bodies; `defective_*` one edit
 away from an accepted body; `named` hand-picked boundaries.
 

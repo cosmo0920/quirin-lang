@@ -1,0 +1,19 @@
+# full run
+caught   lowering_drop_is_forgotten: exit 101; 68 of 430 rows differ from the Lean lowering; first: short_0
+caught   lowering_payload_is_zero: exit 101; 67 of 430 rows differ from the Lean lowering; first: short_41
+caught   lowering_spawns_the_first_worker: exit 101; 32 of 430 rows differ from the Lean lowering; first: short_41
+caught   checker_accepts_an_unsettled_exit: exit 101; 
+caught   reference_joins_before_the_result: exit 101; 
+caught   lean_spawn_keeps_the_moved_name: exit 1; 7 vector theorems false
+caught   lean_join_before_the_child_events: exit 1; 7 vector theorems false
+caught   lean_return_ignores_live_names: exit 1; 6 vector theorems false
+baseline rust: exit 0
+baseline lean: exit 0
+exit 0
+
+# rerun of two mutants after the harness learned to print the panic
+caught   checker_accepts_an_unsettled_exit: exit 101; compiler/tests/source_task_trace_vectors.rs:264:33: short_1: reference exit retains buffer custody or unjoined observations at 0..0
+caught   reference_joins_before_the_result: exit 101; compiler/tests/source_task_trace_vectors.rs:274:13: assertion `left == right` failed: short_41: trace relation violation 17 (CompletionOrder { child: 1 })
+baseline rust: exit 0
+baseline lean: exit 0
+exit 0

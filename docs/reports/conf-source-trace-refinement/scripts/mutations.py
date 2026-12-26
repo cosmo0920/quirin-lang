@@ -107,7 +107,9 @@ def rust():
     text = run.stdout + run.stderr
     ran = "running 1 test" in text
     found = re.search(r"(\d+ of \d+ rows differ[^;]*; first:\n[^:]*)", text)
-    return run.returncode, ran, found[1].replace("\n", " ") if found else ""
+    panic = re.search(r"panicked at ([^\n]*\n[^\n]*)", text)
+    detail = found or panic
+    return run.returncode, ran, detail[1].replace("\n", " ")[:300] if detail else ""
 
 
 def lean():

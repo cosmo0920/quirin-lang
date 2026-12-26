@@ -1,0 +1,120 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "CONF-SOURCE-TRACE-REFINEMENT",
+  "base": "68ec4a45e",
+  "measured_tip": "71b7305e3",
+  "increment_paragraph": "**A source-to-trace theorem for a task fragment (CONF-SOURCE-TRACE-REFINEMENT).** [The report](../../reports/conf-source-trace-refinement/README.md) plans the source-to-trace and trace-to-C theorems for rows R01 to R05 and R07 and proves a first slice. For every program of a straight-line scoped-task fragment (allocate, spawn with one owned move, join, read, drop), Lean proves that an accepted program's all-success trace passes the F02 order check. The compiled route is compared with the Lean lowering on 430 generated programs. This is not a refinement of the Rust code or of the C. No compiler behaviour, verdict or row changed; 13 follow-ups carry the split.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "CONF-SOURCE-TRACE-REFINEMENT",
+      "operation": "amend",
+      "source": "docs/reports/conf-source-trace-refinement/README.md",
+      "text": "AMENDED by card CONF-SOURCE-TRACE-REFINEMENT: the first task-route slice is proved. QCore.SourceTaskTrace.accepted_program_trace_is_ordered covers every program of a straight-line owned-transfer fragment (all-success runs, F02 checkOrder), and compiler/tests/source_task_trace_vectors.rs compares the compiled route with the Lean lowering on 430 vectors; Rust-Lean correspondence stays a premise and nothing is claimed of the emitted C. What remains is the split registered by this card: TASK-TRACE-FAILURE-SCRIPTS, TASK-TRACE-LOANS-WRITES, TASK-TRACE-MODULE-MODEL, TASK-TRACE-LEDGER-ACCEPTANCE, TASK-TRACE-SOURCE-GRAMMAR, TASK-TRACE-EMITTED-EVENTS (R02), AXIS-DECLARATION-VECTORS and AXIS-DECLARATION-GRAMMAR (R05), SCALAR-CALLS-TYPE-SOUNDNESS (R04), LITERAL-READER-THEOREM and LITERAL-C-RENDERING (R07), MUTEX-SOURCE-TRACE-FRAGMENT (R03), LIVENESS-SOURCE-TRACE-FRAGMENT (R01, after CONF-LIFETIME-SOURCE-LOWERING). This entry closes when those do."
+    },
+    {
+      "id": "TASK-TRACE-FAILURE-SCRIPTS",
+      "operation": "register",
+      "title": "The source-to-trace theorem covers all-success runs only",
+      "text": "Row R02, task route step 1. QCore.SourceTaskTrace.lower gives the trace of the run in which every allocation and creation succeeds, and QCore.TaskTraceMonitor's guard refuses failure events. DISCHARGE: lower takes a script of refused allocations and creations and the fragment gains typed worker errors; the monitor admits those events; checkOrder t = 0 is proved for every accepted program and script; vectors compare the scripted reference run, with a mutation caught.",
+      "source": "docs/reports/conf-source-trace-refinement/README.md",
+      "recorded_by": "CONF-SOURCE-TRACE-REFINEMENT"
+    },
+    {
+      "id": "TASK-TRACE-LOANS-WRITES",
+      "operation": "register",
+      "title": "The source-to-trace fragment has no write, read loan or write lease",
+      "text": "Row R02, task route step 2. DISCHARGE: the fragment and QCore.TaskTraceMonitor gain buffer writes, shared read loans and range write leases, the order theorem is proved for the larger fragment, and vectors bind it to the compiled route with a mutation caught. Events outside the F02 alphabet (constraint 15n) stay refused by name or are added by CT03's conservativity method.",
+      "source": "docs/reports/conf-source-trace-refinement/README.md",
+      "recorded_by": "CONF-SOURCE-TRACE-REFINEMENT"
+    },
+    {
+      "id": "TASK-TRACE-MODULE-MODEL",
+      "operation": "register",
+      "title": "No Lean definition of the lowered TaskModule or its run",
+      "text": "Row R02, task route step 3. QCore.SourceTaskTrace goes from the source program to the trace directly, so the lowered control-flow graph is not an object of any theorem. DISCHARGE: a Lean TaskModule for straight lines and success/failure matches, its acceptance and its run, and a proof that lower p = some t exactly when the module of p is accepted and its all-success run is t; vectors compare the lowered module itself.",
+      "source": "docs/reports/conf-source-trace-refinement/README.md",
+      "recorded_by": "CONF-SOURCE-TRACE-REFINEMENT"
+    },
+    {
+      "id": "TASK-TRACE-LEDGER-ACCEPTANCE",
+      "operation": "register",
+      "title": "ScopedTaskLedger acceptance is not one Lean definition",
+      "text": "Row R02, task route step 4. Lean models custody transfer, handles and owned slots separately (QCore.ScopedTasks, TaskExecution, OwnedTaskExecution); no definition composes them as check_task_module does, so the source theorem's predicate is F02's order check, not ledger acceptance. DISCHARGE: one Lean ledger with the steps of ScopedTaskLedger, and a proof that every accepted fragment program's steps are admitted and leave it empty at exit; vectors over ledger steps.",
+      "source": "docs/reports/conf-source-trace-refinement/README.md",
+      "recorded_by": "CONF-SOURCE-TRACE-REFINEMENT"
+    },
+    {
+      "id": "TASK-TRACE-SOURCE-GRAMMAR",
+      "operation": "register",
+      "title": "The source-to-trace theorem starts at an AST, not at tokens",
+      "text": "Row R02, task route step 5. The rendering from the Lean AST to source text is test code. The compiler also admits a consumed name bound again in a nested success arm, which lower refuses (compiler/tests/source_task_trace_vectors.rs shadowing_in_a_nested_arm_is_outside_the_fragment). DISCHARGE: a Lean parser from tokens to the fragment's Program with a proof that it inverts the printer, renaming shadowed binders, bound to lower_source_tasks by token vectors.",
+      "source": "docs/reports/conf-source-trace-refinement/README.md",
+      "recorded_by": "CONF-SOURCE-TRACE-REFINEMENT"
+    },
+    {
+      "id": "TASK-TRACE-EMITTED-EVENTS",
+      "operation": "register",
+      "title": "No model relates the emitted C task runtime to the trace",
+      "text": "Row R02, task route step 6. DISCHARGE: a Lean model of the emitted runtime's start, collect and log functions (task_c_emit.rs) with an abstract interleaving semantics, and a proof that every observation of an accepted module's emitted program relates to its reference trace. Clang, C11 thread semantics and libc stay declared premises and the row names them.",
+      "source": "docs/reports/conf-source-trace-refinement/README.md",
+      "recorded_by": "CONF-SOURCE-TRACE-REFINEMENT"
+    },
+    {
+      "id": "AXIS-DECLARATION-VECTORS",
+      "operation": "register",
+      "title": "Axis declaration validation is bound to Lean by example rows only",
+      "text": "Row R05, first of two. SourceValidation.collectErrors has soundness and completeness theorems, but StaticEnvironment::check_all is tied to it by matching examples. CONF-04 recorded that decision-vectors/1 cannot carry a list; nested ctor arguments (cons, nil) can, as source_task_trace.vectors.json shows. Declaration names are strings in Lean and need natural-number names in the vectors or a generator extension. DISCHARGE: vectors over every declaration list up to a stated length compare error kinds, positions and order, with a mutation of either loop caught.",
+      "source": "docs/reports/conf-source-trace-refinement/README.md",
+      "recorded_by": "CONF-SOURCE-TRACE-REFINEMENT"
+    },
+    {
+      "id": "AXIS-DECLARATION-GRAMMAR",
+      "operation": "register",
+      "title": "No Lean grammar for the dimension and quant axis declarations",
+      "text": "Row R05, second of two, after AXIS-DECLARATION-VECTORS. DISCHARGE: a Lean parser from tokens to List Decl for the forms of crates/qcore-frontend/src/parser.rs, proved to invert a printer; a proof that a declaration text is accepted exactly when collectErrors is empty on its parse; a model of the slice buffer frontend.rs rebuilds, with a proof that each error index maps to its own declaration; token vectors. The lexer and the Rust correspondence stay premises.",
+      "source": "docs/reports/conf-source-trace-refinement/README.md",
+      "recorded_by": "CONF-SOURCE-TRACE-REFINEMENT"
+    },
+    {
+      "id": "SCALAR-CALLS-TYPE-SOUNDNESS",
+      "operation": "register",
+      "title": "No type soundness theorem for any source checker",
+      "text": "Row R04. QCore.ScalarCalls has an evaluation relation and rule lemmas, but no typing judgment over its programs. DISCHARGE: a Lean checker for the scalar-calls fragment and a proof that a checked, non-recursive program returns a value of its declared type or faults by a named arithmetic rule; vectors against source.scalar-calls.v1, with a mutation caught. Whole-compiler refinement stays open.",
+      "source": "docs/reports/conf-source-trace-refinement/README.md",
+      "recorded_by": "CONF-SOURCE-TRACE-REFINEMENT"
+    },
+    {
+      "id": "LITERAL-READER-THEOREM",
+      "operation": "register",
+      "title": "The Lean literal range rule covers i32 and i128 only",
+      "text": "Row R07. DISCHARGE: one Lean reader from sign and digits to a value for every integer type and recorded width over ScalarTypes.fits, proved exact at both extrema and refusing one past each, bound by vectors to the integer reading sites CONF-19 listed. Float literals stay outside.",
+      "source": "docs/reports/conf-source-trace-refinement/README.md",
+      "recorded_by": "CONF-SOURCE-TRACE-REFINEMENT"
+    },
+    {
+      "id": "LITERAL-C-RENDERING",
+      "operation": "register",
+      "title": "No theorem states that a rendered C integer literal denotes its value",
+      "text": "Row R07. DISCHARGE: a Lean model of c_i32 (c_emit.rs) and scalar_types::c_literal, and a proof that the rendered expression evaluates to the literal at its type, each minimum included, under a declared reading of C constant expressions; vectors compare the rendered text.",
+      "source": "docs/reports/conf-source-trace-refinement/README.md",
+      "recorded_by": "CONF-SOURCE-TRACE-REFINEMENT"
+    },
+    {
+      "id": "MUTEX-SOURCE-TRACE-FRAGMENT",
+      "operation": "register",
+      "title": "No source-to-trace theorem on the mutex route",
+      "text": "Row R03. DISCHARGE: a Lean source fragment with one mutex and one with-lock body per worker, a lowering to QCore.Concurrency.MutexInvariant events, a proof that every accepted program's trace runs, and vectors against source.mutex.guard.v1 with a mutation caught.",
+      "source": "docs/reports/conf-source-trace-refinement/README.md",
+      "recorded_by": "CONF-SOURCE-TRACE-REFINEMENT"
+    },
+    {
+      "id": "LIVENESS-SOURCE-TRACE-FRAGMENT",
+      "operation": "register",
+      "title": "No source-to-trace theorem on the generation-liveness route",
+      "text": "Row R01. Blocked by CONF-LIFETIME-SOURCE-LOWERING: no source reaches check_concurrent. DISCHARGE: once that lowering exists, a Lean lowering for its grammar and a proof that every accepted program's trace passes QCore.Concurrency.run, bound by vectors with a mutation caught.",
+      "source": "docs/reports/conf-source-trace-refinement/README.md",
+      "recorded_by": "CONF-SOURCE-TRACE-REFINEMENT"
+    }
+  ]
+}
