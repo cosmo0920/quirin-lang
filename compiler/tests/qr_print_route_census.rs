@@ -79,6 +79,7 @@ fn variant(checked: &CheckedSourceModule) -> &'static str {
         CheckedSourceModule::ScopedTasks(_) => "ScopedTasks",
         CheckedSourceModule::BitfieldTasks(_) => "BitfieldTasks",
         CheckedSourceModule::CheckedMutexGuards(_) => "CheckedMutexGuards",
+        CheckedSourceModule::TaskMutexShare(_) => "TaskMutexShare",
         CheckedSourceModule::CheckedEpochBound(_) => "CheckedEpochBound",
         CheckedSourceModule::ComposedEpochTasks(_) => "ComposedEpochTasks",
         CheckedSourceModule::ExternCalls(_) => "ExternCalls",

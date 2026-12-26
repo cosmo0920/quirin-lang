@@ -45,10 +45,10 @@ This module states what that composition establishes.
 The ledger's own rules (reservation, commit, completion, join, scope exit)
 are the unedited Rust ledger's, tested on the composed traces; §4 abstracts
 the ledger's custody as a list of `(buffer, custodian)` pairs, and that
-correspondence is maintained by review (constraint 28). No source spelling
-exists for any of this yet (`MUTEX-SHARE-CROSS-TASK-BUFFER-SOURCE`), no C is
-emitted, and nothing is claimed about contention, data races, deadlock or
-the C memory model. -/
+correspondence is maintained by review (constraint 28). The source spelling
+is `QCore.TaskMutexShareSource`'s and the C rendering's control flow is
+`QCore.TaskMutexEmission`'s. Nothing is claimed about contention, data races,
+deadlock or the C memory model. -/
 
 namespace QCore.TaskMutexShare
 

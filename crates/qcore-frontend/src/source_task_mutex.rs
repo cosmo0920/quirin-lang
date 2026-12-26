@@ -25,6 +25,7 @@
 //! [`check_task_mutex_share`]. The module is admitted only when every path is.
 //!
 //! ```text
+//! module     ::= one "concurrency checked;" marker, one entry, and workers the entry spawns
 //! entry      ::= "fn" NAME "(" ")" "->" ("i32" | "unit") [effects] "{" stmt* [return] "}"
 //! stmt       ::= "let" B "=" "qcore_buffer_new" "(" INT ")" "?" ";"   -- fallible: AllocError
 //!              | "let" M "=" "mutex" "guards" B ";"                     -- Protect
@@ -88,24 +89,35 @@
 //!
 //! # What this does not do
 //!
-//! It is a **check-only** frontend lowering: no C is emitted, no native run is
-//! made, and nothing is claimed about contention, data races in C, deadlock or
-//! the C memory model. The driver does not select it yet — a module spelling
-//! `mutex guards` beside `spawn` still reaches `source.mutex.guard.v1` in
-//! `compile_files` and is refused there by name, unchanged — so the CLI
-//! publishes nothing for these modules (successor
-//! `MUTEX-SHARE-CROSS-TASK-BUFFER-ROUTE`). The Buffer's payload is one
-//! whole-payload atom, as in `task_mutex_share`; payload values are not
-//! modelled, so a `qcore_buffer_new` operand is read only as a literal.
-use std::collections::BTreeMap;
+//! It emits no C itself, and nothing is claimed about contention, data races in
+//! C, deadlock or the C memory model. The Buffer's payload is one whole-payload
+//! atom, as in `task_mutex_share`; payload values are not modelled, so a
+//! `qcore_buffer_new` operand is read only as an `i32` literal.
+//!
+//! # The compile route (card `MUTEX-SHARE-CROSS-TASK-BUFFER-ROUTE`)
+//!
+//! `compile_files` lowers a module here on `source.task-mutex.v1` exactly when
+//! [`selects_task_mutex_route`] holds: the module spells a mutex generation
+//! beside a task expression **and** one of its functions lowers as this
+//! grammar's entry. Every other module — one without a spawn, or one with any
+//! statement, capture, parameter or effect outside the grammar — keeps the
+//! route it had, `source.mutex.guard.v1`, and that route's refusal. A module
+//! inside the grammar that a checker refuses is refused here, at the checker's
+//! own code and span. [`CheckedTaskMutexModule::recheck`] rechecks every
+//! path's certificate and the path plan itself, and
+//! [`CheckedTaskMutexModule::program`] hands the paths to
+//! `qcore_core::task_mutex_c_emit`.
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::frontend::*;
 use crate::lexer::{Span, Symbol, Token, TokenKind};
 use qcore_core::mutex_invariant::{InvariantWitness, MutexId};
 use qcore_core::scoped_tasks::ROOT_TASK;
+use qcore_core::task_mutex_c_emit::{CertifiedTrace, TaskMutexProgram};
 use qcore_core::task_mutex_share::{
     BufferAccess, BufferId, ComposedEvent, ComposedScope, ComposedTask, MutexShare,
-    TaskMutexShareCertificate, TaskMutexShareRefusal, check_task_mutex_share, project_mutex_event,
+    TaskMutexShareCertificate, TaskMutexShareRecheckError, TaskMutexShareRefusal,
+    check_task_mutex_share, project_mutex_event, recheck_task_mutex_share_certificate,
 };
 use qcore_core::transfer::{
     AdmittedTransfer, ShareProtocol, TransferKind, TransferMode, admits_capture,
@@ -116,13 +128,24 @@ const ROOT: ComposedTask = ROOT_TASK as ComposedTask;
 /// The worker parameter type a `share … under …` capture delivers.
 pub const SHARED_BUFFER_TYPE: &str = "shared<Buffer>";
 
-/// Select this lowering: a module that declares a mutex generation **and**
-/// spells a task expression. Syntactic only; it grants nothing.
-///
-/// `compile_files` does not call this yet: such a module is still routed to
-/// `source.mutex.guard.v1` and refused there.
+/// A module that declares a mutex generation **and** spells a task expression.
+/// Syntactic only; it grants nothing.
 pub fn has_source_task_mutex(source: &SourceProgram) -> bool {
     crate::source_mutex::has_source_mutex(source) && !source.task_expressions().is_empty()
+}
+
+/// The driver's selector for `source.task-mutex.v1`: [`has_source_task_mutex`],
+/// and some function of the module lowers as this grammar's entry. It decides
+/// shape only and no admission: a selected module still has every path checked.
+/// A module outside the grammar is not selected, so it keeps its earlier route
+/// and that route's refusal.
+pub fn selects_task_mutex_route(source: &SourceProgram) -> bool {
+    has_source_task_mutex(source)
+        && source
+            .declarations
+            .iter()
+            .filter(|declaration| declaration.value.kind == DeclarationKind::Function)
+            .any(|declaration| lower_source_task_mutex(source, &declaration.value.name).is_ok())
 }
 
 /// Which edge ends a CFG path.
@@ -166,6 +189,13 @@ pub struct LoweredTaskMutexModule {
     pub generations: Vec<(String, MutexId, BufferId)>,
     /// The fallible sites, in source order.
     pub fallible_sites: Vec<PathExit>,
+    /// The value each Buffer is allocated with.
+    pub initial: BTreeMap<BufferId, i32>,
+    /// The entry's `return INT;` value, or `None` for a `unit` entry.
+    pub result: Option<i32>,
+    /// The source functions whose bodies the paths contain: the entry and
+    /// every worker it spawns.
+    pub functions: BTreeSet<String>,
     /// Fallback span for a refusal that names no event.
     pub entry_span: Span,
 }
@@ -176,6 +206,78 @@ pub struct CheckedTaskMutexModule {
     pub lowered: LoweredTaskMutexModule,
     /// One certificate per path, in [`LoweredTaskMutexModule::paths`] order.
     pub certificates: Vec<TaskMutexShareCertificate>,
+}
+
+/// Why a checked module's published evidence does not hold of its paths.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TaskMutexModuleRecheckError {
+    /// The paths are not exactly the normal exit and every fallible site's
+    /// failure edge, each under both schedules, with one certificate each.
+    PathPlan,
+    /// The certificate of the path at this index does not recheck.
+    Path {
+        index: usize,
+        error: TaskMutexShareRecheckError,
+    },
+}
+
+/// The paths a lowering with these fallible sites has, in order. Lean twin:
+/// `QCore.TaskMutexShareSource.paths`.
+fn path_plan(sites: &[PathExit]) -> impl Iterator<Item = (PathExit, ChildSchedule)> + '_ {
+    std::iter::once(PathExit::Normal)
+        .chain(sites.iter().copied())
+        .flat_map(|exit| {
+            [ChildSchedule::AfterSpawn, ChildSchedule::BeforeJoin].map(|schedule| (exit, schedule))
+        })
+}
+
+impl CheckedTaskMutexModule {
+    /// Recheck the published evidence: the paths are the whole path plan of
+    /// the fallible sites, and every path's certificate rechecks against that
+    /// path's own trace.
+    pub fn recheck(&self) -> Result<(), TaskMutexModuleRecheckError> {
+        let paths = &self.lowered.paths;
+        if self.certificates.len() != paths.len()
+            || !path_plan(&self.lowered.fallible_sites)
+                .eq(paths.iter().map(|path| (path.exit, path.schedule)))
+        {
+            return Err(TaskMutexModuleRecheckError::PathPlan);
+        }
+        for (index, (path, certificate)) in paths.iter().zip(&self.certificates).enumerate() {
+            recheck_task_mutex_share_certificate(&path.events, certificate)
+                .map_err(|error| TaskMutexModuleRecheckError::Path { index, error })?;
+        }
+        Ok(())
+    }
+
+    /// What `qcore_core::task_mutex_c_emit` renders: the paths whose children
+    /// run directly after their spawns, the normal exit first and then one
+    /// failure path per fallible site, in source order. `None` when the module
+    /// has no normal path, which the lowering never produces.
+    #[must_use]
+    pub fn program(&self) -> Option<TaskMutexProgram> {
+        let mut rendered = self
+            .lowered
+            .paths
+            .iter()
+            .zip(&self.certificates)
+            .filter(|(path, _)| path.schedule == ChildSchedule::AfterSpawn);
+        let trace =
+            |(path, certificate): (&TaskMutexPath, &TaskMutexShareCertificate)| CertifiedTrace {
+                events: path.events.clone(),
+                certificate: certificate.clone(),
+            };
+        let normal = rendered
+            .next()
+            .filter(|(path, _)| path.exit == PathExit::Normal)
+            .map(trace)?;
+        Some(TaskMutexProgram {
+            normal,
+            failures: rendered.map(trace).collect(),
+            initial: self.lowered.initial.clone(),
+            result: self.lowered.result,
+        })
+    }
 }
 
 fn failure(span: Span, message: impl Into<String>) -> SourceDiagnostic {
@@ -283,6 +385,8 @@ struct Lowering {
     next_guard: u32,
     next_task: ComposedTask,
     next_scope: ComposedScope,
+    initial: BTreeMap<BufferId, i32>,
+    functions: BTreeSet<String>,
     /// What the entry's effect row admits.
     effects: EntryEffects,
 }
@@ -413,9 +517,24 @@ fn lower(source: &SourceProgram, entry: &str) -> Result<LoweredTaskMutexModule, 
         .declarations
         .first()
         .map_or(Span { start: 0, end: 0 }, |declaration| declaration.span);
+    // The task route's own rule: a module that spawns carries one marker.
+    let markers = source
+        .declarations
+        .iter()
+        .filter(|declaration| declaration.value.kind == DeclarationKind::ConcurrencyProfile)
+        .count();
+    if markers != 1 {
+        return Err(failure(
+            module_span,
+            "the task-mutex lowering requires exactly one `concurrency checked;` marker",
+        ));
+    }
     let mut entry_declaration = None;
     let mut workers = BTreeMap::new();
     for declaration in &source.declarations {
+        if declaration.value.kind == DeclarationKind::Function {
+            plain_function(source, declaration)?;
+        }
         match declaration.value.kind {
             DeclarationKind::ConcurrencyProfile => {}
             DeclarationKind::Function if declaration.value.name == entry => {
@@ -442,11 +561,6 @@ fn lower(source: &SourceProgram, entry: &str) -> Result<LoweredTaskMutexModule, 
             format!("entry function `{entry}` has no source body in this module"),
         ));
     };
-    if let Some(refusal) =
-        crate::source_contract_gate::first_refusal(declaration.value.function_contract.as_ref())
-    {
-        return Err(refusal);
-    }
     if !declaration.value.parameters.is_empty() {
         return Err(failure(
             declaration.span,
@@ -489,6 +603,7 @@ fn lower(source: &SourceProgram, entry: &str) -> Result<LoweredTaskMutexModule, 
         Some((last, rest)) if matches!(last.value, StatementKind::Return) => (Some(last), rest),
         _ => (None, statements),
     };
+    let mut result = None;
     if let Some(last) = last {
         let tokens = header_tokens(source, last.span);
         let shape_ok = if returns_i32 {
@@ -501,6 +616,9 @@ fn lower(source: &SourceProgram, entry: &str) -> Result<LoweredTaskMutexModule, 
                 last.span,
                 "the task-mutex entry ends with `return INT;` (an `i32` entry) or `return;`",
             ));
+        }
+        if returns_i32 {
+            result = Some(i32_literal(tokens.get(1), last.span)?);
         }
     } else if returns_i32 {
         return Err(failure(
@@ -518,29 +636,97 @@ fn lower(source: &SourceProgram, entry: &str) -> Result<LoweredTaskMutexModule, 
         ));
     }
 
-    let mut paths = Vec::new();
-    for exit in std::iter::once(PathExit::Normal).chain(state.fallible_sites.iter().copied()) {
-        for schedule in [ChildSchedule::AfterSpawn, ChildSchedule::BeforeJoin] {
-            paths.push(emit_path(&state.steps, exit, schedule));
-        }
+    // A path contains the entry and every worker it spawns. A function no path
+    // contains would be published unchecked.
+    if let Some((worker, declaration)) = workers
+        .iter()
+        .find(|(worker, _)| !state.functions.contains(*worker))
+    {
+        return Err(failure(
+            declaration.span,
+            format!("`{worker}` is never spawned, so no checked path contains its body"),
+        ));
     }
+
+    let paths = path_plan(&state.fallible_sites)
+        .map(|(exit, schedule)| emit_path(&state.steps, exit, schedule))
+        .collect();
+    state.functions.insert(entry.to_owned());
     Ok(LoweredTaskMutexModule {
         entry: entry.to_owned(),
         paths,
         buffers: state.all_buffers,
         generations: state.all_generations,
         fallible_sites: state.fallible_sites,
+        initial: state.initial,
+        result,
+        functions: state.functions,
         entry_span: declaration.span,
     })
 }
 
+/// A decimal literal of the route's one value type.
+fn i32_literal(token: Option<&Token>, span: Span) -> Result<i32, SourceDiagnostic> {
+    match token.map(|token| &token.kind) {
+        Some(TokenKind::Integer(text)) => text.parse().ok(),
+        _ => None,
+    }
+    .ok_or_else(|| failure(span, "a literal on this route is a decimal `i32`"))
+}
+
+/// A function of this grammar starts `fn NAME (`, so it has no generic
+/// parameters, and carries no contract, attribute or alias; its name is not
+/// one the owned-buffer profile reserves.
+fn plain_function(
+    source: &SourceProgram,
+    declaration: &Located<SourceDeclaration>,
+) -> Result<(), SourceDiagnostic> {
+    let value = &declaration.value;
+    if let Some(refusal) =
+        crate::source_contract_gate::first_refusal(value.function_contract.as_ref())
+    {
+        return Err(refusal);
+    }
+    let tokens = header_tokens(source, declaration.span);
+    let reserved = matches!(
+        value.name.as_str(),
+        "qcore_buffer_new"
+            | "qcore_buffer_read"
+            | "qcore_buffer_write"
+            | "qcore_stack_local"
+            | "qcore_stack_read"
+            | "qcore_raw_ptr"
+            | "qcore_error_payload"
+            | "AllocError"
+            | "ArithmeticError"
+    );
+    if !word(tokens.first(), "fn")
+        || name(tokens.get(1)) != Some(value.name.as_str())
+        || !symbol(tokens.get(2), Symbol::LeftParen)
+        || value.function_contract.is_some()
+        || value.c_ffi.is_some()
+        || value.platform_span.is_some()
+        || value.alias_of.is_some()
+        || reserved
+    {
+        return Err(failure(
+            declaration.span,
+            "a task-mutex function is `fn NAME(…)` with no generic parameter, contract, \
+             attribute, alias or reserved name",
+        ));
+    }
+    Ok(())
+}
+
 /// The entry's effect row: the names this route's statements require, and no
-/// other.
+/// other. It directly follows the result type.
 fn entry_effects(header: &[Token], span: Span) -> Result<EntryEffects, SourceDiagnostic> {
     let mut effects = EntryEffects::default();
-    let Some(start) = header.iter().position(|token| word(Some(token), "effects")) else {
+    // `fn NAME ( ) -> TYPE` is six tokens.
+    let start = 6;
+    if header.len() <= start {
         return Ok(effects);
-    };
+    }
     let bad = || {
         failure(
             span,
@@ -548,7 +734,8 @@ fn entry_effects(header: &[Token], span: Span) -> Result<EntryEffects, SourceDia
              throws<AllocError> and throws<SpawnError> only",
         )
     };
-    if !symbol(header.get(start + 1), Symbol::LeftBrace)
+    if !word(header.get(start), "effects")
+        || !symbol(header.get(start + 1), Symbol::LeftBrace)
         || !symbol(header.last(), Symbol::RightBrace)
     {
         return Err(bad());
@@ -862,8 +1049,10 @@ fn lower_alloc(
             format!("`{binding}` is already bound in this entry"),
         ));
     }
+    let initial = i32_literal(tokens.get(5), span)?;
     state.next_buffer += 1;
     let buffer = state.next_buffer;
+    state.initial.insert(buffer, initial);
     state.buffer_of.insert(binding.to_owned(), buffer);
     state.all_buffers.push((binding.to_owned(), buffer));
     state.fallible_sites.push(PathExit::AllocationFailed(span));
@@ -1094,6 +1283,7 @@ fn lower_spawn(
     let child = state.next_task;
     let body = lower_worker(source, declaration, child, &bound, state)?;
     state.handle_of.insert(binding.to_owned(), child);
+    state.functions.insert(worker.value.clone());
     state.fallible_sites.push(PathExit::SpawnFailed(span));
     state.steps.push(Step::Spawn {
         scope: scope_id,

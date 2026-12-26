@@ -344,6 +344,9 @@ fn run(arguments: Vec<String>) -> Result<(), String> {
                 qcore_compiler::SourceExecutionProfile::CheckedMutexGuardsV1 => {
                     "; checked mutex guards (Linux/macOS/Windows threads)"
                 }
+                qcore_compiler::SourceExecutionProfile::TaskMutexShareV1 => {
+                    "; source.task-mutex.v1: owned buffers shared with workers under a checked mutex; every path certified; the program runs the checked order (Linux/macOS/Windows threads)"
+                }
                 qcore_compiler::SourceExecutionProfile::FlatEpochBoundV1 => {
                     "; flat-epoch quantitative bound (checked accounting only, no emission)"
                 }

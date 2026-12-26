@@ -1,0 +1,25 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "MUTEX-SHARE-CROSS-TASK-BUFFER-ROUTE",
+ "base": "68ec4a45e",
+ "measured_tip": "c62eeaec5",
+ "profiles": [],
+ "increment_paragraph": "**MUTEX-SHARE-CROSS-TASK-BUFFER-ROUTE** ([report](../../reports/mutex-share-cross-task-buffer-route/README.md)). compile_files selects CONF-12's lowering of a task-route own<Buffer> shared with spawned workers under a checked mutex: route source.task-mutex.v1, one row ahead of source.mutex.guard.v1, profile TaskMutexShareV1, selected only for a module that spells a mutex generation beside a spawn and lowers in the grammar. It publishes one certificate per CFG path and child placement, each rechecked by a second kernel (recheck_task_mutex_share_certificate), and emits C11 (qcore_core::task_mutex_c_emit) whose plain, ASan/UBSan/LSan and failure-injected runs equal the reference execution of the checked path. The program realises one serial order by a turn protocol and is no evidence about contention. The lowering now refuses what it used to ignore: an unspawned function, a missing or repeated marker, a generic header and a literal outside i32. Lean: QCore.TaskMutexEmission models the emitter's control flow (everyExecutionIsACheckedTrace; not a refinement theorem about C), and QCore.RouteSelection proves that the new row takes modules from the mutex row only. In-grammar modules a checker refuses move from Q600 at the spawn to the checker's own code. CT46's record cites the composed leg and its proof leg; no stage moves. One Lean audit added (AuditTaskMutexEmission).",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "MUTEX-SHARE-CROSS-TASK-BUFFER-ROUTE",
+   "operation": "retire",
+   "why": "DISCHARGED (base 68ec4a45e): (1) driver route source.task-mutex.v1 ahead of source.mutex.guard.v1, execution profile TaskMutexShareV1, one published certificate per CFG path and child placement, each rechecked by recheck_task_mutex_share_certificate and the path plan by CheckedTaskMutexModule::recheck; the selector is has_source_task_mutex and that some function lowers in the grammar, so a module outside it keeps the mutex route's refusal; (2) C11 emission with plain and sanitized runs of every path, each allocation and creation failure injected, equal to interpret_task_mutex (compiler/tests/task_mutex_route.rs); (3) CT46's record names the composed leg and its proof leg (pinned by ct46s_record_names_the_composed_leg_and_its_proof_leg); (4) QCore.RouteSelection's table and record rules carry the row, with outside_the_task_mutex_shape_nothing_moves and the_task_mutex_row_takes_only_from_the_mutex_row, and the route tests, goldens and census matches are updated.",
+   "source": "docs/reports/mutex-share-cross-task-buffer-route/README.md"
+  },
+  {
+   "id": "MUTEX-SHARE-CROSS-TASK-BUFFER-CONCURRENT-EMISSION",
+   "operation": "register",
+   "title": "source.task-mutex.v1's emitted program realises one serial order",
+   "text": "Card MUTEX-SHARE-CROSS-TASK-BUFFER-ROUTE certifies every CFG path under two child placements (AfterSpawn, BeforeJoin) and emits C only for AfterSpawn: a turn protocol makes the creator wait for each child directly after creating it, so no native, sanitized or ThreadSanitizer run is evidence about contention, another interleaving or the C memory model. A source write also names no value, so the emitter stores a fixed fill. DISCHARGE: either an emission without the turn protocol, with a statement of which interleavings the checked model covers (the custody kernel's rules hold for every admitted trace, the mutex checker sees one order at a time), native and ThreadSanitizer runs with the mutex calls bound to pthread under a schedule in which two tasks contend for one generation, and a control whose removed lock is reported; or a recorded decision that this route's native evidence stays serial by construction, as card TSAN-ROWS-2 recorded for MUTEX-SHARE-CROSS-EMISSION-NO-CONTENTION.",
+   "source": "docs/reports/mutex-share-cross-task-buffer-route/README.md",
+   "recorded_by": "MUTEX-SHARE-CROSS-TASK-BUFFER-ROUTE"
+  }
+ ]
+}

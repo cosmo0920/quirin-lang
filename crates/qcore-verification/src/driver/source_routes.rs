@@ -41,7 +41,7 @@ use qcore_frontend::{
     source_bitfield_concurrency, source_composed, source_composed_tasks, source_epoch,
     source_epoch_tasks, source_event, source_extern, source_ffi, source_http, source_mutex,
     source_record, source_resource_calls, source_scalar_calls, source_socket, source_std_buffer,
-    source_std_io, source_std_rc, source_std_string, source_tasks,
+    source_std_io, source_std_rc, source_std_string, source_task_mutex, source_tasks,
 };
 
 use super::{
@@ -367,7 +367,7 @@ fn functions(program: &SourceProgram) -> usize {
 /// route. The last entry, the sequential route, always selects. Each entry's
 /// comment says why it stands where it does; the order is the one the
 /// if-chain had, entry for entry.
-pub(super) static SOURCE_ROUTES: [SourceRoute; 24] = [
+pub(super) static SOURCE_ROUTES: [SourceRoute; 25] = [
     SourceRoute {
         name: "source.quant-variant.v1",
         select: |parsed| {
@@ -473,6 +473,19 @@ pub(super) static SOURCE_ROUTES: [SourceRoute; 24] = [
         },
         source_only: true,
         closure: ClosureRule::Refuses(CLOSURE_ON_EPOCH),
+        records: RecordRule::refuses("Q600", SemanticPass::Concurrency),
+    },
+    // Card `MUTEX-SHARE-CROSS-TASK-BUFFER-ROUTE`: selected before the mutex
+    // route, which refuses every `spawn`, and only for a module inside this
+    // route's grammar, so it takes only modules that route refused and every
+    // other module keeps its route and refusal (Lean
+    // `QCore.RouteSelection.the_task_mutex_row_takes_only_from_the_mutex_row`).
+    SourceRoute {
+        name: "source.task-mutex.v1",
+        select: |parsed| Selection::of(source_task_mutex::selects_task_mutex_route(parsed)),
+        lower: super::task_mutex_route::compile_task_mutex_source,
+        source_only: true,
+        closure: ClosureRule::Refuses(CLOSURE_ON_MUTEX),
         records: RecordRule::refuses("Q600", SemanticPass::Concurrency),
     },
     // Selected before the task route: a `thread scope` alone also selects
@@ -1001,12 +1014,13 @@ mod tests {
     /// name each arm's guard refusal states. Pinned here and in Lean
     /// (`QCore.RouteSelection.driverTable`); an entry added to the table must
     /// be added to both.
-    const ORDER: [(&str, bool); 24] = [
+    const ORDER: [(&str, bool); 25] = [
         ("source.quant-variant.v1", true),
         ("source.ffi.v1", true),
         ("source.bitfield-concurrency.v1", true),
         ("source.epoch.tasks.v1", true),
         ("source.epoch.bound.v1", true),
+        ("source.task-mutex.v1", true),
         ("source.mutex.guard.v1", true),
         ("source.std-io-tasks.v1", true),
         ("the scoped-task route", true),
@@ -1050,7 +1064,7 @@ mod tests {
         assert!(others.iter().all(|route| route.source_only));
     }
 
-    /// The closure refusal's order: the first seven entries carry the
+    /// The closure refusal's order: the first eight entries carry the
     /// refusals the closure if-chain named, the two scoped-task routes host
     /// closures, and every later entry refuses with the general message.
     #[test]
@@ -1060,11 +1074,11 @@ mod tests {
             .map(|route| route.closure == ClosureRule::Hosts)
             .collect::<Vec<_>>();
         let expected = (0..SOURCE_ROUTES.len())
-            .map(|index| index == 6 || index == 7)
+            .map(|index| index == 7 || index == 8)
             .collect::<Vec<_>>();
         assert_eq!(hosts, expected);
         assert!(
-            SOURCE_ROUTES[8..]
+            SOURCE_ROUTES[9..]
                 .iter()
                 .all(|route| route.closure == ClosureRule::Refuses(CLOSURE_ELSEWHERE))
         );
@@ -1076,11 +1090,12 @@ mod tests {
     /// every record declaration and `Some(code)` where it refuses one. Pinned
     /// here and in Lean (`QCore.RouteSelection.driverRecordRules`, row for
     /// row); an entry added to the table must be added to both.
-    const RECORDS: [Option<&str>; 24] = [
+    const RECORDS: [Option<&str>; 25] = [
         Some("Q020"),
         Some("Q026"),
         None,
         Some("Q500"),
+        Some("Q600"),
         Some("Q600"),
         Some("Q600"),
         None,
