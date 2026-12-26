@@ -31,15 +31,17 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use qcore_c_gateway::audit_ir_store::MAX_OBJECT_BYTES;
+use qcore_c_gateway::fragment_link_facts::LinkUnitFacts;
 use qcore_c_gateway::function_fragment::{
-    BinaryFragmentStore, extract_prepared_unit, extract_source_unit,
+    BinaryFragmentStore, extract_prepared_unit, extract_prepared_unit_with_facts,
+    extract_source_unit,
 };
 use qcore_c_gateway::function_linker::{
     ExternalLinkPremise, LinkAuditReport, link_audit_with_context, link_context_from_manifests,
 };
 use qcore_c_gateway::legacy_c::{
     C11TranslationUnit, CCompilerDialect, CSourceInput, LegacyFunctionScope,
-    prepare_translation_unit,
+    prepare_translation_unit, unit_target,
 };
 use qcore_schemas::contract::ResourceContracts;
 use qcore_schemas::verdict::Verdict;
@@ -287,13 +289,14 @@ pub fn run_extract(args: &[String]) -> Result<(), String> {
                 let spelled = entry.file.to_string_lossy().into_owned();
                 let task_digest = qcore_schemas::sha256_hex(
                     format!(
-                        "{}\0{}\0{:?}\0{:?}\0{:?}\0{:?}",
+                        "{}\0{}\0{:?}\0{:?}\0{:?}\0{:?}\0{:?}",
                         spelled,
                         entry.directory.display(),
                         opts.dialect,
                         opts.include_paths,
                         opts.definitions,
                         opts.preprocessor_options,
+                        unit_target(&opts.preprocessor_options),
                     )
                     .as_bytes(),
                 );
@@ -560,6 +563,7 @@ fn run_isolated_unit_extract(out_dir: &Path, req_path: &Path) -> Result<(), Stri
         drop(source);
         return print_receipt(&receipt);
     }
+    let facts = compatibility_link_facts(&entry);
     let opts = crate::compile_db::compiler_options_compatibility(&entry)?;
     let spelled = entry.file.to_string_lossy().into_owned();
     let unit = C11TranslationUnit {
@@ -575,15 +579,29 @@ fn run_isolated_unit_extract(out_dir: &Path, req_path: &Path) -> Result<(), Stri
         function_scope: LegacyFunctionScope::MainSourceDefinitions,
     };
     let prepared = prepare_translation_unit(&unit);
-    let receipt = extract_prepared_unit(
+    let receipt = extract_prepared_unit_with_facts(
         &store,
         prepared,
         request.unit_label,
         request.task_digest,
         &contracts,
+        facts,
     )?;
     drop(source);
     print_receipt(&receipt)
+}
+
+/// The compatibility adapter drops the options it does not know, so the
+/// prepared unit cannot say which target and configuration its command names.
+/// They are read from the whole command, and are unknown when that cannot be
+/// read or names another target than the default the unit is analysed for.
+fn compatibility_link_facts(entry: &CompileEntry) -> LinkUnitFacts {
+    match compiler_options(entry) {
+        Ok(opts) if unit_target(&opts.preprocessor_options) == unit_target(&[]) => {
+            LinkUnitFacts::read(opts.dialect, &opts.definitions, &opts.preprocessor_options)
+        }
+        _ => LinkUnitFacts::default(),
+    }
 }
 
 fn print_receipt(
@@ -613,6 +631,26 @@ mod tests {
             std::env::temp_dir().join(format!("qcore-audit-{label}-{}-{id}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    /// The compatibility worker analyses for the frontend's default target
+    /// whatever the command says, so only that target is stated.
+    #[test]
+    fn a_compatibility_unit_states_no_target_it_was_not_analysed_for() {
+        let facts = |options: &[&str]| {
+            let command = format!("clang -std=c17 {} -c a.c", options.join(" "));
+            compatibility_link_facts(&CompileEntry {
+                directory: std::env::temp_dir(),
+                command,
+                file: std::env::temp_dir().join("a.c"),
+            })
+        };
+        assert_eq!(facts(&[]).target, unit_target(&[]));
+        assert_eq!(facts(&["--an-option-nobody-reads"]).target, None);
+        for triple in ["x86_64-pc-linux-gnu", "x86_64-pc-windows-msvc"] {
+            let target = facts(&[&format!("--target={triple}")]).target;
+            assert!(target.is_none() || target == unit_target(&[]), "{triple}");
+        }
     }
 
     #[test]

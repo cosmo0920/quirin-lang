@@ -1,0 +1,31 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "FUNCTION-LINKER-CONTRACTS-WITHOUT-TARGET",
+ "base": "6812d2c8d",
+ "measured_tip": "6812d2c8d",
+ "increment_paragraph": "**FUNCTION-LINKER-CONTRACTS-WITHOUT-TARGET** (gateway rule 110 clause (6), Lean `QCore.FragmentLinkStanding`; [report](../../reports/function-linker-contracts-without-target/README.md)). The function linker analysed a component with contracts of no target, so a Windows component could read a default declaration, itself and through the summary it hands to callers. The fragment manifest (schema 16) now states the unit's target, and a component reads the declarations of its units' one target; a mixed or unknown target reads none that has a platform variant. Extraction now also fills the link-standing data from Clang: signatures, record layouts, linkage and binding, and a link configuration (target, dialect, ABI- or macro-affecting options, final macro state) that two files can share. A correct two-file link had always been refused and is admitted again; mismatched, static, missing, duplicate, weak, renamed or unread callees, and different targets or configurations, stay refused, before the link plan is built. From source files the example's caller moves from Unknown to Safe. Through a compile database it is admitted but stays Unknown, because Stage 1's floor is unchanged. On eight Fluent Bit units of `1a9b0d532` no row moves and 38 of 40 premised calls are admitted.",
+ "status_edits": [],
+ "profiles": [],
+ "ledger": [
+  {
+   "id": "FUNCTION-LINKER-CONTRACTS-WITHOUT-TARGET",
+   "operation": "retire",
+   "source": "docs/reports/function-linker-contracts-without-target/README.md",
+   "why": "DISCHARGE (FUNCTION-LINKER-CONTRACTS-WITHOUT-TARGET): the unit manifest carries the target, and a component and the summaries it exports read the declarations of the one target its units share; with a mixed or unknown target a function that has a platform declaration has no contract. Contract digests, task digests and the component cache key include the target. Control: a_component_and_its_summaries_read_the_target_s_declaration, where the default and the Windows declaration differ in both directions; it fails when the link stage reads the loaded contracts as the base did. Lean: an_unknown_target_reads_no_varied_declaration, a_known_component_target_is_each_units, an_admitted_import_reads_the_callers_declarations."
+  },
+  {
+   "id": "LINKER-LINK-STANDING",
+   "operation": "amend",
+   "source": "docs/reports/function-linker-contracts-without-target/README.md",
+   "text": "Narrowed by FUNCTION-LINKER-CONTRACTS-WITHOUT-TARGET (gateway rule 110 clause (6), base 6812d2c8d): the per-caller standing is now decided from Clang's data in both units (linkage, plain strong binding, one definition among the extracted units, equal types and record layouts, equal target and link configuration), before the link plan is built. REMAINING: (a) the premise is a stated map, so rule 40's conditions on the executable (artifact digests, linked and reproduced configurations, dynamic relocations, definitions in units not extracted) are not checked, and units of one executable that differ in a harmless macro are refused (two of 40 premised calls on eight Fluent Bit units); reading the quirin-link-resolution artifact would supply both; (b) rule 110's Stage 1 floor keeps every admitted import at or below the Stage 1 row, so on a compile database the route still reproduces none of the standard route's cross-unit promotions."
+  },
+  {
+   "id": "FRAGMENT-RELINK-DIALECT",
+   "operation": "register",
+   "source": "docs/reports/function-linker-contracts-without-target/README.md",
+   "recorded_by": "FUNCTION-LINKER-CONTRACTS-WITHOUT-TARGET",
+   "title": "The link stage re-analyses fragment tokens as C11 whatever the unit's dialect",
+   "text": "Reported by FUNCTION-LINKER-CONTRACTS-WITHOUT-TARGET (base 6812d2c8d), not introduced by it (source reading, not probed): audit_single_component passes CCompilerDialect::C11 to the token re-analysis, although each unit's manifest names its dialect. Rule 110's floor bounds the function's own verdict, but not the inferred summary of a component without Stage 1 results. DISCHARGE: the component is analysed in the one dialect its units share, or is Unknown where they differ, with a control whose reading depends on the dialect."
+  }
+ ]
+}

@@ -289,6 +289,7 @@ import QCore.FormalBindingEnvironments
 import QCore.FormalCallbackRegistryDelegation
 import QCore.FragmentCacheSoundness
 import QCore.FragmentFunctionLink
+import QCore.FragmentLinkStanding
 import QCore.FrameEffectBinding
 import QCore.FrameHelperTask
 import QCore.FrameHolderOneDeclaration
@@ -821,6 +822,7 @@ import QCore.Vectors.DistinctTypeDisjointnessVectors
 import QCore.Vectors.DuplicateTypedefReadingVectors
 import QCore.Vectors.EventLoopConcurrencyVectors
 import QCore.Vectors.FieldInvarianceAcrossCallVectors
+import QCore.Vectors.FragmentLinkStandingVectors
 import QCore.Vectors.FunctionLinkerParityVectors
 import QCore.Vectors.FunctionTypedefAbiVectors
 import QCore.Vectors.IndexTraversalVectors

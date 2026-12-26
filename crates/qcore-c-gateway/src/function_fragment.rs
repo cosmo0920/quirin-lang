@@ -43,12 +43,15 @@ use serde::{Deserialize, Serialize};
 
 use crate::audit_ir_store::{MAX_OBJECT_BYTES, ObjectId, check_instruction_depth};
 use crate::diagnostic_presentation::{DiagnosticPresentation, DiagnosticSources};
+use crate::fragment_link_facts::{FragmentCalls, LinkUnitFacts, LinkUnitText};
 use crate::fragment_link_standing::{CalleeExportStanding, CallerLinkExpectation};
+use crate::fragment_link_target::TargetContracts;
 use crate::index_extent::source_observations::{self, ObservationKind, SourceObservation};
 use crate::legacy_c::{
-    AnalysisStatus, CCompilerDialect, CSourceInput, LegacyCfg, PreparedTranslationUnit,
-    ResourceContracts, Token, UnrestrictedLegacyResult, analyze_prepared_translation_unit,
-    build_function_cfg, function_names, matching, tokenize_with_conditionals,
+    AnalysisStatus, CCompilerDialect, CSourceInput, LegacyCertificateRequest, LegacyCfg,
+    PreparedTranslationUnit, ResourceContracts, Token, UnrestrictedLegacyResult,
+    analyze_prepared_translation_unit, build_function_cfg, function_names, matching,
+    tokenize_with_conditionals,
 };
 use crate::member_run_facts::RunMemberFacts;
 use crate::sync_run_facts::RunSyncFacts;
@@ -74,7 +77,10 @@ pub const BINARY_GUARD: [u8; 4] = *b"\r\n\x1a\n";
 /// Version 15 (card FLW1) adds per-TU `member_facts`, `sync_facts`,
 /// `link_exports`, and `caller_expectations` to `UnitFragmentManifest`; every
 /// version-14 or older object is refused fail-closed, never reused.
-pub const FRAGMENT_SCHEMA_VERSION: u32 = 15;
+/// Version 16 (card FUNCTION-LINKER-CONTRACTS-WITHOUT-TARGET) adds
+/// `link_unit` to `UnitFragmentManifest`, fills the link-standing fields with
+/// Clang's types, and binds the unit's target into every contract digest.
+pub const FRAGMENT_SCHEMA_VERSION: u32 = 16;
 /// Header length in bytes: magic(2) + version(2) + guard(4) + kind(1) + schema(4).
 const PRELUDE_LEN: usize = 13;
 
@@ -219,6 +225,10 @@ pub struct UnitFragmentManifest {
     /// by caller function name.
     #[serde(default)]
     pub caller_expectations: BTreeMap<String, Vec<CallerLinkExpectation>>,
+    /// Card FUNCTION-LINKER-CONTRACTS-WITHOUT-TARGET (schema v16): the unit's
+    /// target and link configuration. The default states neither.
+    #[serde(default)]
+    pub link_unit: LinkUnitFacts,
 }
 
 impl UnitFragmentManifest {
@@ -548,7 +558,10 @@ impl BinaryFragmentStore {
         }
         if manifest.preprocessing_error.is_none()
             && manifest.unit_contracts_digest
-                != unit_contracts_digest(&manifest.functions, contracts)
+                != for_target(
+                    &unit_contracts_digest(&manifest.functions, contracts),
+                    manifest.link_unit.target.as_deref(),
+                )
         {
             return None;
         }
@@ -899,6 +912,61 @@ pub fn extract_prepared_unit_gated(
     typed_results: BTreeMap<String, TypedFunctionAudit>,
     gate: Option<UnitGate>,
 ) -> Result<ExtractionReceipt, String> {
+    let facts = LinkUnitFacts::read(
+        prepared.dialect(),
+        prepared.definitions(),
+        prepared.preprocessor_options(),
+    );
+    extract_prepared_unit_as(
+        store,
+        prepared,
+        unit_label,
+        compile_task_sha256,
+        contracts,
+        typed_results,
+        gate,
+        facts,
+    )
+}
+
+/// [`extract_prepared_unit`] for a caller whose unit was prepared without some
+/// option of its compile command, so that `facts` cannot be read from it.
+pub fn extract_prepared_unit_with_facts(
+    store: &BinaryFragmentStore,
+    prepared: PreparedTranslationUnit,
+    unit_label: impl Into<String>,
+    compile_task_sha256: impl Into<String>,
+    contracts: &ResourceContracts,
+    facts: LinkUnitFacts,
+) -> Result<ExtractionReceipt, String> {
+    let unit_label = unit_label.into();
+    let typed_results = match prepared.preprocessed_source() {
+        Ok(_) => run_typed_unit_analysis(&prepared, &unit_label, contracts),
+        Err(_) => BTreeMap::new(),
+    };
+    extract_prepared_unit_as(
+        store,
+        prepared,
+        unit_label,
+        compile_task_sha256,
+        contracts,
+        typed_results,
+        None,
+        facts,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn extract_prepared_unit_as(
+    store: &BinaryFragmentStore,
+    prepared: PreparedTranslationUnit,
+    unit_label: impl Into<String>,
+    compile_task_sha256: impl Into<String>,
+    contracts: &ResourceContracts,
+    typed_results: BTreeMap<String, TypedFunctionAudit>,
+    gate: Option<UnitGate>,
+    facts: LinkUnitFacts,
+) -> Result<ExtractionReceipt, String> {
     let unit_label = unit_label.into();
     let source_path = match prepared.input() {
         CSourceInput::DeclaredFile { spelled, .. } => spelled.clone(),
@@ -939,6 +1007,20 @@ pub fn extract_prepared_unit_gated(
                 &typed_results,
                 unit_gate,
                 observations,
+                LinkInput {
+                    facts,
+                    analysed_target: crate::legacy_c::unit_target(prepared.preprocessor_options()),
+                    unit: LinkUnitText {
+                        text: source,
+                        request: LegacyCertificateRequest {
+                            include_paths: prepared.include_paths().to_vec(),
+                            definitions: prepared.definitions().to_vec(),
+                            preprocessor_options: prepared.preprocessor_options().to_vec(),
+                            input: prepared.input().clone(),
+                        },
+                        dialect: prepared.dialect(),
+                    },
+                },
             )?
         }
         Err(error) => {
@@ -952,6 +1034,7 @@ pub fn extract_prepared_unit_gated(
                 sync_facts: None,
                 link_exports: BTreeMap::new(),
                 caller_expectations: BTreeMap::new(),
+                link_unit: facts,
             };
             let manifest_id = store.write_manifest(&manifest)?;
             ExtractionReceipt {
@@ -1019,12 +1102,13 @@ pub fn extract_source_unit(
     let unit_label = unit_label.into();
     let source_path = source_path.into();
     let digest = qcore_schemas::sha256_hex(source.as_bytes());
+    let facts = LinkUnitFacts::read(dialect, &[], &[]);
     let identity = UnitIdentity {
         unit_label,
         source_path,
         raw_source_sha256: digest.clone(),
         preprocessed_sha256: Some(digest.clone()),
-        compile_task_sha256: digest,
+        compile_task_sha256: for_target(&format!("{digest}\0{dialect:?}"), facts.target.as_deref()),
         dialect: format!("{dialect:?}"),
     };
     extract_source_with_identity(
@@ -1036,6 +1120,20 @@ pub fn extract_source_unit(
         &BTreeMap::new(),
         None,
         Ok(BTreeMap::new()),
+        LinkInput {
+            analysed_target: facts.target.clone(),
+            facts,
+            unit: LinkUnitText {
+                text: source,
+                request: LegacyCertificateRequest {
+                    include_paths: Vec::new(),
+                    definitions: Vec::new(),
+                    preprocessor_options: Vec::new(),
+                    input: CSourceInput::AnonymousText,
+                },
+                dialect,
+            },
+        },
     )
 }
 
@@ -1103,6 +1201,18 @@ pub fn unit_contracts_digest(
         }
     }
     symbols_contracts_digest(&symbols, contracts)
+}
+
+/// Card FUNCTION-LINKER-CONTRACTS-WITHOUT-TARGET: `digest`, a digest over the
+/// loaded contracts, with the target they are read under. The two determine
+/// the declarations in force.
+#[must_use]
+pub fn for_target(digest: &str, target: Option<&str>) -> String {
+    let state = match target {
+        Some(target) => format!("{digest}\0target\0{target}"),
+        None => format!("{digest}\0no target"),
+    };
+    qcore_schemas::sha256_hex(state.as_bytes())
 }
 
 /// Card PLATFORM-ONLY-DECLARATION-SCOPE: `selected` followed by the
@@ -1233,6 +1343,14 @@ pub fn typed_results_from(
     out
 }
 
+/// What a unit's fragments need beyond its text to be linked.
+struct LinkInput<'a> {
+    facts: LinkUnitFacts,
+    /// The target the typed results were computed under.
+    analysed_target: Option<String>,
+    unit: LinkUnitText<'a>,
+}
+
 #[allow(clippy::too_many_arguments)]
 fn extract_source_with_identity(
     store: &BinaryFragmentStore,
@@ -1243,7 +1361,9 @@ fn extract_source_with_identity(
     typed_results: &BTreeMap<String, TypedFunctionAudit>,
     unit_gate: Option<UnitGateRecord>,
     mut observations: Result<BTreeMap<String, Vec<SourceObservation>>, String>,
+    link: LinkInput<'_>,
 ) -> Result<ExtractionReceipt, String> {
+    let target_contracts = TargetContracts::new(contracts, [link.facts.target.as_deref()]);
     let (tokens, conditionals) = tokenize_with_conditionals(source);
     let mut definitions: Vec<String> = function_names(&tokens, &conditionals)
         .definitions()
@@ -1277,14 +1397,17 @@ fn extract_source_with_identity(
         // this function, stamp its symbol-scoped contract digest and skip
         // redundant re-lowering via `build_function_cfg`.
         let typed_audit = typed_results.get(&function).cloned().map(|mut audit| {
-            audit.contracts_digest =
-                function_contracts_digest(&function, &direct_callees, contracts);
+            audit.contracts_digest = for_target(
+                &function_contracts_digest(&function, &direct_callees, contracts),
+                link.analysed_target.as_deref(),
+            );
             audit
         });
         let (cfg, cfg_refusal) = if typed_audit.is_some() {
             (None, None)
         } else {
-            match build_function_cfg(&tokens, &function, contracts) {
+            let in_force = target_contracts.of(link.facts.target.as_deref());
+            match build_function_cfg(&tokens, &function, in_force) {
                 Ok(cfg) => (Some(cfg), None),
                 Err(error) => (None, Some(error.to_string())),
             }
@@ -1325,22 +1448,20 @@ fn extract_source_with_identity(
 
     let function_count = entries.len();
     let unit_label = unit_identity.unit_label.clone();
-    let unit_contracts_digest = unit_contracts_digest(&entries, contracts);
-    let link_exports: BTreeMap<String, CalleeExportStanding> = entries
+    let unit_contracts_digest = for_target(
+        &unit_contracts_digest(&entries, contracts),
+        link.facts.target.as_deref(),
+    );
+    let calls = entries
         .iter()
-        .map(|entry| {
-            (
-                entry.function.clone(),
-                CalleeExportStanding {
-                    symbol: entry.function.clone(),
-                    unit_label: unit_identity.unit_label.clone(),
-                    config_id: unit_identity.compile_task_sha256.clone(),
-                    external_linkage: entry.linkage == FunctionLinkage::External,
-                    defined_signature: None,
-                },
-            )
+        .map(|entry| FragmentCalls {
+            function: &entry.function,
+            external: entry.linkage == FunctionLinkage::External,
+            callees: &entry.direct_callees,
         })
-        .collect();
+        .collect::<Vec<_>>();
+    let (link_exports, caller_expectations) =
+        crate::fragment_link_facts::standing(&unit_label, &link.facts, &link.unit, &calls);
     let manifest = UnitFragmentManifest {
         unit_identity,
         preprocessing_error: None,
@@ -1350,7 +1471,8 @@ fn extract_source_with_identity(
         member_facts: None,
         sync_facts: None,
         link_exports,
-        caller_expectations: BTreeMap::new(),
+        caller_expectations,
+        link_unit: link.facts,
     };
     let manifest_id = store.write_manifest(&manifest)?;
     Ok(ExtractionReceipt {
@@ -1578,6 +1700,7 @@ mod gate_tests {
                     unit_label: "src/worker.c".to_owned(),
                     config_id: "cfg-01".to_owned(),
                     external_linkage: true,
+                    binding: None,
                     defined_signature: Some(FragmentCallSignature::canonical(
                         "int",
                         ["void *"],
@@ -1592,6 +1715,7 @@ mod gate_tests {
                     unit_label: "src/worker.c".to_owned(),
                     config_id: "cfg-01".to_owned(),
                     external_linkage: false,
+                    binding: None,
                     defined_signature: None,
                 },
             ),
@@ -1620,6 +1744,7 @@ mod gate_tests {
             sync_facts: Some(sync_facts),
             link_exports,
             caller_expectations,
+            link_unit: LinkUnitFacts::default(),
         };
 
         let manifest_id = store.write_manifest(&manifest).expect("write v15 manifest");
@@ -1659,14 +1784,15 @@ mod gate_tests {
             sync_facts: None,
             link_exports: BTreeMap::new(),
             caller_expectations: BTreeMap::new(),
+            link_unit: LinkUnitFacts::default(),
         };
 
         let mut frame = store
             .encode_frame(BinaryObjectKind::UnitManifest, &manifest)
-            .expect("encode v15 frame");
+            .expect("encode current frame");
         assert_eq!(
             u32::from_le_bytes([frame[9], frame[10], frame[11], frame[12]]),
-            15
+            FRAGMENT_SCHEMA_VERSION
         );
         // Downgrade the schema header to v14 and verify fail-closed refusal.
         frame[9..13].copy_from_slice(&14u32.to_le_bytes());
@@ -1703,6 +1829,7 @@ mod gate_tests {
             sync_facts: None,
             link_exports: BTreeMap::new(),
             caller_expectations: BTreeMap::new(),
+            link_unit: LinkUnitFacts::default(),
         };
 
         let mut frame = store
@@ -1752,7 +1879,9 @@ int public_api(void) { return helper(); }
             .expect("helper export standing");
         assert_eq!(helper.symbol, "helper");
         assert_eq!(helper.unit_label, "src/sample.c");
-        assert_eq!(helper.config_id, manifest.unit_identity.compile_task_sha256);
+        // The link configuration, not the file's own compile task.
+        assert_eq!(helper.config_id, manifest.link_unit.config_id());
+        assert_ne!(helper.config_id, manifest.unit_identity.compile_task_sha256);
         assert!(!helper.external_linkage);
         assert_eq!(helper.defined_signature, None);
 
@@ -1762,12 +1891,13 @@ int public_api(void) { return helper(); }
             .expect("public_api export standing");
         assert_eq!(public_api.symbol, "public_api");
         assert_eq!(public_api.unit_label, "src/sample.c");
-        assert_eq!(
-            public_api.config_id,
-            manifest.unit_identity.compile_task_sha256
-        );
+        assert_eq!(public_api.config_id, helper.config_id);
         assert!(public_api.external_linkage);
-        assert_eq!(public_api.defined_signature, None);
+        if crate::clang_command().is_ok() {
+            let signature = public_api.defined_signature.as_ref().expect("Clang's type");
+            assert_eq!(signature.return_type, "int");
+            assert!(signature.param_types.is_empty() && !signature.variadic);
+        }
 
         assert!(manifest.member_facts.is_none());
         assert!(manifest.sync_facts.is_none());

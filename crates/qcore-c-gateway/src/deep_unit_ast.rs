@@ -268,6 +268,63 @@ fn on_parse_stack<T: Send>(
     })
 }
 
+/// Card FUNCTION-LINKER-CONTRACTS-WITHOUT-TARGET: hand each file-scope
+/// declaration of a whole-unit document to `visit`, dropping it before the
+/// next is read, within rule 13r's bound and on a stack sized for it.
+pub(crate) fn for_each_declaration(
+    reader: impl std::io::Read + Send,
+    visit: impl FnMut(serde_json::Value) + Send,
+) -> Result<(), serde_json::Error> {
+    use serde::Deserializer;
+    use serde::de::{DeserializeSeed, Error, IgnoredAny, MapAccess, SeqAccess, Visitor};
+
+    struct Top<F>(F);
+    impl<'de, F: FnMut(serde_json::Value)> Visitor<'de> for Top<F> {
+        type Value = ();
+        fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            formatter.write_str("a Clang translation-unit AST")
+        }
+        fn visit_map<A: MapAccess<'de>>(mut self, mut map: A) -> Result<(), A::Error> {
+            while let Some(key) = map.next_key::<String>()? {
+                if key == "inner" {
+                    map.next_value_seed(Inner(&mut self.0))?;
+                } else {
+                    map.next_value::<IgnoredAny>()?;
+                }
+            }
+            Ok(())
+        }
+    }
+    struct Inner<'a, F>(&'a mut F);
+    impl<'de, F: FnMut(serde_json::Value)> DeserializeSeed<'de> for Inner<'_, F> {
+        type Value = ();
+        fn deserialize<D: Deserializer<'de>>(self, deserializer: D) -> Result<(), D::Error> {
+            deserializer.deserialize_seq(self)
+        }
+    }
+    impl<'de, F: FnMut(serde_json::Value)> Visitor<'de> for Inner<'_, F> {
+        type Value = ();
+        fn expecting(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+            formatter.write_str("the translation unit's declarations")
+        }
+        fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<(), A::Error> {
+            while let Some(declaration) = seq.next_element()? {
+                (self.0)(declaration);
+            }
+            Ok(())
+        }
+    }
+
+    on_parse_stack(|| {
+        let mut deserializer =
+            serde_json::Deserializer::from_reader(std::io::BufReader::new(DepthGuard::new(reader)));
+        deserializer.disable_recursion_limit();
+        deserializer.deserialize_map(Top(visit))?;
+        deserializer.end()
+    })
+    .unwrap_or_else(|| Err(serde_json::Error::custom("the AST reader could not run")))
+}
+
 /// Card **DEEP-AST-TRANSPORTS-AND-WALL-TIME** (rule 13q): the stream of
 /// values Clang's name-filtered dump prints (`-ast-dump-filter`, one JSON
 /// value per selected declaration), read as rule 13o reads a whole-unit

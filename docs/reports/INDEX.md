@@ -1058,6 +1058,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [ft-integration](ft-integration/README.md) | FT-INTEGRATION: the named follow-up triage and its ranked queue |
 
+| [function-linker-contracts-without-target](function-linker-contracts-without-target/README.md) | FUNCTION-LINKER-CONTRACTS-WITHOUT-TARGET: linked units state their target and their link facts |
+
 ## G
 
 | Card directory | Original report title |

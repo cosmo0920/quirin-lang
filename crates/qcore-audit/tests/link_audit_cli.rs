@@ -304,3 +304,151 @@ fn source_diagnostic_survives_extraction_and_cached_publication() {
         }
     }
 }
+
+/// Extract and link the brief's two files; returns the caller's row and the
+/// refusal kinds the report states for it.
+fn link_two_files(caller: &str, options: Option<[&[&str]; 2]>) -> (Verdict, Vec<String>, String) {
+    let scratch = Scratch::new();
+    let root = scratch.0.canonicalize().unwrap();
+    let (home_path, caller_path) = (root.join("h.c"), root.join("c.c"));
+    let (fragments, report) = (root.join("fragments"), root.join("report.json"));
+    fs::write(&home_path, "int helper(int x) { return x + 1; }\n").unwrap();
+    fs::write(&caller_path, caller).unwrap();
+    let bin = env!("CARGO_BIN_EXE_quirin-audit");
+    let mut extract = Command::new(bin);
+    extract.arg("extract").arg("--out-dir").arg(&fragments);
+    if let Some(options) = options {
+        let rows = [&home_path, &caller_path]
+            .into_iter()
+            .zip(options)
+            .map(|(file, options)| {
+                let mut arguments = vec!["clang".to_owned()];
+                if !options.iter().any(|option| option.starts_with("-std=")) {
+                    arguments.push("-std=c17".to_owned());
+                }
+                arguments.extend(options.iter().map(|option| (*option).to_owned()));
+                arguments.extend(["-c".to_owned(), file.display().to_string()]);
+                serde_json::json!({
+                    "directory": root, "file": file, "arguments": arguments
+                })
+            })
+            .collect::<Vec<_>>();
+        let database = root.join("compile_commands.json");
+        fs::write(&database, serde_json::to_vec(&rows).unwrap()).unwrap();
+        extract.arg("--compile-db").arg(&database);
+    } else {
+        extract.arg(&home_path).arg(&caller_path);
+    }
+    let extracted = extract.output().unwrap();
+    assert!(
+        extracted.status.success(),
+        "{}",
+        String::from_utf8_lossy(&extracted.stderr)
+    );
+    let labels = format!("{}", home_path.display());
+    let map = root.join("map.json");
+    fs::write(
+        &map,
+        serde_json::to_vec(&serde_json::json!({
+            "schema_version": 1,
+            "premise": "fixture",
+            "symbols": [{"function": "helper", "home_unit": labels}],
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let linked = Command::new(bin)
+        .arg("link-audit")
+        .arg("--fragments-dir")
+        .arg(&fragments)
+        .arg("--link-map")
+        .arg(&map)
+        .arg("--report")
+        .arg(&report)
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&linked.stderr).into_owned();
+    let report: LinkAuditReport = serde_json::from_slice(
+        &fs::read(&report).unwrap_or_else(|error| panic!("{error}: {stderr}")),
+    )
+    .unwrap();
+    let (name, row) = report
+        .functions
+        .iter()
+        .find(|(_, row)| row.function == "caller")
+        .unwrap();
+    let refusals = report
+        .cross_unit_link_refusals
+        .get(name)
+        .into_iter()
+        .flatten()
+        .map(|refusal| {
+            let text = format!("{refusal:?}");
+            text[..text.find(' ').unwrap_or(text.len())].to_owned()
+        })
+        .collect();
+    let diagnostics = format!("{:?}", row.diagnostics);
+    (row.verdict, refusals, diagnostics)
+}
+
+/// Card FUNCTION-LINKER-CONTRACTS-WITHOUT-TARGET: two correct files link, from
+/// source files and through a compile database.
+#[test]
+fn two_correct_files_link_from_sources_and_through_a_compile_database() {
+    if qcore_c_gateway::clang_command().is_err() {
+        return;
+    }
+    let caller = "int helper(int x);\nint caller(int y) { return helper(y); }\n";
+    let wrong = "int helper(int *x);\nint caller(int *y) { return helper(y); }\n";
+    let none = Vec::<String>::new();
+
+    let (verdict, refusals, _) = link_two_files(caller, None);
+    assert_eq!((verdict, refusals), (Verdict::Safe, none.clone()));
+    // Through a database the import is admitted too, but Stage 1 saw a call to
+    // a function without a contract, and a relink never improves that row
+    // (rule 110, `relink_never_promotes`).
+    for options in [
+        [&["-DA=1", "-Wall"][..], &["-g", "-DA"][..]],
+        [&["-std=c17"][..], &["-std=c17"][..]],
+    ] {
+        let (verdict, refusals, diagnostics) = link_two_files(caller, Some(options));
+        assert_eq!((verdict, refusals), (Verdict::Unknown, none.clone()));
+        assert!(
+            diagnostics.contains("uncontracted function"),
+            "{diagnostics}"
+        );
+    }
+
+    let refused = |caller, options, kind: &str| {
+        let (verdict, refusals, _) = link_two_files(caller, options);
+        assert_eq!(
+            (verdict, refusals),
+            (Verdict::Unknown, vec![kind.to_owned()])
+        );
+    };
+    refused(wrong, None, "RefusedSignatureMismatch");
+    refused(wrong, Some([&[], &[]]), "RefusedSignatureMismatch");
+    refused(
+        caller,
+        Some([&["-DA=1"], &["-DA=2"]]),
+        "RefusedConfigMismatch",
+    );
+    refused(
+        caller,
+        Some([&["-std=c11"], &["-std=gnu11"]]),
+        "RefusedConfigMismatch",
+    );
+    // Two units of one stated target.
+    let windows: &[&str] = &["--target=x86_64-pc-windows-msvc"];
+    let (_, refusals, _) = link_two_files(caller, Some([windows, windows]));
+    assert_eq!(refusals, none);
+    // Only one of the two targets can be the frontend's default.
+    refused(
+        caller,
+        Some([
+            &["--target=x86_64-pc-linux-gnu"],
+            &["--target=x86_64-pc-windows-msvc"],
+        ]),
+        "RefusedTargetMismatch",
+    );
+}
