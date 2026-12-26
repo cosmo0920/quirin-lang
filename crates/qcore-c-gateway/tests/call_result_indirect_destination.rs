@@ -364,7 +364,7 @@ fn verdict_lock_matches() {
             "call_result_indirect_destination",
             &contracts_sha,
             &format!("{DECLARATIONS}\n{body}"),
-            &format!("{status:?}"),
+            format!("{status:?}"),
             diagnostics,
         );
     }
