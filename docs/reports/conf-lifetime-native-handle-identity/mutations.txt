@@ -1,0 +1,10 @@
+unmutated: pass
+claim-does-not-select-the-emission: caught: native::a_native_access_after_destroy_is_refused, native::a_native_destroy_without_quiescence_is_refused, native::a_native_misdirected_pointer_is_refused, native::a_native_stale_handle_after_address_reuse_is_refused, native::threads::the_readers_and_the_destruction_do_not_race
+operation-logs-the-object-first-and-only: caught: native::a_native_misdirected_pointer_is_refused, native::a_native_stale_handle_after_address_reuse_is_refused
+object-event-dropped: caught: native::a_native_misdirected_pointer_is_refused, native::a_native_stale_handle_after_address_reuse_is_refused, native::threads::the_readers_and_the_destruction_do_not_race
+object-event-always: caught: native::a_native_access_after_destroy_is_refused, native::a_native_destroy_without_quiescence_is_refused, native::a_native_stale_handle_after_address_reuse_is_refused, native::native_creation_failures_take_the_other_checked_paths, native::the_native_run_is_a_checked_path_over_a_reused_address, native::threads::the_readers_and_the_destruction_do_not_race
+lending-line-names-the-object: caught: native::a_native_access_after_destroy_is_refused, native::a_native_destroy_without_quiescence_is_refused, native::a_native_misdirected_pointer_is_refused, native::a_native_stale_handle_after_address_reuse_is_refused, native::native_creation_failures_take_the_other_checked_paths, native::the_native_run_is_a_checked_path_over_a_reused_address, native::threads::the_readers_and_the_destruction_do_not_race
+generation-not-set-at-creation: caught: native::a_native_access_after_destroy_is_refused, native::a_native_destroy_without_quiescence_is_refused, native::a_native_misdirected_pointer_is_refused, native::a_native_stale_handle_after_address_reuse_is_refused, native::native_creation_failures_take_the_other_checked_paths, native::the_native_run_is_a_checked_path_over_a_reused_address, native::threads::the_readers_and_the_destruction_do_not_race
+lease-loses-its-generation: caught: native::naming_uses_by_handle_changes_no_trace
+result-names-no-generation: caught: native::naming_uses_by_handle_changes_no_trace
+unmutated: pass

@@ -1061,6 +1061,49 @@ static void buffer_free(void *p) { fprintf(stderr, "BUFFER_FREE %p\n", p); free(
         }
     }
 
+    /// Card `CONF-LIFETIME-NATIVE-HANDLE-IDENTITY`: the emission that names
+    /// Buffer uses by their handles prints the same trace. No module here
+    /// carries a liveness claim, so its own emission is the plain one.
+    #[test]
+    fn naming_uses_by_handle_changes_no_trace() {
+        use qcore_core::task_c_emit::emit_task_c11_naming_handles;
+        let compiled = |source: &str| {
+            compile_files(
+                &[SourceFile::new("handles.qr", source)],
+                &CompileOptions::default(),
+            )
+            .unwrap_or_else(|errors| panic!("{errors:?}"))
+        };
+        let flat = [
+            include_str!("fixtures/ct/CT01/case.qr"),
+            include_str!("fixtures/ct/CT03/case.qr"),
+            include_str!("fixtures/ct/CT17/case.qr"),
+            include_str!("fixtures/ct/CT07/case.qr"),
+        ];
+        let nested = [
+            COPY_CHAIN,
+            OWNED_CHAIN,
+            FAN_OUT,
+            TYPED_BUFFERS,
+            RECORD_CHAIN,
+        ];
+        for mut module in flat
+            .into_iter()
+            .map(compiled)
+            .chain(nested.into_iter().map(compile))
+        {
+            assert!(!module.c_source.as_ref().unwrap().contains("uint64_t given"));
+            let tasks = module.checked.as_scoped_tasks().unwrap();
+            let named = emit_task_c11_naming_handles(tasks).source;
+            assert!(named.contains("if (buffer->generation != given)"));
+            module.c_source = Some(named);
+            let text = wide_sink(&module);
+            for flags in BUILDS {
+                matches(&module, &run_text(&text, None, flags), vec![]);
+            }
+        }
+    }
+
     #[test]
     fn a_failed_nested_creation_of_a_wide_worker_matches_the_reference() {
         // Every creation by a non-root task fails, so the record and the typed

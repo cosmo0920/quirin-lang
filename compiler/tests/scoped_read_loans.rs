@@ -302,7 +302,11 @@ fn emission_consumes_a_moved_capture_and_never_a_lent_one() {
                 .and(Some(line))
         })
         .expect("the lending program announces its loan");
-    assert!(loan_slot.contains(".value.buffer->generation"));
+    // Moved by card `CONF-LIFETIME-NATIVE-HANDLE-IDENTITY`: this module carries
+    // liveness evidence, so its loan names the handle's generation, and then
+    // the object's if that is another one.
+    assert!(loan_slot.contains(".value.generation, "));
+    assert!(source.contains(".value.buffer->generation != s_"));
     // The lender's slot is read after the creation returns, which is only
     // sound because lending never nulled it.
     assert!(

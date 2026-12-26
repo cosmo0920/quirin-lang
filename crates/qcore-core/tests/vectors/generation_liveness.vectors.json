@@ -6,7 +6,7 @@
   "tables": [
     {
       "call_style": "args",
-      "expected_count": 55,
+      "expected_count": 57,
       "fields": [
         {
           "lean_kind": "list_enum",
@@ -888,6 +888,33 @@
               "lend1g1",
               "join1",
               "write1"
+            ]
+          }
+        },
+        {
+          "expected": "concurrencyRefused",
+          "id": "stale_read_named_by_handle_and_object",
+          "input": {
+            "facts": [
+              "create1",
+              "destroy0g1",
+              "create2",
+              "read0g1",
+              "read0g2",
+              "destroy0g2"
+            ]
+          }
+        },
+        {
+          "expected": "admitted",
+          "id": "stale_read_named_by_object_only",
+          "input": {
+            "facts": [
+              "create1",
+              "destroy0g1",
+              "create2",
+              "read0g2",
+              "destroy0g2"
             ]
           }
         }

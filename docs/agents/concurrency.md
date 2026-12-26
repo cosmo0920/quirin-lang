@@ -117,6 +117,18 @@ read. Rule numbers and anchors are stable; backticked paths are repository-relat
     the refusal of a borrower created before the payload was last set
     (`check_windows`). `destroyed_resources` in such a certificate lists
     phases; read it through `authority_phases`. `conf-lifetime-source-shapes`.
+    **Amended, card `CONF-LIFETIME-NATIVE-HANDLE-IDENTITY`: the sentence on
+    the emitted read log no longer holds for a module that carries liveness
+    evidence.** Its task values carry the generation the handle was given
+    beside the pointer, every Buffer event names that one, and a second event
+    names the object's own generation if it is another
+    (`task_c_emit::handle_runtime`, `QCore.NativeHandleIdentity`). A stale
+    handle after address reuse is then refused by the facts alone. Keep both
+    events: the handle's catches the stale use, the object's a misdirected
+    pointer. Keep the path comparison too: a value copied whole from the wrong
+    live slot agrees with its object. A module without the evidence keeps the
+    plain runtime, whose bytes the two F02 digests pin.
+    `conf-lifetime-native-handle-identity`.
 <!-- preserved:constraint-15n:end -->
 
 <a id="constraint-15o"></a>
