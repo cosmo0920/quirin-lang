@@ -96,7 +96,7 @@ Bundled semantic capabilities require an explicit, file-local `#import <module>;
 | Section | Profile ID | Required `#import` | Diagnostic band | Summary |
 |---|---|---|---|---|
 | [G02](#g02-source-execution-profile) | `source.exec12` | *(none)* | `Q020`–`Q021`, `Q1xx`–`Q5xx` | Base sequential model (`qcore_acquire`, `qcore_check`, `drop`, `move`, zero-arg calls) |
-| [G02s](#g02s-scalar-functions-and-explicit-output-sourcescalar-callsv1) | `source.scalar-calls.v1` | `std.io` *(for IO)* | `Q020`–`Q021`, `Q028`, `Q030` | Direct scalar/record functions (recursion under the closed-run budget), record field writes, checked arithmetic, `ArithmeticError`, `print` |
+| [G02s](#g02s-scalar-functions-and-explicit-output-sourcescalar-callsv1) | `source.scalar-calls.v1` | `std.io` *(for IO)* | `Q020`–`Q021`, `Q028`, `Q030` | Direct scalar/record functions (recursion under the closed-run budget or a capped termination measure), record field writes, checked arithmetic, `ArithmeticError`, `print` |
 | [G02t](#g02t-fixed-width-scalar-types) | Cross-route scalar tier | *(per route)* | `Q020` *(+ route band)* | Fixed-width integers (`bool`, `i8`..`usize`), `as` casts, `ArithmeticError`, IEEE `f32`/`f64` |
 | [G07.13](#g0713-the-first-source-level-aggregate-sourcerecordv1) | `source.record.v1` | *(none)* | `Q051`–`Q055` / `Q020` / `Q600` | Nominal `type R { ... }` records, nested paths, field writes, owned `bytes`/`Buffer` fields |
 | [G02k-buffer](#g02k-an-owned-byte-buffer-stdbuffer) | `source.buffer.v1` | `std.buffer` | `Q051`–`Q057` | Owned `bytes(N)`, `extent(b)`, indexed loads/stores, copy binds, disjoint `lend(b, lo, hi)` |
@@ -673,7 +673,7 @@ fn main() -> i32 {
 
 ### Purpose and route selection
 
-`source.scalar-calls.v1` compiles direct multi-function `.qr` programs — recursive ones under the closed-run budget rule (`CONF-18`) — over fixed-width scalars, IEEE floats, scalar records (with field writes), checked arithmetic with optional `ArithmeticError` propagation/recovery, and deterministic standard-output / logger lines.
+`source.scalar-calls.v1` compiles direct multi-function `.qr` programs — recursive ones under the closed-run budget rule (`CONF-18`) or a checked termination measure of capped depth — over fixed-width scalars, IEEE floats, scalar records (with field writes), checked arithmetic with optional `ArithmeticError` propagation/recovery, and deterministic standard-output / logger lines.
 
 - **Route selection:** Selected after concurrent, FFI, extern, event, buffer, string, HTTP, and socket routes, and **before** `source.std-io.v1`, whenever:
   1. Retained tokens contain the function-style `print(` form;
@@ -740,7 +740,13 @@ OPERAND    = [ "-" ], NAT | NAME ;
 
 - **Whole-module checking and evaluation order:**
   - Every function in the module is type-checked, including uncalled helpers and `module library;` definitions. Calls must be direct.
-  - **Recursion (`CONF-18`):** a function in a cycle of the call graph (a self-call included) is admitted under the **budget rule**: the module is executable, its closed entry run completes within the bounds below (nested call depth 64, 100,000 invocations, 100,000 evaluated expressions), and that run invokes every recursive function. The emitted C repeats that closed run. A recursive function in a `module library;` (no closed run) or one the closed run never invokes refuses (`Q020`), as does a run that exceeds a bound. The route's only conditional is a `match` on a call that may raise, so a base case is an `Err` arm. Lean `QCore.ScalarCallRecursion`.
+  - **Recursion (`CONF-18`):** a function in a cycle of the call graph (a self-call included) is admitted under the **budget rule**: the module is executable, its closed entry run completes within the bounds below (nested call depth 64, 100,000 invocations, 100,000 evaluated expressions), and that run invokes every recursive function. The emitted C repeats that closed run. A run that exceeds a bound refuses (`Q020`). A recursive function in a `module library;` (no closed run) or one the closed run never invokes refuses (`Q020`) unless the next rule measures it. The route's only conditional is a `match` on a call that may raise, so a base case is an `Err` arm. Lean `QCore.ScalarCallRecursion`.
+  - **Termination measure (`SCALAR-CALL-RECURSION-TERMINATION-MEASURE`):** a recursive function no closed run bounds is entered with unknown arguments, so it is admitted only when all of these hold, and refuses (`Q020`) otherwise:
+    - It calls itself directly and is in no larger cycle. Mutual recursion refuses.
+    - One parameter `n` of type `i8`…`i64` or `u8`…`u64` is passed as `n - K`, `K` a positive constant, at its own position in every self-call. Another local, a rebound value, `n / 2` or `n + 1` is not a measure, and neither is an `isize`, `usize` or float.
+    - Guards on `n` dominate every self-call and keep `n - K` inside the type, so the decrement neither wraps nor faults. A guard is a completed `g(n)`: the `Ok` arm of `match g(n)`, or the statements after `g(n)?;` or `let x = g(n)?;`. `g` has one parameter `q`, permits `throws<ArithmeticError>`, and its body ends by returning `q + C`, `C + q`, `q - C`, `C / q` or `C % q`. The checked operation raises exactly outside an interval of `q`, or at zero for a divisor (which gives a signed `n` no lower bound).
+    - The depth is capped. With the guarded interval `[low, high]`, `n` allows at most `(high - low) / K + 2` nested frames, rounded down. These frames plus those of the deepest callee chain must be at most 64, the bound on an acyclic call chain. In a library every function is held to it; in an executable module, every function the run does not invoke that reaches such a recursion. A terminating but deeper recursion refuses, so a measure usually needs a cap: `n + (255 - 62)` on `u8` raises above 62.
+    - The rule bounds nesting only. It states no bound on the number of invocations or on the bytes of a frame.
   - Locals are immutable and non-shadowing within a function; initializers resolve before binding the new name. Operands and call arguments evaluate strictly left to right; binary `+`, `-`, `*`, `/`, `%`, and `as` associate left; comparisons (`CMP`) are non-associative.
   - An executable entry takes zero parameters and returns `i32` or `unit`. `unit`-returning calls cannot appear inside value expressions. Library modules check all definitions without publishing a closed observation or standalone `main`.
 - **Effect row inference vs. explicit permissions:**
@@ -802,8 +808,8 @@ fn main() -> i32 effects { io } {
 
 ### Implementation & Provenance
 
-- **Cards:** `SOURCE-SCALAR-CALLS-V1`, `W48-QR-SCALAR-TYPES`, `W48-QR-SCALAR-TYPES-R2`, `W48-QR-FLOATING-POINT`, `W48-QR-USABLE-RECORDS`, `CONF-18` ([recursion and field writes](reports/conf-18-conf-scalar-call-recursion/README.md)).
-- **Implementation:** `crates/qcore-frontend/src/source_scalar_calls.rs`.
+- **Cards:** `SOURCE-SCALAR-CALLS-V1`, `W48-QR-SCALAR-TYPES`, `W48-QR-SCALAR-TYPES-R2`, `W48-QR-FLOATING-POINT`, `W48-QR-USABLE-RECORDS`, `CONF-18` ([recursion and field writes](reports/conf-18-conf-scalar-call-recursion/README.md)), `SCALAR-CALL-RECURSION-TERMINATION-MEASURE` ([termination measure](reports/scalar-call-recursion-termination-measure/README.md)).
+- **Implementation:** `crates/qcore-frontend/src/source_scalar_calls.rs`, `crates/qcore-core/src/scalar_calls.rs`, `crates/qcore-core/src/scalar_call_measure.rs`.
 - **Report:** [Implementation and evidence](reports/source-scalar-calls-v1/README.md).
 
 ---

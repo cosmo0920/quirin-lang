@@ -8711,7 +8711,8 @@ fn compile_scalar_calls(
                 }));
             }
             // Card `CONF-18`: the budget rule — the closed run completes within
-            // the route's bounds and invokes every recursive function.
+            // the route's bounds and invokes every recursive function, or
+            // each one it does not invoke has a checked termination measure.
             let observed = checked.observe_admitted(id).map_err(report)?;
             let value = observed.value.unwrap_or(0);
             let c = qcore_core::scalar_calls_c_emit::emit(&checked, id).map_err(report)?;
@@ -8749,7 +8750,8 @@ fn compile_scalar_calls(
             )
         } else {
             // Card `CONF-18`: a library module publishes no closed run, so a
-            // recursive function there has no checked bound and refuses.
+            // recursive function there needs a checked termination measure
+            // (card `SCALAR-CALL-RECURSION-TERMINATION-MEASURE`) or refuses.
             checked.admit_library().map_err(report)?;
             (None, None, None, None)
         };
