@@ -1,0 +1,17 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "LOOP-SUMMARY-TARGET-WIDTH",
+ "base": "376d81b6d",
+ "measured_tip": "d221473c7",
+ "increment_paragraph": "**LOOP-SUMMARY-TARGET-WIDTH** (base `376d81b6d`, discharges the follow-up of the same name, row R06; [report](../../reports/loop-summary-target-width/README.md)). The sequential route now receives the recorded target, so a `[| #summarize |]` loop bounded by an `isize` or `usize` parameter is `AtMost` of that target's maximum, at 32 and 64 bits; with no recorded target it stays refused (`Q098`). An argument is checked against the recorded range (`Q020`), the emitted loop counts in `ptrdiff_t` or `size_t`, the target is published as an assumption, and the emitted C asserts its width. A module that only declares such a parameter now publishes and asserts the target too, as spec §L14.0 requires; its verdict does not move. In Lean, `ParameterClass.targetWidth` carries the recorded target, `emitted_target_count_is_covered` extends the coverage theorem to both widths, and the vectors bind every type's maximum (no new audit file). Native runs were made at the host's 64 bits and small counts only; 32 bits and both maxima are model and emitted-text evidence.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "LOOP-SUMMARY-TARGET-WIDTH",
+   "operation": "retire",
+   "source": "docs/reports/loop-summary-target-width/README.md",
+   "why": "DISCHARGED: compile_sequential_source receives the recorded target and source_loop_summary::summary_evidence derives AtMost from its maximum at 32 and 64 bits; with no recorded target SummaryBoundRefusal::TargetWidth (Q098) stays. QCore.SourceLoopSummary.ParameterClass.targetWidth carries the target, and source_loop_summary.vectors.json binds both maxima and the refusal. bounded_call checks an argument at the recorded width and the emitted C asserts it (compiler/tests/source_loop_emission.rs, native runs at the host's width and small counts). No run was made at a width the host does not have."
+  }
+ ],
+ "profiles": []
+}
