@@ -3251,14 +3251,58 @@ fn spawn_order(module: &TaskModule) -> Vec<FunctionId> {
     order
 }
 
+/// The value surface of a module with nested workers (card
+/// CONF-NESTED-WORKERS-SURFACE): every value the nested runtime renders is
+/// admitted — `i32`, `unit`, fixed-width scalars and value statements, Buffers
+/// of any payload, records — and a module naming a stack cell or a raw pointer
+/// is not. A lent stack cell crosses a creation as an address into the
+/// creator's own frame, and no nested control has measured either shape. (A
+/// raw pointer itself never crosses: every capture mode refuses it.) Bound to
+/// `QCore.NestedTaskWorkers.surfaceAdmitted` by
+/// `nested_task_workers.vectors.json`.
+pub fn nested_surface_admitted(stack_cells: bool, raw_pointers: bool) -> bool {
+    !stack_cells && !raw_pointers
+}
+
+/// Whether the module names a stack cell (or a borrow of one), and whether it
+/// names a raw pointer, in any signature or instruction.
+fn stack_and_raw_surface(module: &TaskModule) -> (bool, bool) {
+    let mut found = (false, false);
+    for function in module.functions.values() {
+        for ty in function
+            .parameters
+            .iter()
+            .map(|(_, ty)| ty)
+            .chain(std::iter::once(&function.result))
+        {
+            found.0 |= matches!(ty, ScalarType::StackLocal(_) | ScalarType::StackBorrow(_));
+            found.1 |= matches!(ty, ScalarType::RawPointer { .. });
+        }
+        for instruction in function
+            .blocks
+            .values()
+            .flat_map(|block| &block.instructions)
+        {
+            found.0 |= matches!(
+                instruction.kind,
+                TaskInstructionKind::InitStackLocal { .. }
+                    | TaskInstructionKind::ReadStackLocal { .. }
+                    | TaskInstructionKind::DropStackLocal { .. }
+            );
+            found.1 |= matches!(instruction.kind, TaskInstructionKind::TakeRawPtr { .. });
+        }
+    }
+    found
+}
+
 /// The module-level refusals of nested workers (card CONF-15). `None` for a
 /// leaf-only module, which keeps every historical decision. For a module in
 /// which a worker spawns, the creation graph must be acyclic (no recursive or
 /// mutually recursive task creation), no spawn chain may be deeper than
 /// [`NESTED_DEPTH_LIMIT`], no function may have more than
 /// [`NESTED_ORDINAL_LIMIT`] creation sites, and the module must stay inside
-/// the surface the nested native runtime renders: `i32`, `unit` and
-/// `Buffer<i32>` values with their loans and leases. Every refusal is a named
+/// the surface the nested native runtime renders
+/// ([`nested_surface_admitted`]). Every refusal is a named
 /// boundary, never a fallback.
 fn nested_spawn_refusal(module: &TaskModule) -> Option<TaskDiagnostic> {
     if !has_nested_workers(module) {
@@ -3354,44 +3398,15 @@ fn nested_spawn_refusal(module: &TaskModule) -> Option<TaskDiagnostic> {
             ));
         }
     }
-    let outside_surface = uses_fixed_width(module)
-        || !module.records.is_empty()
-        || module.functions.values().any(|function| {
-            function
-                .parameters
-                .iter()
-                .map(|(_, ty)| ty)
-                .chain(std::iter::once(&function.result))
-                .any(|ty| {
-                    matches!(
-                        ty,
-                        ScalarType::Record(_)
-                            | ScalarType::StackLocal(_)
-                            | ScalarType::StackBorrow(_)
-                            | ScalarType::RawPointer { .. }
-                    )
-                })
-                || function.blocks.values().any(|block| {
-                    block.instructions.iter().any(|instruction| {
-                        matches!(
-                            instruction.kind,
-                            TaskInstructionKind::InitStackLocal { .. }
-                                | TaskInstructionKind::ReadStackLocal { .. }
-                                | TaskInstructionKind::TakeRawPtr { .. }
-                                | TaskInstructionKind::UnpackRecord { .. }
-                                | TaskInstructionKind::RefillField { .. }
-                        )
-                    })
-                })
-        });
-    if outside_surface {
+    let (stack_cells, raw_pointers) = stack_and_raw_surface(module);
+    if !nested_surface_admitted(stack_cells, raw_pointers) {
         let function = &module.functions[&module.entry];
         return Some(problem(
             module.entry,
             function.span,
-            "nested workers are admitted over i32, unit and Buffer<i32> values with their \
-             loans and leases; fixed-width values, value statements, records, stack cells and \
-             raw pointers stay leaf-only (CONF-NESTED-WORKERS-SURFACE)",
+            "nested workers are admitted over copy scalars, unit, Buffers and records with \
+             their loans and leases; stack cells and raw pointers stay leaf-only \
+             (CONF-NESTED-WORKERS-SURFACE)",
         ));
     }
     None

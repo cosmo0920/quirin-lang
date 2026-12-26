@@ -1,0 +1,9 @@
+typed-event-queue-not-rewritten: caught (exit 101) by native::a_failed_nested_creation_of_a_wide_worker_matches_the_reference, native::wide_nested_programs_match_their_reference_in_every_build, native::wide_nested_programs_run_clean_under_thread_sanitizer
+typed-event-logged-as-the-roots: caught (exit 101) by native::a_failed_nested_creation_of_a_wide_worker_matches_the_reference, native::wide_nested_programs_match_their_reference_in_every_build, native::wide_nested_programs_run_clean_under_thread_sanitizer
+queued-value-truncated-to-i32: caught (exit 101) by native::wide_nested_programs_match_their_reference_in_every_build, native::wide_nested_programs_run_clean_under_thread_sanitizer
+capacity-ignores-record-leaves: caught (exit 101) by nested_identity_and_completion_vectors_match_lean
+stack-cells-admitted: caught (exit 101) by nested_identity_and_completion_vectors_match_lean, stack_cells_and_raw_pointers_stay_refused_by_name_in_a_nested_module
+raw-pointers-admitted: caught (exit 101) by nested_identity_and_completion_vectors_match_lean, stack_cells_and_raw_pointers_stay_refused_by_name_in_a_nested_module
+raw-pointer-instruction-not-seen: caught (exit 101) by stack_cells_and_raw_pointers_stay_refused_by_name_in_a_nested_module
+creation-failure-jumps-the-queue: caught (exit 101) by a_failed_nested_creation_takes_the_workers_own_error_edge, native::a_failed_nested_creation_of_a_wide_worker_matches_the_reference
+baseline after the last restore: exit 0

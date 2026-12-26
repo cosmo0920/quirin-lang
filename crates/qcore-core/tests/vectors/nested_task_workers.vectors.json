@@ -271,6 +271,146 @@
           }
         }
       ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 4,
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "stack_cells"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "raw_pointers"
+        }
+      ],
+      "lean_fn": "surfaceAdmitted",
+      "lean_output_type": "Bool",
+      "name": "surface_admitted",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "stack_0_raw_0",
+          "input": {
+            "raw_pointers": false,
+            "stack_cells": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "stack_0_raw_1",
+          "input": {
+            "raw_pointers": true,
+            "stack_cells": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "stack_1_raw_0",
+          "input": {
+            "raw_pointers": false,
+            "stack_cells": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "stack_1_raw_1",
+          "input": {
+            "raw_pointers": true,
+            "stack_cells": true
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 8,
+      "fields": [
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "arguments"
+        },
+        {
+          "lean_kind": "nat",
+          "lean_type": "Nat",
+          "name": "record_leaves"
+        }
+      ],
+      "lean_fn": "diagnosticsPerPosition",
+      "lean_output_type": "Nat",
+      "name": "diagnostics_per_position",
+      "output_kind": "nat",
+      "vectors": [
+        {
+          "expected": 2,
+          "id": "arguments_0_leaves_0",
+          "input": {
+            "arguments": 0,
+            "record_leaves": 0
+          }
+        },
+        {
+          "expected": 3,
+          "id": "arguments_1_leaves_0",
+          "input": {
+            "arguments": 1,
+            "record_leaves": 0
+          }
+        },
+        {
+          "expected": 3,
+          "id": "arguments_0_leaves_1",
+          "input": {
+            "arguments": 0,
+            "record_leaves": 1
+          }
+        },
+        {
+          "expected": 5,
+          "id": "arguments_3_leaves_0",
+          "input": {
+            "arguments": 3,
+            "record_leaves": 0
+          }
+        },
+        {
+          "expected": 5,
+          "id": "arguments_1_leaves_2",
+          "input": {
+            "arguments": 1,
+            "record_leaves": 2
+          }
+        },
+        {
+          "expected": 9,
+          "id": "arguments_2_leaves_5",
+          "input": {
+            "arguments": 2,
+            "record_leaves": 5
+          }
+        },
+        {
+          "expected": 9,
+          "id": "arguments_5_leaves_2",
+          "input": {
+            "arguments": 5,
+            "record_leaves": 2
+          }
+        },
+        {
+          "expected": 262,
+          "id": "arguments_4_leaves_256",
+          "input": {
+            "arguments": 4,
+            "record_leaves": 256
+          }
+        }
+      ]
     }
   ]
 }

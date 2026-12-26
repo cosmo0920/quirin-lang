@@ -73,4 +73,34 @@ theorem ordinal_admitted_vectors_hold :
 
 theorem ordinal_admitted_vectors_count : ordinalAdmittedVectors.length = 7 := by decide
 
+def surfaceAdmittedVectors : List (Bool × Bool × Bool) :=
+  [ (false, false, true)
+  , (false, true, false)
+  , (true, false, false)
+  , (true, true, false)
+  ]
+
+theorem surface_admitted_vectors_hold :
+    surfaceAdmittedVectors.all (fun (a0, a1, expected) => surfaceAdmitted a0 a1 == expected) = true := by
+  decide
+
+theorem surface_admitted_vectors_count : surfaceAdmittedVectors.length = 4 := by decide
+
+def diagnosticsPerPositionVectors : List (Nat × Nat × Nat) :=
+  [ (0, 0, 2)
+  , (1, 0, 3)
+  , (0, 1, 3)
+  , (3, 0, 5)
+  , (1, 2, 5)
+  , (2, 5, 9)
+  , (5, 2, 9)
+  , (4, 256, 262)
+  ]
+
+theorem diagnostics_per_position_vectors_hold :
+    diagnosticsPerPositionVectors.all (fun (a0, a1, expected) => diagnosticsPerPosition a0 a1 == expected) = true := by
+  decide
+
+theorem diagnostics_per_position_vectors_count : diagnosticsPerPositionVectors.length = 8 := by decide
+
 end QCore.Vectors.NestedTaskWorkersVectors

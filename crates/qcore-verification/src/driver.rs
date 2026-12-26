@@ -1002,8 +1002,8 @@ pub enum SourceExecutionProfile {
     /// the same scope, handle, share and lease rules as the entry, over an
     /// acyclic creation graph at most `NESTED_DEPTH_LIMIT` deep. Its native
     /// runtime gives each task an ordered diagnostic queue that its collector
-    /// replays, so the observation is schedule-independent. Fixed-width
-    /// values, records, stack cells and raw pointers stay leaf-only.
+    /// replays, so the observation is schedule-independent. Stack cells and
+    /// raw pointers stay leaf-only (`nested_surface_admitted`).
     ScopedNestedTasksV1,
     /// `source.mutex.guard.v1`: a lexical guard over one fixed-shape
     /// `CheckedMutexInvariantV1` mutex generation, on one Linux thread.

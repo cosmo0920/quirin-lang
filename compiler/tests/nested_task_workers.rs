@@ -21,18 +21,29 @@
 //! `QCore.NestedTaskWorkers.canComplete` below). Each admitted program here is
 //! compiled, run natively and compared byte for byte with the reference run of
 //! its own checked module; each refusal is a named boundary.
+//!
+//! Card `CONF-NESTED-WORKERS-SURFACE` widens the values: fixed-width scalars
+//! and value statements, typed Buffer payloads and records cross nested
+//! creations and joins, each with its own native byte-identical run, the same
+//! run under ASan/UBSan and (Linux) ThreadSanitizer. Stack cells, raw
+//! pointers, closures, `SpawnError` propagation and the composed routes stay
+//! refused, each with a control.
 
 #[path = "../../crates/qcore-c-gateway/tests/support/decision_vectors.rs"]
 mod decision_vectors;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 #[path = "../../tests/support/diagnostic_sink.rs"]
 mod diagnostic_sink;
+#[cfg(target_os = "linux")]
+#[path = "../../tests/support/thread_sanitizer.rs"]
+mod thread_sanitizer;
 
 use qcore_compiler::{CompileOptions, SourceExecutionProfile, SourceFile, compile_files};
 use qcore_core::scoped_tasks::{TaskOutcome, completion_admitted};
+use qcore_core::task_c_emit::nested_diagnostics_per_position;
 use qcore_core::task_execution::{
     NESTED_ORDINAL_LIMIT, TaskExecutionObservation, TaskExecutionScript, execute_task_module,
-    nested_child_identity, render_task_observation,
+    nested_child_identity, nested_surface_admitted, render_task_observation,
 };
 
 const HEAD: &str = "#import std.concurrency; concurrency checked;\n";
@@ -185,6 +196,215 @@ fn main() -> i32 effects { throws<SpawnError>, spawn, join, may_block } {
 }
 "#;
 
+/// Fixed-width copies and value statements in the entry, a nested worker and
+/// its children: signed 64-bit, unsigned 64-bit above `INT64_MAX`, `u8` and
+/// `bool` results, each logged at its own type through the ordered queue.
+const WIDE_CHAIN: &str = r#"
+fn low(x: i64) -> i64 effects { throws<ArithmeticError> } { let y = x - 1; return y; }
+fn high(x: u64) -> u64 effects { throws<ArithmeticError> } { let y = x + 1; return y; }
+fn small(x: i64, y: i64) -> bool { let b = x < y; return b; }
+fn narrow(x: i64) -> u8 effects { throws<ArithmeticError> } { let y = x as u8; return y; }
+fn outer(x: i64) -> i64 effects { throws<ArithmeticError>, spawn, join, may_block } {
+    let base: i64 = -9223372036854775807;
+    let big: u64 = 18446744073709551614;
+    let doubled = x * 2;
+    thread scope t {
+        match spawn t low(copy base) {
+            Result::Ok { value: a } => {
+                match join move a {
+                    Result::Ok { value: least } => {
+                        match spawn t high(copy big) {
+                            Result::Ok { value: b } => {
+                                let most = join move b?;
+                                match spawn t small(copy least, copy doubled) {
+                                    Result::Ok { value: c } => {
+                                        let less = join move c?;
+                                        match spawn t narrow(copy doubled) {
+                                            Result::Ok { value: d } => {
+                                                let byte = join move d?;
+                                                let wide = byte as i64;
+                                                let sum = wide + doubled;
+                                                return sum;
+                                            }
+                                            Result::Err { error: e } => { return doubled; }
+                                        }
+                                    }
+                                    Result::Err { error: e } => { return doubled; }
+                                }
+                            }
+                            Result::Err { error: e } => { return doubled; }
+                        }
+                    }
+                    Result::Err { error: lost } => { return x; }
+                }
+            }
+            Result::Err { error: refused } => { return x; }
+        }
+    }
+}
+fn main() -> i32 effects { throws<ArithmeticError>, throws<SpawnError>, spawn, join, may_block } {
+    let x: i64 = 21;
+    thread scope s {
+        let h = spawn s outer(copy x)?;
+        let r = join move h?;
+        let n = r as i32;
+        return n;
+    }
+}
+"#;
+
+/// A grandchild whose value statement faults: its `ArithmeticError` is an
+/// ordinary worker error, collected by the nested worker, propagated from
+/// there by `?` and collected again by the entry.
+const WIDE_FAULT: &str = r#"
+fn add(x: i64, y: i64) -> i64 effects { throws<ArithmeticError> } { let z = x + y; return z; }
+fn outer(x: i64) -> i64 effects { throws<ArithmeticError>, spawn, join, may_block } {
+    let step: i64 = 1;
+    thread scope t {
+        match spawn t add(copy x, copy step) {
+            Result::Ok { value: h } => { let v = join move h?; return v; }
+            Result::Err { error: refused } => { return x; }
+        }
+    }
+}
+fn main() -> i32 effects { throws<SpawnError>, spawn, join, may_block } {
+    let x: i64 = 9223372036854775807;
+    thread scope s {
+        let h = spawn s outer(copy x)?;
+        match join move h {
+            Result::Ok { value: v } => { return 0; }
+            Result::Err { error: fault } => { return 7; }
+        }
+    }
+}
+"#;
+
+/// Float copies: a result is traced as its bit pattern.
+const FLOAT_CHAIN: &str = r#"
+fn half(x: f64) -> f64 { let two: f64 = 2.0; let y = x / two; return y; }
+fn outer(x: f64) -> f64 effects { spawn, join, may_block } {
+    thread scope t {
+        match spawn t half(copy x) {
+            Result::Ok { value: h } => { let v = join move h?; let w = v + x; return w; }
+            Result::Err { error: refused } => { return x; }
+        }
+    }
+}
+fn main() -> i32 effects { throws<SpawnError>, spawn, join, may_block } {
+    let x: f64 = 3.0;
+    thread scope s { let h = spawn s outer(copy x)?; let r = join move h?; return 0; }
+}
+"#;
+
+/// Typed Buffer payloads: a `Buffer<u64>` moves two levels down and back and
+/// is written on the way, while the nested worker lends its own `Buffer<i64>`
+/// to a reader and its two halves to two writers.
+const TYPED_BUFFERS: &str = r#"
+fn bump(b: own<Buffer<u64>> use one) -> own<Buffer<u64>> {
+    let u = qcore_buffer_write(b, 18446744073709551615);
+    let v = qcore_buffer_read(b);
+    return move b;
+}
+fn peek(r: borrow<Buffer<i64>>) -> i64 { let v = qcore_buffer_read(r); return v; }
+fn poke(l: lend<Buffer<i64>>) -> unit { let u = qcore_buffer_write(l, 0, 9); return; }
+fn outer(b: own<Buffer<u64>> use one) -> own<Buffer<u64>> effects { spawn, join, may_block } {
+    thread scope t {
+        match spawn t bump(move b) {
+            Result::Ok { value: h } => {
+                let back = join move h?;
+                return move back;
+            }
+            Result::Err { error: refused } => { return move b; }
+        }
+    }
+}
+fn lender(x: i64) -> i64 effects { alloc, throws<AllocError>, spawn, join, may_block } {
+    let own = qcore_buffer_new(x)?;
+    thread scope t {
+        match spawn t peek(read own share FULL) {
+            Result::Ok { value: r } => {
+                let seen = join move r?;
+                match spawn t poke(lend own 0..4) {
+                    Result::Ok { value: first } => {
+                        match spawn t poke(lend own 4..8) {
+                            Result::Ok { value: second } => {
+                                join move first;
+                                join move second;
+                                let after = qcore_buffer_read(own);
+                                drop own;
+                                return after;
+                            }
+                            Result::Err { error: e } => { join move first; drop own; return seen; }
+                        }
+                    }
+                    Result::Err { error: e } => { drop own; return seen; }
+                }
+            }
+            Result::Err { error: refused } => { drop own; return x; }
+        }
+    }
+}
+fn main() -> i32 effects { alloc, throws<AllocError>, spawn, join, may_block } {
+    let seed: u64 = 5;
+    let start: i64 = -1;
+    let b = qcore_buffer_new(seed)?;
+    thread scope s {
+        match spawn s outer(move b) {
+            Result::Ok { value: h } => {
+                let back = join move h?;
+                let v = qcore_buffer_read(back);
+                drop back;
+                match spawn s lender(copy start) {
+                    Result::Ok { value: k } => { let seen = join move k?; return 1; }
+                    Result::Err { error: e } => { return 2; }
+                }
+            }
+            Result::Err { error: refused } => { drop b; return 4; }
+        }
+    }
+}
+"#;
+
+/// A record that owns a Buffer moves two levels down and comes back whole
+/// through both joins: its header and leaves are one result in the queue.
+const RECORD_CHAIN: &str = r#"
+type Tag { id: u16, weight: i64 }
+type Job { tag: Tag, count: i32, data: own<Buffer<u32>> }
+fn inner(job: Job use one) -> Job effects { mut } {
+    let seen = qcore_buffer_read(job.data);
+    let written = qcore_buffer_write(job.data, 64);
+    job.count = 41;
+    return move job;
+}
+fn outer(job: Job use one) -> Job effects { mut, spawn, join, may_block } {
+    thread scope t {
+        match spawn t inner(move job) {
+            Result::Ok { value: h } => { let back = join move h?; return move back; }
+            Result::Err { error: refused } => { return move job; }
+        }
+    }
+}
+fn main() -> i32 effects { alloc, throws<AllocError>, spawn, join, may_block } {
+    let start: u32 = 21;
+    let data = qcore_buffer_new(start)?;
+    let id: u16 = 9;
+    let weight: i64 = -500;
+    let tag = Tag { id: id, weight: weight };
+    let job = Job { tag: tag, count: 1, data: data };
+    thread scope s {
+        match spawn s outer(move job) {
+            Result::Ok { value: h } => {
+                let done = join move h?;
+                let n = done.count;
+                drop done;
+                return n;
+            }
+            Result::Err { error: failure } => { drop job; return 1; }
+        }
+    }
+}
+"#;
+
 fn source(body: &str) -> String {
     format!("{HEAD}{body}")
 }
@@ -227,7 +447,17 @@ fn reference(
 
 #[test]
 fn a_worker_that_opens_its_own_scope_is_admitted_as_the_nested_profile() {
-    for body in [COPY_CHAIN, OWNED_CHAIN, FAN_OUT, DEPTH_FOUR] {
+    for body in [
+        COPY_CHAIN,
+        OWNED_CHAIN,
+        FAN_OUT,
+        DEPTH_FOUR,
+        WIDE_CHAIN,
+        WIDE_FAULT,
+        FLOAT_CHAIN,
+        TYPED_BUFFERS,
+        RECORD_CHAIN,
+    ] {
         let module = compile(body);
         assert_eq!(
             module.execution_profile,
@@ -271,6 +501,14 @@ fn a_failed_nested_creation_takes_the_workers_own_error_edge() {
     assert_eq!(observation.root_outcome, TaskOutcome::I32(0));
     let rendered = render_task_observation(&observation);
     assert!(!rendered.contains("QCORE_TASK_SPAWN 257"), "{rendered}");
+    // The failure enters the worker's own queue in program order: after the
+    // allocation the worker made before it, not ahead of the whole queue.
+    let lender = reference(&compile(TYPED_BUFFERS), vec![true, true, true, false]);
+    let rendered = render_task_observation(&lender);
+    let allocated = rendered.find("QCORE_BUFFER_ALLOC 2 ").expect(&rendered);
+    let failed = rendered.find("QCORE_TASK_CREATE_FAILED ").expect(&rendered);
+    let joined = rendered.find("QCORE_TASK_JOIN 2\n").expect(&rendered);
+    assert!(allocated < failed && failed < joined, "{rendered}");
 }
 
 #[test]
@@ -418,25 +656,152 @@ fn w4(x: i32) -> i32 effects { spawn, join, may_block } {
 }
 
 #[test]
-fn nested_workers_outside_the_rendered_surface_are_refused_by_name() {
-    let wide = source(
+fn wide_values_and_records_reach_the_root_in_the_nested_order() {
+    let wide = reference(&compile(WIDE_CHAIN), vec![]);
+    assert_eq!(wide.root_outcome, TaskOutcome::I32(84));
+    let rendered = render_task_observation(&wide);
+    for line in [
+        "QCORE_TASK_RESULT 257 I64 -9223372036854775808\n",
+        "QCORE_TASK_RESULT 258 U64 18446744073709551615\n",
+        "QCORE_TASK_RESULT 259 BOOL ",
+        "QCORE_TASK_RESULT 260 U8 42\n",
+        "QCORE_TASK_RESULT 1 I64 84\n",
+    ] {
+        assert!(rendered.contains(line), "{line}: {rendered}");
+    }
+    // The fault passes through the nested worker and reaches the entry.
+    let fault = reference(&compile(WIDE_FAULT), vec![]);
+    assert_eq!(fault.root_outcome, TaskOutcome::I32(7));
+    let rendered = render_task_observation(&fault);
+    for task in ["257", "1"] {
+        assert!(
+            rendered.lines().any(
+                |line| line.starts_with(&format!("QCORE_TASK_RESULT {task} "))
+                    && line.contains("ArithmeticError")
+            ),
+            "{rendered}"
+        );
+    }
+    let record = reference(&compile(RECORD_CHAIN), vec![]);
+    assert_eq!(record.root_outcome, TaskOutcome::I32(41));
+    let rendered = render_task_observation(&record);
+    for task in ["257", "1"] {
+        assert!(
+            rendered.contains(&format!("QCORE_TASK_RESULT {task} RECORD 4\n")),
+            "{rendered}"
+        );
+    }
+}
+
+/// The queue bound the emitter declares covers every nested task's queue: the
+/// lines a non-root task holds are the lines between its spawn and its result.
+#[test]
+fn the_declared_queue_capacity_uses_the_bound_the_model_proves() {
+    let module = compile(RECORD_CHAIN);
+    let tasks = module.checked.as_scoped_tasks().unwrap().module();
+    let arguments = tasks
+        .functions
+        .values()
+        .map(|function| function.parameters.len())
+        .max()
+        .unwrap();
+    let positions = |name: &str| {
+        tasks
+            .functions
+            .values()
+            .find(|function| function.name == name)
+            .unwrap()
+            .blocks
+            .values()
+            .map(|block| block.instructions.len() + 1)
+            .sum::<usize>()
+    };
+    // `outer` creates `inner` once, so its bound is both bodies' positions.
+    let expected =
+        (positions("inner") + positions("outer")) * nested_diagnostics_per_position(arguments, 4);
+    let c = module.c_source.as_ref().unwrap();
+    assert!(
+        c.contains(&format!("#define QCORE_TASK_DIAG_CAPACITY {expected}\n")),
+        "{expected}"
+    );
+}
+
+#[test]
+fn stack_cells_and_raw_pointers_stay_refused_by_name_in_a_nested_module() {
+    // The stack cell and the raw pointer sit in the entry or in the nested
+    // worker; each refuses the whole module by name.
+    let entry_cell = source(&COPY_CHAIN.replace(
+        "    let x = 42;\n",
+        "    let x = 42;\n    let cell = qcore_stack_local(7);\n    let seen = qcore_stack_read(cell);\n",
+    ));
+    assert_eq!(refused(&entry_cell, "CONF-NESTED-WORKERS-SURFACE"), "Q600");
+    let worker_pointer = source(&COPY_CHAIN.replace(
+        "fn inner(x: i32) -> i32 { return x; }",
+        "fn inner(x: i32) -> i32 { let p = qcore_raw_ptr(x); return x; }",
+    ));
+    assert_eq!(
+        refused(&worker_pointer, "CONF-NESTED-WORKERS-SURFACE"),
+        "Q600"
+    );
+    let lent_cell = source(
         r#"
-fn inner(x: i64) -> i64 { return x; }
-fn outer(x: i64) -> i64 effects { spawn, join, may_block } {
+fn reader(payload: borrow<stack<i32>>) -> i32 { let seen = qcore_stack_read(payload); return seen; }
+fn outer(x: i32) -> i32 effects { spawn, join, may_block } {
+    let cell = qcore_stack_local(7);
     thread scope t {
-        match spawn t inner(copy x) {
+        match spawn t reader(read cell share FULL) {
             Result::Ok { value: h } => { let v = join move h?; return v; }
             Result::Err { error: refused } => { return x; }
         }
     }
 }
 fn main() -> i32 effects { throws<SpawnError>, spawn, join, may_block } {
-    let x: i64 = 42;
-    thread scope s { let h = spawn s outer(copy x)?; let r = join move h?; return 0; }
+    let x = 42;
+    thread scope s { let h = spawn s outer(copy x)?; let r = join move h?; return r; }
 }
 "#,
     );
-    assert_eq!(refused(&wide, "CONF-NESTED-WORKERS-SURFACE"), "Q600");
+    assert_eq!(refused(&lent_cell, "CONF-NESTED-WORKERS-SURFACE"), "Q600");
+}
+
+/// The nested join discipline does not depend on the value type: a wide child
+/// left unjoined refuses the worker's return exactly as an `i32` child does.
+#[test]
+fn an_unjoined_wide_child_is_refused() {
+    let unjoined = source(&FLOAT_CHAIN.replace(
+        "{ let v = join move h?; let w = v + x; return w; }",
+        "{ return x; }",
+    ));
+    assert_eq!(refused(&unjoined, "ScopeBusy("), "Q600");
+}
+
+#[test]
+fn a_closure_inside_a_nested_module_is_refused_by_name() {
+    let spawned_in_worker = source(&COPY_CHAIN.replace(
+        "match spawn t inner(copy x) {",
+        "match spawn t |copy x| -> i32 { return x; } {",
+    ));
+    let code = refused(
+        &spawned_in_worker,
+        "a closure spawned from inside a worker is outside this task profile",
+    );
+    assert_eq!(code, "Q600");
+}
+
+/// A join failure is scripted for the entry's joins only: inside a nested
+/// worker the reference has no non-returning run to give, so it errs.
+#[test]
+fn a_join_failure_scripted_inside_a_nested_worker_is_refused() {
+    let module = compile(FLOAT_CHAIN);
+    let run = execute_task_module(
+        module.checked.as_scoped_tasks().unwrap(),
+        &TaskExecutionScript {
+            spawn_outcomes: vec![],
+            allocation_outcomes: vec![],
+            join_outcomes: vec![false],
+        },
+    );
+    assert!(run.is_err(), "{run:?}");
 }
 
 #[test]
@@ -452,6 +817,16 @@ fn the_composed_route_keeps_the_leaf_rule() {
         &printing,
         "spawned workers must be first-order leaf functions",
     );
+    let wide = format!(
+        "#import std.concurrency;\n#import std.io;\n#import std.fmt;\nconcurrency checked;\n{}",
+        FLOAT_CHAIN
+            .replace(
+                "fn main() -> i32 effects { throws<SpawnError>",
+                "fn main() -> i32 effects { io, throws<SpawnError>",
+            )
+            .replace("return 0; }", "print dec r; return 0; }")
+    );
+    refused(&wide, "spawned workers must be first-order leaf functions");
 }
 
 #[test]
@@ -485,6 +860,23 @@ fn nested_identity_and_completion_vectors_match_lean() {
         |row| row.expected_bool(),
     );
     assert_eq!(admitted.len(), 7);
+    let surface = harness.assert_table(
+        "surface_admitted",
+        |row| nested_surface_admitted(row.bool("stack_cells"), row.bool("raw_pointers")),
+        |row| row.expected_bool(),
+    );
+    assert_eq!(surface.len(), 4);
+    let per_position = harness.assert_table(
+        "diagnostics_per_position",
+        |row| {
+            nested_diagnostics_per_position(
+                row.nat("arguments") as usize,
+                row.nat("record_leaves") as usize,
+            ) as u64
+        },
+        |row| row.expected_nat(),
+    );
+    assert_eq!(per_position.len(), 8);
     harness.finish();
     assert_eq!(NESTED_ORDINAL_LIMIT, 255);
 }
@@ -516,7 +908,37 @@ static void buffer_free(void *p) { fprintf(stderr, "BUFFER_FREE %p\n", p); free(
         : thrd_create((thread), (start), (record)))
 "#;
 
+    /// The builds every wide program runs under: plain, UBSan at two
+    /// optimisation levels, and ASan with UBSan.
+    const BUILDS: [&[&str]; 4] = [
+        &["-O2"],
+        &["-O0", "-fsanitize=undefined", "-fno-sanitize-recover=all"],
+        &["-O2", "-fsanitize=undefined", "-fno-sanitize-recover=all"],
+        &[
+            "-O1",
+            "-fsanitize=address,undefined",
+            "-fno-sanitize-recover=all",
+        ],
+    ];
+
+    /// The maintained sink with its fixed-width, typed-payload and float arms.
+    fn wide_sink(module: &qcore_compiler::CompiledModule) -> String {
+        use qcore_compiler::diagnostic_log_c_emit::{with_float_payloads, with_float_results};
+        with_float_payloads(&with_float_results(&diagnostic_sink::instrument_typed(
+            module.c_source.as_ref().unwrap(),
+            true,
+        )))
+    }
+
     fn run(module: &qcore_compiler::CompiledModule, header: Option<&str>) -> Output {
+        run_text(
+            &diagnostic_sink::instrument(module.c_source.as_ref().unwrap()),
+            header,
+            &[],
+        )
+    }
+
+    fn run_text(text: &str, header: Option<&str>, flags: &[&str]) -> Output {
         let directory = std::env::temp_dir().join(format!(
             "qcore-nested-native-{}-{}",
             std::process::id(),
@@ -525,14 +947,11 @@ static void buffer_free(void *p) { fprintf(stderr, "BUFFER_FREE %p\n", p); free(
         fs::create_dir(&directory).unwrap();
         let c = directory.join("module.c");
         let executable = directory.join("module");
-        fs::write(
-            &c,
-            diagnostic_sink::instrument(module.c_source.as_ref().unwrap()),
-        )
-        .unwrap();
+        fs::write(&c, text).unwrap();
         let mut compiler =
             Command::new(std::env::var("QCORE_CLANG").unwrap_or_else(|_| "clang".into()));
         compiler.args(["-std=c11", "-pthread", "-Wall", "-Wextra", "-Werror"]);
+        compiler.args(flags);
         if cfg!(target_os = "macos") {
             compiler.arg("-I").arg(concat!(
                 env!("CARGO_MANIFEST_DIR"),
@@ -617,5 +1036,70 @@ static void buffer_free(void *p) { fprintf(stderr, "BUFFER_FREE %p\n", p); free(
         );
         matches(&module, &output, vec![true, false]);
         balanced(&output, 1);
+    }
+
+    const WIDE: [(&str, usize); 5] = [
+        (WIDE_CHAIN, 0),
+        (WIDE_FAULT, 0),
+        (FLOAT_CHAIN, 0),
+        (TYPED_BUFFERS, 2),
+        (RECORD_CHAIN, 1),
+    ];
+
+    #[test]
+    fn wide_nested_programs_match_their_reference_in_every_build() {
+        for (body, buffers) in WIDE {
+            let module = compile(body);
+            let text = wide_sink(&module);
+            for flags in BUILDS {
+                for _ in 0..3 {
+                    let output = run_text(&text, Some(TRACK_BUFFER), flags);
+                    matches(&module, &output, vec![]);
+                    balanced(&output, buffers);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_failed_nested_creation_of_a_wide_worker_matches_the_reference() {
+        // Every creation by a non-root task fails, so the record and the typed
+        // Buffer come back to the nested worker that still owns them.
+        for (body, buffers) in WIDE {
+            let module = compile(body);
+            // The entry's own creations succeed and every nested one fails.
+            let spawns = if body == TYPED_BUFFERS {
+                vec![true, false, true, false]
+            } else {
+                vec![true, false]
+            };
+            for flags in BUILDS {
+                let output = run_text(
+                    &wide_sink(&module),
+                    Some(&format!("{TRACK_BUFFER}\n{NESTED_CREATE_FAILS}")),
+                    flags,
+                );
+                matches(&module, &output, spawns.clone());
+                balanced(&output, buffers);
+            }
+        }
+    }
+
+    /// ThreadSanitizer over the unforced schedule, with the harness's pthread
+    /// binding: no race is reported and the output is still the reference's.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn wide_nested_programs_run_clean_under_thread_sanitizer() {
+        for (index, (body, _)) in WIDE.into_iter().enumerate() {
+            let module = compile(body);
+            let run =
+                thread_sanitizer::run(&format!("nested-wide-{index}"), &wide_sink(&module), true)
+                    .unwrap();
+            assert!(run.clean, "{}", run.stderr);
+            assert_eq!(
+                run.stdout,
+                render_task_observation(&reference(&module, vec![]))
+            );
+        }
     }
 }
