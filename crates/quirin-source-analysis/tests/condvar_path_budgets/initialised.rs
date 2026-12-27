@@ -651,6 +651,11 @@ fn an_object_from_code_that_is_not_read_is_refused() {
     }
 }
 
+const VIEW: &str = "struct view { pthread_cond_t *cond; pthread_mutex_t *mutex; int done; };\n\
+     static void see(struct view *v) { pthread_mutex_lock(v->mutex); \
+     while (!v->done) { pthread_cond_wait(v->cond, v->mutex); } \
+     pthread_mutex_unlock(v->mutex); }\n";
+
 /// Waits and signals, and threads.
 #[test]
 fn a_wait_or_a_signal_needs_an_init_too() {
@@ -682,16 +687,21 @@ fn a_wait_or_a_signal_needs_an_init_too() {
         let found = census(watch, &body);
         assert_eq!(sites(&found, "wait", "waiter"), [expected], "{rest}");
     }
-    // A pointer to a condvar is followed nowhere.
-    let view = "struct view { pthread_cond_t *cond; pthread_mutex_t *mutex; int done; };\n\
-                static void see(struct view *v) { pthread_mutex_lock(v->mutex); \
-                while (!v->done) { pthread_cond_wait(v->cond, v->mutex); } \
-                pthread_mutex_unlock(v->mutex); }\n";
-    let found = census(
-        view,
-        "struct view v; pthread_cond_init(v.cond, NULL); see(&v);",
-    );
-    assert_eq!(sites(&found, "wait", "see"), [REFUSED]);
+    // A pointer to a condvar is followed nowhere, however it is spelled (card
+    // CONDVAR-CENSUS-PARENTHESISED-PLACES).
+    for actuals in [
+        "v->cond, v->mutex",
+        "(v->cond), (v->mutex)",
+        "(v)->cond, (v)->mutex",
+        "(*v).cond, (*v).mutex",
+    ] {
+        let view = VIEW.replace("v->cond, v->mutex", actuals);
+        let found = census(
+            &view,
+            "struct view v; pthread_cond_init(v.cond, NULL); see(&v);",
+        );
+        assert_eq!(sites(&found, "wait", "see"), [REFUSED], "{actuals}");
+    }
     assert_eq!(
         of("signal", "publish", &format!("struct box b; {SPAWN}")),
         REFUSED

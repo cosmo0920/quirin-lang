@@ -1784,9 +1784,17 @@ impl Parser<'_> {
         Some((
             LegacyInstruction::IndirectScalarAccess {
                 typed_alternative: None,
+                // Card UNREAD-MEMBER-SPELLINGS: a scalar read through a base of
+                // a record class reads a member of that record, `p[i].f` as
+                // `p->f`; a base of no class carries no obligation.
                 alias_reads: read
                     .arrow_roots
                     .iter()
+                    .chain(
+                        read.bases
+                            .iter()
+                            .filter(|base| !read.arrow_roots.contains(base)),
+                    )
                     .filter_map(|root| self.read_alias(Some(root)))
                     .collect(),
                 bases: read.bases,

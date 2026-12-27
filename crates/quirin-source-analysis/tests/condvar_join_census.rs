@@ -698,6 +698,63 @@ fn a_second_signal_on_a_path_withholds_the_reinit() {
     }
 }
 
+/// Card CONDVAR-CENSUS-PARENTHESISED-PLACES: a place in redundant parentheses
+/// has its plain spelling's sites and verdicts. Before the card the read of
+/// `(thi)->init_status` had no site, so its refusal was lost, and every
+/// condvar operation with a grouped actual was unresolved.
+#[test]
+fn a_place_in_parentheses_has_the_plain_verdicts() {
+    let twice = HANDSHAKE.replace(
+        "        set_status(thi, 2);\n        return;\n",
+        "        set_status(thi, 2);\n",
+    );
+    let verdicts = |code: &str, test: &str| {
+        let census = program(
+            &[test],
+            r#"    { "nc2", test_nc2 },"#,
+            &[("src/instance.c", code)],
+        );
+        let sites: Vec<_> = census
+            .sites
+            .iter()
+            .map(|site| format!("{} {} {:?}", site.function, site.kind, site.verdict))
+            .collect();
+        let releases: Vec<_> = census
+            .releases
+            .iter()
+            .map(|release| format!("{release:?}"))
+            .collect();
+        (sites, releases)
+    };
+    for code in [HANDSHAKE, twice.as_str()] {
+        let plain = verdicts(code, NC2);
+        assert!(plain.0.len() > 8, "{plain:#?}");
+        for spelled in [
+            code.replace("thi->", "(thi)->"),
+            code.replace("thi->", "((thi))->"),
+            code.replace("thi->init_status", "(thi->init_status)"),
+            code.replace("&thi->init_condition", "(&(thi)->init_condition)"),
+        ] {
+            assert_ne!(spelled, code);
+            assert_eq!(verdicts(&spelled, NC2), plain, "{spelled}");
+        }
+        for (from, to) in [("b.done", "(b.done)"), ("&b.cond", "&(b.cond)")] {
+            assert_eq!(verdicts(code, &NC2.replace(from, to)), plain, "{to}");
+        }
+    }
+    // A conditional group after a rewritten place keeps its range.
+    let grouped = |place: &str| {
+        verdicts(
+            &HANDSHAKE.replace(
+                "    thi->init_status = status;",
+                &format!("    {place} = status;\n#ifdef EXTRA\n    {place} = 2;\n#endif"),
+            ),
+            NC2,
+        )
+    };
+    assert_eq!(grouped("(thi)->init_status"), grouped("thi->init_status"));
+}
+
 #[test]
 fn an_unreadable_body_leaves_its_sites_unresolved() {
     let goto = r#"

@@ -2229,10 +2229,16 @@ impl<'a> Reader<'a> {
             }
             // Card PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE: `(*p).f` is
             // `p->f` (C11 6.5.2.3p4), so it carries the same obligation on
-            // the other names of `p`'s record class (`crate::may_alias`).
-            let selects_member =
-                first.0 == "->" || (first.0 == "*" && steps.get(1).is_some_and(|s| s.0 == "."));
-            if selects_member && !self.plan.scalar.record_bases.contains(&root.to_owned()) {
+            // the other names of `p`'s record class (`crate::may_alias`). Card
+            // UNREAD-MEMBER-SPELLINGS: so does every other access into the
+            // record: `p[i].f`, `p[i]` and `*p` read whole.
+            let record_pointer = cursor["type"]["desugaredQualType"]
+                .as_str()
+                .or_else(|| cursor["type"]["qualType"].as_str())
+                .is_some_and(crate::may_alias::points_to_record);
+            if crate::may_alias::carries_obligation(first.0, record_pointer)
+                && !self.plan.scalar.record_bases.contains(&root.to_owned())
+            {
                 self.plan.scalar.record_bases.push(root.to_owned());
             }
         } else if !record_object && !(self.never_bound)(root) {

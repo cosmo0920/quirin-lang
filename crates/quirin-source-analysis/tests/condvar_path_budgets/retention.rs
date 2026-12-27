@@ -226,6 +226,17 @@ fn a_thread_that_is_not_confined_counts() {
             edit("last = i;", "mine->hook(i);"),
             test.clone(),
         ),
+        // Card CONDVAR-CENSUS-PARENTHESISED-PLACES: the same call.
+        (
+            "grouped field call",
+            edit("last = i;", "(mine->hook)(i);"),
+            test.clone(),
+        ),
+        (
+            "field call of a grouped base",
+            edit("last = i;", "((*mine).hook)(i);"),
+            test.clone(),
+        ),
         (
             "goto",
             edit("last = i;", "goto out; out: last = i;"),

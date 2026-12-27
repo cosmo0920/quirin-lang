@@ -35,6 +35,9 @@
 //!   **attributed** only when that actual is a formal of this function, in any
 //!   number of parentheses, that no statement rebinds; any other operation is unattributed,
 //!   and every tracked count becomes undecided.
+//!   A use of the counter's address the pass cannot follow
+//!   ([`super::declared_member_address`]), and an assignment of a whole record
+//!   that holds one, undecide every count of the body.
 //! * **Exit clauses.** `resource_user_exit(p, R, D)` states that every return
 //!   of the value `R` has added `D` users to `p`'s object. A caller applies it,
 //!   forking on the value when the result is stored in a local that a later
@@ -88,7 +91,13 @@ use super::{
 #[path = "legacy_counted_loops.rs"]
 mod loops;
 
-use crate::declared_member_write::{Reading, member_write, reading, zero_comparisons};
+use super::declared_member_address::{
+    addresses, counter_of, counters_overwritten, declared_position,
+};
+use crate::declared_member_write::{
+    Reading, member_write, reading, token_addresses, zero_comparisons,
+};
+use crate::typed_access_path::StatementIndex;
 
 /// The per-clause result the audit report publishes.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -274,7 +283,14 @@ struct Unit<'a> {
     verified: std::cell::RefCell<BTreeMap<String, Result<(), String>>>,
     /// The records of every declared callee a verification consulted.
     consulted: std::cell::RefCell<BTreeMap<String, Vec<ClauseRecord>>>,
+    /// Card UNREAD-MEMBER-SPELLINGS: the writes of a counter each body may
+    /// make without naming it.
+    unnamed: std::cell::RefCell<BTreeMap<String, Vec<UnnamedWrite>>>,
 }
+
+/// A use of a declared counter that may write it without naming it at the
+/// store: its line and its description.
+type UnnamedWrite = (usize, String);
 
 const KEYWORDS: [&str; 16] = [
     "if",
@@ -400,6 +416,7 @@ fn evaluate_function(
         derived: std::cell::RefCell::default(),
         verified: std::cell::RefCell::default(),
         consulted: std::cell::RefCell::default(),
+        unnamed: std::cell::RefCell::default(),
     };
     let (records, diagnostics) = unit.evaluate(function)?;
     let consulted = unit.consulted.into_inner();
@@ -452,7 +469,8 @@ impl Unit<'_> {
             }
         }
         let operations = unit.operations(&texts, body.0 + 1, &origins);
-        if own.is_none() && operations.is_empty() {
+        let unnamed = unit.unnamed_writes(function);
+        if own.is_none() && operations.is_empty() && unnamed.is_empty() {
             return None;
         }
         for operation in &operations {
@@ -484,6 +502,15 @@ impl Unit<'_> {
                 },
             });
             }
+        }
+        for (line, what) in &unnamed {
+            diagnostics.push(LegacyDiagnostic {
+                function: function.to_owned(),
+                line: *line,
+                kind: LegacyDiagnosticKind::Unsupported {
+                    description: format!("counted users undecided: {what}"),
+                },
+            });
         }
         // A neutral declaration is checked by the derivation of the body.
         if let Some(own) = own
@@ -534,6 +561,12 @@ impl Unit<'_> {
                 &mut abandoned,
                 function_line,
             );
+            // Where the write happens is not known, so no exit's count is.
+            if let Some((_, what)) = unnamed.first() {
+                for exit in &mut exits {
+                    exit.state.undecide_all(what);
+                }
+            }
             let clauses = own.map(|own| own.counted_users.clone()).unwrap_or_default();
             decide(
                 function,
@@ -694,6 +727,72 @@ impl Unit<'_> {
         found
     }
 
+    /// Card UNREAD-MEMBER-SPELLINGS: the uses in `function`'s body that may
+    /// write a declared counter without naming it at the store.
+    fn unnamed_writes(&self, function: &str) -> Vec<UnnamedWrite> {
+        if let Some(known) = self.unnamed.borrow().get(function) {
+            return known.clone();
+        }
+        let found = self.read_unnamed_writes(function);
+        self.unnamed
+            .borrow_mut()
+            .insert(function.to_owned(), found.clone());
+        found
+    }
+
+    fn read_unnamed_writes(&self, function: &str) -> Vec<UnnamedWrite> {
+        let Some(body) = self.body(function) else {
+            return Vec::new();
+        };
+        let counter = |name: &str| self.counters.contains(name);
+        if self.counters.is_empty()
+            || !self.tokens[body.0..body.1]
+                .iter()
+                .any(|token| token.text == "=" || counter(&token.text))
+        {
+            return Vec::new();
+        }
+        let describe = |(line, member): (usize, String)| {
+            (
+                line,
+                format!("the address of the counter `{member}` is kept or handed on"),
+            )
+        };
+        if let Some(index) = StatementIndex::read(function) {
+            let kept = addresses(
+                &index,
+                self.contracts,
+                &|place| counter_of(place, &counter),
+                false,
+            );
+            let overwritten = counters_overwritten(&index, &counter);
+            return kept
+                .into_iter()
+                .map(describe)
+                .chain(overwritten.into_iter().map(|(line, record)| {
+                    let what = format!("a store of a whole `{record}` may overwrite a counter");
+                    (line, what)
+                }))
+                .collect();
+        }
+        // A whole-record store needs Clang's types: without its tree rule 11f
+        // admits no aggregate copy.
+        let (owned, origins) = self.fused(body);
+        let texts = owned.iter().map(String::as_str).collect::<Vec<_>>();
+        token_addresses(&texts, &counter, &|_| false, &|callee, position| {
+            declared_position(
+                self.contracts,
+                callee,
+                position,
+                self.body(callee).is_some(),
+            )
+        })
+        .into_iter()
+        .map(|(at, member)| (self.line(body.0 + 1 + origins[at]), member.to_owned()))
+        .map(describe)
+        .collect()
+    }
+
     /// The effect of calling `callee` as far as neutrality goes: the declared
     /// effects and exit clauses are applied by the walker before this is asked.
     fn call_effect(&self, callee: &str, visiting: &mut BTreeSet<String>) -> CallEffect {
@@ -739,8 +838,16 @@ impl Unit<'_> {
         };
         let (owned, _) = self.fused(body);
         let texts = owned.iter().map(String::as_str).collect::<Vec<_>>();
-        let mut result = CallEffect::Neutral;
+        let mut result = self
+            .unnamed_writes(callee)
+            .first()
+            .map_or(CallEffect::Neutral, |(_, what)| {
+                CallEffect::Opaque(format!("in `{callee}`, {what}"))
+            });
         for index in 0..texts.len() {
+            if result != CallEffect::Neutral {
+                break;
+            }
             if let Some(write) = counter_write(&texts, index, &self.counters) {
                 result = CallEffect::Opaque(format!(
                     "`{callee}` writes the counter (`{}`)",

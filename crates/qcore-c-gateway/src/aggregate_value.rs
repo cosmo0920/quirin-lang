@@ -120,10 +120,14 @@ pub(crate) struct AggregateFacts {
     /// Card CG10-READER-GAPS (rule 71b): a typedef's name → whether every
     /// declaration of it is directly a function type.
     function_typedefs: BTreeMap<String, bool>,
+    /// Card UNREAD-MEMBER-SPELLINGS: a named `RecordDecl` id → its tag.
+    tags: BTreeMap<String, String>,
 }
 
 #[derive(Clone, Debug)]
 struct Member {
+    /// Empty for an unnamed member.
+    name: String,
     ty: Value,
     /// The record defined inline right before the member, when the member's
     /// type is that unnamed record.
@@ -218,6 +222,7 @@ impl AggregateFacts {
                         .filter(|_| text.contains("(unnamed") || text.contains("(anonymous"))
                         .map(str::to_owned);
                     members.push(Member {
+                        name: child["name"].as_str().unwrap_or_default().to_owned(),
                         ty: child["type"].clone(),
                         inline,
                     });
@@ -226,6 +231,9 @@ impl AggregateFacts {
             }
         }
         self.records.insert(id.to_owned(), members);
+        if let Some(tag) = record["name"].as_str().filter(|name| !name.is_empty()) {
+            self.tags.insert(id.to_owned(), tag.to_owned());
+        }
         if let (Some(tag @ ("struct" | "union")), Some(name)) = (
             record["tagUsed"].as_str(),
             record["name"].as_str().filter(|name| !name.is_empty()),
@@ -400,6 +408,126 @@ impl AggregateFacts {
             Some(inline) => self.record_class(inline, depth + 1),
             None => self.class_of_type(&member.ty, depth + 1),
         }))
+    }
+}
+
+/// What a type is to a store of a whole value of it.
+enum Stored<'a> {
+    /// No record: the store names its place.
+    Plain,
+    /// The complete record of this id.
+    Record(&'a str),
+    /// A record this reader does not resolve.
+    Unread,
+}
+
+impl AggregateFacts {
+    /// Card **UNREAD-MEMBER-SPELLINGS** (`QCore.DeclaredMemberAddress.holds`):
+    /// whether a store of a whole value of `node`'s type writes a member
+    /// `declared(tag, name, type)` accepts, in the record or in a record it
+    /// embeds. A record that is not read may hold one.
+    pub(crate) fn store_reaches(
+        &self,
+        node: &Value,
+        declared: &dyn Fn(Option<&str>, &str, &Value) -> bool,
+    ) -> bool {
+        self.type_reaches(&node["type"], declared, 0)
+    }
+
+    fn type_reaches(
+        &self,
+        ty: &Value,
+        declared: &dyn Fn(Option<&str>, &str, &Value) -> bool,
+        depth: usize,
+    ) -> bool {
+        match self.stored(ty, depth) {
+            Stored::Plain => false,
+            Stored::Unread => true,
+            Stored::Record(id) => self.record_reaches(id, declared, depth + 1),
+        }
+    }
+
+    fn record_reaches(
+        &self,
+        id: &str,
+        declared: &dyn Fn(Option<&str>, &str, &Value) -> bool,
+        depth: usize,
+    ) -> bool {
+        let Some(members) = self.records.get(id).filter(|_| depth <= DEPTH) else {
+            return true;
+        };
+        let tag = self.tags.get(id).map(String::as_str);
+        members.iter().any(|member| {
+            declared(tag, &member.name, &member.ty)
+                || match &member.inline {
+                    Some(inline) => self.record_reaches(inline, declared, depth + 1),
+                    None => self.type_reaches(&member.ty, declared, depth + 1),
+                }
+        })
+    }
+
+    fn stored(&self, ty: &Value, depth: usize) -> Stored<'_> {
+        let text = ty["desugaredQualType"]
+            .as_str()
+            .or_else(|| ty["qualType"].as_str())
+            .unwrap_or_default();
+        self.stored_text(text, ty["typeAliasDeclId"].as_str(), depth)
+    }
+
+    fn stored_text(&self, text: &str, alias: Option<&str>, depth: usize) -> Stored<'_> {
+        if depth > DEPTH {
+            return Stored::Unread;
+        }
+        // An array stores its elements; a pointer to one is a scalar.
+        let element = text.split('[').next().unwrap_or_default().trim();
+        if let Some(inner) = element
+            .strip_prefix("_Atomic(")
+            .and_then(|rest| rest.strip_suffix(')'))
+        {
+            return self.stored_text(inner, alias, depth + 1);
+        }
+        // Clang spells an unnamed record `struct (unnamed at FILE:LINE:COLUMN)`.
+        let named = match element.split_once("(unnamed") {
+            Some((_, rest)) => rest.rsplit(')').next().unwrap_or_default(),
+            None => element,
+        };
+        if named.contains(['*', '(']) {
+            return Stored::Plain;
+        }
+        let words = element
+            .split_whitespace()
+            .filter(|word| !matches!(*word, "const" | "volatile" | "restrict" | "_Atomic"))
+            .collect::<Vec<_>>();
+        if let Some(alias) = alias.filter(|alias| self.typedefs.contains_key(*alias)) {
+            return self.stored_alias(alias, depth + 1);
+        }
+        match words.as_slice() {
+            ["struct" | "union", _] => match self.named.get(&words.join(" ")) {
+                Some(Some(record)) => Stored::Record(record),
+                _ => Stored::Unread,
+            },
+            ["struct" | "union", ..] => Stored::Unread,
+            [name] => match self.typedef_names.get(*name) {
+                Some(Some(typedef)) => self.stored_alias(typedef, depth + 1),
+                Some(None) => Stored::Unread,
+                // A builtin's name.
+                None => Stored::Plain,
+            },
+            _ => Stored::Plain,
+        }
+    }
+
+    fn stored_alias(&self, id: &str, depth: usize) -> Stored<'_> {
+        if depth > DEPTH {
+            return Stored::Unread;
+        }
+        match self.typedefs.get(id) {
+            Some(Target::Record(record)) => Stored::Record(record),
+            Some(Target::Enum) => Stored::Plain,
+            Some(Target::Alias(alias)) => self.stored_alias(alias, depth + 1),
+            Some(Target::Type(ty)) => self.stored(ty, depth + 1),
+            None => Stored::Unread,
+        }
     }
 }
 

@@ -30,9 +30,15 @@
 //! marks its exits unmodeled, so no summary of the body is derived. Where Clang's AST of the body is not available, any
 //! write of a member of that name counts.
 //!
-//! Not read here, as before: a store of the whole record, a write through a
-//! pointer to a member, and a store rule 38c reads whose root is no tracked
-//! object (rule 38c's stated premise: writes through other names).
+//! Card **UNREAD-MEMBER-SPELLINGS** adds the address of a protocol member that
+//! is kept, or handed to anything but a declared position
+//! ([`super::declared_member_address`]): the member may be written through it;
+//! and an assignment of a whole record that has a protocol or embeds one that
+//! has, which overwrites its guard and cells.
+//!
+//! Not read here, as before: a store rule 38c reads whose root is no tracked
+//! object (rule 38c's stated premise: writes through other names), and a
+//! record a callee fills (`memcpy`, `memset`).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -42,7 +48,7 @@ use serde_json::Value;
 use super::cell_frames_route::{record_tag, type_of};
 use super::descriptor_cells_route::{ProtocolSpec, ProtocolStep, protocol_specs};
 use super::{LegacyCfg, LegacyDiagnostic, LegacyDiagnosticKind, LegacyInstruction, Token};
-use crate::declared_member_write::{member_write, unread};
+use crate::declared_member_write::{member_write, token_addresses, unread};
 use crate::typed_access_path::StatementIndex;
 use crate::typed_c_ast::{children, kind};
 
@@ -60,9 +66,9 @@ enum Index {
 
 /// One member of a place: the record it belongs to, its name and its index.
 #[derive(Clone, Debug, PartialEq, Eq)]
-struct Segment {
+pub(super) struct Segment {
     record: Option<String>,
-    name: String,
+    pub(super) name: String,
     index: Index,
     /// The name the member is read through, when it is one name and `->`.
     root: Option<String>,
@@ -144,7 +150,7 @@ fn element_of(node: &Value, index: Index) -> Vec<Segment> {
 }
 
 /// The members of the place `node`, the innermost first.
-fn segments(node: &Value) -> Vec<Segment> {
+pub(super) fn segments(node: &Value) -> Vec<Segment> {
     let node = bare(node);
     match kind(node) {
         "MemberExpr" => {
@@ -161,9 +167,13 @@ fn segments(node: &Value) -> Vec<Segment> {
                     .then(|| object["referencedDecl"]["name"].as_str().map(str::to_owned))
                     .flatten(),
             }];
-            if !arrow {
-                found.extend(segments(base));
-            }
+            // `(&r->event)->fd` and `r->pairs->fd` lie in `r`'s own member; the
+            // pointer a variable or a member holds yields no segment.
+            found.extend(if arrow {
+                element_of(base, Index::Literal(0))
+            } else {
+                segments(base)
+            });
             found
         }
         "ArraySubscriptExpr" => {
@@ -213,7 +223,10 @@ fn spell(path: &[(&str, Index)]) -> String {
 
 /// The protocol member the place `node` lies in, if any.
 fn protocol_write(node: &Value, specs: &BTreeMap<String, Vec<ProtocolSpec>>) -> Option<Write> {
-    let found = segments(node);
+    write_in(&segments(node), specs)
+}
+
+fn write_in(found: &[Segment], specs: &BTreeMap<String, Vec<ProtocolSpec>>) -> Option<Write> {
     (0..found.len()).find_map(|at| {
         let tag = found[at].record.as_ref()?;
         let path = found[..=at]
@@ -235,10 +248,40 @@ fn protocol_write(node: &Value, specs: &BTreeMap<String, Vec<ProtocolSpec>>) -> 
     })
 }
 
+/// The protocol member an address of the place `node` reaches, if any:
+/// arithmetic on it reaches every element, so no index tells two apart.
+fn protocol_address(node: &Value, specs: &BTreeMap<String, Vec<ProtocolSpec>>) -> Option<String> {
+    let mut found = segments(node);
+    for segment in &mut found {
+        if segment.index != Index::None {
+            segment.index = Index::Any;
+        }
+    }
+    write_in(&found, specs).map(|write| format!("&{}", write.what))
+}
+
+/// The record an assignment to `place` overwrites whole, when it has a declared
+/// protocol or embeds one that has.
+fn whole_record(
+    index: &StatementIndex,
+    place: &Value,
+    specs: &BTreeMap<String, Vec<ProtocolSpec>>,
+) -> Option<Write> {
+    index
+        .aggregates
+        .store_reaches(place, &|tag, _, _| {
+            tag.is_some_and(|tag| specs.contains_key(tag))
+        })
+        .then(|| Write {
+            read_as: None,
+            what: format!("{} (the whole record)", type_of(place).unwrap_or("?")),
+        })
+}
+
 /// Visit every assignment and step under `node`. `statement` is the whole
 /// expression statement `node` is an operand of through parentheses and
 /// commas only, when it is one.
-fn visit<'a>(
+pub(super) fn visit<'a>(
     node: &'a Value,
     statement: Option<&'a Value>,
     found: &mut dyn FnMut(&Value, &Value, Option<&Value>),
@@ -276,27 +319,42 @@ fn visit<'a>(
     }
 }
 
-/// Every protocol member name a write must spell.
-fn first_names(specs: &BTreeMap<String, Vec<ProtocolSpec>>) -> BTreeSet<&str> {
+/// Every protocol member name a write must spell, and whether it is an array.
+fn first_names(specs: &BTreeMap<String, Vec<ProtocolSpec>>) -> BTreeMap<&str, bool> {
     specs
         .values()
         .flatten()
         .flat_map(|spec| {
             std::iter::once(&spec.guard).chain(spec.cells.iter().map(|(cell, _)| cell))
         })
-        .filter_map(|path| declared_path(path).first().map(|(name, _)| *name))
+        .filter_map(|path| {
+            declared_path(path)
+                .first()
+                .map(|(name, index)| (*name, *index != Index::None))
+        })
         .collect()
 }
 
 /// Hook 1 (after the parser builds a body's CFG): the protocol member writes
 /// of `body` for which `cfg` carries no rule 38c step.
-pub(super) fn settle(cfg: &mut LegacyCfg, body: &[Token], contracts: &ResourceContracts) {
+pub(super) fn settle(
+    cfg: &mut LegacyCfg,
+    tokens: &[Token],
+    body: std::ops::Range<usize>,
+    contracts: &ResourceContracts,
+) {
     if !crate::gateway_rules::enabled(rule_38_descriptor_cells::ID) {
         return;
     }
+    let body = &tokens[body];
     let specs = protocol_specs(contracts);
     let names = first_names(&specs);
-    if !body.iter().any(|token| names.contains(token.text.as_str())) {
+    // An assignment of a whole record names no member.
+    if names.is_empty()
+        || !body
+            .iter()
+            .any(|token| token.text == "=" || names.contains_key(token.text.as_str()))
+    {
         return;
     }
     let steps = cfg
@@ -315,7 +373,9 @@ pub(super) fn settle(cfg: &mut LegacyCfg, body: &[Token], contracts: &ResourceCo
     let mut unread_writes = UnreadCellWrites::new();
     if let Some(index) = StatementIndex::read(&cfg.function) {
         visit(&index.function, None, &mut |node, place, statement| {
-            let Some(write) = protocol_write(place, &specs) else {
+            let Some(write) =
+                protocol_write(place, &specs).or_else(|| whole_record(&index, place, &specs))
+            else {
                 return;
             };
             let line = index.node_line(node).unwrap_or(0);
@@ -334,19 +394,39 @@ pub(super) fn settle(cfg: &mut LegacyCfg, body: &[Token], contracts: &ResourceCo
                 unread_writes.insert((line, write.what));
             }
         });
+        unread_writes.extend(super::declared_member_address::addresses(
+            &index,
+            contracts,
+            &|place| protocol_address(place, &specs),
+            true,
+        ));
     } else {
         let raw = body.iter().map(|t| t.text.as_str()).collect::<Vec<_>>();
         let (fused, origins): (Vec<_>, Vec<_>) =
             super::container_publication::fuse(&raw).into_iter().unzip();
         let texts = fused.iter().map(String::as_str).collect::<Vec<_>>();
         for at in 0..texts.len() {
-            if let Some(write) = member_write(&texts, at, &|name| names.contains(name)) {
+            if let Some(write) = member_write(&texts, at, &|name| names.contains_key(name)) {
                 let line = body.get(origins[write.start]).map_or(0, |token| token.line);
                 let recorded = steps.iter().any(|(at, ..)| *at == line);
                 if unread(true, true, recorded) {
                     unread_writes.insert((line, write.member.to_owned()));
                 }
             }
+        }
+        for (at, member) in token_addresses(
+            &texts,
+            &|name| names.contains_key(name),
+            &|name| names.get(name) == Some(&true),
+            &|callee, position| {
+                let defined = super::find_function_body(tokens, callee).is_some();
+                super::declared_member_address::declared_position(
+                    contracts, callee, position, defined,
+                )
+            },
+        ) {
+            let line = body.get(origins[at]).map_or(0, |token| token.line);
+            unread_writes.insert((line, format!("&{member}")));
         }
     }
     cfg.unread_cell_writes = unread_writes;

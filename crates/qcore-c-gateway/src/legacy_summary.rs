@@ -308,6 +308,46 @@ impl CustodyDerivation {
     }
 }
 
+/// Card UNREAD-MEMBER-SPELLINGS: the unit's stream with `(p)->f` and `(*p).f`
+/// read as `p->f`, for a **declared** body the ordinary stream derives nothing
+/// from. Without it a declaration such a body contradicts stays in force. An
+/// undeclared body keeps its one reading, so no call gains a summary here.
+struct PlainPlaces<'a> {
+    tokens: &'a [Token],
+    plain: std::cell::OnceCell<Option<Vec<Token>>>,
+}
+
+impl<'a> PlainPlaces<'a> {
+    fn of(tokens: &'a [Token]) -> Self {
+        Self {
+            tokens,
+            plain: std::cell::OnceCell::new(),
+        }
+    }
+
+    /// `derive` over the unit's stream, then over the plain one when the first
+    /// answers nothing and the body of `function` differs in it.
+    fn read<T>(&self, function: &str, derive: impl Fn(&[Token]) -> Option<T>) -> Option<T> {
+        if let Some(found) = derive(self.tokens) {
+            return Some(found);
+        }
+        let plain = self
+            .plain
+            .get_or_init(|| crate::grouped_place::ungrouped_calls_kept(self.tokens))
+            .as_deref()?;
+        fn body<'t>(tokens: &'t [Token], function: &str) -> Option<&'t [Token]> {
+            let (open, _) = crate::legacy_c::find_function_body(tokens, function)?;
+            tokens.get(open..=crate::legacy_c::matching(tokens, open, "{", "}")?)
+        }
+        if body(self.tokens, function)? == body(plain, function)? {
+            return None;
+        }
+        // The pass's caches hold readings of the first stream.
+        let _caches = crate::legacy_c::OtherStream::open();
+        derive(plain)
+    }
+}
+
 /// Derive and validate custody summaries for `names`, bottom-up over the call
 /// graph. `contracts` supplies the declared environment, which is never
 /// overridden.
@@ -316,6 +356,7 @@ pub(crate) fn derive_custody_summaries(
     names: &[String],
     contracts: &ResourceContracts,
 ) -> CustodyDerivation {
+    let places = PlainPlaces::of(tokens);
     let mut derivation = CustodyDerivation {
         environment: contracts.clone(),
         ..CustodyDerivation::default()
@@ -450,28 +491,30 @@ pub(crate) fn derive_custody_summaries(
                 // return-code disposition is checked against the body and
                 // never replaced by an inference.
                 if let Some(declared) = contracts.relational_contract(&name) {
-                    let body = infer_validated_summary(tokens, &name, &derivation.environment)
-                        .map(relational::BodySummary::Ordinary)
-                        .or_else(|| {
-                            relational::infer_exit_specific(
-                                tokens,
-                                &name,
-                                &derivation.environment,
-                                infer_exit_class,
-                            )
-                            .map(relational::BodySummary::ExitSpecific)
-                        })
-                        // Card CALLEE-RETENTION-CLASS1 (rule 12s): a body
-                        // that forwards another disposition.
-                        .or_else(|| {
-                            relational_forwarding::infer_forwarded(
-                                tokens,
-                                &name,
-                                &derivation.environment,
-                                infer_validated_summary,
-                            )
-                            .map(relational::BodySummary::Forwarded)
-                        });
+                    let body = places.read(&name, |tokens| {
+                        infer_validated_summary(tokens, &name, &derivation.environment)
+                            .map(relational::BodySummary::Ordinary)
+                            .or_else(|| {
+                                relational::infer_exit_specific(
+                                    tokens,
+                                    &name,
+                                    &derivation.environment,
+                                    infer_exit_class,
+                                )
+                                .map(relational::BodySummary::ExitSpecific)
+                            })
+                            // Card CALLEE-RETENTION-CLASS1 (rule 12s): a body
+                            // that forwards another disposition.
+                            .or_else(|| {
+                                relational_forwarding::infer_forwarded(
+                                    tokens,
+                                    &name,
+                                    &derivation.environment,
+                                    infer_validated_summary,
+                                )
+                                .map(relational::BodySummary::Forwarded)
+                            })
+                    });
                     if let Some(reason) = body
                         .as_ref()
                         .and_then(|body| relational::contradiction(declared, body))
@@ -512,7 +555,9 @@ pub(crate) fn derive_custody_summaries(
                 let ordinary = infer_validated_summary(tokens, &name, &derivation.environment)
                     .or_else(|| {
                         if contracts.contract(&name).is_some() {
-                            return None;
+                            return places.read(&name, |tokens| {
+                                infer_validated_summary(tokens, &name, &derivation.environment)
+                            });
                         }
                         let (found, used) = effective_type::with_premise(&name, || {
                             infer_validated_summary(tokens, &name, &derivation.environment)
@@ -619,7 +664,14 @@ pub(crate) fn derive_custody_summaries(
                         installed = true;
                     }
                     None if let Some(lifetime) =
-                        infer_lifetime_summary(tokens, &name, &derivation.environment) =>
+                        infer_lifetime_summary(tokens, &name, &derivation.environment).or_else(
+                            || {
+                                contracts.contract(&name)?;
+                                places.read(&name, |tokens| {
+                                    infer_lifetime_summary(tokens, &name, &derivation.environment)
+                                })
+                            },
+                        ) =>
                     {
                         if let Some(declared) = contracts.contract(&name)
                             && declared.custody_projection() != lifetime.contract
@@ -1295,6 +1347,18 @@ pub(super) fn ordered_removals(
 /// `Owned`), and its custody vector must equal the ordinary summary's exactly.
 /// Anything else is `None`, and the gate keeps the withdrawal.
 pub(crate) fn derived_result_refinement(
+    tokens: &[Token],
+    function: &str,
+    environment: &ResourceContracts,
+    ordinary: &ResourceFunctionContract,
+) -> Option<ResourceFunctionContract> {
+    // The stream `ordinary` was derived from may be the plain one.
+    PlainPlaces::of(tokens).read(function, |tokens| {
+        derived_result_refinement_over(tokens, function, environment, ordinary)
+    })
+}
+
+fn derived_result_refinement_over(
     tokens: &[Token],
     function: &str,
     environment: &ResourceContracts,

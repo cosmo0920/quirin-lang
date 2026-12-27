@@ -1,0 +1,94 @@
+{
+  "lean_audit": "AuditRecordAccessObligation.lean",
+  "lean_module": "QCore.MayAlias",
+  "module": "record_access_obligation",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 8,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "Step",
+          "name": "step"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "record_pointer"
+        }
+      ],
+      "lean_fn": "carries",
+      "lean_output_type": "Bool",
+      "name": "access",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "arrow_record",
+          "input": {
+            "record_pointer": true,
+            "step": "arrow"
+          }
+        },
+        {
+          "expected": true,
+          "id": "arrow_other",
+          "input": {
+            "record_pointer": false,
+            "step": "arrow"
+          }
+        },
+        {
+          "expected": true,
+          "id": "star_record",
+          "input": {
+            "record_pointer": true,
+            "step": "star"
+          }
+        },
+        {
+          "expected": false,
+          "id": "star_other",
+          "input": {
+            "record_pointer": false,
+            "step": "star"
+          }
+        },
+        {
+          "expected": true,
+          "id": "element_record",
+          "input": {
+            "record_pointer": true,
+            "step": "element"
+          }
+        },
+        {
+          "expected": false,
+          "id": "element_other",
+          "input": {
+            "record_pointer": false,
+            "step": "element"
+          }
+        },
+        {
+          "expected": false,
+          "id": "dot_record",
+          "input": {
+            "record_pointer": true,
+            "step": "dot"
+          }
+        },
+        {
+          "expected": false,
+          "id": "dot_other",
+          "input": {
+            "record_pointer": false,
+            "step": "dot"
+          }
+        }
+      ]
+    }
+  ]
+}

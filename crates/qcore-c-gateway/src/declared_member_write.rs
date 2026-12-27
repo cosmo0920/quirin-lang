@@ -30,9 +30,9 @@
 //! an operation on an unknown object, never as no operation.
 //!
 //! **Limits.** A designator (`{ .users = 1 }`) initialises a new object and is
-//! no write. A store of a whole record (`*t = s`) and a write through a
-//! pointer to the member (`int *u = &t->users; *u = 5;`) name no member at
-//! their place; they are other gates' to refuse.
+//! no write. A write through a pointer to the member (`int *u = &t->users;
+//! *u = 5;`) names no member at its place: taking that address is what
+//! refuses it (card UNREAD-MEMBER-SPELLINGS, [`address_escapes`]).
 //!
 //! Lean: `QCore.DeclaredMemberWrite`; vectors
 //! `tests/vectors/declared_member_write.vectors.json`.
@@ -328,6 +328,97 @@ pub(crate) fn unread(declared: bool, statement: bool, step_recorded: bool) -> bo
     declared && !(statement && step_recorded)
 }
 
+/// What becomes of the address of a declared member
+/// (`QCore.DeclaredMemberAddress.Use`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum AddressUse {
+    /// `*&t->users`: the place is the member again.
+    Dereferenced,
+    /// `(&r->event)->fd`, `(&t->users)[0]`, `*(r->n + 1)`: a place in the
+    /// member or beside it.
+    Element,
+    /// An actual at a declared parameter of a callee with no body here.
+    DeclaredActual,
+    /// Anything else: stored, compared, converted, handed to a body.
+    Kept,
+}
+
+/// Card **UNREAD-MEMBER-SPELLINGS**, `QCore.DeclaredMemberAddress.escapes`:
+/// whether an address of a declared member leaves its protocol undecided.
+/// `elements` says the caller's write reader follows [`AddressUse::Element`].
+pub(crate) fn address_escapes(used: AddressUse, elements: bool) -> bool {
+    match used {
+        AddressUse::Dereferenced | AddressUse::DeclaredActual => false,
+        AddressUse::Element => !elements,
+        AddressUse::Kept => true,
+    }
+}
+
+/// [`address_escapes`] over tokens alone, for a body Clang's tree is not
+/// available for: the first token and the member of each address taken of a
+/// place through a declared member, and of each declared array member named
+/// without a subscript, that is no whole actual of a callee `declared_callee`
+/// accepts at that position.
+pub(crate) fn token_addresses<'a>(
+    texts: &[&'a str],
+    declared: &dyn Fn(&str) -> bool,
+    array: &dyn Fn(&str) -> bool,
+    declared_callee: &dyn Fn(&str, usize) -> bool,
+) -> Vec<(usize, &'a str)> {
+    let mut found = Vec::new();
+    for (at, text) in texts.iter().enumerate() {
+        let (start, member) = if *text == "&" {
+            // A binary `&` after an operand; a cast's `)` may precede either.
+            let binary = at.checked_sub(1).is_some_and(|before| {
+                texts[before] == "]"
+                    || (is_name(texts[before]) && !NO_CALLEE.contains(&texts[before]))
+                    || texts[before].starts_with(|first: char| first.is_ascii_digit())
+            });
+            let end = operand_end(texts, at + 1).unwrap_or(texts.len());
+            let member = (at + 2..end)
+                .find(|&member| matches!(texts[member - 1], "->" | ".") && declared(texts[member]))
+                .filter(|_| !binary);
+            let Some(member) = member else { continue };
+            (at, texts[member])
+        } else if at > 0
+            && matches!(texts[at - 1], "->" | ".")
+            && array(text)
+            && texts.get(at + 1) != Some(&"[")
+            && let Some(start) = base_start(texts, at - 1)
+        {
+            (start, *text)
+        } else {
+            continue;
+        };
+        if !whole_actual(texts, start).is_some_and(|(callee, at)| declared_callee(callee, at)) {
+            found.push((start, member));
+        }
+    }
+    found
+}
+
+/// The callee and position of the call an actual starting at `start` opens.
+fn whole_actual<'a>(texts: &[&'a str], start: usize) -> Option<(&'a str, usize)> {
+    if !matches!(start.checked_sub(1).map(|at| texts[at]), Some("(" | ",")) {
+        return None;
+    }
+    let mut depth = 0usize;
+    let mut position = 0usize;
+    for at in (0..start).rev() {
+        match texts[at] {
+            ")" | "]" | "}" => depth += 1,
+            "(" if depth == 0 => {
+                return is_argument_list(texts, at).then(|| (texts[at - 1], position));
+            }
+            "[" | "{" | ";" if depth == 0 => return None,
+            "(" | "[" | "{" => depth -= 1,
+            "," if depth == 0 => position += 1,
+            _ => {}
+        }
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -414,6 +505,62 @@ mod tests {
             crate::decision_vectors::VectorRow::expected_bool,
         );
         harness.finish();
+    }
+
+    /// The table `store` is `tests/unread_member_spellings.rs`'s.
+    #[test]
+    fn the_shared_address_vectors_hold() {
+        let vf = crate::decision_vectors::VectorFile::from_json(include_str!(
+            "../tests/vectors/declared_member_address.vectors.json"
+        ));
+        vf.assert_table(
+            "address",
+            |row| {
+                let used = match row.str("used") {
+                    "dereferenced" => AddressUse::Dereferenced,
+                    "element" => AddressUse::Element,
+                    "declaredActual" => AddressUse::DeclaredActual,
+                    "kept" => AddressUse::Kept,
+                    other => panic!("unknown use `{other}`"),
+                };
+                address_escapes(used, row.bool("elements"))
+            },
+            crate::decision_vectors::VectorRow::expected_bool,
+        );
+    }
+
+    /// Without Clang's tree every address but a declared actual counts.
+    #[test]
+    fn token_addresses_are_found() {
+        let found = |source: &str| {
+            token_addresses(
+                &words(source),
+                &|name| matches!(name, "users" | "n"),
+                &|name| name == "n",
+                &|callee, position| callee == "ok" && position == 1,
+            )
+            .into_iter()
+            .map(|(_, member)| member.to_owned())
+            .collect::<Vec<_>>()
+        };
+        for (source, expected) in [
+            ("u = & t -> users ;", vec!["users"]),
+            ("u = & ( t -> users ) ;", vec!["users"]),
+            ("u = ( int * ) & ( t ) -> users ;", vec!["users"]),
+            ("return & t -> users ;", vec!["users"]),
+            ("u = & r -> n [ 1 ] ;", vec!["n"]),
+            ("u = r -> n ;", vec!["n"]),
+            ("ok ( a , & t -> users ) ;", vec![]),
+            ("ok ( a , r -> n ) ;", vec![]),
+            ("ok ( & t -> users , a ) ;", vec!["users"]),
+            ("no ( a , & t -> users ) ;", vec!["users"]),
+            ("ok ( a , f ( b , & t -> users ) ) ;", vec!["users"]),
+            ("k = a & t -> users ;", vec![]),
+            ("k = r -> n [ 1 ] ;", vec![]),
+            ("u = & t -> other ;", vec![]),
+        ] {
+            assert_eq!(found(source), expected, "{source}");
+        }
     }
 
     #[test]

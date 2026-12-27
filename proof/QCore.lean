@@ -224,6 +224,7 @@ import QCore.Cycle18CallbackObligations
 import QCore.Cycle18Composition
 import QCore.DeclaredAbiAgreement
 import QCore.DeclaredEntryCheck
+import QCore.DeclaredMemberAddress
 import QCore.DeclaredMemberReleaseAndRegistryNested
 import QCore.DeclaredMemberWrite
 import QCore.DeclaredModeAgreement
@@ -855,6 +856,7 @@ import QCore.Vectors.CondvarJoinVectors
 import QCore.Vectors.ConstScalarCursorVectors
 import QCore.Vectors.ConstructedStateReadsVectors
 import QCore.Vectors.CustodyFreeCopyVectors
+import QCore.Vectors.DeclaredMemberAddressVectors
 import QCore.Vectors.DeclaredMemberWriteVectors
 import QCore.Vectors.DefinedAliasMemberVectors
 import QCore.Vectors.DerivedNullPremiseAndLiteralFallbackVectors
@@ -874,6 +876,7 @@ import QCore.Vectors.IntrusiveListHeadInitVectors
 import QCore.Vectors.LedgerSignednessVectors
 import QCore.Vectors.LiteralReaderVectors
 import QCore.Vectors.LiteralRenderingVectors
+import QCore.Vectors.MayAliasVectors
 import QCore.Vectors.MemberPrepassSourceLocationVectors
 import QCore.Vectors.MemberSlotOutParamVectors
 import QCore.Vectors.MultiParentBorrowVectors
@@ -889,6 +892,7 @@ import QCore.Vectors.OtherAdjacencyWriteReadersVectors
 import QCore.Vectors.OutSlotCallGlobalReachVectors
 import QCore.Vectors.OutlivingStoreRefusalVectors
 import QCore.Vectors.OwnedNullableNullConstantVectors
+import QCore.Vectors.ParallelRaceVectors
 import QCore.Vectors.ParenthesisedWriteReadersVectors
 import QCore.Vectors.PassCorrelatedLoopVectors
 import QCore.Vectors.PinnedConfigurationSelectionVectors

@@ -1,0 +1,105 @@
+# parallel-races on Fluent Bit 1a9b0d532: functions that gain one Unknown
+# route	file:line	function	member	more in the function	first line
+db	lib/zstd-1.5.7/lib/compress/fse_compress.c:544	FSE_buildCTable_rle	deltaNbBits	1	symbolTT[symbolValue].deltaNbBits = 0;
+db	lib/zstd-1.5.7/lib/compress/huf_compress.c:562	HUF_insertionSort	count	0	while (j >= 0 && huffNode[j].count < key.count) {
+db	lib/zstd-1.5.7/lib/compress/huf_compress.c:575	HUF_quickSortPartition	count	1	U32 const pivot = arr[high].count;
+db	lib/zstd-1.5.7/lib/compress/huf_compress.c:650	HUF_sort	count	1	huffNode[pos].count = c;
+db	lib/zstd-1.5.7/lib/compress/zstd_compress_superblock.c:654	ZSTD_compressSubBlock_multi	litLength	0	ZSTD_updateRep(rep.rep, seq->offBase, ZSTD_getSequenceLength(seqStorePtr, seq).litLength == 0);
+db	lib/zstd-1.5.7/lib/compress/zstd_compress.c:2335	ZSTD_resetCCtx_byAttachingCDict	windowLog	1	unsigned const windowLog = params.cParams.windowLog;
+db	lib/zstd-1.5.7/lib/compress/zstd_compress.c:2414	ZSTD_resetCCtx_byCopyingCDict	windowLog	1	{   unsigned const windowLog = params.cParams.windowLog;
+db	lib/sqlite/src/btree.c:5331	accessPayload	isInit	0	|| NEVER(((MemPage*)sqlite3PagerGetExtra(pDbPage))->isInit))
+db	lib/luajit-c6ffc141/src/host/minilua.c:2574	addinfo	source	0	luaO_chunkid(buff,getstr(getluaproto(ci)->source),60);
+db	lib/luajit-c6ffc141/src/host/minilua.c:1105	adjust_varargs	tt	0	setnilvalue(fixed+i);
+db	lib/wasm-micro-runtime-WAMR-2.4.1/core/shared/mem-alloc/ems/ems_alloc.c:475	alloc_hmu	header	0	hmu_set_size((hmu_t *)last_tp, size);
+db	plugins/out_prometheus_remote_write/remote_write.c:282	append_labels	next	0	mk_list_foreach(head, &ctx->kv_labels) {
+db	plugins/out_forward/forward_format.c:209	append_options	log_level	3	flb_plg_debug(ctx->ins,
+db	lib/c-ares-1.34.6/src/lib/ares_addrinfo2hostent.c:194	ares_addrinfo2hostent	h_length	4	(*host)->h_addr_list[i] = ares_malloc_zero((size_t)(*host)->h_length);
+db	lib/c-ares-1.34.6/src/lib/record/ares_dns_parse.c:1299	ares_dns_parse_buf	raw_rcode	0	(*dnsrec)->rcode = (ares_dns_rcode_t)(*dnsrec)->raw_rcode;
+db	plugins/out_arvancloud_cloudlogs/arvancloud_cloudlogs.c:96	arvancloud_format	log_level	3	flb_plg_error(ctx->ins, "log event decoder init error: %d", ret);
+db	plugins/out_arvancloud_cloudlogs/arvancloud_cloudlogs.c:288	cb_arvancloud_flush	log_level	61	flb_plg_error(ctx->ins, "cannot gzip payload, disabling compression");
+db	plugins/out_forward/forward.c:1714	cb_forward_flush	log_level	19	flb_plg_debug(ctx->ins, "request %lu bytes to flush",
+db	plugins/out_http/http.c:773	cb_http_flush	log_level	3	flb_plg_error(ctx->ins,
+db	plugins/out_prometheus_remote_write/remote_write.c:316	cb_prom_flush	log_level	35	flb_plg_error(ctx->ins, "could not allocate outgoing buffer");
+db	plugins/out_splunk/splunk.c:966	cb_splunk_flush	log_level	16	flb_plg_error(ctx->ins,
+db	plugins/out_tcp/tcp.c:161	cb_tcp_flush	log_level	3	flb_plg_error(ctx->ins, "no upstream connections available to %s:%i",
+db	lib/cfl/src/cfl_sds.c:139	cfl_sds_alloc	alloc	0	return (size_t) (CFL_SDS_HEADER(s)->alloc & CFL_SDS_ALLOC_MASK);
+db	lib/cfl/src/cfl_sds.c:171	cfl_sds_increase	arena	0	arena_out = sds_alloc(sds_arena_header(head)->arena, new_size);
+db	lib/cfl/src/cfl_sds.c:200	cfl_sds_len	len	0	return (size_t) CFL_SDS_HEADER(s)->len;
+db	plugins/out_tcp/tcp.c:74	compose_payload	log_level	11	flb_plg_error(ctx->ins,
+db	lib/zstd-1.5.7/lib/compress/zstd_compress_superblock.c:434	countLiterals	litLength	0	total += ZSTD_getSequenceLength(seqStore, sp+n).litLength;
+db	plugins/out_datadog/datadog_remap.c:268	dd_attr_need_remapping	size	7	if ((val.type != MSGPACK_OBJECT_STR) || (val.via.str.size == 0)) {
+db	plugins/out_datadog/datadog.c:80	dd_compare_msgpack_obj_key_with_str	ptr	2	if (obj.via.str.size == key_size && memcmp(obj.via.str.ptr,key, key_size) == 0) {
+db	plugins/out_udp/udp.c:145	deliver_chunks_json	log_level	11	flb_plg_error(ctx->ins,
+db	plugins/out_udp/udp.c:230	deliver_chunks_msgpack	log_level	7	flb_plg_error(ctx->ins,
+db	plugins/out_udp/udp.c:75	deliver_chunks_raw	log_level	11	flb_plg_error(ctx->ins,
+db	plugins/in_calyptia_fleet/in_calyptia_fleet.c:985	do_reload	config	13	reload->flb->config->enable_hot_reload = FLB_TRUE;
+db	src/flb_downstream_worker.c:292	downstream_worker_thread	data	7	mk_event_foreach(event, worker->event_loop) {
+db	lib/yyjson-0.13.0/src/yyjson.c:2520	dyn_free	size	0	if (!prev->next || prev->next->size >= chunk->size) {
+db	plugins/out_stackdriver/stackdriver_helper.c:29	equal_obj_str	size	4	if (size != obj.via.str.size
+db	plugins/out_http/http.c:623	extract_headers	key	13	if (map.ptr[i].key.type != MSGPACK_OBJECT_STR ||
+db	plugins/out_splunk/splunk.c:647	extract_hec_token	log_level	7	flb_plg_debug(ctx->ins, "Could not find hec_token in metadata");
+db	plugins/out_stackdriver/stackdriver.c:563	extract_msgpack_obj_from_msgpack_map	size	3	if (key.via.str.size == size
+db	plugins/out_forward/forward_format.c:641	flb_forward_format	log_level	3	flb_plg_error(ctx->ins, "cannot get an Upstream single or HA node");
+db	plugins/out_forward/forward_format.c:77	flb_forward_format_append_tag	log_level	3	flb_plg_warn(ctx->ins, "Tag translation failed, using default Tag");
+db	plugins/out_forward/forward_format.c:557	flb_forward_format_forward_compat_mode	log_level	3	flb_plg_error(ctx->ins,
+db	plugins/out_forward/forward_format.c:288	flb_forward_format_message_mode	log_level	3	flb_plg_error(ctx->ins,
+db	plugins/out_forward/forward_format.c:393	flb_forward_format_transcode	log_level	11	flb_plg_error(ctx->ins,
+db	plugins/out_forward/forward.c:1326	flb_forward_target	next	0	fc = mk_list_entry_first(&ctx->configs,
+db	src/flb_ra_key.c:257	flb_ra_key_to_value_ext	map	2	val = map.via.map.ptr[i].val;
+db	src/flb_ra_key.c:322	flb_ra_key_value_get	map	2	val = map.via.map.ptr[i].val;
+db	src/flb_upstream.c:854	flb_upstream_conn_get	connect_timeout	13	flb_trace("[upstream] get new connection for %s:%i, net setup:\n"
+db	src/flb_upstream.c:1008	flb_upstream_conn_release	keepalive	1	if (u->base.net.keepalive == FLB_TRUE &&
+db	plugins/out_forward/forward.c:1650	flush_forward_compat_mode	log_level	3	flb_plg_error(ctx->ins, "could not write forward compat mode records");
+db	plugins/out_forward/forward.c:1489	flush_forward_mode	log_level	19	flb_plg_error(ctx->ins, "could not transcode entries");
+db	plugins/out_forward/forward.c:1368	flush_message_mode	log_level	7	flb_plg_error(ctx->ins, "message_mode: error sending message");
+db	plugins/out_forward/forward.c:796	forward_read_ack	log_level	27	flb_plg_trace(ctx->ins, "wait ACK (%.*s)", chunk_len, chunk);
+db	plugins/out_forward/forward.c:61	forward_unix_connect	log_level	7	flb_plg_error(ctx->ins, "unix_path is too long");
+db	plugins/out_splunk/splunk.c:427	get_event_time	log_level	7	flb_plg_debug(ctx->ins,
+db	plugins/out_stackdriver/stackdriver_timestamp.c:53	get_integer	i64	11	return obj.via.i64;
+db	plugins/out_prometheus_remote_write/remote_write.c:60	http_post	log_level	49	flb_plg_error(ctx->ins, "no upstream connections available to %s:%i",
+db	plugins/in_http/http_prot.c:927	http_prot_handle_ng	user_data	0	ctx = (struct flb_http *) response->stream->user_data;
+db	plugins/out_http/http.c:185	http_request	log_level	59	flb_plg_error(ctx->ins, "no upstream connections available to %s:%i",
+db	plugins/in_elasticsearch/in_elasticsearch_bulk_prot.c:690	in_elasticsearch_bulk_prot_handle_ng	user_data	0	context = (struct flb_in_elasticsearch *) response->stream->user_data;
+db	src/flb_input_thread.c:353	input_thread	name	5	flb_plg_error(ins, "could not create thread scheduler");
+db	src/flb_pack.c:982	key_exists_in_map	map	8	for (i = offset; i < map.via.map.size; i++) {
+db	plugins/out_nrlogs/newrelic.c:42	key_matches	size	3	if (k.via.str.size != len) {
+db	src/flb_log.c:537	log_worker_collector	data	5	mk_event_foreach(event, log->evl) {
+db	lib/luajit-c6ffc141/src/host/minilua.c:2227	luaC_linkupval	gch	1	luaC_barrier(L,uv,uv->v);
+db	lib/luajit-c6ffc141/src/host/minilua.c:1191	luaD_poscall	tt	0	setnilvalue(res++);
+db	lib/luajit-c6ffc141/src/host/minilua.c:4888	luaV_concat	tt	6	if(!(ttisstring(top-2)||ttisnumber(top-2))||!tostring(L,top-1)){
+db	lib/luajit-c6ffc141/src/host/minilua.c:4704	luaV_tostring	n	0	lua_Number n=nvalue(obj);
+db	lib/luajit-c6ffc141/src/lj_api.c:1292	lua_getallocf	ptr64	0	global_State *g = G(L);
+db	lib/luajit-c6ffc141/src/host/minilua.c:5691	lua_rawseti	gch	1	luaC_barriert(L,hvalue(o),L->top-1);
+db	lib/onigmo/regexec.c:2315	match_at	pcode	7	STACK_PUSH_ENSURED(STK_ALT, (UChar* )FinishCode);  /* bottom stack */
+db	lib/monkey/mk_server/mk_lib.c:155	mk_lib_worker	data	3	mk_event_foreach(event, server->lib_evl) {
+db	lib/monkey/mk_server/mk_scheduler.c:411	mk_sched_launch_worker_loop	next	0	mk_list_foreach(head, &server->sched_worker_callbacks) {
+db	src/flb_ra_key.c:41	msgpack_object_to_ra_value	boolean	1	result->val.boolean = o.via.boolean;
+db	lib/msgpack-c/src/objectc.c:46	msgpack_pack_object	boolean	0	if(d.via.boolean) {
+db	lib/miniz/miniz.c:255	mz_deflate	m_prev_return_status	0	if (((tdefl_compressor *)pStream->state)->m_prev_return_status == TDEFL_STATUS_DONE)
+db	lib/luajit-c6ffc141/src/host/minilua.c:1605	newkey	gch	1	luaC_barriert(L,t,key);
+db	plugins/in_opentelemetry/opentelemetry_prot.c:931	opentelemetry_prot_handle_ng	user_data	0	context = (struct flb_opentelemetry *) response->stream->user_data;
+db	plugins/out_opensearch/opensearch.c:366	os_pack_array_content	array	1	for (i = 0; i < array.via.array.size; i++) {
+db	plugins/out_opensearch/opensearch.c:273	os_pack_map_content	map	1	for (i = 0; i < map.via.map.size; i++) {
+db	src/flb_output_thread.c:433	output_thread	id	15	thread_id = th_ins->th->id;
+db	plugins/out_splunk/splunk.c:386	pack_map_meta	next	0	mk_list_foreach(head, &ctx->fields) {
+db	plugins/out_logdna/logdna.c:42	primary_key_check	size	3	if (k.via.str.size != len) {
+db	plugins/out_forward/forward.c:272	print_msgpack_status	log_level	3	flb_plg_error(ctx->ins, "%s MSGPACK_UNPACK_EXTRA_BYTES", context);
+db	plugins/in_prometheus_remote_write/prom_rw_prot.c:102	prom_rw_prot_handle_ng	user_data	0	ctx = (struct flb_prom_remote_write *) response->stream->user_data;
+db	src/flb_ra_key.c:118	ra_key_val_id	map	4	map_size = map.via.map.size;
+db	plugins/out_forward/forward.c:681	secure_forward_handshake	log_level	43	flb_plg_error(ctx->ins, "handshake error expecting HELO");
+db	plugins/out_forward/forward.c:491	secure_forward_ping	log_level	11	flb_plg_error(ctx->ins, "failed to hash shared_key");
+db	plugins/out_forward/forward.c:583	secure_forward_pong	log_level	23	flb_plg_error(ctx->ins, "invalid PONG message: expected 5 fields, "
+db	plugins/out_forward/forward.c:355	secure_forward_set_ping	ptr	12	ptr = key.via.str.ptr;
+db	plugins/out_http/http.c:683	send_all_requests	log_level	19	flb_plg_error(ctx->ins,
+db	plugins/out_splunk/splunk.c:710	splunk_format	log_level	7	flb_plg_error(ctx->ins,
+db	plugins/in_splunk/splunk_prot.c:750	splunk_prot_handle_ng	user_data	18	context = (struct flb_splunk *) response->stream->user_data;
+db	plugins/filter_throttle/throttle.c:84	time_ticker	current_timestamp	7	ctx->hash->current_timestamp = timestamp;
+db	src/flb_chunk_trace.c:184	trace_chunk_pipeline_thread	config	2	input = (void *)flb_input_new(ctx->flb->config, "emitter", NULL, FLB_FALSE);
+db	lib/luajit-c6ffc141/src/host/minilua.c:1689	unbound_search	tt	2	while(!ttisnil(luaH_getnum(t,j))){
+db	plugins/filter_kubernetes/kubernetes.c:90	update_pod_service_map	log_level	7	flb_plg_error(ctx->ins,
+db	lib/wasm-micro-runtime-WAMR-2.4.1/core/iwasm/common/wasm_blocking_op.c:29	wasm_runtime_begin_blocking_op	flags	0	bh_assert(!ISSET(env, BLOCKING));
+db	lib/wasm-micro-runtime-WAMR-2.4.1/core/iwasm/common/wasm_blocking_op.c:46	wasm_runtime_end_blocking_op	flags	0	bh_assert(ISSET(env, BLOCKING));
+src	src/flb_input_thread.c:375	input_thread	id	2	thread_id = thi->th->id;
+src	src/flb_log.c:550	log_worker_collector	queue_drain_counter	1	log_queue_increment_counter(log->metrics->queue_drain_counter, 1);
+src	src/flb_output_thread.c:433	output_thread	id	2	thread_id = th_ins->th->id;
+src	src/flb_chunk_trace.c:184	trace_chunk_pipeline_thread	config	1	input = (void *)flb_input_new(ctx->flb->config, "emitter", NULL, FLB_FALSE);

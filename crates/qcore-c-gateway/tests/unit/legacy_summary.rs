@@ -2128,3 +2128,26 @@ contract {
         LegacyDiagnosticKind::CustodyConflict { .. } | LegacyDiagnosticKind::Leak { .. }
     )));
 }
+
+/// Card UNREAD-MEMBER-SPELLINGS: the second reading of a declared body fills
+/// caches of its own, and the pass finds its own again afterwards.
+#[test]
+fn the_plain_reading_opens_its_own_caches() {
+    let tokens = crate::legacy_c::tokenize("int w(struct s *p) { return (p)->n; }");
+    let scanned = |name: &str| {
+        let name = name.to_owned();
+        crate::legacy_c::tu_scan_cache_typedef_spelled(move || BTreeSet::from([name]))
+            .first()
+            .cloned()
+    };
+    let _pass = crate::legacy_c::OtherStream::open();
+    assert_eq!(scanned("pass").as_deref(), Some("pass"));
+    let places = PlainPlaces::of(&tokens);
+    let read = places.read("w", |stream| {
+        (stream.len() < tokens.len())
+            .then(|| scanned("plain"))
+            .flatten()
+    });
+    assert_eq!(read.as_deref(), Some("plain"));
+    assert_eq!(scanned("after").as_deref(), Some("pass"));
+}

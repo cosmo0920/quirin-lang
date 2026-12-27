@@ -1,0 +1,110 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "UNREAD-MEMBER-SPELLINGS",
+ "base": "421063b13",
+ "measured_tip": "e79266fc7",
+ "increment_paragraph": "**UNREAD-MEMBER-SPELLINGS** (2026-12-27; base `421063b13`, discharges six soundness follow-ups; gateway rules 5f, 8, 10e, 10q and 38c amended; [report](../../reports/unread-member-spellings/README.md)). A declared user counter or protocol cell written through its address or by a whole-record store was `Safe` and is undecided. `p[i].f` carries the may-alias obligation of `p->f`. A member access through a base the parallel-race extractor does not resolve makes the report `Unknown`. A declared body and the condvar census read a place through its parentheses. `QCore.DeclaredMemberAddress` is new. On Fluent Bit `1a9b0d532` no verdict of the 4,967 functions moves; the parallel-race route gains 99 `Unknown` functions under an unchanged report verdict. Six narrower soundness gaps and two precision costs are registered.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "DECLARED-MEMBER-WRITTEN-THROUGH-ITS-ADDRESS",
+   "operation": "retire",
+   "why": "DISCHARGED. The address of a declared counter, guard or cell leaves its protocol undecided unless it is dereferenced where it stands or handed to a declared parameter of a callee with no body here (rules 10e and 38c, legacy_declared_member_address.rs, QCore.DeclaredMemberAddress). Both open findings are enforced cases.",
+   "source": "docs/reports/unread-member-spellings/README.md"
+  },
+  {
+   "id": "DECLARED-MEMBER-WHOLE-RECORD-STORE",
+   "operation": "retire",
+   "why": "DISCHARGED. An assignment of a record that holds a declared counter or protocol, in itself or in a record it embeds, is refused; a record type that is not read may hold one. Both open findings are enforced cases.",
+   "source": "docs/reports/unread-member-spellings/README.md"
+  },
+  {
+   "id": "MAY-ALIAS-ELEMENT-MEMBER-BASE",
+   "operation": "retire",
+   "why": "DISCHARGED. p[i].f, p[i] and *p through a pointer to a record carry the obligation p->f carries (rule 5f, QCore.MayAlias.carries). The open finding is an enforced case. The scalar half is MAY-ALIAS-SCALAR-POINTEE.",
+   "source": "docs/reports/unread-member-spellings/README.md"
+  },
+  {
+   "id": "PARALLEL-RACE-UNREAD-MEMBER-BASES",
+   "operation": "retire",
+   "why": "DISCHARGED. An access whose base does not resolve makes the report Unknown where the access could count (qcore_core::parallel_race::unread_refuses, QCore.ParallelRace.unreadRefuses). Uses no reader records at all are PARALLEL-RACE-UNREAD-PLAIN-USES.",
+   "source": "docs/reports/unread-member-spellings/README.md"
+  },
+  {
+   "id": "PARENTHESISED-BASE-HIDES-CONTRACT-CONTRADICTION",
+   "operation": "retire",
+   "why": "DISCHARGED. A declared body the ordinary stream derives nothing from is derived once more without redundant parentheses (rule 8), and the loop-lifetime reader reads (*c).f as c->f. Remaining unread bases are DECLARED-BODY-UNREAD-BASE-KEEPS-CONTRACT.",
+   "source": "docs/reports/unread-member-spellings/README.md"
+  },
+  {
+   "id": "CONDVAR-CENSUS-PARENTHESISED-PLACES",
+   "operation": "retire",
+   "why": "DISCHARGED. The census scans the stream without redundant parentheses, with its marks mapped (rule 10q). The three measured cases have the plain answer.",
+   "source": "docs/reports/unread-member-spellings/README.md"
+  },
+  {
+   "id": "MAY-ALIAS-SCALAR-POINTEE",
+   "operation": "register",
+   "title": "*p after a release of a same-typed scalar pointer is Safe",
+   "text": "SOUNDNESS. `int w(int *p, int *q) { k_free(q); return *p; }` and `p[i]` are Safe: the may-alias obligation is kept per record class and two `int *` have none. Named in the limits of may_alias.rs. DISCHARGE: a class for scalar pointees, with the C11 6.5p7 character-type exception, measured on Fluent Bit first.",
+   "source": "docs/reports/unread-member-spellings/README.md",
+   "recorded_by": "UNREAD-MEMBER-SPELLINGS"
+  },
+  {
+   "id": "DECLARED-MEMBER-FILLED-BY-CALLEE",
+   "operation": "register",
+   "title": "memset or memcpy over a record with a declared counter or cell is not read as a store",
+   "text": "SOUNDNESS, a stated premise of rules 10e and 38c. `memset(&t->users, 0, sizeof(int))` under a contract for memset, `memset(t, 0, sizeof(*t))` and `memcpy(t, o, sizeof(*t))` are Safe: the callee has a declaration in force that says nothing of the member. DISCHARGE: a declared write region of an actual that covers a declared member undecides its protocol; whole-record initialisation right after an allocation has to stay readable.",
+   "source": "docs/reports/unread-member-spellings/README.md",
+   "recorded_by": "UNREAD-MEMBER-SPELLINGS"
+  },
+  {
+   "id": "DECLARED-MEMBER-WRITTEN-THROUGH-ANOTHER-TYPE",
+   "operation": "register",
+   "title": "A declared member written through its record recast, or through a union member that shares its storage, is not read",
+   "text": "SOUNDNESS, a stated premise of rules 10e and 38c. `int *u = (int *) t; *u = 5;` where the counter is first in the record, and `t->raw = 5` where `raw` shares a union with the counter, are Safe. DISCHARGE: a cast of a record pointer to a non-record type that is not a declared actual, and a store to a union member beside a declared member, undecide the protocol.",
+   "source": "docs/reports/unread-member-spellings/README.md",
+   "recorded_by": "UNREAD-MEMBER-SPELLINGS"
+  },
+  {
+   "id": "PARALLEL-RACE-UNREAD-PLAIN-USES",
+   "operation": "register",
+   "title": "The race extractor records no access for four plain uses of a shared member",
+   "text": "SOUNDNESS of c.parallel.race.v1. In a worker that holds no lock each of these leaves the report Safe (measured with quirin-audit parallel-races): `if (y && ctx->count)`, `ctx->buf[0] = 1`, `*(&ctx->count) = 1`, and `int *u = &ctx->count; *u = 1`. No base is unread in them, so UNREAD-MEMBER-SPELLINGS does not reach them. DISCHARGE: every selection of a shared root is recorded as a read, a write or unread, and a kept address of a shared member is unread.",
+   "source": "docs/reports/unread-member-spellings/README.md",
+   "recorded_by": "UNREAD-MEMBER-SPELLINGS"
+  },
+  {
+   "id": "PARALLEL-RACE-UNREAD-BASE-PRECISION",
+   "operation": "register",
+   "title": "A chain or element base in a worker refuses the race report even where a lock is held",
+   "text": "PRECISION. On Fluent Bit 1a9b0d532 the compile-database route goes from 5 to 104 diagnostics: 99 functions gain one Unknown for `p->a->f`, `p->a[i].f` or a cast base. Both reports were already provisional Unsafe, so no report verdict moves. DISCHARGE: the extractor resolves a chain to an object path and compares held locks on it.",
+   "source": "docs/reports/unread-member-spellings/README.md",
+   "recorded_by": "UNREAD-MEMBER-SPELLINGS"
+  },
+  {
+   "id": "DECLARED-BODY-UNREAD-BASE-KEEPS-CONTRACT",
+   "operation": "register",
+   "title": "A declaration its own body contradicts stays in force when the body reads through a base no route derives",
+   "text": "SOUNDNESS, only where a declaration in force contradicts its own body. Measured: `(*doc).root` in the ternary body of `yyjson_doc_get_root` (loader_abi_modes), and `ev_add(c[0].evl, &c[0].event)` under a borrow declaration (loop_lifetime_s3): the caller stays Safe. A body whose undeclared callee spells the group is not read a second time either. DISCHARGE: a declared body no route derives a summary from, and that is not proved to agree, does not support a Safe caller.",
+   "source": "docs/reports/unread-member-spellings/README.md",
+   "recorded_by": "UNREAD-MEMBER-SPELLINGS"
+  },
+  {
+   "id": "MAY-ALIAS-ELEMENT-INEQUALITY",
+   "operation": "register",
+   "title": "p != q discharges the may-alias obligation of p[i].f",
+   "text": "SOUNDNESS, measured. `int w(struct s *p, struct s *q, int i) { k_free(q); if (p != q) return p[i].n; return 0; }` is Safe, and so is `p[1].n`: the test separates `p` from `q`, not `p + i`. Without the test both are Unknown since UNREAD-MEMBER-SPELLINGS. DISCHARGE: an inequality of two names discharges the obligation of `p->f`, `*p` and `p[0]` only; an access at another index keeps it.",
+   "source": "docs/reports/unread-member-spellings/README.md",
+   "recorded_by": "UNREAD-MEMBER-SPELLINGS"
+  },
+  {
+   "id": "DECLARED-MEMBER-STORE-UNNAMED-RECORD",
+   "operation": "register",
+   "title": "A store of an unnamed member record is refused as one that may hold a declared counter",
+   "text": "PRECISION. `dst->a = src->a;` where `a` is a member of an unnamed struct type has a type Clang spells `struct T::(unnamed at FILE:LINE:COLUMN)`, which AggregateFacts::store_reaches does not resolve, so the counts of the body are undecided. Fluent Bit 1a9b0d532: rd_kafka_ConfigEntry_copy and rd_kafka_cgrp_propagate_commit_result, both Unknown before. DISCHARGE: the member expression's own declaration resolves the record.",
+   "source": "docs/reports/unread-member-spellings/README.md",
+   "recorded_by": "UNREAD-MEMBER-SPELLINGS"
+  }
+ ]
+}

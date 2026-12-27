@@ -23,15 +23,17 @@
 //! arguments record `unmodeled_reasons` so affected concurrent paths never
 //! report `Safe`. Redundant parentheses around a place are removed first
 //! ([`crate::grouped_place`]). A member reached through any other base (a cast,
-//! a call, an element, a conditional) records no access: the open follow-up
-//! `PARALLEL-RACE-UNREAD-MEMBER-BASES`.
+//! a call, an element, a conditional, the tail of a chain) is an
+//! [`UnreadAccess`] and makes the report `Unknown` (card
+//! UNREAD-MEMBER-SPELLINGS).
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use qcore_contract::parallel_contract::{ParallelClause, ParallelContractTable};
 use qcore_core::parallel_race::{
     AccessKind, FieldAccess, ParallelDiscipline, ParallelFunctionSummary, ReleaseSite,
-    SignalCallSite, SignalRegistration, SpawnSite, check_parallel_program, check_signal_handlers,
+    SignalCallSite, SignalRegistration, SpawnSite, UnreadAccess, check_parallel_program,
+    check_signal_handlers,
 };
 pub use qcore_core::parallel_race::{
     ParallelAuditReport, ParallelDiagnostic, ParallelDiagnosticKind, ParallelSeverityBreakdown,
@@ -1360,8 +1362,125 @@ fn scan_expr_tokens(
             }
         }
 
+        // Any other member selection: `)->f`, `].f`, or the tail of a chain.
+        if let Some((field, after)) = selected_member(tokens, i)
+            && tokens.get(after).is_none_or(|t| t.text != "(")
+            && let Some(start) = base_start(tokens, i)
+            && !is_address_operand(tokens, start)
+        {
+            let base = &tokens[start..i];
+            let calls = base.windows(2).any(|pair| {
+                (is_ident(&pair[0].text) || pair[0].text == ")") && pair[1].text == "("
+            });
+            let roots: Vec<&str> = (0..base.len())
+                .filter(|at| {
+                    is_ident(&base[*at].text)
+                        && (*at == 0 || !matches!(base[at - 1].text.as_str(), "." | ">"))
+                })
+                .map(|at| base[at].text.as_str())
+                .collect();
+            // The types the base spells or its shared variables have.
+            let mut owner_types: BTreeSet<String> = base
+                .windows(2)
+                .filter(|pair| matches!(pair[0].text.as_str(), "struct" | "union"))
+                .map(|pair| format!("{} {}", pair[0].text, pair[1].text))
+                .collect();
+            let mut untyped = calls;
+            for root in roots.iter().filter(|root| state.is_shared_root(root)) {
+                match state.var_types.get(*root) {
+                    Some(ty) => {
+                        owner_types.insert(ty.clone());
+                    }
+                    None => untyped |= owner_types.is_empty(),
+                }
+            }
+            if untyped {
+                owner_types.clear();
+            }
+            let live = |root: &str| !state.live_concurrent_entries(root).is_empty();
+            summary.unread_accesses.insert(UnreadAccess {
+                line: tokens[i].line,
+                field: field.to_owned(),
+                may_be_shared: calls || roots.iter().any(|root| state.is_shared_root(root)),
+                owner_types,
+                after_spawn_before_join: roots.iter().any(|root| live(root))
+                    || (calls && state.spawned_roots.keys().any(|root| live(root))),
+            });
+            i = after;
+            continue;
+        }
+
         i += 1;
     }
+}
+
+/// The member and the index after it when a selection stands at `at`.
+fn selected_member(tokens: &[Token], at: usize) -> Option<(&str, usize)> {
+    let name = match tokens[at].text.as_str() {
+        "." => at + 1,
+        "-" if tokens.get(at + 1).is_some_and(|t| t.text == ">") => at + 2,
+        _ => return None,
+    };
+    let field = tokens.get(name).filter(|t| is_ident(&t.text))?;
+    Some((field.text.as_str(), name + 1))
+}
+
+/// The first token of the postfix expression that ends before `end`. `None`
+/// when nothing stands there: `.f = 1` is a designator, no access.
+fn base_start(tokens: &[Token], end: usize) -> Option<usize> {
+    let mut at = end;
+    loop {
+        let last = at.checked_sub(1)?;
+        let start = match tokens[last].text.as_str() {
+            close @ (")" | "]") => {
+                let open = if close == ")" { "(" } else { "[" };
+                let mut depth = 0usize;
+                let opener = (0..=last).rev().find(|k| {
+                    match tokens[*k].text.as_str() {
+                        text if text == close => depth += 1,
+                        text if text == open => depth -= 1,
+                        _ => {}
+                    }
+                    depth == 0
+                });
+                // An unmatched bracket is still a base that is not read.
+                let Some(opener) = opener else {
+                    return Some(0);
+                };
+                let applied = opener.checked_sub(1).is_some_and(|before| {
+                    is_ident(&tokens[before].text)
+                        || matches!(tokens[before].text.as_str(), ")" | "]")
+                });
+                if applied {
+                    at = opener;
+                    continue;
+                }
+                opener
+            }
+            text if is_ident(text) => last,
+            _ => return None,
+        };
+        at = match start
+            .checked_sub(1)
+            .map(|before| tokens[before].text.as_str())
+        {
+            Some(".") => start - 1,
+            Some(">") if start >= 2 && tokens[start - 2].text == "-" => start - 2,
+            _ => return Some(start),
+        };
+    }
+}
+
+/// Whether a unary `&` stands before `start`; `a & b` and `a && b` read `b`.
+fn is_address_operand(tokens: &[Token], start: usize) -> bool {
+    start >= 1
+        && tokens[start - 1].text == "&"
+        && start.checked_sub(2).is_none_or(|before| {
+            let text = tokens[before].text.as_str();
+            matches!(text, "return" | "case" | "else")
+                || !(matches!(text, ")" | "]" | "&")
+                    || text.starts_with(|c: char| c.is_ascii_alphanumeric() || c == '_'))
+        })
 }
 
 fn is_write_context(tokens: &[Token], start: usize, after: usize) -> bool {
@@ -2206,6 +2325,168 @@ contract {
             let held = report(count, &format!("pthread_mutex_lock({lock});"));
             assert_eq!(held.verdict, ParallelVerdict::Safe, "{count} under {lock}");
         }
+    }
+
+    /// Card UNREAD-MEMBER-SPELLINGS: a base that is no variable recorded no
+    /// access, so a worker that holds no lock was `Safe`.
+    #[test]
+    fn a_member_through_an_unread_base_refuses_the_report() {
+        let contracts = contracts_with_worker(
+            r#"
+module contract;
+#import std.contract.parallel;
+
+extern fn worker_fn(ctx: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires parallel_contract_v1;
+    quant #parallel for #ctx;
+    quant #parallel guarded_by #ctx.count, #ctx.lock;
+};
+"#,
+        );
+        let analysed = |worker: &str, helper: &str, master: &str| {
+            let source = format!(
+                "{helper} void *worker_fn(void *arg) {{ struct job *ctx = arg; \
+                 struct job *own = make(); struct job kept[2]; {worker} return 0; }} \
+                 int run_master(struct job *ctx, struct job *other) {{ pthread_t tid; \
+                 pthread_create(&tid, 0, worker_fn, ctx); {master} pthread_join(tid, 0); \
+                 flb_free(ctx); return 0; }}"
+            );
+            analyze_c_units_parallel(&[("job.c".into(), source)], &contracts)
+        };
+        let verdict = |worker: &str| analysed(worker, "", "").verdict;
+        for (worker, expected) in [
+            ("ctx->count = 1;", ParallelVerdict::Unsafe),
+            ("((struct job *) ctx)->count = 1;", ParallelVerdict::Unknown),
+            ("((struct job *) arg)->count = 1;", ParallelVerdict::Unknown),
+            ("ctx[0].count = 1;", ParallelVerdict::Unknown),
+            ("(ctx + 1)->count = 1;", ParallelVerdict::Unknown),
+            ("(c ? ctx : ctx)->count = 1;", ParallelVerdict::Unknown),
+            ("id(ctx)->count = 1;", ParallelVerdict::Unknown),
+            ("(*id)(ctx)->count = 1;", ParallelVerdict::Unknown),
+            // The result of a call may be the shared context.
+            ("current()->count = 1;", ParallelVerdict::Unknown),
+            ("ctx->next->count = 1;", ParallelVerdict::Unknown),
+            ("ctx->in.count = 1;", ParallelVerdict::Unknown),
+            ("ctx->all[2].count = 1;", ParallelVerdict::Unknown),
+            (
+                "if (((struct job *) ctx)->count) { work(); }",
+                ParallelVerdict::Unknown,
+            ),
+            ("work(1, ctx[0].count);", ParallelVerdict::Unknown),
+            ("x = y && ctx[0].count;", ParallelVerdict::Unknown),
+            ("x = y & ctx[0].count;", ParallelVerdict::Unknown),
+            // The held lock names no object the unread base could be compared to.
+            (
+                "pthread_mutex_lock(&ctx->lock); ctx[0].count = 1;",
+                ParallelVerdict::Unknown,
+            ),
+            // Objects of the worker's own, as `own->count` is no shared access.
+            ("own->count = 1;", ParallelVerdict::Safe),
+            ("own->next->count = 1;", ParallelVerdict::Safe),
+            ("((struct job *) own)->count = 1;", ParallelVerdict::Safe),
+            ("kept[1].count = 1;", ParallelVerdict::Safe),
+            // An address and a designator read nothing.
+            ("work(&ctx[0].count);", ParallelVerdict::Safe),
+            ("struct job j = { .count = 1 };", ParallelVerdict::Safe),
+        ] {
+            assert_eq!(verdict(worker), expected, "{worker}");
+        }
+
+        // The spawner, while the worker may run.
+        for (master, expected) in [
+            ("((struct job *) ctx)->count = 1;", ParallelVerdict::Unknown),
+            ("id(ctx)->count = 1;", ParallelVerdict::Unknown),
+            ("other[0].count = 1;", ParallelVerdict::Safe),
+            (
+                "pthread_join(tid, 0); ctx[0].count = 1;",
+                ParallelVerdict::Safe,
+            ),
+        ] {
+            assert_eq!(analysed("", "", master).verdict, expected, "{master}");
+        }
+
+        // A helper, where a discipline names the member.
+        for (member, expected) in [
+            ("count", ParallelVerdict::Unknown),
+            ("other", ParallelVerdict::Safe),
+        ] {
+            let helper = format!("void help(struct job *j) {{ j[0].{member} = 1; }}");
+            assert_eq!(
+                analysed("help(ctx);", &helper, "").verdict,
+                expected,
+                "{member}"
+            );
+        }
+    }
+
+    /// A helper that several workers run: an unread base counts where it may
+    /// reach the context they share.
+    #[test]
+    fn a_helper_of_several_workers_refuses_an_unread_base_of_their_context() {
+        let contracts = contracts_with_worker("module contract;\n#import std.contract.parallel;\n");
+        for (parameter, access, expected) in [
+            ("struct job *j", "j->count = 1;", ParallelVerdict::Unsafe),
+            ("struct job *j", "j[0].count = 1;", ParallelVerdict::Unknown),
+            (
+                "void *j",
+                "((struct job *) j)->count = 1;",
+                ParallelVerdict::Unknown,
+            ),
+            (
+                "void *j",
+                "((job_t *) j)->count = 1;",
+                ParallelVerdict::Unknown,
+            ),
+            (
+                "struct job *j",
+                "id(j)->count = 1;",
+                ParallelVerdict::Unknown,
+            ),
+            // The type of a call's result is not known.
+            (
+                "struct other *j",
+                "id(j)->count = 1;",
+                ParallelVerdict::Unknown,
+            ),
+            ("struct other *j", "j->count = 1;", ParallelVerdict::Safe),
+            ("struct other *j", "j[0].count = 1;", ParallelVerdict::Safe),
+        ] {
+            let source = format!(
+                "void help({parameter}) {{ {access} }} \
+                 void *worker_fn(void *arg) {{ struct job *ctx = arg; help(ctx); return 0; }} \
+                 int run_master(struct job *ctx) {{ pthread_t a; pthread_t b; \
+                 pthread_create(&a, 0, worker_fn, ctx); \
+                 pthread_create(&b, 0, worker_fn, ctx); \
+                 pthread_join(a, 0); pthread_join(b, 0); return 0; }}"
+            );
+            let report = analyze_c_units_parallel(&[("job.c".into(), source)], &contracts);
+            assert_eq!(report.verdict, expected, "{parameter}: {access}");
+        }
+    }
+
+    #[test]
+    fn the_shared_unread_access_vectors_hold() {
+        use qcore_core::parallel_race::{UnreadPosition, unread_refuses};
+        let vf = crate::decision_vectors::VectorFile::from_json(include_str!(
+            "../tests/vectors/parallel_unread_access.vectors.json"
+        ));
+        let mut harness = vf.harness();
+        harness.assert_table(
+            "refusal",
+            |row| {
+                let position = match row.str("position") {
+                    "workerEntry" => UnreadPosition::WorkerEntry,
+                    "checkedHelper" => UnreadPosition::Helper { checked: true },
+                    "uncheckedHelper" => UnreadPosition::Helper { checked: false },
+                    "master" => UnreadPosition::Master,
+                    other => panic!("unknown position `{other}`"),
+                };
+                unread_refuses(position, row.bool("shared"), row.bool("live"))
+            },
+            crate::decision_vectors::VectorRow::expected_bool,
+        );
+        harness.finish();
     }
 
     #[test]

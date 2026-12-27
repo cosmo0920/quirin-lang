@@ -570,6 +570,10 @@ pub(crate) mod cell_frames_route;
 // of a protocol member rule 38c does not read.
 #[path = "legacy_cell_write_floor.rs"]
 pub(crate) mod cell_write_floor;
+// Card UNREAD-MEMBER-SPELLINGS (rules 10e and 38c): the addresses of declared
+// members that no declared position takes.
+#[path = "legacy_declared_member_address.rs"]
+mod declared_member_address;
 // Card W43-ABI-ENUM-AND-CONST-PP (rule 12w): guarded retention clauses.
 #[path = "legacy_retention_guard.rs"]
 pub(crate) mod retention_guard;
@@ -3935,6 +3939,24 @@ impl Drop for TuScanCacheGuard {
     }
 }
 
+/// Fresh pass caches while a reading of another token stream of the same unit
+/// is under way (card UNREAD-MEMBER-SPELLINGS): the scan cache's slots and the
+/// kept builds describe the stream they were filled from. Dropping it puts the
+/// pass's own back.
+pub(crate) struct OtherStream {
+    _scan: TuScanCacheGuard,
+    _builds: cfg_reuse::Scope,
+}
+
+impl OtherStream {
+    pub(crate) fn open() -> Self {
+        Self {
+            _scan: TuScanCacheGuard::open(),
+            _builds: cfg_reuse::Scope::open(),
+        }
+    }
+}
+
 /// Fill one slot of the cache. Card UNIT-CFG-BUILD-REUSE: the build that fills
 /// a slot also records the lookups the filling makes; an equal build after it
 /// finds the slot full and records none, so the filling one is not kept.
@@ -5307,7 +5329,7 @@ fn build_function_cfg_unscoped(
     // Card PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE (rule 38c): the
     // protocol member writes no step above reads.
     if let Some(body_end) = matching(tokens, body_start, "{", "}") {
-        cell_write_floor::settle(&mut cfg, &tokens[body_start + 1..body_end], contracts);
+        cell_write_floor::settle(&mut cfg, tokens, body_start + 1..body_end, contracts);
     }
     // Card R130-CFL-ARENA-EXT (rule 111): the owned-unless callees this
     // body's calls were lowered under.

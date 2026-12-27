@@ -138,7 +138,16 @@ fn path(node: &Value, aliases: &BTreeMap<String, Option<Path>>) -> Option<Path> 
             })
         }
         "MemberExpr" => {
-            let mut base = path(children(node).first()?, aliases)?;
+            // `(*c).f` is `c->f` (C11 6.5.2.3p4): only under the `.` is the
+            // dereference one of a pointer to the record itself.
+            let mut object = strip(children(node).first()?);
+            if node["isArrow"].as_bool() != Some(true)
+                && kind(object) == "UnaryOperator"
+                && object["opcode"].as_str() == Some("*")
+            {
+                object = children(object).first()?;
+            }
+            let mut base = path(object, aliases)?;
             base.fields.push(node["name"].as_str()?.into());
             Some(base)
         }

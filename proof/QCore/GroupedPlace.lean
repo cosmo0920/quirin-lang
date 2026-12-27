@@ -19,7 +19,9 @@ import QCore.DeclaredMemberWrite
 
 Card **PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE**. The Rust is
 `crates/qcore-c-gateway/src/grouped_place.rs`, which rewrites the tokens the
-parallel-race extractor reads.
+parallel-race extractor, the condvar census and the summary derivation of a
+declared body read. The last two class a pair after `(NAME)` as `call`: it may
+hold the arguments of a function named in parentheses.
 
 * `drops` decides which pairs go: only those around a place
   (`a_dropped_pair_holds_a_place`), never a call's or a statement's

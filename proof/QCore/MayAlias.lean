@@ -665,4 +665,42 @@ theorem a_definite_alias_of_untyped_names_still_refuses_nothing {c : Classes} {s
   simp only [refuses, Bool.and_eq_false_iff, List.any_eq_false]
   exact Or.inr (fun z _ => by simp [an_untyped_name_is_never_a_peer hy])
 
+/-! ## Which accesses carry the obligation
+
+Card **UNREAD-MEMBER-SPELLINGS**. `p->f`, `(*p).f`, `p[i].f` and `*p` read the
+record `p` points to (C11 6.5.2.1p2, 6.5.2.3p4). Rust
+`may_alias::carries_obligation`, shared vectors
+`tests/vectors/record_access_obligation.vectors.json`. That Clang's tree gives
+the first step is a review premise (trust boundary 28). -/
+
+/-- The first step of an access from a name. -/
+inductive Step where
+  | arrow
+  | star
+  | element
+  | dot
+  deriving DecidableEq, Repr
+
+def carries (step : Step) (recordPointer : Bool) : Bool :=
+  match step with
+  | .arrow => true
+  | .star => recordPointer
+  | .element => recordPointer
+  | .dot => false
+
+/-- Whether an access from `y` that starts with `step` is refused. -/
+def refusesAccess (c : Classes) (s : State) (y : Name) (step : Step) : Bool :=
+  carries step true && refuses c s y
+
+/-- Every dereference of a record pointer is refused exactly as `y->f` is. -/
+theorem every_dereference_is_refused_as_the_arrow (c : Classes) (s : State) (y : Name)
+    (step : Step) (h : step ≠ .dot) :
+    refusesAccess c s y step = refusesAccess c s y .arrow := by
+  cases step <;> simp_all [refusesAccess, carries]
+
+/-- The reading before the card, `->` only, let `p[i].f` pass. -/
+theorem the_arrow_reading_missed_an_element :
+    (Step.element == .arrow) = false ∧ carries .element true = true := by
+  decide
+
 end QCore.MayAlias
