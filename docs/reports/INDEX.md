@@ -1279,6 +1279,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [logger-effect-contracts](logger-effect-contracts/README.md) | Logger effect contracts |
 
+| [loop-call-trace-identity](loop-call-trace-identity/README.md) | LOOP-CALL-TRACE-IDENTITY: a called loop's trace names allocations |
+
 | [loop-reacquisition-leak-accusation](archive/language-and-tooling/loop-reacquisition-leak-accusation/README.md) | LOOP-REACQUISITION-LEAK-ACCUSATION: a leak joined across a refused re-acquisition |
 
 | [loop-summary-emission](loop-summary-emission/README.md) | LOOP-SUMMARY-EMISSION: a parameter-bounded loop is called, emitted and run |

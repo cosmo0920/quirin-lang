@@ -1,0 +1,23 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "LOOP-CALL-TRACE-IDENTITY",
+ "base": "93f777dc8",
+ "measured_tip": "2cd3beecf",
+ "increment_paragraph": "**LOOP-CALL-TRACE-IDENTITY** (base `93f777dc8`, discharges the follow-up of the same name and `LOOP-SUMMARY-LOOP-SCOPE`, row R06; [report](../../reports/loop-call-trace-identity/README.md)). Every allocation of a function run by an argument-passing call now has its own identity in the run. Iteration `k` of a call that starts at epoch `e` acquires `ID + (e + k) * 2^32`; the emitted C computes it from its run-time counter and the epoch the caller passes, `BoundedCall::trace` computes the same, and each call starts after the epochs the earlier ones used. A call needs `e + ID / 2^32 + count <= 2^32`: `u32`'s maximum fits, and the `i64` and `u64` maxima do not. A call outside the bound, a loop literal of `2^32` or more that repeats and two acquisitions with one identity are `Q099`; a caller literal that a call computes is `Q202`. Native runs of two calls at 0, 1, a middle count and the `u8` maximum equal the reference. `QCore.SourceLoopIteration` proves uniqueness over a whole run and that the wrapping C arithmetic gives those identities; it is a model, not a refinement of the emitted C. Programs whose called functions have no acquiring bounded loop keep their C, unless a later call would have repeated a literal. Two summarized loops of one function may now bind one name.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "LOOP-CALL-TRACE-IDENTITY",
+   "operation": "retire",
+   "source": "docs/reports/loop-call-trace-identity/README.md",
+   "why": "DISCHARGED: crates/qcore-core/src/bounded_call.rs computes each identity from the counter and the call's epoch, in the emitted C and in BoundedCall::trace, within the bound of iteration_identity.rs::identity_epochs. compiler/tests/source_loop_emission.rs::two_calls_never_repeat_an_identity_and_run_natively, calls_of_different_functions_never_repeat_an_identity and one_emitted_function_runs_every_count_it_is_given are the native runs, and an_identity_a_call_cannot_have_is_refused_by_name the refusals. Lean: QCore.SourceLoopIteration.run_identities_unique and emitted_loop_publishes_its_identities, bound by source_loop_iteration.vectors.json."
+  },
+  {
+   "id": "LOOP-SUMMARY-LOOP-SCOPE",
+   "operation": "retire",
+   "source": "docs/reports/loop-call-trace-identity/README.md",
+   "why": "DISCHARGED: driver/loop_summary.rs::scoped names the loop as well as the iteration. compiler/tests/source_loop_emission.rs::two_loops_may_bind_one_name admits two exact and two parameter-bounded loops that bind one name, with native runs, and keeps the refusals of one identity in two loops (Q202, Q099) and of one name twice in a body (Q012). Lean: QCore.SourceLoopIteration.twoLoopsAdmitted, bound by the two_loops_admitted rows."
+  }
+ ],
+ "profiles": []
+}
