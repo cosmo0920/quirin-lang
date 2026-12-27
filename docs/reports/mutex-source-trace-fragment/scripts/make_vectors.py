@@ -17,7 +17,8 @@
 
 Card MUTEX-SOURCE-TRACE-FRAGMENT. The rows are programs of the fragment
 `QCore.SourceMutexTrace.Program`; `expected` is this script's own transcription
-of `lower`. Neither side trusts it: `proof/QCore/Vectors/SourceMutexTraceVectors.lean`
+of `lower`. Card MUTEX-RAISE-CONTINUES-THE-TRACE added the refusal of a
+statement after a raising section, and its rows. Neither side trusts it: `proof/QCore/Vectors/SourceMutexTraceVectors.lean`
 decides every row against the Lean `lower`, and
 `compiler/tests/source_mutex_trace_vectors.rs` renders every row to source text
 and compares the compiled lowering and the checker's decision.
@@ -42,6 +43,10 @@ READ, WRITE = ("touch", "read"), ("touch", "write")
 
 class Refused(Exception):
     """The lowering states no trace."""
+
+
+def raises(item):
+    return item[0] == "locked" and item[2]
 
 
 class Lowering:
@@ -92,6 +97,13 @@ class Lowering:
         self.ok &= region is None and not live
         self.trace.append(("errorExit" if raises else "unlock", task, guard))
 
+    def items(self, task, items):
+        """One task's statements. A raise ends the task: nothing may follow."""
+        for i, item in enumerate(items):
+            self.item(task, item)
+            if raises(item) and i + 1 < len(items):
+                raise Refused
+
     def item(self, task, item):
         if item[0] == "bare":
             self.ok = False
@@ -102,15 +114,16 @@ class Lowering:
     def program(self, before, body):
         self.trace += [("access", 0, self.cell, kind, "none") for kind in before]
         self.trace.append(("createMutex", 0, 1, [self.cell], 1))
-        for stmt in body:
+        for i, stmt in enumerate(body):
             if stmt[0] == "own":
                 self.item(0, stmt[1])
+                if raises(stmt[1]) and i + 1 < len(body):
+                    raise Refused
             else:
                 child = self.task
                 self.task += 1
                 self.trace.append(("spawn", 0, child))
-                for item in stmt[2]:
-                    self.item(child, item)
+                self.items(child, stmt[2])
                 self.trace.append(("join", 0, child))
         self.trace += [("destroyMutex", 0, 1), ("destroy", 0, 1)]
 
@@ -201,6 +214,12 @@ def random_section(rng):
     return ("locked", body, rng.random() < 0.25)
 
 
+def raise_last(items):
+    """Clear every raise but one in the last place, drawing nothing."""
+    return [i if n + 1 == len(items) or not raises(i) else (*i[:2], False)
+            for n, i in enumerate(items)]
+
+
 def random_accepted(rng):
     body = []
     for _ in range(rng.randrange(1, 4)):
@@ -208,7 +227,9 @@ def random_accepted(rng):
             body.append(("own", random_section(rng)))
         else:
             body.append(("worker", rng.random() < 0.5,
-                         [random_section(rng) for _ in range(rng.randrange(3))]))
+                         raise_last([random_section(rng) for _ in range(rng.randrange(3))])))
+    body = [("own", (*s[1][:2], False)) if s[0] == "own" and raises(s[1]) and n + 1 < len(body)
+            else s for n, s in enumerate(body)]
     before = [rng.choice(["read", "write"]) for _ in range(rng.randrange(3))]
     return rng.randrange(1, 65), before, body
 
@@ -311,6 +332,21 @@ def main():
         ("two_workers", (4, [], [worker(guarded), worker(guarded, guarded)])),
         ("worker_raises", (4, [], [worker(("locked", [READ], True)), own(READ)])),
         ("raise_then_another_section", (4, [], [own(raises=True), own(READ)])),
+        ("section_then_a_raise", (4, [], [own(READ), own(raises=True)])),
+        ("raise_then_a_second_raise", (4, [], [own(raises=True), own(raises=True)])),
+        ("raise_then_a_worker", (4, [], [own(raises=True), worker(guarded)])),
+        ("raise_then_a_bare_read", (4, [], [own(raises=True), ("own", ("bare", "read"))])),
+        ("open_region_raise_then_another_section",
+         (4, [], [own(OPEN, raises=True), own(READ)])),
+        ("worker_then_a_raise", (4, [], [worker(guarded), own(raises=True)])),
+        ("worker_raises_last", (4, [], [worker(guarded, ("locked", [READ], True))])),
+        ("worker_raises_then_its_own_section",
+         (4, [], [worker(("locked", [READ], True), guarded)])),
+        ("worker_raises_then_its_own_bare_read",
+         (4, [], [worker(("locked", [READ], True), ("bare", "read"))])),
+        ("worker_raises_then_another_worker",
+         (4, [], [worker(("locked", [READ], True)), worker(guarded)])),
+        ("worker_and_entry_raise", (4, [], [worker(("locked", [READ], True)), own(raises=True)])),
         ("bare_read_after_the_mutex", (4, [], [("own", ("bare", "read"))])),
         ("bare_write_in_a_worker", (4, [], [worker(guarded, ("bare", "write"))])),
         ("read_only_region_twice", (4, [], [own(OPEN, READ, UNCHANGED, OPEN, UNCHANGED)])),

@@ -1428,6 +1428,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [msvc-abi-reader](archive/language-and-tooling/msvc-abi-reader/README.md) | MSVC default-C ABI declarations |
 
+| [mutex-raise-continues-the-trace](mutex-raise-continues-the-trace/README.md) | MUTEX-RAISE-CONTINUES-THE-TRACE: a raise ends its task |
+
 | [mutex-share-cross](mutex-share-cross/README.md) | MUTEX-SHARE-CROSS — a payload crosses because a verified mutex protects it (wave 32) |
 
 | [mutex-share-cross-arms](archive/language-and-tooling/mutex-share-cross-arms/README.md) | `MUTEX-SHARE-CROSS-ARMS` — four arms, four outcomes |

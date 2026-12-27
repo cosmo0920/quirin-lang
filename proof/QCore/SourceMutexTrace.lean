@@ -30,7 +30,7 @@ protected payload and one mutex over it:
 A worker is a nested `thread scope` holding critical sections and bare accesses.
 A critical section is a straight line of `open`, `close`, `close … unchanged`,
 guarded reads and writes, borrows and borrow drops, and may end in a typed-error
-exit. Programs are unbounded in every list. Facts, waits, growth, ranks, a
+exit, which must then be the last statement of its task. Programs are unbounded in every list. Facts, waits, growth, ranks, a
 second payload or mutex, nested sections, nested workers and guard-local
 children are outside it.
 
@@ -77,12 +77,22 @@ inductive Item where
   | bare (kind : AccessKind)
   deriving DecidableEq, BEq, Repr
 
+/-- The statement is a critical section that ends in `raise`. -/
+def Item.raises : Item → Bool
+  | .locked _ raises => raises
+  | .bare _ => false
+
 inductive Stmt where
   | own (item : Item)
   /-- `thread scope c { … }`, or `thread scope c share buf under m { … }`. The
   declared crossing adds no event. -/
   | worker (declared : Bool) (body : List Item)
   deriving DecidableEq, BEq, Repr
+
+/-- The entry itself raises here. A worker's raise ends the worker only. -/
+def Stmt.raises : Stmt → Bool
+  | .own item => item.raises
+  | .worker _ _ => false
 
 structure Program where
   bytes : Nat
@@ -178,6 +188,8 @@ def lowerItem (bytes : Nat) (task : TaskId) (n : Fresh) :
               [if raises then .errorExit task n.guard else .unlock task n.guard],
             ok && σ.settled)
 
+/-- Lower one task's statements. A raise ends its task, so a statement after a
+raising section is refused by the lowering. -/
 def lowerItems (bytes : Nat) (task : TaskId) (n : Fresh) :
     List Item → Option (Fresh × List Event × Bool)
   | [] => some (n, [], true)
@@ -185,6 +197,7 @@ def lowerItems (bytes : Nat) (task : TaskId) (n : Fresh) :
       match lowerItem bytes task n item with
       | none => none
       | some (n', events, ok) =>
+          if item.raises && !rest.isEmpty then none else
           match lowerItems bytes task n' rest with
           | none => none
           | some (final, more, ok') => some (final, events ++ more, ok && ok')
@@ -197,12 +210,14 @@ def lowerStmt (bytes : Nat) (n : Fresh) : Stmt → Option (Fresh × List Event �
       | some (n', events, ok) =>
           some (n', .spawn 0 n.task :: events ++ [.join 0 n.task], ok)
 
+/-- Lower the entry's statements, under the same rule for its own raise. -/
 def lowerStmts (bytes : Nat) (n : Fresh) : List Stmt → Option (Fresh × List Event × Bool)
   | [] => some (n, [], true)
   | stmt :: rest =>
       match lowerStmt bytes n stmt with
       | none => none
       | some (n', events, ok) =>
+          if stmt.raises && !rest.isEmpty then none else
           match lowerStmts bytes n' rest with
           | none => none
           | some (final, more, ok') => some (final, events ++ more, ok && ok')
@@ -589,9 +604,11 @@ private theorem lowerItems_task {bytes : Nat} {task : TaskId} (items : List Item
     split at lowered
     · cases lowered
     · rename_i here
-      split at lowered <;> cases lowered
-      rename_i later
-      exact (ih later).trans (lowerItem_task here)
+      split at lowered
+      · cases lowered
+      · split at lowered <;> cases lowered
+        rename_i later
+        exact (ih later).trans (lowerItem_task here)
 
 private theorem items_run {bytes : Nat} (pos : 0 < bytes) {active : List TaskId}
     {task : TaskId} (items : List Item) :
@@ -612,6 +629,8 @@ private theorem items_run {bytes : Nat} (pos : 0 < bytes) {active : List TaskId}
     split at lowered
     · cases lowered
     · rename_i n₁ first ok₁ here
+      split at lowered
+      · cases lowered
       split at lowered
       · cases lowered
       · rename_i n₂ more ok₂ later
@@ -696,6 +715,8 @@ private theorem stmts_run {bytes : Nat} (pos : 0 < bytes) (body : List Stmt) :
     split at lowered
     · cases lowered
     · rename_i n₁ first ok₁ here
+      split at lowered
+      · cases lowered
       split at lowered
       · cases lowered
       · rename_i n₂ more ok₂ later
@@ -800,6 +821,232 @@ theorem accepted_program_is_certified {program : Program} {trace : List Event}
   obtain ⟨final, ran, quiet⟩ := accepted_program_trace_runs lowered
   simp [check, ran, quiet.destroyedMutex, quiet.destroyedPayload]
 
+/-! ## A raise ends its task -/
+
+private theorem split_exit {A B pre post : List Event} {x : Event}
+    (h : A ++ B = pre ++ x :: post) :
+    (∃ post', A = pre ++ x :: post' ∧ post = post' ++ B) ∨ ∃ pre', B = pre' ++ x :: post := by
+  rcases List.append_eq_append_iff.mp h with ⟨rest, _, b⟩ | ⟨rest, a, b⟩
+  · exact .inr ⟨rest, b⟩
+  · cases rest with
+    | nil => exact .inr ⟨[], by simpa using b.symm⟩
+    | cons y rest =>
+      obtain ⟨rfl, rfl⟩ := List.cons.inj (List.cons_append ▸ b)
+      exact .inl ⟨rest, a, rfl⟩
+
+private theorem acts_exit {bytes : Nat} {task : TaskId} {guard : GuardId} (body : List Act) :
+    ∀ {σ final : Section} {events : List Event} {ok : Bool},
+      lowerActs bytes task guard σ body = some (final, events, ok) →
+      ∀ t g, Event.errorExit t g ∉ events := by
+  induction body with
+  | nil => intro σ final events ok lowered; cases lowered; simp
+  | cons a rest ih =>
+    intro σ final events ok lowered t g
+    simp only [lowerActs] at lowered
+    split at lowered
+    · cases lowered
+    · rename_i σ' e first
+      split at lowered <;> cases lowered
+      rename_i later
+      have apart : Event.errorExit t g ≠ e := by
+        rintro rfl
+        cases a with
+        | touch kind => cases kind <;> cases first
+        | _ => simp only [lowerAct] at first <;> (try split at first) <;> cases first
+      simp [apart, ih later t g]
+
+private theorem item_exit {bytes : Nat} {task t : TaskId} {g : GuardId} {n n' : Fresh}
+    {item : Item} {events pre post : List Event} {ok : Bool}
+    (lowered : lowerItem bytes task n item = some (n', events, ok))
+    (here : events = pre ++ .errorExit t g :: post) :
+    t = task ∧ post = [] ∧ item.raises = true := by
+  cases item with
+  | bare kind =>
+    cases lowered
+    cases pre with
+    | nil => cases here
+    | cons a pre => simp at here
+  | locked body raises =>
+    simp only [lowerItem] at lowered
+    split at lowered <;> cases lowered
+    rename_i whole
+    have none := acts_exit body whole t g
+    rcases split_exit here with ⟨_, inner, _⟩ | ⟨before, last⟩
+    · cases pre with
+      | nil => cases inner
+      | cons a pre => exact absurd (by simp [(List.cons.inj inner).2]) none
+    · cases before with
+      | cons a before => simp at last
+      | nil => cases raises <;> simp_all [Item.raises]
+
+private theorem alone {α : Type} {b : Bool} {rest : List α} (raised : b = true)
+    (kept : ¬(b && !rest.isEmpty) = true) : rest = [] := by
+  cases rest <;> simp_all
+
+private theorem items_exit {bytes : Nat} {task t : TaskId} {g : GuardId} (items : List Item) :
+    ∀ {n n' : Fresh} {events pre post : List Event} {ok : Bool},
+      lowerItems bytes task n items = some (n', events, ok) →
+      events = pre ++ .errorExit t g :: post → t = task ∧ post = [] := by
+  induction items with
+  | nil => intro n n' events pre post ok lowered here; cases lowered; simp at here
+  | cons item rest ih =>
+    intro n n' events pre post ok lowered here
+    simp only [lowerItems] at lowered
+    split at lowered
+    · cases lowered
+    · rename_i first
+      split at lowered
+      · cases lowered
+      · rename_i kept
+        split at lowered <;> cases lowered
+        rename_i later
+        rcases split_exit here with ⟨_, inner, tail⟩ | ⟨_, inner⟩
+        · obtain ⟨same, ended, raised⟩ := item_exit first inner
+          cases alone raised kept
+          cases later
+          exact ⟨same, by simp [tail, ended]⟩
+        · exact ih later inner
+
+private theorem stmt_exit {bytes : Nat} {t : TaskId} {g : GuardId} {n n' : Fresh}
+    (positive : n.task ≠ 0) {stmt : Stmt} {events pre post : List Event} {ok : Bool}
+    (lowered : lowerStmt bytes n stmt = some (n', events, ok))
+    (here : events = pre ++ .errorExit t g :: post) :
+    (t = 0 ∧ post = [] ∧ stmt.raises = true) ∨ (t ≠ 0 ∧ post = [.join 0 t]) := by
+  cases stmt with
+  | own item => exact .inl (item_exit lowered here)
+  | worker declared body =>
+    simp only [lowerStmt] at lowered
+    split at lowered <;> cases lowered
+    rename_i whole
+    rcases split_exit here with ⟨_, inner, tail⟩ | ⟨before, last⟩
+    · cases pre with
+      | nil => cases inner
+      | cons a pre =>
+        obtain ⟨same, ended⟩ := items_exit body whole (List.cons.inj inner).2
+        subst same ended
+        exact .inr ⟨positive, tail⟩
+    · cases before <;> simp at last
+
+private theorem stmt_task {bytes : Nat} {n n' : Fresh} {stmt : Stmt} {events : List Event}
+    {ok : Bool} (lowered : lowerStmt bytes n stmt = some (n', events, ok))
+    (positive : n.task ≠ 0) : n'.task ≠ 0 := by
+  cases stmt with
+  | own item => rw [lowerItem_task lowered]; exact positive
+  | worker declared body =>
+    simp only [lowerStmt] at lowered
+    split at lowered <;> cases lowered
+    rename_i whole
+    rw [lowerItems_task body whole]
+    exact Nat.succ_ne_zero _
+
+private theorem stmts_exit {bytes : Nat} {t : TaskId} {g : GuardId} (body : List Stmt) :
+    ∀ {n n' : Fresh} {events pre post : List Event} {ok : Bool}, n.task ≠ 0 →
+      lowerStmts bytes n body = some (n', events, ok) →
+      events = pre ++ .errorExit t g :: post →
+      (t = 0 ∧ post = []) ∨ (t ≠ 0 ∧ ∃ rest, post = .join 0 t :: rest) := by
+  induction body with
+  | nil => intro n n' events pre post ok _ lowered here; cases lowered; simp at here
+  | cons stmt rest ih =>
+    intro n n' events pre post ok positive lowered here
+    simp only [lowerStmts] at lowered
+    split at lowered
+    · cases lowered
+    · rename_i first
+      split at lowered
+      · cases lowered
+      · rename_i kept
+        split at lowered <;> cases lowered
+        rename_i later
+        rcases split_exit here with ⟨_, inner, tail⟩ | ⟨_, inner⟩
+        · rcases stmt_exit positive first inner with ⟨root, ended, raised⟩ | ⟨child, joined⟩
+          · cases alone raised kept
+            cases later
+            exact .inl ⟨root, by simp [tail, ended]⟩
+          · exact .inr ⟨child, _, by simp [tail, joined]; rfl⟩
+        · exact ih (stmt_task first positive) later inner
+
+/-- **Only compiler-emitted cleanup follows a raise.** After an error exit of the
+entry the trace holds scope exit and nothing else; after a worker's, that
+worker's join comes next. -/
+theorem error_exit_is_followed_by_cleanup_only {program : Program} {out : Lowered}
+    (lowered : lower program = some out) {t : TaskId} {g : GuardId} {pre post : List Event}
+    (here : out.trace = pre ++ .errorExit t g :: post) :
+    (t = 0 ∧ post = [.destroyMutex 0 1, .destroy 0 1]) ∨
+      (t ≠ 0 ∧ ∃ rest, post = .join 0 t :: rest) := by
+  simp only [lower] at lowered
+  split at lowered
+  · split at lowered <;> cases lowered
+    rename_i body
+    rw [List.append_assoc] at here
+    rcases split_exit here with ⟨_, inner, _⟩ | ⟨_, inner⟩
+    · have : Event.errorExit t g ∈ program.before.map
+          (fun kind => Event.access 0 (payload program.bytes) kind none) := by
+        rw [inner]; simp
+      simp at this
+    · rcases split_exit (A := .createMutex 0 1 [payload program.bytes] 1 :: _) inner with
+        ⟨_, inner, tail⟩ | ⟨before, last⟩
+      · rename_i pre' _ _
+        cases pre' with
+        | nil => cases inner
+        | cons a pre' =>
+          rcases stmts_exit program.body Nat.one_ne_zero body (List.cons.inj inner).2 with
+            ⟨root, ended⟩ | ⟨child, rest, joined⟩
+          · exact .inl ⟨root, by simp [tail, ended]⟩
+          · exact .inr ⟨child, _, by rw [tail, joined]; rfl⟩
+      · have : Event.errorExit t g ∈ [Event.destroyMutex 0 1, .destroy 0 1] := by
+          rw [last]; simp
+        simp at this
+  · cases lowered
+
+private theorem items_after_raise {bytes : Nat} {task : TaskId} (pre : List Item) {item next : Item}
+    {post : List Item} (raised : item.raises = true) :
+    ∀ n, lowerItems bytes task n (pre ++ item :: next :: post) = none := by
+  induction pre with
+  | nil => intro n; simp only [List.nil_append, lowerItems]; split <;> simp [raised]
+  | cons a pre ih =>
+    intro n
+    simp only [List.cons_append, lowerItems]
+    split
+    · rfl
+    · split
+      · rfl
+      · simp only [ih]
+
+private theorem stmts_with_refused {bytes : Nat} (pre : List Stmt) {tail : List Stmt}
+    (refused : ∀ n, lowerStmts bytes n tail = none) :
+    ∀ n, lowerStmts bytes n (pre ++ tail) = none := by
+  induction pre with
+  | nil => exact refused
+  | cons a pre ih =>
+    intro n
+    simp only [List.cons_append, lowerStmts]
+    split
+    · rfl
+    · split
+      · rfl
+      · simp only [ih]
+
+/-- A statement of the entry after a section of the entry that raises is
+refused, whatever surrounds the two. -/
+theorem entry_statement_after_a_raise_is_refused (bytes : Nat) (before : List AccessKind)
+    (pre post : List Stmt) (acts : List Act) (next : Stmt) :
+    lower ⟨bytes, before, pre ++ .own (.locked acts true) :: next :: post⟩ = none := by
+  have refused := stmts_with_refused (bytes := bytes) pre
+    (tail := .own (.locked acts true) :: next :: post) (fun n => by
+      simp only [lowerStmts]; split <;> simp [Stmt.raises, Item.raises])
+  simp [lower, refused]
+
+/-- The same inside a worker. -/
+theorem worker_statement_after_a_raise_is_refused (bytes : Nat) (before : List AccessKind)
+    (front back : List Stmt) (declared : Bool) (pre post : List Item) (acts : List Act)
+    (next : Item) :
+    lower ⟨bytes, before,
+      front ++ .worker declared (pre ++ .locked acts true :: next :: post) :: back⟩ = none := by
+  have refused := stmts_with_refused (bytes := bytes) front
+    (tail := .worker declared (pre ++ .locked acts true :: next :: post) :: back) (fun n => by
+      simp [lowerStmts, lowerStmt, items_after_raise pre (item := .locked acts true) rfl])
+  simp [lower, refused]
+
 /-! ## Named programs -/
 
 /-- The write-then-read guard fixture of `compiler/tests/checked_mutex_guards.rs`. -/
@@ -821,6 +1068,14 @@ theorem worker_program_lowers_to_its_own_task :
        .destroy 0 1]⟩ := by
   decide
 
+/-- A raise ends its own task only: the entry goes on after joining a worker
+that raised. -/
+theorem entry_continues_after_a_worker_raises :
+    lower ⟨4, [], [.worker true [.locked [] true], .own (.locked [] false)]⟩ = some ⟨true,
+      [.createMutex 0 1 [⟨1, 0, 4⟩] 1, .spawn 0 1, .lock 1 1 1, .errorExit 1 1, .join 0 1,
+       .lock 0 1 2, .unlock 0 2, .destroyMutex 0 1, .destroy 0 1]⟩ := by
+  decide
+
 /-- One defect each: the trace is stated and refused. -/
 theorem defective_programs_are_not_accepted :
     ([[.own (.locked [.touch .write] false)],
@@ -840,7 +1095,8 @@ theorem unstatable_programs_are_refused :
       [.own (.locked [.openRegion, .touch .write, .closeUnchanged] false)],
       [.own (.locked [.borrow 0, .drop 0, .borrow 0, .drop 0] false)],
       [.own (.locked [.drop 0] false)],
-      [.own (.locked [.borrow 0, .drop 0, .drop 0] false)]] : List (List Stmt)).all
+      [.own (.locked [.borrow 0, .drop 0, .drop 0] false)],
+      [.own (.locked [] true), .own (.locked [] false)]] : List (List Stmt)).all
       (fun body => lower ⟨4, [], body⟩ == none) = true ∧
       lower ⟨0, [], []⟩ = none ∧ lower ⟨bytesLimit, [], []⟩ = none := by
   decide

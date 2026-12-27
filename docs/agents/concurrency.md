@@ -286,6 +286,16 @@ read. Rule numbers and anchors are stable; backticked paths are repository-relat
     enumeration is about event orders; a run is one schedule on one host;
     neither is a theorem about the C text.
     `mutex-share-cross-task-buffer-concurrent-emission`.
+    **Appended, card MUTEX-RAISE-CONTINUES-THE-TRACE (it amends nothing
+    above).** On `source.mutex.guard.v1` a `raise` ends the task that performs
+    it, and `lower_statement` refuses (`Q600`) every later statement of that
+    task, in an enclosing section or in its own body. Keep the test keyed by
+    task and at that one entry point: a child's raise does not end its parent,
+    and a per-section test would miss the enclosing bodies. Emitted cleanup is
+    not a statement; do not route it through that test. The Lean counterpart
+    is in `QCore.SourceMutexTrace` (`error_exit_is_followed_by_cleanup_only`),
+    for flat sections only.
+    `mutex-raise-continues-the-trace`.
 <!-- preserved:constraint-15o:end -->
 
 <a id="constraint-27"></a>

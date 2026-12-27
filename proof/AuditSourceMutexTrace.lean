@@ -27,6 +27,13 @@ import QCore.Vectors.SourceMutexTraceVectors
 #print axioms QCore.SourceMutexTrace.lowered_trace_runs_exactly_when_accepted
 #print axioms QCore.SourceMutexTrace.accepted_program_is_certified
 
+-- Card MUTEX-RAISE-CONTINUES-THE-TRACE: a raise ends its task. No statement of
+-- that task may follow it, and only compiler-emitted cleanup does.
+#print axioms QCore.SourceMutexTrace.error_exit_is_followed_by_cleanup_only
+#print axioms QCore.SourceMutexTrace.entry_statement_after_a_raise_is_refused
+#print axioms QCore.SourceMutexTrace.worker_statement_after_a_raise_is_refused
+#print axioms QCore.SourceMutexTrace.entry_continues_after_a_worker_raises
+
 -- Two recorded traces, and one-defect programs of both refusal kinds.
 #print axioms QCore.SourceMutexTrace.guarded_program_lowers_to_the_recorded_trace
 #print axioms QCore.SourceMutexTrace.worker_program_lowers_to_its_own_task

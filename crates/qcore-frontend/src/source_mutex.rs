@@ -61,6 +61,16 @@
 //! that is a `Q013` name-resolution refusal, not a concurrency one. A borrow
 //! that is still live when the block ends is `Q615`.
 //!
+//! A `raise` ends the task that performs it (card
+//! `MUTEX-RAISE-CONTINUES-THE-TRACE`). It is the last statement of its section,
+//! and the section is the last statement of every body the same task has open
+//! around it: the enclosing sections, then the task's own. Any statement of that
+//! task after it is refused here (`Q600`). What the compiler emits is not a
+//! statement and still happens: the raise releases its own lock, each enclosing
+//! section unlocks, the parent joins a child that raised, and scope exit
+//! destroys the generations and payloads. A child's raise ends the child only;
+//! its parent goes on after the join.
+//!
 //! Three completions land in card T03-F, each bounded and each stated as a rule
 //! rather than a convenience:
 //!
@@ -522,6 +532,10 @@ struct Lowering {
     /// checked `NoWriteOccurred` witness; anything else leaves it `false`.
     open_regions: BTreeMap<u32, bool>,
     error_exits: BTreeMap<u32, String>,
+    /// The error each task raised, keyed by task — card
+    /// `MUTEX-RAISE-CONTINUES-THE-TRACE`. A task listed here has ended: only
+    /// events the lowering emits itself may follow for it, no statement.
+    raised: BTreeMap<u32, String>,
     next_guard: u32,
     next_borrow: u32,
     next_fact: u32,
@@ -769,6 +783,18 @@ fn lower_statement(
     state: &mut Lowering,
 ) -> Result<Option<u32>, SourceDiagnostic> {
     let span = statement.span;
+    // Every statement of the route passes here, whatever its body, so this one
+    // test covers the enclosing sections and the task's own body alike.
+    if let Some(error) = state.raised.get(&frame.task) {
+        return Err(failure(
+            span,
+            format!(
+                "`raise {error};` ends its task, so no statement of that task may follow the \
+                 critical section it leaves; the compiler itself releases enclosing locks, joins \
+                 children and destroys payloads"
+            ),
+        ));
+    }
     let tokens = header_tokens(source, span);
     match &statement.value {
         StatementKind::Let {
@@ -1151,6 +1177,7 @@ fn lower_raise(
         name(tokens.get(3)).unwrap_or_default()
     );
     state.next_exit += 1;
+    state.raised.insert(frame.task, error.clone());
     state.error_exits.insert(state.next_exit, error);
     Ok(state.next_exit)
 }

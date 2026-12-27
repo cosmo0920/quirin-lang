@@ -140,10 +140,16 @@ fn an_accepted_source_fixture_runs_natively_and_matches_its_reference_execution(
 }
 
 fn run_native(source: &str) -> Vec<String> {
+    run_native_exiting(source, 0)
+}
+
+/// Run the emitted program and require this exit status. A sanitizer report
+/// may share a raise's status, so a nonzero one also needs a silent stderr.
+fn run_native_exiting(source: &str, status: i32) -> Vec<String> {
     #[cfg(target_os = "windows")]
     {
         let output = windows_c::run(source, None, &[]);
-        assert!(output.status.success(), "{output:?}");
+        assert_eq!(output.status.code(), Some(status), "{output:?}");
         String::from_utf8(output.stdout)
             .unwrap()
             .lines()
@@ -206,7 +212,7 @@ fn run_native(source: &str) -> Vec<String> {
             .output()
             .unwrap();
         assert!(
-            run.status.success(),
+            run.status.code() == Some(status) && (status == 0 || run.stderr.is_empty()),
             "emitted program failed under ASan/UBSan/LSan:\n{}",
             String::from_utf8_lossy(&run.stderr)
         );
@@ -399,6 +405,71 @@ fn a_guard_local_child_is_checked_and_still_published_without_native_emission() 
         ),
         Err(qcore_core::mutex_c_emit::MutexEmissionRefusal::UnsupportedEvent { event: 2 }),
         "the reference interpreter refuses exactly where the backend does"
+    );
+}
+
+/// Card `MUTEX-RAISE-CONTINUES-THE-TRACE`. A raise that ends its task runs
+/// natively: the error is the exit status, and after it the program does only
+/// what the compiler emits — release the enclosing section, destroy the
+/// generations and payloads. A second section after the first used to run too,
+/// and its own raise replaced the recorded exit (status 2); it is refused.
+#[test]
+fn a_raise_ends_the_native_run_with_its_own_error() {
+    let program = |body: &str| {
+        format!(
+            "#import std.concurrency; error Fault {{ First; Second; }} fn main() -> unit {{\n\
+             thread scope s {{\n\
+             let a = protected 4; let b = protected 4;\n\
+             let m = mutex rank 1 guards a; let n = mutex rank 2 guards b;\n\
+             {body}\n}}\n}}\n"
+        )
+    };
+    let destroyed = [
+        "destroy-mutex 2",
+        "destroy-mutex 1",
+        "destroy 2",
+        "destroy 1",
+    ];
+    for (body, after) in [
+        (
+            "with lock m as g { open g; write a with g; close g; raise Fault::First; }",
+            &[][..],
+        ),
+        (
+            "with lock m as g { with lock n as h { raise Fault::First; } }",
+            &["unlock 1"][..],
+        ),
+        (
+            "thread scope c share a under m { with lock m as g { read a with g; } }\n\
+             with lock m as h { raise Fault::First; }",
+            &[][..],
+        ),
+    ] {
+        let module = compile(&program(body)).unwrap();
+        let checked = module.checked.as_checked_mutex_guards().unwrap();
+        let reference = qcore_core::mutex_c_emit::interpret_mutex_program(
+            &checked.lowered.program,
+            &checked.certificate,
+        )
+        .unwrap();
+        let native = run_native_exiting(
+            &mutex_observation::instrument(module.c_source.as_deref().unwrap()),
+            1,
+        );
+        assert_eq!(native, reference, "{body}");
+        let raised = native
+            .iter()
+            .position(|line| line.starts_with("error-exit "))
+            .unwrap();
+        assert_eq!(native[raised + 1..], [after, &destroyed].concat(), "{body}");
+    }
+    assert_eq!(
+        compile(&program(
+            "with lock m as g { raise Fault::First; }\nwith lock m as h { raise Fault::Second; }"
+        ))
+        .unwrap_err(),
+        vec!["Q600@6"],
+        "located on the statement that may not follow"
     );
 }
 
