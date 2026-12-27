@@ -3713,6 +3713,9 @@ Within `source.mutex.guard.v1`, four decidable extensions govern invariant witne
 
 * **Checked `NoWriteOccurred` close witnesses:** A lexical `close` MAY request the checked no-write witness; lowering admits it **only** if no statement since the matching `open` can write or grow protection, and refuses otherwise (never silently downgrading to a declared predicate witness).
 * **Guard-scoped refinement facts:** Any asserted refinement fact mints a fresh `FactId` scoped strictly to the active guard instance; referencing it after that guard releases refuses as a stale fact (`Q616`).
+  * **A fact ends when its data is overwritten (card `MUTEX-FACT-USE-AFTER-OPEN-WRITE`):** a write through the guard ends every fact of that guard whose footprint it overlaps, at the write and not first at the `close`; a later use MUST refuse (`Q616`), also while the region is still open. A `grow` counts as a write of the interval it adds. Facts of other footprints stay usable.
+  * **A fact asserted after the write** describes the new data. It is usable until the next overlapping write or the `close` of that region, which ends every fact overlapping a write made in it. A section that relies on the fact after the `close` asserts it again.
+  * `QCore.Concurrency.MutexInvariant.no_fact_is_used_after_a_write` proves the first rule in the checker model, whose guard record has no fact footprints: there a write or a growth ends every fact of the guard, so the model refuses more than the checker, never less.
 * **Plain lexical child tasks:** A lexical child-task block without a sharing clause receives neither share permissions nor resource custody, so any access to a declared protected resource must be mutex-mediated (`Q611` otherwise), and joining while holding a guard refuses (`Q600`).
 * **Mutex-mediated child-task sharing and C emission boundaries (`share PLACE under MUTEX`):**
   * Writing `thread scope NAME share PLACE under MUTEX { … }` (`MUTEX-SHARE-CROSS`) lets a `protected T` payload—Send-but-not-Sync—cross into a child task exclusively under `CheckedMutex` protection: `Q600` refuses if `MUTEX` is not a mutex generation of the module (*absent*) or protects a different resource (*mismatched*), the declaring child may touch no declared resource other than `PLACE`, and any unguarded child access refuses inside `CheckedMutexInvariantV1` at `Q611` (`QCore.MutexShareCross.aSharedPayloadIsReachableOnlyThroughTheProtocol`, `everyReachAlongAnAdmittedTraceHoldsTheProtocol`).
@@ -4609,7 +4612,7 @@ Emitted by `qcore-frontend` and `qcore-verification::driver` across `Q600` and f
 * **`Q613` (`InvariantOpenAtUnlock` / `DoubleOpenInvariant` / `WriteWithClosedInvariant` / `InvalidInvariantWitness`):** Critical-section invariant phase or `NoWriteOccurred` witness violation.
 * **`Q614` (`InvariantOpenAtErrorExit`):** Typed-error exit from a critical section with its invariant still `Open`.
 * **`Q615` (`GuardBorrowEscape`):** Guard-derived borrow outlives its enclosing critical section.
-* **`Q616` (`StaleProtectedFact`):** Guard-scoped refinement fact referenced after its guard released.
+* **`Q616` (`StaleProtectedFact`):** Guard-scoped refinement fact referenced after its guard released, or after a write over its footprint.
 * **`Q617` (`FootprintAlreadyProtected`):** `CreateMutex` or `GrowProtection` interval overlaps an already protected footprint.
 * **`Q618` (`DynamicProtectedShape`):** Unconditional mid-lifetime `ExtendProtection` shape mutation.
 * **`Q619` (`NonquiescentMutexDestruction`):** Destroying a mutex while held or with registered waiters.

@@ -825,6 +825,85 @@ fn a_fact_invalidated_by_a_write_while_open_cannot_be_used() {
     assert!(check_mutex_invariant_program(&disjoint).is_ok());
 }
 
+fn assert_fact(footprint: AccessFootprint, fact: FactId) -> MutexInvariantEvent {
+    MutexInvariantEvent::AssertFact {
+        task: 0,
+        guard: 10,
+        footprint,
+        fact,
+    }
+}
+
+const fn use_fact(fact: FactId) -> MutexInvariantEvent {
+    MutexInvariantEvent::UseFact { task: 0, fact }
+}
+
+/// Card MUTEX-FACT-USE-AFTER-OPEN-WRITE: the write ends the fact, not the close.
+#[test]
+fn a_write_ends_an_overlapping_fact_while_the_region_is_open() {
+    for write in [fp(0, 4), fp(3, 8), fp(0, 8), fp(1, 2)] {
+        for kind in [AccessKind::Write, AccessKind::AtomicWrite] {
+            let program = control(vec![
+                lock(0, 1, 10),
+                assert_fact(fp(0, 4), 40),
+                open(0, 10),
+                use_fact(40),
+                access(0, write, kind, Some(10)),
+                use_fact(40),
+                close(0, 10),
+                unlock(0, 10),
+            ]);
+            assert_eq!(
+                refusals(&program),
+                vec![MutexInvariantDiagnostic::StaleProtectedFact { event: 6, fact: 40 }],
+                "{write:?} {kind:?}"
+            );
+        }
+    }
+    // A read, or a write beside the fact's footprint, leaves it usable.
+    for (footprint, kind) in [(fp(0, 4), AccessKind::Read), (fp(4, 8), AccessKind::Write)] {
+        let program = control(vec![
+            lock(0, 1, 10),
+            assert_fact(fp(0, 4), 40),
+            open(0, 10),
+            access(0, footprint, kind, Some(10)),
+            use_fact(40),
+            close(0, 10),
+            use_fact(40),
+            unlock(0, 10),
+        ]);
+        assert!(check_mutex_invariant_program(&program).is_ok(), "{kind:?}");
+    }
+}
+
+/// A fact asserted after a write describes the new data: it is usable until the
+/// next overlapping write or the close, which still ends it.
+#[test]
+fn a_fact_asserted_after_a_write_lasts_until_the_next_write_or_the_close() {
+    let section = |then: Vec<MutexInvariantEvent>| {
+        let mut events = vec![
+            lock(0, 1, 10),
+            open(0, 10),
+            access(0, fp(0, 4), AccessKind::Write, Some(10)),
+            assert_fact(fp(0, 4), 40),
+            use_fact(40),
+        ];
+        events.extend(then);
+        control(events)
+    };
+    let accepted = section(vec![close(0, 10), unlock(0, 10)]);
+    assert!(check_mutex_invariant_program(&accepted).is_ok());
+    for ending in [
+        access(0, fp(0, 4), AccessKind::Write, Some(10)),
+        close(0, 10),
+    ] {
+        assert_eq!(
+            refusals(&section(vec![ending, use_fact(40)]))[0],
+            MutexInvariantDiagnostic::StaleProtectedFact { event: 7, fact: 40 }
+        );
+    }
+}
+
 #[test]
 fn guard_identities_are_never_reused() {
     let program = control(vec![
@@ -2884,6 +2963,7 @@ fn a_growth_disturbs_no_fact_about_the_region_that_was_already_protected() {
         },
         open(0, 10),
         grow(0, 10, other_fp(0, 8)),
+        MutexInvariantEvent::UseFact { task: 0, fact: 30 },
         close_grown(0, 10),
         MutexInvariantEvent::UseFact { task: 0, fact: 30 },
         MutexInvariantEvent::EndBorrow {

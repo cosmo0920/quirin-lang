@@ -1448,7 +1448,8 @@ theorem mutex_sect {body : TaskId → List CEvent} {w : World} (inv : Inv body w
       simp [record, hm, found, protects, payload_contains, alive]
     refine ⟨_, by simp only [projectEvent, run, Concurrency.MutexInvariant.step, ok, ite_true]; rfl, ?_⟩
     refine stays (change := fun g =>
-      { g with wroteWhileOpen := g.wroteWhileOpen || a.kind == .write }) was now rfl rfl ?_
+      { g with wroteWhileOpen := g.wroteWhileOpen || a.kind == .write
+               facts := if a.kind == .write then [] else g.facts }) was now rfl rfl ?_
     cases a <;> rfl
   | openInvariant t g =>
     simp only [actor] at *

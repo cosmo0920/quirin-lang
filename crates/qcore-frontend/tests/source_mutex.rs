@@ -813,6 +813,50 @@ fn a_guard_scoped_fact_does_not_survive_the_release_that_dropped_it() {
     .unwrap();
 }
 
+/// Card MUTEX-FACT-USE-AFTER-OPEN-WRITE. A write ends the fact about its
+/// payload while the region is still open, not first at the close.
+#[test]
+fn a_fact_is_not_usable_after_its_payload_is_written() {
+    let section = |body: &str| {
+        codes(&entry(&format!(
+            "{DECLARATIONS} let f = fact buf; with lock m as g {{ {body} }}"
+        )))
+        .map(|_| ())
+    };
+    for refused in [
+        "assert f with g; open g; write buf with g; use f; close g;",
+        "assert f with g; open g; write buf with g; close g; use f;",
+        "open g; write buf with g; assert f with g; write buf with g; use f; close g;",
+        "open g; write buf with g; assert f with g; close g; use f;",
+    ] {
+        assert_eq!(section(refused), Err(vec!["Q616".into()]), "{refused}");
+    }
+    for accepted in [
+        "assert f with g; open g; use f; write buf with g; close g;",
+        "assert f with g; open g; read buf with g; use f; close g; use f;",
+        "assert f with g; open g; write buf with g; assert f with g; use f; close g;",
+        "open g; write buf with g; close g; assert f with g; use f;",
+    ] {
+        assert_eq!(section(accepted), Ok(()), "{accepted}");
+    }
+}
+
+/// A fact about another payload of the same mutex stays: the write is not over
+/// its data.
+#[test]
+fn a_write_keeps_a_fact_about_another_payload_of_the_mutex() {
+    let section = |written: &str| {
+        codes(&entry(&format!(
+            "{DECLARATIONS} let more = protected 8; let f = fact buf; \
+             with lock m as g {{ assert f with g; open g; grow g guards more; use f; \
+             write {written} with g; use f; close g; }}"
+        )))
+        .map(|_| ())
+    };
+    assert_eq!(section("more"), Ok(()));
+    assert_eq!(section("buf"), Err(vec!["Q616".into()]));
+}
+
 #[test]
 fn a_fact_is_refused_before_it_is_asserted_and_outside_every_guard() {
     // Declared but never established: the identity the declaration denotes is

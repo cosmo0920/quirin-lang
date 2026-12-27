@@ -1133,6 +1133,37 @@ struct GuardState {
     writes_while_open: Vec<AccessFootprint>,
 }
 
+impl GuardState {
+    /// A write, or a growth, inside the open region. The facts it overlaps end
+    /// here, not at the close (spec §L16.3), so none is used after its data was
+    /// overwritten. A fact asserted later describes the new data and lives until
+    /// the next overlapping write or the close.
+    fn write_while_open(&mut self, write: AccessFootprint, live: &mut BTreeMap<FactId, GuardId>) {
+        self.end_facts(live, &[write]);
+        self.writes_while_open.push(write);
+    }
+
+    /// The close ends every fact that overlaps a write of its region: by now,
+    /// the ones asserted after that write. They were asserted about a payload
+    /// whose invariant was open; the section asserts them again if it still
+    /// relies on them.
+    fn close_region(&mut self, live: &mut BTreeMap<FactId, GuardId>) {
+        let writes = std::mem::take(&mut self.writes_while_open);
+        self.end_facts(live, &writes);
+        self.phase = InvariantPhase::Closed;
+    }
+
+    fn end_facts(&mut self, live: &mut BTreeMap<FactId, GuardId>, writes: &[AccessFootprint]) {
+        self.facts.retain(|fact, footprint| {
+            let kept = !writes.iter().any(|write| write.overlaps(*footprint));
+            if !kept {
+                live.remove(fact);
+            }
+            kept
+        });
+    }
+}
+
 #[derive(Clone, Debug)]
 struct RecordedAccess {
     event: usize,
@@ -1876,24 +1907,7 @@ pub fn check_mutex_invariant_program(
                         assumptions.insert(ConcurrencyAssumption::InvariantPredicateDeclared);
                     }
                     let state = guards.get_mut(guard).expect("guard was checked");
-                    // Writes performed while open invalidate every overlapping fact.
-                    let overwritten = state
-                        .facts
-                        .iter()
-                        .filter(|(_, footprint)| {
-                            state
-                                .writes_while_open
-                                .iter()
-                                .any(|write| write.overlaps(**footprint))
-                        })
-                        .map(|(fact, _)| *fact)
-                        .collect::<Vec<_>>();
-                    for fact in overwritten {
-                        state.facts.remove(&fact);
-                        live_facts.remove(&fact);
-                    }
-                    state.writes_while_open.clear();
-                    state.phase = InvariantPhase::Closed;
+                    state.close_region(&mut live_facts);
                     transitions.push(InvariantTransition {
                         event: index,
                         mutex,
@@ -1993,8 +2007,7 @@ pub fn check_mutex_invariant_program(
                                 guards
                                     .get_mut(guard_id)
                                     .expect("guard was checked")
-                                    .writes_while_open
-                                    .push(*footprint);
+                                    .write_while_open(*footprint, &mut live_facts);
                             }
                             authorized = true;
                         }
@@ -2167,7 +2180,8 @@ pub fn check_mutex_invariant_program(
                         break 'event;
                     }
                     // A fact established under one guard generation is unusable
-                    // under the next: unlocking dropped it.
+                    // under the next: unlocking dropped it. So did a write over
+                    // its footprint.
                     let live = live_facts
                         .get(fact)
                         .and_then(|guard| guards.get(guard))
@@ -2442,12 +2456,11 @@ pub fn check_mutex_invariant_program(
                     // a write for both purposes `writes_while_open` serves: the
                     // checked `NoWriteOccurred` witness is unavailable to a
                     // section that grew, and any fact overlapping the change
-                    // dies at the close.
+                    // ends here.
                     guards
                         .get_mut(guard)
                         .expect("guard was checked")
-                        .writes_while_open
-                        .push(*footprint);
+                        .write_while_open(*footprint, &mut live_facts);
                     protection_growths.push(AdmittedProtectionGrowth {
                         event: index,
                         task: *task,
