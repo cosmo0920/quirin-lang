@@ -83,6 +83,13 @@
 //! and joined the next task down: [`ComposedTaskObservation::address_of`] derives
 //! that chain and `QCore.NestedObsReordering` proves it holds in every schedule.
 //!
+//! **The root's creations and joins order records in the same way** (card
+//! `OBS-REORDERING-SPAWN-RECORD`). The runtime logs `QCORE_TASK_SPAWN` *after*
+//! `thrd_create` returns, because only then is it known that a task exists, so
+//! the new worker may write first. Its creation record therefore stands inside
+//! its window, unordered against its own lines. The root's step count keeps the
+//! rest: a line of a worker created later still follows that record.
+//!
 //! A line in a function that is neither the entry nor a function the entry
 //! creates, directly or through its workers, is still refused by name
 //! ([`ComposedTaskRule::SiteOutsideProgram`]):
@@ -943,8 +950,9 @@ pub struct ComposedLine {
     /// The thread of control that performs this write: the parent, or the
     /// worker task whose body carries the site (card `OBS-REORDERING`).
     pub emitter: Emitter,
-    /// The writer's own step count at this write. Always 0 for the root, whose
-    /// order is the window's (card `CONF-NESTED-WORKERS-STD-IO`).
+    /// The writer's own step count at this write (card
+    /// `CONF-NESTED-WORKERS-STD-IO`). Always 0 for the root, whose steps are
+    /// counted when its lines are merged with its trace.
     pub step: u64,
     pub line: ObservedLine,
 }
@@ -1006,11 +1014,12 @@ impl ComposedTaskObservation {
             .find(|collect| collect.child == child)
     }
 
-    /// A line's chain of creators (card `CONF-NESTED-WORKERS-STD-IO`): the point
-    /// it was written at on its writer's own steps, then, for every non-root
-    /// creator above, the interval from the creation to the join of the child
-    /// it descends from. Empty for the root's lines. The Lean statement is
-    /// `QCore.NestedObsReordering.address`.
+    /// The part of a line's chain of creators below the root (card
+    /// `CONF-NESTED-WORKERS-STD-IO`): the point it was written at on its
+    /// writer's own steps, then, for every non-root creator above, the interval
+    /// from the creation to the join of the child it descends from. Empty for
+    /// the root's lines. [`Self::stream_records`] adds the root's own step or
+    /// interval, which completes `QCore.NestedObsReordering.address`.
     pub fn address_of(&self, line: &ComposedLine) -> Address {
         let Emitter::Worker(writer) = line.emitter else {
             return Address::new();
@@ -1040,39 +1049,52 @@ impl ComposedTaskObservation {
     /// by a quiescent point into one window, and admitted reorderings the
     /// program does not perform: a barrier written on one stream still separates
     /// two windows of the other.
+    ///
+    /// The walk also counts the root's steps (card
+    /// `OBS-REORDERING-SPAWN-RECORD`): each record the root writes, each task it
+    /// creates and each task it joins. A creation is a step of its own, before
+    /// the step that logs it.
     fn merged(&self) -> Vec<MergedRecord> {
         let mut records = Vec::new();
         let mut cursor = 0usize;
         let mut live: BTreeSet<u64> = BTreeSet::new();
         let mut window = 0usize;
+        let mut root_step = 0u64;
+        // Each child of the root: its creation step and its join step. A child
+        // the run never joins closes nothing.
+        let mut children: BTreeMap<u64, (u64, u64)> = BTreeMap::new();
         let push = |records: &mut Vec<MergedRecord>,
                     window: &mut usize,
+                    root_step: &mut u64,
                     live: &BTreeSet<u64>,
                     emitter: Emitter,
                     stream: Stream,
                     text: String,
-                    address: Address| {
+                    mut address: Address| {
+            if emitter == Emitter::Parent {
+                *root_step += 1;
+                address.push(CreatorInterval {
+                    creator: 0,
+                    opens: *root_step,
+                    closes: *root_step,
+                });
+            }
             // A record written while nothing is live is a barrier: the parent is
             // the only thread of control, so it commutes with nothing and takes
             // a window of its own.
-            if live.is_empty() {
+            let barrier = live.is_empty();
+            if barrier {
                 *window += 1;
-                records.push(MergedRecord {
-                    emitter,
-                    stream,
-                    text,
-                    window: *window,
-                    address,
-                });
+            }
+            records.push(MergedRecord {
+                emitter,
+                stream,
+                text,
+                window: *window,
+                address,
+            });
+            if barrier {
                 *window += 1;
-            } else {
-                records.push(MergedRecord {
-                    emitter,
-                    stream,
-                    text,
-                    window: *window,
-                    address,
-                });
             }
         };
         for (position, event) in self.tasks.events.iter().enumerate() {
@@ -1081,6 +1103,7 @@ impl ComposedTaskObservation {
                 push(
                     &mut records,
                     &mut window,
+                    &mut root_step,
                     &live,
                     entry.emitter,
                     entry.line.stream,
@@ -1095,12 +1118,31 @@ impl ComposedTaskObservation {
             for &(at, child) in &self.collects {
                 if at == position {
                     live.remove(&child);
+                    root_step += 1;
+                    if let Some((_, joined)) = children.get_mut(&child) {
+                        *joined = root_step;
+                    }
                 }
+            }
+            // `thrd_create` has returned by the time the creation is logged, so
+            // the child is live *before* its own creation record: it may already
+            // have written (card `OBS-REORDERING-SPAWN-RECORD`).
+            //
+            // A nested creation reaches the root's trace only when the root
+            // collects its topmost creator, when that child is long joined. It
+            // opens no window (card `CONF-NESTED-WORKERS-STD-IO`).
+            if let TaskEvent::Spawn { task, .. } = event
+                && self.nested_collect(*task).is_none()
+            {
+                live.insert(*task);
+                root_step += 1;
+                children.insert(*task, (root_step, u64::MAX));
             }
             let text = crate::task_execution::render_task_event(event);
             push(
                 &mut records,
                 &mut window,
+                &mut root_step,
                 &live,
                 // Every trace line is written by the parent's thread — immediately
                 // for its own events, and at collect for a child's buffered ones.
@@ -1111,25 +1153,31 @@ impl ComposedTaskObservation {
                 text.trim_end_matches('\n').to_owned(),
                 Address::new(),
             );
-            // A nested creation reaches the root's trace only when the root
-            // collects its topmost creator, when that child is long joined. It
-            // opens no window (card `CONF-NESTED-WORKERS-STD-IO`).
-            if let TaskEvent::Spawn { task, .. } = event
-                && self.nested_collect(*task).is_none()
-            {
-                live.insert(*task);
-            }
         }
         for entry in &self.lines[cursor..] {
             push(
                 &mut records,
                 &mut window,
+                &mut root_step,
                 &live,
                 entry.emitter,
                 entry.line.stream,
                 entry.line.text.clone(),
                 self.address_of(entry),
             );
+        }
+        // A worker's line lies in the life of the root's child it descends from,
+        // whose join is known only now.
+        for record in &mut records {
+            if let (Emitter::Worker(_), Some(topmost)) = (record.emitter, record.address.last())
+                && let Some(&(opens, closes)) = children.get(&topmost.creator)
+            {
+                record.address.push(CreatorInterval {
+                    creator: 0,
+                    opens,
+                    closes,
+                });
+            }
         }
         records
     }

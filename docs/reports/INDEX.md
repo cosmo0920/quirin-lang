@@ -1493,6 +1493,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 | Card directory | Original report title |
 |---|---|
 
+| [obs-reordering-spawn-record](obs-reordering-spawn-record/README.md) | OBS-REORDERING-SPAWN-RECORD: a worker's line may precede its creation record |
+
 | [onigmo-provider-plugin](archive/contracts-and-premises/onigmo-provider-plugin/README.md) | ONIGMO-PROVIDER-PLUGIN: Onigmo's regex contracts on the user-contract SDK |
 
 | [op-app-rk-callbacks](archive/language-and-tooling/op-app-rk-callbacks/README.md) | OP-APP-RK-CALLBACKS-VIA-POLL-CB: application rk_conf callbacks |

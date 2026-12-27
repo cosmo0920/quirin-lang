@@ -100,6 +100,12 @@ thread of control in the program, so a record written there is ordered after
 everything written before it and before everything written after it, by
 `thrd_create`'s and `thrd_join`'s own synchronization.
 
+A creation takes effect when `thrd_create` succeeds, and the runtime logs it
+after that call returns. The new worker may write in between, so its creation
+record is written while it is live (card `OBS-REORDERING-SPAWN-RECORD`). It is a
+record of the worker's window, not a barrier. Logging before the call would keep
+the barrier but would report a task that a failed creation never made.
+
 The derivation therefore walks the reference run's records in order, maintaining
 the live set, and:
 
@@ -121,7 +127,7 @@ separates two `stderr` windows. Numbering per stream would have merged two
 concurrency regions separated by a quiescent point into one window and admitted
 reorderings the program does not perform.
 
-### 2.2a Nested creators (card CONF-NESTED-WORKERS-STD-IO)
+### 2.2a Order inside a window (cards CONF-NESTED-WORKERS-STD-IO and OBS-REORDERING-SPAWN-RECORD)
 
 A worker may create workers. That changes no window: a task joins its whole
 subtree before it completes, so a line at any depth is written while its topmost
@@ -129,21 +135,30 @@ creator, a child of the root, is live. The rule above therefore stays as it is,
 with "live" read as "a child of the **root** is live". A nested creation that
 the root replays from a worker's queue opens no window.
 
-Inside the window more is known. Every non-root task counts its own **steps**:
-each line it writes, each task it creates, each task it joins. A line's
+Inside the window more is known. Every task, the root included, counts its own
+**steps**: each line it writes, each task it creates, each task it joins. The
+root's record of a creation is a line, one step after the creation. A line's
 **address** is the point it was written at on its writer's steps, followed by one
-interval for each non-root creator above it, from the creation to the join of the
-child the line descends from. Line `x` **precedes** line `y` when, on some
+interval for each creator above it up to the root, from the creation to the join
+of the child the line descends from. Line `x` **precedes** line `y` when, on some
 creator they share, `x`'s interval closed before `y`'s opened. Records commute
 only when neither precedes the other, in addition to the two conditions of §2.1.
 
 The order is sound for every schedule that respects program order, creation and
 join (`QCore.NestedObsReordering.precedes_is_performed_order`), so no performed
-stream is refused for it. It is not refined at the root: two lines under
-different root children, or a root line and a child's, keep the window rule only.
-A program whose workers create nothing has only one-point addresses of distinct
-writers, and its relation is exactly the one above
-(`without_nested_creators_is_v1`).
+stream is refused for it. In particular:
+
+* a worker's line and its own creation record are unordered
+  (`creation_record_is_no_barrier`);
+* that record still precedes every line of a worker created later
+  (`creation_record_precedes_later_workers`);
+* a worker's line precedes what the root writes after joining it, and follows
+  what the root wrote before creating it, whether or not a sibling is live.
+
+A window in which nothing precedes anything is compared by §2.1 alone
+(`unordered_window_is_v1`); CT49's is one. The identity stays
+`qcore.obs-reordering.v1`: the comparison of given records, windows and addresses
+is unchanged, and the one recorded case, CT49, admits the same streams.
 
 ### 2.3 What derives it — the ingredients, and where each is read
 
@@ -152,8 +167,9 @@ writers, and its relation is exactly the one above
 | the record sequence and its texts | the composed reference execution (`ComposedTaskObservation`) | any native run |
 | a trace record's emitter | the emitted runtime's own structure: every trace line is written by the parent's thread, immediately or at collect | the task id inside the line |
 | a source line's emitter | the task that was executing the line's function in the reference run | the line's text |
-| the live set | `TaskEvent::Spawn` of a root child (opens) and the recorded index at which each `qcore_task_collect` replay begins (closes) | timing |
-| a nested line's address | the reference run's own step counts, and each nested join recorded when the model performs it (`nested_collects`) | the replayed trace, whose order is the collector's |
+| the live set | `TaskEvent::Spawn` of a root child (opens, before that record is placed) and the recorded index at which each `qcore_task_collect` replay begins (closes) | timing |
+| a line's address below the root | the reference run's own step counts, and each nested join recorded when the model performs it (`nested_collects`) | the replayed trace, whose order is the collector's |
+| the root's steps | the merged sequence itself: the root's records, creations and collects in the order it performs them | any count kept by a worker |
 
 The collect boundary is **recorded by the reference runtime** at the moment its
 model performs the join, rather than recovered afterwards by scanning the

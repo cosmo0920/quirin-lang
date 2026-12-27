@@ -1,0 +1,24 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "OBS-REORDERING-SPAWN-RECORD",
+  "base": "93f777dc8",
+  "measured_tip": "b5fb05854",
+  "increment_paragraph": "**OBS-REORDERING-SPAWN-RECORD** (base `93f777dc8`; [report](../../reports/obs-reordering-spawn-record/README.md)). The task runtime logs `QCORE_TASK_SPAWN` after `thrd_create` returns, so a worker that writes to `stdout` may write first, and the composed std-io relation refused that correct run because it took the record for a barrier. The record now stands inside the new worker's window. The root counts its steps as every other creator does, so a worker created later still follows the record, and a worker's line outside its own creation and join is refused at the root while a sibling is live, which windows alone admitted. Logging before the call was rejected: a creation that fails would be observed as a spawn. On two programs the admitted streams are exactly those a separate hand-written scheduler performs (108 and 290). Native runs with the creator or the child held at the call are admitted, plain under ASan with UBSan and under ThreadSanitizer. `QCore.NestedObsReordering` gains two theorems. No emitted byte, verdict, lock or CT stage moves.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "OBS-REORDERING-SPAWN-RECORD",
+      "operation": "retire",
+      "source": "docs/reports/obs-reordering-spawn-record/README.md",
+      "why": "DISCHARGED by OBS-REORDERING-SPAWN-RECORD (base 93f777dc8). Each clause: the creation record stands in the new child's window, the child being live before the record is placed (ComposedTaskObservation::merged); the root's steps keep the order the old barrier gave later workers (QCore.NestedObsReordering.creation_record_is_no_barrier, creation_record_precedes_later_workers); native controls hold the creator or the child at the call (compiler/tests/obs_reordering/creation_record.rs); every pinned stdout relation was re-checked, and only the address pins of nested.rs and the vector count moved."
+    },
+    {
+      "id": "NESTED-DELAY-THRD-SLEEP-MACOS",
+      "operation": "register",
+      "recorded_by": "OBS-REORDERING-SPAWN-RECORD",
+      "source": "docs/reports/obs-reordering-spawn-record/README.md",
+      "title": "A nested-worker test delays with thrd_sleep, which the Apple thread layer does not define",
+      "text": "Found by OBS-REORDERING-SPAWN-RECORD by reading; not run, for want of a macOS host. compiler/tests/obs_reordering/nested.rs (nested_native_streams_are_admitted_under_their_creators_order) calls thrd_sleep in its two delay preludes. The file is compiled on macOS, where <threads.h> is crates/qcore-core/src/c11_threads_compat.h, which defines thrd_create, thrd_join, thrd_equal and thrd_yield but no thrd_sleep. The two delayed builds should therefore fail to compile there. Test only: no emitted program is affected. DISCHARGE: confirm on macOS, then delay with thrd_yield or the gates of creation_record.rs."
+    }
+  ]
+}

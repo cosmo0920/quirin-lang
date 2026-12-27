@@ -156,17 +156,36 @@ fn a_nested_line_is_addressed_by_its_chain_of_creators() {
         opens,
         closes,
     };
-    assert_eq!(at("[INFO] 1"), (Emitter::Parent, vec![]));
-    assert_eq!(at("[INFO] 101"), (Emitter::Worker(1), vec![step(1, 3, 3)]));
+    // The root's steps: line 1, create `outer` and log it, create `sibling` and
+    // log it, line 2, join `outer`, replay its nine records, log its result and
+    // its join, join `sibling`, log twice, line 3 (card
+    // OBS-REORDERING-SPAWN-RECORD).
+    let (outer, sibling) = (step(0, 2, 7), step(0, 4, 16));
+    assert_eq!(at("[INFO] 1"), (Emitter::Parent, vec![step(0, 1, 1)]));
+    assert_eq!(at("[INFO] 2"), (Emitter::Parent, vec![step(0, 6, 6)]));
+    assert_eq!(at("[INFO] 3"), (Emitter::Parent, vec![step(0, 19, 19)]));
+    assert_eq!(
+        at("[INFO] 101"),
+        (Emitter::Worker(1), vec![step(1, 3, 3), outer])
+    );
     assert_eq!(
         at("[WARN] 200"),
-        (Emitter::Worker(257), vec![step(257, 2, 2), step(1, 2, 4)])
+        (
+            Emitter::Worker(257),
+            vec![step(257, 2, 2), step(1, 2, 4), outer]
+        )
     );
     assert_eq!(
         at("[INFO] 300"),
-        (Emitter::Worker(258), vec![step(258, 1, 1), step(1, 5, 6)])
+        (
+            Emitter::Worker(258),
+            vec![step(258, 1, 1), step(1, 5, 6), outer]
+        )
     );
-    assert_eq!(at("[INFO] 900"), (Emitter::Worker(2), vec![step(2, 1, 1)]));
+    assert_eq!(
+        at("[INFO] 900"),
+        (Emitter::Worker(2), vec![step(2, 1, 1), sibling])
+    );
 
     // The nested lines stay in the root's one window, and that window closes at
     // the root's last join although the trace replays nested creations after it.
@@ -194,7 +213,7 @@ fn a_nested_line_is_addressed_by_its_chain_of_creators() {
         .iter()
         .position(|r| r.text == "[INFO] 40")
         .unwrap();
-    assert_eq!(order.addresses()[index].len(), 4, "w4, w3, w2, w1");
+    assert_eq!(order.addresses()[index].len(), 5, "w4, w3, w2, w1, root");
     // Only `w4`'s line and `w1`'s concurrent one are unordered.
     assert_eq!(order.admitted_streams(64).unwrap().len(), 2);
     assert_eq!(v1_of(&order).admitted_streams(64).unwrap().len(), 4);

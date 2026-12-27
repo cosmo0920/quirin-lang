@@ -6,7 +6,7 @@
   "tables": [
     {
       "call_style": "args",
-      "expected_count": 16,
+      "expected_count": 28,
       "fields": [
         {
           "lean_kind": "nat",
@@ -360,6 +360,222 @@
             "y_creator2": 2,
             "y_opens1": 9,
             "y_opens2": 8
+          }
+        },
+        {
+          "expected": true,
+          "id": "root_line_before_first_creation",
+          "input": {
+            "x_closes1": 1,
+            "x_closes2": 0,
+            "x_creator1": 0,
+            "x_creator2": 0,
+            "x_opens1": 1,
+            "x_opens2": 0,
+            "y_closes1": 1,
+            "y_closes2": 8,
+            "y_creator1": 1,
+            "y_creator2": 0,
+            "y_opens1": 1,
+            "y_opens2": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "creation_record_against_its_worker",
+          "input": {
+            "x_closes1": 3,
+            "x_closes2": 0,
+            "x_creator1": 0,
+            "x_creator2": 0,
+            "x_opens1": 3,
+            "x_opens2": 0,
+            "y_closes1": 1,
+            "y_closes2": 8,
+            "y_creator1": 1,
+            "y_creator2": 0,
+            "y_opens1": 1,
+            "y_opens2": 2
+          }
+        },
+        {
+          "expected": false,
+          "id": "worker_against_its_creation_record",
+          "input": {
+            "x_closes1": 1,
+            "x_closes2": 8,
+            "x_creator1": 1,
+            "x_creator2": 0,
+            "x_opens1": 1,
+            "x_opens2": 2,
+            "y_closes1": 3,
+            "y_closes2": 0,
+            "y_creator1": 0,
+            "y_creator2": 0,
+            "y_opens1": 3,
+            "y_opens2": 0
+          }
+        },
+        {
+          "expected": true,
+          "id": "creation_record_before_later_worker",
+          "input": {
+            "x_closes1": 3,
+            "x_closes2": 0,
+            "x_creator1": 0,
+            "x_creator2": 0,
+            "x_opens1": 3,
+            "x_opens2": 0,
+            "y_closes1": 1,
+            "y_closes2": 11,
+            "y_creator1": 2,
+            "y_creator2": 0,
+            "y_opens1": 1,
+            "y_opens2": 5
+          }
+        },
+        {
+          "expected": false,
+          "id": "later_worker_after_creation_record",
+          "input": {
+            "x_closes1": 1,
+            "x_closes2": 11,
+            "x_creator1": 2,
+            "x_creator2": 0,
+            "x_opens1": 1,
+            "x_opens2": 5,
+            "y_closes1": 3,
+            "y_closes2": 0,
+            "y_creator1": 0,
+            "y_creator2": 0,
+            "y_opens1": 3,
+            "y_opens2": 0
+          }
+        },
+        {
+          "expected": true,
+          "id": "root_line_between_creations",
+          "input": {
+            "x_closes1": 4,
+            "x_closes2": 0,
+            "x_creator1": 0,
+            "x_creator2": 0,
+            "x_opens1": 4,
+            "x_opens2": 0,
+            "y_closes1": 1,
+            "y_closes2": 11,
+            "y_creator1": 2,
+            "y_creator2": 0,
+            "y_opens1": 1,
+            "y_opens2": 5
+          }
+        },
+        {
+          "expected": true,
+          "id": "elder_worker_before_its_logged_join",
+          "input": {
+            "x_closes1": 1,
+            "x_closes2": 8,
+            "x_creator1": 1,
+            "x_creator2": 0,
+            "x_opens1": 1,
+            "x_opens2": 2,
+            "y_closes1": 9,
+            "y_closes2": 0,
+            "y_creator1": 0,
+            "y_creator2": 0,
+            "y_opens1": 9,
+            "y_opens2": 0
+          }
+        },
+        {
+          "expected": false,
+          "id": "younger_worker_against_elder_join",
+          "input": {
+            "x_closes1": 1,
+            "x_closes2": 11,
+            "x_creator1": 2,
+            "x_creator2": 0,
+            "x_opens1": 1,
+            "x_opens2": 5,
+            "y_closes1": 9,
+            "y_closes2": 0,
+            "y_creator1": 0,
+            "y_creator2": 0,
+            "y_opens1": 9,
+            "y_opens2": 0
+          }
+        },
+        {
+          "expected": false,
+          "id": "overlapping_root_children",
+          "input": {
+            "x_closes1": 1,
+            "x_closes2": 8,
+            "x_creator1": 1,
+            "x_creator2": 0,
+            "x_opens1": 1,
+            "x_opens2": 2,
+            "y_closes1": 1,
+            "y_closes2": 11,
+            "y_creator1": 2,
+            "y_creator2": 0,
+            "y_opens1": 1,
+            "y_opens2": 5
+          }
+        },
+        {
+          "expected": true,
+          "id": "successive_root_children",
+          "input": {
+            "x_closes1": 1,
+            "x_closes2": 8,
+            "x_creator1": 1,
+            "x_creator2": 0,
+            "x_opens1": 1,
+            "x_opens2": 2,
+            "y_closes1": 1,
+            "y_closes2": 11,
+            "y_creator1": 2,
+            "y_creator2": 0,
+            "y_opens1": 1,
+            "y_opens2": 9
+          }
+        },
+        {
+          "expected": true,
+          "id": "worker_before_root_line_after_last_join",
+          "input": {
+            "x_closes1": 1,
+            "x_closes2": 11,
+            "x_creator1": 2,
+            "x_creator2": 0,
+            "x_opens1": 1,
+            "x_opens2": 5,
+            "y_closes1": 12,
+            "y_closes2": 0,
+            "y_creator1": 0,
+            "y_creator2": 0,
+            "y_opens1": 12,
+            "y_opens2": 0
+          }
+        },
+        {
+          "expected": false,
+          "id": "worker_never_joined_precedes_nothing",
+          "input": {
+            "x_closes1": 1,
+            "x_closes2": 4294967296,
+            "x_creator1": 1,
+            "x_creator2": 0,
+            "x_opens1": 1,
+            "x_opens2": 2,
+            "y_closes1": 12,
+            "y_closes2": 0,
+            "y_creator1": 0,
+            "y_creator2": 0,
+            "y_opens1": 12,
+            "y_opens2": 0
           }
         }
       ]

@@ -14,18 +14,19 @@
 
 import QCore.ObsReordering
 
-/-! Card CONF-NESTED-WORKERS-STD-IO: the reordering relation for a line whose
-emitter was created by another worker.
+/-! Cards CONF-NESTED-WORKERS-STD-IO and OBS-REORDERING-SPAWN-RECORD: the order
+creations and joins give the lines inside one window.
 
 `QCore.ObsReordering` orders a stream by windows, and a window boundary is a
 point at which the *root* has no live child. A nested worker's creation and
-join are not such points: they order lines inside one window. This module adds
-that order.
+join are not such points, and neither is a creation or join of the root while
+another of its children lives: they order lines inside one window. This module
+adds that order.
 
-1. **A line's address.** Every non-root task counts its own steps: each line it
-   writes, each creation and each join. A line of task `t` at step `k` carries
-   the point `[k, k]` on `t`'s count and, for every non-root creator above it,
-   the interval from the creation to the join of the child it descends from
+1. **A line's address.** Every task counts its own steps: each line it writes,
+   each creation and each join. A line of task `t` at step `k` carries the point
+   `[k, k]` on `t`'s count and, for every creator above it up to the root, the
+   interval from the creation to the join of the child it descends from
    (`address`). Line `x` precedes line `y` when some shared creator closed `x`'s
    interval before it opened `y`'s (`precedes`, bound to
    `qcore_core::obs_reordering::precedes` by `nested_obs_reordering.vectors.json`).
@@ -34,16 +35,19 @@ that order.
    written earlier (`precedes_is_performed_order`), and a line at any depth
    lies between the creation and the join of every task above it
    (`line_lies_inside_every_ancestor`), so it never leaves its root window.
+   The root logs a creation as a step after the creation itself, so that record
+   is unordered against the new worker's lines
+   (`creation_record_is_no_barrier`) and still precedes every line of a worker
+   created later (`creation_record_precedes_later_workers`).
 3. **The relation.** `Admits` is the v1 window comparison and, in addition, no
    inversion of `precedes`. It refines v1, equals v1 where nothing precedes
    anything, and never refuses a performed stream.
 
 These are model statements. That the reference run records each step faithfully,
 that the emitted C performs the writes, and that a C11 creation and join
-synchronise are boundaries tested in Rust, not theorems here. Order between the
-root and its children, or between two root children, stays the v1 window rule:
-nothing finer is claimed there. Whether every admitted order is reachable is not
-claimed either. -/
+synchronise are boundaries tested in Rust, not theorems here. Whether every
+admitted order is reachable is not claimed either; Rust compares the two sets
+on two programs. -/
 
 namespace QCore.NestedObsReordering
 
@@ -51,7 +55,7 @@ open QCore.ObsReordering (Emitter windowEquiv proj)
 
 /-! ## Addresses -/
 
-/-- An interval on one non-root creator's own step count. -/
+/-- An interval on one creator's own step count. The root is creator 0. -/
 structure Step where
   creator : Nat
   opens : Nat
@@ -67,16 +71,16 @@ theorem precedes_iff (x y : List Step) :
       ∃ a ∈ x, ∃ b ∈ y, a.creator = b.creator ∧ a.closes < b.opens := by
   simp [precedes, List.any_eq_true]
 
-/-- The address of a root line is empty, so it neither precedes nor follows
-anything by this rule. -/
-theorem root_line_is_unordered (x : List Step) :
+/-- A record declared without an address neither precedes nor follows anything
+by this rule: it is compared by window and emitter alone. -/
+theorem empty_address_is_unordered (x : List Step) :
     precedes [] x = false ∧ precedes x [] = false := by
   simp [precedes]
 
-/-- The decision-vector form: two addresses of at most two steps, a step with
-creator 0 being absent (the root is never in an address). -/
+/-- The decision-vector form: two addresses of at most two steps, a step that
+opens at 0 being absent (steps are counted from 1). -/
 def address2 (c₁ o₁ l₁ c₂ o₂ l₂ : Nat) : List Step :=
-  [Step.mk c₁ o₁ l₁, Step.mk c₂ o₂ l₂].filter fun s => s.creator != 0
+  [Step.mk c₁ o₁ l₁, Step.mk c₂ o₂ l₂].filter fun s => s.opens != 0
 
 def precedes2 (xc₁ xo₁ xl₁ xc₂ xo₂ xl₂ yc₁ yo₁ yl₁ yc₂ yo₂ yl₂ : Nat) : Bool :=
   precedes (address2 xc₁ xo₁ xl₁ xc₂ xo₂ xl₂) (address2 yc₁ yo₁ yl₁ yc₂ yo₂ yl₂)
@@ -126,17 +130,17 @@ theorem line_lies_inside_every_ancestor {f : Forks} (s : Schedule f) {t c : Nat}
     exact ⟨Nat.lt_trans (ih notRoot _ opened).1 (s.created t k ht hk),
       Nat.lt_trans (s.joined t k ht hk) (ih notRoot _ closed).2⟩
 
-/-- The intervals above task `t`, up to its last non-root creator. `fuel`
-bounds the walk; the profile's depth limit is 4. -/
+/-- The intervals above task `t`, up to the root. `fuel` bounds the walk; the
+profile's depth limit is 4. -/
 def above (f : Forks) : Nat → Nat → List Step
   | 0, _ => []
   | fuel + 1, t =>
-    if t = 0 ∨ f.creator t = 0 then []
+    if t = 0 then []
     else ⟨f.creator t, f.opens t, f.closes t⟩ :: above f fuel (f.creator t)
 
 /-- The address of task `t`'s step `k`. -/
 def address (f : Forks) (fuel t k : Nat) : List Step :=
-  if t = 0 then [] else ⟨t, k, k⟩ :: above f fuel t
+  ⟨t, k, k⟩ :: above f fuel t
 
 theorem above_step {f : Forks} {fuel t : Nat} {a : Step} (mem : a ∈ above f fuel t) :
     ∃ c, c ≠ 0 ∧ Below f t c ∧ a = ⟨f.creator c, f.opens c, f.closes c⟩ := by
@@ -146,8 +150,7 @@ theorem above_step {f : Forks} {fuel t : Nat} {a : Step} (mem : a ∈ above f fu
     unfold above at mem
     split at mem
     · simp at mem
-    · rename_i h
-      have ht : t ≠ 0 := fun e => h (Or.inl e)
+    · rename_i ht
       cases List.mem_cons.1 mem with
       | inl e => exact ⟨t, ht, .self t, e⟩
       | inr m =>
@@ -160,17 +163,14 @@ theorem address_step_bounds {f : Forks} (s : Schedule f) {fuel t k : Nat} {a : S
     (hk : k < f.steps t) (mem : a ∈ address f fuel t k) :
     s.time a.creator a.opens ≤ s.time t k ∧ s.time t k ≤ s.time a.creator a.closes ∧
       a.opens < f.steps a.creator := by
-  unfold address at mem
-  split at mem
-  · simp at mem
-  · cases List.mem_cons.1 mem with
-    | inl e => subst e; exact ⟨Nat.le_refl _, Nat.le_refl _, hk⟩
-    | inr m =>
-      obtain ⟨c, hc, below, e⟩ := above_step m
-      subst e
-      have inside := line_lies_inside_every_ancestor s below hc k hk
-      exact ⟨Nat.le_of_lt inside.1, Nat.le_of_lt inside.2,
-        Nat.lt_trans (s.opened c hc) (s.collected c hc)⟩
+  cases List.mem_cons.1 mem with
+  | inl e => subst e; exact ⟨Nat.le_refl _, Nat.le_refl _, hk⟩
+  | inr m =>
+    obtain ⟨c, hc, below, e⟩ := above_step m
+    subst e
+    have inside := line_lies_inside_every_ancestor s below hc k hk
+    exact ⟨Nat.le_of_lt inside.1, Nat.le_of_lt inside.2,
+      Nat.lt_trans (s.opened c hc) (s.collected c hc)⟩
 
 /-- **The derived order is the performed order.** If one line's address
 precedes another's, every schedule writes the first line first. -/
@@ -185,28 +185,47 @@ theorem precedes_is_performed_order {f : Forks} (s : Schedule f) {fuel t k u l :
   have middle' : s.time a.creator a.closes < s.time b.creator b.opens := same ▸ middle
   exact Nat.lt_of_le_of_lt x.2.1 (Nat.lt_of_lt_of_le middle' y.1)
 
+/-- **A creation record keeps its place against later workers.** The creator
+performs `record` (the step that logs an earlier creation, say) before it
+creates `c`; then every schedule performs it before every line of `c` and of
+the tasks below `c`. So taking the record out of its own window loses no order
+that is real. -/
+theorem creation_record_precedes_later_workers {f : Forks} (s : Schedule f) {t c record : Nat}
+    (notRoot : c ≠ 0) (below : Below f t c) (earlier : record < f.opens c) :
+    ∀ k, k < f.steps t → s.time (f.creator c) record < s.time t k := fun k hk =>
+  Nat.lt_trans
+    (s.program _ _ _ earlier (Nat.lt_trans (s.opened c notRoot) (s.collected c notRoot)))
+    (line_lies_inside_every_ancestor s below notRoot k hk).1
+
 /-! ### The premises are satisfiable, and leave a real choice
 
-Task 1 writes at step 0, creates task 257 at step 1, writes at step 2, joins at
-step 3 and writes at step 4; task 257 writes once. -/
+The root creates task 1 at step 0, logs that creation at step 1 and joins at
+step 2. Task 1 writes at step 0, creates task 257 at step 1, writes at step 2,
+joins at step 3 and writes at step 4; task 257 writes once. -/
 
 def sample : Forks where
   creator := fun t => if t = 257 then 1 else 0
   opens := fun t => if t = 257 then 1 else 0
-  closes := fun t => if t = 257 then 3 else 1
-  steps := fun t => if t = 0 then 2 else if t = 1 then 5 else if t = 257 then 1 else 0
+  closes := fun t => if t = 257 then 3 else 2
+  steps := fun t => if t = 0 then 3 else if t = 1 then 5 else if t = 257 then 1 else 0
 
-/-- The child's line is written at `at_`; the creator's step `k` at `10 * k + 10`. -/
-def sampleTime (at_ t k : Nat) : Nat :=
-  if t = 0 then 100 * k else if t = 257 then at_ else 10 * k + 10
+/-- The root logs its creation at `log`, the nested child writes at `at_`, and
+task 1 performs step `k` at `10 * k + 10`. -/
+def sampleTime (log at_ t k : Nat) : Nat :=
+  if t = 0 then (if k = 0 then 0 else if k = 1 then log else 200)
+  else if t = 257 then at_ else 10 * k + 10
 
-def sampleSchedule (at_ : Nat) (low : 20 < at_) (high : at_ < 40) : Schedule sample where
-  time := sampleTime at_
+def sampleSchedule (log at_ : Nat) (logged : 0 < log ∧ log < 200) (inside : 20 < at_ ∧ at_ < 40) :
+    Schedule sample where
+  time := sampleTime log at_
   program := by
     intro t a b ab hb
     simp only [sample, sampleTime] at *
     split at hb
-    · simp_all
+    · subst_vars
+      simp only [ite_true]
+      repeat' split
+      all_goals omega
     · split at hb
       · simp_all
       · split at hb
@@ -250,8 +269,24 @@ theorem concurrent_pair_is_left_open :
       precedes (address sample 4 1 2) (address sample 4 257 0) = false ∧
       precedes (address sample 4 1 0) (address sample 4 257 0) = true ∧
       precedes (address sample 4 257 0) (address sample 4 1 4) = true :=
-  ⟨⟨sampleSchedule 25 (by decide) (by decide), by decide⟩,
-    ⟨sampleSchedule 35 (by decide) (by decide), by decide⟩,
+  ⟨⟨sampleSchedule 5 25 (by decide) (by decide), by decide⟩,
+    ⟨sampleSchedule 5 35 (by decide) (by decide), by decide⟩,
+    by decide, by decide, by decide, by decide⟩
+
+/-- **The record of a creation is no barrier.** The root logs it after the
+creation, so some schedule writes the new worker's line first, a nested
+worker's line included, and some schedule writes it last. The address orders
+none of these pairs. A relation that put the record in a window of its own
+refused the first two runs. -/
+theorem creation_record_is_no_barrier :
+    (∃ s : Schedule sample, s.time 1 0 < s.time 0 1 ∧ s.time 257 0 < s.time 0 1) ∧
+      (∃ s : Schedule sample, s.time 0 1 < s.time 1 0 ∧ s.time 0 1 < s.time 257 0) ∧
+      precedes (address sample 4 0 1) (address sample 4 1 0) = false ∧
+      precedes (address sample 4 1 0) (address sample 4 0 1) = false ∧
+      precedes (address sample 4 0 1) (address sample 4 257 0) = false ∧
+      precedes (address sample 4 257 0) (address sample 4 0 1) = false :=
+  ⟨⟨sampleSchedule 100 25 (by decide) (by decide), by decide⟩,
+    ⟨sampleSchedule 5 25 (by decide) (by decide), by decide⟩,
     by decide, by decide, by decide, by decide⟩
 
 /-! ## The relation on one window -/
@@ -302,9 +337,8 @@ theorem admits_refines_v1 {a b : List Line} (h : Admits a b) :
     windowEquiv (a.map Line.erase) (b.map Line.erase) :=
   ⟨by simpa using h.1, fun e => by rw [proj_erase, proj_erase, h.2.1 e]⟩
 
-/-- **Where no line precedes another the relation is v1's own two checks**, so
-a program whose workers create nothing is compared exactly as before. -/
-theorem without_nested_creators_is_v1 {a b : List Line}
+/-- **Where no line precedes another the relation is v1's own two checks.** -/
+theorem unordered_window_is_v1 {a b : List Line}
     (flat : ∀ x ∈ a, ∀ y ∈ a, precedes x.address y.address = false) :
     Admits a b ↔ a.length = b.length ∧ ∀ e, own a e = own b e := by
   refine ⟨fun h => ⟨h.1, h.2.1⟩, fun h => ⟨h.1, h.2, ?_⟩⟩
