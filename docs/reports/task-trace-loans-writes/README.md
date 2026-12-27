@@ -205,4 +205,20 @@ module (regenerate it).
 
 ## Gate
 
-Not run yet at this commit.
+Scoped gate at `629c4e240` against base `93f777dc8`. The commit after it changes
+only this report, the amendments' `measured_tip` and the generated index. Logs
+are private, under `private/gate/` and `private/logs/`.
+
+| Step | Exit | Result |
+| --- | --- | --- |
+| submodules | 0 | 1 checked out |
+| `cargo fmt --check` | 0 | |
+| `cargo clippy --all-targets -- -D warnings` | 0 | |
+| Lean audits | 0 | 754 audits; this card extends one and adds none |
+| Python suite | 0 | 939 tests |
+| Rust suite | 0 | 12892 passed, 0 failed, 28 ignored |
+| two reevaluation probes | 0, 0 | |
+| Clippy 1.100.0 on `qcore-compiler`, host and `x86_64-pc-windows-msvc` | 0, 0 | |
+| LLP64 fixture scan of the changed test | 0 | 0 counted |
+
+Not run: the native C of any vector program, and the full or landing gate.

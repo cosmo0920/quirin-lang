@@ -2,7 +2,7 @@
   "schema": "quirin-amendments/2",
   "card": "TASK-TRACE-LOANS-WRITES",
   "base": "93f777dc8",
-  "measured_tip": "93f777dc8",
+  "measured_tip": "629c4e240",
   "increment_paragraph": "**The source-to-trace theorem covers writes and read loans (TASK-TRACE-LOANS-WRITES).** [The report](../../reports/task-trace-loans-writes/README.md) extends the task-route theorem of row R02 to creator writes and shared read loans. For every program of the larger straight-line fragment and every script of refused allocations and creations, Lean proves that the run's trace passes the order check, that no Buffer changes while it is lent, and that every loan is returned after its borrower's join. The order check alone does not ask for the second. The compiled route is compared with the Lean lowering on 380 more programs with scripts. This is not a refinement of the Rust code or of the C. Range write leases are not covered; TASK-TRACE-LOANS-WRITES stays open for them. No compiler behaviour, verdict or row changed.",
   "status_edits": [],
   "ledger": [
