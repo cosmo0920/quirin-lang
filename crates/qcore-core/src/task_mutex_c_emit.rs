@@ -59,7 +59,7 @@
 //! ([`fill_value`]), as the mutex route's writes do. The fill makes a reach
 //! observable; it is not a source semantics.
 use std::collections::{BTreeMap, BTreeSet};
-use std::fmt::Write;
+use std::fmt::{self, Write};
 
 use crate::c_program::{self, Fragment, Section};
 use crate::mutex_invariant::{GuardId, MutexId};
@@ -97,6 +97,17 @@ pub enum TaskMutexOutcome {
     Normal,
     /// The fallible site with this index (source order) fails.
     SiteFails(usize),
+}
+
+impl fmt::Display for TaskMutexOutcome {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Normal => f.write_str("the normal path"),
+            Self::SiteFails(site) => {
+                write!(f, "the path on which fallible operation {} fails", site + 1)
+            }
+        }
+    }
 }
 
 /// One line per observable event. The reference execution and the emitted

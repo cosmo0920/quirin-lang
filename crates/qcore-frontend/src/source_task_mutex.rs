@@ -114,6 +114,7 @@ use crate::lexer::{Span, Symbol, Token, TokenKind};
 use qcore_core::mutex_invariant::{InvariantWitness, MutexId};
 use qcore_core::scoped_tasks::ROOT_TASK;
 use qcore_core::task_mutex_c_emit::{CertifiedTrace, TaskMutexProgram};
+use qcore_core::task_mutex_interleaving::{PathCoverage, covered_interleavings};
 use qcore_core::task_mutex_share::{
     BufferAccess, BufferId, ComposedEvent, ComposedScope, ComposedTask, MutexShare,
     TaskMutexShareCertificate, TaskMutexShareRecheckError, TaskMutexShareRefusal,
@@ -206,6 +207,10 @@ pub struct CheckedTaskMutexModule {
     pub lowered: LoweredTaskMutexModule,
     /// One certificate per path, in [`LoweredTaskMutexModule::paths`] order.
     pub certificates: Vec<TaskMutexShareCertificate>,
+    /// Why every interleaving of each path of [`Self::program`] is admitted,
+    /// in that program's order: published when the concurrent program was
+    /// selected, and `None` for the serial program.
+    pub concurrent: Option<Vec<PathCoverage>>,
 }
 
 /// Why a checked module's published evidence does not hold of its paths.
@@ -219,6 +224,8 @@ pub enum TaskMutexModuleRecheckError {
         index: usize,
         error: TaskMutexShareRecheckError,
     },
+    /// The published coverage is not what the paths have.
+    Coverage,
 }
 
 /// The paths a lowering with these fallible sites has, in order. Lean twin:
@@ -234,7 +241,7 @@ fn path_plan(sites: &[PathExit]) -> impl Iterator<Item = (PathExit, ChildSchedul
 impl CheckedTaskMutexModule {
     /// Recheck the published evidence: the paths are the whole path plan of
     /// the fallible sites, and every path's certificate rechecks against that
-    /// path's own trace.
+    /// path's own trace. A published coverage must be the one those paths have.
     pub fn recheck(&self) -> Result<(), TaskMutexModuleRecheckError> {
         let paths = &self.lowered.paths;
         if self.certificates.len() != paths.len()
@@ -246,6 +253,14 @@ impl CheckedTaskMutexModule {
         for (index, (path, certificate)) in paths.iter().zip(&self.certificates).enumerate() {
             recheck_task_mutex_share_certificate(&path.events, certificate)
                 .map_err(|error| TaskMutexModuleRecheckError::Path { index, error })?;
+        }
+        if let Some(coverage) = &self.concurrent {
+            let recomputed = self
+                .program()
+                .and_then(|program| covered_interleavings(&program).ok());
+            if recomputed.as_ref() != Some(coverage) {
+                return Err(TaskMutexModuleRecheckError::Coverage);
+            }
         }
         Ok(())
     }
@@ -442,6 +457,7 @@ pub fn check_source_task_mutex(
     Ok(CheckedTaskMutexModule {
         lowered,
         certificates,
+        concurrent: None,
     })
 }
 

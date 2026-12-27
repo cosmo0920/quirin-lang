@@ -41,6 +41,7 @@
 //! example, are refused here and admitted by an enumeration. That one admitted
 //! order is not enough is `QCore.TaskMutexAdmission.oneAdmittedOrderIsNotEnough`.
 use std::collections::BTreeSet;
+use std::fmt;
 
 use crate::mutex_invariant::{GuardId, InvariantId, InvariantWitness, MutexId};
 use crate::scoped_tasks::ROOT_TASK;
@@ -114,6 +115,17 @@ pub struct DisciplineRefusal {
     pub event: Option<usize>,
     pub task: ComposedTask,
     pub rule: DisciplineRule,
+}
+
+impl fmt::Display for DisciplineRefusal {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "task {}, ", self.task)?;
+        match self.event {
+            Some(event) => write!(f, "event {event}")?,
+            None => f.write_str("at its end")?,
+        }
+        write!(f, ": {:?}", self.rule)
+    }
 }
 
 /// A live generation. Lean twin: `Gen`.

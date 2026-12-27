@@ -736,3 +736,54 @@ fn cli_prints_the_unsafe_ffi_verdict_and_its_premises() {
     );
     std::fs::remove_dir_all(&directory).unwrap();
 }
+
+/// Card `TASK-MUTEX-CONCURRENT-EMISSION-REACH`: `--concurrent-tasks` selects
+/// the program whose tasks run together and prints its coverage; without it
+/// nothing changes; and a module with no such program is refused, with no
+/// output.
+#[test]
+fn cli_selects_the_concurrent_task_program_or_refuses() {
+    let fixtures =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../compiler/tests/fixtures");
+    let shared = fixtures.join("task_mutex_share/ct46_task_buffer.qr");
+    let quirin = |arguments: &[&str], source: &std::path::Path| {
+        let output = Command::new(env!("CARGO_BIN_EXE_quirin"))
+            .args(arguments)
+            .arg(source)
+            .output()
+            .unwrap();
+        (
+            output.status.success(),
+            String::from_utf8(output.stdout).unwrap(),
+            String::from_utf8(output.stderr).unwrap(),
+        )
+    };
+    let (ok, serial, _) = quirin(&["emit"], &shared);
+    assert!(ok && serial.contains("qcore_turn_await"));
+    let (ok, concurrent, _) = quirin(&["emit", "--concurrent-tasks"], &shared);
+    assert!(ok && concurrent.contains("No turn protocol"));
+    assert!(!concurrent.contains("qcore_turn"));
+
+    let (ok, checked, _) = quirin(&["check"], &shared);
+    assert!(ok && checked.contains("the program runs the checked order"));
+    assert!(!checked.contains("coverage of"));
+    let (ok, checked, _) = quirin(&["check", "--concurrent-tasks"], &shared);
+    assert!(ok && checked.contains("the program runs its tasks together"));
+    assert!(!checked.contains("the program runs the checked order"));
+    assert!(
+        checked.contains("coverage of the normal path: 14 event(s), disciplined; "),
+        "{checked}"
+    );
+    assert_eq!(checked.matches("coverage of").count(), 3, "{checked}");
+
+    let owned = fixtures.join("ct/CT01/case.qr");
+    for command in ["check", "emit"] {
+        assert!(quirin(&[command], &owned).0);
+        let (ok, stdout, stderr) = quirin(&[command, "--concurrent-tasks"], &owned);
+        assert!(!ok && stdout.is_empty());
+        assert!(
+            stderr.contains("the concurrent task program is refused: only source.task-mutex.v1"),
+            "{stderr}"
+        );
+    }
+}

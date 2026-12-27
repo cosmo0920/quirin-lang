@@ -57,6 +57,7 @@
 //! time, fairness and spurious failure are outside the model. A native run
 //! shows one schedule on one host; [`realised_interleaving`] says which.
 use std::collections::{BTreeMap, BTreeSet};
+use std::fmt;
 
 use crate::mutex_invariant::{GuardId, MutexId};
 use crate::scoped_tasks::ROOT_TASK;
@@ -120,6 +121,24 @@ impl PathCoverage {
         match self.ground {
             Ground::Discipline { cross_check } => cross_check,
             Ground::Enumeration { enumerated, .. } => Some(enumerated),
+        }
+    }
+}
+
+impl fmt::Display for PathCoverage {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}: {} event(s), ", self.outcome, self.events)?;
+        match self.ground {
+            Ground::Discipline { .. } => f.write_str("disciplined; ")?,
+            Ground::Enumeration { .. } => f.write_str("not disciplined; ")?,
+        }
+        match self.enumerated() {
+            Some(enumerated) => write!(
+                f,
+                "{} interleaving(s) enumerated and admitted",
+                enumerated.interleavings
+            ),
+            None => f.write_str("interleavings not enumerated"),
         }
     }
 }

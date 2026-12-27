@@ -18,14 +18,15 @@
 //! rechecked certificate per CFG path and schedule, and rendered by
 //! [`qcore_core::task_mutex_c_emit`].
 use qcore_core::task_mutex_c_emit::emit_task_mutex_c11;
+use qcore_core::task_mutex_interleaving::{InterleavingRefusal, emit_task_mutex_disciplined_c11};
 use qcore_frontend::frontend::{ExecutableResultType, SourceModuleMode};
 use qcore_frontend::source_task_mutex::{CheckedTaskMutexModule, lower_source_task_mutex};
 
 use super::source_routes::RouteInput;
 use super::{
-    CheckedSourceModule, CompiledModule, CustodyPayloadProfile, FileDiagnostic,
-    SourceExecutionProfile, SourceResultProfile, compile_mutex_source, map_diagnostic,
-    plain_diagnostic, select_entry,
+    CheckedSourceModule, CompileOptions, CompiledModule, CustodyPayloadProfile, FileDiagnostic,
+    SourceExecutionProfile, SourceFile, SourceResultProfile, compile_files, compile_mutex_source,
+    map_diagnostic, plain_diagnostic, select_entry,
 };
 
 pub(super) fn compile_task_mutex_source(
@@ -57,6 +58,7 @@ pub(super) fn compile_task_mutex_source(
     let checked = CheckedTaskMutexModule {
         lowered,
         certificates,
+        concurrent: None,
     };
     // Nothing is published that was not rechecked from the same paths.
     checked.recheck().map_err(|error| {
@@ -111,4 +113,53 @@ pub(super) fn compile_task_mutex_source(
         reference_observation: None,
         extern_observation: None,
     })
+}
+
+impl CompiledModule {
+    /// This module with the program whose tasks run together in place of the
+    /// serial one, and its coverage published beside the certificates
+    /// (`CheckedTaskMutexModule::concurrent`).
+    ///
+    /// Refused, with the reason, for a module of any other route and for one
+    /// with a path that the task-mutex discipline
+    /// ([`qcore_core::task_mutex_discipline`]) does not admit. A refusal
+    /// returns no module, so no caller is left with the serial program it did
+    /// not ask for.
+    pub fn with_concurrent_tasks(mut self) -> Result<Self, Vec<FileDiagnostic>> {
+        let refused = |detail: String| {
+            vec![plain_diagnostic(
+                "Q600",
+                format!("the concurrent task program is refused: {detail}"),
+            )]
+        };
+        let CheckedSourceModule::TaskMutexShare(checked) = &mut self.checked else {
+            return Err(refused(format!(
+                "only source.task-mutex.v1 has one, and this module is checked as {:?}",
+                self.execution_profile
+            )));
+        };
+        let program = checked
+            .program()
+            .ok_or_else(|| refused("the module has no normal path".to_owned()))?;
+        let emission = emit_task_mutex_disciplined_c11(&program).map_err(|refusal| {
+            refused(match refusal {
+                InterleavingRefusal::Undisciplined { outcome, refusal } => {
+                    format!("{outcome} breaks the task-mutex discipline ({refusal})")
+                }
+                other => format!("{other:?}"),
+            })
+        })?;
+        checked.concurrent = Some(emission.coverage);
+        self.c_source = Some(emission.c_source);
+        Ok(self)
+    }
+}
+
+/// [`super::compile_files`] with the concurrent task program selected; see
+/// [`CompiledModule::with_concurrent_tasks`].
+pub fn compile_files_with_concurrent_tasks(
+    files: &[SourceFile],
+    options: &CompileOptions,
+) -> Result<CompiledModule, Vec<FileDiagnostic>> {
+    compile_files(files, options)?.with_concurrent_tasks()
 }

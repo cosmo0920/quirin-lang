@@ -23,6 +23,9 @@
 //! * A module without a spawn, and a module with a spawn and anything outside
 //!   the grammar, keeps `source.mutex.guard.v1` and its refusal.
 //!
+//! * The concurrent option (card `TASK-MUTEX-CONCURRENT-EMISSION-REACH`)
+//!   replaces the program, publishes its coverage, and refuses by name.
+//!
 //! The runs realise one order by construction and say nothing about
 //! contention.
 #[cfg(target_os = "linux")]
@@ -36,9 +39,12 @@ mod task_mutex_observation;
 mod task_mutex_native;
 
 use qcore_compiler::{
-    CompileOptions, CompiledModule, SourceExecutionProfile, SourceFile, compile_files,
+    CheckedSourceModule, CompileOptions, CompiledModule, SourceExecutionProfile, SourceFile,
+    compile_files, compile_files_with_concurrent_tasks,
 };
-use qcore_core::task_mutex_c_emit::{TaskMutexOutcome, interpret_task_mutex};
+use qcore_core::task_mutex_c_emit::{TaskMutexOutcome, emit_task_mutex_c11, interpret_task_mutex};
+use qcore_core::task_mutex_interleaving::{Ground, emit_task_mutex_disciplined_c11};
+use qcore_core::task_mutex_share::{ComposedEvent, check_task_mutex_share};
 use qcore_frontend::source_task_mutex::TaskMutexModuleRecheckError;
 use qcore_verification::driver::selected_source_route;
 #[cfg(target_os = "linux")]
@@ -430,5 +436,121 @@ fn a_shape_outside_the_grammar_keeps_the_mutex_route_and_its_refusal() {
                 .any(|(_, message)| message.contains("task-mutex")),
             "{what}: {refusal:?}"
         );
+    }
+}
+
+/// The concurrent option replaces the program and publishes its coverage
+/// beside the certificates; everything else, and the default, stay as they
+/// were.
+#[test]
+fn the_concurrent_option_publishes_its_coverage() {
+    for source in [CT46, WIDE] {
+        let serial = compile(source).expect("admitted");
+        let checked = serial.checked.as_task_mutex_share().expect("this route");
+        let program = checked.program().expect("a normal path");
+        assert_eq!(checked.concurrent, None);
+        assert_eq!(
+            serial.c_source.as_deref(),
+            Some(emit_task_mutex_c11(&program).unwrap().as_str())
+        );
+
+        let selected =
+            compile_files_with_concurrent_tasks(&files(source), &CompileOptions::default())
+                .expect("disciplined");
+        let concurrent = selected.checked.as_task_mutex_share().expect("this route");
+        let coverage = concurrent.concurrent.as_ref().expect("published");
+        assert_eq!(coverage.len(), concurrent.lowered.fallible_sites.len() + 1);
+        for path in coverage {
+            println!("{path}");
+            assert!(matches!(path.ground, Ground::Discipline { .. }));
+        }
+        assert_eq!(concurrent.certificates, checked.certificates);
+        assert_eq!(concurrent.lowered, checked.lowered);
+        assert_eq!(concurrent.recheck(), Ok(()));
+        let c = selected.c_source.as_deref().expect("C is emitted");
+        assert_eq!(
+            c,
+            emit_task_mutex_disciplined_c11(&program).unwrap().c_source
+        );
+        assert!(!c.contains("qcore_turn"));
+        assert!(serial.c_source.unwrap().contains("qcore_turn"));
+
+        // The coverage is evidence: an edited or a missing path is refused.
+        let mut edited = concurrent.clone();
+        edited.concurrent.as_mut().unwrap()[0].events += 1;
+        assert_eq!(edited.recheck(), Err(TaskMutexModuleRecheckError::Coverage));
+        edited = concurrent.clone();
+        edited.concurrent.as_mut().unwrap().pop();
+        assert_eq!(edited.recheck(), Err(TaskMutexModuleRecheckError::Coverage));
+    }
+}
+
+/// The option refuses what it cannot admit, by name, and never answers with
+/// the serial program.
+#[test]
+fn the_concurrent_option_refuses_what_the_discipline_does_not_admit() {
+    // A module of another route.
+    let other = CT46.replace("spawn s painter(share buffer under m)?", "0");
+    let sequential = "fn main() -> i32 { return 0; }\n";
+    let mutex_only = include_str!("fixtures/ct/CT27/case.qr");
+    let mut refused = 0;
+    for source in [other.as_str(), sequential, mutex_only] {
+        let Ok(module) = compile(source) else {
+            continue;
+        };
+        assert!(module.checked.as_task_mutex_share().is_none());
+        let profile = format!("{:?}", module.execution_profile);
+        let refusal = module.with_concurrent_tasks().unwrap_err();
+        assert_eq!(refusal.len(), 1);
+        assert_eq!(refusal[0].code, "Q600");
+        assert!(
+            refusal[0].message.contains("only source.task-mutex.v1")
+                && refusal[0].message.contains(&profile),
+            "{}",
+            refusal[0].message
+        );
+        refused += 1;
+    }
+    assert!(refused >= 2);
+
+    // The grammar has no nested sections, so the evidence is edited: the
+    // mixer's two sections overlap, on every path that has them. The checkers
+    // admit each path, and the serial program would be emitted.
+    let mut module = compile(WIDE).expect("admitted");
+    let CheckedSourceModule::TaskMutexShare(checked) = &mut module.checked else {
+        panic!("this route");
+    };
+    let mut nested = 0;
+    for (path, certificate) in checked
+        .lowered
+        .paths
+        .iter_mut()
+        .zip(&mut checked.certificates)
+    {
+        let own: Vec<usize> = (0..path.events.len())
+            .filter(|at| path.events[*at].actor() == 3)
+            .collect();
+        let unlocks: Vec<usize> = own
+            .iter()
+            .copied()
+            .filter(|at| matches!(path.events[*at], ComposedEvent::Unlock { .. }))
+            .collect();
+        if let [first, second] = unlocks[..] {
+            let unlock = path.events.remove(first);
+            path.events.insert(second, unlock);
+            *certificate = check_task_mutex_share(&path.events).expect("an admitted order");
+            nested += 1;
+        }
+    }
+    assert!(nested > 0);
+    assert!(emit_task_mutex_c11(&checked.program().unwrap()).is_ok());
+    let refusal = module.with_concurrent_tasks().unwrap_err();
+    assert_eq!(refusal[0].code, "Q600");
+    for part in [
+        "the normal path breaks the task-mutex discipline",
+        "task 3, event",
+        "NestedInSection",
+    ] {
+        assert!(refusal[0].message.contains(part), "{}", refusal[0].message);
     }
 }

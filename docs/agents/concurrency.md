@@ -286,6 +286,26 @@ read. Rule numbers and anchors are stable; backticked paths are repository-relat
     enumeration is about event orders; a run is one schedule on one host;
     neither is a theorem about the C text.
     `mutex-share-cross-task-buffer-concurrent-emission`.
+    **Appended, card TASK-MUTEX-CONCURRENT-EMISSION-REACH (it amends the
+    coverage sentence of the paragraph above and nothing else).** The
+    concurrent program now has two grounds, published per path as `Ground`.
+    `task_mutex_discipline::check_discipline` reads one path and enumerates
+    nothing; `QCore.TaskMutexAdmission.everyOrderOfADisciplinedPathIsAdmitted`
+    proves that what it admits is admitted in every interleaving, at any size.
+    A path it refuses still needs the whole enumeration. Keep the enumeration
+    running on every disciplined path that fits `MAX_INTERLEAVINGS`: it shares
+    no code with the gate, and it overrules it. Do not replace the gate with
+    "one order was admitted": that is false when a child locks a generation its
+    creation did not declare
+    (`QCore.TaskMutexAdmission.oneAdmittedOrderIsNotEnough`). A premise
+    dropped from `check_discipline` must be dropped from
+    `QCore.TaskMutexDiscipline.disciplined` first and the theorem proved again;
+    the rows of `task_mutex_discipline.vectors.json` bind the two, and are a
+    sample. The option `CompiledModule::with_concurrent_tasks`
+    (`quirin --concurrent-tasks`) works on the compiled module, so the default
+    output cannot move; it accepts the discipline only, and it returns a
+    refusal and never the serial program.
+    `task-mutex-concurrent-emission-reach`.
 <!-- preserved:constraint-15o:end -->
 
 <a id="constraint-27"></a>
