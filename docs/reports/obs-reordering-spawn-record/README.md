@@ -134,4 +134,17 @@ R02 `remaining_boundary`; the row's status does not change.
 
 ## Gate
 
-GATE
+Scoped gate at `b5fb05854`: `scripts/gate_scope.py --base 93f777dc8`, exit 0. Logs are
+under the worktree's `private/gate/`. Later commits change records only.
+
+| Step | Exit | Counts |
+|---|---|---|
+| submodules, fmt, clippy | 0 | |
+| lean | 0 | 1 audit, 2 modules |
+| python | 0 | 939 tests |
+| rust-suite | 0 | 877 units, 12,898 passed, 0 failed, 28 ignored |
+| probes (2) | 0 | |
+
+Also run: `scripts/check_lean_audits.py`, exit 0, 754 audits; Clippy 1.100.0,
+`--all-targets -- -D warnings`, on `qcore-core` and `qcore-compiler` for the host and for
+`x86_64-pc-windows-msvc`, both exit 0. Not run: any macOS build.
