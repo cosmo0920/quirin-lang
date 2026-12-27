@@ -2,7 +2,7 @@
   "schema": "quirin-amendments/2",
   "card": "AXIS-DECLARATION-GRAMMAR",
   "base": "93f777dc8",
-  "measured_tip": "TIP",
+  "measured_tip": "4cfe20bf4",
   "increment_paragraph": "**A proved token grammar for the axis declarations (AXIS-DECLARATION-GRAMMAR).** [The report](../../reports/axis-declaration-grammar/README.md) covers row R05. A Lean parser for the `dimension` and `quant axis` forms is proved to accept exactly the printed declarations. A text is accepted exactly when it parses and `collectErrors` is empty, and each error index names its own slice of the buffer `frontend.rs` rebuilds. The Rust parser and that buffer agree with Lean on 1,953 token lists. The lexer, the source parser's cut and the Rust correspondence stay premises. No compiler behaviour, verdict or row changed. The card registers one parser defect outside its scope: a function's first block can be discarded.",
   "status_edits": [],
   "ledger": [

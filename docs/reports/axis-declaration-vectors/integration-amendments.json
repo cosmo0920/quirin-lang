@@ -2,7 +2,7 @@
   "schema": "quirin-amendments/2",
   "card": "AXIS-DECLARATION-VECTORS",
   "base": "93f777dc8",
-  "measured_tip": "TIP",
+  "measured_tip": "4cfe20bf4",
   "increment_paragraph": "**Axis declaration checking on every short list (AXIS-DECLARATION-VECTORS).** [The report](../../reports/axis-declaration-vectors/README.md) covers row R05. `StaticEnvironment::check_all` was tied to the Lean `collectErrors` by example rows. It is now compared on every list of at most four declarations: error kinds, positions, order and the accepted environment, over 102,038 lists and 2,122 shared rows. Lean proves that those rows are the whole family and that renaming changes only the names. The Rust correspondence is compared, not proved. No compiler behaviour, verdict or row changed.",
   "status_edits": [],
   "ledger": [
