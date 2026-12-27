@@ -290,6 +290,94 @@ fn a_row_with_no_readable_list_read_everything() {
     }
 }
 
+/// The published list of a row whose work, or a helper's, left no record is
+/// absent (every state), and a state read by work no row answers for is on
+/// every row that depends on its constructor.
+#[test]
+fn unattributed_work_is_never_read_as_no_read() {
+    use qcore_c_gateway::contract_dependencies::Recording;
+    use qcore_c_gateway::legacy_c::{C11TranslationUnit, analyze_unrestricted_c11};
+    if !super::tests::clang_available() {
+        return;
+    }
+    let text = format!(
+        "{PRELUDE}static void cycle(void) {{ struct op *o = c_op_new(2); c_op_destroy(o); }}\n\
+         void helped(void) {{ cycle(); }}\n\
+         void handed(void) {{ struct op *o = c_op_new(2); c_free(o); }}\n\
+         void plain(void *p) {{ c_free(p); }}\n"
+    );
+    let contracts = environment();
+    let recording = Recording::start();
+    let result = analyze_unrestricted_c11(
+        &C11TranslationUnit {
+            source: &text,
+            ..Default::default()
+        },
+        "helped",
+        &contracts,
+    );
+    let record = recording.finish();
+    let lists = |record: &qcore_c_gateway::contract_dependencies::UnitRecord| {
+        let functions =
+            ["cycle", "helped", "handed", "plain"].map(|name| json!({"function": name}));
+        let mut row = json!({"functions": functions});
+        crate::contract_dependencies::annotate_unit(&mut row, record, &result, &contracts)
+            .expect("annotates");
+        row["functions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|row| row["contract_dependencies"].get("state_reads").cloned())
+            .collect::<Vec<_>>()
+    };
+    let callback = json!([read("c_op_new", Some("op.op_cb"))]);
+    assert_eq!(
+        lists(&record),
+        [
+            Some(callback.clone()),
+            Some(callback),
+            Some(json!([])),
+            None
+        ]
+    );
+    let mut lost = record.clone();
+    lost.functions.remove("cycle");
+    assert_eq!(lists(&lost), [None, None, Some(json!([])), None]);
+    let mut replayed = record.clone();
+    replayed
+        .unit_state_reads
+        .insert(serde_json::from_value(typed("c_op_new", &[1])).unwrap());
+    let lists = lists(&replayed);
+    assert_eq!(lists[2], Some(json!([typed("c_op_new", &[1])])));
+    assert_eq!(lists[3], None);
+    // Work of a function that is no row is the unit's too.
+    let mut elsewhere = record.clone();
+    elsewhere
+        .functions
+        .insert("home".to_owned(), record.functions["cycle"].clone());
+    let dependencies = qcore_c_gateway::contract_dependencies::row_dependencies(
+        &elsewhere,
+        match &result {
+            Ok(qcore_c_gateway::legacy_c::UnrestrictedLegacyResult::Safe(certificate)) => {
+                &certificate.summary
+            }
+            other => panic!("not Safe: {other:?}"),
+        },
+        &contracts,
+    );
+    assert_eq!(
+        dependencies["handed"].state_reads.as_ref().unwrap().len(),
+        1
+    );
+    assert!(
+        dependencies["plain"]
+            .state_reads
+            .as_ref()
+            .unwrap()
+            .is_empty()
+    );
+}
+
 /// A row that names no constructor stating a state keeps its bytes.
 #[test]
 fn a_row_naming_no_constructor_has_no_list() {
