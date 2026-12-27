@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1190
+  "named_followups": 1196
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -7114,7 +7114,7 @@
   "workspace_tests": 12252,
   "provider_tests": 245,
   "python_evidence_validator_tests": 939,
-  "lean_audits": 763,
+  "lean_audits": 764,
   "lean_audit_files": [
    "AuditAbiEnumConstPointer.lean",
    "AuditAddressArrowPlace.lean",
@@ -7320,6 +7320,7 @@
    "AuditDeclaredAbiAgreement.lean",
    "AuditDeclaredEntryCheck.lean",
    "AuditDeclaredMemberReleaseAndRegistryNested.lean",
+   "AuditDeclaredMemberWrite.lean",
    "AuditDeclaredModeAgreement.lean",
    "AuditDeepAstTransports.lean",
    "AuditDeepUnitAst.lean",
@@ -16048,13 +16049,6 @@
    "recorded_by": "TASK-TRACE-FAILURE-SCRIPTS"
   },
   {
-   "id": "PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE",
-   "title": "A write spelled (p)->f escapes the counted-user pass and the descriptor-cell protocol, giving a wrong Safe",
-   "why": "SOUNDNESS. legacy_counted_users.rs::counter_write and legacy_descriptor_cells.rs::member_place read the tokens P->F only. Measured on fixtures at 376d81b6d's behaviour: `(t)->users = 5;` over a declared user counter is Safe where `t->users = 5;` is Unknown; `(t)->users++;` under a restored clause is Safe where `t->users++;` is Unsafe; `(s)->on = 1;` over a protocol guard is Safe where `s->on = 1;` is Unknown. A macro that parenthesises its argument spells the first form. Rule 41's parenthesised-member hook refuses the spelling itself (hides_a_declared_member), so it adds no such case. DISCHARGE: both readers see through the base's parentheses, with these three rows as controls, and a census of the other token readers of P->F.",
-   "source": "docs/reports/formal-mutation-parenthesised-member-write/README.md",
-   "recorded_by": "FORMAL-MUTATION-PARENTHESISED-MEMBER-WRITE"
-  },
-  {
    "id": "FORMAL-MUTATION-MEMBER-WRITE-REDECLARED-NAME",
    "title": "A parenthesised member write of a name two blocks declare keeps the formal-mutation refusal",
    "why": "rd_kafka_cgrp_propagate_commit_result (rdkafka_cgrp.c:4357 and :4376, Fluent Bit 1a9b0d532) declares rko_reply in two sibling blocks, so protected_pointee_step.rs::declared_once refuses both `((rko_reply)->rko_prio = v);` statements: the projection names objects by spelling. The function has 15 other leaves. DISCHARGE: admit a name whose declarations stand in disjoint scopes, by the reference's own declaration id, or a measured statement that the projection cannot tell them apart.",
@@ -16123,6 +16117,55 @@
    "why": "Under --monkey-linked, lib/monkey/tls/tls_stub.c is not compiled into fluent-bit and is accounted for, not analysed. It records no member facts, so rule 14e's fold reports every stated member as not kept (an analysed unit recorded no facts), rd_kafka_op_s.rko_op_cb and rd_kafka_op_s.rko_type included, and demotes every row that reads one; rule 12n's member closure counts the same unit as one without facts. Measured over five librdkafka units at Fluent Bit 1a9b0d532; no row of them reads a state. Sound and conservative. DISCHARGE: decide, with a stated premise, whether a unit the linked configuration does not compile is outside the run's stores, and measure the rows that move.",
    "source": "docs/reports/op-state-fold-per-row-reads/README.md",
    "recorded_by": "OP-STATE-FOLD-PER-ROW-READS"
+  },
+  {
+   "id": "MAY-ALIAS-ELEMENT-MEMBER-BASE",
+   "title": "p[i].f after a release of a same-typed peer is Safe",
+   "why": "SOUNDNESS. The C02-P-ALIAS obligation is attached to the root of `->` and of `(*p).`, not to a subscripted record. `long w(struct s *p, struct s *q, int i) { k_free(q); return p[i].n; }` is Safe where `return p->n;` is Unknown; `p[0].n` likewise. Open finding element-member-read-released-peer in adversarial_never_safe.json. A scalar `*p` beside a released same-typed scalar pointer is also Safe, and is outside the record class rule. DISCHARGE: a subscripted record root carries the obligation in typed_access_path.rs and legacy_return_family.rs.",
+   "source": "docs/reports/parenthesised-base-hides-declared-member-write/README.md",
+   "recorded_by": "PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE"
+  },
+  {
+   "id": "DECLARED-MEMBER-WRITTEN-THROUGH-ITS-ADDRESS",
+   "title": "A store through a pointer to a declared counter or protocol cell is not read",
+   "why": "SOUNDNESS, a stated premise of rules 10e and 38c. `int *u = &t->users; *u = 5;` and `int *u = &p->on; *u = 1;` are Safe. Open findings declared-counter-written-through-its-address and declared-cell-written-through-its-address in adversarial_never_safe.json. DISCHARGE: taking the address of a declared member for anything but a declared position leaves its protocol undecided.",
+   "source": "docs/reports/parenthesised-base-hides-declared-member-write/README.md",
+   "recorded_by": "PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE"
+  },
+  {
+   "id": "DECLARED-MEMBER-WHOLE-RECORD-STORE",
+   "title": "A whole-record store over a declared counter or protocol cell is not read",
+   "why": "SOUNDNESS, a stated premise of rules 10e and 38c. `*t = *o;`, `h->in = *o;` and `c->ch = *p;` are Safe although each overwrites the counter or the guard and cells. Open findings declared-counter-whole-record-store and declared-cell-whole-record-store in adversarial_never_safe.json. DISCHARGE: the write floor also refuses an assignment whose record type holds a declared member.",
+   "source": "docs/reports/parenthesised-base-hides-declared-member-write/README.md",
+   "recorded_by": "PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE"
+  },
+  {
+   "id": "PARALLEL-RACE-UNREAD-MEMBER-BASES",
+   "title": "The parallel-race extractor records no access for a member read through a cast, call, element, conditional or chain base",
+   "why": "SOUNDNESS of c.parallel.race.v1. `((struct job *) ctx)->count = 1` in a worker that holds no lock records no access (nor do `ctx[0].count`, `(c ? ctx : ctx)->count` and `id(ctx)->count`; measured with quirin-audit parallel-races), so the report is Safe where `ctx->count = 1` is Unsafe. Parenthesised and `(*ctx).` spellings are read since PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE. DISCHARGE: an access whose base does not resolve makes the unit's report Unknown.",
+   "source": "docs/reports/parenthesised-base-hides-declared-member-write/README.md",
+   "recorded_by": "PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE"
+  },
+  {
+   "id": "PARENTHESISED-BASE-HIDES-CONTRACT-CONTRADICTION",
+   "title": "A declared contract the body contradicts is not withdrawn when the body spells the base in parentheses",
+   "why": "SOUNDNESS, only where a declaration in force contradicts its own body. Fixtures: loop_lifetime_s3 with `ev_add((c)->evl, &(c)->event)` and loader_abi_modes with `m_name` and `yyjson_doc_get_root` reading `(p)->f`. The plain spelling reports the contradiction; without a declaration both are Unknown. DISCHARGE: those body checks read the place through its parentheses.",
+   "source": "docs/reports/parenthesised-base-hides-declared-member-write/README.md",
+   "recorded_by": "PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE"
+  },
+  {
+   "id": "CONDVAR-CENSUS-PARENTHESISED-PLACES",
+   "title": "The condvar and join census misses places and callees spelled in parentheses",
+   "why": "SOUNDNESS of rule 10q's census. Measured by rewriting the fixtures of quirin-source-analysis: (1) `(mine->hook)(i);` in a thread body is no unread call, so CONDVAR-RETAINER-PATHS takes the thread for confined and a destroy before its join is Discharged (fixture retention::a_thread_that_is_not_confined_counts); (2) `pthread_cond_wait((v->cond), (v->mutex))` where v->cond is a pointer is Discharged where the plain spelling is Unresolved (fixture initialised::a_wait_or_a_signal_needs_an_init_too); (3) a read of a result outside the mutex spelled `(b)->result` has no site, so its NotDischarged is lost (fixture a_second_signal_on_a_path_withholds_the_reinit). Every condvar operation with a grouped actual otherwise becomes Unresolved. Fluent Bit 1a9b0d532 has no such pthread actual and no parenthesised member callee in src, include, plugins and tests (source search). DISCHARGE: the census reads places through their parentheses, token indices kept.",
+   "source": "docs/reports/parenthesised-base-hides-declared-member-write/README.md",
+   "recorded_by": "PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE"
+  },
+  {
+   "id": "GROUPED-READ-INFERS-NONNULL-FORMAL",
+   "title": "A grouped read of a null-joined local makes the inferred contract assume a non-null formal",
+   "why": "PRECISION AND CONSISTENCY, no hidden write. `const struct s *p = 0; if (f) p = f; return (p)->n;` is Safe under the inferred, certificate-recorded precondition that f is non-null; `p->n` is Unknown (rule 83). A body that also releases f gets the same precondition in the plain spelling. Fixtures: untracked_base_null_join and borrowed_actual_null_untracked_root rewritten. DISCHARGE: the two spellings protect the same formals.",
+   "source": "docs/reports/parenthesised-base-hides-declared-member-write/README.md",
+   "recorded_by": "PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE"
   }
  ],
  "updated": "Completed plugin premise integration; exact hand-maintained union retains810followups, borrowed measured-source8419Rust/354Lean/freshcard133provider, exact source equivalence checked; authoritative root committed-matrix Python confirmation in integration receipt. CMetrics map/opts API model specifications added at the explicit user request. Eight declared-model API contracts remain outside interpreted views, with CMT-MAP-OPTS-CONTRACT-ADOPTION and CMT-LABELED-HASH-ZERO-STATIC-STORAGE Open. No trusted API coverage is claimed; the source gate is recorded by this card alongside its separate initializer native checkpoint. W48-CMT-TRACKED-INTERIOR-SELF-INIT implements rule 36b's checked initializer effect transport for an exact live owned root or embedded record, retaining actual self writes, invalidating aliased member facts and preserving resource obligations; nondefault custody frames refuse and no ordinary summary is exported. The canonical CFL intrusive_list.qv declares matching audit preconditions/effects; two CMetrics .qv modules add six map and two opts lifecycle models, including transitive ownership, partial failure, borrowed results and uncleared cleanup fields. All remain outside interpreted views; checked API adoption and labeled zero-hash storage accounting have named Open follow-ups. Fresh BASE/planner precedes prediction f18d96065 and implementation; the later contract amendment 08da23123 precedes .qv edits. Native corpus BASE/TIP Safe/Unknown/Pending/provisional-Unsafe: 1009 / 3816 / 0 / 9 to 1011 / 3814 / 0 / 9; full system/slice, 5781 NULL dictionaries and runtime projections are compared, 241 semantic leaves accounted, zero unexplained leaves and no prior Safe loss. Gate 8654 Rust / 370 Lean / 374 Python, provider 133 Rust / 25 Python and all five package verifies pass. The actual deep source reader uses 328 KiB below 1 MiB. Full getter closure remains Open; W48-CMT-SELF-INIT-DISJOINT-FRAMES tracks the next bounded frame extension, and W48-EXACT-RETURN-WITNESS-PRECISION is unchanged. Native evidence is isolated to measured e92d8aef35a8bd14550e90219d19a56eb3b196e7; later source gate 2d0d85299b830aa24d7f200d63a308653582363f validates the added declared API models separately; see docs/reports/w48-cmt-tracked-interior-self-init/README.md."
