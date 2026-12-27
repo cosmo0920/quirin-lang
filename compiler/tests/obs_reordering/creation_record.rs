@@ -556,6 +556,36 @@ fn a_failed_creation_is_never_observed_as_a_spawn() {
     }
 }
 
+/// A join that fails closes no life: the workers may still write after it, and
+/// nothing the root writes later is ordered after their lines.
+#[test]
+fn a_worker_the_root_never_joined_precedes_nothing() {
+    let module = compiled(ROOT);
+    let composed = module.checked.as_composed_tasks().unwrap();
+    let observation = execute_with_source_lines(
+        composed.tasks(),
+        &TaskExecutionScript {
+            join_outcomes: vec![false],
+            ..TaskExecutionScript::default()
+        },
+        &BTreeMap::new(),
+        composed.sites(),
+    )
+    .unwrap();
+    assert!(observation.collects.is_empty());
+    let order = stdout_order(&observation);
+    let failed = "QCORE_TASK_JOIN_FAILED 1";
+    let declared = order.declared_text();
+    assert_eq!(declared.lines().last(), Some(failed));
+    let late = format!("{}12\n", declared.replacen("12\n", "", 1));
+    order.compare_text(&late).unwrap();
+    let early = moved(&declared, "11", "QCORE_TASK_SPAWN 1 0");
+    order.compare_text(&early).unwrap();
+    // What precedes its creation still does.
+    let refused = moved(&declared, "21", "QCORE_TASK_SPAWN 1 0");
+    assert_eq!(order.compare_text(&refused).unwrap_err().code(), 6);
+}
+
 /// One run of each program under each schedule, no race reported.
 #[cfg(target_os = "linux")]
 #[test]
