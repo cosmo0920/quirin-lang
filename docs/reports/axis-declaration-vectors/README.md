@@ -126,4 +126,20 @@ Likely to conflict: `proof/QCore.lean` and `docs/reports/INDEX.md`. Regenerate t
 
 ## Gate
 
-@@GATE@@
+Scoped gate at `08be4eaf1` against base `93f777dc8`, for both cards. The commit
+after it changes only this section. Logs are private, under `private/gate/` and
+`private/logs/`.
+
+| Step | Exit | Result |
+| --- | --- | --- |
+| submodules | 0 | 1 checked out |
+| `cargo fmt --check` | 0 | |
+| Clippy (2 steps) | 0, 0 | |
+| Lean audits | 0 | 756 audits; these cards add 2 |
+| Python suite | 0 | 939 tests, 0 skipped |
+| Rust suite | 0 | 830 units, 11,240 passed, 0 failed, 27 ignored |
+| two reevaluation probes | 0, 0 | |
+| Clippy 1.100.0, `qcore-compiler` and `qcore-frontend`, Linux and `x86_64-pc-windows-msvc` | 0, 0 | |
+| LLP64 fixture scan | 0 | 0 counted |
+
+Not run: the full or landing gate, provider tests, and the tests on Windows.
