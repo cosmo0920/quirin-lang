@@ -1,0 +1,40 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "MUTEX-SOURCE-TRACE-WIDER-FRAGMENT",
+  "base": "b21383924",
+  "measured_tip": "0000000",
+  "increment_paragraph": "**The mutex source-to-trace theorem covers several payloads, mutexes and facts (MUTEX-SOURCE-TRACE-WIDER-FRAGMENT).** [The report](../../reports/mutex-source-trace-wider-fragment/README.md) covers row R03. `QCore.SourceMutexTrace` now takes any number of payloads and mutexes, guard-scoped facts, declarations anywhere in the entry and declared crossings; for every program of that flat fragment Lean proves that the checked mutex model runs the lowered trace exactly when the program is accepted, and the compiled route agrees with the Lean lowering on 989 generated programs. The Lean model of a close now ends a guard's facts only when the region was written, as the Rust checker does. Nested sections, ranks, waits, growth and nested workers stay outside. This is not a refinement of the Rust code or of the C. No compiler behaviour, verdict or row changed.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "MUTEX-SOURCE-TRACE-WIDER-FRAGMENT",
+      "operation": "retire",
+      "source": "docs/reports/mutex-source-trace-wider-fragment/README.md",
+      "why": "DISCHARGED: QCore.SourceMutexTrace.Program and lower take any number of payloads and mutexes, guard-scoped facts, interleaved declarations and declared crossings; lowered_trace_runs_exactly_when_accepted and error_exit_is_followed_by_cleanup_only are proved for every program of the larger fragment; compiler/tests/source_mutex_trace_vectors.rs compares 989 vectors; the mutations in the report's log are caught. Nested sections did not enter; MUTEX-SOURCE-TRACE-NESTED-FORMS carries them and the other forms left out."
+    },
+    {
+      "id": "MUTEX-SOURCE-TRACE-NESTED-FORMS",
+      "operation": "register",
+      "recorded_by": "MUTEX-SOURCE-TRACE-WIDER-FRAGMENT",
+      "source": "docs/reports/mutex-source-trace-wider-fragment/README.md",
+      "title": "The mutex source-to-trace theorem covers flat sections and leaf workers only",
+      "text": "Row R03. QCore.SourceMutexTrace leaves out protected TYPE, wait, grow, lock ranks, nested sections, nested workers, guard-local children and a scope-level name bound twice. DISCHARGE: add ranked nested sections first, with lowered_trace_runs_exactly_when_accepted stated against runRanked (then wait, grow against stepGrowProtection and guard-local children against stepGuardLocalJoin), and extend the vectors with a mutation caught. When nested sections enter Program, lower must refuse a statement of an enclosing section after an inner section raised (now tested only, in crates/qcore-frontend/tests/source_mutex.rs), error_exit_is_followed_by_cleanup_only must cover the enclosing unlocks, and a fact use may rest on an enclosing section's guard."
+    },
+    {
+      "id": "MUTEX-FACT-USE-AFTER-OPEN-WRITE",
+      "operation": "register",
+      "recorded_by": "MUTEX-SOURCE-TRACE-WIDER-FRAGMENT",
+      "source": "docs/reports/mutex-source-trace-wider-fragment/README.md",
+      "title": "A guard-scoped fact can be used after its payload was overwritten in the same open region",
+      "text": "Row R03. `assert f with g; open g; write p with g; use f; close g;` is accepted by check_mutex_invariant_program, by compile_files and by QCore.Concurrency.MutexInvariant.run: a write ends an overlapping fact at the close, not at the write, and the same use after `close g;` is refused at Q616 (vectors fact_used_after_a_write_in_the_open_region and fact_ends_at_a_written_close). A use emits a log line only, so no emitted code depends on the fact. The spec (L16) states invalidation across release and reacquisition and is silent about this window. DISCHARGE: decide the meaning; then either refuse the use (end the fact at the write in Rust and in the model, with controls and the vectors moved), or state in L16.3 that a fact asserted before an open write holds until the close."
+    },
+    {
+      "id": "MUTEX-SHARE-CHILD-FACT-REACH",
+      "operation": "register",
+      "recorded_by": "MUTEX-SOURCE-TRACE-WIDER-FRAGMENT",
+      "source": "docs/reports/mutex-source-trace-wider-fragment/README.md",
+      "title": "A child that declared a crossing may assert a fact about a payload it was not lent",
+      "text": "Row R03. Under `thread scope c share p1 under m1`, `with lock m2 as g { assert f2 with g; use f2; }` with f2 about p2 is accepted (vector share_asserts_a_fact_about_another_payload), while a read or borrow of p2 is refused at Q600. No memory is reached and the guard protects p2, so nothing unsound was found, but Frame::admits_reach is documented as applied at every resource-resolution site and lower_assert_fact does not call it. DISCHARGE: apply it there and in QCore.SourceMutexTrace.lowerAct with a control, or correct the comment and spec L16.3 to say that the rule covers accesses, borrows and growth only."
+    }
+  ]
+}

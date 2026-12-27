@@ -79,10 +79,32 @@ MUTATIONS = [
      "                                .writes_while_open\n",
      "                        .filter(|(_, footprint)| {\n                            true || state\n"
      "                                .writes_while_open\n"),
+    # Two rules refuse a second mutex over one payload: the interval is parked, and
+    # the share is spent. Without the first alone nothing is accepted wrongly.
     ("checker_parks_a_payload_twice", "rust", CHECKER,
      """                            .any(|atom| ledger.parked.contains_key(atom))
+                    }) {
+                        diagnostics.insert(MutexInvariantDiagnostic::FootprintAlreadyProtected {
+                            event: index,
+                            mutex: *mutex,
+                        });
+                        break 'event;
+                    }
+                    // Authority is moved, not copied: parking is all-or-nothing.
+                    if protects.iter().any(|footprint| {
+                        ledger.authority(*task, *footprint) != u32::from(FULL_ACCESS)
                     }) {""",
      """                            .any(|atom| ledger.parked.contains_key(atom) && false)
+                    }) {
+                        diagnostics.insert(MutexInvariantDiagnostic::FootprintAlreadyProtected {
+                            event: index,
+                            mutex: *mutex,
+                        });
+                        break 'event;
+                    }
+                    // Authority is moved, not copied: parking is all-or-nothing.
+                    if protects.iter().any(|footprint| {
+                        ledger.authority(*task, *footprint) != u32::from(FULL_ACCESS) && false
                     }) {"""),
     ("lean_rule_reads_under_any_mutex", "lean", LEAN,
      "  | .touch r .read => names.mutexes.contains (mutex, r)\n", ""),
