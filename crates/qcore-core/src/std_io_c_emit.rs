@@ -30,6 +30,7 @@ use std::fmt::Write as _;
 
 use crate::c_program::{self, Fragment, Section};
 use crate::io_emit;
+use crate::scalar_types::c_i32_constant;
 use crate::std_io::{StdIoCertificate, StdIoEvent, StdIoOperand, StdIoProgram, Stream};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -183,13 +184,13 @@ pub fn event_statement(
 ) -> Result<Option<String>, String> {
     let expression = |operand: &StdIoOperand| -> Result<String, String> {
         match operand {
-            StdIoOperand::Literal(value) => Ok(format!("INT32_C({value})")),
+            StdIoOperand::Literal(value) => Ok(c_i32_constant(*value)),
             StdIoOperand::Scalar(name) => {
                 expressions.get(name).cloned().ok_or_else(|| name.clone())
             }
             StdIoOperand::Borrowed(name) => identities
                 .get(name)
-                .map(|identity| format!("INT32_C({identity})"))
+                .map(|identity| c_i32_constant(*identity))
                 .ok_or_else(|| name.clone()),
         }
     };
@@ -238,7 +239,11 @@ pub fn emit_std_io_c11(
     // so the whole set is declared in the entry's prologue.
     let mut prologue = String::new();
     for (name, value) in &program.scalars {
-        let _ = writeln!(prologue, "    int32_t s_{name} = INT32_C({value});");
+        let _ = writeln!(
+            prologue,
+            "    int32_t s_{name} = {};",
+            c_i32_constant(*value)
+        );
     }
     let mut source = String::new();
 

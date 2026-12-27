@@ -19,9 +19,11 @@ import QCore.LiteralReader
 
 `scalarLiteral` transcribes `scalar_types::c_literal`, `sourceI32` transcribes
 `c_emit::c_i32`, `taskI32` the `i32` arm of `task_c_emit::scalar`, `callsI32` the
-`i32` literal of `scalar_calls_c_emit`, `plainI32` the direct `INT32_C(value)` form
-other emitters write, and `bare` the undecorated number `extern_c_emit` writes for
-an argument or a declared outcome. `eval` is a **declared
+`i32` literal of `scalar_calls_c_emit`, `sharedI32` transcribes
+`scalar_types::c_i32_constant`, the one `i32` form of the I/O, buffer, string, socket,
+resource-call, task-mutex and extern routes, `externArgument` transcribes
+`extern_c_emit::integer_argument`, and `bare` is the undecorated number
+`extern_c_emit` writes for a declared outcome inside `i32`. `eval` is a **declared
 reading** of the few C11 constant expressions they produce:
 
 * `INTn_C(DIGITS)` and `UINT64_C(DIGITS)` are the denoted number at the macro's
@@ -136,8 +138,11 @@ def taskI32 (v : Int) : Expr :=
   else if v < 0 then .paren (.negate (.int32C false (spellNat v.natAbs)))
   else .int32C false (spellNat v.natAbs)
 
-/-- `INT32_C({value})`, written directly. -/
+/-- `INT32_C({value})`, written directly. It has no reading at the minimum. -/
 def plainI32 (v : Int) : Expr := .int32C (decide (v < 0)) (spellNat v.natAbs)
+
+/-- `scalar_types::c_i32_constant`. -/
+def sharedI32 (v : Int) : Expr := if v = -2147483648 then .int32Min else plainI32 v
 
 /-- The `i32` literal of `scalar_calls_c_emit`. -/
 def callsI32 (v : Int) : Expr := .cast .i32 (.int64C (decide (v < 0)) (spellNat v.natAbs))
@@ -146,8 +151,14 @@ def callsI32 (v : Int) : Expr := .cast .i32 (.int64C (decide (v < 0)) (spellNat 
 def bare (v : Int) : Expr :=
   if v < 0 then .negate (.decimal (spellNat v.natAbs)) else .decimal (spellNat v.natAbs)
 
+/-- `extern_c_emit::integer_argument`. -/
+def externArgument (v : Int) : Expr :=
+  if v = -9223372036854775808 then .int64Min
+  else if 9223372036854775807 < v then .uint64C (spellNat v.natAbs)
+  else bare v
+
 inductive Form where
-  | scalar | sourceI32 | taskI32 | callsI32 | plainI32 | bare
+  | scalar | sourceI32 | taskI32 | callsI32 | sharedI32 | bare | externArgument
   deriving DecidableEq, Repr
 
 def render : Form → Ty → Int → Expr
@@ -155,19 +166,24 @@ def render : Form → Ty → Int → Expr
   | .sourceI32, _, v => LiteralRendering.sourceI32 v
   | .taskI32, _, v => LiteralRendering.taskI32 v
   | .callsI32, _, v => LiteralRendering.callsI32 v
-  | .plainI32, _, v => LiteralRendering.plainI32 v
+  | .sharedI32, _, v => LiteralRendering.sharedI32 v
   | .bare, _, v => LiteralRendering.bare v
+  | .externArgument, _, v => LiteralRendering.externArgument v
 
 /-- Whether `text` is what the form writes for `v`. -/
 def rendersAs (form : Form) (ty : Ty) (v : Int) (text : String) : Bool :=
   (render form ty v).text == text
 
-/-- Whether the written expression has a reading, and it is `v` at `ty`. A bare
-number is read where it is used, converted to the parameter's type `ty`
-(6.5.2.2p7). -/
+/-- The forms written with no type of their own: they are read where they are
+used, converted to `ty` (a declared parameter's, 6.5.2.2p7). -/
+def Form.converted : Form → Bool
+  | .bare | .externArgument => true
+  | _ => false
+
+/-- Whether the written expression has a reading, and it is `v` at `ty`. -/
 def denotes (form : Form) (w : Width) (ty : Ty) (v : Int) : Bool :=
   let written := render form ty v
-  eval (some w) (if form = .bare then .cast ty written else written) == some (ty, v)
+  eval (some w) (if form.converted then .cast ty written else written) == some (ty, v)
 
 /-! ## Rendered literals denote their value -/
 
@@ -318,6 +334,21 @@ theorem plain_i32_minimum_has_no_reading (t : Option Width) :
   | none => decide
   | some w => cases w <;> decide
 
+/-- **The shared `i32` constant denotes its value at `int32_t`**, minimum
+included: `c_i32_constant` is the direct form everywhere else and `INT32_MIN`
+there. -/
+theorem shared_i32_denotes {t : Option Width} {v : Int} (value : fits t .i32 v = true) :
+    eval t (sharedI32 v) = some (.i32, v) := by
+  unfold sharedI32
+  split
+  · rename_i h; rw [h]; rfl
+  · rename_i h; exact plain_i32_denotes value h
+
+/-- Away from the minimum the shared constant is the text it always was. -/
+theorem shared_i32_keeps_its_text {v : Int} (h : v ≠ -2147483648) :
+    (sharedI32 v).text = (plainI32 v).text := by
+  simp [sharedI32, h]
+
 /-- **The scalar-calls `i32` literal denotes its value**, minimum included: the
 constant is 64 bits wide. -/
 theorem calls_i32_denotes {t : Option Width} {v : Int} (value : fits t .i32 v = true) :
@@ -381,6 +412,48 @@ theorem bare_i64_minimum_has_no_reading (t : Option Width) :
   cases t with
   | none => decide
   | some w => cases w <;> decide
+
+/-- **An extern argument denotes itself** at every value some 64-bit type holds,
+the `i64` minimum and the `u64` maximum included. -/
+theorem extern_argument_denotes {t : Option Width} {v : Int} (low : -9223372036854775808 ≤ v)
+    (high : v ≤ 18446744073709551615) : ∃ c, eval t (externArgument v) = some (c, v) := by
+  unfold externArgument
+  split
+  · rename_i h; exact ⟨.i64, by rw [h]; rfl⟩
+  · split
+    · have hv : signed false v.natAbs = v := by
+        simp only [signed, Bool.false_eq_true, ite_false]; omega
+      refine ⟨.u64, ?_⟩
+      simp only [eval]
+      rw [constant_of_spelling, hv]
+      · exact fits_of_bounds rfl (by omega) (by omega)
+      · rw [hv]; exact fits_of_bounds rfl (by omega) (by omega)
+    · exact bare_denotes (by omega) (by omega)
+
+/-- **The argument the callee receives is the literal**: converted to the
+parameter's type, at every type and recorded width, the expression is `v`. -/
+theorem extern_argument_at_its_parameter {t : Option Width} {ty : Ty} {v : Int}
+    (value : fits t ty v = true) :
+    eval t (.cast ty (externArgument v)) = some (ty, v) := by
+  obtain ⟨hl, hh, _⟩ := fixed_range_bounds value
+  obtain ⟨c, hc⟩ := extern_argument_denotes (t := t) hl hh
+  rw [eval, hc]
+  exact typed_of_fits value
+
+/-- Strictly inside `i64` an argument is the bare number it always was. -/
+theorem extern_argument_keeps_its_text {v : Int} (low : -9223372036854775808 < v)
+    (high : v ≤ 9223372036854775807) : (externArgument v).text = (bare v).text := by
+  have h₁ : v ≠ -9223372036854775808 := by omega
+  have h₂ : ¬ 9223372036854775807 < v := by omega
+  simp [externArgument, h₁, h₂]
+
+/-- **From an extern argument's spelling to the callee**: an accepted literal is
+the value its C expression denotes at the parameter's type. -/
+theorem read_extern_argument_is_rendered {w : Width} {ty : Ty} {text : String} {v : Int}
+    (accepted : externArgumentAt (some w) ty text = some v) :
+    Denotes text.toList v ∧ eval (some w) (.cast ty (externArgument v)) = some (ty, v) := by
+  obtain ⟨hd, hf⟩ := extern_argument_is_the_range_rule.mp accepted
+  exact ⟨hd, extern_argument_at_its_parameter hf⟩
 
 /-- **From source spelling to C**: what the `i128` readers accept is what the
 rendered literal denotes. -/

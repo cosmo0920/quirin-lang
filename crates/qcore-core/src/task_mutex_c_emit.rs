@@ -63,6 +63,7 @@ use std::fmt::Write;
 
 use crate::c_program::{self, Fragment, Section};
 use crate::mutex_invariant::{GuardId, MutexId};
+use crate::scalar_types::c_i32_constant;
 use crate::scoped_tasks::ROOT_TASK;
 use crate::task_mutex_share::{
     BufferAccess, BufferId, ComposedEvent, ComposedTask, TaskMutexShareCertificate,
@@ -450,15 +451,6 @@ fn log(kind: &str, level: &str, subject: u32, related: u32, value: &str, name: &
     )
 }
 
-/// An `int32_t` constant. `-2147483648` has no literal form in C.
-fn int32_literal(value: i32) -> String {
-    if value == i32::MIN {
-        "INT32_MIN".to_owned()
-    } else {
-        format!("INT32_C({value})")
-    }
-}
-
 const NO_NAME: &str = "(const char *)0";
 const ZERO: &str = "INT64_C(0)";
 
@@ -688,7 +680,7 @@ fn emit_ordered(
                 write!(
                     main,
                     "    *b{buffer} = {};\n    {}\n",
-                    int32_literal(program.initial[buffer]),
+                    c_i32_constant(program.initial[buffer]),
                     log(
                         "RESOURCE_ACQUIRE",
                         "TRACE",

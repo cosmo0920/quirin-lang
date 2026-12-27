@@ -1158,6 +1158,13 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [http-v1-computed-length](archive/language-and-tooling/http-v1-computed-length/README.md) | HTTP-V1-COMPUTED-LENGTH — a `Content-Length` the program works out, decided exactly as hard (wave 26) |
 
+## I
+
+| Card directory | Original report title |
+|---|---|
+
+| [integer-literal-extrema](integer-literal-extrema/README.md) | INTEGER-LITERAL-EXTREMA: integer literals at the ends of their types |
+
 ## J
 
 | Card directory | Original report title |

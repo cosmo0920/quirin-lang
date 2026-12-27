@@ -22,6 +22,7 @@ use std::collections::BTreeMap;
 use std::fmt::Write;
 
 use crate::resource_calls::{Argument, Checked, ReturnValue, Statement, Type};
+use crate::scalar_types::c_i32_constant;
 use crate::std_buffer::{BufferEvent, BufferOperand};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -44,7 +45,7 @@ fn c_type(ty: Type) -> &'static str {
 
 fn scalar(operand: &BufferOperand, names: &BTreeMap<String, (String, PlaceKind)>) -> String {
     match operand {
-        BufferOperand::Literal(value) => format!("INT32_C({value})"),
+        BufferOperand::Literal(value) => c_i32_constant(*value),
         BufferOperand::Scalar(name) => names[name].0.clone(),
     }
 }
@@ -97,7 +98,7 @@ fn emit_function(checked: &Checked, id: usize, out: &mut String) {
             Statement::Buffer(event) => match event {
                 BufferEvent::Bind { binding, value } => {
                     let emitted = format!("q_s{statement}");
-                    writeln!(out, "    int32_t {emitted} = INT32_C({value});").unwrap();
+                    writeln!(out, "    int32_t {emitted} = {};", c_i32_constant(*value)).unwrap();
                     writeln!(out, "    (void) {emitted};").unwrap();
                     names.insert(binding.clone(), (emitted, PlaceKind::Scalar));
                 }

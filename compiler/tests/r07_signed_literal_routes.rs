@@ -44,6 +44,11 @@
 //! `QCore.LiteralReader.readAt` does, and an admitted one reaches the emitted C
 //! as the value Lean reads.
 //!
+//! Card `INTEGER-LITERAL-EXTREMA` removed the three exceptions that comparison
+//! recorded: the extern arguments read at their parameter's type (X1, and X5 in an
+//! error arm), and the two C forms that had no reading at their minimum. The
+//! native runs of every emitter it touched are `integer_literal_extrema.rs`.
+//!
 //! No test here writes output of its own.
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
@@ -234,10 +239,17 @@ fn zero(ty: ScalarType) -> &'static str {
 /// Per type: `q_seq_T()` returns a `T`, `q_expect_T(value: T)` takes one;
 /// data only, never custody.
 fn extern_contracts() -> String {
-    let mut text = String::from("module contract;\n\n");
-    for ty in SIGNED.iter().chain(&UNSIGNED).chain(&FLOATS) {
+    let mut text = String::from(
+        "module contract;\n\nextern fn q_open(size: i32) -> ptr<mut, u8>\ncontract {\n    requires resource_contract_v1;\n    ensures normal resource_borrowed(size);\n    ensures normal resource_return_owned(nullable);\n};\n\n",
+    );
+    for ty in SIGNED
+        .iter()
+        .chain(&UNSIGNED)
+        .chain(&FLOATS)
+        .chain(&[ScalarType::Bool])
+    {
         text.push_str(&format!(
-            "extern fn q_seq_{ty}() -> {ty}\ncontract {{\n    requires resource_contract_v1;\n    ensures normal resource_return_none();\n}};\n\nextern fn q_expect_{ty}(value: {ty}) -> unit\ncontract {{\n    requires resource_contract_v1;\n    ensures normal resource_borrowed(value);\n    ensures normal resource_return_none();\n}};\n\n"
+            "extern fn q_seq_{ty}() -> {ty}\ncontract {{\n    requires resource_contract_v1;\n    ensures normal resource_return_none();\n}};\n\nextern fn q_expect_{ty}(value: {ty}) -> unit\ncontract {{\n    requires resource_contract_v1;\n    ensures normal resource_borrowed(value);\n    ensures normal resource_return_none();\n}};\n\nextern fn q_close_{ty}(buffer: ptr<mut, u8>, value: {ty}) -> unit\ncontract {{\n    requires resource_contract_v1;\n    ensures normal resource_consumed(buffer, nonnull);\n    ensures normal resource_borrowed(value);\n    ensures normal resource_return_none();\n}};\n\n"
         ));
     }
     text
@@ -246,6 +258,14 @@ fn extern_contracts() -> String {
 fn extern_program(ty: ScalarType, body: &str) -> String {
     format!(
         "{EXTERN}extern fn q_seq_{ty}() -> {ty};\nextern fn q_expect_{ty}(value: {ty}) -> unit;\nfn main() -> unit effects {{ io }} {{\n{body}    flush;\n    return;\n}}\n"
+    )
+}
+
+/// An error arm that releases `a` through a call taking `LIT` (its second
+/// argument), and the same release on the success path taking zero.
+fn error_arm_program(ty: ScalarType, lit: &str) -> String {
+    format!(
+        "#import std.extern;\nerror Failure {{ Failed; }}\nextern fn q_open(size: i32) -> ptr<mut, u8>;\nextern fn q_close_{ty}(buffer: ptr<mut, u8>, value: {ty}) -> unit;\nfn main() -> unit effects {{ io, alloc, mut }} {{\n    let a = q_open(1) succeeds true else raise Failure;\n    let b = q_open(2) succeeds false else q_close_{ty}(move a, {lit}) raise Failure;\n    q_close_{ty}(move b, 0);\n    q_close_{ty}(move a, 0);\n    return;\n}}\n"
     )
 }
 
@@ -390,13 +410,7 @@ fn sites() -> Vec<Site> {
             floats: ALL_FLOATS,
             options: Options::Extern,
             program: |ty, lit| extern_program(ty, &format!("    q_expect_{ty}({lit});\n")),
-            // The argument reader holds an `i64`: a literal past it is refused
-            // before the type's range is read.
             refusal: |ty, lit, why| match why {
-                Refused::Below | Refused::Above if lit.parse::<i64>().is_err() => (
-                    "Q024",
-                    format!("scalar literal `{lit}` does not fit the model"),
-                ),
                 Refused::Below | Refused::Above => {
                     ("Q024", format!("`{lit}` is not a value of `{ty}`"))
                 }
@@ -486,6 +500,17 @@ fn sites() -> Vec<Site> {
                     ),
                 )
             },
+            refusal: |ty, lit, why| value_refusal("Q024")(ty, lit, why),
+        },
+        // The same reader and check in an error arm's disposition, which takes
+        // no float literal (card `INTEGER-LITERAL-EXTREMA`).
+        Site {
+            id: "X5 source.extern-call.v1 error-arm argument",
+            profile: SourceExecutionProfile::ExternCallsV1,
+            integers: ALL_SIGNED,
+            floats: NONE,
+            options: Options::Extern,
+            program: error_arm_program,
             refusal: |ty, lit, why| value_refusal("Q024")(ty, lit, why),
         },
         // `source_tasks::fixed_literal`: a typed `let` in a worker. An `i32`
@@ -749,6 +774,18 @@ impl Drop for Scratch {
     }
 }
 
+fn extern_options() -> CompileOptions {
+    CompileOptions {
+        entry: None,
+        extern_contracts: Some(BTreeMap::from([(
+            "r07_literal_contracts.qv".to_owned(),
+            extern_contracts(),
+        )])),
+        native_libraries: None,
+        native_library_headers: None,
+    }
+}
+
 fn compile(
     site: &Site,
     source: &str,
@@ -766,15 +803,7 @@ fn compile(
             native_libraries: Some(scratch.1.selection()),
             ..CompileOptions::default()
         },
-        Options::Extern => CompileOptions {
-            entry: None,
-            extern_contracts: Some(BTreeMap::from([(
-                "r07_literal_contracts.qv".to_owned(),
-                extern_contracts(),
-            )])),
-            native_libraries: None,
-            native_library_headers: None,
-        },
+        Options::Extern => extern_options(),
     };
     compile_files_for_target(&[SourceFile::new(path, source)], &options, Some(target))
 }
@@ -866,9 +895,9 @@ fn every_signed_integer_site_admits_its_extrema_and_refuses_one_past() {
         failures.len(),
         failures.join("\n")
     );
-    // Eleven positions at both widths and the FFI one at the host's, five types,
+    // Twelve positions at both widths and the FFI one at the host's, five types,
     // four literals each: a dropped site or type fails here.
-    assert_eq!(checked, (11 * 2 + 1) * 5 * 4);
+    assert_eq!(checked, (12 * 2 + 1) * 5 * 4);
 }
 
 /// The harness reports a move in either direction and a changed refusal.
@@ -1000,7 +1029,6 @@ fn vectors() -> VectorFile {
 /// The `QCore.LiteralReader.Reader` behind a site at a type.
 fn reader(site: &Site, ty: ScalarType) -> &'static str {
     match (&site.id[..2], ty) {
-        ("X1", _) => "externArgument",
         ("T1" | "T3" | "E1", ScalarType::I32) => "taskI32",
         ("B1", ScalarType::I32) => "bufferI32",
         _ => "wide",
@@ -1035,19 +1063,20 @@ fn lean_texts(file: &VectorFile) -> BTreeMap<(&str, &str, i128), &str> {
 fn form(site: &Site, ty: ScalarType, value: i128) -> &'static str {
     match (&site.id[..2], reader(site, ty)) {
         (_, "taskI32") => "taskI32",
-        (_, "bufferI32") => "plainI32",
+        (_, "bufferI32") => "sharedI32",
         ("S1", _) if ty == ScalarType::I32 => "callsI32",
-        ("X1", _) => "bare",
+        ("X1" | "X5", _) => "externArgument",
         // A declared outcome is a bare number inside `i32`, its type's constant past it.
         ("X2", _) if i32::try_from(value).is_ok() => "bare",
         _ => "scalar",
     }
 }
 
-/// The text a site's C must hold: a bare number is found with what surrounds it.
+/// The text a site's C must hold: an argument or outcome is found with what surrounds it.
 fn placed(site: &Site, ty: ScalarType, text: &str) -> String {
     match &site.id[..2] {
         "X1" => format!("q_expect_{ty}({text})"),
+        "X5" => format!("q_close_{ty}(r1, {text})"),
         "X2" => format!("!= {text})"),
         _ => text.to_owned(),
     }
@@ -1135,7 +1164,11 @@ fn every_integer_site_decides_as_the_lean_reader() {
     let (mut failures, mut codes) = (Vec::new(), BTreeSet::new());
     let sites = sites();
     for site in sites.iter().filter(|site| !site.integers.is_empty()) {
-        for table in file.tables.iter().filter(|table| table.name != "malformed") {
+        for table in file
+            .tables
+            .iter()
+            .filter(|table| !["malformed", "extern_argument"].contains(&table.name.as_str()))
+        {
             for row in &table.vectors {
                 let ty = ScalarType::parse(row.str("ty")).expect("an integer type");
                 if row.str("reader") != reader(site, ty) {
@@ -1159,7 +1192,7 @@ fn every_integer_site_decides_as_the_lean_reader() {
     );
     // 294 rows a site; the FFI one only at the host's width.
     let ffi = checked.remove("F1").unwrap();
-    assert!(checked.len() == 11 && checked.values().all(|rows| *rows == 294));
+    assert!(checked.len() == 12 && checked.values().all(|rows| *rows == 294));
     assert_eq!(ffi, 146);
     // The refusals met: the range codes pinned above, and past `i128`, where a
     // reader yields no literal, each route's shape refusals.
@@ -1169,9 +1202,62 @@ fn every_integer_site_decides_as_the_lean_reader() {
             "B1 Q051", "B1 Q052", "B1 Q053", "B2 Q051", "B2 Q052", "B2 Q053", "C1 Q069", "C1 Q077",
             "E1 Q020", "E1 Q500", "F1 Q026", "F1 Q028", "F1 Q052", "F1 Q053", "S1 Q020", "T1 Q020",
             "T1 Q500", "T2 Q020", "T2 Q500", "T3 Q020", "T3 Q500", "X1 Q024", "X2 Q024", "X2 Q025",
-            "X3 Q024",
+            "X3 Q024", "X5 Q024",
         ]
     );
+}
+
+/// The rows the `wide` ones do not cover, at both extern argument sites: a `bool`
+/// parameter, and every type with no recorded target, where `isize`/`usize` have
+/// no range and take what an `i64` holds.
+#[test]
+fn extern_arguments_decide_as_the_lean_reader_with_and_without_a_target() {
+    let file = vectors();
+    let mut rows = 0;
+    for row in &file.table("extern_argument").vectors {
+        let ty = ScalarType::parse(row.str("ty")).expect("a scalar type");
+        let recorded = row.ctor("target");
+        let target = match recorded.ctor {
+            "none" => None,
+            "some" => Some(target(match recorded.arg_str(0, &row.id) {
+                "w32" => PointerWidth::W32,
+                "w64" => PointerWidth::W64,
+                other => panic!("{}: unknown width {other}", row.id),
+            })),
+            other => panic!("{}: unknown target {other}", row.id),
+        };
+        let text = row.str("text");
+        let options = extern_options();
+        for source in [
+            format!(
+                "#import std.extern;\nextern fn q_expect_{ty}(value: {ty}) -> unit;\nfn main() -> unit effects {{ io }} {{\n    q_expect_{ty}({text});\n    return;\n}}\n"
+            ),
+            error_arm_program(ty, text),
+        ] {
+            rows += 1;
+            // The success path of the error-arm program passes `0`, a value of
+            // every type.
+            let compiled = compile_files_for_target(
+                &[SourceFile::new("r07_argument.qr", source.as_str())],
+                &options,
+                target.as_ref(),
+            );
+            match (lean_reading(row), compiled) {
+                (Some(_), Ok(_)) => {}
+                (None, Err(errors)) => assert!(
+                    errors.iter().any(|error| error.code == "Q024"),
+                    "{}: {errors:?}",
+                    row.id
+                ),
+                (expected, compiled) => panic!(
+                    "{}: Lean reads {expected:?}; admitted: {}\n{source}",
+                    row.id,
+                    compiled.is_ok()
+                ),
+            }
+        }
+    }
+    assert_eq!(rows, 2 * (11 + 2) * 4);
 }
 
 /// Texts that spell no number are refused at every integer site.
@@ -1218,8 +1304,16 @@ fn compiler_writes(row: &VectorRow, sites: &[Site], scratch: &Scratch) -> bool {
         }
         "taskI32" => "T1",
         "callsI32" => "S1",
-        "plainI32" => "B1",
-        "bare" => "X1",
+        // The shared renderer itself, then a route that calls it.
+        "sharedI32"
+            if (qcore_core::scalar_types::c_i32_constant(value.try_into().unwrap()) == text)
+                != row.expected_bool() =>
+        {
+            return !row.expected_bool();
+        }
+        "sharedI32" => "B1",
+        "bare" => "X2",
+        "externArgument" => "X1",
         other => panic!("{}: unknown form {other}", row.id),
     };
     let site = sites.iter().find(|site| site.id.starts_with(id)).unwrap();
@@ -1245,7 +1339,7 @@ fn rendered_integer_literals_match_the_lean_text() {
             )
             .len();
     }
-    assert_eq!(rows, 213);
+    assert_eq!(rows, 291);
 }
 
 /// The declared C reading against the host's Clang, on every row Lean reads:
@@ -1275,7 +1369,7 @@ fn the_host_compiler_reads_rendered_literals_as_lean_does() {
         let (form, value) = (row.str("form"), row.int("value"));
         let text = texts[&(form, ty.name(), value)];
         let c_type = qcore_core::scalar_types::c_type(ty);
-        if form == "bare" {
+        if form == "bare" || form == "externArgument" {
             body.push_str(&format!("    {{ {c_type} x = {text}; SHOW(x); }}\n"));
         } else {
             body.push_str(&format!(

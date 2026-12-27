@@ -88,6 +88,7 @@
 //! touches (C04 pointers are extentless `u8` projections and this profile
 //! transports no extent), or which object file supplies a symbol. All three are
 //! premises recorded on every certificate this route produces.
+use std::borrow::Borrow;
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::frontend::*;
@@ -679,22 +680,33 @@ impl Lowering<'_> {
         for (index, group) in groups.iter().enumerate() {
             let declared = callee.parameters[index];
             let argument = match (group.as_slice(), declared) {
-                ([token], CallParameter::Data(_))
-                    if matches!(token.kind, TokenKind::Integer(_)) =>
+                // Card `INTEGER-LITERAL-EXTREMA`: `["-"] INTEGER` at a declared
+                // scalar parameter, read as every other fixed-width literal of
+                // this route is. Whether it is a value of the parameter's type is
+                // the checker's range check.
+                (integer, CallParameter::Data(_))
+                    if matches!(
+                        integer.last().map(|token| &token.kind),
+                        Some(TokenKind::Integer(_))
+                    ) && (integer.len() == 1
+                        || (integer.len() == 2
+                            && integer[0].kind == TokenKind::Symbol(Symbol::Minus))) =>
                 {
-                    let TokenKind::Integer(value) = &token.kind else {
-                        unreachable!("matched above")
+                    let Some((value, _)) = wide_signed_integer(integer, 0) else {
+                        let text = integer
+                            .iter()
+                            .map(|token| match &token.kind {
+                                TokenKind::Integer(digits) => digits.as_str(),
+                                _ => "-",
+                            })
+                            .collect::<String>();
+                        self.diagnostics.push(bridging(
+                            span,
+                            format!("scalar literal `{text}` does not fit the model"),
+                        ));
+                        return None;
                     };
-                    match value.parse::<i64>() {
-                        Ok(value) => ExternArgument::Data(value),
-                        Err(_) => {
-                            self.diagnostics.push(bridging(
-                                span,
-                                format!("scalar literal `{value}` does not fit the model"),
-                            ));
-                            return None;
-                        }
-                    }
+                    ExternArgument::Data(value)
                 }
                 // Card `W48-QR-FLOATING-POINT`: `["-"] FLOAT` at a declared
                 // float parameter, read once at that parameter's type. At any
@@ -734,24 +746,6 @@ impl Lowering<'_> {
                         None => {
                             self.diagnostics
                                 .push(bridging(span, format!("`{text}` is not a float literal")));
-                            return None;
-                        }
-                    }
-                }
-                ([minus, token], CallParameter::Data(_))
-                    if minus.kind == TokenKind::Symbol(Symbol::Minus)
-                        && matches!(token.kind, TokenKind::Integer(_)) =>
-                {
-                    let TokenKind::Integer(value) = &token.kind else {
-                        unreachable!("matched above")
-                    };
-                    match format!("-{value}").parse::<i64>() {
-                        Ok(value) => ExternArgument::Data(value),
-                        Err(_) => {
-                            self.diagnostics.push(bridging(
-                                span,
-                                format!("scalar literal `-{value}` does not fit the model"),
-                            ));
                             return None;
                         }
                     }
@@ -1862,12 +1856,13 @@ fn signed_integer(tokens: &[Token], cursor: usize) -> Option<(i32, usize)> {
 /// Read `["-"] INTEGER` at `cursor` exactly, at any magnitude an `i128`
 /// holds (card `W48-QR-SCALAR-TYPES-R3`): whether it is a value of the type its
 /// position gives it is the checker's range check, never a truncation here.
-fn wide_signed_integer(tokens: &[Token], cursor: usize) -> Option<(i128, usize)> {
-    let (negative, cursor) = match tokens.get(cursor).map(|token| &token.kind) {
+fn wide_signed_integer<T: Borrow<Token>>(tokens: &[T], cursor: usize) -> Option<(i128, usize)> {
+    let kind = |at: usize| tokens.get(at).map(|token| &token.borrow().kind);
+    let (negative, cursor) = match kind(cursor) {
         Some(TokenKind::Symbol(Symbol::Minus)) => (true, cursor + 1),
         _ => (false, cursor),
     };
-    let TokenKind::Integer(text) = &tokens.get(cursor)?.kind else {
+    let TokenKind::Integer(text) = kind(cursor)? else {
         return None;
     };
     let value = text.parse::<i128>().ok()?;
