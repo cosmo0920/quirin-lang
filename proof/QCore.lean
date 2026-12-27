@@ -721,6 +721,7 @@ import QCore.SourceReviewObservations
 import QCore.SourceReviewStatusWitness
 import QCore.SourceRootAdmission
 import QCore.SourceTaskFailures
+import QCore.SourceTaskSharing
 import QCore.SourceTaskTrace
 import QCore.SourceValidation
 import QCore.Sr5Soundness
@@ -905,6 +906,7 @@ import QCore.Vectors.SourceReviewForIncrementOrderVectors
 import QCore.Vectors.SourceReviewObservationsVectors
 import QCore.Vectors.SourceReviewStatusWitnessVectors
 import QCore.Vectors.SourceTaskFailuresVectors
+import QCore.Vectors.SourceTaskSharingVectors
 import QCore.Vectors.SourceTaskTraceVectors
 import QCore.Vectors.StatementExpressionsVectors
 import QCore.Vectors.StdBufferVectors

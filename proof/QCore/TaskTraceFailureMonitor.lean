@@ -28,9 +28,18 @@ events before it, `Monitored` is a trace whose every event keeps its guard, and
   exactly as a returned Buffer does.
 * The order check is the unedited `TaskTraceFailures.checkOrder`.
 
-`Guard` still refuses writes, loans and loan returns. The backend join failure
-of CTP-7 is not in this alphabet: that run aborts, and its order rules are
-`QCore.TaskTraceJoinFailure`'s. -/
+Card TASK-TRACE-LOANS-WRITES admits the Buffer write and the shared read loan.
+
+* A read reports the value its generation holds, `current`: the one the last
+  allocation or write put there.
+* A loan opens while its borrower runs and before the borrower reads through it,
+  and it is returned once, after the borrower's join.
+* A generation with a loan out is not written, released or handed over
+  (`Unlent`). The order check does not ask for this; `Guard` does.
+
+The backend join failure of CTP-7 is not in this alphabet: that run aborts, and
+its order rules are `QCore.TaskTraceJoinFailure`'s. A range write lease is not
+in it either, by constraint 15n. -/
 
 namespace QCore.TaskTraceFailureMonitor
 
@@ -42,9 +51,22 @@ open QCore.TaskTraceRelation (insertNat sortNats firstFailure)
 /-- No earlier event mentions the generation. -/
 def Fresh (t : List FEvent) (b : Nat) : Prop := ∀ e ∈ t, bufferOf e ≠ some b
 
-/-- The generation was allocated with this payload and is not yet released. -/
+/-- The value of `b` after one more event. -/
+def settles (b : Nat) (held : Option Nat) : FEvent → Option Nat
+  | .allocated _ c v => if c == b then some v else held
+  | .written _ c v => if c == b then some v else held
+  | _ => held
+
+/-- The value the last allocation or write of the generation put there. -/
+def current (t : List FEvent) (b : Nat) : Option Nat := t.foldl (settles b) none
+
+/-- The generation was allocated, holds this value and is not yet released. -/
 def Live (t : List FEvent) (b v : Nat) : Prop :=
-  (∃ k, FEvent.allocated k b v ∈ t) ∧ ∀ k, FEvent.dropped k b ∉ t
+  (∃ k w, FEvent.allocated k b w ∈ t) ∧ current t b = some v ∧ ∀ k, FEvent.dropped k b ∉ t
+
+/-- Every loan of the generation has been returned. -/
+def Unlent (t : List FEvent) (b : Nat) : Prop :=
+  ∀ c, FEvent.loaned c b ∈ t → FEvent.returned c b ∈ t
 
 /-- No earlier event is about the child. -/
 def Unborn (t : List FEvent) (c : Nat) : Prop := ∀ e ∈ t, subjectOf e ≠ some c
@@ -66,27 +88,31 @@ def _root_.QCore.TaskTraceFailures.FOutcome.carries : FOutcome → Option Nat
 def Guard (t : List FEvent) : FEvent → Prop
   | .allocated k b _ => Fresh t b ∧ Acting t k
   | .read k b v => Live t b v ∧ Acting t k
-  | .dropped k b => (∃ v, Live t b v) ∧ Acting t k
+  | .written k b _ => (∃ v, Live t b v) ∧ Unlent t b ∧ Acting t k
+  | .dropped k b => (∃ v, Live t b v) ∧ Unlent t b ∧ Acting t k
   | .spawned c _ => c ≠ 0 ∧ Unborn t c
   | .completed k o =>
       (∀ o', FEvent.completed k o' ∉ t) ∧ Acting t k ∧
-        ∀ b, o.carries = some b → ∃ v, Live t b v
+        ∀ b, o.carries = some b → (∃ v, Live t b v) ∧ Unlent t b
   | .joined c => c ≠ 0 ∧ Running t c ∧ ∃ o, FEvent.completed c o ∈ t
   | .allocationFailed k => Acting t k
   | .creationFailed _ => True
-  | .written _ _ _ => False
-  | .loaned _ _ => False
-  | .returned _ _ => False
+  | .loaned c b =>
+      (c ≠ 0 ∧ Running t c ∧ ∀ o, FEvent.completed c o ∉ t) ∧ (∃ v, Live t b v) ∧
+        (∀ v, FEvent.read c b v ∉ t) ∧ FEvent.loaned c b ∉ t ∧ FEvent.returned c b ∉ t
+  | .returned c b =>
+      FEvent.loaned c b ∈ t ∧ FEvent.joined c ∈ t ∧ FEvent.returned c b ∉ t ∧ ∃ v, Live t b v
 
 /-- Every event keeps its guard against the events before it. -/
 def Monitored (t : List FEvent) : Prop :=
   ∀ i e, t[i]? = some e → Guard (t.take i) e
 
 /-- What a finished trace owes: every generation released, every child joined,
-and the root's completion last. -/
+every loan returned, and the root's completion last. -/
 structure Closed (t : List FEvent) : Prop where
   released : ∀ k b v, FEvent.allocated k b v ∈ t → ∃ k', FEvent.dropped k' b ∈ t
   collected : ∀ c w, FEvent.spawned c w ∈ t → FEvent.joined c ∈ t
+  repaid : ∀ b, Unlent t b
   rooted : ∃ body o, t = body ++ [.completed 0 o]
 
 theorem monitored_nil : Monitored [] := by
@@ -296,26 +322,35 @@ private theorem mention_live {i b : Nat} {e : FEvent} (h : t[i]? = some e)
     simp [bufferOf] at mention
     subst mention
     exact Or.inr ⟨v, g.1⟩
+  | written k b' v =>
+    simp [bufferOf] at mention
+    subst mention
+    exact Or.inr g.1
   | dropped k b' =>
     simp [bufferOf] at mention
     subst mention
     exact Or.inr g.1
+  | loaned c b' =>
+    simp [bufferOf] at mention
+    subst mention
+    exact Or.inr g.2.1
+  | returned c b' =>
+    simp [bufferOf] at mention
+    subst mention
+    exact Or.inr g.2.2.2
   | completed k o =>
     cases o with
     | buffer b' =>
       simp [bufferOf] at mention
       subst mention
-      exact Or.inr (g.2.2 b' rfl)
+      exact Or.inr (g.2.2 b' rfl).1
     | errorWithBuffer tag b' =>
       simp [bufferOf] at mention
       subst mention
-      exact Or.inr (g.2.2 b' rfl)
+      exact Or.inr (g.2.2 b' rfl).1
     | error tag => simp [bufferOf] at mention
     | unit => simp [bufferOf] at mention
     | i32 v => simp [bufferOf] at mention
-  | loaned _ _ => exact g.elim
-  | returned _ _ => exact g.elim
-  | written _ _ _ => exact g.elim
   | allocationFailed _ => simp [bufferOf] at mention
   | creationFailed _ => simp [bufferOf] at mention
   | spawned _ _ => simp [bufferOf] at mention
@@ -324,7 +359,7 @@ private theorem mention_live {i b : Nat} {e : FEvent} (h : t[i]? = some e)
 private theorem mention_after_allocation {i b : Nat} {e : FEvent} (h : t[i]? = some e)
     (mention : bufferOf e = some b) :
     ∃ j k v, j ≤ i ∧ t[j]? = some (.allocated k b v) := by
-  rcases mention_live mon h mention with ⟨k, v, rfl⟩ | ⟨v, ⟨k, hk⟩, _⟩
+  rcases mention_live mon h mention with ⟨k, v, rfl⟩ | ⟨_, ⟨k, v, hk⟩, _⟩
   · exact ⟨i, k, v, Nat.le_refl i, h⟩
   · obtain ⟨j, lt, hj⟩ := mem_take hk
     exact ⟨j, k, v, Nat.le_of_lt lt, hj⟩
@@ -332,14 +367,16 @@ private theorem mention_after_allocation {i b : Nat} {e : FEvent} (h : t[i]? = s
 private theorem no_mention_after_release {i j k b : Nat} {e : FEvent}
     (hj : t[j]? = some (.dropped k b)) (h : t[i]? = some e)
     (mention : bufferOf e = some b) (lt : j < i) : False := by
-  rcases mention_live mon h mention with ⟨k', v, rfl⟩ | ⟨v, _, held⟩
+  rcases mention_live mon h mention with ⟨k', v, rfl⟩ | ⟨v, _, _, held⟩
   · exact (mon i _ h).1 _ (take_mem hj lt) rfl
   · exact held k (take_mem hj lt)
 
-/-- Every event about a child other than its creation finds the child running. -/
+/-- Every event about a child other than its creation finds the child running,
+but for a loan's return, which finds it joined. -/
 private theorem about_running {i c : Nat} {e : FEvent} (h : t[i]? = some e)
     (about : subjectOf e = some c) :
-    (∃ w, e = .spawned c w) ∨ Running (t.take i) c := by
+    (∃ w, e = .spawned c w) ∨ Running (t.take i) c ∨
+      (isReturn e = true ∧ FEvent.joined c ∈ t.take i) := by
   have g := mon i e h
   cases e with
   | spawned c' w =>
@@ -349,39 +386,52 @@ private theorem about_running {i c : Nat} {e : FEvent} (h : t[i]? = some e)
   | joined c' =>
     simp [subjectOf] at about
     subst about
-    exact Or.inr g.2.1
+    exact Or.inr (Or.inl g.2.1)
   | allocated k b v =>
     simp [subjectOf] at about
     obtain ⟨nz, rfl⟩ := about
-    exact Or.inr (g.2 nz)
+    exact Or.inr (Or.inl (g.2 nz))
   | read k b v =>
     simp [subjectOf] at about
     obtain ⟨nz, rfl⟩ := about
-    exact Or.inr (g.2 nz)
+    exact Or.inr (Or.inl (g.2 nz))
+  | written k b v =>
+    simp [subjectOf] at about
+    obtain ⟨nz, rfl⟩ := about
+    exact Or.inr (Or.inl (g.2.2 nz))
   | dropped k b =>
     simp [subjectOf] at about
     obtain ⟨nz, rfl⟩ := about
-    exact Or.inr (g.2 nz)
+    exact Or.inr (Or.inl (g.2.2 nz))
   | completed k o =>
     simp [subjectOf] at about
     obtain ⟨nz, rfl⟩ := about
-    exact Or.inr (g.2.1 nz)
-  | loaned _ _ => exact g.elim
-  | returned _ _ => exact g.elim
-  | written _ _ _ => exact g.elim
+    exact Or.inr (Or.inl (g.2.1 nz))
+  | loaned c' b =>
+    simp [subjectOf] at about
+    subst about
+    exact Or.inr (Or.inl g.1.2.1)
+  | returned c' b =>
+    simp [subjectOf] at about
+    subst about
+    exact Or.inr (Or.inr ⟨rfl, g.2.1⟩)
   | allocationFailed k =>
     simp [subjectOf] at about
     obtain ⟨nz, rfl⟩ := about
-    exact Or.inr (g nz)
+    exact Or.inr (Or.inl (g nz))
   | creationFailed _ => simp [subjectOf] at about
 
 private theorem about_after_creation {i c : Nat} {e : FEvent} (h : t[i]? = some e)
     (about : subjectOf e = some c) :
     ∃ j w, j ≤ i ∧ t[j]? = some (.spawned c w) := by
-  rcases about_running mon h about with ⟨w, rfl⟩ | ⟨⟨w, hw⟩, _⟩
+  rcases about_running mon h about with ⟨w, rfl⟩ | ⟨⟨w, hw⟩, _⟩ | ⟨_, hr⟩
   · exact ⟨i, w, Nat.le_refl i, h⟩
   · obtain ⟨j, lt, hj⟩ := mem_take hw
     exact ⟨j, w, Nat.le_of_lt lt, hj⟩
+  · obtain ⟨r, before, hr⟩ := mem_take hr
+    obtain ⟨_, ⟨⟨w, hw⟩, _⟩, _⟩ := mon r _ hr
+    obtain ⟨j, lt, hj⟩ := mem_take hw
+    exact ⟨j, w, by omega, hj⟩
 
 private theorem creation_once {i j c w w' : Nat}
     (hi : t[i]? = some (.spawned c w)) (hj : t[j]? = some (.spawned c w'))
@@ -397,18 +447,25 @@ private theorem creation_eq {i j c w w' : Nat}
 
 private theorem no_activity_after_join {i j c : Nat} {e : FEvent}
     (hj : t[j]? = some (.joined c)) (h : t[i]? = some e)
-    (about : subjectOf e = some c) (lt : j < i) : False := by
-  rcases about_running mon h about with ⟨w, rfl⟩ | ⟨_, open_⟩
+    (about : subjectOf e = some c) (lt : j < i) (own : isReturn e = false) : False := by
+  rcases about_running mon h about with ⟨w, rfl⟩ | ⟨_, open_⟩ | ⟨back, _⟩
   · exact (mon i _ h).2 _ (take_mem hj lt) rfl
   · exact open_ (take_mem hj lt)
+  · rw [own] at back
+    cases back
 
 private theorem completion_once {i j k : Nat} {o o' : FOutcome}
     (hi : t[i]? = some (.completed k o)) (hj : t[j]? = some (.completed k o'))
     (lt : i < j) : False :=
   (mon j _ hj).1 _ (take_mem hi lt)
 
-private theorem no_loan {i b k : Nat} (h : t[i]? = some (.loaned k b)) : False :=
-  mon i _ h
+private theorem loan_once {i j c b : Nat} (hi : t[i]? = some (.loaned c b))
+    (hj : t[j]? = some (.loaned c b)) (lt : i < j) : False :=
+  (mon j _ hj).2.2.2.1 (take_mem hi lt)
+
+private theorem return_once {i j c b : Nat} (hi : t[i]? = some (.returned c b))
+    (hj : t[j]? = some (.returned c b)) (lt : i < j) : False :=
+  (mon j _ hj).2.2.1 (take_mem hi lt)
 
 end Facts
 
@@ -476,6 +533,73 @@ private theorem payload_of_live {t : List FEvent} (mon : Monitored t) {b v k i :
     rw [h] at hj
     cases hj
     rfl
+
+private theorem current_from {b v : Nat} {t : List FEvent} (h : current t b = some v) :
+    (∃ k, FEvent.allocated k b v ∈ t) ∨ ∃ k, FEvent.written k b v ∈ t := by
+  have general : ∀ (t : List FEvent) (held : Option Nat), t.foldl (settles b) held = some v →
+      held = some v ∨ (∃ k, FEvent.allocated k b v ∈ t) ∨ ∃ k, FEvent.written k b v ∈ t := by
+    intro t
+    induction t with
+    | nil => intro held h; exact Or.inl h
+    | cons e rest ih =>
+      intro held h
+      rcases ih _ h with h | ⟨k, h⟩ | ⟨k, h⟩
+      · cases e <;> simp only [settles] at h
+        case allocated =>
+          split at h
+          · rename_i eq
+            cases h
+            rw [beq_iff_eq] at eq
+            subst eq
+            exact Or.inr (Or.inl ⟨_, List.mem_cons_self⟩)
+          · exact Or.inl h
+        case written =>
+          split at h
+          · rename_i eq
+            cases h
+            rw [beq_iff_eq] at eq
+            subst eq
+            exact Or.inr (Or.inr ⟨_, List.mem_cons_self⟩)
+          · exact Or.inl h
+        all_goals exact Or.inl h
+      · exact Or.inr (Or.inl ⟨k, List.mem_cons_of_mem _ h⟩)
+      · exact Or.inr (Or.inr ⟨k, List.mem_cons_of_mem _ h⟩)
+  rcases general t none h with h | h
+  · cases h
+  · exact h
+
+/-- The walk of the order check follows `current`. -/
+private theorem established_of_current {b : Nat} :
+    ∀ (rest before : List FEvent),
+      (∀ (i : Nat) k v, rest[i]? = some (.read k b v) →
+        current (before ++ rest.take i) b = some v) →
+      establishedReads b (current before b) rest = true := by
+  intro rest
+  induction rest with
+  | nil => intro before _; rfl
+  | cons e rest ih =>
+    intro before reads
+    have later := ih (before ++ [e]) (by
+      intro i k v h
+      have := reads (i + 1) k v (by simpa using h)
+      simpa [List.take_succ_cons] using this)
+    have step : current (before ++ [e]) b = settles b (current before b) e := by
+      simp [current]
+    rw [step] at later
+    cases e <;> simp only [establishedReads, settles] at later ⊢
+    case read k c v =>
+      split
+      · rename_i eq
+        rw [beq_iff_eq] at eq
+        subst eq
+        have := reads 0 k v (by simp)
+        simp only [List.take_zero, List.append_nil] at this
+        simp [this] at later ⊢
+        exact later
+      · exact later
+    case allocated => split <;> simp_all
+    case written => split <;> simp_all
+    all_goals exact later
 
 private theorem root_completion_last {t : List FEvent} (mon : Monitored t) (closed : Closed t)
     {p : FEvent → Bool} (reads : ∀ e, p e = true ↔ ∃ o, e = .completed 0 o) :
@@ -556,26 +680,28 @@ theorem monitored_closed_trace_is_ordered {t : List FEvent}
   -- 8: a read reports the allocated payload
   · unfold payloadFlag
     refine List.any_eq_false.mpr fun b _ => ?_
-    have unwritten : t.any (isWriteOf b) = false := by
-      refine List.any_eq_false.mpr fun e he => ?_
-      obtain ⟨i, hi⟩ := mem_at he
-      cases e <;> simp [isWriteOf]
-      exact (mon i _ hi).elim
-    rw [unwritten]
-    simp only [Bool.false_eq_true, ite_false]
     split
-    · rename_i payload hp
-      rw [List.any_eq_true]
-      rintro ⟨e, he, bad⟩
-      obtain ⟨i, hi⟩ := mem_at he
-      cases e <;> simp at bad
-      rename_i k b' v
-      obtain ⟨rfl, ne⟩ := bad
-      obtain ⟨⟨⟨k', hk⟩, _⟩, _⟩ := mon i _ hi
-      obtain ⟨j, _, hj⟩ := mem_take hk
-      rw [payload_of_live mon hj] at hp
-      exact ne (by simpa using hp)
-    · simp
+    · -- written: the walk
+      have walk : establishedReads b none t = true :=
+        established_of_current t [] fun i k v h => by simpa using (mon i _ h).1.2.1
+      simp [walk]
+    · rename_i unwritten
+      split
+      · rename_i payload hp
+        rw [List.any_eq_true]
+        rintro ⟨e, he, bad⟩
+        obtain ⟨i, hi⟩ := mem_at he
+        cases e <;> simp at bad
+        rename_i k b' v
+        obtain ⟨rfl, ne⟩ := bad
+        obtain ⟨⟨_, holds, _⟩, _⟩ := mon i _ hi
+        rcases current_from holds with ⟨k', hk⟩ | ⟨k', hk⟩
+        · obtain ⟨j, _, hj⟩ := mem_take hk
+          rw [payload_of_live mon hj] at hp
+          exact ne (by simpa using hp)
+        · refine unwritten (List.any_eq_true.mpr ⟨_, List.mem_of_mem_take hk, ?_⟩)
+          simp [isWriteOf]
+      · simp
   -- 9: one release per generation
   · unfold duplicateReleaseFlag
     refine List.any_eq_false.mpr fun b _ => ?_
@@ -653,7 +779,7 @@ theorem monitored_closed_trace_is_ordered {t : List FEvent}
       intro i e j e' hi pe hj pe' lt
       obtain rfl := join_of pe
       obtain rfl := join_of pe'
-      exact no_activity_after_join mon hi hj rfl lt)
+      exact no_activity_after_join mon hi hj rfl lt rfl)
     simp only [decide_eq_true_eq]
     omega
   -- 16: every child is joined
@@ -698,13 +824,50 @@ theorem monitored_closed_trace_is_ordered {t : List FEvent}
       obtain ⟨e', he', pe'⟩ := mem_positions.mp (head_mem ha)
       obtain rfl := join_of pe'
       exact no_activity_after_join mon he' he (about_of pe.1) (by simpa using lt)
+        (by simpa using pe.2)
     · simp
-  -- 19: no loans at all
+  -- 19: a loan is opened before its reads and returned once, after the join
   · unfold loanFlag
     refine List.any_eq_false.mpr fun e he => ?_
     obtain ⟨i, hi⟩ := mem_at he
-    cases e <;> simp
-    exact (no_loan mon hi).elim
+    cases e <;> simp only [Bool.false_eq_true, not_false_eq_true]
+    rename_i c b
+    have opened : positions t (isLoanEventOf c b) = [i] := by
+      refine eq_singleton (mem_positions.mpr ⟨_, hi, by simp [isLoanEventOf]⟩)
+        (positions_le_one ?_)
+      intro i e j e' hi pe hj pe' lt
+      obtain rfl : e = .loaned c b := by simpa [isLoanEventOf] using pe
+      obtain rfl : e' = .loaned c b := by simpa [isLoanEventOf] using pe'
+      exact loan_once mon hi hj lt
+    have early : (positions t (isReadBy c b)).any (fun index => index < i) = false := by
+      refine List.any_eq_false.mpr fun j hj => ?_
+      obtain ⟨e', read, pe⟩ := mem_positions.mp hj
+      cases e' <;> simp [isReadBy] at pe
+      obtain ⟨rfl, rfl⟩ := pe
+      intro lt
+      exact (mon i _ hi).2.2.1 _ (take_mem read (by simpa using lt))
+    simp only [opened, List.headD_cons, early, Bool.false_or]
+    split
+    · rename_i a ha
+      obtain ⟨e', he', pe'⟩ := mem_positions.mp (head_mem ha)
+      obtain rfl := join_of pe'
+      obtain ⟨r, hr⟩ := mem_at (closed.repaid b c he)
+      have back : positions t (isReturnEventOf c b) = [r] := by
+        refine eq_singleton (mem_positions.mpr ⟨_, hr, by simp [isReturnEventOf]⟩)
+          (positions_le_one ?_)
+        intro i e j e' hi pe hj pe' lt
+        obtain rfl : e = .returned c b := by simpa [isReturnEventOf] using pe
+        obtain rfl : e' = .returned c b := by simpa [isReturnEventOf] using pe'
+        exact return_once mon hi hj lt
+      obtain ⟨j, lt, hj⟩ := mem_take (mon r _ hr).2.1
+      have same : j = a := by
+        rcases Nat.lt_trichotomy j a with lt | eq | gt
+        · exact (no_activity_after_join mon hj he' rfl lt rfl).elim
+        · exact eq
+        · exact (no_activity_after_join mon he' hj rfl gt rfl).elim
+      simp [back]
+      omega
+    · simp
   -- 20: the root's completion is unique and last
   · unfold rootResultFlag
     exact root_completion_last mon closed fun e => by
@@ -716,15 +879,17 @@ theorem every_trace_is_attributable (t : List FEvent) :
   refine List.any_eq_false.mpr fun e he => ?_
   cases e <;> simp [actorOf]
 
-/-- The events a run may repeat: a read, and a refused attempt. A trace holds no
+/-- The events a run may repeat: a read, a write of the same value, and a refused
+attempt. A trace holds no
 attempt number, so two refusals by one task look the same. -/
 def mayRepeat : FEvent → Bool
   | .read _ _ _ => true
+  | .written _ _ _ => true
   | .allocationFailed _ => true
   | .creationFailed _ => true
   | _ => false
 
-/-- No read and no refused attempt occurs twice. -/
+/-- No read, write or refused attempt occurs twice. -/
 def repeatsNothing (t : List FEvent) : Bool :=
   t.all fun event => !mayRepeat event || t.countP (· == event) == 1
 
@@ -768,14 +933,14 @@ private theorem two_counted {p : FEvent → Bool} :
         rw [List.countP_cons]
         omega
 
-/-- In a monitored trace only a read or a refused attempt can occur twice. -/
+/-- In a monitored trace only a read, a write or a refused attempt can occur
+twice. -/
 theorem monitored_single_occurrences_are_distinct {t : List FEvent} (mon : Monitored t)
     (single : repeatsNothing t = true) : hasDuplicate t = false := by
   cases dup : hasDuplicate t with
   | false => rfl
   | true =>
     obtain ⟨i, j, e, lt, hi, hj⟩ := duplicate_positions dup
-    have g := mon j e hj
     have two := two_counted (p := (· == e)) lt hi (by simp) hj (by simp)
     have one := List.all_eq_true.mp single _ (List.mem_iff_getElem?.mpr ⟨i, hi⟩)
     have once : mayRepeat e = true → False := by
@@ -787,14 +952,14 @@ theorem monitored_single_occurrences_are_distinct {t : List FEvent} (mon : Monit
     | allocated k b v => exact allocation_once mon hi hj lt
     | dropped k b => exact no_mention_after_release mon hi hj rfl lt
     | spawned c w => exact creation_once mon hi hj lt
-    | joined c => exact no_activity_after_join mon hi hj rfl lt
+    | joined c => exact no_activity_after_join mon hi hj rfl lt rfl
     | completed k o => exact completion_once mon hi hj lt
     | read k b v => exact once rfl
     | allocationFailed k => exact once rfl
     | creationFailed w => exact once rfl
-    | written _ _ _ => exact g.elim
-    | loaned _ _ => exact g.elim
-    | returned _ _ => exact g.elim
+    | written k b v => exact once rfl
+    | loaned c b => exact loan_once mon hi hj lt
+    | returned c b => exact return_once mon hi hj lt
 
 /-- The F02 reference check, decided for monitored, closed traces: class 2
 (two indistinguishable occurrences) or admitted, and nothing else. -/
