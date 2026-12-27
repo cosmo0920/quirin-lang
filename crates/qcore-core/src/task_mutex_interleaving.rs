@@ -29,17 +29,27 @@
 //! * a `Lock` is performed only while no guard holds the generation;
 //! * a `Join` is performed only after the child's `Complete`.
 //!
-//! [`covered_interleavings`] enumerates every one of them, for the normal path
-//! and for the failure path of every fallible site, and requires
-//! [`check_task_mutex_share`] to admit each. It refuses when one is refused,
-//! when some order reaches a point at which no task can continue, and when
-//! there are more than [`MAX_INTERLEAVINGS`]. The Lean twin is
-//! `QCore.TaskMutexInterleaving`: `everyInterleavingIsExplored` says that no
-//! interleaving is missed, so `everyInterleavingIsAdmitted`.
+//! [`covered_interleavings`] establishes, for the normal path and for the
+//! failure path of every fallible site, that [`check_task_mutex_share`] admits
+//! each of them. There are two grounds, and [`Ground`] says which one a path
+//! has:
+//!
+//! * [`check_discipline`] admits the path. `QCore.TaskMutexAdmission`'s
+//!   `everyOrderOfADisciplinedPathIsAdmitted` then covers every interleaving,
+//!   for a path of any size. The enumeration is still run when it fits in
+//!   [`MAX_INTERLEAVINGS`], as an independent check of the same statement, and
+//!   a disagreement refuses the program.
+//! * The enumeration alone, for a path the discipline refuses. Each
+//!   interleaving is checked; a refused one, a point at which no task can
+//!   continue, or more than [`MAX_INTERLEAVINGS`] refuse the program. The Lean
+//!   twin is `QCore.TaskMutexInterleaving`: `everyInterleavingIsExplored` says
+//!   that no interleaving is missed, so `everyInterleavingIsAdmitted`.
+//!
+//! [`emit_task_mutex_disciplined_c11`] accepts the first ground only.
 //!
 //! # What that does not say
 //!
-//! It is a statement about one finite set of event orders. That the C program
+//! It is a statement about event orders. That the C program
 //! performs only those orders is a premise: C11 gives a program whose
 //! conflicting accesses are ordered by its mutexes, creations and joins an
 //! interleaving semantics, and each statement is taken to perform the event it
@@ -54,6 +64,7 @@ use crate::task_mutex_c_emit::{
     TaskMutexEmissionRefusal, TaskMutexOutcome, TaskMutexProgram, emit_without_turns,
     observed_line, plan, refused_line, result_line,
 };
+use crate::task_mutex_discipline::{DisciplineRefusal, check_discipline};
 use crate::task_mutex_share::{
     ComposedEvent, ComposedTask, TaskMutexShareCertificate, TaskMutexShareRefusal,
     check_task_mutex_share,
@@ -61,15 +72,15 @@ use crate::task_mutex_share::{
 
 const ROOT: ComposedTask = ROOT_TASK as ComposedTask;
 
-/// The most interleavings one program may have, over all its paths. Each is
-/// checked on its own, so the bound is on checking time. A program with more
-/// is refused and keeps its serial emission.
+/// The most interleavings that are enumerated for one program, over all its
+/// paths. Each is checked on its own, so the bound is on checking time. A path
+/// that does not fit in what is left of it is not enumerated: the discipline
+/// covers it, or the program is refused.
 pub const MAX_INTERLEAVINGS: usize = 20_000;
 
-/// The interleavings of one path, every one admitted.
+/// The interleavings of one path, enumerated and every one admitted.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct PathCoverage {
-    pub outcome: TaskMutexOutcome,
+pub struct Enumerated {
     pub interleavings: usize,
     /// How many of them pass a point at which a task's next event is a `Lock`
     /// of a generation another task holds.
@@ -79,13 +90,57 @@ pub struct PathCoverage {
     pub mediated_reaches: usize,
 }
 
+/// Why every interleaving of a path is admitted.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ground {
+    /// The path passes [`check_discipline`]. `cross_check` is the enumeration
+    /// that agreed, or `None` when the path has more interleavings than were
+    /// left to enumerate.
+    Discipline { cross_check: Option<Enumerated> },
+    /// The discipline refuses the path and the enumeration admits it.
+    Enumeration {
+        enumerated: Enumerated,
+        undisciplined: DisciplineRefusal,
+    },
+}
+
+/// One path and the ground on which its interleavings are covered.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PathCoverage {
+    pub outcome: TaskMutexOutcome,
+    /// The checked events of the path.
+    pub events: usize,
+    pub ground: Ground,
+}
+
+impl PathCoverage {
+    /// The enumeration, when it was run.
+    #[must_use]
+    pub const fn enumerated(&self) -> Option<Enumerated> {
+        match self.ground {
+            Ground::Discipline { cross_check } => cross_check,
+            Ground::Enumeration { enumerated, .. } => Some(enumerated),
+        }
+    }
+}
+
 /// Why no concurrent program is emitted.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum InterleavingRefusal {
     /// The serial backend's own gate: the certificates or the shape.
     Program(TaskMutexEmissionRefusal),
-    /// More than [`MAX_INTERLEAVINGS`].
-    OverBound { bound: usize },
+    /// The caller accepts the discipline only, and it does not hold.
+    Undisciplined {
+        outcome: TaskMutexOutcome,
+        refusal: DisciplineRefusal,
+    },
+    /// The discipline does not hold, and there are more interleavings than
+    /// [`MAX_INTERLEAVINGS`].
+    OverBound {
+        outcome: TaskMutexOutcome,
+        bound: usize,
+        undisciplined: DisciplineRefusal,
+    },
     /// After `performed`, work remains and no task can perform its next event.
     Stuck {
         outcome: TaskMutexOutcome,
@@ -99,7 +154,7 @@ pub enum InterleavingRefusal {
     },
 }
 
-/// The concurrent program and the interleavings checked for it.
+/// The concurrent program and the coverage of the interleavings it allows.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ConcurrentEmission {
     pub c_source: String,
@@ -279,7 +334,8 @@ fn paths(program: &TaskMutexProgram) -> impl Iterator<Item = (TaskMutexOutcome, 
     )
 }
 
-/// Check every interleaving of every path, or refuse the program.
+/// Establish that every interleaving of every path is admitted, or refuse the
+/// program.
 pub fn covered_interleavings(
     program: &TaskMutexProgram,
 ) -> Result<Vec<PathCoverage>, InterleavingRefusal> {
@@ -292,47 +348,75 @@ fn covered_within(
     check: impl Fn(&[ComposedEvent]) -> Result<TaskMutexShareCertificate, TaskMutexShareRefusal>,
 ) -> Result<Vec<PathCoverage>, InterleavingRefusal> {
     plan(program).map_err(InterleavingRefusal::Program)?;
-    // Counted first, so that a program over the bound is refused before any
-    // of its interleavings is checked.
-    let mut total = 0usize;
-    for (outcome, trace) in paths(program) {
-        for_each_interleaving(trace, |performed, reached| {
-            if reached == Reached::Stuck {
-                return Err(InterleavingRefusal::Stuck {
-                    outcome,
-                    performed: performed.to_vec(),
-                });
-            }
-            total += 1;
-            if total > bound {
-                return Err(InterleavingRefusal::OverBound { bound });
-            }
-            Ok(())
-        })?;
-    }
+    let mut left = bound;
     let mut coverage = Vec::new();
     for (outcome, trace) in paths(program) {
-        let mut path = PathCoverage {
-            outcome,
-            interleavings: 0,
-            contended: 0,
-            mediated_reaches: 0,
-        };
-        for_each_interleaving(trace, |interleaving, reached| {
-            let certificate =
-                check(interleaving).map_err(|refusal| InterleavingRefusal::Refused {
+        let enumerated = enumerated_within(outcome, trace, left, &check)?;
+        left -= enumerated.map_or(0, |enumerated| enumerated.interleavings);
+        let ground = match (check_discipline(trace), enumerated) {
+            (Ok(()), cross_check) => Ground::Discipline { cross_check },
+            (Err(undisciplined), Some(enumerated)) => Ground::Enumeration {
+                enumerated,
+                undisciplined,
+            },
+            (Err(undisciplined), None) => {
+                return Err(InterleavingRefusal::OverBound {
                     outcome,
-                    interleaving: interleaving.to_vec(),
-                    refusal,
-                })?;
-            path.interleavings += 1;
-            path.mediated_reaches += certificate.mediated_reaches.len();
-            path.contended += usize::from(reached == Reached::End { contended: true });
-            Ok(())
-        })?;
-        coverage.push(path);
+                    bound,
+                    undisciplined,
+                });
+            }
+        };
+        coverage.push(PathCoverage {
+            outcome,
+            events: trace.len(),
+            ground,
+        });
     }
     Ok(coverage)
+}
+
+/// Check every interleaving of one path, or `None` when there are more than
+/// `bound`. A stuck or refused one refuses the program, whatever the
+/// discipline says of the path.
+fn enumerated_within(
+    outcome: TaskMutexOutcome,
+    trace: &[ComposedEvent],
+    bound: usize,
+    check: &impl Fn(&[ComposedEvent]) -> Result<TaskMutexShareCertificate, TaskMutexShareRefusal>,
+) -> Result<Option<Enumerated>, InterleavingRefusal> {
+    // Counted first, so that no interleaving is checked of a path that has too
+    // many.
+    let mut total = 0usize;
+    let counted = for_each_interleaving(trace, |performed, reached| {
+        if reached == Reached::Stuck {
+            return Err(Some(performed.to_vec()));
+        }
+        total += 1;
+        if total > bound { Err(None) } else { Ok(()) }
+    });
+    match counted {
+        Ok(()) => {}
+        Err(None) => return Ok(None),
+        Err(Some(performed)) => return Err(InterleavingRefusal::Stuck { outcome, performed }),
+    }
+    let mut enumerated = Enumerated {
+        interleavings: 0,
+        contended: 0,
+        mediated_reaches: 0,
+    };
+    for_each_interleaving(trace, |interleaving, reached| {
+        let certificate = check(interleaving).map_err(|refusal| InterleavingRefusal::Refused {
+            outcome,
+            interleaving: interleaving.to_vec(),
+            refusal,
+        })?;
+        enumerated.interleavings += 1;
+        enumerated.mediated_reaches += certificate.mediated_reaches.len();
+        enumerated.contended += usize::from(reached == Reached::End { contended: true });
+        Ok(())
+    })?;
+    Ok(Some(enumerated))
 }
 
 /// Emit the program whose tasks run together, or refuse. The serial program of
@@ -341,8 +425,23 @@ pub fn emit_task_mutex_concurrent_c11(
     program: &TaskMutexProgram,
 ) -> Result<ConcurrentEmission, InterleavingRefusal> {
     let coverage = covered_interleavings(program)?;
-    let c_source = emit_without_turns(program).map_err(InterleavingRefusal::Program)?;
+    let enumerated = coverage.iter().all(|path| path.enumerated().is_some());
+    let c_source = emit_without_turns(program, enumerated).map_err(InterleavingRefusal::Program)?;
     Ok(ConcurrentEmission { c_source, coverage })
+}
+
+/// The same emission for a program every path of which passes
+/// [`check_discipline`]; any other is refused with the premise that fails. The
+/// compile option `concurrent_tasks` uses this one.
+pub fn emit_task_mutex_disciplined_c11(
+    program: &TaskMutexProgram,
+) -> Result<ConcurrentEmission, InterleavingRefusal> {
+    plan(program).map_err(InterleavingRefusal::Program)?;
+    for (outcome, trace) in paths(program) {
+        check_discipline(trace)
+            .map_err(|refusal| InterleavingRefusal::Undisciplined { outcome, refusal })?;
+    }
+    emit_task_mutex_concurrent_c11(program)
 }
 
 /// Why a run's lines are not one of the program's interleavings.

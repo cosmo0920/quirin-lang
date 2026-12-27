@@ -913,6 +913,7 @@ import QCore.Vectors.StdBufferVectors
 import QCore.Vectors.StructFieldArenaReturnVectors
 import QCore.Vectors.SubcommandCertificateRouteVectors
 import QCore.Vectors.SwitchConditionalVectors
+import QCore.Vectors.TaskMutexAdmissionVectors
 import QCore.Vectors.TaskMutexShareVectors
 import QCore.Vectors.TokenStepAdjacencyVectors
 import QCore.Vectors.TypeGroupNestedDeclaratorVectors

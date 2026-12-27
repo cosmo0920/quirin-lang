@@ -64,7 +64,8 @@ inductive TaskStatus where
   deriving DecidableEq, Repr
 
 /-- The part of `ScopedTaskLedger` that `check_task_mutex_share` uses and the
-custody kernel leaves out: identities, scopes, handles and completion. -/
+custody kernel leaves out: identities, scopes, handles and completion, and the
+rule that one creation declares a Buffer's share once. -/
 structure Ledger where
   tasks : TaskId → Option TaskStatus := fun t => if t = 0 then some .active else none
   acquired : List ResourceId := []
@@ -90,8 +91,9 @@ def ledgerStep (l : Ledger) (e : CEvent) : Option Ledger :=
         if l.innermost t == some (sc, t) && l.handles.all (fun h => h.2.2 != sc) then
           some { l with opened := l.opened.erase (sc, t) }
         else none
-    | .spawn p sc c _ =>
-        if l.innermost p == some (sc, p) && (l.tasks c).isNone then
+    | .spawn p sc c shares =>
+        if l.innermost p == some (sc, p) && (l.tasks c).isNone &&
+            decide (shares.map Share.buffer).Nodup then
           some { l with tasks := assign l.tasks c (some .active), handles := (c, p, sc) :: l.handles }
         else none
     | .complete c =>
@@ -370,7 +372,8 @@ theorem ledger_act {body : TaskId → List CEvent} {w w' : World} {e : CEvent} {
       constructor <;> simp only [World.isLive, Sync.advance] at * <;> grind
     · have i1 : l.innermost 0 = some (sc, 0) := by simp [Ledger.innermost, r7, h3]
       refine ⟨_, by
-        simp only [i1, r2 c h1 h2, Option.isNone_none, beq_self_eq_true, Bool.and_true, ite_true]
+        simp only [i1, r2 c h1 h2, h4, Option.isNone_none, beq_self_eq_true, Bool.and_true,
+          decide_true, ite_true]
         rfl, ?_⟩
       have done := inv.completed c
       constructor <;> simp only [World.isLive, Sync.advance, assign] at * <;> grind
@@ -2046,5 +2049,9 @@ theorem eachPremiseIsNeeded :
       (disciplined guardOfAnotherGeneration = false ∧
         someOrderRefused guardOfAnotherGeneration = true) := by
   decide +kernel
+
+/-- The two decisions `task_mutex_discipline.vectors.json` binds to
+`check_discipline` and `check_task_mutex_share`. -/
+def decisions (path : List CEvent) : Bool × Bool := (disciplined path, admits path)
 
 end QCore.TaskMutexAdmission
