@@ -6,7 +6,7 @@
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "3f2dd1476f8df9e77aaca43c621a48c82ccc1f8d7a76c24a2d93dc45b6f81115",
+      "source_sha256": "9cc1a16df0a297c42bb7a2fdef8eb15dbe65b8732c7f6760766703f9f1aab8ba",
       "verdict": "Unknown"
     },
     "a_callee_that_keeps_the_address_has_no_summary#02": {
@@ -17,7 +17,7 @@
       ],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "73f749750b7d6d436c4a8b11e94d296e02f1b4a4446882528202a6cfc058dda6",
+      "source_sha256": "75a8b3e46a35e96d34b33a4c8ba9e02c5f6dd4a761d79bf8585a6935abf8f15e",
       "verdict": "Unknown"
     },
     "a_callee_that_keeps_the_address_has_no_summary#03": {
@@ -26,7 +26,7 @@
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "166cf800bbdfeba2b0d41320affa6e18706819b19e337472f25c27341aee0110",
+      "source_sha256": "dd55032b60596c6df7d87abf20625415786707a07cd11e75ccba80a26ec858ae",
       "verdict": "Safe"
     },
     "a_callee_that_keeps_the_address_has_no_summary#04": {
@@ -35,7 +35,7 @@
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "34c1d3be92de353f6e1b8789fd3c31e970b88ad7c375f62095730ca078a71cbb",
+      "source_sha256": "24eca46c1606780fe1cf2c5a1ffabe8508acb9bfe07f70d9ec0c45f9e2bb0acf",
       "verdict": "Safe"
     },
     "a_kept_cell_address_is_undecided#01": {
@@ -46,7 +46,7 @@
       ],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "cfd75e608dfe07612fabc2e17a90d093a8fc9244673c0a2a38cdb64bfd6501e8",
+      "source_sha256": "6fe4c24f6a9903ada99d8116f8a5ad4647009df69559a07364fa0e0937e2f1e1",
       "verdict": "Unknown"
     },
     "a_kept_cell_address_is_undecided#02": {
@@ -57,7 +57,7 @@
       ],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "99f07a1e69ae420fd6b2bfdcffbdbd74242c748071882d239f72aa3d9406661c",
+      "source_sha256": "c3887bce4dad4378232b3d79f793d5c6413de8377a1e8c5b2d3f0a31d87d3367",
       "verdict": "Unknown"
     },
     "a_kept_cell_address_is_undecided#03": {
@@ -68,7 +68,7 @@
       ],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "ff45cc19d3d2c790e67a6aaea8cce4c809adf062b6a1047f9343c85bea25b3e4",
+      "source_sha256": "59312dc82573a83a1a9ce15a669e7f073dc13497299f9b3a1194fd32483d577a",
       "verdict": "Unknown"
     },
     "a_kept_cell_address_is_undecided#04": {
@@ -79,7 +79,7 @@
       ],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "d6325c89f629cc8b048afa3861d417bf5fbf42c2656cc6f2b343a0e55f3ecd91",
+      "source_sha256": "6832e96c7ab803ff7595610bcf9479a778fb5eb1bd1db81ef2a4d764d5d94318",
       "verdict": "Unknown"
     },
     "a_kept_cell_address_is_undecided#05": {
@@ -90,7 +90,7 @@
       ],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "d77dafe76be12f2ab3041a4ac6d3ba3532dba85a5979fa0835c4803076d33eaf",
+      "source_sha256": "6fc55f965b6bfb58611c0569fbcec06ce52ad2f397deece8b3ac7ebb202ca691",
       "verdict": "Unknown"
     },
     "a_kept_cell_address_is_undecided#06": {
@@ -101,7 +101,7 @@
       ],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "5bf898f3cdd4ecd65df2637d02228803ddf6be2e32034ada336e42286fba0440",
+      "source_sha256": "1f754fabdf53db67c3ceb7f5788de686de6dfbbeedbeb6df2904676fec3995f2",
       "verdict": "Unknown"
     },
     "a_kept_cell_address_is_undecided#07": {
@@ -112,7 +112,7 @@
       ],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "24a8df92e065a0dfc2ec29b93efdbe8ce1ee9d1de6e7d320f91d3fadcbeeed86",
+      "source_sha256": "87f74189414c50f6893a590f331e6bdc409248a7c663196f81dfd8169bf15c64",
       "verdict": "Unknown"
     },
     "a_kept_cell_address_is_undecided#08": {
@@ -124,7 +124,7 @@
       ],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "120f3b70c5b791706018ea9e60e2732090fc0ce708f75f25c00d6dfa2191267d",
+      "source_sha256": "bcd6268fedcad286e6686e329c4c3dd48fab4a9edf08c1dd27b84de49af88d08",
       "verdict": "Unknown"
     },
     "a_kept_cell_address_is_undecided#09": {
@@ -136,7 +136,7 @@
       ],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "35a9b7ccaeeb2ae466f1f041148ffac5f3ace4b7ee57cc0d27b3f5342d52f475",
+      "source_sha256": "9bc88ba3f99a41fd7fb4bcfc9a9f369b68a6768ff32d270f523275a37d5c0645",
       "verdict": "Unknown"
     },
     "a_kept_cell_address_is_undecided#10": {
@@ -149,7 +149,7 @@
       ],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "87c1e83bb3b7aa2541e392ca23b0cd4b9beda5fc7a98140e8cddbdce150b5c6a",
+      "source_sha256": "f5a600257366711de3cace16abd7acc6bb0e6a775771071dc0b8ed7efe4dbaa1",
       "verdict": "Unknown"
     },
     "a_kept_cell_address_is_undecided#11": {
@@ -161,7 +161,7 @@
       ],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "922af064eeb73116b9b5ede92ab39493ce3901bc0804700f8039ecc60e52f9a2",
+      "source_sha256": "ee3f49670775d8f3d54f79aef8305a18e09a6425314253f8f14115c8bb583416",
       "verdict": "Unknown"
     },
     "a_kept_cell_address_is_undecided#12": {
@@ -172,7 +172,7 @@
       ],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "f9602018092432e1386a610b5d36e60fede58adf3e521e02dafd8c140b8bc7d7",
+      "source_sha256": "1d722c33ce46631e88d46ee0b557ce4b1d0423d0af6282564d12d408880e67fe",
       "verdict": "Unknown"
     },
     "a_kept_cell_address_is_undecided#13": {
@@ -183,7 +183,7 @@
       ],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "6c5cde637bbe8d66249704406050bcdf9e9f20fe50d43a95bf89188ef31d7c73",
+      "source_sha256": "d562bbe6731569e36fcf9f23096fe5130f80932cb97e3378f208ccdeded7aef9",
       "verdict": "Unknown"
     },
     "a_kept_cell_address_is_undecided#14": {
@@ -194,7 +194,7 @@
       ],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "d2f3e95b5734fbe631371a5b4f506ef6f4e9e4cc8522f5a640188143f85d72c4",
+      "source_sha256": "0138dacaf9c31df88068a79852c6b829cd0269bd145f391ffd80cc47f9bda0aa",
       "verdict": "Unknown"
     },
     "a_kept_counter_address_is_undecided#01": {
@@ -205,7 +205,7 @@
       ],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "d763014a6a0d77ec4608b50b547458e6e2e4dedcf0eed69c3050c5530adce4cc",
+      "source_sha256": "282162664b5bf6c12110747b0a57c6d4c8a2c3e49b2a35f2c6e2ebc06907ab41",
       "verdict": "Unknown"
     },
     "a_kept_counter_address_is_undecided#02": {
@@ -216,7 +216,7 @@
       ],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "da6771acba85c468f534a219e74b41d43419e75100dbf09a9d4e7ad1652b0eb3",
+      "source_sha256": "62d7cb58c0087767fdeb63f1646fe9950da6eeae2e2c575a75abc236fe7b3e48",
       "verdict": "Unknown"
     },
     "a_kept_counter_address_is_undecided#03": {
@@ -227,7 +227,7 @@
       ],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "dbcd8c27b1fef6083ffdb6d5253fcd5c437380e10fa58709f354b1f61af7af92",
+      "source_sha256": "04f6132c4651b64fa7bee1bbd70e6c29253427dcd5b0e317d7e0b01c1d0c45f7",
       "verdict": "Unknown"
     },
     "a_kept_counter_address_is_undecided#04": {
@@ -239,7 +239,7 @@
       ],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "0ecc791c8d2f4b4cbcf13044f9a4131e277cd76b4db451d87afb34ce5aab68f3",
+      "source_sha256": "7da5dfae636af50788fd04731f3fc4101eb951f1658e3791d79de6287bd8c2fe",
       "verdict": "Unknown"
     },
     "a_kept_counter_address_is_undecided#05": {
@@ -250,7 +250,7 @@
       ],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "44ee89f8272b08fb1437eee8ba85037dcfd73f15b9ebeba4591e444641ea442f",
+      "source_sha256": "0729db1f011768507a35d9ad6a2b9ae2acb8b971280faf97c400bd68f8abcd9e",
       "verdict": "Unknown"
     },
     "a_kept_counter_address_is_undecided#06": {
@@ -261,7 +261,7 @@
       ],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "bfa54ebbcc58809de7b65b340b83b1de3a1e09011d71162b00fe40be33397b3e",
+      "source_sha256": "d34c4a8f4a6e28824f7b83edd2f083534d82e84eab38f4608e3b8f520a43fd07",
       "verdict": "Unknown"
     },
     "a_kept_counter_address_is_undecided#07": {
@@ -272,7 +272,7 @@
       ],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "d3d421132ae88c5c3e9d09f638a0017d443939762e01be0b258b8f46ef9c6037",
+      "source_sha256": "0d5e4fbb00156ff1d4e3098985773b1e34c295a3dfe49073ec958fe55bb4d35a",
       "verdict": "Unknown"
     },
     "a_kept_counter_address_is_undecided#08": {
@@ -283,7 +283,7 @@
       ],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "122195a8c773392cba73511b2c5368ce50ce1488569925c735ac9e011c84c5af",
+      "source_sha256": "33590619a8b81308217ed08e36bd0fad12842585330c6a7cd18971a768cdc3ae",
       "verdict": "Unknown"
     },
     "a_kept_counter_address_is_undecided#09": {
@@ -295,7 +295,7 @@
       ],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "ce4a99cd798939e3faed74e347c0947b4c53c59707fbdabb9a22c43df2741946",
+      "source_sha256": "820654527143bb1e687258203767d6487e4efb60467d51ea6ff9590e2a197926",
       "verdict": "Unknown"
     },
     "a_kept_counter_address_is_undecided#10": {
@@ -307,7 +307,7 @@
       ],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "94b32a468267d41c4e594472ea18e2cb12db80d8f08d8cf2f73781a0b38e20cf",
+      "source_sha256": "0eccbd906d186e336f78e27557f682276284a39ddc598aa06e89329878abab1a",
       "verdict": "Unknown"
     },
     "a_kept_counter_address_is_undecided#11": {
@@ -318,7 +318,7 @@
       ],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "3717435c31da079b95e42c2b3dff7f2604f98930234ae61e17d55aa4ca33a42f",
+      "source_sha256": "f3b4ec42101aca6d3d206a16fc48ab4b7b065545ecf82ce46778ae10cb0afb64",
       "verdict": "Unknown"
     },
     "a_kept_counter_address_is_undecided#12": {
@@ -330,7 +330,7 @@
       ],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "f15ede3c501bd97a7de018c674d60b1f39ffde3b1a956560b8d6e405728345fe",
+      "source_sha256": "210c6da1306bca89fc6935ee7ddc6b9a2e7e140a8f79ed0ea98a01eca5ec807c",
       "verdict": "Unknown"
     },
     "a_kept_counter_address_is_undecided#13": {
@@ -342,7 +342,7 @@
       ],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "23070c7c297195ccd384df31b9b7df2d87409296222320af3fdc5c561afa6481",
+      "source_sha256": "3840ab2e928f49494bd88c5e7f9177335b35bc2e44e5bda75432a2918e2c7841",
       "verdict": "Unknown"
     },
     "a_kept_counter_address_is_undecided#14": {
@@ -354,7 +354,7 @@
       ],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "7ed0f33d7451eee4dd460fa91a78b4532a757b7ebbb7e749dd4bd4fd5914a20d",
+      "source_sha256": "2324e9d08fd213dd7fa87c6b105d106abc574f7c520f942d297e4a8ed926048a",
       "verdict": "Unknown"
     },
     "a_kept_counter_address_is_undecided#15": {
@@ -367,7 +367,7 @@
       ],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "2dd42ae1b477d4575c9189be03d4a5386622f0ba3504b8cc32a2652dbffba3a1",
+      "source_sha256": "7c34cf166138227ad31631017d34509db77b2bbe082b3473727b762c69ca7f96",
       "verdict": "Unknown"
     },
     "a_kept_counter_address_is_undecided#16": {
@@ -378,7 +378,7 @@
       ],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "a7b521a35af41265d0e4a20f2e80eb7bdbb1d15ab2174c9efcdab6e6b0b33a43",
+      "source_sha256": "b277c3a24460edb817a81c259ac14a7b25109fb85f3a590e02435592782c996c",
       "verdict": "Unknown"
     },
     "a_kept_counter_address_is_undecided#17": {
@@ -389,7 +389,7 @@
       ],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "af1ca0ca47c00a96a85ff3d5dffb3bf1d76bf5b9bc4212ff20eff935f0270385",
+      "source_sha256": "61df8b1c144b8a04ac9d780adda02b8b0db01aa7699bd97589bc9af8d09f0987",
       "verdict": "Unknown"
     },
     "a_kept_counter_address_is_undecided#18": {
@@ -401,7 +401,7 @@
       ],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "6376741b58f84935a792b195900e8f981213534e835b9909e4a23f54bf60a008",
+      "source_sha256": "50dff65fd9bac3bfcb92cd9f05a0cbc16ad1a581f19739563fabf5fbeaffb8e7",
       "verdict": "Unknown"
     },
     "a_kept_counter_address_is_undecided#19": {
@@ -413,7 +413,7 @@
       ],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "954d5bbff5ee4289ceb8b845c0022eb172d41e68e4c4ee6b3273237e306d20fa",
+      "source_sha256": "1b71dce0feae27cd6b60920e6a99363c5ca3585d7fa1342ce5187dddb8060f12",
       "verdict": "Unknown"
     },
     "a_kept_counter_address_is_undecided#20": {
@@ -425,7 +425,7 @@
       ],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "39865ab8e680c81ccd742cf458c5194f343485fb67dc9e5a5abfb703befbd5ae",
+      "source_sha256": "cbdd042afe14d59dfcfb55b60e20a2c7f582fbc4e6c1cb34aaeeb0245641051a",
       "verdict": "Unknown"
     },
     "a_kept_counter_address_is_undecided#21": {
@@ -437,7 +437,317 @@
       ],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "31c21f162eafc21d4a9531e1dfe9a48be5aeb5cf66bc057900260b04ef4425e3",
+      "source_sha256": "e7ae5abb936d6e3e16141a96b702bf827a5406a3784f6cc488476257d3c0c0dd",
+      "verdict": "Unknown"
+    },
+    "a_whole_record_is_read_through_its_declarations#01": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:counted users undecided: a store of a whole `R` may overwrite a counter"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "46668bb8e38e312932101ec1e0399e9c0a9eb5029298b73757b96bca4c964113",
+      "verdict": "Unknown"
+    },
+    "a_whole_record_is_read_through_its_declarations#02": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "83049ee095100dafbd0765565ea302de7c15e0e6e8a8550e3d455ab3037d94db",
+      "verdict": "Unknown"
+    },
+    "a_whole_record_is_read_through_its_declarations#03": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "5f5f4fd44eec3fb72eec0c719338d874cf718108b5536b10e67983e69180b5b6",
+      "verdict": "Safe"
+    },
+    "a_whole_record_is_read_through_its_declarations#04": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "4489d1ab17471c8cae6901597fc83a7d2483c532b108aadc5db0577290f8392f",
+      "verdict": "Safe"
+    },
+    "a_whole_record_is_read_through_its_declarations#05": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:counted users undecided: a store of a whole `struct r` may overwrite a counter"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "e9d48eb6979a0f12f6c2e20c3c098086730d68c9aef3f44480599baa58327638",
+      "verdict": "Unknown"
+    },
+    "a_whole_record_is_read_through_its_declarations#06": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "ad6e79f86f1dd5afc7f472002f934103f8933c63211eccf79b395fb8ea8814dd",
+      "verdict": "Unknown"
+    },
+    "a_whole_record_is_read_through_its_declarations#07": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "3777434abb9fb22e7260c725047a426ead0b03ed15263950bf46fe01cbe1ca84",
+      "verdict": "Safe"
+    },
+    "a_whole_record_is_read_through_its_declarations#08": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "bb7948f2a3bc7bfeb54272a914197bf0334aa39f22d07af3138c7f78c6d07533",
+      "verdict": "Safe"
+    },
+    "a_whole_record_is_read_through_its_declarations#09": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:counted users undecided: a store of a whole `struct r` may overwrite a counter"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "243bf9ca94c0f6e5a935281625b75e3f923724244de86e888248b40d80eb7eaa",
+      "verdict": "Unknown"
+    },
+    "a_whole_record_is_read_through_its_declarations#10": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "99b8cfd9de05035730836b72537955c44081b040c226747aab4f56581608dc0b",
+      "verdict": "Unknown"
+    },
+    "a_whole_record_is_read_through_its_declarations#11": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:descriptor cell `struct r (the whole record)` is not decided (descriptor-cell-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "3c4e79b5a841ebbc261a965404aca6bb6bd72ff01ee13e77f9a9fd0c255b7513",
+      "verdict": "Unknown"
+    },
+    "a_whole_record_is_read_through_its_declarations#12": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:call to uncontracted function `x_do`"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "929e647d7a0a72a76f7f32a8cf9fa16c550191aff23c40629173b3f13563e9ab",
+      "verdict": "Unknown"
+    },
+    "a_whole_record_is_read_through_its_declarations#13": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "aa13322d913c22ed034216219961c8d081ab4f388a103e7915124c17149e5d1d",
+      "verdict": "Safe"
+    },
+    "a_whole_record_is_read_through_its_declarations#14": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "88fc3d747a1c24395626af0dad6e1bc20df27e1a390babb02dc9ecf152acfe34",
+      "verdict": "Safe"
+    },
+    "a_whole_record_is_read_through_its_declarations#15": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "8eccfcb0a4a149bca4ff58c2e02c570744dcf7dbcb06d3b58f8753f1a05c9462",
+      "verdict": "Safe"
+    },
+    "a_whole_record_is_read_through_its_declarations#16": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "214f1ac925d62bece5e459a395f3a1f662841de0d8b0c4dcbad7626ebe71eb46",
+      "verdict": "Safe"
+    },
+    "a_whole_record_store_overwrites_the_declared_member#01": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:counted users undecided: a store of a whole `struct x_task` may overwrite a counter"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "bb2707ef077438e2cdcbf7f48151934c7396979db8d888555c2fb2d3252ccee5",
+      "verdict": "Unknown"
+    },
+    "a_whole_record_store_overwrites_the_declared_member#02": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:counted users undecided: a store of a whole `struct x_task` may overwrite a counter"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "2cb8e760bdf40ffa6f1bbc159e19e0489cfd3473ce1696159549eed738d94033",
+      "verdict": "Unknown"
+    },
+    "a_whole_record_store_overwrites_the_declared_member#03": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:counted users undecided: a store of a whole `struct x_task` may overwrite a counter"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "ce6e8c73d2dc3a257be58733cc28e8e684c187164664df3b370ae6795b570bd1",
+      "verdict": "Unknown"
+    },
+    "a_whole_record_store_overwrites_the_declared_member#04": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:counted users undecided: a store of a whole `struct x_task` may overwrite a counter"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "ec821061e85261248985031a3eff6ff656acb540bec3e9f3ed8d2fca8ae34f21",
+      "verdict": "Unknown"
+    },
+    "a_whole_record_store_overwrites_the_declared_member#05": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:counted users undecided: a store of a whole `struct x_task` may overwrite a counter"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "66e3c49a8c873e9dbded0f0d789c76fcb448f22111a8f1265beb019419cc399e",
+      "verdict": "Unknown"
+    },
+    "a_whole_record_store_overwrites_the_declared_member#06": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:counted users undecided: a store of a whole `struct x_task` may overwrite a counter"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "a456aba6750c2ecc48d83f939f0165ffa0f5ac8cb1367cd2048a0000efdfd47e",
+      "verdict": "Unknown"
+    },
+    "a_whole_record_store_overwrites_the_declared_member#07": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:counted users undecided: a store of a whole `struct x_task` may overwrite a counter"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "d17f364c7836ff2082c1773852c2f8cdc2390833d14b8d9badf5e79877b6cb81",
+      "verdict": "Unknown"
+    },
+    "a_whole_record_store_overwrites_the_declared_member#08": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:counted users undecided: a store of a whole `struct x_task` may overwrite a counter",
+        "unsupported:unmodeled expression may mutate a formal resource identity"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "749051209b91f74985248f0486fac1f879f83bb1a2d78ddcddcec53a6c27fa24",
+      "verdict": "Unknown"
+    },
+    "a_whole_record_store_overwrites_the_declared_member#09": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:counted users undecided: a store of a whole `struct x_task` may overwrite a counter"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "be107256ad3847c5986c0fee5da4da88332f9f60280ce5df61e384794cc64703",
+      "verdict": "Unknown"
+    },
+    "a_whole_record_store_overwrites_the_declared_member#10": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:counted users undecided: a store of a whole `struct x_task` may overwrite a counter",
+        "unsupported:counted-user operation `t -> users ++` on `t`, which is not a formal this function never rebinds"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "03181b4a54b4274e3341474ab57bf4cd0dce6bce929c08d27dc4a6f4774ffe58",
+      "verdict": "Unknown"
+    },
+    "a_whole_record_store_overwrites_the_declared_member#11": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:descriptor cell `struct x_chan (the whole record)` is not decided (descriptor-cell-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "12bd72565913ccb5480d5779b83bec09fa748df3efe55fe8f61b3eefbb2d39bb",
+      "verdict": "Unknown"
+    },
+    "a_whole_record_store_overwrites_the_declared_member#12": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:descriptor cell `struct x_chan (the whole record)` is not decided (descriptor-cell-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "a85a534d713ffa13b297c846059575cc39da10133aad38591effc2e0c2d0283d",
+      "verdict": "Unknown"
+    },
+    "a_whole_record_store_overwrites_the_declared_member#13": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:descriptor cell `struct x_chan (the whole record)` is not decided (descriptor-cell-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "f7a0e2c25543563cadd9fd8420723e593014075eb3688c02baf45b051baeee8c",
+      "verdict": "Unknown"
+    },
+    "a_whole_record_store_overwrites_the_declared_member#14": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:descriptor cell `struct x_chan (the whole record)` is not decided (descriptor-cell-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "b39832d3f204e92ddb4e101eb95ee0c6d420608e8258e0eef0fe07dd54bf0608",
       "verdict": "Unknown"
     },
     "an_address_that_is_accounted_for_keeps_its_answer#01": {
@@ -446,7 +756,7 @@
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "5218f44a66072c0f8ed08a4cb28f13af32fb85559ba318092fa3c7aa452afb61",
+      "source_sha256": "3b957c7b084d03b86a497d001780fa8f66466e85dc8bd0864a7e489305a79ef6",
       "verdict": "Safe"
     },
     "an_address_that_is_accounted_for_keeps_its_answer#02": {
@@ -455,7 +765,7 @@
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "d206272f4f5137c19541f765315343a633d602683ec7eb7cde2d0285c45fd8c3",
+      "source_sha256": "a9191521d7e9b5542cf1211b9d736c385cf7f35573129e9d11dbb9bb2a703d92",
       "verdict": "Safe"
     },
     "an_address_that_is_accounted_for_keeps_its_answer#03": {
@@ -464,7 +774,7 @@
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "a03f0d44da25cc78ee406a94c1ad2c155d22f0488538686d89afff0b2d68c704",
+      "source_sha256": "4d0f73911869400217efc770f900cc66531d8dab253bf647507d7ca7d8c1b7bb",
       "verdict": "Safe"
     },
     "an_address_that_is_accounted_for_keeps_its_answer#04": {
@@ -473,7 +783,7 @@
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "98e587e57d86b4463602eaacfd379a82465785b67fd7ea96c01d1b8bfcfcf11c",
+      "source_sha256": "e6bb17a4703cd7e359b5028c3cebe4a9a5be216b3925b90cc4cae8e195bdd0a8",
       "verdict": "Safe"
     },
     "an_address_that_is_accounted_for_keeps_its_answer#05": {
@@ -482,7 +792,7 @@
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "835332b60df1b5f604f808fe771e5abd0e8d1d94e28b1fd4aceaea39cac56467",
+      "source_sha256": "d180d793070a4cc2d3e1064e8db57b44efbb8a77126e1928b8e979a8b0e5f29d",
       "verdict": "Safe"
     },
     "an_address_that_is_accounted_for_keeps_its_answer#06": {
@@ -491,7 +801,7 @@
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "50257d3f4ad4a3967a535aacecb63b2e9d6b88ce8b22aa395657c714856f2839",
+      "source_sha256": "5e5ac48c2165c2535eaad8bb8681e298079c31db4f6cfb8133793b3c93f2ebba",
       "verdict": "Safe"
     },
     "an_address_that_is_accounted_for_keeps_its_answer#07": {
@@ -500,7 +810,7 @@
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "eb6177746a73a560cab58a73b813ba6cbaef082126828d961370d397dcba50cc",
+      "source_sha256": "fcd2614233f0c67a23c12b3ea87f097c5179ded6ceaeaf9d32cf3e4d896a14e6",
       "verdict": "Safe"
     },
     "an_address_that_is_accounted_for_keeps_its_answer#08": {
@@ -509,7 +819,7 @@
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "47d80110ce738bd7778d1532c3cd073f72eea83d8e0830436c7994fd750ec38f",
+      "source_sha256": "b0b70767fd9c880f1fc130ea5da88f7e3a53050fe73a567f2678279a81c0bfda",
       "verdict": "Safe"
     },
     "an_address_that_is_accounted_for_keeps_its_answer#09": {
@@ -518,7 +828,7 @@
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "66dcca703682125e51040bf0089fdb66ce5bfc91a270bd491466c0e05dafa351",
+      "source_sha256": "c5aa1b4da238183ae451ce0e23c7fbe01352183446d5a3877abc2339e98d6aa7",
       "verdict": "Safe"
     },
     "an_address_that_is_accounted_for_keeps_its_answer#10": {
@@ -527,7 +837,7 @@
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "d5a7bff7114016c81ceae914ed0baa99fea357b61a161fa22ca567b402ada21c",
+      "source_sha256": "1206c1dc4617b38d21fc9f2f00fa4c47b9fecaf194856b5b20120d69bd809793",
       "verdict": "Safe"
     },
     "an_address_that_is_accounted_for_keeps_its_answer#11": {
@@ -536,7 +846,7 @@
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "178fcb4d141ccdbaf09447fddd0ab797ea36d8140b6383db76441b51ede23790",
+      "source_sha256": "fab12ee68669295dc485bf2c5a8de091385616652bb3c0e71596a39ec44a5080",
       "verdict": "Safe"
     },
     "an_address_that_is_accounted_for_keeps_its_answer#12": {
@@ -545,7 +855,7 @@
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "b079e5ed177d5ae7cce800d24622dac739a537417ac7913f43f8ae43e10992af",
+      "source_sha256": "9d0643cd338942a6bdd59b2ea962642e4c6ab61a388f50b426eb2cde2a7badff",
       "verdict": "Safe"
     },
     "an_address_that_is_accounted_for_keeps_its_answer#13": {
@@ -554,7 +864,7 @@
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "4516a4d87be6d52beab1aa084e0328ce83a61d3bbb6120c216f9da5432681c9d",
+      "source_sha256": "b30da17ad5c455b0e1e94635746c31c1960485f8ca141c2a58fef60bfcd82c97",
       "verdict": "Safe"
     },
     "an_address_that_is_accounted_for_keeps_its_answer#14": {
@@ -563,7 +873,7 @@
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "b749b83393fc6ae771f8eed28059836ed671c44068096656050f55b1d5483e61",
+      "source_sha256": "2ac3d046d7f77a1023ecc45b134bd12ed8ca47c3ffc84c6c54cd05c55d50d7ab",
       "verdict": "Safe"
     },
     "an_address_that_is_accounted_for_keeps_its_answer#15": {
@@ -572,7 +882,7 @@
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "c85f9b47befca5a03229d5817e96fff89cb97d64a477792f5a9b7c988ca78998",
+      "source_sha256": "5935c7c73ac3181a09edb15c27a99702d8b49945fa4ebd70bddb23e06ec44178",
       "verdict": "Safe"
     },
     "an_address_that_is_accounted_for_keeps_its_answer#16": {
@@ -581,7 +891,7 @@
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "f884955cb4f7b9946dbc01aa81fb3ec81de30576de1016cf7cd70626dcf254c9",
+      "source_sha256": "8d169f33f88c6dbe48986c75b2cb4f101739c3f90507b1d9212d225df942a1a1",
       "verdict": "Safe"
     },
     "an_address_that_is_accounted_for_keeps_its_answer#17": {
@@ -590,7 +900,34 @@
       "diagnostics": [],
       "entry": "w",
       "rule_citation": null,
-      "source_sha256": "a067a1070a8cc8db2cd086b0c252f73d350ec1b76c1c6822733f1c923843411b",
+      "source_sha256": "b660ad34db8d65075d65b3ba2dee5206c0dda16a6b99b76db258cfd85e6c47c0",
+      "verdict": "Safe"
+    },
+    "an_address_that_is_accounted_for_keeps_its_answer#18": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "c22d7a299356d0fb095951adad7d0ca891190e7bd582cc6aba0d7c874b26b297",
+      "verdict": "Safe"
+    },
+    "an_address_that_is_accounted_for_keeps_its_answer#19": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "cd92ce191ad7a2301f684298aa6c1cf5cd9e7ef87b7d3afc85db2fb4d86bb95c",
+      "verdict": "Safe"
+    },
+    "an_address_that_is_accounted_for_keeps_its_answer#20": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "a96430acbac5ec73266c8c2e98ec9a4cdcdb4fb0f1d9a588ec7f58d8e98af705",
       "verdict": "Safe"
     }
   },

@@ -32,11 +32,13 @@
 //!
 //! Card **UNREAD-MEMBER-SPELLINGS** adds the address of a protocol member that
 //! is kept, or handed to anything but a declared position
-//! ([`super::declared_member_address`]): the member may be written through it.
+//! ([`super::declared_member_address`]): the member may be written through it;
+//! and an assignment of a whole record that has a protocol or embeds one that
+//! has, which overwrites its guard and cells.
 //!
-//! Not read here, as before: a store of the whole record, and a store rule 38c
-//! reads whose root is no tracked object (rule 38c's stated premise: writes
-//! through other names).
+//! Not read here, as before: a store rule 38c reads whose root is no tracked
+//! object (rule 38c's stated premise: writes through other names), and a
+//! record a callee fills (`memcpy`, `memset`).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -258,10 +260,28 @@ fn protocol_address(node: &Value, specs: &BTreeMap<String, Vec<ProtocolSpec>>) -
     write_in(&found, specs).map(|write| format!("&{}", write.what))
 }
 
+/// The record an assignment to `place` overwrites whole, when it has a declared
+/// protocol or embeds one that has.
+fn whole_record(
+    index: &StatementIndex,
+    place: &Value,
+    specs: &BTreeMap<String, Vec<ProtocolSpec>>,
+) -> Option<Write> {
+    index
+        .aggregates
+        .store_reaches(place, &|tag, _, _| {
+            tag.is_some_and(|tag| specs.contains_key(tag))
+        })
+        .then(|| Write {
+            read_as: None,
+            what: format!("{} (the whole record)", type_of(place).unwrap_or("?")),
+        })
+}
+
 /// Visit every assignment and step under `node`. `statement` is the whole
 /// expression statement `node` is an operand of through parentheses and
 /// commas only, when it is one.
-fn visit<'a>(
+pub(super) fn visit<'a>(
     node: &'a Value,
     statement: Option<&'a Value>,
     found: &mut dyn FnMut(&Value, &Value, Option<&Value>),
@@ -329,9 +349,11 @@ pub(super) fn settle(
     let body = &tokens[body];
     let specs = protocol_specs(contracts);
     let names = first_names(&specs);
-    if !body
-        .iter()
-        .any(|token| names.contains_key(token.text.as_str()))
+    // An assignment of a whole record names no member.
+    if names.is_empty()
+        || !body
+            .iter()
+            .any(|token| token.text == "=" || names.contains_key(token.text.as_str()))
     {
         return;
     }
@@ -351,7 +373,9 @@ pub(super) fn settle(
     let mut unread_writes = UnreadCellWrites::new();
     if let Some(index) = StatementIndex::read(&cfg.function) {
         visit(&index.function, None, &mut |node, place, statement| {
-            let Some(write) = protocol_write(place, &specs) else {
+            let Some(write) =
+                protocol_write(place, &specs).or_else(|| whole_record(&index, place, &specs))
+            else {
                 return;
             };
             let line = index.node_line(node).unwrap_or(0);

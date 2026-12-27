@@ -89,6 +89,65 @@
           }
         }
       ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 6,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "Shape",
+          "name": "shape"
+        }
+      ],
+      "lean_fn": "storeOf",
+      "lean_output_type": "Bool",
+      "name": "store",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": false,
+          "id": "scalar",
+          "input": {
+            "shape": "scalar"
+          }
+        },
+        {
+          "expected": false,
+          "id": "other",
+          "input": {
+            "shape": "other"
+          }
+        },
+        {
+          "expected": true,
+          "id": "direct",
+          "input": {
+            "shape": "direct"
+          }
+        },
+        {
+          "expected": true,
+          "id": "embedded",
+          "input": {
+            "shape": "embedded"
+          }
+        },
+        {
+          "expected": true,
+          "id": "embedded_array",
+          "input": {
+            "shape": "embeddedArray"
+          }
+        },
+        {
+          "expected": false,
+          "id": "embedded_other",
+          "input": {
+            "shape": "embeddedOther"
+          }
+        }
+      ]
     }
   ]
 }

@@ -507,13 +507,13 @@ mod tests {
         harness.finish();
     }
 
+    /// The table `store` is `tests/unread_member_spellings.rs`'s.
     #[test]
     fn the_shared_address_vectors_hold() {
         let vf = crate::decision_vectors::VectorFile::from_json(include_str!(
             "../tests/vectors/declared_member_address.vectors.json"
         ));
-        let mut harness = vf.harness();
-        harness.assert_table(
+        vf.assert_table(
             "address",
             |row| {
                 let used = match row.str("used") {
@@ -527,7 +527,6 @@ mod tests {
             },
             crate::decision_vectors::VectorRow::expected_bool,
         );
-        harness.finish();
     }
 
     /// Without Clang's tree every address but a declared actual counts.

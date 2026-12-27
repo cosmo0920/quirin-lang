@@ -38,4 +38,19 @@ theorem address_vectors_hold :
 
 theorem address_vectors_count : addressVectors.length = 8 := by decide
 
+def storeVectors : List (Shape × Bool) :=
+  [ (.scalar, false)
+  , (.other, false)
+  , (.direct, true)
+  , (.embedded, true)
+  , (.embeddedArray, true)
+  , (.embeddedOther, false)
+  ]
+
+theorem store_vectors_hold :
+    storeVectors.all (fun (a0, expected) => storeOf a0 == expected) = true := by
+  decide
+
+theorem store_vectors_count : storeVectors.length = 6 := by decide
+
 end QCore.Vectors.DeclaredMemberAddressVectors

@@ -36,7 +36,8 @@
 //!   number of parentheses, that no statement rebinds; any other operation is unattributed,
 //!   and every tracked count becomes undecided.
 //!   A use of the counter's address the pass cannot follow
-//!   ([`super::declared_member_address`]) undecides every count of the body.
+//!   ([`super::declared_member_address`]), and an assignment of a whole record
+//!   that holds one, undecide every count of the body.
 //! * **Exit clauses.** `resource_user_exit(p, R, D)` states that every return
 //!   of the value `R` has added `D` users to `p`'s object. A caller applies it,
 //!   forking on the value when the result is stored in a local that a later
@@ -90,7 +91,9 @@ use super::{
 #[path = "legacy_counted_loops.rs"]
 mod loops;
 
-use super::declared_member_address::{addresses, counter_of, declared_position};
+use super::declared_member_address::{
+    addresses, counter_of, counters_overwritten, declared_position,
+};
 use crate::declared_member_write::{
     Reading, member_write, reading, token_addresses, zero_comparisons,
 };
@@ -742,9 +745,10 @@ impl Unit<'_> {
             return Vec::new();
         };
         let counter = |name: &str| self.counters.contains(name);
-        if !self.tokens[body.0..body.1]
-            .iter()
-            .any(|token| counter(&token.text))
+        if self.counters.is_empty()
+            || !self.tokens[body.0..body.1]
+                .iter()
+                .any(|token| token.text == "=" || counter(&token.text))
         {
             return Vec::new();
         }
@@ -755,16 +759,24 @@ impl Unit<'_> {
             )
         };
         if let Some(index) = StatementIndex::read(function) {
-            return addresses(
+            let kept = addresses(
                 &index,
                 self.contracts,
                 &|place| counter_of(place, &counter),
                 false,
-            )
-            .into_iter()
-            .map(describe)
-            .collect();
+            );
+            let overwritten = counters_overwritten(&index, &counter);
+            return kept
+                .into_iter()
+                .map(describe)
+                .chain(overwritten.into_iter().map(|(line, record)| {
+                    let what = format!("a store of a whole `{record}` may overwrite a counter");
+                    (line, what)
+                }))
+                .collect();
         }
+        // A whole-record store needs Clang's types: without its tree rule 11f
+        // admits no aggregate copy.
         let (owned, origins) = self.fused(body);
         let texts = owned.iter().map(String::as_str).collect::<Vec<_>>();
         token_addresses(&texts, &counter, &|_| false, &|callee, position| {

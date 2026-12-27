@@ -35,6 +35,10 @@
 //! the whole body, because the pointer may be written through anywhere. A body
 //! that only reads through the pointer is refused as well.
 //!
+//! An assignment of a whole record that holds a declared member overwrites it
+//! without naming it too: [`counters_overwritten`], for the counters. The
+//! cell-write floor finds those of a protocol's record.
+//!
 //! **Limits.** An address that is no `&` of the member is not found: the
 //! record's own pointer converted to another type (`(int *) t`), and a union
 //! member sharing the storage.
@@ -44,7 +48,7 @@ use qcore_schemas::relational_post::RelationalOrigin;
 use serde_json::Value;
 
 use super::cell_frames_route::type_of;
-use super::cell_write_floor::segments;
+use super::cell_write_floor::{segments, visit};
 use crate::declared_member_write::{AddressUse, address_escapes};
 use crate::typed_access_path::{StatementIndex, with_indirect_call_unit};
 use crate::typed_c_ast::{children, kind};
@@ -196,6 +200,29 @@ pub(super) fn addresses(
     };
     walk.visit(&index.function, AddressUse::Kept);
     walk.found
+}
+
+/// The line and record type of every assignment in the body `index` holds that
+/// overwrites a whole record with a declared counter in it, or one not read.
+pub(super) fn counters_overwritten(
+    index: &StatementIndex,
+    counters: &dyn Fn(&str) -> bool,
+) -> Vec<(usize, String)> {
+    let mut found = Vec::new();
+    visit(&index.function, None, &mut |node, place, _| {
+        if index.aggregates.store_reaches(place, &|_, name, ty| {
+            let ty = ty["desugaredQualType"]
+                .as_str()
+                .or_else(|| ty["qualType"].as_str());
+            counters(name) && may_count(ty)
+        }) {
+            found.push((
+                index.node_line(node).unwrap_or(0),
+                type_of(place).unwrap_or("record").to_owned(),
+            ));
+        }
+    });
+    found
 }
 
 /// Whether a member of this type can be a user counter: a scalar. A member

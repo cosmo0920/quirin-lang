@@ -17,6 +17,10 @@ import QCore.Vectors.DeclaredMemberAddressVectors
 
 #print axioms QCore.Vectors.DeclaredMemberAddressVectors.address_vectors_hold
 #print axioms QCore.Vectors.DeclaredMemberAddressVectors.address_vectors_count
+#print axioms QCore.Vectors.DeclaredMemberAddressVectors.store_vectors_hold
+#print axioms QCore.Vectors.DeclaredMemberAddressVectors.store_vectors_count
+#print axioms QCore.DeclaredMemberAddress.an_unread_type_is_refused
+#print axioms QCore.DeclaredMemberAddress.an_admitted_store_writes_no_declared_member
 #print axioms QCore.DeclaredMemberAddress.an_admitted_address_is_read
 #print axioms QCore.DeclaredMemberAddress.a_kept_address_escapes
 #print axioms QCore.DeclaredMemberAddress.an_escaping_address_is_opaque

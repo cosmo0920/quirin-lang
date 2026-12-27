@@ -19,9 +19,12 @@
 //! At the base `int *u = &t->users; *u = 5;` was `Safe`: the address of a
 //! declared member is now refused unless it is dereferenced where it stands or
 //! handed to a callee whose declaration, and no body here, stands at that
-//! position. `Safe` here is `Safe` over synthetic trusted declarations and
+//! position. So was `*t = *o;`, an assignment of a whole record that holds one.
+//! `Safe` here is `Safe` over synthetic trusted declarations and
 //! promotes nothing; an `Unsafe` is provisional.
 
+#[path = "support/decision_vectors.rs"]
+mod decision_vectors;
 #[path = "support/verdict_lock.rs"]
 mod verdict_lock;
 
@@ -56,7 +59,8 @@ const DECLARATIONS: &str = "\
 void x_free(void *p); void x_look(void *p); void x_int(int k); \
 struct x_task { int users; int other; }; void x_use(struct x_task *t); \
 struct x_chan { int n[2]; int on; int other; }; void x_cells(struct x_chan *c); \
-struct x_hold { struct x_task *task; struct x_task in; int other; }; \
+struct x_hold { struct x_task *task; struct x_task in; struct x_task sub[2]; }; \
+struct x_unrel { int off; }; \
 struct x_box { struct x_chan ch; struct x_chan *cp; int other; }; \
 struct x_list { struct x_list *next; int len; }; \
 struct x_conf { struct x_list users; int other; }; \
@@ -160,7 +164,7 @@ fn outcome_unrecorded(body: &str) -> (&'static str, Vec<String>) {
 fn body(statement: &str) -> String {
     format!(
         "int w(struct x_task *t, struct x_task *o, struct x_hold *h, struct x_chan *p, \
-         struct x_box *c, struct x_conf *l, int k) {{ {statement} return 0; }}"
+         struct x_box *c, struct x_conf *l, struct x_unrel *r, int k) {{ {statement} return 0; }}"
     )
 }
 
@@ -239,6 +243,109 @@ fn a_kept_cell_address_is_undecided() {
     );
 }
 
+/// An assignment of a record that holds a declared member, at any depth.
+#[test]
+fn a_whole_record_store_overwrites_the_declared_member() {
+    expect_all(
+        &[
+            "*t = *o;",
+            "(*(t)) = *o;",
+            "t[0] = *o;",
+            "*(t + 1) = *o;",
+            "h->in = *o;",
+            "*h->task = *o;",
+            "h->sub[1] = h->sub[0];",
+            "k = (*t = *o).other;",
+            "{ struct x_task s; s = *o; k = s.other; }",
+            "t->users++; *t = *o;",
+        ],
+        |status, keys| status == "Unknown" && mentions(keys, "may overwrite a counter"),
+    );
+    expect_all(
+        &[
+            "*p = *c->cp;",
+            "c->ch = *p;",
+            "p[k] = *c->cp;",
+            "{ struct x_chan s; s = *p; k = s.other; }",
+        ],
+        |status, keys| status == "Unknown" && mentions(keys, CELL),
+    );
+}
+
+/// A record written as unnamed, through a typedef, or by a defined callee.
+#[test]
+fn a_whole_record_is_read_through_its_declarations() {
+    if !clang_available() {
+        return;
+    }
+    for (record, expected) in [
+        ("typedef struct { int users; int n; } R;", "Unknown"),
+        ("typedef struct { int left; int n; } R;", "Safe"),
+        (
+            "struct r { struct { int users; } in[2]; }; typedef struct r R;",
+            "Unknown",
+        ),
+        (
+            "struct r { struct { int left; } in[2]; }; typedef struct r R;",
+            "Safe",
+        ),
+        (
+            "typedef struct x_task Q; struct r { Q q; }; typedef struct r R;",
+            "Unknown",
+        ),
+        (
+            "typedef struct x_chan Q; struct r { Q q; }; typedef struct r R;",
+            "Unknown",
+        ),
+        (
+            "typedef struct x_unrel Q; struct r { Q q; }; typedef struct r R;",
+            "Safe",
+        ),
+        ("typedef int R;", "Safe"),
+    ] {
+        for text in [
+            "int w(R *a, R *b) { *a = *b; return 0; }",
+            "static void x_do(R *a, R *b) { *a = *b; } int w(R *a, R *b) { x_do(a, b); return 0; }",
+        ] {
+            let source = format!("{record} {text}");
+            let (status, keys) = outcome(&source);
+            assert_eq!(status, expected, "{source}: {keys:?}");
+        }
+    }
+}
+
+/// `QCore.DeclaredMemberAddress.storeReaches` over the shared shapes.
+#[test]
+fn the_shared_store_vectors_hold() {
+    if !clang_available() {
+        return;
+    }
+    let vf = decision_vectors::VectorFile::from_json(include_str!(
+        "vectors/declared_member_address.vectors.json"
+    ));
+    vf.assert_table(
+        "store",
+        |row| {
+            let record = match row.str("shape") {
+                "scalar" => "typedef int R;",
+                "other" => "typedef struct { int left; int n; } R;",
+                "direct" => "typedef struct { int n; int users; } R;",
+                "embedded" => "typedef struct { int n; struct x_task t; } R;",
+                "embeddedArray" => "typedef struct { struct { int users; } t[2]; } R;",
+                "embeddedOther" => "typedef struct { int n; struct x_unrel t; } R;",
+                other => panic!("unknown shape `{other}`"),
+            };
+            let source = format!("{record} int w(R *a, R *b) {{ *a = *b; return 0; }}");
+            match outcome(&source).0 {
+                "Safe" => false,
+                "Unknown" => true,
+                other => panic!("{source}: {other}"),
+            }
+        },
+        decision_vectors::VectorRow::expected_bool,
+    );
+}
+
 /// No summary of a body that keeps the address reaches its caller.
 #[test]
 fn a_callee_that_keeps_the_address_has_no_summary() {
@@ -283,6 +390,10 @@ fn an_address_that_is_accounted_for_keeps_its_answer() {
             "struct x_chan *s = &c->ch; k = s->other;",
             // A member of a counter's name that is no scalar.
             "x_len(&l->users);",
+            // A new object, and a record with no declared member.
+            "{ struct x_task s = *o; k = s.other; }",
+            "{ struct x_chan s = *p; k = s.other; }",
+            "{ struct x_unrel s; s = *r; k = s.off; }",
             "struct x_list *u = &l->users; u->len = 0;",
         ],
         |status, keys| status == "Safe" && keys.is_empty(),
@@ -311,6 +422,14 @@ fn verdict_lock_matches() {
                 a_kept_cell_address_is_undecided,
             ),
             (
+                "a_whole_record_store_overwrites_the_declared_member",
+                a_whole_record_store_overwrites_the_declared_member,
+            ),
+            (
+                "a_whole_record_is_read_through_its_declarations",
+                a_whole_record_is_read_through_its_declarations,
+            ),
+            (
                 "a_callee_that_keeps_the_address_has_no_summary",
                 a_callee_that_keeps_the_address_has_no_summary,
             ),
@@ -320,6 +439,6 @@ fn verdict_lock_matches() {
             ),
         ],
     );
-    assert_eq!(session.len(), 56);
+    assert_eq!(session.len(), 89);
     session.verify_or_emit(include_str!("locks/unread_member_spellings.verdicts.lock"));
 }
