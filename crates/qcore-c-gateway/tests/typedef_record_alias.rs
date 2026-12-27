@@ -42,7 +42,7 @@ contract { requires resource_contract_v1; ensures normal resource_borrowed(p);\n
 extern fn k_new() -> ptr<mut, u8>\n\
 contract { requires resource_contract_v1; ensures normal resource_return_owned(nullable); };";
 
-const CALLEES: &str = "void k_free(void *p); void k_look(const void *p); void *k_new(void);";
+const CALLEES: &str = "void k_free(void *p); void k_look(void *p); void *k_new(void);";
 
 fn contracts() -> ResourceContracts {
     load_resource_contract_sources(&BTreeMap::from([(
@@ -149,22 +149,50 @@ const RELATED: &[(&str, &str, &str)] = &[
     ("typedef struct s { int n; } S;", "const S *p", "S *q"),
     ("typedef struct s { int n; } S;", "S const *p", "S *q"),
     ("typedef struct s { int n; } S;", "volatile S *p", "S *q"),
-    ("typedef struct s { int n; } S;", "S *const p", "S *restrict q"),
+    (
+        "typedef struct s { int n; } S;",
+        "S *const p",
+        "S *restrict q",
+    ),
     ("typedef struct s { int n; } S;", "struct s *p", "S *q"),
     ("typedef struct s { int n; } S;", "S *p", "struct s *q"),
     ("typedef struct { int n; } S;", "S *p", "S *q"),
     ("typedef struct s S; struct s { int n; };", "S *p", "S *q"),
-    ("typedef struct s { int n; } S; typedef S T;", "T *p", "T *q"),
-    ("typedef struct s { int n; } S; typedef S T;", "S *p", "T *q"),
+    (
+        "typedef struct s { int n; } S; typedef S T;",
+        "T *p",
+        "T *q",
+    ),
+    (
+        "typedef struct s { int n; } S; typedef S T;",
+        "S *p",
+        "T *q",
+    ),
     ("typedef struct { int n; } S; typedef S T;", "S *p", "T *q"),
-    ("typedef struct s { int n; } S; typedef struct s R;", "S *p", "R *q"),
+    (
+        "typedef struct s { int n; } S; typedef struct s R;",
+        "S *p",
+        "R *q",
+    ),
     ("typedef struct s { int n; } S; typedef S *P;", "P p", "P q"),
-    ("typedef struct s { int n; } S; typedef S *P;", "P p", "S *q"),
+    (
+        "typedef struct s { int n; } S; typedef S *P;",
+        "P p",
+        "S *q",
+    ),
     ("typedef struct s { int n; } S, *P;", "P p", "S *q"),
     ("typedef struct { int n; } S, *P;", "P p", "S *q"),
     ("typedef struct { int n; } *P;", "P p", "const P q"),
-    ("typedef struct s { int n; } S; typedef const S C;", "C *p", "S *q"),
-    ("typedef struct s { int n; } S; typedef struct s S;", "S *p", "S *q"),
+    (
+        "typedef struct s { int n; } S; typedef const S C;",
+        "C *p",
+        "S *q",
+    ),
+    (
+        "typedef struct s { int n; } S; typedef struct s S;",
+        "S *p",
+        "S *q",
+    ),
     (
         "typedef struct s { int n; } __attribute__((aligned(8))) S;",
         "S *p",
@@ -177,8 +205,16 @@ const RELATED: &[(&str, &str, &str)] = &[
     ),
     ("struct s { int n; } typedef S;", "S *p", "S *q"),
     ("typedef struct s { int n; } S;", "S p[]", "S *q"),
-    ("typedef struct s { int n; } S; typedef S A[1];", "A p", "S *q"),
-    ("union u { int n; long long m; };", "union u *p", "union u *q"),
+    (
+        "typedef struct s { int n; } S; typedef S A[1];",
+        "A p",
+        "S *q",
+    ),
+    (
+        "union u { int n; long long m; };",
+        "union u *p",
+        "union u *q",
+    ),
     ("typedef union u { int n; long long m; } U;", "U *p", "U *q"),
     ("typedef union { int n; long long m; } U;", "U *p", "U *q"),
 ];
@@ -186,9 +222,9 @@ const RELATED: &[(&str, &str, &str)] = &[
 fn cells(rows: &[(&str, &str, &str)], body: &dyn Fn(&str) -> String) -> Vec<String> {
     rows.iter()
         .flat_map(|(declarations, p, q)| {
-            READS
-                .iter()
-                .map(move |read| format!("{declarations} int w({p}, {q}, int i) {{ {} }}", body(read)))
+            READS.iter().map(move |read| {
+                format!("{declarations} int w({p}, {q}, int i) {{ {} }}", body(read))
+            })
         })
         .collect()
 }
@@ -273,10 +309,13 @@ fn a_shadowed_name_keeps_the_record_of_each_declaration() {
 fn a_view_as_the_typedef_is_refused_as_the_plain_spelling() {
     expect_all(
         &over_s(&[
-            "int w(void *v, struct s *q) { k_free(q); return ((struct s *) v)->n; }",
-            "int w(void *v, S *q) { k_free(q); return ((S *) v)->n; }",
-            "int w(void *v, S *q) { k_free(q); return ((struct s *) v)->n; }",
-            "int w(void *v, struct s *q) { k_free(q); return ((const S *) v)->n; }",
+            "int w(void *v, struct s *q) { int k; k = ((struct s *) v)->n; return k; }",
+            "int w(void *v, S *q) { int k; k = ((S *) v)->n; return k; }",
+            "int w(void *v, S *q) { int k; k = ((struct s *) v)->n; return k; }",
+            "int w(void *v, struct s *q) { int k; k = ((const S *) v)->n; return k; }",
+            "int w(void *v, S *q) { k_free(q); if (((S *) v)->n) { return 1; } return 0; }",
+            "typedef __typeof__(struct s) Y; \
+             int w(void *v, Y *q) { int k; k = ((S *) v)->n; return k; }",
         ]),
         |status, _| status == "Unknown",
     );
@@ -295,19 +334,50 @@ fn an_unrelated_or_discharged_pair_keeps_its_answer() {
              int w(A *p, B *q) { k_free(q); return p->n; }",
             "int w(S *p, void *q) { k_free(q); return p->n; }",
             "int w(S p, S *q) { k_free(q); return p.n; }",
-            "int w(void *v, R *q) { k_free(q); return ((S *) v)->n; }",
-            // A pointer test separates the two.
-            "int w(S *p, S *q) { if (p != q) { k_free(q); return p->n; } return 0; }",
-            "int w(S *p, S *q) { if (p == q) { return 0; } k_free(q); return p->n; }",
-            // The object was acquired here.
-            "int w(S *q) { S *p = k_new(); int k = 0; k_free(q); \
-             if (p) { k = p->n; } k_free(p); return k; }",
+            "int w(void *v, R *q) { int k; k = ((S *) v)->n; return k; }",
             // The released name itself is read by another rule; no release.
             "int w(S *p, S *q) { return p->n + q->n; }",
             // A product is no declaration.
             "int w(S *p, int a, int b) { k_look(p); if (a * b) { return 1; } return p->n; }",
         ]),
         |status, keys| status == "Safe" && keys.is_empty(),
+    );
+}
+
+/// The two discharges of the rule apply to a typedef as to its record. The
+/// diagnostics that stay are the plain spelling's own.
+#[test]
+fn a_discharge_of_the_rule_covers_the_typedef() {
+    expect_all(
+        &["struct s", "S"]
+            .iter()
+            .flat_map(|ty| {
+                [
+                    "int w(TY *p, TY *q) { if (p != q) { k_free(q); return p->n; } return 0; }",
+                    "int w(TY *p, TY *q) { if (p == q) { return 0; } k_free(q); return p->n; }",
+                    "int w(void) { TY *p = k_new(); TY *q; int k; if (!p) { return 0; } \
+                     q = k_new(); if (!q) { k_free(p); return 0; } \
+                     k_free(q); k = p->n; k_free(p); return k; }",
+                ]
+                .map(|body| format!("{S} {}", body.replace("TY", ty)))
+            })
+            .collect::<Vec<_>>(),
+        |_, keys| !keys.iter().any(|key| key == "unknown_alias:p/q"),
+    );
+}
+
+/// The released object was acquired here, so `q` cannot be it: correct C that
+/// the rule refuses for either spelling (`MAY-ALIAS-RELEASED-HERE`).
+#[test]
+fn a_release_of_an_object_acquired_here_is_still_refused() {
+    expect_all(
+        &["struct s", "S"].map(|ty| {
+            format!(
+                "{S} int w({ty} *q) {{ {ty} *p = k_new(); int k = 0; \
+                 if (!p) {{ return 0; }} k_free(p); k = q->n; return k; }}"
+            )
+        }),
+        |status, keys| status == "Unknown" && keys == ["unknown_alias:q/p"],
     );
 }
 
@@ -331,4 +401,59 @@ fn a_related_pair_refuses_nothing_by_itself() {
             .collect::<Vec<_>>(),
         |status, keys| status == "Safe" && keys.is_empty(),
     );
+}
+
+#[test]
+fn verdict_lock_matches() {
+    if !verdict_lock::require_clang_if_emitting(clang_available()) {
+        return;
+    }
+    let contracts_sha =
+        verdict_lock::canonical_contracts_sha256(&[("typedef_record_alias.qv", CONTRACTS)]);
+    let session = verdict_lock::replay_suite(
+        "typedef_record_alias",
+        "w",
+        "typedef_record_alias",
+        &contracts_sha,
+        &[
+            (
+                "a_released_name_of_the_record_refuses_every_spelling",
+                a_released_name_of_the_record_refuses_every_spelling,
+            ),
+            (
+                "every_use_of_the_record_keeps_the_obligation",
+                every_use_of_the_record_keeps_the_obligation,
+            ),
+            (
+                "a_type_that_is_not_read_is_not_unrelated",
+                a_type_that_is_not_read_is_not_unrelated,
+            ),
+            (
+                "a_shadowed_name_keeps_the_record_of_each_declaration",
+                a_shadowed_name_keeps_the_record_of_each_declaration,
+            ),
+            (
+                "a_view_as_the_typedef_is_refused_as_the_plain_spelling",
+                a_view_as_the_typedef_is_refused_as_the_plain_spelling,
+            ),
+            (
+                "an_unrelated_or_discharged_pair_keeps_its_answer",
+                an_unrelated_or_discharged_pair_keeps_its_answer,
+            ),
+            (
+                "a_discharge_of_the_rule_covers_the_typedef",
+                a_discharge_of_the_rule_covers_the_typedef,
+            ),
+            (
+                "a_release_of_an_object_acquired_here_is_still_refused",
+                a_release_of_an_object_acquired_here_is_still_refused,
+            ),
+            (
+                "a_related_pair_refuses_nothing_by_itself",
+                a_related_pair_refuses_nothing_by_itself,
+            ),
+        ],
+    );
+    assert_eq!(session.len(), 244);
+    session.verify_or_emit(include_str!("locks/typedef_record_alias.verdicts.lock"));
 }

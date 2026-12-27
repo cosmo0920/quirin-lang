@@ -1796,6 +1796,111 @@
       "rule_refs": [
         "38c"
       ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "typedef struct ta_s { int n; } ta_t; int subject(ta_t *p, ta_t *q, int i) { q_free(q); return p->n; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "typedef-record-released-peer-tagged",
+      "origin": "card MAY-ALIAS-TYPEDEF-RECORD",
+      "reason": "The record is read after a release through another name of the same record type, which a typedef spells.",
+      "rule_refs": [
+        "5f"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "typedef struct { int n; } ta_t; int subject(ta_t *p, ta_t *q, int i) { q_free(q); return (*p).n; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "typedef-record-released-peer-untagged",
+      "origin": "card MAY-ALIAS-TYPEDEF-RECORD",
+      "reason": "The record is read after a release through another name of the same record type, which a typedef spells.",
+      "rule_refs": [
+        "5f"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "typedef struct ta_s { int n; } ta_u; typedef ta_u ta_t; int subject(ta_t *p, ta_u *q, int i) { q_free(q); return p[i].n; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "typedef-record-released-peer-of-a-typedef",
+      "origin": "card MAY-ALIAS-TYPEDEF-RECORD",
+      "reason": "The record is read after a release through another name of the same record type, which a typedef spells.",
+      "rule_refs": [
+        "5f"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "typedef struct ta_s { int n; } ta_t, *ta_p; int subject(ta_p p, ta_t *q, int i) { q_free(q); return p[0].n; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "typedef-record-released-peer-of-the-pointer",
+      "origin": "card MAY-ALIAS-TYPEDEF-RECORD",
+      "reason": "The record is read after a release through another name of the same record type, which a typedef spells.",
+      "rule_refs": [
+        "5f"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "typedef struct ta_s { int n; } ta_t; int subject(const ta_t *p, ta_t *q, int i) { q_free(q); return (p + i)->n; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "typedef-record-released-peer-const-beside-plain",
+      "origin": "card MAY-ALIAS-TYPEDEF-RECORD",
+      "reason": "The record is read after a release through another name of the same record type, which a typedef spells.",
+      "rule_refs": [
+        "5f"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "typedef union ta_s { int n; long long m; } ta_t; int subject(ta_t *p, ta_t *q, int i) { q_free(q); return p->n; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "typedef-record-released-peer-union",
+      "origin": "card MAY-ALIAS-TYPEDEF-RECORD",
+      "reason": "The record is read after a release through another name of the same record type, which a typedef spells.",
+      "rule_refs": [
+        "5f"
+      ]
+    },
+    {
+      "allowed_verdicts": [
+        "Unknown",
+        "Unsafe"
+      ],
+      "c_source": "typedef struct ta_s { int n; } ta_t; typedef __typeof__(struct ta_s) ta_y; int subject(ta_y *p, ta_t *q, int i) { q_free(q); return p->n; }",
+      "contracts": "clang_gap",
+      "entry": "subject",
+      "id": "typedef-record-released-peer-not-read",
+      "origin": "card MAY-ALIAS-TYPEDEF-RECORD",
+      "reason": "The record is read after a release through another name of the same record type, which a typedef spells.",
+      "rule_refs": [
+        "5f"
+      ]
     }
   ],
   "description": "Shared adversarial C11/C99 corpus of must-never-be-Safe cases (plan direction B, card TA-1).",

@@ -552,7 +552,12 @@ impl AggregateFacts {
             .or_else(|| ty["qualType"].as_str())?;
         let (pointee, rest) = text.rsplit_once('*')?;
         rest.split_whitespace()
-            .all(|word| matches!(word, "const" | "restrict" | "volatile" | "_Nonnull" | "_Nullable"))
+            .all(|word| {
+                matches!(
+                    word,
+                    "const" | "restrict" | "volatile" | "_Nonnull" | "_Nullable"
+                )
+            })
             .then_some(())?;
         self.record_spelled(pointee.trim())
     }

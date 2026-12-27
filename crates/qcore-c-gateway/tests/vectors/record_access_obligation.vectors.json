@@ -89,6 +89,266 @@
           }
         }
       ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 18,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "Outer",
+          "name": "outer"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "VectorBase",
+          "name": "base"
+        }
+      ],
+      "lean_fn": "vectorClass",
+      "lean_output_type": "VectorClass",
+      "name": "pointed",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "none",
+          "id": "object_one",
+          "input": {
+            "base": "one",
+            "outer": "object"
+          }
+        },
+        {
+          "expected": "none",
+          "id": "object_plain",
+          "input": {
+            "base": "plain",
+            "outer": "object"
+          }
+        },
+        {
+          "expected": "unread",
+          "id": "object_unread",
+          "input": {
+            "base": "unread",
+            "outer": "object"
+          }
+        },
+        {
+          "expected": "record",
+          "id": "pointer_one",
+          "input": {
+            "base": "one",
+            "outer": "pointer"
+          }
+        },
+        {
+          "expected": "none",
+          "id": "pointer_plain",
+          "input": {
+            "base": "plain",
+            "outer": "pointer"
+          }
+        },
+        {
+          "expected": "unread",
+          "id": "pointer_unread",
+          "input": {
+            "base": "unread",
+            "outer": "pointer"
+          }
+        },
+        {
+          "expected": "none",
+          "id": "pointers_one",
+          "input": {
+            "base": "one",
+            "outer": "pointers"
+          }
+        },
+        {
+          "expected": "none",
+          "id": "pointers_plain",
+          "input": {
+            "base": "plain",
+            "outer": "pointers"
+          }
+        },
+        {
+          "expected": "none",
+          "id": "pointers_unread",
+          "input": {
+            "base": "unread",
+            "outer": "pointers"
+          }
+        },
+        {
+          "expected": "none",
+          "id": "array_one",
+          "input": {
+            "base": "one",
+            "outer": "array"
+          }
+        },
+        {
+          "expected": "none",
+          "id": "array_plain",
+          "input": {
+            "base": "plain",
+            "outer": "array"
+          }
+        },
+        {
+          "expected": "none",
+          "id": "array_unread",
+          "input": {
+            "base": "unread",
+            "outer": "array"
+          }
+        },
+        {
+          "expected": "none",
+          "id": "function_one",
+          "input": {
+            "base": "one",
+            "outer": "function"
+          }
+        },
+        {
+          "expected": "none",
+          "id": "function_plain",
+          "input": {
+            "base": "plain",
+            "outer": "function"
+          }
+        },
+        {
+          "expected": "none",
+          "id": "function_unread",
+          "input": {
+            "base": "unread",
+            "outer": "function"
+          }
+        },
+        {
+          "expected": "none",
+          "id": "arrayPointer_one",
+          "input": {
+            "base": "one",
+            "outer": "arrayPointer"
+          }
+        },
+        {
+          "expected": "none",
+          "id": "arrayPointer_plain",
+          "input": {
+            "base": "plain",
+            "outer": "arrayPointer"
+          }
+        },
+        {
+          "expected": "none",
+          "id": "arrayPointer_unread",
+          "input": {
+            "base": "unread",
+            "outer": "arrayPointer"
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 9,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "VectorPointed",
+          "name": "one"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "VectorPointed",
+          "name": "other"
+        }
+      ],
+      "lean_fn": "vectorRelated",
+      "lean_output_type": "Bool",
+      "name": "related",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "recordOne_recordOne",
+          "input": {
+            "one": "recordOne",
+            "other": "recordOne"
+          }
+        },
+        {
+          "expected": false,
+          "id": "recordOne_recordTwo",
+          "input": {
+            "one": "recordOne",
+            "other": "recordTwo"
+          }
+        },
+        {
+          "expected": true,
+          "id": "recordOne_unread",
+          "input": {
+            "one": "recordOne",
+            "other": "unread"
+          }
+        },
+        {
+          "expected": false,
+          "id": "recordTwo_recordOne",
+          "input": {
+            "one": "recordTwo",
+            "other": "recordOne"
+          }
+        },
+        {
+          "expected": true,
+          "id": "recordTwo_recordTwo",
+          "input": {
+            "one": "recordTwo",
+            "other": "recordTwo"
+          }
+        },
+        {
+          "expected": true,
+          "id": "recordTwo_unread",
+          "input": {
+            "one": "recordTwo",
+            "other": "unread"
+          }
+        },
+        {
+          "expected": true,
+          "id": "unread_recordOne",
+          "input": {
+            "one": "unread",
+            "other": "recordOne"
+          }
+        },
+        {
+          "expected": true,
+          "id": "unread_recordTwo",
+          "input": {
+            "one": "unread",
+            "other": "recordTwo"
+          }
+        },
+        {
+          "expected": true,
+          "id": "unread_unread",
+          "input": {
+            "one": "unread",
+            "other": "unread"
+          }
+        }
+      ]
     }
   ]
 }

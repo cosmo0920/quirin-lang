@@ -246,10 +246,12 @@ fn declarator<'a>(texts: &[&'a str], at: usize) -> Option<(Option<&'a str>, Vec<
     let (name, mut levels) = match texts.get(at) {
         // A parenthesised declarator, not an abstract function's parameters.
         Some(&"(")
-            if matches!(texts.get(past_neutral(texts, at + 1)?), Some(&"*" | &"^" | &"("))
-                || (texts.get(at + 1).is_some_and(|text| is_word(text))
-                    && texts.get(at + 2) == Some(&")")
-                    && !PLAIN.contains(&texts[at + 1])) =>
+            if matches!(
+                texts.get(past_neutral(texts, at + 1)?),
+                Some(&"*" | &"^" | &"(")
+            ) || (texts.get(at + 1).is_some_and(|text| is_word(text))
+                && texts.get(at + 2) == Some(&")")
+                && !PLAIN.contains(&texts[at + 1])) =>
         {
             let (name, levels, end) = declarator(texts, at + 1)?;
             (texts.get(end) == Some(&")")).then_some(())?;
@@ -321,11 +323,7 @@ impl RecordTypes {
 
     /// The names one declaration declares with their shapes; `None` when it is
     /// not read to its end. `origin` places an untagged definition in the unit.
-    fn declaration<'a>(
-        &self,
-        texts: &[&'a str],
-        origin: usize,
-    ) -> Option<Vec<(&'a str, Shape)>> {
+    fn declaration<'a>(&self, texts: &[&'a str], origin: usize) -> Option<Vec<(&'a str, Shape)>> {
         let (base, mut at) = self.specifiers(texts, origin)?;
         let mut out = Vec::new();
         while at < texts.len() {
@@ -425,12 +423,7 @@ impl RecordTypes {
 
     /// Add the record each name of one declaration points to. A declaration
     /// that is not read leaves its names [`PointedRecord::Unread`].
-    pub(crate) fn declared(
-        &self,
-        texts: &[&str],
-        position: Position,
-        classes: &mut PointedNames,
-    ) {
+    pub(crate) fn declared(&self, texts: &[&str], position: Position, classes: &mut PointedNames) {
         if position == Position::Local && !self.starts_declaration(texts) {
             return;
         }
@@ -513,4 +506,151 @@ fn next_comma(texts: &[&str], at: usize) -> Option<usize> {
         }
     }
     Some(texts.len())
+}
+
+/// The class of one derivation over one base, for the shared vectors.
+#[cfg(test)]
+pub(crate) fn vector_class(outer: &str, base: &str) -> String {
+    let levels = match outer {
+        "object" => vec![],
+        "pointer" => vec![Level::Pointer],
+        "pointers" => vec![Level::Pointer, Level::Pointer],
+        "array" => vec![Level::Array],
+        "function" => vec![Level::Function],
+        "arrayPointer" => vec![Level::Pointer, Level::Array],
+        other => panic!("unknown derivation `{other}`"),
+    };
+    let base = match base {
+        "one" => Base::Record("one".to_owned()),
+        "plain" => Base::Plain,
+        "unread" => Base::Unread,
+        other => panic!("unknown base `{other}`"),
+    };
+    match (Shape { levels, base }).pointed() {
+        Some(PointedRecord::Record(_)) => "record",
+        Some(PointedRecord::Unread) => "unread",
+        None => "none",
+    }
+    .to_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tokens(source: &str) -> Vec<&str> {
+        source.split_whitespace().collect()
+    }
+
+    /// The class of `name` in one declaration under `unit`'s typedefs.
+    fn class(unit: &str, declaration: &str, position: Position) -> Vec<PointedRecord> {
+        let types = RecordTypes::read(&tokens(unit));
+        let mut names = PointedNames::new();
+        types.declared(&tokens(declaration), position, &mut names);
+        names
+            .remove("x")
+            .map(|classes| classes.into_iter().collect())
+            .unwrap_or_default()
+    }
+
+    fn record(key: &str) -> Vec<PointedRecord> {
+        vec![PointedRecord::Record(key.to_owned())]
+    }
+
+    const UNIT: &str = "typedef struct s { int n ; } S , * P , * * PP , A [ 2 ] ; \
+        typedef const S C ; typedef int I ; typedef void ( * F ) ( S * y ) ; typedef S G ( int ) ; \
+        typedef struct { int n ; } U ; typedef U V ; typedef union { int n ; } W ; \
+        typedef __typeof__ ( struct s ) Y ; typedef struct s D ; typedef struct r D ; \
+        typedef struct __attribute__ ( ( packed ) ) t { int n ; } T __attribute__ ( ( aligned ( 8 ) ) ) ;";
+
+    #[test]
+    fn a_declaration_is_read_through_its_typedefs() {
+        use Position::{Local, Parameter};
+        for (declaration, position, expected) in [
+            ("struct s * x", Local, record("struct s")),
+            ("union u * x", Local, record("union u")),
+            ("S * x", Local, record("struct s")),
+            ("const S * volatile x = y", Local, record("struct s")),
+            ("static S * x", Local, record("struct s")),
+            ("C * x", Local, record("struct s")),
+            ("P x", Local, record("struct s")),
+            ("P const x", Local, record("struct s")),
+            ("S y , * x = y , z", Local, record("struct s")),
+            ("S ( * x )", Local, record("struct s")),
+            ("T * x", Local, record("struct t")),
+            (
+                "struct s * x __attribute__ ( ( unused ) )",
+                Local,
+                record("struct s"),
+            ),
+            ("S x [ ]", Parameter, record("struct s")),
+            ("A x", Parameter, record("struct s")),
+            // No single pointer to a record.
+            ("S x", Local, vec![]),
+            ("S x [ 4 ]", Local, vec![]),
+            ("A x", Local, vec![]),
+            ("P * x", Local, vec![]),
+            ("PP x", Local, vec![]),
+            ("P x [ 4 ]", Local, vec![]),
+            ("P x [ 4 ]", Parameter, vec![]),
+            ("S ( * x ) [ 4 ]", Local, vec![]),
+            ("S * ( * x ) ( int )", Local, vec![]),
+            ("S x ( int )", Parameter, vec![]),
+            ("F x", Local, vec![]),
+            ("G * x", Local, vec![]),
+            ("I * x", Local, vec![]),
+            ("enum e * x", Local, vec![]),
+            ("void * x", Local, vec![]),
+            ("unsigned long x", Local, vec![]),
+            // Not read: related to every record pointer.
+            ("Y * x", Local, vec![PointedRecord::Unread]),
+            ("D * x", Local, vec![PointedRecord::Unread]),
+            ("D x", Local, vec![PointedRecord::Unread]),
+            ("D * * x", Local, vec![]),
+            ("missing * x", Parameter, vec![PointedRecord::Unread]),
+            ("typeof ( y ) x", Local, vec![PointedRecord::Unread]),
+            ("_Atomic ( S ) * x", Local, vec![PointedRecord::Unread]),
+            ("S * x ?", Local, vec![PointedRecord::Unread]),
+            // No type: a product.
+            ("y * x", Local, vec![]),
+        ] {
+            assert_eq!(
+                class(UNIT, declaration, position),
+                expected,
+                "{declaration}"
+            );
+        }
+    }
+
+    /// An untagged record has the key of its definition, whichever typedef
+    /// names it, and no other record has it.
+    #[test]
+    fn an_untagged_record_has_one_key() {
+        let u = class(UNIT, "U * x", Position::Local);
+        assert_eq!(u.len(), 1);
+        assert_eq!(u, class(UNIT, "V * x", Position::Local));
+        assert_ne!(u, class(UNIT, "W * x", Position::Local));
+        assert!(matches!(u[0], PointedRecord::Record(_)));
+    }
+
+    /// The second meaning of a name is absorbing, and an agreeing one is none.
+    #[test]
+    fn a_second_meaning_leaves_the_name_unread() {
+        let third = "typedef struct s D ; typedef struct r D ; typedef struct s D ;";
+        assert_eq!(
+            class(third, "D * x", Position::Local),
+            vec![PointedRecord::Unread]
+        );
+        let same = "typedef struct s D ; typedef struct s D ;";
+        assert_eq!(class(same, "D * x", Position::Local), record("struct s"));
+        // A typedef this reader does not parse declares names it did not read.
+        assert_eq!(
+            class("typedef struct s D ? ;", "D * x", Position::Local),
+            vec![PointedRecord::Unread]
+        );
+        assert_eq!(
+            class("struct s typedef D ;", "D * x", Position::Local),
+            vec![PointedRecord::Unread]
+        );
+    }
 }

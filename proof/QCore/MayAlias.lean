@@ -350,6 +350,51 @@ def Shape.pointed : Shape → List Pointed
   | ⟨[.pointer], .unread⟩ => [.unread]
   | _ => []
 
+/-! The shared vectors' names for the derivations, bases and classes. -/
+
+inductive Outer where
+  | object | pointer | pointers | array | function | arrayPointer
+  deriving DecidableEq, Repr
+
+def Outer.levels : Outer → List Level
+  | .object => []
+  | .pointer => [.pointer]
+  | .pointers => [.pointer, .pointer]
+  | .array => [.array]
+  | .function => [.function]
+  | .arrayPointer => [.pointer, .array]
+
+inductive VectorBase where
+  | one | plain | unread
+  deriving DecidableEq, Repr
+
+def VectorBase.base : VectorBase → Base
+  | .one => .record 1
+  | .plain => .plain
+  | .unread => .unread
+
+inductive VectorClass where
+  | record | unread | none
+  deriving DecidableEq, Repr
+
+def vectorClass (outer : Outer) (base : VectorBase) : VectorClass :=
+  match (Shape.mk outer.levels base.base).pointed with
+  | [.record _] => .record
+  | [.unread] => .unread
+  | _ => .none
+
+inductive VectorPointed where
+  | recordOne | recordTwo | unread
+  deriving DecidableEq, Repr
+
+def VectorPointed.pointed : VectorPointed → Pointed
+  | .recordOne => .record 1
+  | .recordTwo => .record 2
+  | .unread => .unread
+
+def vectorRelated (one other : VectorPointed) : Bool :=
+  related one.pointed other.pointed
+
 /-- What a unit's typedefs say a name is; an undeclared name is not read. -/
 abbrev Typedefs := Name → Option Shape
 
