@@ -15,8 +15,7 @@
       "contracts": "parenthesised_member_write",
       "contracts_sha256": "39490ef30b06b9e5765ba2a34155290cbee310c2a15689d80e15e40e9d1f132e",
       "diagnostics": [
-        "unknown_alias:t",
-        "unsupported:unmodeled expression may mutate a formal resource identity"
+        "unsupported:counted users undecided: an exit no clause covers, for `t`: a direct counter write `( t ) -> users =`"
       ],
       "entry": "w",
       "rule_citation": null,
@@ -61,7 +60,7 @@
       "contracts_sha256": "39490ef30b06b9e5765ba2a34155290cbee310c2a15689d80e15e40e9d1f132e",
       "diagnostics": [
         "unknown_alias:p",
-        "unsupported:unmodeled expression may mutate a formal resource identity"
+        "unsupported:descriptor cell `p->on` is not decided (descriptor-cell-protocol-broken)"
       ],
       "entry": "w",
       "rule_citation": null,

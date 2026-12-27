@@ -243,6 +243,13 @@ fn contracts_for(profile: &str) -> ResourceContracts {
             };
             sources.insert("return_code_handoff.qcore".to_owned(), source);
         }
+        // Card PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE.
+        "clang_gap_declared_members" => {
+            sources.insert(
+                "declared_members.qv".to_owned(),
+                include_str!("fixtures/contracts/declared_members.qv").to_owned(),
+            );
+        }
         other => panic!("unknown contracts profile `{other}` in adversarial_never_safe.json"),
     }
     load_resource_contract_sources(&sources)

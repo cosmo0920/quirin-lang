@@ -243,7 +243,7 @@ pub fn frame_held_call(description: &str) -> Option<&str> {
 }
 
 /// The type Clang gives `node`, desugared where it says.
-fn type_of(node: &Value) -> Option<&str> {
+pub(super) fn type_of(node: &Value) -> Option<&str> {
     node["type"]["desugaredQualType"]
         .as_str()
         .or_else(|| node["type"]["qualType"].as_str())
@@ -264,7 +264,7 @@ fn without_qualifiers(mut ty: &str) -> &str {
 
 /// The record tag a member access reads: the base's type, through its
 /// pointer for `->`.
-fn record_tag(ty: &str, arrow: bool) -> Option<String> {
+pub(super) fn record_tag(ty: &str, arrow: bool) -> Option<String> {
     let ty = if arrow {
         let star = ty.rfind('*')?;
         &ty[..star]

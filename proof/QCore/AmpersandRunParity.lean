@@ -162,6 +162,7 @@ inductive Reader where
   | legacyRefusedOperands
   | legacyInPlaceCustody
   | legacyCallInstantiation
+  | legacyMemberMoveOut
   deriving DecidableEq, Repr
 
 /-- Each reader's reading at the base. -/

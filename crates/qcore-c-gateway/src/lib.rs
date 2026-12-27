@@ -312,6 +312,12 @@ pub mod thread_local_read;
 // Card AG2-UNRESOLVED-ALIAS (rule 62): copy sources that carry no resource
 // identity (literals, enumerators, read-only copies of unbound formals).
 pub mod custody_free_copy;
+// Card PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE (rules 10e and 38c):
+// the writes of a declared member, whatever spells their base.
+mod declared_member_write;
+/// Card PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE: places without their
+/// redundant parentheses.
+mod grouped_place;
 // Card R135-4 (rule 120): target-free Derived(Borrowed) null-deref premise
 // and read-only string-literal formal fallbacks.
 pub mod derived_null_premise_literal;

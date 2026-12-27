@@ -156,13 +156,30 @@ fn stated_admitted(tokens: &[Token], path: &str) -> bool {
         if texts[at] != "->" || !member_at(&texts, at + 1, &segments) {
             continue;
         }
-        let after = at + 1 + width;
+        let mut after = at + 1 + width;
         // An address of the member, or of something below it.
-        let mut start = at;
-        while start > 0 && crate::typed_field_access::is_name(texts[start - 1]) {
+        // Card PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE: the
+        // base may be grouped or a longer path (`&(b)->M`, `&b->x->M`), and
+        // the member may stand in parentheses (`&(b->M)`). A step may also be
+        // a prefix one.
+        let mut start = crate::declared_member_write::base_start(&texts, at).unwrap_or(at);
+        let mut groups = 0usize;
+        while start > 0 && texts[start - 1] == "(" {
             start -= 1;
+            groups += 1;
         }
-        if start > 0 && texts[start - 1] == "&" {
+        // `(b->M) = v` writes the member; `if (b->M) v = 1` and `f(b->M)`
+        // do not.
+        if start == 0 || !crate::typed_field_access::is_name(texts[start - 1]) {
+            while groups > 0 && texts.get(after) == Some(&")") {
+                after += 1;
+                groups -= 1;
+            }
+        }
+        // Rule 74e: an odd run of `&` (`a && (b)->M` takes no address).
+        if crate::ampersand_runs::ends_in_address(&texts, start)
+            || (start > 1 && matches!(texts[start - 2..start], ["+", "+"] | ["-", "-"]))
+        {
             return false;
         }
         let assigned = texts.get(after) == Some(&"=") && texts.get(after + 1) != Some(&"=");
@@ -550,5 +567,40 @@ mod tests {
         );
         assert_eq!(member_place(&["rko", "->", "u", "."]), None);
         assert_eq!(member_place(&["rko", "->", "u", "->", "a"]), None);
+    }
+
+    /// Card PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE.
+    #[test]
+    fn the_member_address_is_read_through_any_base() {
+        let admitted = |statement: &str| {
+            let source = format!("{{ d = b->m; b->m = NULL; {statement} }}");
+            stated_admitted(&super::super::tokenize(&source), "m")
+        };
+        for kept in [
+            "",
+            "x = b->m;",
+            "x = (b)->m;",
+            "x = &b->n;",
+            "if (a && (b)->m) x = 1;",
+            "if (b->m) x = 1;",
+            "f(b->m);",
+        ] {
+            assert!(admitted(kept), "{kept}");
+        }
+        for refused in [
+            "x = &b->m;",
+            "x = &(b)->m;",
+            "x = &(b->m);",
+            "x = &((b)->m);",
+            "x = &c->b->m;",
+            "x = &c[0]->m;",
+            "(b)->m = x;",
+            "(b->m) = x;",
+            "((b)->m) = x;",
+            "++b->m;",
+            "x = a && &(b)->m;",
+        ] {
+            assert!(!admitted(refused), "{refused}");
+        }
     }
 }

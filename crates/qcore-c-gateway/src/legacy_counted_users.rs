@@ -30,9 +30,10 @@
 //! * **Operations.** A call whose contract in force declares
 //!   `resource_user_added|dropped|dropped_checked|release_check(p, COUNTER)`
 //!   applies that operation to the object its actual at `p` designates. A
-//!   direct write to `B->COUNTER` (`++`, `--`) is the same operation. The
-//!   operation is **attributed** only when that actual is a formal of this
-//!   function that no statement rebinds; any other operation is unattributed,
+//!   direct write to `B->COUNTER` (`++`, `--`) is the same operation, whatever
+//!   spells `B` ([`crate::declared_member_write`]). The operation is
+//!   **attributed** only when that actual is a formal of this function, in any
+//!   number of parentheses, that no statement rebinds; any other operation is unattributed,
 //!   and every tracked count becomes undecided.
 //! * **Exit clauses.** `resource_user_exit(p, R, D)` states that every return
 //!   of the value `R` has added `D` users to `p`'s object. A caller applies it,
@@ -86,6 +87,8 @@ use super::{
 /// summary whose invariant is that every count stays as the loop found it.
 #[path = "legacy_counted_loops.rs"]
 mod loops;
+
+use crate::declared_member_write::{Reading, member_write, reading, zero_comparisons};
 
 /// The per-clause result the audit report publishes.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -419,10 +422,21 @@ impl Unit<'_> {
         let texts = owned.iter().map(String::as_str).collect::<Vec<_>>();
         let formals = function_parameters(tokens, function).unwrap_or_default();
         // JUMPED-SHADOW-FORMAL-READINGS hook (rule 86): one declaration each.
-        let stable = super::formal_declaration::one_declaration_formals(
+        let mut stable = super::formal_declaration::one_declaration_formals(
             function,
             stable_formals(&texts, &formals),
         );
+        // Rule 10o's reader takes `++t->users` for a step of `t`, so that
+        // spelling is undecided. `++(t)->users` is the same expression.
+        for index in 0..texts.len() {
+            if matches!(texts[index], "++" | "--")
+                && let Some(write) = counter_write(&texts, index, &unit.counters)
+                && write.start == index
+                && let Some(base) = &write.base
+            {
+                stable.remove(base);
+            }
+        }
         // The formals a clause names or a body operation attributes.
         let mut tracked = BTreeSet::new();
         if let Some(own) = own {
@@ -634,10 +648,10 @@ impl Unit<'_> {
         for index in 0..texts.len() {
             if let Some(write) = counter_write(texts, index, &self.counters) {
                 found.push(Operation {
-                    line: self.line(offset + origins[index]),
+                    line: self.line(offset + origins[write.start]),
                     what: format!("`{}`", write.spelling),
-                    actual: write.base.clone(),
-                    formal: write.formal_base.then_some(write.base),
+                    actual: write.actual,
+                    formal: write.base,
                 });
                 continue;
             }
@@ -773,53 +787,36 @@ impl Unit<'_> {
 
 /// A direct write to a declared counter member.
 struct CounterWrite {
-    base: String,
-    formal_base: bool,
+    /// The first token of the write and one past its last.
+    start: usize,
+    end: usize,
+    /// The name the counter is reached through, `None` when the base is no one
+    /// name: the write is then of an unknown object's counter.
+    base: Option<String>,
+    /// The base as spelled.
+    actual: String,
     spelling: String,
-    step: Option<i32>,
+    reading: Reading,
 }
 
-/// `B -> C ++`, `B -> C --`, `++ B -> C`, `-- B -> C` (a step of one), or any
-/// other assignment to `… -> C` (no step: an undecided write), where `C` is a
-/// declared counter member and the write begins at `index`.
+/// The write of a declared counter member whose operator stands at `index`:
+/// a step (`B->C++`, `--B->C`) or any other assignment (an undecided write).
+/// Card PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE: the base may be
+/// spelled any way ([`crate::declared_member_write`]).
 fn counter_write(
     texts: &[&str],
     index: usize,
     counters: &BTreeSet<String>,
 ) -> Option<CounterWrite> {
-    let member = |at: usize| {
-        texts.get(at + 1) == Some(&"->")
-            && texts
-                .get(at + 2)
-                .is_some_and(|field| counters.contains(*field))
-            && is_identifier(texts[at])
-            && (at == 0 || !matches!(texts[at - 1], "->" | "."))
-    };
-    // Prefix forms.
-    if matches!(texts[index], "++" | "--") && index + 1 < texts.len() && member(index + 1) {
-        let base = texts[index + 1].to_owned();
-        return Some(CounterWrite {
-            spelling: texts[index..index + 4].join(" "),
-            formal_base: true,
-            step: Some(if texts[index] == "++" { 1 } else { -1 }),
-            base,
-        });
-    }
-    if !member(index) {
-        return None;
-    }
-    let after = texts.get(index + 3).copied()?;
-    let step = match after {
-        "++" => Some(1),
-        "--" => Some(-1),
-        "=" | "+=" | "-=" | "*=" | "/=" | "%=" | "&=" | "|=" | "^=" | "<<=" | ">>=" => None,
-        _ => return None,
-    };
+    let write = member_write(texts, index, &|member| counters.contains(member))?;
+    let place = &texts[write.start..write.end];
     Some(CounterWrite {
-        base: texts[index].to_owned(),
-        formal_base: true,
-        spelling: texts[index..=index + 3].join(" "),
-        step,
+        start: write.start,
+        end: write.end,
+        base: write.base.map(str::to_owned),
+        actual: write.base.map_or_else(|| place.join(" "), str::to_owned),
+        spelling: place.join(" "),
+        reading: reading(write.base.is_some(), write.step),
     })
 }
 
@@ -1296,18 +1293,16 @@ impl Walker<'_> {
         // Calls and counter writes, innermost and leftmost first.
         let mut events = Vec::new();
         for index in 0..texts.len() {
-            if conditional[index]
-                && (counter_write(texts, index, &self.unit.counters).is_some()
-                    || (is_identifier(texts[index])
-                        && texts.get(index + 1) == Some(&"(")
-                        && !KEYWORDS.contains(&texts[index])))
+            let write = counter_write(texts, index, &self.unit.counters);
+            if write.as_ref().is_some_and(|write| conditional[write.start])
+                || (conditional[index]
+                    && is_identifier(texts[index])
+                    && texts.get(index + 1) == Some(&"(")
+                    && !KEYWORDS.contains(&texts[index]))
             {
                 events.push((index, Event::Opaque(CONDITIONAL_EVENT.into())));
-            } else if let Some(write) = counter_write(texts, index, &self.unit.counters) {
-                events.push((
-                    index + write.spelling.split(' ').count(),
-                    Event::Write(write),
-                ));
+            } else if let Some(write) = write {
+                events.push((write.end, Event::Write(write)));
             } else if let Some(reason) = opaque_callee(texts, index) {
                 events.push((index, Event::Opaque(reason)));
             } else if is_identifier(texts[index])
@@ -1332,19 +1327,17 @@ impl Walker<'_> {
             match event {
                 Event::Write(write) => {
                     for state in &mut states {
-                        match (write.step, self.stable.contains(&write.base)) {
-                            (Some(step), true) if state.counts.contains_key(&write.base) => {
-                                let effect = if step > 0 {
-                                    UserEffect::Added
-                                } else {
-                                    UserEffect::Dropped
-                                };
-                                state.apply(
-                                    &write.base,
-                                    effect,
-                                    self.line(start),
-                                    "a counter write",
-                                );
+                        let effect = match write.reading {
+                            Reading::Added => Some(UserEffect::Added),
+                            Reading::Dropped => Some(UserEffect::Dropped),
+                            Reading::Undecided => None,
+                        };
+                        match (effect, &write.base) {
+                            (Some(effect), Some(base))
+                                if self.stable.contains(base)
+                                    && state.counts.contains_key(base) =>
+                            {
+                                state.apply(base, effect, self.line(start), "a counter write");
                             }
                             _ => state.undecide_all(&format!(
                                 "a direct counter write `{}`",
@@ -2021,6 +2014,13 @@ fn open_coded_zero_checks<'a>(
             found.push((texts[i + 2], texts[i + 4]));
         }
     }
+    // Card PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE: a drop spelled
+    // `(t)->users--` is read now, so its open-coded check must be too.
+    for check in zero_comparisons(texts, &|member| counters.contains(member)) {
+        if !found.contains(&check) {
+            found.push(check);
+        }
+    }
     found
 }
 
@@ -2036,13 +2036,19 @@ mod tests {
     fn counter_writes_are_read_in_both_positions() {
         let counters = BTreeSet::from(["users".to_owned()]);
         let texts = words("t -> users ++ ; -- t -> users ; t -> users = 0 ; t -> other ++");
-        let write = counter_write(&texts, 0, &counters).unwrap();
-        assert_eq!((write.base.as_str(), write.step), ("t", Some(1)));
+        let write = counter_write(&texts, 3, &counters).unwrap();
+        assert_eq!(
+            (write.base.as_deref(), write.reading, write.spelling),
+            (Some("t"), Reading::Added, "t -> users ++".to_owned())
+        );
         let write = counter_write(&texts, 5, &counters).unwrap();
-        assert_eq!((write.base.as_str(), write.step), ("t", Some(-1)));
-        let write = counter_write(&texts, 10, &counters).unwrap();
-        assert_eq!(write.step, None);
-        assert!(counter_write(&texts, 16, &counters).is_none());
+        assert_eq!(
+            (write.base.as_deref(), write.reading),
+            (Some("t"), Reading::Dropped)
+        );
+        let write = counter_write(&texts, 13, &counters).unwrap();
+        assert_eq!(write.reading, Reading::Undecided);
+        assert!(counter_write(&texts, 19, &counters).is_none());
     }
 
     #[test]
@@ -2099,6 +2105,10 @@ mod tests {
         );
         assert_eq!(
             open_coded_zero_checks(&words("0 == buffer -> users"), &counters),
+            vec![("buffer", "users")]
+        );
+        assert_eq!(
+            open_coded_zero_checks(&words("( buffer ) -> users <= 0"), &counters),
             vec![("buffer", "users")]
         );
         assert!(open_coded_zero_checks(&words("buffer -> users > 0"), &counters).is_empty());

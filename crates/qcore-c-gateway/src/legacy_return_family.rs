@@ -488,6 +488,23 @@ fn arrow_at(texts: &[&str], index: usize) -> bool {
     texts.get(index) == Some(&"-") && texts.get(index + 1) == Some(&">")
 }
 
+/// Card PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE: is the starred name at
+/// `index` the `p` of `(*p).f`? That is `p->f` (C11 6.5.2.3p4) and carries its
+/// C02-P-ALIAS obligation. Asked only of a dereferenced name; a cast between
+/// the `*` and the name answers yes too, which only adds the obligation.
+fn pointee_member(texts: &[&str], index: usize) -> bool {
+    let closing = texts[index + 1..]
+        .iter()
+        .take_while(|text| **text == ")")
+        .count();
+    let after = index + 1 + closing;
+    closing > 0
+        && texts.get(after) == Some(&".")
+        && texts
+            .get(after + 1)
+            .is_some_and(|text| super::is_identifier(text))
+}
+
 /// After a may-bind root's one dereference ends at `after`, may only `.`
 /// selections and closing parentheses follow, and then nothing that
 /// continues the access? Card W45-SR5-SOUNDNESS
@@ -1344,6 +1361,9 @@ pub(crate) fn scalar_read(texts: &[&str], names: &impl NameFacts) -> Option<Scal
                 && texts[index - 1] == "*"
                 && operator_at(texts, index - 1, names).may_be_unary())
                 || dereferenced_through_groups(texts, index, names);
+            if starred && pointee_member(texts, index) {
+                push_once(&mut read.arrow_roots, text);
+            }
             // Rule 74t: a member or subscript root also through closing
             // parentheses and cast groups, with its `->` reading.
             let accessed = accessed_through_groups(texts, index);
@@ -1454,7 +1474,8 @@ pub(crate) fn scalar_read(texts: &[&str], names: &impl NameFacts) -> Option<Scal
         if inside_undecided_subscript(texts, index, names) {
             return None;
         }
-        if arrow_at(texts, index + 1) {
+        // Past the member and subscript roots, `root` read exactly one `*`.
+        if arrow_at(texts, index + 1) || (next != Some("[") && pointee_member(texts, index)) {
             push_once(&mut read.arrow_roots, text);
         }
         push_once(&mut read.bases, text);

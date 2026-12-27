@@ -1,0 +1,72 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE",
+ "base": "93f777dc8",
+ "measured_tip": "6ece821be",
+ "increment_paragraph": "**PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE** (2026-12-27; base `93f777dc8`, discharges the soundness follow-up of the same name; gateway rules 10e, 38c, 41, 5f, 5l, 12n, 38k and 96 amended; [report](../../reports/parenthesised-base-hides-declared-member-write/README.md)). A write of a contract-declared user counter or protocol cell spelled `(p)->f`, which a macro's argument expands to, was skipped and published `Safe`. Both readers now give it the plain spelling's answer, a write through a base that is no name is undecided, and a floor over Clang's tree refuses every cell write rule 38c records no step for. A census of the other token readers fixed `(*p).f` beside a released may-alias peer, grouped accesses in the parallel-race extractor and four interference scans; the rest are named follow-ups, five of them open findings of the never-Safe corpus. `QCore.DeclaredMemberWrite` and `QCore.GroupedPlace` are new. No production write in Fluent Bit `1a9b0d532` has a parenthesised base, and over 17 units no verdict or diagnostic moves.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE",
+   "operation": "retire",
+   "why": "DISCHARGED. The counted-user pass and rule 38c read a declared member's write through any parentheses; a write through any other base is undecided, held by a floor over Clang's tree (legacy_cell_write_floor.rs), QCore.DeclaredMemberWrite and 161 locked cases (tests/declared_member_write.rs). The census of the other token readers fixed two more wrong Safes ((*p).f after a release of a may-alias peer; a member spelled in parentheses in the parallel-race extractor) and registered the rest. No production write in Fluent Bit 1a9b0d532 has a parenthesised base.",
+   "source": "docs/reports/parenthesised-base-hides-declared-member-write/README.md"
+  },
+  {
+   "id": "MAY-ALIAS-ELEMENT-MEMBER-BASE",
+   "operation": "register",
+   "title": "p[i].f after a release of a same-typed peer is Safe",
+   "text": "SOUNDNESS. The C02-P-ALIAS obligation is attached to the root of `->` and of `(*p).`, not to a subscripted record. `long w(struct s *p, struct s *q, int i) { k_free(q); return p[i].n; }` is Safe where `return p->n;` is Unknown; `p[0].n` likewise. Open finding element-member-read-released-peer in adversarial_never_safe.json. A scalar `*p` beside a released same-typed scalar pointer is also Safe, and is outside the record class rule. DISCHARGE: a subscripted record root carries the obligation in typed_access_path.rs and legacy_return_family.rs.",
+   "source": "docs/reports/parenthesised-base-hides-declared-member-write/README.md",
+   "recorded_by": "PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE"
+  },
+  {
+   "id": "DECLARED-MEMBER-WRITTEN-THROUGH-ITS-ADDRESS",
+   "operation": "register",
+   "title": "A store through a pointer to a declared counter or protocol cell is not read",
+   "text": "SOUNDNESS, a stated premise of rules 10e and 38c. `int *u = &t->users; *u = 5;` and `int *u = &p->on; *u = 1;` are Safe. Open findings declared-counter-written-through-its-address and declared-cell-written-through-its-address in adversarial_never_safe.json. DISCHARGE: taking the address of a declared member for anything but a declared position leaves its protocol undecided.",
+   "source": "docs/reports/parenthesised-base-hides-declared-member-write/README.md",
+   "recorded_by": "PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE"
+  },
+  {
+   "id": "DECLARED-MEMBER-WHOLE-RECORD-STORE",
+   "operation": "register",
+   "title": "A whole-record store over a declared counter or protocol cell is not read",
+   "text": "SOUNDNESS, a stated premise of rules 10e and 38c. `*t = *o;`, `h->in = *o;` and `c->ch = *p;` are Safe although each overwrites the counter or the guard and cells. Open findings declared-counter-whole-record-store and declared-cell-whole-record-store in adversarial_never_safe.json. DISCHARGE: the write floor also refuses an assignment whose record type holds a declared member.",
+   "source": "docs/reports/parenthesised-base-hides-declared-member-write/README.md",
+   "recorded_by": "PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE"
+  },
+  {
+   "id": "PARALLEL-RACE-UNREAD-MEMBER-BASES",
+   "operation": "register",
+   "title": "The parallel-race extractor records no access for a member read through a cast, call, element, conditional or chain base",
+   "text": "SOUNDNESS of c.parallel.race.v1. `((struct job *) ctx)->count = 1` in a worker that holds no lock records no access (nor do `ctx[0].count`, `(c ? ctx : ctx)->count` and `id(ctx)->count`; measured with quirin-audit parallel-races), so the report is Safe where `ctx->count = 1` is Unsafe. Parenthesised and `(*ctx).` spellings are read since PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE. DISCHARGE: an access whose base does not resolve makes the unit's report Unknown.",
+   "source": "docs/reports/parenthesised-base-hides-declared-member-write/README.md",
+   "recorded_by": "PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE"
+  },
+  {
+   "id": "PARENTHESISED-BASE-HIDES-CONTRACT-CONTRADICTION",
+   "operation": "register",
+   "title": "A declared contract the body contradicts is not withdrawn when the body spells the base in parentheses",
+   "text": "SOUNDNESS, only where a declaration in force contradicts its own body. Fixtures: loop_lifetime_s3 with `ev_add((c)->evl, &(c)->event)` and loader_abi_modes with `m_name` and `yyjson_doc_get_root` reading `(p)->f`. The plain spelling reports the contradiction; without a declaration both are Unknown. DISCHARGE: those body checks read the place through its parentheses.",
+   "source": "docs/reports/parenthesised-base-hides-declared-member-write/README.md",
+   "recorded_by": "PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE"
+  },
+  {
+   "id": "CONDVAR-CENSUS-PARENTHESISED-PLACES",
+   "operation": "register",
+   "title": "The condvar and join census misses places and callees spelled in parentheses",
+   "text": "SOUNDNESS of rule 10q's census. Measured by rewriting the fixtures of quirin-source-analysis: (1) `(mine->hook)(i);` in a thread body is no unread call, so CONDVAR-RETAINER-PATHS takes the thread for confined and a destroy before its join is Discharged (fixture retention::a_thread_that_is_not_confined_counts); (2) `pthread_cond_wait((v->cond), (v->mutex))` where v->cond is a pointer is Discharged where the plain spelling is Unresolved (fixture initialised::a_wait_or_a_signal_needs_an_init_too); (3) a read of a result outside the mutex spelled `(b)->result` has no site, so its NotDischarged is lost (fixture a_second_signal_on_a_path_withholds_the_reinit). Every condvar operation with a grouped actual otherwise becomes Unresolved. Fluent Bit 1a9b0d532 has no such pthread actual and no parenthesised member callee in src, include, plugins and tests (source search). DISCHARGE: the census reads places through their parentheses, token indices kept.",
+   "source": "docs/reports/parenthesised-base-hides-declared-member-write/README.md",
+   "recorded_by": "PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE"
+  },
+  {
+   "id": "GROUPED-READ-INFERS-NONNULL-FORMAL",
+   "operation": "register",
+   "title": "A grouped read of a null-joined local makes the inferred contract assume a non-null formal",
+   "text": "PRECISION AND CONSISTENCY, no hidden write. `const struct s *p = 0; if (f) p = f; return (p)->n;` is Safe under the inferred, certificate-recorded precondition that f is non-null; `p->n` is Unknown (rule 83). A body that also releases f gets the same precondition in the plain spelling. Fixtures: untracked_base_null_join and borrowed_actual_null_untracked_root rewritten. DISCHARGE: the two spellings protect the same formals.",
+   "source": "docs/reports/parenthesised-base-hides-declared-member-write/README.md",
+   "recorded_by": "PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE"
+  }
+ ]
+}

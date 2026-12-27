@@ -230,6 +230,50 @@ fn the_place_is_used_only_at_the_store() {
     );
 }
 
+/// Card PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE: a use of the
+/// place before the store counts whatever spells its base.
+#[test]
+fn a_grouped_base_uses_the_place() {
+    let check = |text: &str| {
+        let body = fused(text);
+        let body = body.iter().map(String::as_str).collect::<Vec<_>>();
+        let store_base = body
+            .windows(6)
+            .position(|w| w == ["p", "->", "a", ".", "b", "="])
+            .unwrap();
+        let store_end = (store_base..body.len())
+            .find(|&at| body[at] == ";")
+            .unwrap();
+        place_and_formal(
+            &body,
+            "p",
+            &["a".to_owned(), "b".to_owned()],
+            store_base,
+            store_end,
+        )
+    };
+    for used in [
+        "p -> a . b",
+        "( p ) -> a . b",
+        "( ( p ) ) -> a . b",
+        "( * p ) . a . b",
+        "( p ) -> a",
+    ] {
+        assert_eq!(
+            check(&format!("x = {used} ; p -> a . b = q_alloc ( ) ;")),
+            Err(Reason::PlaceUsed),
+            "{used}"
+        );
+    }
+    for other in ["p -> n", "( p ) -> n", "( * p ) . a . c", "f ( p )"] {
+        assert_eq!(
+            check(&format!("x = {other} ; p -> a . b = q_alloc ( ) ;")),
+            Ok(()),
+            "{other}"
+        );
+    }
+}
+
 #[test]
 fn the_local_is_kept() {
     let check = |text: &str| {

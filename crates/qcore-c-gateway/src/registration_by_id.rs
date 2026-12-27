@@ -214,11 +214,31 @@ fn null_constant(words: &[String], at: usize) -> Option<usize> {
 }
 
 /// A null test of the name at `at`: `!x )`, `( x )`, `x == NULL`, `x != NULL`.
+/// Card PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE: `( x )` is one
+/// only as a whole condition. `(x)->f = v` is a member
+/// access and `g(x)` hands the record on.
 fn null_test(words: &[String], at: usize) -> bool {
     let previous = at.checked_sub(1).and_then(|p| word(words, p));
     let next = word(words, at + 1);
-    (matches!(previous, Some("!" | "(")) && next == Some(")"))
-        || (matches!(next, Some("==" | "!=")) && null_constant(words, at + 2).is_some())
+    if matches!(next, Some("==" | "!=")) && null_constant(words, at + 2).is_some() {
+        return true;
+    }
+    // The outermost parentheses around the bare name.
+    let (mut open, mut close) = (at, at + 1);
+    while open > 0 && words[open - 1] == "(" && word(words, close) == Some(")") {
+        open -= 1;
+        close += 1;
+    }
+    let grouped = close > at + 1;
+    match open.checked_sub(1).and_then(|p| word(words, p)) {
+        // `!x )` and `!(x)`, but not `!(x)->f`.
+        Some("!") => {
+            (previous == Some("!") && next == Some(")"))
+                || (grouped && !matches!(word(words, close), Some("->" | "." | "[")))
+        }
+        Some("if" | "while") => grouped,
+        _ => false,
+    }
 }
 
 const STORES: [&str; 8] = ["=", "+=", "-=", "++", "--", "|=", "&=", "^="];
@@ -672,6 +692,57 @@ mod tests {
                 &unit,
             );
             assert_eq!(outcome.is_ok(), *expected, "{name}: {outcome:?}");
+        }
+    }
+
+    /// Card PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE: at the
+    /// base `( x )` was a null test wherever it stood, so a second store of
+    /// the callback and a hand-off of the record went unread.
+    #[test]
+    fn a_grouped_record_is_no_null_test() {
+        let member = CallbackMember {
+            tag: "coll_s".into(),
+            path: "cb_collect".into(),
+        };
+        let validates = |statement: &str| {
+            let setter = words(&format!(
+                "int set(struct ins_s *ins, int (*cb_collect)(void), long s, struct cfg_s *config) \
+                 {{ struct coll_s *coll; coll = alloc_z(1, 8); if (!coll) {{ return -1; }} \
+                 coll->cb_collect = cb_collect; {statement} \
+                 mk_add(&coll->_head, &ins->collectors); return coll->id; }}"
+            ));
+            validates(
+                &body(&setter),
+                &parameters(&setter),
+                1,
+                0,
+                &["collectors".to_owned()],
+                &member,
+                &Unit {
+                    defined: &|_| None,
+                    allocates: &|callee| callee == "alloc_z",
+                    links: &|callee| callee == "mk_add",
+                },
+            )
+        };
+        for kept in [
+            "",
+            "coll->seconds = s;",
+            "if (coll) { s = 1; }",
+            "if ((!coll)) { s = 1; }",
+        ] {
+            assert_eq!(validates(kept), Ok(()), "{kept}");
+        }
+        for refused in [
+            "coll->cb_collect = 0;",
+            "(coll)->cb_collect = 0;",
+            "((coll))->cb_collect = 0;",
+            "(*coll).cb_collect = 0;",
+            "if ((coll)->cb_collect = 0) { s = 1; }",
+            "keep(coll);",
+            "(coll) = 0;",
+        ] {
+            assert!(validates(refused).is_err(), "{refused}");
         }
     }
 }

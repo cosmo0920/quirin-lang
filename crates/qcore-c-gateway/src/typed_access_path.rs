@@ -2227,7 +2227,12 @@ impl<'a> Reader<'a> {
             if !self.plan.scalar.bases.contains(&root.to_owned()) {
                 self.plan.scalar.bases.push(root.to_owned());
             }
-            if first.0 == "->" && !self.plan.scalar.record_bases.contains(&root.to_owned()) {
+            // Card PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE: `(*p).f` is
+            // `p->f` (C11 6.5.2.3p4), so it carries the same obligation on
+            // the other names of `p`'s record class (`crate::may_alias`).
+            let selects_member =
+                first.0 == "->" || (first.0 == "*" && steps.get(1).is_some_and(|s| s.0 == "."));
+            if selects_member && !self.plan.scalar.record_bases.contains(&root.to_owned()) {
                 self.plan.scalar.record_bases.push(root.to_owned());
             }
         } else if !record_object && !(self.never_bound)(root) {
