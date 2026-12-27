@@ -105,6 +105,10 @@ they differ, so an elan override (`ELAN_TOOLCHAIN`, `+toolchain`), a non-elan
 `lake` or a moved `stable` default never checks the proofs under another
 parser. CI's `lean-newer` job also builds and audits everything on Lean 4.37.1,
 by naming that version in its own checkout; a proof change has to pass on both.
+Axiom lists differ between the two: Lean 4.37.1 proves parts of its own library,
+`omega` and `Nat.land` among them, with `Classical.choice`, so on 2026-12-28 9,130
+of 16,705 audited declarations list it there and 1,595 on 4.35.0. Both stay within
+the three allowed axioms. Recorded axiom lists are those of the pin.
 A pin move builds and audits under both versions and diffs the audit
 lists. Since 4.35, `given`, `requires` and `ensures` are forbidden in the
 binders and type of every `optDeclSig` signature (`def`, `abbrev`, `example`,
