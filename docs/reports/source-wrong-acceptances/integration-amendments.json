@@ -1,0 +1,37 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "SOURCE-WRONG-ACCEPTANCES",
+ "base": "b21383924",
+ "measured_tip": "7adda9a05",
+ "increment_paragraph": "**Three programs the compiler should refuse (SOURCE-WRONG-ACCEPTANCES).** [The report](../../reports/source-wrong-acceptances/README.md) discharges FUNCTION-TAIL-BLOCK-IS-DISCARDED, EXTERN-ERROR-ARM-VALUE-TYPE and EXTERN-ARGUMENT-NO-TARGET-RANGE for row R07. A function has one body: a second block, a repeated effects clause or a stray token around the body is refused at its own span with Q000, where the parser used to keep the last block and drop the rest. A bound scalar in an extern error arm goes through the success path's type check. With no recorded target an isize or usize extern literal is admitted only if it is a value at both 32 and 64 bits. QCore.FunctionTail, QCore.ScalarPositions and QCore.LiteralReader state the three rules, compared with Rust on shared vectors. No refusal became an acceptance and no C emitted from a tracked .qr program moved; five programs that were already refused, one of them tracked, now stop at Q000. The card registers FUNCTION-NAME-TAIL-IS-DISCARDED.",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "FUNCTION-TAIL-BLOCK-IS-DISCARDED",
+   "operation": "retire",
+   "source": "docs/reports/source-wrong-acceptances/README.md",
+   "why": "SourceParser::function_body reads one result type, at most one effects and one contract clause, and the body, which the end of the file or a declaration must follow; every other token is refused at its own span (Q000). QCore.FunctionTail.reading_iff and blocks_before_the_body_are_clauses. compiler/tests/function_tail.rs compares the parser with Lean on 934 item lists and refuses 16 whole programs in the parser and the driver, the swallowed following function and the former Q020 case included. No tracked source relied on it. Mutations caught."
+  },
+  {
+   "id": "EXTERN-ERROR-ARM-VALUE-TYPE",
+   "operation": "retire",
+   "source": "docs/reports/source-wrong-acceptances/README.md",
+   "why": "ValueTyping::bound_argument is the one type check of a bound scalar at a declared parameter, called by the success path and by check_error_arm; an i32 at a u8 parameter in an arm is refused at Q024. QCore.ScalarPositions.boundArgumentAdmitted; 169 type pairs are run in a call and in an arm. Mutations caught in each direction."
+  },
+  {
+   "id": "EXTERN-ARGUMENT-NO-TARGET-RANGE",
+   "operation": "retire",
+   "source": "docs/reports/source-wrong-acceptances/README.md",
+   "why": "With no recorded target, integer_argument admits an isize or usize literal only if it is a value at both 32 and 64 bits; the fixtures' small literals stay admitted. QCore.LiteralReader.extern_argument_without_target_is_every_target proves that this is exactly what every recorded target admits. Compared with Rust in calls and error arms. Mutations caught."
+  },
+  {
+   "id": "FUNCTION-NAME-TAIL-IS-DISCARDED",
+   "operation": "register",
+   "title": "Tokens between a function's name and its parameter list are dropped",
+   "source": "docs/reports/source-wrong-acceptances/README.md",
+   "recorded_by": "SOURCE-WRONG-ACCEPTANCES",
+   "text": "Row R07. SourceParser finds a function's parameter list with find_symbol(start, LeftParen), which skips every token after the name. Measured with quirin emit on SOURCE-WRONG-ACCEPTANCES: `fn main 7 7 () -> i32 effects { } { return 3; }`, `fn main<T>() -> i32 effects { } { return 3; }` and `unsafe extern fn q_f 7 (x: i32) -> unit;` compile with no diagnostic for the extra tokens. The task-mutex route refuses `fn main<T>(` itself; the sequential and extern routes do not. DISCHARGE: the token after a fn or extern fn name is its `(`, and anything else is refused at its own span; a census of the tracked sources and contracts shows none relied on it; QCore.FunctionTail extended with the head; positive and negative controls, with a mutation caught."
+  }
+ ],
+ "profiles": []
+}
