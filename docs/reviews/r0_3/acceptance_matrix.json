@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1198
+  "named_followups": 1201
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -853,7 +853,7 @@
    "prior_evidence": [
     "docs/reports/w4-indirect-access/README.md"
    ],
-   "remaining_boundary": "Premise 8 (the base must be a name the projection never binds) is what keeps a use-after-free read from becoming custody-neutral. Two premises are assumed, not proved: declaration completeness and C effective types. The reader is still a hand-written declaration reader over the preprocessed token stream, not Clang's parser, beside a Clang-typed statement fallback added by later gateway rules. C02-P landed (crates/qcore-c-gateway/src/borrowed_actual.rs, tests/borrowed_field_actuals.rs, proof/QCore/BorrowedActual.lean) with residuals in C02-P-ALIAS-O. The four archived 185-unit artifacts were re-measured by CORPUS-REPIN (23 functions Unknown -> Safe from this classification, no unit promoted at that pin); the corpus figures since are the live baselines in docs/STATUS.md. The CMetrics observation is a frozen profile and was not re-measured here. A statement that is one parenthesised plain write of a protected name's scalar member (`((p)->f = v);`) is read as its unparenthesised statement (rule 41, FORMAL-MUTATION-PARENTHESISED-MEMBER-WRITE); a pointer member, a longer path and `*p` in that spelling keep the formal-mutation refusal. A write of a declared user counter or protocol cell is read through any parentheses, and a write through a base that is no name is undecided (PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE); keeping or handing on the address of one for anything but a declared position, and storing a whole record over one, are undecided (UNREAD-MEMBER-SPELLINGS); a callee that fills the record and a write through another type are not read.",
+   "remaining_boundary": "Premise 8 (the base must be a name the projection never binds) is what keeps a use-after-free read from becoming custody-neutral. Two premises are assumed, not proved: declaration completeness and C effective types. The reader is still a hand-written declaration reader over the preprocessed token stream, not Clang's parser, beside a Clang-typed statement fallback added by later gateway rules. C02-P landed (crates/qcore-c-gateway/src/borrowed_actual.rs, tests/borrowed_field_actuals.rs, proof/QCore/BorrowedActual.lean) with residuals in C02-P-ALIAS-O. The four archived 185-unit artifacts were re-measured by CORPUS-REPIN (23 functions Unknown -> Safe from this classification, no unit promoted at that pin); the corpus figures since are the live baselines in docs/STATUS.md. The CMetrics observation is a frozen profile and was not re-measured here. A statement that is one parenthesised plain write of a protected name's scalar member (`((p)->f = v);`) is read as its unparenthesised statement (rule 41, FORMAL-MUTATION-PARENTHESISED-MEMBER-WRITE); a pointer member, a longer path and `*p` in that spelling keep the formal-mutation refusal. A write of a declared user counter or protocol cell is read through any parentheses, and a write through a base that is no name is undecided (PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE); keeping or handing on the address of one for anything but a declared position, and storing a whole record over one, are undecided (UNREAD-MEMBER-SPELLINGS); a callee that fills the record and a write through another type are not read. Two names whose types point to one record are related however the type is spelled (MAY-ALIAS-TYPEDEF-RECORD); a file-scope name and a pointer loaded in the same expression are not (MAY-ALIAS-FILE-SCOPE-NAME, MAY-ALIAS-LOADED-POINTER).",
    "reconciled_2026_12_17": {
     "card": "CONFORMANCE-RECONCILIATION",
     "report": "docs/reports/conformance-reconciliation/README.md",
@@ -16173,18 +16173,39 @@
    "recorded_by": "UNREAD-MEMBER-SPELLINGS"
   },
   {
-   "id": "MAY-ALIAS-TYPEDEF-RECORD",
-   "title": "Two pointers to one record type spelled through a typedef are not related",
-   "why": "SOUNDNESS, measured at the landing of UNREAD-MEMBER-SPELLINGS and the same at its base. After `k_free(q)`, a read of `p->n`, `(*p).n`, `p[i].n`, `p[0].n` or `(p + i)->n` is Safe when both formals are `S *` for `typedef struct s {...} S` (const, a typedef of a typedef, a typedef of an unnamed struct and a pointer typedef likewise); with `struct s *` all five are Unknown. Premise 2 of may_alias.rs relates names declared exactly `struct TAG *` only. DISCHARGE: the record class resolves typedefs to their record, points_to_record does the same (Clang gives `S *` no desugaredQualType), the five spellings are enforced cases for each kind of typedef, and Fluent Bit is measured first, because librdkafka spells most records this way.",
-   "source": "docs/reports/unread-member-spellings/README.md",
-   "recorded_by": "UNREAD-MEMBER-SPELLINGS"
-  },
-  {
    "id": "SOURCE-DECLARATION-BODY-TOKENS-UNREAD",
    "title": "Stray tokens inside some declarations and before an if condition are dropped",
    "why": "Row R07. Measured with quirin check at 906a40933, each beside a valid main, all accepted: `const C: i32 7 7 = 0;`, `const C: i32 = 0 7 7;`, `type R = 7 7 fn;`, `error E { A 7 7; }`, `resource type R { repr = i32; 7 7 footprint = x; destructor = d; }` and `if 7 7 (true) { ... }`. FUNCTION-NAME-TAIL-IS-DISCARDED covers only the token after a declared name. DISCHARGE: each form is read to its end by one reader and any other token is refused at its own span, with a census of tracked sources and controls.",
    "source": "docs/reports/mutex-fact-use-after-open-write/README.md",
    "recorded_by": "MUTEX-FACT-USE-AFTER-OPEN-WRITE"
+  },
+  {
+   "id": "MAY-ALIAS-FILE-SCOPE-NAME",
+   "title": "A file-scope pointer read after a release of another name of its record is Safe",
+   "why": "SOUNDNESS, measured, for either spelling. `struct s *g; int w(struct s *q) { k_free(q); return g->n; }` is Safe: only parameters and locals have a record class. The other direction (release of `g`, read of `p`) is Unknown for another reason. DISCHARGE: the declared type of each file-scope name the body uses enters the class, measured on Fluent Bit first.",
+   "source": "docs/reports/may-alias-typedef-record/README.md",
+   "recorded_by": "MAY-ALIAS-TYPEDEF-RECORD"
+  },
+  {
+   "id": "MAY-ALIAS-LOADED-POINTER",
+   "title": "A record read through a pointer loaded in the same expression carries no may-alias obligation",
+   "why": "SOUNDNESS, measured, for either spelling. `int w(struct h *h, struct s *q) { k_free(q); return h->m->n; }` is Safe; with `struct s *p = h->m;` before the release and `p->n` after it, it is Unknown. The obligation belongs to the first step from a name, and `h` points to another record. DISCHARGE: each later step through a record pointer carries the obligation of its pointee's class, measured on Fluent Bit first.",
+   "source": "docs/reports/may-alias-typedef-record/README.md",
+   "recorded_by": "MAY-ALIAS-TYPEDEF-RECORD"
+  },
+  {
+   "id": "MAY-ALIAS-RELEASED-HERE",
+   "title": "A release of an object this body acquired still refuses a read of an older pointer",
+   "why": "PRECISION, pre-existing for `struct TAG *` and now the same for a typedef. `p = k_new(); … k_free(p); k = q->n;` with a formal `q` is Unknown: the provenance discharge asks whether the object READ was acquired here, not whether the object RELEASED was. No Fluent Bit row is refused by this alone. DISCHARGE: a release of an identity this body acquired after `q` was last bound, and that `q` was not copied from, leaves `q` alone; it needs its own Lean statement.",
+   "source": "docs/reports/may-alias-typedef-record/README.md",
+   "recorded_by": "MAY-ALIAS-TYPEDEF-RECORD"
+  },
+  {
+   "id": "INTERIOR-BORROW-READS-ALIAS-PEERS",
+   "title": "The ended-borrow rule counts the names of a read's may-alias peers as names the statement reads",
+   "why": "PRECISION, pre-existing for `struct TAG *`. legacy_slot_move_borrow::reads takes every quoted name of an instruction's debug form, the alias peers included, so `topic->err` is reported as a use of the ended borrow `prev`. It only adds refusals. Fluent Bit 1a9b0d532: seven functions gain such a diagnostic with MAY-ALIAS-TYPEDEF-RECORD, all Unknown before. DISCHARGE: the reader takes the operands of an instruction, not its peers.",
+   "source": "docs/reports/may-alias-typedef-record/README.md",
+   "recorded_by": "MAY-ALIAS-TYPEDEF-RECORD"
   }
  ],
  "updated": "Completed plugin premise integration; exact hand-maintained union retains810followups, borrowed measured-source8419Rust/354Lean/freshcard133provider, exact source equivalence checked; authoritative root committed-matrix Python confirmation in integration receipt. CMetrics map/opts API model specifications added at the explicit user request. Eight declared-model API contracts remain outside interpreted views, with CMT-MAP-OPTS-CONTRACT-ADOPTION and CMT-LABELED-HASH-ZERO-STATIC-STORAGE Open. No trusted API coverage is claimed; the source gate is recorded by this card alongside its separate initializer native checkpoint. W48-CMT-TRACKED-INTERIOR-SELF-INIT implements rule 36b's checked initializer effect transport for an exact live owned root or embedded record, retaining actual self writes, invalidating aliased member facts and preserving resource obligations; nondefault custody frames refuse and no ordinary summary is exported. The canonical CFL intrusive_list.qv declares matching audit preconditions/effects; two CMetrics .qv modules add six map and two opts lifecycle models, including transitive ownership, partial failure, borrowed results and uncleared cleanup fields. All remain outside interpreted views; checked API adoption and labeled zero-hash storage accounting have named Open follow-ups. Fresh BASE/planner precedes prediction f18d96065 and implementation; the later contract amendment 08da23123 precedes .qv edits. Native corpus BASE/TIP Safe/Unknown/Pending/provisional-Unsafe: 1009 / 3816 / 0 / 9 to 1011 / 3814 / 0 / 9; full system/slice, 5781 NULL dictionaries and runtime projections are compared, 241 semantic leaves accounted, zero unexplained leaves and no prior Safe loss. Gate 8654 Rust / 370 Lean / 374 Python, provider 133 Rust / 25 Python and all five package verifies pass. The actual deep source reader uses 328 KiB below 1 MiB. Full getter closure remains Open; W48-CMT-SELF-INIT-DISJOINT-FRAMES tracks the next bounded frame extension, and W48-EXACT-RETURN-WITNESS-PRECISION is unchanged. Native evidence is isolated to measured e92d8aef35a8bd14550e90219d19a56eb3b196e7; later source gate 2d0d85299b830aa24d7f200d63a308653582363f validates the added declared API models separately; see docs/reports/w48-cmt-tracked-interior-self-init/README.md."
