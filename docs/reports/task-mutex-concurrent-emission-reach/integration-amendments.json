@@ -2,7 +2,7 @@
  "schema": "quirin-amendments/2",
  "card": "TASK-MUTEX-CONCURRENT-EMISSION-REACH",
  "base": "93f777dc8",
- "measured_tip": "93f777dc8",
+ "measured_tip": "1722d41e8",
  "profiles": [],
  "increment_paragraph": "**TASK-MUTEX-CONCURRENT-EMISSION-REACH** ([report](../../reports/task-mutex-concurrent-emission-reach/README.md), rows R02 and R03). The task-mutex program whose tasks run together no longer needs its interleavings enumerated, and a compile option publishes it. qcore_core::task_mutex_discipline::check_discipline reads one path task by task; QCore.TaskMutexAdmission.everyOrderOfADisciplinedPathIsAdmitted proves that every interleaving of a path it admits is admitted by models of all four parts of check_task_mutex_share, the happens-before check included, at any size, and that none is stuck. The shorter claim, that one admitted order is enough, is false: a child that locks a generation its creation did not declare is the counterexample (oneAdmittedOrderIsNotEnough). The enumeration still runs on every path that fits 20,000 interleavings and overrules the gate. compile_files_with_concurrent_tasks and quirin --concurrent-tasks publish the concurrent program with one coverage entry per path beside the certificates, and refuse any module the gate does not admit; the default output is unchanged. A module of five workers over two generations, far past the bound, was run plainly, under ASan/UBSan and under ThreadSanitizer with tasks contending for a generation: observations of those schedules, not a proof about C. Lean audits +2. No verdict or CT stage moves.",
  "status_edits": [],

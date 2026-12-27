@@ -268,10 +268,14 @@ through a sleep that ThreadSanitizer does not intercept. Both of its programs
 then reported the race in 2,000 of 2,000 runs. The change is confined to that
 test, and the whole suite was not run again after it:
 
-@@DELTA@@
+| Scoped gate, `--base fcfa07493`, on `1722d41e8` | Exit | Counts |
+|---|---|---|
+| submodules, fmt, Clippy | 0 | |
+| Python | 0 | 939 tests |
+| Rust, the five test targets the change reaches | 0 | 22 passed, 0 failed |
 
 Clippy on the five changed crates, all targets, also exits 0 for
-`x86_64-pc-windows-msvc`; it ran before the change to that test. No program was
+`x86_64-pc-windows-msvc`, and again on that test after its change. No program was
 compiled by MSVC, and nothing ran on macOS or Windows.
 
 **Default output.** `quirin emit` and `quirin check`, built at the base and at
