@@ -126,22 +126,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::record_pointer_class::{PointedNames, related};
 use crate::typed_field_access::FunctionTypes;
-
-/// Whether `ty`, as Clang spells it, is a pointer to one record: an access
-/// through it reads that record, whichever operator dereferences it.
-pub(crate) fn points_to_record(ty: &str) -> bool {
-    let Some((pointee, _)) = ty.split_once('*').filter(|(_, rest)| {
-        rest.split_whitespace()
-            .all(|word| matches!(word, "const" | "restrict" | "volatile"))
-    }) else {
-        return false;
-    };
-    !pointee.contains(['(', '['])
-        && pointee
-            .split_whitespace()
-            .any(|word| matches!(word, "struct" | "union"))
-}
 
 /// Card **UNREAD-MEMBER-SPELLINGS**, `QCore.MayAlias.carries`: whether an
 /// access whose first step from a name is `step` reads the record the name
@@ -159,8 +145,10 @@ pub(crate) fn carries_obligation(step: &str, record_pointer: bool) -> bool {
 /// The declared record-pointer classes of one function body.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct MayAliasClasses {
-    /// Name -> declared record tag, for names declared exactly `struct TAG *`.
-    tags: BTreeMap<String, String>,
+    /// Name -> the records its declared type points to, read through typedefs
+    /// ([`crate::record_pointer_class`]). A name declared in two scopes has
+    /// both.
+    records: PointedNames,
 }
 
 impl MayAliasClasses {
@@ -174,24 +162,26 @@ impl MayAliasClasses {
     /// where it belongs — by the provenance discharge, against the entry sites
     /// the projection itself records.
     pub(crate) fn read(types: &FunctionTypes) -> Self {
-        let tags = types
-            .record_pointer_names()
-            .into_iter()
-            .map(|(name, tag)| (name.to_owned(), tag.to_owned()))
-            .collect::<BTreeMap<_, _>>();
-        Self { tags }
+        Self {
+            records: types.pointed_records().clone(),
+        }
     }
 
     /// The names whose release leaves a use of `used` unresolved, in a stable
     /// order. Empty whenever the rule's precondition does not hold, which is
     /// the pre-existing answer.
     pub(crate) fn peers(&self, used: &str) -> Vec<String> {
-        let Some(tag) = self.tags.get(used) else {
+        let Some(own) = self.records.get(used) else {
             return Vec::new();
         };
-        self.tags
+        self.records
             .iter()
-            .filter(|(name, other)| name.as_str() != used && *other == tag)
+            .filter(|(name, others)| {
+                name.as_str() != used
+                    && own
+                        .iter()
+                        .any(|one| others.iter().any(|other| related(one, other)))
+            })
             .map(|(name, _)| name.clone())
             .collect()
     }
@@ -341,22 +331,6 @@ mod tests {
             crate::decision_vectors::VectorRow::expected_bool,
         );
         harness.finish();
-    }
-
-    #[test]
-    fn a_pointer_to_one_record_is_recognised() {
-        for (ty, expected) in [
-            ("struct s *", true),
-            ("const struct s *const", true),
-            ("union u *", true),
-            ("struct s **", false),
-            ("struct s *[4]", false),
-            ("struct s (*)[4]", false),
-            ("struct s", false),
-            ("int *", false),
-        ] {
-            assert_eq!(points_to_record(ty), expected, "{ty}");
-        }
     }
 
     #[test]

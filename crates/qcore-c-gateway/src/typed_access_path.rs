@@ -2140,6 +2140,7 @@ impl<'a> Reader<'a> {
                 self.function,
                 cursor["referencedDecl"]["id"].as_str(),
                 key,
+                self.aggregates,
             )
         }) {
             return None;
@@ -2232,10 +2233,9 @@ impl<'a> Reader<'a> {
             // the other names of `p`'s record class (`crate::may_alias`). Card
             // UNREAD-MEMBER-SPELLINGS: so does every other access into the
             // record: `p[i].f`, `p[i]` and `*p` read whole.
-            let record_pointer = cursor["type"]["desugaredQualType"]
-                .as_str()
-                .or_else(|| cursor["type"]["qualType"].as_str())
-                .is_some_and(crate::may_alias::points_to_record);
+            // Card MAY-ALIAS-TYPEDEF-RECORD: the record may be spelled through
+            // a typedef; a type that is not read keeps the obligation.
+            let record_pointer = self.aggregates.pointed_record(&cursor["type"]).is_some();
             if crate::may_alias::carries_obligation(first.0, record_pointer)
                 && !self.plan.scalar.record_bases.contains(&root.to_owned())
             {

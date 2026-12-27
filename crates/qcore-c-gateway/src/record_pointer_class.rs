@@ -1,0 +1,516 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+//! Card **MAY-ALIAS-TYPEDEF-RECORD** (gateway rule 5f amended): the record a
+//! declared name points to, read through typedefs.
+//!
+//! The may-alias rule ([`crate::may_alias`]) relates two names whose declared
+//! types point to one record. It read exactly `struct TAG *`, so two names
+//! declared `S *` for `typedef struct TAG { … } S` had no class and
+//! `k_free(q); return p->n;` was `Safe`. C11 6.7.8p3 makes a typedef name a
+//! synonym, so the class is now read of the type, however it is spelled.
+//!
+//! [`RecordTypes`] reads every `typedef` declaration of one preprocessed unit
+//! with its declarators, and [`RecordTypes::declared`] the names one
+//! declaration declares. The answer is a [`PointedRecord`]:
+//!
+//! * `Record`: the type is one pointer to a struct or union. The key is its
+//!   tag, or the place of the definition where it has none, so every typedef
+//!   of one record gives one key and two records never share one;
+//! * `Unread`: the type may be such a pointer and this reader cannot say to
+//!   which record. It is related to every record pointer, never to nothing: a
+//!   typedef whose declarations disagree (a block-scope typedef that hides
+//!   another), one whose declaration is not read, `typeof`, `_Atomic(…)`;
+//! * no answer: the type is read and points to no record (a scalar, `void *`,
+//!   a record itself, `S **`, a pointer to a function or an array).
+//!
+//! Qualifiers, storage classes and attributes do not change the record. A
+//! parameter of array type is the pointer it is adjusted to (C11 6.7.6.3p7).
+//!
+//! This is a side reading: no [`crate::typed_field_access::DeclaredType`]
+//! answer changes, so no typed rule admits anything it refused. It only adds
+//! relations, and a relation only adds refusals. Faithful tokens are a premise
+//! (trust boundary 28).
+
+use std::collections::{BTreeMap, BTreeSet};
+
+/// The record a name's declared type points to.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) enum PointedRecord {
+    /// Exactly one pointer to the record of this key.
+    Record(String),
+    /// Possibly a pointer to a record, and not read which.
+    Unread,
+}
+
+/// `QCore.MayAlias.related`: whether two names of these classes may point to
+/// one record as far as their declared types say.
+pub(crate) fn related(one: &PointedRecord, other: &PointedRecord) -> bool {
+    match (one, other) {
+        (PointedRecord::Record(left), PointedRecord::Record(right)) => left == right,
+        _ => true,
+    }
+}
+
+/// The records each declared name may point to.
+pub(crate) type PointedNames = BTreeMap<String, BTreeSet<PointedRecord>>;
+
+/// What a declaration's specifiers name, below every pointer.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Base {
+    Record(String),
+    /// A type that is read and is no record.
+    Plain,
+    Unread,
+}
+
+/// One derivation of a declarator.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Level {
+    Pointer,
+    Array,
+    Function,
+}
+
+/// A declared type: its derivations, the outermost first, over its base.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Shape {
+    levels: Vec<Level>,
+    base: Base,
+}
+
+impl Shape {
+    const UNREAD: Self = Self {
+        levels: Vec::new(),
+        base: Base::Unread,
+    };
+
+    fn pointed(&self) -> Option<PointedRecord> {
+        match (&self.base, self.levels.as_slice()) {
+            (Base::Record(key), [Level::Pointer]) => Some(PointedRecord::Record(key.clone())),
+            // The unread name may itself be the pointer, or the record.
+            (Base::Unread, [] | [Level::Pointer]) => Some(PointedRecord::Unread),
+            _ => None,
+        }
+    }
+}
+
+/// What a declaration declares its names as.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Position {
+    Parameter,
+    Local,
+}
+
+/// Words that say nothing about which record a type names.
+const NEUTRAL: &[&str] = &[
+    "const",
+    "volatile",
+    "restrict",
+    "__const",
+    "__const__",
+    "__volatile",
+    "__volatile__",
+    "__restrict",
+    "__restrict__",
+    "_Atomic",
+    "static",
+    "register",
+    "extern",
+    "auto",
+    "inline",
+    "__inline",
+    "__inline__",
+    "_Noreturn",
+    "_Thread_local",
+    "__thread",
+    "__extension__",
+    "_Nonnull",
+    "_Nullable",
+    "__ptr64",
+    "__cdecl",
+    "__stdcall",
+    "__fastcall",
+];
+
+/// Words that take a parenthesised operand and name no type.
+const ATTRIBUTES: &[&str] = &[
+    "__attribute__",
+    "__attribute",
+    "__declspec",
+    "_Alignas",
+    "asm",
+    "__asm",
+    "__asm__",
+];
+
+/// Words of the types that are no record.
+const PLAIN: &[&str] = &[
+    "void",
+    "char",
+    "short",
+    "int",
+    "long",
+    "signed",
+    "unsigned",
+    "float",
+    "double",
+    "_Bool",
+    "bool",
+    "_Complex",
+    "_Imaginary",
+    "__signed__",
+    "__signed",
+    "__int128",
+    "__int128_t",
+    "__uint128_t",
+    "__builtin_va_list",
+    "__int64",
+    "__int32",
+    "_Float16",
+    "_Float32",
+    "_Float64",
+    "_Float128",
+    "_Float32x",
+    "_Float64x",
+    "__float128",
+];
+
+/// Words that name a type this reader does not evaluate.
+const TYPEOF: &[&str] = &["typeof", "__typeof__", "__typeof", "typeof_unqual"];
+
+fn is_word(text: &str) -> bool {
+    text.bytes()
+        .next()
+        .is_some_and(|byte| byte.is_ascii_alphabetic() || byte == b'_')
+}
+
+/// The index just past the group that opens at `at`.
+fn past_group(texts: &[&str], at: usize) -> Option<usize> {
+    let mut depth = 0usize;
+    for (offset, text) in texts[at..].iter().enumerate() {
+        match *text {
+            "(" | "[" | "{" => depth += 1,
+            ")" | "]" | "}" => {
+                depth = depth.checked_sub(1)?;
+                if depth == 0 {
+                    return Some(at + offset + 1);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// The index past every attribute and neutral word at `at`. `_Atomic (` is a
+/// type and is left where it stands.
+fn past_neutral(texts: &[&str], mut at: usize) -> Option<usize> {
+    while let Some(text) = texts.get(at) {
+        let grouped = texts.get(at + 1) == Some(&"(");
+        if ATTRIBUTES.contains(text) {
+            at += 1;
+            // `asm volatile (…)` never stands in a declaration.
+            if grouped {
+                at = past_group(texts, at)?;
+            }
+        } else if NEUTRAL.contains(text) && !(*text == "_Atomic" && grouped) {
+            at += 1;
+        } else {
+            break;
+        }
+    }
+    Some(at)
+}
+
+/// One declarator at `at`: its name, its derivations and the index past it.
+fn declarator<'a>(texts: &[&'a str], at: usize) -> Option<(Option<&'a str>, Vec<Level>, usize)> {
+    let mut at = past_neutral(texts, at)?;
+    let mut pointers = 0usize;
+    // `^` is a block pointer: a pointer to a function.
+    while matches!(texts.get(at), Some(&"*" | &"^")) {
+        pointers += 1;
+        at = past_neutral(texts, at + 1)?;
+    }
+    let (name, mut levels) = match texts.get(at) {
+        // A parenthesised declarator, not an abstract function's parameters.
+        Some(&"(")
+            if matches!(texts.get(past_neutral(texts, at + 1)?), Some(&"*" | &"^" | &"("))
+                || (texts.get(at + 1).is_some_and(|text| is_word(text))
+                    && texts.get(at + 2) == Some(&")")
+                    && !PLAIN.contains(&texts[at + 1])) =>
+        {
+            let (name, levels, end) = declarator(texts, at + 1)?;
+            (texts.get(end) == Some(&")")).then_some(())?;
+            at = end + 1;
+            (name, levels)
+        }
+        Some(text) if is_word(text) => {
+            at += 1;
+            (Some(*text), Vec::new())
+        }
+        _ => (None, Vec::new()),
+    };
+    at = past_neutral(texts, at)?;
+    while let Some(text) = texts.get(at) {
+        match *text {
+            "[" => levels.push(Level::Array),
+            "(" => levels.push(Level::Function),
+            _ => break,
+        }
+        at = past_neutral(texts, past_group(texts, at)?)?;
+    }
+    levels.extend(std::iter::repeat_n(Level::Pointer, pointers));
+    Some((name, levels, at))
+}
+
+/// The typedefs of one preprocessed unit.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct RecordTypes {
+    typedefs: BTreeMap<String, Shape>,
+}
+
+impl RecordTypes {
+    pub(crate) fn read(texts: &[&str]) -> Self {
+        let mut types = Self::default();
+        for (index, text) in texts.iter().enumerate() {
+            if *text != "typedef" {
+                continue;
+            }
+            let end = declaration_end(texts, index + 1);
+            let slice = &texts[index + 1..end];
+            match types.declaration(slice, index + 1) {
+                Some(declared) if !declared.is_empty() => {
+                    for (name, shape) in declared {
+                        types.note(name, shape);
+                    }
+                }
+                // Whatever it declares is not read: the names outside a body.
+                _ => {
+                    for name in outer_words(slice) {
+                        types.note(name, Shape::UNREAD);
+                    }
+                }
+            }
+        }
+        types
+    }
+
+    /// A second declaration of a name that says something else hides it.
+    fn note(&mut self, name: &str, shape: Shape) {
+        self.typedefs
+            .entry(name.to_owned())
+            .and_modify(|known| {
+                if *known != shape {
+                    *known = Shape::UNREAD;
+                }
+            })
+            .or_insert(shape);
+    }
+
+    /// The names one declaration declares with their shapes; `None` when it is
+    /// not read to its end. `origin` places an untagged definition in the unit.
+    fn declaration<'a>(
+        &self,
+        texts: &[&'a str],
+        origin: usize,
+    ) -> Option<Vec<(&'a str, Shape)>> {
+        let (base, mut at) = self.specifiers(texts, origin)?;
+        let mut out = Vec::new();
+        while at < texts.len() {
+            let (name, mut levels, end) = declarator(texts, at)?;
+            at = end;
+            match texts.get(at) {
+                None => {}
+                Some(&"=" | &":") => at = next_comma(texts, at)?,
+                Some(&",") => {}
+                Some(_) => return None,
+            }
+            at += 1;
+            levels.extend(base.levels.iter().copied());
+            if let Some(name) = name {
+                out.push((
+                    name,
+                    Shape {
+                        levels,
+                        base: base.base.clone(),
+                    },
+                ));
+            }
+        }
+        Some(out)
+    }
+
+    /// The shape a declaration's specifiers name and the index past them.
+    fn specifiers(&self, texts: &[&str], origin: usize) -> Option<(Shape, usize)> {
+        let mut shape: Option<Shape> = None;
+        let mut at = 0usize;
+        loop {
+            at = past_neutral(texts, at)?;
+            let Some(text) = texts.get(at).copied() else {
+                break;
+            };
+            let base = |base| {
+                Some(Shape {
+                    levels: Vec::new(),
+                    base,
+                })
+            };
+            if matches!(text, "struct" | "union" | "enum") {
+                let mut next = past_neutral(texts, at + 1)?;
+                let tag = texts.get(next).copied().filter(|tag| is_word(tag));
+                if tag.is_some() {
+                    next += 1;
+                }
+                let key = match tag {
+                    Some(tag) => format!("{text} {tag}"),
+                    None => format!("{text} at {}", origin + at),
+                };
+                if texts.get(next) == Some(&"{") {
+                    next = past_group(texts, next)?;
+                } else {
+                    tag?;
+                }
+                shape = base(if text == "enum" {
+                    Base::Plain
+                } else {
+                    Base::Record(key)
+                });
+                at = next;
+            } else if PLAIN.contains(&text) {
+                shape = base(Base::Plain);
+                at += 1;
+            } else if TYPEOF.contains(&text) || matches!(text, "_Atomic" | "_BitInt") {
+                shape = base(if text == "_BitInt" {
+                    Base::Plain
+                } else {
+                    Base::Unread
+                });
+                at = past_group(texts, at + 1)?;
+            } else if is_word(text) && shape.is_none() {
+                // A name no typedef of the unit declares is not read either.
+                shape = Some(self.typedefs.get(text).cloned().unwrap_or(Shape::UNREAD));
+                at += 1;
+            } else {
+                break;
+            }
+        }
+        shape.map(|shape| (shape, at))
+    }
+
+    /// Whether `texts` starts a declaration rather than an expression, given
+    /// that it has the shape of one: `a * b` declares `b` only when `a` is a
+    /// type.
+    fn starts_declaration(&self, texts: &[&str]) -> bool {
+        texts.first().is_some_and(|first| {
+            NEUTRAL.contains(first)
+                || PLAIN.contains(first)
+                || ATTRIBUTES.contains(first)
+                || TYPEOF.contains(first)
+                || matches!(*first, "struct" | "union" | "enum" | "_BitInt")
+                || self.typedefs.contains_key(*first)
+        })
+    }
+
+    /// Add the record each name of one declaration points to. A declaration
+    /// that is not read leaves its names [`PointedRecord::Unread`].
+    pub(crate) fn declared(
+        &self,
+        texts: &[&str],
+        position: Position,
+        classes: &mut PointedNames,
+    ) {
+        if position == Position::Local && !self.starts_declaration(texts) {
+            return;
+        }
+        let mut note = |name: &str, class: PointedRecord| {
+            classes.entry(name.to_owned()).or_default().insert(class);
+        };
+        // No typedef stands there, so an untagged definition shares no key.
+        let Some(declared) = self.declaration(texts, usize::MAX / 2) else {
+            for name in outer_words(texts) {
+                note(name, PointedRecord::Unread);
+            }
+            return;
+        };
+        for (name, mut shape) in declared {
+            if position == Position::Parameter
+                && let Some(outer @ (Level::Array | Level::Function)) = shape.levels.first_mut()
+            {
+                if *outer == Level::Function {
+                    continue;
+                }
+                *outer = Level::Pointer;
+            }
+            if let Some(class) = shape.pointed() {
+                note(name, class);
+            }
+        }
+    }
+}
+
+/// The names of a declaration outside every group, its type words excepted.
+fn outer_words<'a>(texts: &[&'a str]) -> Vec<&'a str> {
+    let mut depth = 0usize;
+    let mut out = Vec::new();
+    for (index, text) in texts.iter().enumerate() {
+        match *text {
+            "{" => depth += 1,
+            "}" => depth = depth.saturating_sub(1),
+            word if depth == 0
+                && is_word(word)
+                && !NEUTRAL.contains(&word)
+                && !PLAIN.contains(&word)
+                && !ATTRIBUTES.contains(&word)
+                && !TYPEOF.contains(&word)
+                && !matches!(word, "struct" | "union" | "enum" | "typedef")
+                && !index
+                    .checked_sub(1)
+                    .is_some_and(|before| matches!(texts[before], "struct" | "union" | "enum")) =>
+            {
+                out.push(word);
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+/// The index of the `;` that ends the declaration at `at`.
+fn declaration_end(texts: &[&str], at: usize) -> usize {
+    let mut depth = 0usize;
+    for (offset, text) in texts[at..].iter().enumerate() {
+        match *text {
+            "(" | "[" | "{" => depth += 1,
+            ")" | "]" | "}" => depth = depth.saturating_sub(1),
+            ";" if depth == 0 => return at + offset,
+            _ => {}
+        }
+    }
+    texts.len()
+}
+
+/// The next `,` outside every group from `at`, or the end.
+fn next_comma(texts: &[&str], at: usize) -> Option<usize> {
+    let mut depth = 0usize;
+    for (offset, text) in texts[at..].iter().enumerate() {
+        match *text {
+            "(" | "[" | "{" => depth += 1,
+            ")" | "]" | "}" => depth = depth.checked_sub(1)?,
+            "," if depth == 0 => return Some(at + offset),
+            _ => {}
+        }
+    }
+    Some(texts.len())
+}

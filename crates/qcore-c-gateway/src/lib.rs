@@ -289,6 +289,8 @@ mod lexical_nested_assignment;
 mod may_alias;
 mod neutral_position;
 mod publication;
+// Card MAY-ALIAS-TYPEDEF-RECORD (rule 5f): the record a declared name points to.
+mod record_pointer_class;
 // Card W44-COLLECTION-ALLOCATION: unevaluated `sizeof` dereference operands.
 // Card RULE37-PILOT: the host side of rule 37's package.
 mod result_constructor_rule;

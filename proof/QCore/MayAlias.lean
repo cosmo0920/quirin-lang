@@ -33,8 +33,9 @@ This module models the decision that increment makes,
 `legacy_c::require_unaliased_reads`, `legacy_c::distinct_by_provenance` and the
 `BranchOnDistinct` edge refinement:
 
-* **the class relation** — two names are peers when they carry the same declared
-  `struct TAG *` type and are distinct. Card ALIAS-LOCALS lifted v1's further
+* **the class relation** — two names are peers when they are distinct and their
+  declared types may point to one record, read through typedefs (card
+  MAY-ALIAS-TYPEDEF-RECORD; before it, exactly `struct TAG *`). Card ALIAS-LOCALS lifted v1's further
   requirement that at least one of them be a formal parameter, so two **locals**
   are related exactly like any other pair; that bound was a blast-radius choice,
   never a soundness argument, and it was launderable by two assignments;
@@ -92,13 +93,28 @@ private theorem beq_symm (a b : Nat) : (a == b) = (b == a) := by
       simp [this] at h
     | false => rfl
 
+/-- What a declared type points to (`record_pointer_class::PointedRecord`). A
+    type that is read and points to no record has no value here. -/
+inductive Pointed where
+  /-- One pointer to the record of this key. -/
+  | record (key : Tag)
+  /-- Possibly a pointer to a record, and the reader cannot say to which. -/
+  | unread
+  deriving DecidableEq, Repr
+
+/-- Whether two declared types may point to one record. An unread type is
+    related to every record pointer: it must not relate to nothing. -/
+def related : Pointed → Pointed → Bool
+  | .record t, .record u => t == u
+  | _, _ => true
+
 /-- The declared record-pointer classes of one function body, as
     `MayAliasClasses` reads them.
 
-    `tag n = none` covers every name this reader will not commit to: a
-    non-pointer, a `void *`, a multi-star, an unresolved typedef, and *every*
-    name at all when the declaration reader refused the function
-    (`C02-P-ALIAS-UNTYPED`).
+    `pointed n = []` covers every name whose type is read and is no record
+    pointer (a scalar, a `void *`, a multi-star), and *every* name at all when
+    the declaration reader refused the function (`C02-P-ALIAS-UNTYPED`). A name
+    declared in two scopes has the classes of both.
 
     Whether a name is a formal parameter is deliberately **not** recorded.
     v1 carried a `formal : Name → Bool` field and required at least one formal
@@ -106,13 +122,11 @@ private theorem beq_symm (a b : Nat) : (a == b) = (b == a) := by
     caller-held half of the question is answered where it belongs — by the
     provenance discharge's `bodyMade`. -/
 structure Classes where
-  tag : Name → Option Tag
+  pointed : Name → List Pointed
 
-/-- Whether two names carry the same declared `struct TAG *` type. -/
+/-- Whether the declared types of two names may point to one record. -/
 def sameTag (c : Classes) (x y : Name) : Bool :=
-  match c.tag x, c.tag y with
-  | some t, some u => t == u
-  | _, _ => false
+  (c.pointed x).any (fun a => (c.pointed y).any (fun b => related a b))
 
 /-- Whether releasing `other` can compromise a read of `used`. -/
 def peer (c : Classes) (used other : Name) : Bool :=
@@ -237,9 +251,21 @@ def answer (refused : Bool) (before : Answer) : Answer :=
 
 /-! ## The class relation -/
 
+theorem related_is_symmetric (a b : Pointed) : related a b = related b a := by
+  cases a <;> cases b <;> simp [related, beq_symm]
+
 theorem sameTag_is_symmetric (c : Classes) (x y : Name) : sameTag c x y = sameTag c y x := by
-  unfold sameTag
-  cases hx : c.tag x <;> cases hy : c.tag y <;> simp [beq_symm]
+  have flip : ∀ x y, sameTag c x y = true → sameTag c y x = true := by
+    intro x y h
+    simp only [sameTag, List.any_eq_true] at h ⊢
+    obtain ⟨a, ha, b, hb, hab⟩ := h
+    exact ⟨b, hb, a, ha, by rw [related_is_symmetric]; exact hab⟩
+  cases h : sameTag c x y with
+  | true => exact (flip x y h).symm
+  | false =>
+    cases h' : sameTag c y x with
+    | true => simp [flip y x h'] at h
+    | false => rfl
 
 theorem peer_is_symmetric (c : Classes) (x y : Name) : peer c x y = peer c y x := by
   unfold peer
@@ -252,15 +278,15 @@ theorem a_name_is_never_its_own_peer (c : Classes) (x : Name) : peer c x x = fal
 
 /-- Different declared record tags are never peers. -/
 theorem a_different_tag_is_never_a_peer {c : Classes} {x y : Name} {t u : Tag}
-    (hx : c.tag x = some t) (hy : c.tag y = some u) (h : t ≠ u) :
+    (hx : c.pointed x = [.record t]) (hy : c.pointed y = [.record u]) (h : t ≠ u) :
     peer c x y = false := by
-  simp [peer, sameTag, hx, hy, h]
+  simp [peer, sameTag, related, hx, hy, h]
 
-/-- `C02-P-ALIAS-UNTYPED`: a name this reader will not type relates to nothing.
-    A function whose declarations were refused has `tag = fun _ => none`, so no
+/-- `C02-P-ALIAS-UNTYPED`: a name with no class relates to nothing.
+    A function whose declarations were refused has `pointed = fun _ => []`, so no
     pair in it is related and its pre-existing answer stands. -/
 theorem an_untyped_name_is_never_a_peer {c : Classes} {x y : Name}
-    (hx : c.tag x = none) : peer c x y = false := by
+    (hx : c.pointed x = []) : peer c x y = false := by
   simp [peer, sameTag, hx]
 
 /-- The relation is non-vacuous, and after ALIAS-LOCALS this one statement is
@@ -272,19 +298,135 @@ theorem an_untyped_name_is_never_a_peer {c : Classes} {x y : Name}
     exact inverse of v1's `two_locals_are_never_peers`. All three are retired by
     name in `docs/reports/remaining-alias-locals/README.md` §5. -/
 theorem two_same_tagged_names_are_peers {c : Classes} {x y : Name} {t : Tag}
-    (hne : x ≠ y) (hx : c.tag x = some t) (hy : c.tag y = some t) : peer c x y = true := by
+    (hne : x ≠ y) (hx : .record t ∈ c.pointed x) (hy : .record t ∈ c.pointed y) :
+    peer c x y = true := by
   have h : ¬ (y = x) := fun h => hne h.symm
-  simp [peer, sameTag, hx, hy, h]
+  have hs : sameTag c x y = true := by
+    simp only [sameTag, List.any_eq_true]
+    exact ⟨_, hx, _, hy, by simp [related]⟩
+  simp [peer, hs, h]
 
 /-- `C02-P-ALIAS-LOCALS` lifted: a pair of locals is not special. The model
     carries no notion of "formal" at all any more, so this is the statement that
     the *declared class* is the whole premise — two distinct names of one tag are
     peers, and the previous bound cannot be recovered from anything here. -/
 theorem two_locals_of_one_class_are_peers {c : Classes} {one two : Name} {t : Tag}
-    (hne : one ≠ two) (h1 : c.tag one = some t) (h2 : c.tag two = some t) :
+    (hne : one ≠ two) (h1 : .record t ∈ c.pointed one) (h2 : .record t ∈ c.pointed two) :
     peer c one two = true ∧ peer c two one = true :=
   ⟨two_same_tagged_names_are_peers hne h1 h2,
    two_same_tagged_names_are_peers (fun h => hne h.symm) h2 h1⟩
+
+/-! ## Types spelled through typedefs
+
+Card **MAY-ALIAS-TYPEDEF-RECORD**. C11 6.7.8p3 makes a typedef name a synonym
+for its type. Rust `record_pointer_class`, shared vectors
+`tests/vectors/record_access_obligation.vectors.json`. That the tokens of a
+declaration give its derivations is a review premise (trust boundary 28). -/
+
+/-- What a declaration names below its derivations. -/
+inductive Base where
+  | record (key : Tag)
+  | plain
+  | unread
+  deriving DecidableEq, Repr
+
+/-- One derivation of a declarator. -/
+inductive Level where
+  | pointer
+  | array
+  | function
+  deriving DecidableEq, Repr
+
+/-- A declared type: its derivations, the outermost first, over its base. -/
+structure Shape where
+  levels : List Level
+  base : Base
+  deriving DecidableEq, Repr
+
+/-- The classes of a declared type. An unread name may itself be the pointer. -/
+def Shape.pointed : Shape → List Pointed
+  | ⟨[.pointer], .record t⟩ => [.record t]
+  | ⟨[], .unread⟩ => [.unread]
+  | ⟨[.pointer], .unread⟩ => [.unread]
+  | _ => []
+
+/-- What a unit's typedefs say a name is; an undeclared name is not read. -/
+abbrev Typedefs := Name → Option Shape
+
+/-- The shape of a declaration by a typedef name under some derivations. -/
+def viaTypedef (types : Typedefs) (levels : List Level) (name : Name) : Shape :=
+  match types name with
+  | some s => ⟨levels ++ s.levels, s.base⟩
+  | none => ⟨levels, .unread⟩
+
+/-- A second typedef declaration that says something else leaves the name
+    unread. -/
+def note (types : Typedefs) (name : Name) (shape : Shape) : Typedefs :=
+  fun n =>
+    if n = name then
+      match types n with
+      | some known => some (if known = shape then known else ⟨[], .unread⟩)
+      | none => some shape
+    else types n
+
+/-- A name declared `S *` has the class of `struct TAG *` when `S` names that
+    record. -/
+theorem a_typedef_of_a_record_is_the_record {types : Typedefs} {s : Name} {t : Tag}
+    (h : types s = some ⟨[], .record t⟩) :
+    (viaTypedef types [.pointer] s).pointed = [.record t] := by
+  simp [viaTypedef, h, Shape.pointed]
+
+/-- And so has one declared by a typedef of the pointer. -/
+theorem a_pointer_typedef_is_the_pointer {types : Typedefs} {p : Name} {t : Tag}
+    (h : types p = some ⟨[.pointer], .record t⟩) :
+    (viaTypedef types [] p).pointed = [.record t] := by
+  simp [viaTypedef, h, Shape.pointed]
+
+/-- Two names spelled through two typedefs of one record are peers. -/
+theorem two_typedefs_of_one_record_are_peers {c : Classes} {types : Typedefs}
+    {x y s r : Name} {t : Tag} (hne : x ≠ y)
+    (hs : types s = some ⟨[], .record t⟩) (hr : types r = some ⟨[], .record t⟩)
+    (hx : c.pointed x = (viaTypedef types [.pointer] s).pointed)
+    (hy : c.pointed y = (viaTypedef types [.pointer] r).pointed) : peer c x y = true :=
+  two_same_tagged_names_are_peers (t := t) hne
+    (by simp [hx, a_typedef_of_a_record_is_the_record hs])
+    (by simp [hy, a_typedef_of_a_record_is_the_record hr])
+
+/-- A pointer to a pointer, and a pointer to a type that is no record, have no
+    class through a typedef either. -/
+theorem a_pointer_to_a_pointer_typedef_has_no_class {types : Typedefs} {p : Name} {t : Tag}
+    (h : types p = some ⟨[.pointer], .record t⟩) :
+    (viaTypedef types [.pointer] p).pointed = [] := by
+  simp [viaTypedef, h, Shape.pointed]
+
+/-- A typedef declared twice with two meanings is unread, whichever is first. -/
+theorem disagreeing_typedefs_are_unread {types : Typedefs} {n : Name} {a b : Shape}
+    (h : types n = some a) (hne : a ≠ b) : note types n b n = some ⟨[], .unread⟩ := by
+  simp [note, h, hne]
+
+/-- Declaring it again with the same meaning changes nothing. -/
+theorem an_agreeing_typedef_keeps_its_meaning {types : Typedefs} {n : Name} {a : Shape}
+    (h : types n = some a) : note types n a n = some a := by
+  simp [note, h]
+
+/-- **Fail-closed**: a name whose type is not read is a peer of every name that
+    has a class at all. -/
+theorem an_unread_type_relates_to_every_class {c : Classes} {x y : Name}
+    (hne : x ≠ y) (hx : .unread ∈ c.pointed x) (hy : c.pointed y ≠ []) :
+    peer c x y = true := by
+  have h : ¬ (y = x) := fun h => hne h.symm
+  obtain ⟨b, hb⟩ := List.exists_mem_of_ne_nil _ hy
+  have hs : sameTag c x y = true := by
+    simp only [sameTag, List.any_eq_true]
+    exact ⟨_, hx, b, hb, by simp [related]⟩
+  simp [peer, hs, h]
+
+/-- An unread typedef leaves both `S x` and `S *x` unread. -/
+theorem an_undeclared_typedef_is_unread {types : Typedefs} {s : Name}
+    (h : types s = none) :
+    (viaTypedef types [] s).pointed = [.unread]
+      ∧ (viaTypedef types [.pointer] s).pointed = [.unread] := by
+  simp [viaTypedef, h, Shape.pointed]
 
 /-! ## The refusal fires exactly on a released, undischarged peer -/
 
@@ -550,18 +692,18 @@ theorem the_rule_never_promotes {r : Bool} {before : Answer}
 theorem the_rule_is_not_vacuous :
     ∃ (c : Classes) (s : State) (y : Name),
       refuses c s y = true ∧ ∃ z, refuses c s z = false := by
-  refine ⟨{ tag := fun _ => some 0 },
+  refine ⟨{ pointed := fun _ => [.record 0] },
           { released := [0], distinct := [], bound := fun _ => none }, 1, ?_, 0, ?_⟩ <;>
-    simp [refuses, dischargedByProvenance, peer, sameTag, guardDischarges, dischargedByGuard]
+    simp [refuses, dischargedByProvenance, peer, sameTag, related, guardDischarges, dischargedByGuard]
 
 /-- And each discharge is load-bearing: on its own it turns the measured
     refusal back into silence. -/
 theorem the_guard_discharge_is_load_bearing :
     ∃ (c : Classes) (s : State) (y x : Name),
       refuses c s y = true ∧ refuses c (assumeDistinct s y x) y = false := by
-  refine ⟨{ tag := fun _ => some 0 },
+  refine ⟨{ pointed := fun _ => [.record 0] },
           { released := [0], distinct := [], bound := fun _ => none }, 1, 0, ?_, ?_⟩ <;>
-    simp [refuses, dischargedByProvenance, peer, sameTag, guardDischarges, dischargedByGuard,
+    simp [refuses, dischargedByProvenance, peer, sameTag, related, guardDischarges, dischargedByGuard,
       definitelyAliased, denotes, assumeDistinct, normalize]
 
 theorem the_provenance_discharge_is_load_bearing :
@@ -570,9 +712,9 @@ theorem the_provenance_discharge_is_load_bearing :
         ∧ refuses c { s with
               bound := fun _ => some { site := some 0, bodyMade := true, live := true } } y
             = false := by
-  refine ⟨{ tag := fun _ => some 0 },
+  refine ⟨{ pointed := fun _ => [.record 0] },
           { released := [0], distinct := [], bound := fun _ => none }, 1, ?_, ?_⟩ <;>
-    simp [refuses, dischargedByProvenance, peer, sameTag, guardDischarges, dischargedByGuard]
+    simp [refuses, dischargedByProvenance, peer, sameTag, related, guardDischarges, dischargedByGuard]
 
 /-! ## The definite-alias relation kind (ALIAS-LOCALS) -/
 
@@ -650,18 +792,18 @@ theorem the_definite_alias_exception_is_load_bearing :
       dischargedByGuard s y x = true
         ∧ refuses c s y = true
         ∧ refuses c { s with bound := fun _ => none } y = false := by
-  refine ⟨{ tag := fun _ => some 0 },
+  refine ⟨{ pointed := fun _ => [.record 0] },
           { released := [0], distinct := [(0, 1)],
             bound := fun _ => some { site := some 5, bodyMade := false, live := false } },
           1, 0, ?_, ?_, ?_⟩ <;>
-    simp [refuses, dischargedByProvenance, peer, sameTag, guardDischarges, dischargedByGuard,
+    simp [refuses, dischargedByProvenance, peer, sameTag, related, guardDischarges, dischargedByGuard,
       definitelyAliased, denotes, normalize]
 
 /-- The definite-alias kind **refines** the peer relation and never widens it:
     a pair the declared types do not relate stays unrelated however definite the
     projection's bindings are (`C02-P-ALIAS-UNTYPED`, retained). -/
 theorem a_definite_alias_of_untyped_names_still_refuses_nothing {c : Classes} {s : State}
-    {y : Name} (hy : c.tag y = none) : refuses c s y = false := by
+    {y : Name} (hy : c.pointed y = []) : refuses c s y = false := by
   simp only [refuses, Bool.and_eq_false_iff, List.any_eq_false]
   exact Or.inr (fun z _ => by simp [an_untyped_name_is_never_a_peer hy])
 

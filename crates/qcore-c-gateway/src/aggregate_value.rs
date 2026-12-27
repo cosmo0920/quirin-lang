@@ -531,6 +531,95 @@ impl AggregateFacts {
     }
 }
 
+/// Card **MAY-ALIAS-TYPEDEF-RECORD** (rule 5f): the record a type is one
+/// pointer to, as Clang's tree gives it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum ClangPointee {
+    /// The definition's id, or the place Clang prints for one with no tag.
+    Record(String),
+    /// Possibly a record, and not read which.
+    Unread,
+}
+
+impl AggregateFacts {
+    /// The record `ty` is exactly one pointer to. Clang prints `S *` for a
+    /// typedef `S` of a record and gives it no desugared spelling, so the
+    /// name is resolved by the unit's typedef declarations. `None` for every
+    /// other type.
+    pub(crate) fn pointed_record(&self, ty: &Value) -> Option<ClangPointee> {
+        let text = ty["desugaredQualType"]
+            .as_str()
+            .or_else(|| ty["qualType"].as_str())?;
+        let (pointee, rest) = text.rsplit_once('*')?;
+        rest.split_whitespace()
+            .all(|word| matches!(word, "const" | "restrict" | "volatile" | "_Nonnull" | "_Nullable"))
+            .then_some(())?;
+        self.record_spelled(pointee.trim())
+    }
+
+    /// The record the type `text` itself is.
+    pub(crate) fn record_spelled(&self, text: &str) -> Option<ClangPointee> {
+        self.record_spelled_at(text, 0)
+    }
+
+    fn record_spelled_at(&self, text: &str, depth: usize) -> Option<ClangPointee> {
+        let words = text
+            .split_whitespace()
+            .filter(|word| !matches!(*word, "const" | "volatile" | "restrict" | "_Atomic"))
+            .collect::<Vec<_>>();
+        // A record with no tag: `struct (unnamed at FILE:LINE:COLUMN)`.
+        if matches!(words.as_slice(), ["struct" | "union", place, ..]
+            if place.starts_with("(unnamed") || place.starts_with("(anonymous"))
+        {
+            return text
+                .ends_with(')')
+                .then(|| ClangPointee::Record(words.join(" ")));
+        }
+        if text.starts_with("_Atomic(") || text.starts_with("typeof") {
+            return Some(ClangPointee::Unread);
+        }
+        if text.contains(['*', '(', '[']) {
+            return None;
+        }
+        match words.as_slice() {
+            ["struct" | "union", _] => Some(match self.named.get(&words.join(" ")) {
+                Some(Some(id)) => ClangPointee::Record(id.clone()),
+                _ => ClangPointee::Unread,
+            }),
+            [name] => match self.typedef_names.get(*name) {
+                Some(Some(id)) => self.alias_record(id, depth),
+                Some(None) => Some(ClangPointee::Unread),
+                // A builtin's name.
+                None => None,
+            },
+            _ => None,
+        }
+    }
+
+    /// The record the typedef `id` names, itself no pointer or array.
+    fn alias_record(&self, id: &str, depth: usize) -> Option<ClangPointee> {
+        if depth > DEPTH {
+            return Some(ClangPointee::Unread);
+        }
+        match self.typedefs.get(id) {
+            // A record this unit does not define may be spelled two ways.
+            Some(Target::Record(record)) if self.records.contains_key(record) => {
+                Some(ClangPointee::Record(record.clone()))
+            }
+            Some(Target::Alias(alias)) => self.alias_record(alias, depth + 1),
+            Some(Target::Enum) => None,
+            // `typedef const struct s S;`, a pointer, an array, `typeof`.
+            Some(Target::Type(ty)) => {
+                let text = ty["desugaredQualType"]
+                    .as_str()
+                    .or_else(|| ty["qualType"].as_str())?;
+                self.record_spelled_at(text, depth + 1)
+            }
+            Some(Target::Record(_)) | None => Some(ClangPointee::Unread),
+        }
+    }
+}
+
 fn strip_qualifiers(mut text: &str) -> &str {
     loop {
         let before = text;
