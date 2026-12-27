@@ -167,4 +167,22 @@ boundary 28).
 
 ## 10. Gate
 
-GATE
+`scripts/gate_scope.py --base 93f777dc8` ran once, on `0d1d57179`:
+
+| Step | Exit | Counts |
+|---|---:|---|
+| submodules, fmt, clippy (`-D warnings`) | 0 | |
+| lean | 0 | 755 audits |
+| python | **1** | 939 tests, 1 failure |
+| rust-suite | 0 | 878 units; 12,913 passed, 0 failed, 28 ignored |
+| probe-reevaluation_probe, probe-reevaluation_followup | 0, 0 | |
+
+The failure was `test_every_vector_file_is_audited_in_lean`: the audit file
+lacked three `#print axioms` lines for vector counts. `c2336ada1` adds them and
+changes nothing else. The gate scoped to that file then passed: lean 1 audit,
+python 939 tests, the two Rust targets that read `proof/` 6 passed. The full
+scope was not run again.
+
+Also run: Clippy 1.100.0 on `qcore-c-gateway`, all targets, host and
+`x86_64-pc-windows-msvc`, both exit 0; the LLP64 fixture scan, 0 hits. No
+Windows or macOS test and no full Fluent Bit audit was run.
