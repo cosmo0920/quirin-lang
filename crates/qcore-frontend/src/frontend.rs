@@ -1500,7 +1500,11 @@ impl<'a> SourceParser<'a> {
         };
 
         let name = match name_index {
-            Some(index) => self.identifier(index)?.to_owned(),
+            Some(index) => {
+                let name = self.identifier(index)?.to_owned();
+                self.declaration_head(kind, index)?;
+                name
+            }
             None => "checked-concurrency-0.2".to_owned(),
         };
         let (end, body_open) = match kind {
@@ -1586,7 +1590,7 @@ impl<'a> SourceParser<'a> {
         start: usize,
         limit: usize,
     ) -> Result<SourceResultType, SourceParseError> {
-        let params = self.find_symbol(start, Symbol::LeftParen)?;
+        let params = self.parameter_list(start)?;
         let type_start = self.close(params)? + 2; // skip the validated arrow
         let mut cursor = type_start;
         let quantitative_types =
@@ -1639,7 +1643,7 @@ impl<'a> SourceParser<'a> {
         start: usize,
         limit: usize,
     ) -> Result<Option<SourceFunctionContract>, SourceParseError> {
-        let params = self.find_symbol(start, Symbol::LeftParen)?;
+        let params = self.parameter_list(start)?;
         let mut cursor = self.close(params)? + 1;
         let mut contract = None;
         while cursor < limit {
@@ -2567,6 +2571,50 @@ impl<'a> SourceParser<'a> {
         Ok(VerifierScopeDeclaration { providers })
     }
 
+    /// The token after a declaration's name is the one that opens the rest of
+    /// this kind of declaration; anything else is refused at its own span. The
+    /// opening token used to be searched for, so every token between the two
+    /// was dropped. `QCore.DeclarationHead.reading`.
+    ///
+    /// The kinds not listed are read token by token elsewhere: dimensions and
+    /// axes in `validate_declaration`, quant variants and imported structs by
+    /// their own readers. A `TypeAlias` is any `type NAME` that no `{` makes a
+    /// `Record`.
+    fn declaration_head(&self, kind: DeclarationKind, name: usize) -> Result<(), SourceParseError> {
+        let (symbol, spelled, what) = match kind {
+            DeclarationKind::Function | DeclarationKind::ExternFunction => {
+                (Symbol::LeftParen, "`(`", "function")
+            }
+            DeclarationKind::ErrorType => (Symbol::LeftBrace, "`{`", "error type"),
+            DeclarationKind::ResourceType => (Symbol::LeftBrace, "`{`", "resource type"),
+            DeclarationKind::VerifierScope => (Symbol::LeftBrace, "`{`", "verifier scope"),
+            DeclarationKind::TypeAlias => (Symbol::Equal, "`=` or `{`", "type"),
+            DeclarationKind::Constant => (Symbol::Colon, "`:`", "constant"),
+            _ => return Ok(()),
+        };
+        if self.symbol(name + 1, symbol) {
+            Ok(())
+        } else {
+            Err(self.error(
+                name + 1,
+                format!("expected {spelled} after the {what}'s name"),
+            ))
+        }
+    }
+
+    /// The `(` of the parameter list of the function declared at `start`.
+    fn parameter_list(&self, start: usize) -> Result<usize, SourceParseError> {
+        let words = if self.word(start, "unsafe") {
+            3
+        } else if self.word(start, "extern") {
+            2
+        } else {
+            1
+        };
+        self.declaration_head(DeclarationKind::Function, start + words)?;
+        Ok(start + words + 1)
+    }
+
     /// The opening brace of a function's body.
     ///
     /// Card `SOURCE-WRONG-ACCEPTANCES`: after `->` come a result type, at most
@@ -2577,7 +2625,7 @@ impl<'a> SourceParser<'a> {
     /// the two were read as signature and dropped.
     /// `QCore.FunctionTail.reading`, for the items after the `->`.
     fn function_body(&self, start: usize) -> Result<usize, SourceParseError> {
-        let params = self.find_symbol(start, Symbol::LeftParen)?;
+        let params = self.parameter_list(start)?;
         let arrow = self.close(params)? + 1;
         if !self.symbol(arrow, Symbol::Arrow) {
             return Err(self.error(arrow, "function requires `->` return type"));
@@ -2701,7 +2749,7 @@ impl<'a> SourceParser<'a> {
         start: usize,
         end: usize,
     ) -> Result<Vec<SourceParameter>, SourceParseError> {
-        let open = self.find_symbol(start, Symbol::LeftParen)?;
+        let open = self.parameter_list(start)?;
         let close = self.close(open)?;
         if close >= end {
             return Err(self.error(open, "invalid function parameter list"));
@@ -2923,7 +2971,7 @@ impl<'a> SourceParser<'a> {
                 }
             }
             DeclarationKind::ExternFunction | DeclarationKind::Function => {
-                let params = self.find_symbol(start, Symbol::LeftParen)?;
+                let params = self.parameter_list(start)?;
                 let after = self.close(params)? + 1;
                 if !self.symbol(after, Symbol::Arrow) {
                     return Err(self.error(after, "function requires `->` return type"));

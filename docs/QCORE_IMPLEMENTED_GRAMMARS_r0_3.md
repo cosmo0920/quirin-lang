@@ -232,7 +232,8 @@ selector        = "normal"
   7. Nominal error type (`error Name { Variant; Variant(own<Buffer>); }`)
   8. Constant (`const ...`)
   9. Imported C struct (`struct! { ... }`, [G02u](#g02u-imported-c-structs-sourceffiv1)) and source library binding (`extern library Name;`, [G02d.3](#g02d3-the-source-library-binding))
-  10. External function (`[unsafe] extern fn ...;`) and source function (`fn ... { ... }`)
+  10. External function (`[unsafe] extern fn NAME(...) ...;`) and source function (`fn NAME(...) ... { ... }`)
+- **Nothing between a name and what opens the rest (`FUNCTION-NAME-TAIL-IS-DISCARDED`):** a function's name is followed by its `(`; a `type`'s by `=` or `{`; a `const`'s by `:`; a resource type's, an error type's and a verifier scope's by `{`. Any other token refuses at its own span (`Q000`); there are no generic parameters. The same reader serves `.qr` sources and `.qv` contracts.
 - **Structured task records (`frontend_tasks.rs`):** Structural parsing records `spawn S worker(...)` with ordered `copy`, `move`, `read ... share ...`, `lend ... LOW..HIGH`, and `write` place captures, `join move H`, and trailing `?` propagation, resolving live scopes, matching-arity source workers, capture roots, and handle binders. Typed statements preserve fresh binder IDs after resolving initializers. Structural task records do not widen `G02`'s sequential profile; actual task execution is checked on [G02a](#g02a-scoped-copy-task-execution)–[G02bc-errors](#g02bc-errors).
 - **Per-file bundled import rules:**
   - Imports may appear after the optional `module_header` and between top-level declarations; they apply to the entire file in which they are written and are idempotent when repeated.
@@ -2947,7 +2948,7 @@ extern_module    = [ module_header ],
 import_stmt      = ( "#import" | "import" ), "std.extern", ";" ;
 library_binding  = "extern", "library", NAME, ";" ;                 (* optional, §G02d.3 *)
 
-error_decl       = "error", ERROR_NAME, ";" ;
+error_decl       = "error", ERROR_NAME, "{", { VARIANT, ";" }, "}" ;
 extern_decl      = "extern", "fn", NAME, "(", [ param_list ], ")",
                    "->", result_abi_type, ";" ;
 param_list       = param, { ",", param } ;
