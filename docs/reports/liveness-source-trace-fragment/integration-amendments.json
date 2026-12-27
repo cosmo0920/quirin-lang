@@ -1,0 +1,30 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "LIVENESS-SOURCE-TRACE-FRAGMENT",
+  "base": "93f777dc8",
+  "measured_tip": "TIP",
+  "increment_paragraph": "**A source-to-trace theorem for generation liveness (LIVENESS-SOURCE-TRACE-FRAGMENT).** [The report](../../reports/liveness-source-trace-fragment/README.md) covers row R01. For every program of the scoped-task grammar the generation-liveness obligation admits, Lean proves that every path of an accepted program passes the event checker model: no use of a destroyed generation, and destruction only after every borrower is joined. A program breaks no lifetime rule exactly when every path passes; acceptance itself is stricter, by rules on shares and join Results, with four counterexamples. The authority phases are proved to decide what the one-resource model decides. The compiled route agrees with the Lean lowering on 603 programs. This is not a refinement of the Rust code or of the C. No compiler behaviour, verdict or row changed.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "LIVENESS-SOURCE-TRACE-FRAGMENT",
+      "operation": "retire",
+      "source": "docs/reports/liveness-source-trace-fragment/README.md",
+      "why": "DISCHARGED: QCore.SourceLivenessTrace defines the grammar the generation-liveness route admits and its lowering to per-path events; accepted_program_is_certified, path_sound_iff_admitted and sound_iff_certified are proved for every program, and acceptance_is_stricter gives the counterexamples to the plain converse; compiler/tests/source_liveness_trace_vectors.rs compares the compiled lowering, check and route on 603 programs and the authority phases on 243 event lists; the mutations in the report's log are caught."
+    },
+    {
+      "id": "CONF-SOURCE-TRACE-REFINEMENT",
+      "operation": "amend",
+      "source": "docs/reports/liveness-source-trace-fragment/README.md",
+      "text": "AMENDED by card LIVENESS-SOURCE-TRACE-FRAGMENT: the R01 card of the split is discharged for the scoped-task shape the generation-liveness route admits (QCore.SourceLivenessTrace, 603 programs compared with the compiled route). Rust-Lean correspondence stays a premise and nothing is claimed of the emitted C. The split gains LIVENESS-SOURCE-TRACE-WIDER-SHAPES and no longer waits for LIVENESS-SOURCE-TRACE-FRAGMENT."
+    },
+    {
+      "id": "LIVENESS-SOURCE-TRACE-WIDER-SHAPES",
+      "operation": "register",
+      "title": "The generation-liveness source-to-trace theorem covers today's admitted shape only",
+      "text": "Row R01. QCore.SourceLivenessTrace.lower covers the scoped-task shape generation_liveness::module_paths admits: creator-owned i32 Buffers, creator writes, one read loan per creation, single-block workers. BLOCKED BY CONF-LIFETIME-SOURCE-SHAPES: when that entry admits a moved Buffer, a worker write or allocation, a typed payload, an error-raising or multi-block worker, a write lease or a nested worker, extend Code, World and lower by the form and keep path_sound_iff_admitted and accepted_program_is_certified for the larger grammar, with new rows in source_liveness_trace.vectors.json and a mutation caught.",
+      "source": "docs/reports/liveness-source-trace-fragment/README.md",
+      "recorded_by": "LIVENESS-SOURCE-TRACE-FRAGMENT"
+    }
+  ]
+}

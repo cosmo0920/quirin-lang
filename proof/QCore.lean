@@ -367,6 +367,8 @@ import QCore.LiteralFactBinding
 import QCore.LiteralReader
 import QCore.LiteralRendering
 import QCore.LiteralTailActual
+import QCore.LivenessMonitor
+import QCore.LivenessPhases
 import QCore.LocalCondition
 import QCore.LocalSourceBindings
 import QCore.LocalTypedAtoms
@@ -708,6 +710,7 @@ import QCore.SourceContractGate
 import QCore.SourceCoordinate
 import QCore.SourceEnumeration
 import QCore.SourceExtensions
+import QCore.SourceLivenessTrace
 import QCore.SourceLocationBuiltins
 import QCore.SourceLoop
 import QCore.SourceLoopEmission
@@ -896,6 +899,7 @@ import QCore.Vectors.ScalarNoOpAliasReadVectors
 import QCore.Vectors.ScalarRouteBranchPruningVectors
 import QCore.Vectors.ScalarStatementFormsVectors
 import QCore.Vectors.SourceContractGateVectors
+import QCore.Vectors.SourceLivenessTraceVectors
 import QCore.Vectors.SourceLocationBuiltinsVectors
 import QCore.Vectors.SourceLoopEmissionVectors
 import QCore.Vectors.SourceLoopIterationVectors
