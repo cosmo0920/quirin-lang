@@ -400,11 +400,26 @@ fn prototype(callee: &ExternCallee) -> String {
     }
 }
 
+/// An integer literal argument, written as the bare number the parameter's type
+/// converts, except where no signed C type holds that number's digits: the `i64`
+/// minimum, whose magnitude is one past `INT64_MAX`, is its limit macro, and a
+/// value past `INT64_MAX` is a `UINT64_C` constant (card
+/// `INTEGER-LITERAL-EXTREMA`; `QCore.LiteralRendering.externArgument`).
+fn integer_argument(value: i128) -> String {
+    if value == i128::from(i64::MIN) {
+        "INT64_MIN".to_owned()
+    } else if value > i128::from(i64::MAX) {
+        format!("UINT64_C({value})")
+    } else {
+        value.to_string()
+    }
+}
+
 /// The C expression for one argument. `out` is the identity the adapter binds,
 /// which is the only identity an out slot can name.
 fn argument_expression(argument: &ExternArgument, out: ResourceId) -> String {
     match argument {
-        ExternArgument::Data(value) => format!("{value}"),
+        ExternArgument::Data(value) => integer_argument(*value),
         ExternArgument::Float { ty, bits } => st::c_literal(*ty, *bits),
         ExternArgument::Borrow(resource)
         | ExternArgument::Consume(resource)
@@ -1024,7 +1039,7 @@ pub fn emit_extern_statements(
             // `void` for the same `-Werror` reason a bound call result is.
             ExternEvent::Bind(literal) => {
                 let name = value_name(literal.value);
-                let _ = writeln!(source, "    int32_t {name} = INT32_C({});", literal.literal);
+                let _ = writeln!(source, "    int32_t {name} = {};", st::c_i32_constant(literal.literal));
                 let _ = writeln!(source, "    (void) {name};");
                 bound_values.insert(literal.value);
             }

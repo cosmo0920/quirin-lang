@@ -37,28 +37,13 @@ def i8W32Vectors : List (Reader × ScalarTypes.Width × ScalarTypes.Ty × String
   , (.wide, .w32, .i8, "-9223372036854775809", .none)
   , (.wide, .w32, .i8, "170141183460469231731687303715884105728", .none)
   , (.wide, .w32, .i8, "-170141183460469231731687303715884105728", .none)
-  , (.externArgument, .w32, .i8, "-128", .some (-128))
-  , (.externArgument, .w32, .i8, "127", .some 127)
-  , (.externArgument, .w32, .i8, "-129", .none)
-  , (.externArgument, .w32, .i8, "128", .none)
-  , (.externArgument, .w32, .i8, "-0", .some 0)
-  , (.externArgument, .w32, .i8, "7", .some 7)
-  , (.externArgument, .w32, .i8, "-7", .some (-7))
-  , (.externArgument, .w32, .i8, "-00128", .some (-128))
-  , (.externArgument, .w32, .i8, "00127", .some 127)
-  , (.externArgument, .w32, .i8, "-00129", .none)
-  , (.externArgument, .w32, .i8, "00128", .none)
-  , (.externArgument, .w32, .i8, "9223372036854775808", .none)
-  , (.externArgument, .w32, .i8, "-9223372036854775809", .none)
-  , (.externArgument, .w32, .i8, "170141183460469231731687303715884105728", .none)
-  , (.externArgument, .w32, .i8, "-170141183460469231731687303715884105728", .none)
   ]
 
 theorem i8_w32_vectors_hold :
     i8W32Vectors.all (fun (a0, a1, a2, a3, expected) => readAt a0 a1 a2 a3 == expected) = true := by
   decide
 
-theorem i8_w32_vectors_count : i8W32Vectors.length = 30 := by decide
+theorem i8_w32_vectors_count : i8W32Vectors.length = 15 := by decide
 
 def i8W64Vectors : List (Reader × ScalarTypes.Width × ScalarTypes.Ty × String × (Option Int)) :=
   [ (.wide, .w64, .i8, "-128", .some (-128))
@@ -76,28 +61,13 @@ def i8W64Vectors : List (Reader × ScalarTypes.Width × ScalarTypes.Ty × String
   , (.wide, .w64, .i8, "-9223372036854775809", .none)
   , (.wide, .w64, .i8, "170141183460469231731687303715884105728", .none)
   , (.wide, .w64, .i8, "-170141183460469231731687303715884105728", .none)
-  , (.externArgument, .w64, .i8, "-128", .some (-128))
-  , (.externArgument, .w64, .i8, "127", .some 127)
-  , (.externArgument, .w64, .i8, "-129", .none)
-  , (.externArgument, .w64, .i8, "128", .none)
-  , (.externArgument, .w64, .i8, "-0", .some 0)
-  , (.externArgument, .w64, .i8, "7", .some 7)
-  , (.externArgument, .w64, .i8, "-7", .some (-7))
-  , (.externArgument, .w64, .i8, "-00128", .some (-128))
-  , (.externArgument, .w64, .i8, "00127", .some 127)
-  , (.externArgument, .w64, .i8, "-00129", .none)
-  , (.externArgument, .w64, .i8, "00128", .none)
-  , (.externArgument, .w64, .i8, "9223372036854775808", .none)
-  , (.externArgument, .w64, .i8, "-9223372036854775809", .none)
-  , (.externArgument, .w64, .i8, "170141183460469231731687303715884105728", .none)
-  , (.externArgument, .w64, .i8, "-170141183460469231731687303715884105728", .none)
   ]
 
 theorem i8_w64_vectors_hold :
     i8W64Vectors.all (fun (a0, a1, a2, a3, expected) => readAt a0 a1 a2 a3 == expected) = true := by
   decide
 
-theorem i8_w64_vectors_count : i8W64Vectors.length = 30 := by decide
+theorem i8_w64_vectors_count : i8W64Vectors.length = 15 := by decide
 
 def i16W32Vectors : List (Reader × ScalarTypes.Width × ScalarTypes.Ty × String × (Option Int)) :=
   [ (.wide, .w32, .i16, "-32768", .some (-32768))
@@ -115,28 +85,13 @@ def i16W32Vectors : List (Reader × ScalarTypes.Width × ScalarTypes.Ty × Strin
   , (.wide, .w32, .i16, "-9223372036854775809", .none)
   , (.wide, .w32, .i16, "170141183460469231731687303715884105728", .none)
   , (.wide, .w32, .i16, "-170141183460469231731687303715884105728", .none)
-  , (.externArgument, .w32, .i16, "-32768", .some (-32768))
-  , (.externArgument, .w32, .i16, "32767", .some 32767)
-  , (.externArgument, .w32, .i16, "-32769", .none)
-  , (.externArgument, .w32, .i16, "32768", .none)
-  , (.externArgument, .w32, .i16, "-0", .some 0)
-  , (.externArgument, .w32, .i16, "7", .some 7)
-  , (.externArgument, .w32, .i16, "-7", .some (-7))
-  , (.externArgument, .w32, .i16, "-0032768", .some (-32768))
-  , (.externArgument, .w32, .i16, "0032767", .some 32767)
-  , (.externArgument, .w32, .i16, "-0032769", .none)
-  , (.externArgument, .w32, .i16, "0032768", .none)
-  , (.externArgument, .w32, .i16, "9223372036854775808", .none)
-  , (.externArgument, .w32, .i16, "-9223372036854775809", .none)
-  , (.externArgument, .w32, .i16, "170141183460469231731687303715884105728", .none)
-  , (.externArgument, .w32, .i16, "-170141183460469231731687303715884105728", .none)
   ]
 
 theorem i16_w32_vectors_hold :
     i16W32Vectors.all (fun (a0, a1, a2, a3, expected) => readAt a0 a1 a2 a3 == expected) = true := by
   decide
 
-theorem i16_w32_vectors_count : i16W32Vectors.length = 30 := by decide
+theorem i16_w32_vectors_count : i16W32Vectors.length = 15 := by decide
 
 def i16W64Vectors : List (Reader × ScalarTypes.Width × ScalarTypes.Ty × String × (Option Int)) :=
   [ (.wide, .w64, .i16, "-32768", .some (-32768))
@@ -154,28 +109,13 @@ def i16W64Vectors : List (Reader × ScalarTypes.Width × ScalarTypes.Ty × Strin
   , (.wide, .w64, .i16, "-9223372036854775809", .none)
   , (.wide, .w64, .i16, "170141183460469231731687303715884105728", .none)
   , (.wide, .w64, .i16, "-170141183460469231731687303715884105728", .none)
-  , (.externArgument, .w64, .i16, "-32768", .some (-32768))
-  , (.externArgument, .w64, .i16, "32767", .some 32767)
-  , (.externArgument, .w64, .i16, "-32769", .none)
-  , (.externArgument, .w64, .i16, "32768", .none)
-  , (.externArgument, .w64, .i16, "-0", .some 0)
-  , (.externArgument, .w64, .i16, "7", .some 7)
-  , (.externArgument, .w64, .i16, "-7", .some (-7))
-  , (.externArgument, .w64, .i16, "-0032768", .some (-32768))
-  , (.externArgument, .w64, .i16, "0032767", .some 32767)
-  , (.externArgument, .w64, .i16, "-0032769", .none)
-  , (.externArgument, .w64, .i16, "0032768", .none)
-  , (.externArgument, .w64, .i16, "9223372036854775808", .none)
-  , (.externArgument, .w64, .i16, "-9223372036854775809", .none)
-  , (.externArgument, .w64, .i16, "170141183460469231731687303715884105728", .none)
-  , (.externArgument, .w64, .i16, "-170141183460469231731687303715884105728", .none)
   ]
 
 theorem i16_w64_vectors_hold :
     i16W64Vectors.all (fun (a0, a1, a2, a3, expected) => readAt a0 a1 a2 a3 == expected) = true := by
   decide
 
-theorem i16_w64_vectors_count : i16W64Vectors.length = 30 := by decide
+theorem i16_w64_vectors_count : i16W64Vectors.length = 15 := by decide
 
 def i32W32Vectors : List (Reader × ScalarTypes.Width × ScalarTypes.Ty × String × (Option Int)) :=
   [ (.wide, .w32, .i32, "-2147483648", .some (-2147483648))
@@ -193,21 +133,6 @@ def i32W32Vectors : List (Reader × ScalarTypes.Width × ScalarTypes.Ty × Strin
   , (.wide, .w32, .i32, "-9223372036854775809", .none)
   , (.wide, .w32, .i32, "170141183460469231731687303715884105728", .none)
   , (.wide, .w32, .i32, "-170141183460469231731687303715884105728", .none)
-  , (.externArgument, .w32, .i32, "-2147483648", .some (-2147483648))
-  , (.externArgument, .w32, .i32, "2147483647", .some 2147483647)
-  , (.externArgument, .w32, .i32, "-2147483649", .none)
-  , (.externArgument, .w32, .i32, "2147483648", .none)
-  , (.externArgument, .w32, .i32, "-0", .some 0)
-  , (.externArgument, .w32, .i32, "7", .some 7)
-  , (.externArgument, .w32, .i32, "-7", .some (-7))
-  , (.externArgument, .w32, .i32, "-002147483648", .some (-2147483648))
-  , (.externArgument, .w32, .i32, "002147483647", .some 2147483647)
-  , (.externArgument, .w32, .i32, "-002147483649", .none)
-  , (.externArgument, .w32, .i32, "002147483648", .none)
-  , (.externArgument, .w32, .i32, "9223372036854775808", .none)
-  , (.externArgument, .w32, .i32, "-9223372036854775809", .none)
-  , (.externArgument, .w32, .i32, "170141183460469231731687303715884105728", .none)
-  , (.externArgument, .w32, .i32, "-170141183460469231731687303715884105728", .none)
   , (.taskI32, .w32, .i32, "-2147483648", .some (-2147483648))
   , (.taskI32, .w32, .i32, "2147483647", .some 2147483647)
   , (.taskI32, .w32, .i32, "-2147483649", .none)
@@ -244,7 +169,7 @@ theorem i32_w32_vectors_hold :
     i32W32Vectors.all (fun (a0, a1, a2, a3, expected) => readAt a0 a1 a2 a3 == expected) = true := by
   decide
 
-theorem i32_w32_vectors_count : i32W32Vectors.length = 60 := by decide
+theorem i32_w32_vectors_count : i32W32Vectors.length = 45 := by decide
 
 def i32W64Vectors : List (Reader × ScalarTypes.Width × ScalarTypes.Ty × String × (Option Int)) :=
   [ (.wide, .w64, .i32, "-2147483648", .some (-2147483648))
@@ -262,21 +187,6 @@ def i32W64Vectors : List (Reader × ScalarTypes.Width × ScalarTypes.Ty × Strin
   , (.wide, .w64, .i32, "-9223372036854775809", .none)
   , (.wide, .w64, .i32, "170141183460469231731687303715884105728", .none)
   , (.wide, .w64, .i32, "-170141183460469231731687303715884105728", .none)
-  , (.externArgument, .w64, .i32, "-2147483648", .some (-2147483648))
-  , (.externArgument, .w64, .i32, "2147483647", .some 2147483647)
-  , (.externArgument, .w64, .i32, "-2147483649", .none)
-  , (.externArgument, .w64, .i32, "2147483648", .none)
-  , (.externArgument, .w64, .i32, "-0", .some 0)
-  , (.externArgument, .w64, .i32, "7", .some 7)
-  , (.externArgument, .w64, .i32, "-7", .some (-7))
-  , (.externArgument, .w64, .i32, "-002147483648", .some (-2147483648))
-  , (.externArgument, .w64, .i32, "002147483647", .some 2147483647)
-  , (.externArgument, .w64, .i32, "-002147483649", .none)
-  , (.externArgument, .w64, .i32, "002147483648", .none)
-  , (.externArgument, .w64, .i32, "9223372036854775808", .none)
-  , (.externArgument, .w64, .i32, "-9223372036854775809", .none)
-  , (.externArgument, .w64, .i32, "170141183460469231731687303715884105728", .none)
-  , (.externArgument, .w64, .i32, "-170141183460469231731687303715884105728", .none)
   , (.taskI32, .w64, .i32, "-2147483648", .some (-2147483648))
   , (.taskI32, .w64, .i32, "2147483647", .some 2147483647)
   , (.taskI32, .w64, .i32, "-2147483649", .none)
@@ -313,7 +223,7 @@ theorem i32_w64_vectors_hold :
     i32W64Vectors.all (fun (a0, a1, a2, a3, expected) => readAt a0 a1 a2 a3 == expected) = true := by
   decide
 
-theorem i32_w64_vectors_count : i32W64Vectors.length = 60 := by decide
+theorem i32_w64_vectors_count : i32W64Vectors.length = 45 := by decide
 
 def i64W32Vectors : List (Reader × ScalarTypes.Width × ScalarTypes.Ty × String × (Option Int)) :=
   [ (.wide, .w32, .i64, "-9223372036854775808", .some (-9223372036854775808))
@@ -329,26 +239,13 @@ def i64W32Vectors : List (Reader × ScalarTypes.Width × ScalarTypes.Ty × Strin
   , (.wide, .w32, .i64, "009223372036854775808", .none)
   , (.wide, .w32, .i64, "170141183460469231731687303715884105728", .none)
   , (.wide, .w32, .i64, "-170141183460469231731687303715884105728", .none)
-  , (.externArgument, .w32, .i64, "-9223372036854775808", .some (-9223372036854775808))
-  , (.externArgument, .w32, .i64, "9223372036854775807", .some 9223372036854775807)
-  , (.externArgument, .w32, .i64, "-9223372036854775809", .none)
-  , (.externArgument, .w32, .i64, "9223372036854775808", .none)
-  , (.externArgument, .w32, .i64, "-0", .some 0)
-  , (.externArgument, .w32, .i64, "7", .some 7)
-  , (.externArgument, .w32, .i64, "-7", .some (-7))
-  , (.externArgument, .w32, .i64, "-009223372036854775808", .some (-9223372036854775808))
-  , (.externArgument, .w32, .i64, "009223372036854775807", .some 9223372036854775807)
-  , (.externArgument, .w32, .i64, "-009223372036854775809", .none)
-  , (.externArgument, .w32, .i64, "009223372036854775808", .none)
-  , (.externArgument, .w32, .i64, "170141183460469231731687303715884105728", .none)
-  , (.externArgument, .w32, .i64, "-170141183460469231731687303715884105728", .none)
   ]
 
 theorem i64_w32_vectors_hold :
     i64W32Vectors.all (fun (a0, a1, a2, a3, expected) => readAt a0 a1 a2 a3 == expected) = true := by
   decide
 
-theorem i64_w32_vectors_count : i64W32Vectors.length = 26 := by decide
+theorem i64_w32_vectors_count : i64W32Vectors.length = 13 := by decide
 
 def i64W64Vectors : List (Reader × ScalarTypes.Width × ScalarTypes.Ty × String × (Option Int)) :=
   [ (.wide, .w64, .i64, "-9223372036854775808", .some (-9223372036854775808))
@@ -364,26 +261,13 @@ def i64W64Vectors : List (Reader × ScalarTypes.Width × ScalarTypes.Ty × Strin
   , (.wide, .w64, .i64, "009223372036854775808", .none)
   , (.wide, .w64, .i64, "170141183460469231731687303715884105728", .none)
   , (.wide, .w64, .i64, "-170141183460469231731687303715884105728", .none)
-  , (.externArgument, .w64, .i64, "-9223372036854775808", .some (-9223372036854775808))
-  , (.externArgument, .w64, .i64, "9223372036854775807", .some 9223372036854775807)
-  , (.externArgument, .w64, .i64, "-9223372036854775809", .none)
-  , (.externArgument, .w64, .i64, "9223372036854775808", .none)
-  , (.externArgument, .w64, .i64, "-0", .some 0)
-  , (.externArgument, .w64, .i64, "7", .some 7)
-  , (.externArgument, .w64, .i64, "-7", .some (-7))
-  , (.externArgument, .w64, .i64, "-009223372036854775808", .some (-9223372036854775808))
-  , (.externArgument, .w64, .i64, "009223372036854775807", .some 9223372036854775807)
-  , (.externArgument, .w64, .i64, "-009223372036854775809", .none)
-  , (.externArgument, .w64, .i64, "009223372036854775808", .none)
-  , (.externArgument, .w64, .i64, "170141183460469231731687303715884105728", .none)
-  , (.externArgument, .w64, .i64, "-170141183460469231731687303715884105728", .none)
   ]
 
 theorem i64_w64_vectors_hold :
     i64W64Vectors.all (fun (a0, a1, a2, a3, expected) => readAt a0 a1 a2 a3 == expected) = true := by
   decide
 
-theorem i64_w64_vectors_count : i64W64Vectors.length = 26 := by decide
+theorem i64_w64_vectors_count : i64W64Vectors.length = 13 := by decide
 
 def isizeW32Vectors : List (Reader × ScalarTypes.Width × ScalarTypes.Ty × String × (Option Int)) :=
   [ (.wide, .w32, .isize, "-2147483648", .some (-2147483648))
@@ -401,28 +285,13 @@ def isizeW32Vectors : List (Reader × ScalarTypes.Width × ScalarTypes.Ty × Str
   , (.wide, .w32, .isize, "-9223372036854775809", .none)
   , (.wide, .w32, .isize, "170141183460469231731687303715884105728", .none)
   , (.wide, .w32, .isize, "-170141183460469231731687303715884105728", .none)
-  , (.externArgument, .w32, .isize, "-2147483648", .some (-2147483648))
-  , (.externArgument, .w32, .isize, "2147483647", .some 2147483647)
-  , (.externArgument, .w32, .isize, "-2147483649", .none)
-  , (.externArgument, .w32, .isize, "2147483648", .none)
-  , (.externArgument, .w32, .isize, "-0", .some 0)
-  , (.externArgument, .w32, .isize, "7", .some 7)
-  , (.externArgument, .w32, .isize, "-7", .some (-7))
-  , (.externArgument, .w32, .isize, "-002147483648", .some (-2147483648))
-  , (.externArgument, .w32, .isize, "002147483647", .some 2147483647)
-  , (.externArgument, .w32, .isize, "-002147483649", .none)
-  , (.externArgument, .w32, .isize, "002147483648", .none)
-  , (.externArgument, .w32, .isize, "9223372036854775808", .none)
-  , (.externArgument, .w32, .isize, "-9223372036854775809", .none)
-  , (.externArgument, .w32, .isize, "170141183460469231731687303715884105728", .none)
-  , (.externArgument, .w32, .isize, "-170141183460469231731687303715884105728", .none)
   ]
 
 theorem isize_w32_vectors_hold :
     isizeW32Vectors.all (fun (a0, a1, a2, a3, expected) => readAt a0 a1 a2 a3 == expected) = true := by
   decide
 
-theorem isize_w32_vectors_count : isizeW32Vectors.length = 30 := by decide
+theorem isize_w32_vectors_count : isizeW32Vectors.length = 15 := by decide
 
 def isizeW64Vectors : List (Reader × ScalarTypes.Width × ScalarTypes.Ty × String × (Option Int)) :=
   [ (.wide, .w64, .isize, "-9223372036854775808", .some (-9223372036854775808))
@@ -438,26 +307,13 @@ def isizeW64Vectors : List (Reader × ScalarTypes.Width × ScalarTypes.Ty × Str
   , (.wide, .w64, .isize, "009223372036854775808", .none)
   , (.wide, .w64, .isize, "170141183460469231731687303715884105728", .none)
   , (.wide, .w64, .isize, "-170141183460469231731687303715884105728", .none)
-  , (.externArgument, .w64, .isize, "-9223372036854775808", .some (-9223372036854775808))
-  , (.externArgument, .w64, .isize, "9223372036854775807", .some 9223372036854775807)
-  , (.externArgument, .w64, .isize, "-9223372036854775809", .none)
-  , (.externArgument, .w64, .isize, "9223372036854775808", .none)
-  , (.externArgument, .w64, .isize, "-0", .some 0)
-  , (.externArgument, .w64, .isize, "7", .some 7)
-  , (.externArgument, .w64, .isize, "-7", .some (-7))
-  , (.externArgument, .w64, .isize, "-009223372036854775808", .some (-9223372036854775808))
-  , (.externArgument, .w64, .isize, "009223372036854775807", .some 9223372036854775807)
-  , (.externArgument, .w64, .isize, "-009223372036854775809", .none)
-  , (.externArgument, .w64, .isize, "009223372036854775808", .none)
-  , (.externArgument, .w64, .isize, "170141183460469231731687303715884105728", .none)
-  , (.externArgument, .w64, .isize, "-170141183460469231731687303715884105728", .none)
   ]
 
 theorem isize_w64_vectors_hold :
     isizeW64Vectors.all (fun (a0, a1, a2, a3, expected) => readAt a0 a1 a2 a3 == expected) = true := by
   decide
 
-theorem isize_w64_vectors_count : isizeW64Vectors.length = 26 := by decide
+theorem isize_w64_vectors_count : isizeW64Vectors.length = 13 := by decide
 
 def u8W32Vectors : List (Reader × ScalarTypes.Width × ScalarTypes.Ty × String × (Option Int)) :=
   [ (.wide, .w32, .u8, "0", .some 0)
@@ -475,28 +331,13 @@ def u8W32Vectors : List (Reader × ScalarTypes.Width × ScalarTypes.Ty × String
   , (.wide, .w32, .u8, "-9223372036854775809", .none)
   , (.wide, .w32, .u8, "170141183460469231731687303715884105728", .none)
   , (.wide, .w32, .u8, "-170141183460469231731687303715884105728", .none)
-  , (.externArgument, .w32, .u8, "0", .some 0)
-  , (.externArgument, .w32, .u8, "255", .some 255)
-  , (.externArgument, .w32, .u8, "-1", .none)
-  , (.externArgument, .w32, .u8, "256", .none)
-  , (.externArgument, .w32, .u8, "-0", .some 0)
-  , (.externArgument, .w32, .u8, "7", .some 7)
-  , (.externArgument, .w32, .u8, "-7", .none)
-  , (.externArgument, .w32, .u8, "000", .some 0)
-  , (.externArgument, .w32, .u8, "00255", .some 255)
-  , (.externArgument, .w32, .u8, "-001", .none)
-  , (.externArgument, .w32, .u8, "00256", .none)
-  , (.externArgument, .w32, .u8, "9223372036854775808", .none)
-  , (.externArgument, .w32, .u8, "-9223372036854775809", .none)
-  , (.externArgument, .w32, .u8, "170141183460469231731687303715884105728", .none)
-  , (.externArgument, .w32, .u8, "-170141183460469231731687303715884105728", .none)
   ]
 
 theorem u8_w32_vectors_hold :
     u8W32Vectors.all (fun (a0, a1, a2, a3, expected) => readAt a0 a1 a2 a3 == expected) = true := by
   decide
 
-theorem u8_w32_vectors_count : u8W32Vectors.length = 30 := by decide
+theorem u8_w32_vectors_count : u8W32Vectors.length = 15 := by decide
 
 def u8W64Vectors : List (Reader × ScalarTypes.Width × ScalarTypes.Ty × String × (Option Int)) :=
   [ (.wide, .w64, .u8, "0", .some 0)
@@ -514,28 +355,13 @@ def u8W64Vectors : List (Reader × ScalarTypes.Width × ScalarTypes.Ty × String
   , (.wide, .w64, .u8, "-9223372036854775809", .none)
   , (.wide, .w64, .u8, "170141183460469231731687303715884105728", .none)
   , (.wide, .w64, .u8, "-170141183460469231731687303715884105728", .none)
-  , (.externArgument, .w64, .u8, "0", .some 0)
-  , (.externArgument, .w64, .u8, "255", .some 255)
-  , (.externArgument, .w64, .u8, "-1", .none)
-  , (.externArgument, .w64, .u8, "256", .none)
-  , (.externArgument, .w64, .u8, "-0", .some 0)
-  , (.externArgument, .w64, .u8, "7", .some 7)
-  , (.externArgument, .w64, .u8, "-7", .none)
-  , (.externArgument, .w64, .u8, "000", .some 0)
-  , (.externArgument, .w64, .u8, "00255", .some 255)
-  , (.externArgument, .w64, .u8, "-001", .none)
-  , (.externArgument, .w64, .u8, "00256", .none)
-  , (.externArgument, .w64, .u8, "9223372036854775808", .none)
-  , (.externArgument, .w64, .u8, "-9223372036854775809", .none)
-  , (.externArgument, .w64, .u8, "170141183460469231731687303715884105728", .none)
-  , (.externArgument, .w64, .u8, "-170141183460469231731687303715884105728", .none)
   ]
 
 theorem u8_w64_vectors_hold :
     u8W64Vectors.all (fun (a0, a1, a2, a3, expected) => readAt a0 a1 a2 a3 == expected) = true := by
   decide
 
-theorem u8_w64_vectors_count : u8W64Vectors.length = 30 := by decide
+theorem u8_w64_vectors_count : u8W64Vectors.length = 15 := by decide
 
 def u16W32Vectors : List (Reader × ScalarTypes.Width × ScalarTypes.Ty × String × (Option Int)) :=
   [ (.wide, .w32, .u16, "0", .some 0)
@@ -553,28 +379,13 @@ def u16W32Vectors : List (Reader × ScalarTypes.Width × ScalarTypes.Ty × Strin
   , (.wide, .w32, .u16, "-9223372036854775809", .none)
   , (.wide, .w32, .u16, "170141183460469231731687303715884105728", .none)
   , (.wide, .w32, .u16, "-170141183460469231731687303715884105728", .none)
-  , (.externArgument, .w32, .u16, "0", .some 0)
-  , (.externArgument, .w32, .u16, "65535", .some 65535)
-  , (.externArgument, .w32, .u16, "-1", .none)
-  , (.externArgument, .w32, .u16, "65536", .none)
-  , (.externArgument, .w32, .u16, "-0", .some 0)
-  , (.externArgument, .w32, .u16, "7", .some 7)
-  , (.externArgument, .w32, .u16, "-7", .none)
-  , (.externArgument, .w32, .u16, "000", .some 0)
-  , (.externArgument, .w32, .u16, "0065535", .some 65535)
-  , (.externArgument, .w32, .u16, "-001", .none)
-  , (.externArgument, .w32, .u16, "0065536", .none)
-  , (.externArgument, .w32, .u16, "9223372036854775808", .none)
-  , (.externArgument, .w32, .u16, "-9223372036854775809", .none)
-  , (.externArgument, .w32, .u16, "170141183460469231731687303715884105728", .none)
-  , (.externArgument, .w32, .u16, "-170141183460469231731687303715884105728", .none)
   ]
 
 theorem u16_w32_vectors_hold :
     u16W32Vectors.all (fun (a0, a1, a2, a3, expected) => readAt a0 a1 a2 a3 == expected) = true := by
   decide
 
-theorem u16_w32_vectors_count : u16W32Vectors.length = 30 := by decide
+theorem u16_w32_vectors_count : u16W32Vectors.length = 15 := by decide
 
 def u16W64Vectors : List (Reader × ScalarTypes.Width × ScalarTypes.Ty × String × (Option Int)) :=
   [ (.wide, .w64, .u16, "0", .some 0)
@@ -592,28 +403,13 @@ def u16W64Vectors : List (Reader × ScalarTypes.Width × ScalarTypes.Ty × Strin
   , (.wide, .w64, .u16, "-9223372036854775809", .none)
   , (.wide, .w64, .u16, "170141183460469231731687303715884105728", .none)
   , (.wide, .w64, .u16, "-170141183460469231731687303715884105728", .none)
-  , (.externArgument, .w64, .u16, "0", .some 0)
-  , (.externArgument, .w64, .u16, "65535", .some 65535)
-  , (.externArgument, .w64, .u16, "-1", .none)
-  , (.externArgument, .w64, .u16, "65536", .none)
-  , (.externArgument, .w64, .u16, "-0", .some 0)
-  , (.externArgument, .w64, .u16, "7", .some 7)
-  , (.externArgument, .w64, .u16, "-7", .none)
-  , (.externArgument, .w64, .u16, "000", .some 0)
-  , (.externArgument, .w64, .u16, "0065535", .some 65535)
-  , (.externArgument, .w64, .u16, "-001", .none)
-  , (.externArgument, .w64, .u16, "0065536", .none)
-  , (.externArgument, .w64, .u16, "9223372036854775808", .none)
-  , (.externArgument, .w64, .u16, "-9223372036854775809", .none)
-  , (.externArgument, .w64, .u16, "170141183460469231731687303715884105728", .none)
-  , (.externArgument, .w64, .u16, "-170141183460469231731687303715884105728", .none)
   ]
 
 theorem u16_w64_vectors_hold :
     u16W64Vectors.all (fun (a0, a1, a2, a3, expected) => readAt a0 a1 a2 a3 == expected) = true := by
   decide
 
-theorem u16_w64_vectors_count : u16W64Vectors.length = 30 := by decide
+theorem u16_w64_vectors_count : u16W64Vectors.length = 15 := by decide
 
 def u32W32Vectors : List (Reader × ScalarTypes.Width × ScalarTypes.Ty × String × (Option Int)) :=
   [ (.wide, .w32, .u32, "0", .some 0)
@@ -631,28 +427,13 @@ def u32W32Vectors : List (Reader × ScalarTypes.Width × ScalarTypes.Ty × Strin
   , (.wide, .w32, .u32, "-9223372036854775809", .none)
   , (.wide, .w32, .u32, "170141183460469231731687303715884105728", .none)
   , (.wide, .w32, .u32, "-170141183460469231731687303715884105728", .none)
-  , (.externArgument, .w32, .u32, "0", .some 0)
-  , (.externArgument, .w32, .u32, "4294967295", .some 4294967295)
-  , (.externArgument, .w32, .u32, "-1", .none)
-  , (.externArgument, .w32, .u32, "4294967296", .none)
-  , (.externArgument, .w32, .u32, "-0", .some 0)
-  , (.externArgument, .w32, .u32, "7", .some 7)
-  , (.externArgument, .w32, .u32, "-7", .none)
-  , (.externArgument, .w32, .u32, "000", .some 0)
-  , (.externArgument, .w32, .u32, "004294967295", .some 4294967295)
-  , (.externArgument, .w32, .u32, "-001", .none)
-  , (.externArgument, .w32, .u32, "004294967296", .none)
-  , (.externArgument, .w32, .u32, "9223372036854775808", .none)
-  , (.externArgument, .w32, .u32, "-9223372036854775809", .none)
-  , (.externArgument, .w32, .u32, "170141183460469231731687303715884105728", .none)
-  , (.externArgument, .w32, .u32, "-170141183460469231731687303715884105728", .none)
   ]
 
 theorem u32_w32_vectors_hold :
     u32W32Vectors.all (fun (a0, a1, a2, a3, expected) => readAt a0 a1 a2 a3 == expected) = true := by
   decide
 
-theorem u32_w32_vectors_count : u32W32Vectors.length = 30 := by decide
+theorem u32_w32_vectors_count : u32W32Vectors.length = 15 := by decide
 
 def u32W64Vectors : List (Reader × ScalarTypes.Width × ScalarTypes.Ty × String × (Option Int)) :=
   [ (.wide, .w64, .u32, "0", .some 0)
@@ -670,28 +451,13 @@ def u32W64Vectors : List (Reader × ScalarTypes.Width × ScalarTypes.Ty × Strin
   , (.wide, .w64, .u32, "-9223372036854775809", .none)
   , (.wide, .w64, .u32, "170141183460469231731687303715884105728", .none)
   , (.wide, .w64, .u32, "-170141183460469231731687303715884105728", .none)
-  , (.externArgument, .w64, .u32, "0", .some 0)
-  , (.externArgument, .w64, .u32, "4294967295", .some 4294967295)
-  , (.externArgument, .w64, .u32, "-1", .none)
-  , (.externArgument, .w64, .u32, "4294967296", .none)
-  , (.externArgument, .w64, .u32, "-0", .some 0)
-  , (.externArgument, .w64, .u32, "7", .some 7)
-  , (.externArgument, .w64, .u32, "-7", .none)
-  , (.externArgument, .w64, .u32, "000", .some 0)
-  , (.externArgument, .w64, .u32, "004294967295", .some 4294967295)
-  , (.externArgument, .w64, .u32, "-001", .none)
-  , (.externArgument, .w64, .u32, "004294967296", .none)
-  , (.externArgument, .w64, .u32, "9223372036854775808", .none)
-  , (.externArgument, .w64, .u32, "-9223372036854775809", .none)
-  , (.externArgument, .w64, .u32, "170141183460469231731687303715884105728", .none)
-  , (.externArgument, .w64, .u32, "-170141183460469231731687303715884105728", .none)
   ]
 
 theorem u32_w64_vectors_hold :
     u32W64Vectors.all (fun (a0, a1, a2, a3, expected) => readAt a0 a1 a2 a3 == expected) = true := by
   decide
 
-theorem u32_w64_vectors_count : u32W64Vectors.length = 30 := by decide
+theorem u32_w64_vectors_count : u32W64Vectors.length = 15 := by decide
 
 def u64W32Vectors : List (Reader × ScalarTypes.Width × ScalarTypes.Ty × String × (Option Int)) :=
   [ (.wide, .w32, .u64, "0", .some 0)
@@ -709,28 +475,13 @@ def u64W32Vectors : List (Reader × ScalarTypes.Width × ScalarTypes.Ty × Strin
   , (.wide, .w32, .u64, "-9223372036854775809", .none)
   , (.wide, .w32, .u64, "170141183460469231731687303715884105728", .none)
   , (.wide, .w32, .u64, "-170141183460469231731687303715884105728", .none)
-  , (.externArgument, .w32, .u64, "0", .some 0)
-  , (.externArgument, .w32, .u64, "18446744073709551615", .none)
-  , (.externArgument, .w32, .u64, "-1", .none)
-  , (.externArgument, .w32, .u64, "18446744073709551616", .none)
-  , (.externArgument, .w32, .u64, "-0", .some 0)
-  , (.externArgument, .w32, .u64, "7", .some 7)
-  , (.externArgument, .w32, .u64, "-7", .none)
-  , (.externArgument, .w32, .u64, "000", .some 0)
-  , (.externArgument, .w32, .u64, "0018446744073709551615", .none)
-  , (.externArgument, .w32, .u64, "-001", .none)
-  , (.externArgument, .w32, .u64, "0018446744073709551616", .none)
-  , (.externArgument, .w32, .u64, "9223372036854775808", .none)
-  , (.externArgument, .w32, .u64, "-9223372036854775809", .none)
-  , (.externArgument, .w32, .u64, "170141183460469231731687303715884105728", .none)
-  , (.externArgument, .w32, .u64, "-170141183460469231731687303715884105728", .none)
   ]
 
 theorem u64_w32_vectors_hold :
     u64W32Vectors.all (fun (a0, a1, a2, a3, expected) => readAt a0 a1 a2 a3 == expected) = true := by
   decide
 
-theorem u64_w32_vectors_count : u64W32Vectors.length = 30 := by decide
+theorem u64_w32_vectors_count : u64W32Vectors.length = 15 := by decide
 
 def u64W64Vectors : List (Reader × ScalarTypes.Width × ScalarTypes.Ty × String × (Option Int)) :=
   [ (.wide, .w64, .u64, "0", .some 0)
@@ -748,28 +499,13 @@ def u64W64Vectors : List (Reader × ScalarTypes.Width × ScalarTypes.Ty × Strin
   , (.wide, .w64, .u64, "-9223372036854775809", .none)
   , (.wide, .w64, .u64, "170141183460469231731687303715884105728", .none)
   , (.wide, .w64, .u64, "-170141183460469231731687303715884105728", .none)
-  , (.externArgument, .w64, .u64, "0", .some 0)
-  , (.externArgument, .w64, .u64, "18446744073709551615", .none)
-  , (.externArgument, .w64, .u64, "-1", .none)
-  , (.externArgument, .w64, .u64, "18446744073709551616", .none)
-  , (.externArgument, .w64, .u64, "-0", .some 0)
-  , (.externArgument, .w64, .u64, "7", .some 7)
-  , (.externArgument, .w64, .u64, "-7", .none)
-  , (.externArgument, .w64, .u64, "000", .some 0)
-  , (.externArgument, .w64, .u64, "0018446744073709551615", .none)
-  , (.externArgument, .w64, .u64, "-001", .none)
-  , (.externArgument, .w64, .u64, "0018446744073709551616", .none)
-  , (.externArgument, .w64, .u64, "9223372036854775808", .none)
-  , (.externArgument, .w64, .u64, "-9223372036854775809", .none)
-  , (.externArgument, .w64, .u64, "170141183460469231731687303715884105728", .none)
-  , (.externArgument, .w64, .u64, "-170141183460469231731687303715884105728", .none)
   ]
 
 theorem u64_w64_vectors_hold :
     u64W64Vectors.all (fun (a0, a1, a2, a3, expected) => readAt a0 a1 a2 a3 == expected) = true := by
   decide
 
-theorem u64_w64_vectors_count : u64W64Vectors.length = 30 := by decide
+theorem u64_w64_vectors_count : u64W64Vectors.length = 15 := by decide
 
 def usizeW32Vectors : List (Reader × ScalarTypes.Width × ScalarTypes.Ty × String × (Option Int)) :=
   [ (.wide, .w32, .usize, "0", .some 0)
@@ -787,28 +523,13 @@ def usizeW32Vectors : List (Reader × ScalarTypes.Width × ScalarTypes.Ty × Str
   , (.wide, .w32, .usize, "-9223372036854775809", .none)
   , (.wide, .w32, .usize, "170141183460469231731687303715884105728", .none)
   , (.wide, .w32, .usize, "-170141183460469231731687303715884105728", .none)
-  , (.externArgument, .w32, .usize, "0", .some 0)
-  , (.externArgument, .w32, .usize, "4294967295", .some 4294967295)
-  , (.externArgument, .w32, .usize, "-1", .none)
-  , (.externArgument, .w32, .usize, "4294967296", .none)
-  , (.externArgument, .w32, .usize, "-0", .some 0)
-  , (.externArgument, .w32, .usize, "7", .some 7)
-  , (.externArgument, .w32, .usize, "-7", .none)
-  , (.externArgument, .w32, .usize, "000", .some 0)
-  , (.externArgument, .w32, .usize, "004294967295", .some 4294967295)
-  , (.externArgument, .w32, .usize, "-001", .none)
-  , (.externArgument, .w32, .usize, "004294967296", .none)
-  , (.externArgument, .w32, .usize, "9223372036854775808", .none)
-  , (.externArgument, .w32, .usize, "-9223372036854775809", .none)
-  , (.externArgument, .w32, .usize, "170141183460469231731687303715884105728", .none)
-  , (.externArgument, .w32, .usize, "-170141183460469231731687303715884105728", .none)
   ]
 
 theorem usize_w32_vectors_hold :
     usizeW32Vectors.all (fun (a0, a1, a2, a3, expected) => readAt a0 a1 a2 a3 == expected) = true := by
   decide
 
-theorem usize_w32_vectors_count : usizeW32Vectors.length = 30 := by decide
+theorem usize_w32_vectors_count : usizeW32Vectors.length = 15 := by decide
 
 def usizeW64Vectors : List (Reader × ScalarTypes.Width × ScalarTypes.Ty × String × (Option Int)) :=
   [ (.wide, .w64, .usize, "0", .some 0)
@@ -826,28 +547,74 @@ def usizeW64Vectors : List (Reader × ScalarTypes.Width × ScalarTypes.Ty × Str
   , (.wide, .w64, .usize, "-9223372036854775809", .none)
   , (.wide, .w64, .usize, "170141183460469231731687303715884105728", .none)
   , (.wide, .w64, .usize, "-170141183460469231731687303715884105728", .none)
-  , (.externArgument, .w64, .usize, "0", .some 0)
-  , (.externArgument, .w64, .usize, "18446744073709551615", .none)
-  , (.externArgument, .w64, .usize, "-1", .none)
-  , (.externArgument, .w64, .usize, "18446744073709551616", .none)
-  , (.externArgument, .w64, .usize, "-0", .some 0)
-  , (.externArgument, .w64, .usize, "7", .some 7)
-  , (.externArgument, .w64, .usize, "-7", .none)
-  , (.externArgument, .w64, .usize, "000", .some 0)
-  , (.externArgument, .w64, .usize, "0018446744073709551615", .none)
-  , (.externArgument, .w64, .usize, "-001", .none)
-  , (.externArgument, .w64, .usize, "0018446744073709551616", .none)
-  , (.externArgument, .w64, .usize, "9223372036854775808", .none)
-  , (.externArgument, .w64, .usize, "-9223372036854775809", .none)
-  , (.externArgument, .w64, .usize, "170141183460469231731687303715884105728", .none)
-  , (.externArgument, .w64, .usize, "-170141183460469231731687303715884105728", .none)
   ]
 
 theorem usize_w64_vectors_hold :
     usizeW64Vectors.all (fun (a0, a1, a2, a3, expected) => readAt a0 a1 a2 a3 == expected) = true := by
   decide
 
-theorem usize_w64_vectors_count : usizeW64Vectors.length = 30 := by decide
+theorem usize_w64_vectors_count : usizeW64Vectors.length = 15 := by decide
+
+def externArgumentVectors : List ((Option ScalarTypes.Width) × ScalarTypes.Ty × String × (Option Int)) :=
+  [ (.none, .bool, "0", .some 0)
+  , (.none, .bool, "1", .some 1)
+  , (.none, .bool, "-1", .none)
+  , (.none, .bool, "2", .none)
+  , (.some .w32, .bool, "0", .some 0)
+  , (.some .w32, .bool, "1", .some 1)
+  , (.some .w32, .bool, "-1", .none)
+  , (.some .w32, .bool, "2", .none)
+  , (.some .w64, .bool, "0", .some 0)
+  , (.some .w64, .bool, "1", .some 1)
+  , (.some .w64, .bool, "-1", .none)
+  , (.some .w64, .bool, "2", .none)
+  , (.none, .i8, "-128", .some (-128))
+  , (.none, .i8, "127", .some 127)
+  , (.none, .i8, "-129", .none)
+  , (.none, .i8, "128", .none)
+  , (.none, .i16, "-32768", .some (-32768))
+  , (.none, .i16, "32767", .some 32767)
+  , (.none, .i16, "-32769", .none)
+  , (.none, .i16, "32768", .none)
+  , (.none, .i32, "-2147483648", .some (-2147483648))
+  , (.none, .i32, "2147483647", .some 2147483647)
+  , (.none, .i32, "-2147483649", .none)
+  , (.none, .i32, "2147483648", .none)
+  , (.none, .i64, "-9223372036854775808", .some (-9223372036854775808))
+  , (.none, .i64, "9223372036854775807", .some 9223372036854775807)
+  , (.none, .i64, "-9223372036854775809", .none)
+  , (.none, .i64, "9223372036854775808", .none)
+  , (.none, .isize, "-9223372036854775808", .some (-9223372036854775808))
+  , (.none, .isize, "9223372036854775807", .some 9223372036854775807)
+  , (.none, .isize, "-9223372036854775809", .none)
+  , (.none, .isize, "9223372036854775808", .none)
+  , (.none, .u8, "0", .some 0)
+  , (.none, .u8, "255", .some 255)
+  , (.none, .u8, "-1", .none)
+  , (.none, .u8, "256", .none)
+  , (.none, .u16, "0", .some 0)
+  , (.none, .u16, "65535", .some 65535)
+  , (.none, .u16, "-1", .none)
+  , (.none, .u16, "65536", .none)
+  , (.none, .u32, "0", .some 0)
+  , (.none, .u32, "4294967295", .some 4294967295)
+  , (.none, .u32, "-1", .none)
+  , (.none, .u32, "4294967296", .none)
+  , (.none, .u64, "0", .some 0)
+  , (.none, .u64, "18446744073709551615", .some 18446744073709551615)
+  , (.none, .u64, "-1", .none)
+  , (.none, .u64, "18446744073709551616", .none)
+  , (.none, .usize, "-9223372036854775808", .some (-9223372036854775808))
+  , (.none, .usize, "9223372036854775807", .some 9223372036854775807)
+  , (.none, .usize, "-9223372036854775809", .none)
+  , (.none, .usize, "9223372036854775808", .none)
+  ]
+
+theorem extern_argument_vectors_hold :
+    externArgumentVectors.all (fun (a0, a1, a2, expected) => externArgumentAt a0 a1 a2 == expected) = true := by
+  decide
+
+theorem extern_argument_vectors_count : externArgumentVectors.length = 52 := by decide
 
 def malformedVectors : List (Reader × ScalarTypes.Width × ScalarTypes.Ty × String × (Option Int)) :=
   [ (.wide, .w64, .i64, "", .none)

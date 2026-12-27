@@ -551,7 +551,9 @@ fn field_expression(
     operand: &FieldOperand,
 ) -> Result<String, BufferEmissionRefusal> {
     match (ty, operand) {
-        (ScalarType::I32, FieldOperand::Literal(value)) => Ok(format!("INT32_C({value})")),
+        (ScalarType::I32, FieldOperand::Literal(value)) => i32::try_from(*value)
+            .map(st::c_i32_constant)
+            .map_err(|_| BufferEmissionRefusal::UnemittableRecord { event }),
         (_, FieldOperand::Literal(value)) => Ok(st::c_literal(ty, *value)),
         (_, FieldOperand::Bool(value)) => Ok(st::c_literal(ty, i128::from(*value))),
         // Card `W48-QR-FLOAT-BUFFER-PAYLOADS`: a float literal is its bits at
@@ -603,7 +605,7 @@ fn operand_expression(
     operand: &BufferOperand,
 ) -> Result<String, BufferEmissionRefusal> {
     match operand {
-        BufferOperand::Literal(value) => Ok(format!("INT32_C({value})")),
+        BufferOperand::Literal(value) => Ok(st::c_i32_constant(*value)),
         BufferOperand::Scalar(name) => {
             scalars
                 .get(name)
@@ -636,7 +638,7 @@ pub fn buffer_event_statement(
         BufferEvent::Bind { binding, value } => {
             let emitted = scalar_name(binding);
             scalars.insert(binding.clone(), emitted.clone());
-            format!("int32_t {emitted} = INT32_C({value});")
+            format!("int32_t {emitted} = {};", st::c_i32_constant(*value))
         }
         // Card `OWNED-FIELD-ROUTE-REACH`: the **scalar** half of the copy
         // bind. A copy of a record needs the record environment this function
@@ -1410,7 +1412,7 @@ fn emit_event_sequence(
                 to,
             } => {
                 let (value, from) = match operand {
-                    BufferOperand::Literal(value) => (format!("INT32_C({value})"), ScalarType::I32),
+                    BufferOperand::Literal(value) => (st::c_i32_constant(*value), ScalarType::I32),
                     BufferOperand::Scalar(name) => records.scalar(scalars, index, name)?,
                 };
                 let total = st::conversion_is_total(from, *to, records.target.as_ref())

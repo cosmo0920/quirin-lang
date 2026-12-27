@@ -830,6 +830,21 @@ pub fn c_literal(ty: ScalarType, value: i128) -> String {
     format!("(({})({body}))", c_type(ty))
 }
 
+/// An `int32_t` constant expression of type `int32_t` denoting `value`. Every
+/// value is `INT32_C(value)` but the minimum, whose magnitude no `int32_t`
+/// constant has: where `int` has 32 bits, `INT32_C(-2147483648)` has a wider
+/// type. `INT32_MIN` has the promoted type of `int32_t` (C11 7.20.2p2). The one
+/// renderer of the routes that write an `i32` this way (card
+/// `INTEGER-LITERAL-EXTREMA`; `QCore.LiteralRendering.sharedI32`).
+#[must_use]
+pub fn c_i32_constant(value: i32) -> String {
+    if value == i32::MIN {
+        "INT32_MIN".to_owned()
+    } else {
+        format!("INT32_C({value})")
+    }
+}
+
 /// The `printf` conversion and the operand expression one rendering of `ty`
 /// uses, inside the one `QCORE_IO_WRITE` format string. Narrow types are
 /// passed as `int`/`unsigned int` explicitly so `-Wformat` and MSVC's C4477

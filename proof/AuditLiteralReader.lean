@@ -17,7 +17,7 @@ import QCore.LiteralRendering
 import QCore.Vectors.LiteralReaderVectors
 import QCore.Vectors.LiteralRenderingVectors
 
--- Card LITERAL-READER-THEOREM (row R07): decimal integer literals as text, at
+-- Cards LITERAL-READER-THEOREM and INTEGER-LITERAL-EXTREMA (row R07): decimal integer literals as text, at
 -- every fixed-width integer type and at isize/usize for recorded widths 32 and
 -- 64, and the C constants they are rendered to. Theorems about Lean definitions;
 -- Rust is compared with them on the two vector files, not proved equal.
@@ -47,8 +47,10 @@ import QCore.Vectors.LiteralRenderingVectors
 #print axioms QCore.LiteralReader.wide_reader_is_the_range_rule
 #print axioms QCore.LiteralReader.i32_readers_are_the_range_rule
 #print axioms QCore.LiteralReader.wide_reader_extrema
-#print axioms QCore.LiteralReader.extern_argument_reader_iff
-#print axioms QCore.LiteralReader.extern_argument_reader_refuses_u64_max
+#print axioms QCore.LiteralReader.extern_argument_is_the_range_rule
+#print axioms QCore.LiteralReader.extern_argument_is_the_wide_reader
+#print axioms QCore.LiteralReader.extern_argument_extrema
+#print axioms QCore.LiteralReader.extern_argument_without_target
 #print axioms QCore.LiteralReader.no_target_no_literal
 
 #print axioms QCore.LiteralRendering.typed_of_fits
@@ -63,11 +65,17 @@ import QCore.Vectors.LiteralRenderingVectors
 #print axioms QCore.LiteralRendering.task_i32_denotes
 #print axioms QCore.LiteralRendering.plain_i32_denotes
 #print axioms QCore.LiteralRendering.plain_i32_minimum_has_no_reading
+#print axioms QCore.LiteralRendering.shared_i32_denotes
+#print axioms QCore.LiteralRendering.shared_i32_keeps_its_text
 #print axioms QCore.LiteralRendering.calls_i32_denotes
 #print axioms QCore.LiteralRendering.constant_past_type
 #print axioms QCore.LiteralRendering.decimal_reading
 #print axioms QCore.LiteralRendering.bare_denotes
 #print axioms QCore.LiteralRendering.bare_i64_minimum_has_no_reading
+#print axioms QCore.LiteralRendering.extern_argument_denotes
+#print axioms QCore.LiteralRendering.extern_argument_at_its_parameter
+#print axioms QCore.LiteralRendering.extern_argument_keeps_its_text
+#print axioms QCore.LiteralRendering.read_extern_argument_is_rendered
 #print axioms QCore.LiteralRendering.read_literal_is_rendered
 
 #print axioms QCore.Vectors.LiteralReaderVectors.i8_w32_vectors_hold
@@ -110,6 +118,8 @@ import QCore.Vectors.LiteralRenderingVectors
 #print axioms QCore.Vectors.LiteralReaderVectors.usize_w32_vectors_count
 #print axioms QCore.Vectors.LiteralReaderVectors.usize_w64_vectors_hold
 #print axioms QCore.Vectors.LiteralReaderVectors.usize_w64_vectors_count
+#print axioms QCore.Vectors.LiteralReaderVectors.extern_argument_vectors_hold
+#print axioms QCore.Vectors.LiteralReaderVectors.extern_argument_vectors_count
 #print axioms QCore.Vectors.LiteralReaderVectors.malformed_vectors_hold
 #print axioms QCore.Vectors.LiteralReaderVectors.malformed_vectors_count
 
@@ -121,8 +131,8 @@ import QCore.Vectors.LiteralRenderingVectors
 #print axioms QCore.Vectors.LiteralRenderingVectors.text_taskI32_vectors_count
 #print axioms QCore.Vectors.LiteralRenderingVectors.text_callsI32_vectors_hold
 #print axioms QCore.Vectors.LiteralRenderingVectors.text_callsI32_vectors_count
-#print axioms QCore.Vectors.LiteralRenderingVectors.text_plainI32_vectors_hold
-#print axioms QCore.Vectors.LiteralRenderingVectors.text_plainI32_vectors_count
+#print axioms QCore.Vectors.LiteralRenderingVectors.text_sharedI32_vectors_hold
+#print axioms QCore.Vectors.LiteralRenderingVectors.text_sharedI32_vectors_count
 #print axioms QCore.Vectors.LiteralRenderingVectors.text_bare_vectors_hold
 #print axioms QCore.Vectors.LiteralRenderingVectors.text_bare_vectors_count
 #print axioms QCore.Vectors.LiteralRenderingVectors.value_scalar_vectors_hold
@@ -133,7 +143,11 @@ import QCore.Vectors.LiteralRenderingVectors
 #print axioms QCore.Vectors.LiteralRenderingVectors.value_taskI32_vectors_count
 #print axioms QCore.Vectors.LiteralRenderingVectors.value_callsI32_vectors_hold
 #print axioms QCore.Vectors.LiteralRenderingVectors.value_callsI32_vectors_count
-#print axioms QCore.Vectors.LiteralRenderingVectors.value_plainI32_vectors_hold
-#print axioms QCore.Vectors.LiteralRenderingVectors.value_plainI32_vectors_count
+#print axioms QCore.Vectors.LiteralRenderingVectors.value_sharedI32_vectors_hold
+#print axioms QCore.Vectors.LiteralRenderingVectors.value_sharedI32_vectors_count
 #print axioms QCore.Vectors.LiteralRenderingVectors.value_bare_vectors_hold
 #print axioms QCore.Vectors.LiteralRenderingVectors.value_bare_vectors_count
+#print axioms QCore.Vectors.LiteralRenderingVectors.text_externArgument_vectors_hold
+#print axioms QCore.Vectors.LiteralRenderingVectors.text_externArgument_vectors_count
+#print axioms QCore.Vectors.LiteralRenderingVectors.value_externArgument_vectors_hold
+#print axioms QCore.Vectors.LiteralRenderingVectors.value_externArgument_vectors_count

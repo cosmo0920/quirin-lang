@@ -51,6 +51,7 @@ use std::fmt::Write as _;
 
 use crate::c_program::{self, Fragment, Section};
 use crate::io_emit;
+use crate::scalar_types::c_i32_constant;
 use crate::std_buffer::{BufferEvent, BufferOperand, FieldOperand};
 use crate::std_buffer_c_emit;
 use crate::std_io::{StdIoEvent, line_framing};
@@ -334,7 +335,7 @@ fn operand_expression(
     operand: &StringOperand,
 ) -> Result<String, StringEmissionRefusal> {
     match operand {
-        StringOperand::Literal(value) => Ok(format!("INT32_C({value})")),
+        StringOperand::Literal(value) => Ok(c_i32_constant(*value)),
         StringOperand::Scalar(name) => {
             scalars
                 .get(name)
@@ -469,7 +470,11 @@ pub fn emit_string_c11(
         match event {
             StringEvent::Bind { binding, value } => {
                 let emitted = scalar_name(binding);
-                let _ = writeln!(source, "    int32_t {emitted} = INT32_C({value});");
+                let _ = writeln!(
+                    source,
+                    "    int32_t {emitted} = {};",
+                    c_i32_constant(*value)
+                );
                 scalars.insert(binding.clone(), emitted.clone());
                 discard(&mut source, binding, &emitted);
             }

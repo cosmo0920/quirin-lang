@@ -1220,8 +1220,10 @@ pub fn derived_effects(callee: &ExternCallee) -> EffectRow {
 /// One argument at a checked call site.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ExternArgument {
-    /// A scalar literal. Data only.
-    Data(i64),
+    /// An integer literal at a declared scalar parameter, at any magnitude an
+    /// `i128` holds: [`check_extern_program`] admits it only as a value of the
+    /// parameter's type. Data only.
+    Data(i128),
     /// A live model Buffer lent for the duration of the call.
     Borrow(ResourceId),
     /// A live `own<Buffer>` moved into the callee.
@@ -1994,6 +1996,37 @@ impl ValueTyping {
         self.decider.range(ty, target)
     }
 
+    /// Whether an integer literal is a value of the declared parameter `abi`
+    /// (card `W48-QR-SCALAR-TYPES-R3`): range-checked against its type, never
+    /// truncated by the C call, and never a float. The width of
+    /// `isize`/`usize` is the recorded target's; with none there is no range to
+    /// check, so the literal is passed as it always was, within `i64` only.
+    /// `Err(None)` is a literal past `i64` at a parameter with no scalar type.
+    /// `QCore.LiteralReader.externArgumentAt`.
+    fn integer_argument(
+        &mut self,
+        literal: i128,
+        abi: AbiType,
+        target: Option<&RecordedTarget>,
+    ) -> Result<(), Option<ValueRefusal>> {
+        let narrow = i64::try_from(literal).is_ok();
+        let ty = match abi.scalar() {
+            None if narrow => return Ok(()),
+            None => return Err(None),
+            Some(ty) if ty.is_float() => {
+                return Err(Some(ValueRefusal::LiteralKind { ty, float: false }));
+            }
+            Some(ty) if ty.is_target_width() && target.is_none() && narrow => return Ok(()),
+            Some(ty) => ty,
+        };
+        let (low, high) = self.range(ty, target).map_err(Some)?;
+        if low <= literal && literal <= high {
+            Ok(())
+        } else {
+            Err(Some(ValueRefusal::LiteralOutOfRange { literal, ty }))
+        }
+    }
+
     /// One operand as the shared decision sees it, or `None` for a value that
     /// was never bound.
     fn resolve(&self, operand: ValueOperand) -> Option<scalar_values::Operand> {
@@ -2076,6 +2109,7 @@ fn check_error_arm(
     live: &[ResourceId],
     values: &BTreeSet<ValueId>,
     releases: &[ExternRelease],
+    typing: &mut ValueTyping,
     diagnostics: &mut Vec<ExternDiagnostic>,
     effects: &mut BTreeSet<Effect>,
 ) -> Vec<ResourceId> {
@@ -2174,8 +2208,25 @@ fn check_error_arm(
                         malformed = true;
                     }
                 }
-                ExternArgument::Data(_)
-                | ExternArgument::Float { .. }
+                // Card `INTEGER-LITERAL-EXTREMA`: the arm's calls take their
+                // literals by the rule of every other call. A refused literal
+                // does not undo the release it rides on.
+                ExternArgument::Data(literal) => {
+                    if let CallParameter::Data(abi) = declared
+                        && let Err(refusal) =
+                            typing.integer_argument(*literal, *abi, program.target.as_ref())
+                    {
+                        diagnostics.push(refusal.map_or(
+                            ExternDiagnostic::ReleaseArgumentForm {
+                                event,
+                                parameter,
+                                expected: *declared,
+                            },
+                            |refusal| ExternDiagnostic::Value { event, refusal },
+                        ));
+                    }
+                }
+                ExternArgument::Float { .. }
                 | ExternArgument::Store(_)
                 | ExternArgument::OutSlot
                 | ExternArgument::Realloc(_) => {}
@@ -2415,24 +2466,24 @@ pub fn check_extern_program(
                         }
                     }
                     // Card `W48-QR-SCALAR-TYPES-R3`: a literal at a declared
-                    // scalar parameter is range-checked against that
-                    // parameter's type — never truncated by the C call. The
-                    // width of `isize`/`usize` is the recorded target's; with
-                    // none, the literal is passed as it always was.
-                    // Card `W48-QR-FLOATING-POINT`: an integer literal is never
-                    // a float, and a float literal is a value of exactly the
-                    // parameter's float type.
-                    (ExternArgument::Data(_), CallParameter::Data(abi))
-                        if abi.scalar().is_some_and(ScalarType::is_float) =>
-                    {
-                        diagnostics.push(ExternDiagnostic::Value {
-                            event: index,
-                            refusal: ValueRefusal::LiteralKind {
-                                ty: abi.scalar().expect("a float parameter"),
-                                float: false,
-                            },
-                        });
+                    // scalar parameter is a value of that parameter's type.
+                    (ExternArgument::Data(literal), CallParameter::Data(abi)) => {
+                        if let Err(refusal) = typing.integer_argument(*literal, *abi, target) {
+                            diagnostics.push(refusal.map_or(
+                                ExternDiagnostic::ArgumentForm {
+                                    event: index,
+                                    parameter,
+                                    expected: *declared,
+                                },
+                                |refusal| ExternDiagnostic::Value {
+                                    event: index,
+                                    refusal,
+                                },
+                            ));
+                        }
                     }
+                    // Card `W48-QR-FLOATING-POINT`: a float literal is a value of
+                    // exactly the parameter's float type.
                     (ExternArgument::Float { ty, bits }, CallParameter::Data(abi)) => {
                         match abi.scalar() {
                             Some(declared) if declared == *ty && ty.contains(*bits, None) => {}
@@ -2458,27 +2509,6 @@ pub fn check_extern_program(
                                 parameter,
                                 expected: *declared,
                             }),
-                        }
-                    }
-                    (ExternArgument::Data(literal), CallParameter::Data(abi)) => {
-                        if let Some(ty) = abi.scalar()
-                            && !(ty.is_target_width() && target.is_none())
-                        {
-                            let literal = i128::from(*literal);
-                            if let Err(refusal) =
-                                typing.range(ty, target).and_then(|(low, high)| {
-                                    if low <= literal && literal <= high {
-                                        Ok(())
-                                    } else {
-                                        Err(ValueRefusal::LiteralOutOfRange { literal, ty })
-                                    }
-                                })
-                            {
-                                diagnostics.push(ExternDiagnostic::Value {
-                                    event: index,
-                                    refusal,
-                                });
-                            }
                         }
                     }
                     (ExternArgument::Value(value), _) => {
@@ -2574,6 +2604,7 @@ pub fn check_extern_program(
                         &arm_live,
                         &values,
                         &adapter.releases,
+                        &mut typing,
                         &mut diagnostics,
                         &mut effects,
                     );

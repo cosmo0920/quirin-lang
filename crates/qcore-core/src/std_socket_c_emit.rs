@@ -71,6 +71,7 @@ use crate::io_emit;
 use crate::obs_reordering::{
     AdmittedReordering, DeclaredRecord, Emitter, ReorderingRefusal, ReorderingWitness,
 };
+use crate::scalar_types::c_i32_constant;
 use crate::socket_address::{Endpoint, Family, PortSpec, ResolvedAddress};
 use crate::std_io::{StdIoEvent, Stream};
 use crate::std_io_c_emit;
@@ -515,8 +516,9 @@ pub fn entry_parts(
             SocketStatement::Let { binding, value } => {
                 let _ = writeln!(
                     source,
-                    "    int32_t {} = INT32_C({value});",
-                    scalar_name(binding)
+                    "    int32_t {} = {};",
+                    scalar_name(binding),
+                    c_i32_constant(*value)
                 );
                 scalars.insert(binding.clone(), scalar_name(binding));
             }

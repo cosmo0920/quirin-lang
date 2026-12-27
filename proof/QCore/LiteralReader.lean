@@ -415,10 +415,9 @@ theorem extrema_are_read_and_one_past_refused {k : Carrier} {t : Option Width} {
 /-- The digit readers behind the sites of `r07_signed_literal_routes.rs`. -/
 inductive Reader where
   /-- `i128`, magnitude first and then negated: scalar calls, declared outcomes,
-  value statements, the task route's fixed-width literals, record fields, FFI. -/
+  value statements, extern arguments, the task route's fixed-width literals, record
+  fields, FFI. -/
   | wide
-  /-- `i64`, the sign parsed with the digits: `source.extern-call.v1` arguments. -/
-  | externArgument
   /-- The task route's `i32` operand: `i32` without a sign, `u64` with one. -/
   | taskI32
   /-- `i64`, magnitude first and then negated, then `i32`: the buffer route's own
@@ -428,7 +427,6 @@ inductive Reader where
 
 def Reader.carrier : Reader → Carrier
   | .wide => ⟨170141183460469231731687303715884105727, 170141183460469231731687303715884105727⟩
-  | .externArgument => ⟨9223372036854775807, 9223372036854775808⟩
   | .taskI32 => ⟨2147483647, 18446744073709551615⟩
   | .bufferI32 => ⟨9223372036854775807, 9223372036854775807⟩
 
@@ -471,31 +469,70 @@ theorem wide_reader_extrema {w : Width} {ty : Ty} {lo hi : Int} (integer : ty �
       readAt .wide w ty (spell (lo - 1)) = none ∧ readAt .wide w ty (spell (hi + 1)) = none :=
   extrema_are_read_and_one_past_refused integer (wide_covers_every_type _ _) range
 
-/-- **The extern argument reader is narrower than the rule at `u64` and 64-bit
-`usize`**: it is the range rule cut at the largest `i64`. It never accepts a
-literal the rule refuses. -/
-theorem extern_argument_reader_iff {w : Width} {ty : Ty} {text : String} {v : Int}
-    (integer : ty ≠ .bool) :
-    readAt .externArgument w ty text = some v ↔
-      Denotes text.toList v ∧ fits (some w) ty v = true ∧ v ≤ 9223372036854775807 := by
-  unfold readAt
-  rw [read_iff]
-  constructor
-  · rintro ⟨_, hd, hf, _, hh⟩
-    exact ⟨hd, hf, hh⟩
-  · rintro ⟨hd, hf, hh⟩
-    refine ⟨integer, hd, hf, ?_, hh⟩
-    obtain ⟨lo, hi, hr, hl, _⟩ := fits_bounds hf
-    simp only [Reader.carrier]
-    cases ty <;> simp only [Ty.range, Option.map_some, Option.some.injEq, Prod.mk.injEq] at hr
-    all_goals first
-      | omega
-      | (cases w <;> simp only [signedRange, unsignedRange, Prod.mk.injEq] at hr <;> omega)
+/-! ## Extern call arguments -/
 
-/-- The witness: `u64::MAX` is a value the extern argument reader refuses. -/
-theorem extern_argument_reader_refuses_u64_max :
-    readAt .externArgument .w64 .u64 "18446744073709551615" = none ∧
-      readAt .wide .w64 .u64 "18446744073709551615" = some 18446744073709551615 := by decide
+/-- `ValueTyping::integer_argument` over the `i128` reader: one literal at a
+declared `source.extern-call.v1` parameter, in a call or an error-arm
+disposition. `bool` takes `0` and `1`. Without a recorded target `isize` and
+`usize` have no range, and the literal is passed on within `i64`. -/
+def externArgumentAt (t : Option Width) (ty : Ty) (text : String) : Option Int :=
+  (Reader.wide.carrier.read text.toList).bind fun v =>
+    if ty.range t = none then
+      if -9223372036854775808 ≤ v ∧ v ≤ 9223372036854775807 then some v else none
+    else narrow t ty v
+
+/-- **The extern argument reader is the range rule**: at every parameter type,
+`bool` included, under either recorded width, a literal is accepted exactly when
+it spells a value of the type. -/
+theorem extern_argument_is_the_range_rule {w : Width} {ty : Ty} {text : String} {v : Int} :
+    externArgumentAt (some w) ty text = some v ↔
+      Denotes text.toList v ∧ fits (some w) ty v = true := by
+  have hr : ty.range (some w) ≠ none := by cases ty <;> simp [Ty.range]
+  unfold externArgumentAt
+  simp only [hr, ite_false, Option.bind_eq_some_iff, carrier_read_iff]
+  constructor
+  · rintro ⟨n, ⟨hd, _⟩, hn⟩
+    obtain ⟨hf, rfl⟩ := narrow_sound hn
+    exact ⟨hd, hf⟩
+  · rintro ⟨hd, hf⟩
+    exact ⟨v, ⟨hd, wide_covers_every_type _ _ v hf⟩, by simp [narrow, hf]⟩
+
+/-- It is the reader of the compiler's other `i128` sites. -/
+theorem extern_argument_is_the_wide_reader {w : Width} {ty : Ty} (integer : ty ≠ .bool)
+    (text : String) : externArgumentAt (some w) ty text = readAt .wide w ty text :=
+  Option.ext fun v => by
+    rw [extern_argument_is_the_range_rule, wide_reader_is_the_range_rule integer]
+
+/-- Both extrema are read and one past each is refused, whatever the type. -/
+theorem extern_argument_extrema {w : Width} {ty : Ty} {lo hi : Int} (integer : ty ≠ .bool)
+    (range : ty.range (some w) = some (lo, hi)) :
+    externArgumentAt (some w) ty (spell lo) = some lo ∧
+      externArgumentAt (some w) ty (spell hi) = some hi ∧
+      externArgumentAt (some w) ty (spell (lo - 1)) = none ∧
+      externArgumentAt (some w) ty (spell (hi + 1)) = none := by
+  simp only [extern_argument_is_the_wide_reader integer]
+  exact wide_reader_extrema integer range
+
+/-- With no recorded target an `isize`/`usize` argument is not range-checked: it
+is a literal some `i64` holds. No range rule is claimed there. -/
+theorem extern_argument_without_target {ty : Ty} {text : String} {v : Int}
+    (unknown : ty.range none = none) :
+    externArgumentAt none ty text = some v ↔
+      Denotes text.toList v ∧ -9223372036854775808 ≤ v ∧ v ≤ 9223372036854775807 := by
+  unfold externArgumentAt
+  simp only [unknown, ite_true, Option.bind_eq_some_iff, carrier_read_iff]
+  constructor
+  · rintro ⟨n, ⟨hd, _⟩, hn⟩
+    split at hn
+    · rename_i hb
+      simp only [Option.some.injEq] at hn
+      subst hn
+      exact ⟨hd, hb⟩
+    · contradiction
+  · rintro ⟨hd, hb⟩
+    refine ⟨v, ⟨hd, ?_⟩, by simp [hb]⟩
+    simp only [Carrier.holds, Reader.carrier]
+    omega
 
 /-- Without a recorded target no `isize`/`usize` literal is read at all. -/
 theorem no_target_no_literal (k : Carrier) (text : String) :
