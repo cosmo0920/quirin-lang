@@ -1,0 +1,8 @@
+#import std.concurrency; error Fault { Broken; } fn main() -> unit {
+thread scope s {
+let buf = protected 4;
+let m = mutex guards buf;
+with lock m as g { raise Fault::Broken; }
+with lock m as h { read buf with h; }
+}
+}

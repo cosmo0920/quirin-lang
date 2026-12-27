@@ -3780,6 +3780,30 @@
      "message": "the task/mutex composition refuses this on the Normal path, children AfterSpawn: UnprotectWhileShared { mutex: 1 }"
     }
    ]
+  },
+  {
+   "id": "Q600-statement-after-a-raising-section",
+   "code": "Q600",
+   "files": [
+    {
+     "path": "guarded.qcore",
+     "fixture": "Q600-statement-after-a-raising-section/guarded.qcore.in"
+    }
+   ],
+   "options": {
+    "entry": null
+   },
+   "note": "constructed by card MUTEX-RAISE-CONTINUES-THE-TRACE: a raise ends its task, so the second section is refused",
+   "route": "source.mutex.guard.v1",
+   "expected": [
+    {
+     "code": "Q600",
+     "path": "guarded.qcore",
+     "line": 6,
+     "column": 1,
+     "message": "`raise Fault::Broken;` ends its task, so no statement of that task may follow the critical section it leaves; the compiler itself releases enclosing locks, joins children and destroys payloads"
+    }
+   ]
   }
  ],
  "not_golden": {

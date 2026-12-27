@@ -329,6 +329,196 @@ fn a_statement_after_a_typed_error_exit_is_refused() {
 }
 
 // ---------------------------------------------------------------------------
+// Card MUTEX-RAISE-CONTINUES-THE-TRACE: a raise ends its task.
+// ---------------------------------------------------------------------------
+
+const ONE: &str = "let buf = protected 4; let m = mutex guards buf;";
+const TWO: &str = "let a = protected 4; let b = protected 4; \
+     let m = mutex rank 1 guards a; let n = mutex rank 2 guards b;";
+
+/// The source text of the statement the route refuses because its task raised,
+/// or `None` when the lowering states a trace.
+fn refused_after_raise(source: &str) -> Option<String> {
+    let parsed = parse_source_program(source).unwrap();
+    let typed = elaborate_source(&parsed).unwrap();
+    let diagnostics = lower_source_mutex(&parsed, &typed, "main").err()?;
+    let [diagnostic] = diagnostics.as_slice() else {
+        panic!("one refusal: {diagnostics:?}");
+    };
+    assert_eq!(diagnostic.code, "Q600", "{source}");
+    assert!(
+        diagnostic
+            .message
+            .starts_with("`raise Fault::Broken;` ends its task"),
+        "{source}: {}",
+        diagnostic.message
+    );
+    Some(source[diagnostic.span.start..diagnostic.span.end].to_owned())
+}
+
+#[test]
+fn no_statement_of_a_task_follows_the_section_it_raised_in() {
+    let raising = "with lock m as g { raise Fault::Broken; }";
+    let nested = "with lock n as h { raise Fault::Broken; }";
+    // The body, and the first statement of the raising task after the raise.
+    let mut cases = [
+        // Every statement form of the entry's own body.
+        "let c = protected 4;",
+        "let n = mutex guards buf;",
+        "let f = fact buf;",
+        "read buf;",
+        "write buf;",
+        "wait m;",
+        "with lock m as h { read buf with h; }",
+        "with lock m as h { raise Fault::Broken; }",
+        "thread scope c { }",
+        "thread scope c share buf under m { }",
+    ]
+    .map(|after| (format!("{ONE} {raising} {after}"), after.to_owned()))
+    .to_vec();
+    // A raise in an inner section, then a statement of the enclosing one.
+    for (before, after) in [
+        ("", "read a with g;"),
+        ("", "open g;"),
+        ("open g;", "close g;"),
+        ("open g;", "grow g guards c;"),
+        ("let x = borrow a with g;", "drop x;"),
+        ("", "thread scope c under g { }"),
+        ("", "raise Fault::Broken;"),
+    ] {
+        cases.push((
+            format!("{TWO} let c = protected 4; with lock m as g {{ {before} {nested} {after} }}"),
+            after.to_owned(),
+        ));
+    }
+    // A raise in an inner section, then a statement after the enclosing one.
+    let later = "with lock m as k { read a with k; }";
+    cases.push((
+        format!("{TWO} with lock m as g {{ {nested} }} {later}"),
+        later.to_owned(),
+    ));
+    // The same rule inside a worker, whichever header it has.
+    let own = "with lock m as h { read buf with h; }";
+    for header in ["thread scope c", "thread scope c share buf under m"] {
+        cases.push((
+            format!("{ONE} {header} {{ {raising} {own} }}"),
+            own.to_owned(),
+        ));
+    }
+    cases.push((
+        format!("{ONE} thread scope c {{ {raising} thread scope d {{ {own} }} }}"),
+        format!("thread scope d {{ {own} }}"),
+    ));
+    for (body, refused) in cases {
+        let source = format!("{ERROR_TYPE} {}", entry(&body));
+        assert_eq!(
+            refused_after_raise(&source).as_deref(),
+            Some(refused.as_str()),
+            "{body}"
+        );
+    }
+}
+
+/// What follows an accepted raise is emitted by the lowering, never written.
+#[test]
+fn a_raise_that_ends_its_task_still_releases_joins_and_destroys() {
+    use MutexInvariantEvent as Event;
+    let raising = "with lock m as g { raise Fault::Broken; }";
+    let nested = "with lock m as g { open g; write a with g; close g; \
+         with lock n as h { raise Fault::Broken; } }";
+    let worker = "thread scope c share buf under m { with lock m as g { raise Fault::Broken; } }";
+    let destroyed = |count| {
+        let mut events = Vec::new();
+        for mutex in (1..=count).rev() {
+            events.push(Event::DestroyMutex { task: 0, mutex });
+        }
+        for resource in (1..=count).rev() {
+            events.push(Event::Destroy { task: 0, resource });
+        }
+        events
+    };
+    let unlock = Event::Unlock { task: 0, guard: 1 };
+    let join = |parent, child| Event::Join { parent, child };
+    let read_after = [
+        Event::Lock {
+            task: 0,
+            mutex: 1,
+            guard: 2,
+        },
+        Event::Access {
+            task: 0,
+            footprint: AccessFootprint::new(1, 0, 4),
+            kind: AccessKind::Read,
+            guard: Some(2),
+        },
+        Event::Unlock { task: 0, guard: 2 },
+    ];
+    for (body, implicit) in [
+        (format!("{ONE} {raising}"), destroyed(1)),
+        // The section that encloses the raise is released, not abandoned.
+        (
+            format!("{TWO} {nested}"),
+            [vec![unlock], destroyed(2)].concat(),
+        ),
+        // A child joined before the raise leaves none to join after it.
+        (
+            format!("{ONE} thread scope c share buf under m {{ }} {raising}"),
+            destroyed(1),
+        ),
+        (
+            format!("{ONE} {worker}"),
+            [vec![join(0, 1)], destroyed(1)].concat(),
+        ),
+        // A worker's raise ends the worker: its parent, another task, goes on.
+        (
+            format!("{ONE} {worker} with lock m as h {{ read buf with h; }}"),
+            [vec![join(0, 1)], read_after.to_vec(), destroyed(1)].concat(),
+        ),
+        (
+            format!("{ONE} thread scope p {{ {worker} thread scope q {{ }} }}"),
+            [
+                vec![
+                    join(1, 2),
+                    Event::Spawn {
+                        parent: 1,
+                        child: 3,
+                    },
+                    join(1, 3),
+                    join(0, 1),
+                ],
+                destroyed(1),
+            ]
+            .concat(),
+        ),
+    ] {
+        let source = format!("{ERROR_TYPE} {}", entry(&body));
+        assert_eq!(refused_after_raise(&source), None, "{body}");
+        let events = codes(&source)
+            .unwrap_or_else(|codes| panic!("{body}: {codes:?}"))
+            .program
+            .events;
+        let raised = events
+            .iter()
+            .position(|event| matches!(event, Event::ErrorExit { .. }))
+            .unwrap();
+        assert_eq!(events[raised + 1..], implicit, "{body}");
+    }
+}
+
+/// Leaving out the cleanup that may no longer be written is not accepted
+/// either: an enclosing invariant or borrow live at the raise is refused.
+#[test]
+fn an_enclosing_section_must_be_settled_before_the_raise() {
+    for (before, code) in [("open g;", "Q613"), ("let x = borrow a with g;", "Q615")] {
+        let body = format!(
+            "{TWO} with lock m as g {{ {before} with lock n as h {{ raise Fault::Broken; }} }}"
+        );
+        let refusal = codes(&format!("{ERROR_TYPE} {}", entry(&body))).unwrap_err();
+        assert_eq!(refusal[0], code, "{body}: {refusal:?}");
+    }
+}
+
+// ---------------------------------------------------------------------------
 // The R03 repair, reached from source.
 // ---------------------------------------------------------------------------
 
