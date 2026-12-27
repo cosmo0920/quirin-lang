@@ -328,10 +328,15 @@ def canCloseUnwritten (s : State) (task : TaskId) (guard : GuardId) : Bool :=
   s.act task &&
     s.guardSat guard (fun g => g.holder == task && g.phase == .opened && !g.wroteWhileOpen)
 
+/-- A close drops the guard's facts exactly when something was written while the
+invariant was open. The Rust checker drops the facts whose footprint overlaps
+such a write; a guard record here carries no fact footprint, so for a mutex with
+several footprints this is stricter than the checker, never weaker. -/
 def closeEffect (s : State) (guard : GuardId) : State :=
   { s with guards := s.guards.map (fun g =>
       if g.id == guard then
-        { g with phase := .closed, wroteWhileOpen := false, facts := [] } else g) }
+        { g with phase := .closed, wroteWhileOpen := false
+                 facts := if g.wroteWhileOpen then [] else g.facts } else g) }
 
 def canAccessUnguarded (s : State) (task : TaskId) (f : Footprint) (kind : AccessKind) : Bool :=
   s.act task && !s.destroyedResources.contains f.resource && f.valid &&
@@ -628,6 +633,21 @@ theorem facts_do_not_survive_unlock {s next : State} {task user : TaskId} {guard
       simpa [releaseEffect, List.mem_filter] using mem
     exact parts.2 (only_this_guard g parts.1 carries)
   · contradiction
+
+/-- A write inside an open invariant ends the section's facts at the close. -/
+theorem a_written_close_ends_every_fact {s : State} {guard : GuardId} {g : GuardRecord}
+    (here : g ∈ (closeEffect s guard).guards) (closed : g.id = guard)
+    (wrote : ∀ r ∈ s.guards, r.id = guard → r.wroteWhileOpen = true) : g.facts = [] := by
+  obtain ⟨r, mem, rfl⟩ := List.mem_map.mp here
+  by_cases same : r.id = guard
+  · simp [same, wrote r mem same]
+  · simp [same] at closed
+
+/-- A close after no write keeps them, as the Rust checker does. -/
+theorem an_unwritten_close_keeps_the_facts {s : State} {guard : GuardId} {r : GuardRecord}
+    (mem : r ∈ s.guards) (same : r.id = guard) (unwritten : r.wroteWhileOpen = false) :
+    { r with phase := .closed, wroteWhileOpen := false } ∈ (closeEffect s guard).guards :=
+  List.mem_map.mpr ⟨r, mem, by simp [same, unwritten]⟩
 
 /-! ## 6. Fixed shape and a single protector -/
 

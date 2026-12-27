@@ -1484,8 +1484,9 @@ theorem mutex_sect {body : TaskId → List CEvent} {w : World} (inv : Inv body w
             unwritten]
         refine ⟨_, by simp only [projectEvent, run, Concurrency.MutexInvariant.step, ok, ite_true]; rfl, ?_⟩
         exact stays (change := fun g =>
-          { g with phase := .closed, wroteWhileOpen := false, facts := [] })
-          was step.symm rfl rfl rfl
+          { g with phase := .closed, wroteWhileOpen := false
+                   facts := if g.wroteWhileOpen then [] else g.facts })
+          was step.symm rfl rfl (by cases hw : y.wrote <;> simp [record, hw])
       · cases step
   | closeInvariant t g i =>
     simp only [actor] at *
@@ -1506,8 +1507,9 @@ theorem mutex_sect {body : TaskId → List CEvent} {w : World} (inv : Inv body w
             State.mutexSat, found, invariant, hi]
         refine ⟨_, by simp only [projectEvent, run, Concurrency.MutexInvariant.step, ok, ite_true]; rfl, ?_⟩
         exact stays (change := fun g =>
-          { g with phase := .closed, wroteWhileOpen := false, facts := [] })
-          was step.symm rfl rfl rfl
+          { g with phase := .closed, wroteWhileOpen := false
+                   facts := if g.wroteWhileOpen then [] else g.facts })
+          was step.symm rfl rfl (by cases hw : y.wrote <;> simp [record, hw])
       · cases step
   | _ => simp [sectionStep] at step
 
