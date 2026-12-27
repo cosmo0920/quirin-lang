@@ -1,0 +1,30 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "AXIS-DECLARATION-GRAMMAR",
+  "base": "93f777dc8",
+  "measured_tip": "4cfe20bf4",
+  "increment_paragraph": "**A proved token grammar for the axis declarations (AXIS-DECLARATION-GRAMMAR).** [The report](../../reports/axis-declaration-grammar/README.md) covers row R05. A Lean parser for the `dimension` and `quant axis` forms is proved to accept exactly the printed declarations. A text is accepted exactly when it parses and `collectErrors` is empty, and each error index names its own slice of the buffer `frontend.rs` rebuilds. The Rust parser and that buffer agree with Lean on 1,953 token lists. The lexer, the source parser's cut and the Rust correspondence stay premises. No compiler behaviour, verdict or row changed. The card registers one parser defect outside its scope: a function's first block can be discarded.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "AXIS-DECLARATION-GRAMMAR",
+      "operation": "retire",
+      "source": "docs/reports/axis-declaration-grammar/README.md",
+      "why": "DISCHARGED: QCore.AxisDeclarationGrammar parses tokens to declarations for the dimension and quant axis forms. parse_iff_print proves it inverts the printer and accepts nothing else; accepted_iff_parses_without_errors and accepted_iff prove a text is accepted exactly when collectErrors is empty on its parse; error_index_is_its_slice, rebuild_slice and locate_slice model the buffer frontend.rs rebuilds and prove that each error index names its own declaration. compiler/tests/axis_declaration_grammar_vectors.rs compares parser.rs and the slice buffer on 1,953 token rows, with mutations caught. The lexer and the Rust correspondence stay premises, as the entry says."
+    },
+    {
+      "id": "CONF-SOURCE-TRACE-REFINEMENT",
+      "operation": "amend",
+      "source": "docs/reports/axis-declaration-grammar/README.md",
+      "text": "AMENDED by card AXIS-DECLARATION-GRAMMAR: the two R05 cards of the split, AXIS-DECLARATION-VECTORS and AXIS-DECLARATION-GRAMMAR, are discharged. The other cards of the split are unchanged."
+    },
+    {
+      "id": "FUNCTION-TAIL-BLOCK-IS-DISCARDED",
+      "operation": "register",
+      "title": "A function whose first block is followed by a stray token compiles with that block ignored",
+      "source": "docs/reports/axis-declaration-grammar/README.md",
+      "recorded_by": "AXIS-DECLARATION-GRAMMAR",
+      "text": "SourceParser::function_body (crates/qcore-frontend/src/frontend.rs) takes a brace group as the body only when a declaration start or the end of the file follows it; otherwise it reads on, and the earlier group joins the signature. Measured with compile_files on 93f777dc8: `fn main() -> i32 effects { } { return undefined_name; } 7 7 { return 0; }` compiles and the emitted C returns 0, with no diagnostic for the first block, its unknown name or the stray tokens; `effects { alloc }` and a unit result behave the same. Without an effects clause the driver refuses with Q020, but parse_source_program and elaborate_source accept, and a following function is swallowed the same way (`fn a() -> i32 { return 1; } axis fn main() -> i32 { return 0; }` parses as one function). DISCHARGE: tokens between a function's signature and its body other than an effects or contract clause, and tokens after its body that start no declaration, are refused at their own span; a census of the tracked sources shows none relied on it; positive and negative controls, with a mutation caught."
+    }
+  ]
+}
