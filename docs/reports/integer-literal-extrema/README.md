@@ -181,4 +181,17 @@ Likely to conflict: `docs/reports/INDEX.md` (regenerate it), `extern_call.rs` an
 
 ## Gate
 
-GATE
+`gate_scope.py --base 93f777dc8` at `236d1d021`. Every step passed.
+
+| Step | Exit | Result |
+| --- | --- | --- |
+| submodules, `cargo fmt --check`, Clippy | 0, 0, 0 | |
+| Lean (this card's modules) | 0 | 1 audit |
+| Python suite | 0 | 939 tests, 0 skipped |
+| Rust suite | 0 | 12901 passed, 0 failed, 28 ignored |
+| two reevaluation probes | 0, 0 | |
+
+Outside the gate: all 754 Lean audits passed. Clippy 1.100.0 on `qcore-core`, `qcore-frontend` and
+`qcore-compiler` passed for the host and `x86_64-pc-windows-msvc`; its first Windows run
+failed on an unused import, since fixed. The LLP64 fixture scan counted 0. Nothing was
+run on Windows or macOS. Logs are private: `private/gate/`, `private/logs/`.

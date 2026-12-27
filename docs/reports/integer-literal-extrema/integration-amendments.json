@@ -2,7 +2,7 @@
  "schema": "quirin-amendments/2",
  "card": "INTEGER-LITERAL-EXTREMA",
  "base": "93f777dc8",
- "measured_tip": "df83b79e1",
+ "measured_tip": "236d1d021",
  "increment_paragraph": "**Integer literals at the ends of their types (INTEGER-LITERAL-EXTREMA).** [The report](../../reports/integer-literal-extrema/README.md) discharges EXTERN-ARGUMENT-U64-RANGE, EXTERN-ARGUMENT-I64-MIN-RENDERING and INT32-C-MINIMUM-RENDERING for row R07. An integer literal argument of an extern call is read as an i128 and admitted exactly when it is a value of the parameter's type, so u64 and 64-bit usize arguments past the largest i64 are accepted. The i64 minimum is written INT64_MIN, a value past the largest i64 as a UINT64_C constant, and seven emitters share one i32 constant that is INT32_MIN at the minimum. Every other constant keeps its bytes: no C emitted from a tracked .qr program moves. QCore.LiteralReader proves the argument reader is the range rule, and QCore.LiteralRendering that the new forms denote their value. Integer literals in an extern error arm were not range-checked at all and now are, so a u8 argument of 300 there is refused.",
  "status_edits": [],
  "ledger": [
@@ -16,7 +16,7 @@
    "id": "EXTERN-ARGUMENT-I64-MIN-RENDERING",
    "operation": "retire",
    "source": "docs/reports/integer-literal-extrema/README.md",
-   "why": "extern_c_emit.rs integer_argument writes INT64_MIN at the i64 minimum and UINT64_C(v) past the largest i64; every other argument keeps the bare number it had. QCore.LiteralRendering.extern_argument_at_its_parameter. The programs build with -Wall -Wextra -Werror -pedantic, and type-check for two LLP64/Windows and two Linux targets."
+   "why": "extern_c_emit.rs integer_argument writes INT64_MIN at the i64 minimum and UINT64_C(v) past the largest i64; every other argument keeps the bare number it had. QCore.LiteralRendering.extern_argument_at_its_parameter. The programs build with -Wall -Wextra -Werror -pedantic, and type-check for two Windows and two Linux targets."
   },
   {
    "id": "INT32-C-MINIMUM-RENDERING",
