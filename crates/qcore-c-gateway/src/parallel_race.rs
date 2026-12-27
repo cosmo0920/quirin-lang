@@ -2364,6 +2364,8 @@ contract {
             ("(c ? ctx : ctx)->count = 1;", ParallelVerdict::Unknown),
             ("id(ctx)->count = 1;", ParallelVerdict::Unknown),
             ("(*id)(ctx)->count = 1;", ParallelVerdict::Unknown),
+            // The result of a call may be the shared context.
+            ("current()->count = 1;", ParallelVerdict::Unknown),
             ("ctx->next->count = 1;", ParallelVerdict::Unknown),
             ("ctx->in.count = 1;", ParallelVerdict::Unknown),
             ("ctx->all[2].count = 1;", ParallelVerdict::Unknown),
