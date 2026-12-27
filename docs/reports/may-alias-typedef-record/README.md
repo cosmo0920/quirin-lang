@@ -113,6 +113,11 @@ suite moves. A typedef now has its plain spelling's answer, which includes the
 plain spelling's precision costs: `p = k_new(); … k_free(p); k = q->n;` is
 refused for either spelling (`MAY-ALIAS-RELEASED-HERE`).
 
+The digest of `typed_field_access.rs` in
+`docs/reports/libc-reading-site-evidence/bindings.json` is pinned again, as
+earlier changes to that file did. The function it pins the file for,
+`scalar_pointer_result`, is byte-identical to the base.
+
 ## 5. Time
 
 One audit at a time, 16 jobs, none of the card's other programs running:
