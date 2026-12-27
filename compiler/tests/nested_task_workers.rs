@@ -1137,8 +1137,8 @@ fn the_composed_std_io_route_admits_nested_workers() {
     admitted(&wide);
 }
 
-/// `precedes`, the order a nested line's chain of creators gives it, is the Lean
-/// model's (card CONF-NESTED-WORKERS-STD-IO).
+/// `precedes`, the order a line's chain of creators gives it, is the Lean model's
+/// (cards CONF-NESTED-WORKERS-STD-IO and OBS-REORDERING-SPAWN-RECORD).
 #[test]
 fn nested_line_order_vectors_match_lean() {
     use qcore_core::obs_reordering::{Address, CreatorInterval, precedes};
@@ -1150,7 +1150,7 @@ fn nested_line_order_vectors_match_lean() {
     let rows = harness.assert_table(
         "precedes",
         |row| {
-            // Creator 0 marks an absent step: the root is never in an address.
+            // A step that opens at 0 is absent: steps are counted from 1.
             let address = |side: &str| -> Address {
                 [1, 2]
                     .map(|level| CreatorInterval {
@@ -1159,14 +1159,14 @@ fn nested_line_order_vectors_match_lean() {
                         closes: row.nat(&format!("{side}_closes{level}")),
                     })
                     .into_iter()
-                    .filter(|step| step.creator != 0)
+                    .filter(|step| step.opens != 0)
                     .collect()
             };
             precedes(&address("x"), &address("y"))
         },
         |row| row.expected_bool(),
     );
-    assert_eq!(rows.len(), 16);
+    assert_eq!(rows.len(), 28);
     harness.finish();
 }
 

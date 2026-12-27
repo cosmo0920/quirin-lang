@@ -38,12 +38,24 @@ def precedesVectors : List (Nat × Nat × Nat × Nat × Nat × Nat × Nat × Nat
   , (257, 2, 2, 1, 2, 4, 257, 1, 1, 1, 2, 4, false)
   , (1, 1, 1, 0, 0, 0, 2, 5, 5, 0, 0, 0, false)
   , (257, 1, 1, 1, 2, 4, 513, 9, 9, 2, 8, 9, false)
+  , (0, 1, 1, 0, 0, 0, 1, 1, 1, 0, 2, 8, true)
+  , (0, 3, 3, 0, 0, 0, 1, 1, 1, 0, 2, 8, false)
+  , (1, 1, 1, 0, 2, 8, 0, 3, 3, 0, 0, 0, false)
+  , (0, 3, 3, 0, 0, 0, 2, 1, 1, 0, 5, 11, true)
+  , (2, 1, 1, 0, 5, 11, 0, 3, 3, 0, 0, 0, false)
+  , (0, 4, 4, 0, 0, 0, 2, 1, 1, 0, 5, 11, true)
+  , (1, 1, 1, 0, 2, 8, 0, 9, 9, 0, 0, 0, true)
+  , (2, 1, 1, 0, 5, 11, 0, 9, 9, 0, 0, 0, false)
+  , (1, 1, 1, 0, 2, 8, 2, 1, 1, 0, 5, 11, false)
+  , (1, 1, 1, 0, 2, 8, 2, 1, 1, 0, 9, 11, true)
+  , (2, 1, 1, 0, 5, 11, 0, 12, 12, 0, 0, 0, true)
+  , (1, 1, 1, 0, 2, 4294967296, 0, 12, 12, 0, 0, 0, false)
   ]
 
 theorem precedes_vectors_hold :
     precedesVectors.all (fun (a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, expected) => precedes2 a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 == expected) = true := by
   decide
 
-theorem precedes_vectors_count : precedesVectors.length = 16 := by decide
+theorem precedes_vectors_count : precedesVectors.length = 28 := by decide
 
 end QCore.Vectors.NestedObsReorderingVectors

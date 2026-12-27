@@ -15,12 +15,13 @@
 import QCore.NestedObsReordering
 import QCore.Vectors.NestedObsReorderingVectors
 
--- Card CONF-NESTED-WORKERS-STD-IO: the order of a line whose writer was created
--- by another worker, and the comparison under it.
+-- Cards CONF-NESTED-WORKERS-STD-IO and OBS-REORDERING-SPAWN-RECORD: the order
+-- creations and joins give the lines of one window, and the comparison under it.
 
--- A line's address: when one precedes another, and that a root line has none.
+-- A line's address: when one precedes another, and that a missing one orders
+-- nothing.
 #print axioms QCore.NestedObsReordering.precedes_iff
-#print axioms QCore.NestedObsReordering.root_line_is_unordered
+#print axioms QCore.NestedObsReordering.empty_address_is_unordered
 
 -- The address is sound over every schedule that respects program order,
 -- creation and join; a line at any depth stays between the creation and the
@@ -33,6 +34,11 @@ import QCore.Vectors.NestedObsReorderingVectors
 #print axioms QCore.NestedObsReordering.concurrent_pair_is_left_open
 #print axioms QCore.NestedObsReordering.performed_stream_is_ordered
 
+-- The root logs a creation after performing it: that record is unordered against
+-- the new worker's lines, and ordered before every later worker's.
+#print axioms QCore.NestedObsReordering.creation_record_is_no_barrier
+#print axioms QCore.NestedObsReordering.creation_record_precedes_later_workers
+
 -- The relation: it refines v1, is v1 where nothing is ordered, refuses every
 -- inversion, is an equivalence on ordered windows, and its generators are the
 -- neighbours no creator orders.
@@ -40,7 +46,7 @@ import QCore.Vectors.NestedObsReorderingVectors
 #print axioms QCore.NestedObsReordering.mem_of_own
 #print axioms QCore.NestedObsReordering.proj_erase
 #print axioms QCore.NestedObsReordering.admits_refines_v1
-#print axioms QCore.NestedObsReordering.without_nested_creators_is_v1
+#print axioms QCore.NestedObsReordering.unordered_window_is_v1
 #print axioms QCore.NestedObsReordering.inversion_is_refused
 #print axioms QCore.NestedObsReordering.admits_refl
 #print axioms QCore.NestedObsReordering.admits_symm

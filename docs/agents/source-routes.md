@@ -164,11 +164,15 @@ read. Rule numbers and anchors are stable; backticked paths are repository-relat
     on: two emitters of one window may not share a line's bytes
     (`AmbiguousAlphabet` refuses the declaration, never a multiset
     comparison), and a worker that writes declares `io` in its **own**
-    effect row. A worker may create workers: a nested line also carries its
-    **chain of creators**, and a stream that writes it before a line its
-    creation or join puts first is refused (`CreatorOrder`). Never compare
-    such a program by windows alone. `wave21-compose-concurrency`,
-    `wave22-obs-reordering`, `conf-nested-workers-std-io`.
+    effect row. A worker may create workers, and every record carries its
+    **chain of creators** up to the root: a stream that writes a line before
+    one its creation or join puts first is refused (`CreatorOrder`). Never
+    compare such a program by windows alone. A root creation is logged
+    **after** `thrd_create` succeeds, so its record stands inside the new
+    worker's window and is no barrier; do not log it before the call, where
+    a failed creation would be observed as a spawn.
+    `wave21-compose-concurrency`, `wave22-obs-reordering`,
+    `conf-nested-workers-std-io`, `obs-reordering-spawn-record`.
 <!-- preserved:constraint-15a:end -->
 
 <a id="constraint-15b"></a>
