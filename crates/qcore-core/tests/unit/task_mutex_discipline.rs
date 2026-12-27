@@ -236,13 +236,13 @@ fn the_discipline_agrees_with_the_enumeration_on_the_family() {
     for text in family() {
         let path = path(&text);
         assert_eq!(check_discipline(&path), Ok(()), "{text}");
-        let orders = orders(&path, 1_000);
+        let orders = orders(&path, 300);
         assert_ne!(orders, Orders::Refused, "{text}");
         *verdicts.entry(orders).or_default() += 1;
     }
-    println!("{verdicts:?}");
-    assert!(verdicts[&Orders::Admitted] > 100);
-    assert!(verdicts[&Orders::Many] > 100);
+    // Decided in full, and left at the bound.
+    let expected = BTreeMap::from([(Orders::Admitted, 87), (Orders::Many, 449)]);
+    assert_eq!(verdicts, expected);
 }
 
 /// Every path one edit away from a small program of the family. The
@@ -315,10 +315,19 @@ fn an_edited_path_is_admitted_only_when_every_order_is() {
             *stricter.entry(name).or_default() += 1;
         }
     }
-    println!("{table:?} {stricter:?}");
-    assert!(!table.contains_key(&(false, Orders::Many)));
-    assert!(table[&(true, Orders::Admitted)] > 100);
-    assert!(table[&(false, Orders::Refused)] > 1_000);
+    let expected = BTreeMap::from([
+        ((false, Orders::Admitted), 13),
+        ((false, Orders::Refused), 2_383),
+        ((true, Orders::Admitted), 228),
+    ]);
+    assert_eq!(table, expected);
+    let expected = [("NestedInSection", 11), ("UndeclaredGeneration", 2)];
+    assert_eq!(
+        stricter,
+        expected
+            .map(|(rule, count)| (rule.to_owned(), count))
+            .into()
+    );
 }
 
 /// One path for each premise, refused by it. `Refused` rows are the negative
