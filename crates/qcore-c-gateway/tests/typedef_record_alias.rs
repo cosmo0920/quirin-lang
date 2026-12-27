@@ -257,6 +257,14 @@ fn every_use_of_the_record_keeps_the_obligation() {
             "void w(S *p, S *q) { k_free(q); p->n = 1; }",
             "void w(S *p, S *q) { k_free(q); (*p).n = 1; }",
             "void w(S *p, S *q) { k_free(q); p->n++; }",
+            // The record of a dereference, as Clang's tree gives it.
+            "typedef S T; void w(T *p, S *q) { k_free(q); (*p).n = 1; }",
+            "typedef S T; void w(T *p, S *q, int i) { k_free(q); p[i].n = 1; }",
+            "typedef S *P; void w(P p, S *q) { k_free(q); (*p).n = 1; }",
+            "typedef _Atomic(int) I; void w(S *const p, S *q) { k_free(q); (*p).n = 1; }",
+            "typedef union u { int n; char c; } U; void w(U *p, U *q) { k_free(q); (*p).n = 1; }",
+            "union u { int n; char c; }; void w(union u *p, union u *q) { k_free(q); (*p).n = 1; }",
+            "typedef __typeof__(struct s) Y; void w(Y *p, S *q) { k_free(q); (*p).n = 1; }",
             "int w(S *p, S *q) { k_free(q); if (p->n) { return 1; } return 0; }",
             "int w(S *p, S *q) { int k; k_free(q); k = p->n; return k; }",
             "int w(S *p, S *q) { k_free(q); int k = p->n; return k; }",
@@ -316,6 +324,15 @@ fn a_view_as_the_typedef_is_refused_as_the_plain_spelling() {
             "int w(void *v, S *q) { k_free(q); if (((S *) v)->n) { return 1; } return 0; }",
             "typedef __typeof__(struct s) Y; \
              int w(void *v, Y *q) { int k; k = ((S *) v)->n; return k; }",
+            "int w(void *v, const struct s *q) { int k; k = ((S *) v)->n; return k; }",
+            "typedef const struct s C; int w(void *v, C *q) { int k; k = ((S *) v)->n; return k; }",
+            "typedef S T; int w(void *v, T *q) { int k; k = ((S *) v)->n; return k; }",
+            "union u { int n; char c; }; \
+             int w(void *v, union u *q) { int k; k = ((union u *) v)->n; return k; }",
+            // `D` has two meanings in the unit, and `O` names no definition.
+            "typedef struct s D; int w(void *v, D *q) { typedef struct r D; int k; \
+             k = ((S *) v)->n; return k; }",
+            "typedef struct o O; int w(void *v, O *q) { int k; k = ((S *) v)->n; return k; }",
         ]),
         |status, _| status == "Unknown",
     );
@@ -335,6 +352,7 @@ fn an_unrelated_or_discharged_pair_keeps_its_answer() {
             "int w(S *p, void *q) { k_free(q); return p->n; }",
             "int w(S p, S *q) { k_free(q); return p.n; }",
             "int w(void *v, R *q) { int k; k = ((S *) v)->n; return k; }",
+            "struct o; int w(void *v, struct o *q) { int k; k = ((S *) v)->n; return k; }",
             // The released name itself is read by another rule; no release.
             "int w(S *p, S *q) { return p->n + q->n; }",
             // A product is no declaration.
@@ -454,6 +472,6 @@ fn verdict_lock_matches() {
             ),
         ],
     );
-    assert_eq!(session.len(), 244);
+    assert_eq!(session.len(), 258);
     session.verify_or_emit(include_str!("locks/typedef_record_alias.verdicts.lock"));
 }

@@ -1,0 +1,133 @@
+# Fluent Bit 1a9b0d532, base c750883ee against MAY-ALIAS-TYPEDEF-RECORD: every row that moves.
+# No verdict moves. Each row below keeps the verdict given and gains the diagnostics listed; no row loses one.
+
+lib/cmetrics/src/cmt_encode_opentelemetry.c apply_typed_point_attributes: Unknown, +12
+  1463: indirect memory access is outside the resource projection
+  1463: use of `arena` after its object moved or its parent changed (interior-borrow-ended)
+  1463: use of `attributes` after its object moved or its parent changed (interior-borrow-ended)
+  1467: indirect memory access is outside the resource projection
+  1467: use of `arena` after its object moved or its parent changed (interior-borrow-ended)
+  1467: use of `attributes` after its object moved or its parent changed (interior-borrow-ended)
+  1471: indirect memory access is outside the resource projection
+  1471: use of `arena` after its object moved or its parent changed (interior-borrow-ended)
+  1471: use of `attributes` after its object moved or its parent changed (interior-borrow-ended)
+  1475: indirect memory access is outside the resource projection
+  1475: use of `arena` after its object moved or its parent changed (interior-borrow-ended)
+  1475: use of `attributes` after its object moved or its parent changed (interior-borrow-ended)
+lib/librdkafka-2.15.0/src/cJSON.c cJSON_InsertItemInArray: Unknown, +1
+  2342: use of `after_inserted` after its object moved or its parent changed (interior-borrow-ended)
+lib/librdkafka-2.15.0/src/rdkafka_admin.c rd_kafka_ConsumerGroupDescribeResponse_parse: Unknown, +4
+  8615: unresolved resource identity `assignment/target_assignment`
+  8617: unresolved resource identity `target_assignment/assignment`
+  8678: unresolved resource identity `assignment/target_assignment`
+  8679: unresolved resource identity `target_assignment/assignment`
+lib/librdkafka-2.15.0/src/rdkafka_admin.c rd_kafka_DeleteRecords_leaders_queried_cb: Unknown, +2
+  4432: use of `rktpar2` after its object moved or its parent changed (interior-borrow-ended)
+  4435: use of `rktpar2` after its object moved or its parent changed (interior-borrow-ended)
+lib/librdkafka-2.15.0/src/rdkafka_admin.c rd_kafka_DeleteRecords_response_merge: Unknown, +4
+  4009: use of `reqpartitions` after its object moved or its parent changed (interior-borrow-ended)
+  4009: use of `respart` after its object moved or its parent changed (interior-borrow-ended)
+  4029: use of `partitions` after its object moved or its parent changed (interior-borrow-ended)
+  4029: use of `respart` after its object moved or its parent changed (interior-borrow-ended)
+lib/librdkafka-2.15.0/src/rdkafka_cgrp.c rd_kafka_cgrp_handle_assignment_cooperative: Unknown, +7
+  5271: unresolved resource identity `revoked/newly_added`
+  5273: unresolved resource identity `newly_added_set/revoked_set`
+  5274: unresolved resource identity `old_assignment_set/newly_added_set`
+  5274: unresolved resource identity `old_assignment_set/revoked_set`
+  5275: unresolved resource identity `new_assignment_set/newly_added_set`
+  5275: unresolved resource identity `new_assignment_set/old_assignment_set`
+  5275: unresolved resource identity `new_assignment_set/revoked_set`
+lib/librdkafka-2.15.0/src/rdkafka_cgrp.c rd_kafka_cgrp_modify_subscription: Unknown, +2
+  6080: unresolved resource identity `unsubscribing_topics/revoking`
+  6136: unresolved resource identity `revoking/unsubscribing_topics`
+lib/librdkafka-2.15.0/src/rdkafka_cgrp.c rd_kafka_cooperative_protocol_adjust_assignment: Unknown, +10
+  1875: unresolved resource identity `ready_to_migrate/maybe_revoking`
+  1876: unresolved resource identity `unknown_but_owned/maybe_revoking`
+  1876: unresolved resource identity `unknown_but_owned/ready_to_migrate`
+  1877: unresolved resource identity `assigned/maybe_revoking`
+  1877: unresolved resource identity `assigned/ready_to_migrate`
+  1877: unresolved resource identity `assigned/unknown_but_owned`
+  1878: unresolved resource identity `owned/assigned`
+  1878: unresolved resource identity `owned/maybe_revoking`
+  1878: unresolved resource identity `owned/ready_to_migrate`
+  1878: unresolved resource identity `owned/unknown_but_owned`
+lib/librdkafka-2.15.0/src/rdkafka_cgrp.c rd_kafka_propagate_consumer_topic_errors: Unknown, +4
+  5782: use of `prev` after its object moved or its parent changed (interior-borrow-ended)
+  5789: use of `prev` after its object moved or its parent changed (interior-borrow-ended)
+  5790: use of `prev` after its object moved or its parent changed (interior-borrow-ended)
+  5793: use of `prev` after its object moved or its parent changed (interior-borrow-ended)
+lib/librdkafka-2.15.0/src/rdkafka_cgrp.c unittest_set_intersect: Unknown, +1
+  8115: unresolved resource identity `gm2/gm1`
+lib/librdkafka-2.15.0/src/rdkafka_mock.c ut_cgrp_consumer_member_next_assignment0: Unknown, +15
+  3692: unresolved resource identity `member_target_assignment/current_assignment`
+  3692: unresolved resource identity `member_target_assignment/next_assignment`
+  3692: unresolved resource identity `member_target_assignment/returned_assignment`
+  3699: unresolved resource identity `current_assignment/member_target_assignment`
+  3699: unresolved resource identity `current_assignment/next_assignment`
+  3699: unresolved resource identity `current_assignment/returned_assignment`
+  3708: unresolved resource identity `current_assignment/member_target_assignment`
+  3708: unresolved resource identity `current_assignment/next_assignment`
+  3708: unresolved resource identity `current_assignment/returned_assignment`
+  3720: unresolved resource identity `next_assignment/current_assignment`
+  3720: unresolved resource identity `next_assignment/member_target_assignment`
+  3720: unresolved resource identity `next_assignment/returned_assignment`
+  3722: unresolved resource identity `returned_assignment/current_assignment`
+  3722: unresolved resource identity `returned_assignment/member_target_assignment`
+  3722: unresolved resource identity `returned_assignment/next_assignment`
+lib/librdkafka-2.15.0/src/rdkafka_mock_cgrp.c rd_kafka_mock_cgrp_consumer_member_next_assignment_can_bump_epoch: Unknown, +1
+  1141: unresolved resource identity `double_assignment/assigned_partitions`
+lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c rd_kafka_mock_handle_ConsumerGroupHeartbeat: Unknown, +3
+  3111: unresolved resource identity `existing_assignment/sent_assignment`
+  3112: unresolved resource identity `next_assignment/existing_assignment`
+  3112: unresolved resource identity `next_assignment/sent_assignment`
+lib/librdkafka-2.15.0/src/rdkafka_mock_handlers.c rd_kafka_mock_handle_ShareFetch: Unknown, +3
+  4666: unresolved resource identity `forgotten_partitions/requested_partitions`
+  4683: unresolved resource identity `forgotten_partitions/requested_partitions`
+  4689: unresolved resource identity `forgotten_partitions/requested_partitions`
+lib/librdkafka-2.15.0/src/rdkafka_range_assignor.c rd_kafka_assign_co_partitioned: Unknown, +1
+  458: use of `first_rktas` after its object moved or its parent changed (interior-borrow-ended)
+lib/librdkafka-2.15.0/src/rdkafka_range_assignor.c rd_kafka_range_assignor_assign_cb: Unknown, +4
+  559: use of `rktas_current_bucket` after its object moved or its parent changed (interior-borrow-ended)
+  594: use of `rktas_current_bucket` after its object moved or its parent changed (interior-borrow-ended)
+  607: use of `rktas_current_bucket` after its object moved or its parent changed (interior-borrow-ended)
+  608: use of `rktas_current_bucket` after its object moved or its parent changed (interior-borrow-ended)
+lib/librdkafka-2.15.0/src/rdkafka_request.c rd_kafka_handle_OffsetCommit: Unknown, +4
+  1727: use of `rktpar` after its object moved or its parent changed (interior-borrow-ended)
+  1737: use of `rktpar` after its object moved or its parent changed (interior-borrow-ended)
+  1738: use of `rktpar` after its object moved or its parent changed (interior-borrow-ended)
+  1742: use of `rktpar` after its object moved or its parent changed (interior-borrow-ended)
+lib/librdkafka-2.15.0/src/rdkafka_sasl_oauthbearer_oidc.c rd_kafka_oidc_assertion_create: Unknown, +1
+  589: unresolved resource identity `payload_json_obj/header_json_obj`
+lib/librdkafka-2.15.0/src/rdkafka_sasl_oauthbearer_oidc.c ut_sasl_oauthbearer_oidc_assertion_process_template_file: Unsafe, +1
+  1690: unresolved resource identity `payload/header`
+lib/librdkafka-2.15.0/src/rdkafka_sasl_oauthbearer_oidc.c ut_sasl_oauthbearer_oidc_with_empty_key: Unknown, +1
+  1278: unresolved resource identity `parsed_token/json`
+lib/librdkafka-2.15.0/src/rdkafka_sticky_assignor.c balance: Unknown, +3
+  1222: unresolved resource identity `sortedPartitions/leftoverUnassignedPartitions`
+  1224: unresolved resource identity `unassignedPartitions/leftoverUnassignedPartitions`
+  1281: unresolved resource identity `unassignedPartitions/leftoverUnassignedPartitions`
+lib/librdkafka-2.15.0/src/rdkafka_sticky_assignor.c rd_kafka_sticky_assignor_assign_cb: Unknown, +1
+  2055: unresolved resource identity `sortedPartitions/unassignedPartitions`
+lib/librdkafka-2.15.0/src/rdkafka_sticky_assignor.c sortPartitions: Unknown, +18
+  1672: unresolved resource identity `partitions/partitions2`
+  1674: unresolved resource identity `partitions/partitions2`
+  1677: unresolved resource identity `partitions/partitions2`
+  1719: unresolved resource identity `remainingPartitions/partitions2`
+  1719: unresolved resource identity `remainingPartitions/prevPartitions`
+  1727: unresolved resource identity `prevPartitions/partitions2`
+  1733: unresolved resource identity `remainingPartitions/partitions2`
+  1733: unresolved resource identity `remainingPartitions/prevPartitions`
+  1741: unresolved resource identity `prevPartitions/partitions2`
+  1744: unresolved resource identity `remainingPartitions/partitions2`
+  1744: unresolved resource identity `remainingPartitions/prevPartitions`
+  1753: unresolved resource identity `remainingPartitions/partitions2`
+  1753: unresolved resource identity `remainingPartitions/prevPartitions`
+  1762: unresolved resource identity `prevPartitions/partitions2`
+  1775: unresolved resource identity `sortedPartitions/partitions2`
+  1775: unresolved resource identity `sortedPartitions/prevPartitions`
+  1786: unresolved resource identity `sortedPartitions/partitions2`
+  1786: unresolved resource identity `sortedPartitions/prevPartitions`
+lib/librdkafka-2.15.0/src/rdunittest_acknowledge.c ut_case_acknowledge_multiple_partitions: Unknown, +3
+  573: unresolved resource identity `msg2/msg1`
+  574: unresolved resource identity `msg3/msg1`
+  574: unresolved resource identity `msg3/msg2`

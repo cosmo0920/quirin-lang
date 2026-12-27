@@ -535,7 +535,8 @@ impl AggregateFacts {
 /// pointer to, as Clang's tree gives it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum ClangPointee {
-    /// The definition's id, or the place Clang prints for one with no tag.
+    /// The definition's id, the place Clang prints for one with no tag, or
+    /// the tag of a record this unit does not define.
     Record(String),
     /// Possibly a record, and not read which.
     Unread,
@@ -589,7 +590,9 @@ impl AggregateFacts {
         match words.as_slice() {
             ["struct" | "union", _] => Some(match self.named.get(&words.join(" ")) {
                 Some(Some(id)) => ClangPointee::Record(id.clone()),
-                _ => ClangPointee::Unread,
+                Some(None) => ClangPointee::Unread,
+                // No definition here has this tag, so it is none of those.
+                None => ClangPointee::Record(words.join(" ")),
             }),
             [name] => match self.typedef_names.get(*name) {
                 Some(Some(id)) => self.alias_record(id, depth),
@@ -607,7 +610,7 @@ impl AggregateFacts {
             return Some(ClangPointee::Unread);
         }
         match self.typedefs.get(id) {
-            // A record this unit does not define may be spelled two ways.
+            // Which tag a record this unit does not define has is not kept.
             Some(Target::Record(record)) if self.records.contains_key(record) => {
                 Some(ClangPointee::Record(record.clone()))
             }

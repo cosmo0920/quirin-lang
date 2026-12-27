@@ -120,6 +120,9 @@
 //!   `void *`, multi-star (`C02-P-ALIAS-UNTYPED`). A definite
 //!   alias between two such names is *not* related either: the definite-alias
 //!   kind refines the peer relation, it never widens it;
+//! * a file-scope name, which is no parameter or local, and a pointer loaded
+//!   in the same expression, `h->m->n` (`MAY-ALIAS-FILE-SCOPE-NAME`,
+//!   `MAY-ALIAS-LOADED-POINTER`): both are soundness gaps of either spelling;
 //! * **consuming** an argument, as opposed to releasing it
 //!   (`C02-P-ALIAS-CONSUME`);
 //! * scalar pointers: two `int *` have no record class, so a read of `*p`

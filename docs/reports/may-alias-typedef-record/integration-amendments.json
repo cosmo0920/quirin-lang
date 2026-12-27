@@ -1,0 +1,48 @@
+{
+ "schema": "quirin-amendments/2",
+ "card": "MAY-ALIAS-TYPEDEF-RECORD",
+ "base": "c750883ee",
+ "measured_tip": "TIP",
+ "increment_paragraph": "TODO",
+ "status_edits": [],
+ "ledger": [
+  {
+   "id": "MAY-ALIAS-TYPEDEF-RECORD",
+   "operation": "retire",
+   "why": "DISCHARGED. The may-alias record class is read of the type, through typedefs of a record, of its pointer and of another typedef, for structs and unions, qualified or not (rule 5f, record_pointer_class.rs, QCore.MayAlias.Shape.pointed); the record an expression or a void view has is resolved the same way from Clang's tree (AggregateFacts::pointed_record). A type that is not read is related to every record pointer. The five spellings are enforced for 27 pairs of declarations.",
+   "source": "docs/reports/may-alias-typedef-record/README.md"
+  },
+  {
+   "id": "MAY-ALIAS-FILE-SCOPE-NAME",
+   "operation": "register",
+   "title": "A file-scope pointer read after a release of another name of its record is Safe",
+   "text": "SOUNDNESS, measured, for either spelling. `struct s *g; int w(struct s *q) { k_free(q); return g->n; }` is Safe: only parameters and locals have a record class. The other direction (release of `g`, read of `p`) is Unknown for another reason. DISCHARGE: the declared type of each file-scope name the body uses enters the class, measured on Fluent Bit first.",
+   "source": "docs/reports/may-alias-typedef-record/README.md",
+   "recorded_by": "MAY-ALIAS-TYPEDEF-RECORD"
+  },
+  {
+   "id": "MAY-ALIAS-LOADED-POINTER",
+   "operation": "register",
+   "title": "A record read through a pointer loaded in the same expression carries no may-alias obligation",
+   "text": "SOUNDNESS, measured, for either spelling. `int w(struct h *h, struct s *q) { k_free(q); return h->m->n; }` is Safe; with `struct s *p = h->m;` before the release and `p->n` after it, it is Unknown. The obligation belongs to the first step from a name, and `h` points to another record. DISCHARGE: each later step through a record pointer carries the obligation of its pointee's class, measured on Fluent Bit first.",
+   "source": "docs/reports/may-alias-typedef-record/README.md",
+   "recorded_by": "MAY-ALIAS-TYPEDEF-RECORD"
+  },
+  {
+   "id": "MAY-ALIAS-RELEASED-HERE",
+   "operation": "register",
+   "title": "A release of an object this body acquired still refuses a read of an older pointer",
+   "text": "PRECISION, pre-existing for `struct TAG *` and now the same for a typedef. `p = k_new(); … k_free(p); k = q->n;` with a formal `q` is Unknown: the provenance discharge asks whether the object READ was acquired here, not whether the object RELEASED was. No Fluent Bit row is refused by this alone. DISCHARGE: a release of an identity this body acquired after `q` was last bound, and that `q` was not copied from, leaves `q` alone; it needs its own Lean statement.",
+   "source": "docs/reports/may-alias-typedef-record/README.md",
+   "recorded_by": "MAY-ALIAS-TYPEDEF-RECORD"
+  },
+  {
+   "id": "INTERIOR-BORROW-READS-ALIAS-PEERS",
+   "operation": "register",
+   "title": "The ended-borrow rule counts the names of a read's may-alias peers as names the statement reads",
+   "text": "PRECISION, pre-existing for `struct TAG *`. legacy_slot_move_borrow::reads takes every quoted name of an instruction's debug form, the alias peers included, so `topic->err` is reported as a use of the ended borrow `prev`. It only adds refusals. Fluent Bit 1a9b0d532: nine functions gain such a diagnostic with MAY-ALIAS-TYPEDEF-RECORD, all Unknown before. DISCHARGE: the reader takes the operands of an instruction, not its peers.",
+   "source": "docs/reports/may-alias-typedef-record/README.md",
+   "recorded_by": "MAY-ALIAS-TYPEDEF-RECORD"
+  }
+ ]
+}
