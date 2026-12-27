@@ -691,7 +691,7 @@ theorem inv_sect {body : TaskId → List CEvent} {w : World} (inv : Inv body w)
     grind
 
 theorem inv_complete {body : TaskId → List CEvent} {w : World} (inv : Inv body w)
-    {c : TaskId} (left : w.rem c = [.complete c])
+    {c : TaskId} (_left : w.rem c = [.complete c])
     (active : w.isLive c ∧ c ∉ w.y.completed) (calm : w.sec c = none) :
     Inv body { w with y := w.y.advance (.complete c), rem := assign w.rem c [] } := by
   have lives := inv.live

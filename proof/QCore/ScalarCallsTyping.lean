@@ -129,7 +129,7 @@ inductive Block where
 present or not. -/
 inductive Row where
   | absent
-  | listed (throws mutates : Bool)
+  | listed (mayThrow mutates : Bool)
   deriving DecidableEq, Repr
 
 def Row.throws : Row → Bool
@@ -845,16 +845,16 @@ def number (s : Scalar) (v : Value) (fuel : Fuel) : Run Int :=
 
 /-- An operation's result. Its error is raised in a function that declares one,
 and ends the run elsewhere. -/
-def settle (throws : Bool) (s : Scalar) (r : Except ArithError Int) (fuel : Fuel) : Run Value :=
+def settle (mayThrow : Bool) (s : Scalar) (r : Except ArithError Int) (fuel : Fuel) : Run Value :=
   match r with
   | .ok n => .ok (.scalar s n, fuel)
-  | .error e => if throws then .error (.raised e fuel) else .error (.fault e)
+  | .error e => if mayThrow then .error (.raised e fuel) else .error (.fault e)
 
 /-- An error that leaves `r` where nothing may raise is `stuck`: a plain call
 does not handle one, and a function that declares none lets none out. -/
-def confined (throws : Bool) (r : Run Value) : Run Value :=
+def confined (mayThrow : Bool) (r : Run Value) : Run Value :=
   match r with
-  | .error (.raised e rest) => if throws then .error (.raised e rest) else .error .stuck
+  | .error (.raised e rest) => if mayThrow then .error (.raised e rest) else .error .stuck
   | r => r
 
 def isInteger (t : Option Width) (s : Scalar) : Bool := decide (s ≠ .bool) && (s.range t).isSome
@@ -1050,11 +1050,11 @@ theorem isInteger_iff {t : Option Width} {s : Scalar} : isInteger t s = true ↔
 /-- What a run may be: a value satisfying `P`; a fault, or in a function that
 declares it a raised error, that satisfies `E`; or a bound. `stuck` is excluded.
 The nesting bound is dealt with apart, in `NoDepth`. -/
-def Sound {α : Type} (E : ArithError → Prop) (throws : Bool) (fuel : Fuel) (P : α → Prop) :
+def Sound {α : Type} (E : ArithError → Prop) (mayThrow : Bool) (fuel : Fuel) (P : α → Prop) :
     Run α → Prop
   | .ok (a, rest) => P a ∧ (fuel.Free → rest.Free)
   | .error (.fault e) => E e
-  | .error (.raised e rest) => throws = true ∧ E e ∧ (fuel.Free → rest.Free)
+  | .error (.raised e rest) => mayThrow = true ∧ E e ∧ (fuel.Free → rest.Free)
   | .error .steps => ¬ fuel.Free
   | .error .calls => ¬ fuel.Free
   | .error .depth => True
@@ -1828,8 +1828,8 @@ theorem noDepth_call (f : Nat) (fuel : Fuel) : NoDepth (fuel.call f) := by
 theorem noDepth_number (s : Scalar) (v : Value) (fuel : Fuel) : NoDepth (number s v fuel) := by
   unfold number NoDepth; split <;> (try split) <;> simp
 
-theorem noDepth_settle (throws : Bool) (s : Scalar) (r : Except ArithError Int) (fuel : Fuel) :
-    NoDepth (settle throws s r fuel) := by
+theorem noDepth_settle (mayThrow : Bool) (s : Scalar) (r : Except ArithError Int) (fuel : Fuel) :
+    NoDepth (settle mayThrow s r fuel) := by
   unfold settle NoDepth; split <;> (try split) <;> simp
 
 theorem noDepth_confined {throws : Bool} {r : Run Value} (h : NoDepth r) :
