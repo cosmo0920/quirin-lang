@@ -185,4 +185,20 @@ refuses (`C02-P-ALIAS-UNTYPED`); section 3 measures that on Fluent Bit.
 
 ## 10. Gate
 
-GATE
+`scripts/gate_scope.py --base c750883ee`, on `fc0da71cc`; the commit after it
+adds this section only.
+
+| Step | Exit | Counts |
+|---|---:|---|
+| submodules, fmt, clippy (`-D warnings`) | 0 | |
+| lean | 0 | 3 audits |
+| python | 0 | 939 tests |
+| rust-suite | 0 | 887 units; 13,049 passed, 0 failed, 28 ignored |
+| probe-reevaluation_probe, probe-reevaluation_followup | 0, 0 | |
+
+A first run, on `079a1458d`, failed four tests of `libc_reading_site_evidence` and
+`reading_site_domain`, all on the digest section 4 names. No other step failed.
+
+Also run: Clippy 1.100.0 on `qcore-c-gateway`, all targets, host and
+`x86_64-pc-windows-msvc`, both exit 0; the LLP64 fixture scan, 0 counted. No
+Windows or macOS test was run, and the provider gate was not in the card's scope.
