@@ -204,4 +204,19 @@ Files likely to conflict: `legacy_callback_route.rs`,
 
 ## 10. Gate
 
-@@GATE@@
+`scripts/gate_scope.py --base 93f777dc8 --out private/gate` at `ddc799e5f`; the
+later commit changes only this record. The unit route was measured at
+`f0907a842`; the commits after it change only tests and records.
+
+| Step | Exit | Counts |
+|---|---:|---|
+| submodules, fmt, clippy (`-D warnings`) | 0 | |
+| lean (all, a proof root changed) | 0 | 755 audits |
+| python | 0 | 939 tests |
+| rust-suite | 0 | 877 units; 12,902 passed, 0 failed, 28 ignored |
+| probe-reevaluation_probe, probe-reevaluation_followup | 0, 0 | |
+
+Also run: Clippy with Rust 1.100.0 on `qcore-schemas`, `qcore-c-gateway` and
+`qcore-audit`, `--all-targets -- -D warnings`, for the host and for
+`x86_64-pc-windows-msvc`, both exit 0; and the LLP64 fixture scan, 0 hits. No
+Windows or macOS test was run, and no full Fluent Bit audit.
