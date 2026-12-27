@@ -177,9 +177,9 @@ pub const STATED_MEMBERS_KEY: &str = "stated_members";
 /// constructors' stated states the row's derivation read, each
 /// `{"declaration", "member"}` (a null member: every member the declaration
 /// states; a discriminant's read adds `"decided"`, the values it was decided
-/// over and the reader's mask). Written, empty too, on every row a constructor stating a state is
-/// a declaration of; a row that names one and has no such list (an older
-/// report, unrecorded work) read every state.
+/// over and the reader's mask). Written, empty too, on every row a constructor
+/// stating a state is a declaration of; a row that names one and has no such
+/// list (an older report, unrecorded work) read every state.
 pub const STATE_READS_KEY: &str = "state_reads";
 
 /// Add the closed-world member keys of the declarations `dependencies` names

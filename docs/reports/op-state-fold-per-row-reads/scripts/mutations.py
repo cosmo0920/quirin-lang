@@ -37,7 +37,8 @@ MUTATIONS = [
     ("replay-reads-dropped", RECORD, "    record.unit_state_reads.extend(reads);", "    drop(reads);"),
     ("absorbed-unit-reads-dropped", RECORD, "            .extend(delta.unit_state_reads.iter().cloned());", "            .extend(BTreeSet::<StateRead>::new());"),
     # The row's list.
-    ("summaries-reads-dropped", RECORD, "                    if let Some(reads) = &mut state_reads {\n                        reads.extend(consulted", "                    if let Some(reads) = &mut state_reads\n                        && current == *function\n                    {\n                        reads.extend(consulted"),
+    ("helpers-reads-dropped", RECORD, "                queue.extend(callers.get(current).into_iter().flatten().copied());", "                let _ = &callers;"),
+    ("only-inferred-helpers-followed", RECORD, "                && (!in_force(environment, &name)\n                    || record.inferred", "                && (record.inferred"),
     ("unit-reads-reach-no-row", RECORD, "                        .filter(|read| dependencies.declarations.contains(&read.declaration))", "                        .filter(|_| false)"),
     ("unrecorded-work-reads-nothing", RECORD, "                    state_reads = None;", "                    let _ = &state_reads;"),
     ("unrecorded-work-publishes-a-list", FIELD, "    if let Some(reads) = &dependencies.state_reads\n", "    if let Some(reads) = &Some(dependencies.state_reads.clone().unwrap_or_default())\n"),

@@ -340,6 +340,11 @@ fn unattributed_work_is_never_read_as_no_read() {
             None
         ]
     );
+    // A helper whose result came through another table than a summary's is
+    // still followed.
+    let mut unnamed = record.clone();
+    unnamed.inferred.clear();
+    assert_eq!(lists(&unnamed), lists(&record));
     let mut lost = record.clone();
     lost.functions.remove("cycle");
     assert_eq!(lists(&lost), [None, None, Some(json!([])), None]);

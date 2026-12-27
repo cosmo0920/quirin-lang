@@ -11170,7 +11170,8 @@ an undeclared OpenSSL producer). `QCore.NullableReferenceDrop` (12 audited,
     No rollback, hypothetical analysis, unrecorded check, kept build or
     cross-unit replay drops one, and a read no row answers for is every
     row's that depends on the constructor. A row's reads are its work's and
-    its in-unit summaries', published as `contract_dependencies.state_reads`
+    that of every in-unit function it rests on (whichever way its result was
+    installed; not one read through its declaration in force), published as `contract_dependencies.state_reads`
     on every row naming such a constructor, empty too. **A missing or
     unreadable list reads every state of every constructor the row names.**
     A discriminant's read carries the values it was decided over and the

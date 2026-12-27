@@ -1169,6 +1169,83 @@ pub fn cfg_callees(cfg: &LegacyCfg) -> BTreeSet<String> {
     out
 }
 
+/// Card **OP-STATE-FOLD-PER-ROW-READS** (rule 14e): per function, the stated
+/// states its work and the work of every in-unit function it rests on read.
+///
+/// Wider than the summaries [`row_dependencies`] publishes: it follows every
+/// function with work here that the body spells (or its solved CFG applies, or
+/// a decided invocation relied on), whichever table its result was installed
+/// in, but one whose declaration is in force and was not withdrawn: a caller
+/// of that reads the declaration, never the body. A function with no recorded
+/// body is taken to rest on every name it looked up.
+fn state_reads_reaching<'a>(
+    record: &'a UnitRecord,
+    summary: &LegacyProgramSummary,
+    environment: &ResourceContracts,
+) -> BTreeMap<String, BTreeSet<&'a StateRead>> {
+    let readers = record
+        .functions
+        .iter()
+        .filter(|(_, consulted)| !consulted.state_reads.is_empty())
+        .collect::<Vec<_>>();
+    let mut reaching: BTreeMap<String, BTreeSet<&StateRead>> = BTreeMap::new();
+    if readers.is_empty() {
+        return reaching;
+    }
+    let mut callers: BTreeMap<String, BTreeSet<&String>> = BTreeMap::new();
+    for function in record
+        .functions
+        .keys()
+        .chain(record.bodies.keys())
+        .chain(summary.functions.keys())
+        .collect::<BTreeSet<_>>()
+    {
+        let consulted = record.functions.get(function);
+        let mut spellings = BTreeSet::new();
+        match (record.bodies.get(function), consulted) {
+            (Some(body), _) => spellings.extend(body.iter().cloned()),
+            (None, Some(consulted)) => {
+                spellings.extend(consulted.found.iter().chain(&consulted.missed).cloned());
+            }
+            (None, None) => {}
+        }
+        if let Some(consulted) = consulted {
+            spellings.extend(consulted.relied.iter().cloned());
+        }
+        if let Some(row) = summary.functions.get(function) {
+            spellings.extend(cfg_callees(&row.cfg));
+        }
+        for spelling in spellings {
+            let name = match read(&spelling, environment) {
+                Spelling::Plain(name) | Spelling::Held(name) | Spelling::Withdrawn(name) => name,
+                Spelling::Other => continue,
+            };
+            if record.functions.contains_key(&name)
+                && (!in_force(environment, &name)
+                    || record.inferred.contains(&name)
+                    || record.withdrawn.contains_key(&name)
+                    || environment.refuted_by_body().contains_key(&name))
+            {
+                callers.entry(name).or_default().insert(function);
+            }
+        }
+    }
+    for (function, consulted) in readers {
+        let mut visited = BTreeSet::new();
+        let mut queue = vec![function];
+        while let Some(current) = queue.pop() {
+            if visited.insert(current) {
+                reaching
+                    .entry(current.clone())
+                    .or_default()
+                    .extend(&consulted.state_reads);
+                queue.extend(callers.get(current).into_iter().flatten().copied());
+            }
+        }
+    }
+    reaching
+}
+
 /// The dependencies of every row of `summary`, from the unit's `record`,
 /// classified against `environment`: the environment the unit was analysed
 /// under (rule 13f).
@@ -1212,6 +1289,7 @@ pub fn row_dependencies(
         .flat_map(|(_, consulted)| &consulted.state_reads)
         .chain(&record.unit_state_reads)
         .collect::<BTreeSet<_>>();
+    let reaching = state_reads_reaching(record, summary, environment);
     summary
         .functions
         .keys()
@@ -1230,9 +1308,6 @@ pub fn row_dependencies(
                     dependencies
                         .null_premises
                         .extend(consulted.null_premises.iter().cloned());
-                    if let Some(reads) = &mut state_reads {
-                        reads.extend(consulted.state_reads.iter().cloned());
-                    }
                 } else {
                     // Work that left no record may have read any state.
                     state_reads = None;
@@ -1299,6 +1374,13 @@ pub fn row_dependencies(
                 }
             }
             if let Some(reads) = &mut state_reads {
+                reads.extend(
+                    reaching
+                        .get(function)
+                        .into_iter()
+                        .flatten()
+                        .map(|read| (*read).clone()),
+                );
                 reads.extend(
                     unit_reads
                         .iter()
