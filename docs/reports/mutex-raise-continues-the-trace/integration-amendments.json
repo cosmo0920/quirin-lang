@@ -1,0 +1,22 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "MUTEX-RAISE-CONTINUES-THE-TRACE",
+  "base": "93f777dc8",
+  "measured_tip": "93f777dc8",
+  "increment_paragraph": "**A raise ends its task on the mutex route (MUTEX-RAISE-CONTINUES-THE-TRACE).** [The report](../../reports/mutex-raise-continues-the-trace/README.md) covers row R03. On `source.mutex.guard.v1`, statements after a critical section that ended in `raise` still ran in the emitted C, and a second raise replaced the recorded error; a native run shows both. By user decision the compiler now refuses (`Q600`) every later statement of the task that raised, in an enclosing section or in its own body. Emitted cleanup is unchanged, and a worker's raise still ends the worker only. `QCore.SourceMutexTrace.lower` has the same refusal, and `error_exit_is_followed_by_cleanup_only` is proved for its fragment, which has no nested sections. No tracked program, golden or CT case is newly refused; ten generated vector programs are, seven of them accepted before.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "MUTEX-RAISE-CONTINUES-THE-TRACE",
+      "operation": "retire",
+      "source": "docs/reports/mutex-raise-continues-the-trace/README.md",
+      "why": "DISCHARGED by the user's decision to refuse statements after a raising section: source_mutex.rs refuses them at Q600 for the task that raised, in enclosing sections and in its own body; spec L16.3 and grammar G02c state the rule; QCore.SourceMutexTrace.lower follows it and error_exit_is_followed_by_cleanup_only is proved; the earlier behaviour was reproduced natively and the mutations in the report's log are caught."
+    },
+    {
+      "id": "MUTEX-SOURCE-TRACE-WIDER-FRAGMENT",
+      "operation": "amend",
+      "source": "docs/reports/mutex-raise-continues-the-trace/README.md",
+      "text": "Card MUTEX-RAISE-CONTINUES-THE-TRACE: a raise now ends its task, and the refusal of a statement of an enclosing section after an inner section raised is tested in crates/qcore-frontend/tests/source_mutex.rs but not modelled. When nested sections enter Program, lower must refuse it and error_exit_is_followed_by_cleanup_only must cover the enclosing unlocks."
+    }
+  ]
+}

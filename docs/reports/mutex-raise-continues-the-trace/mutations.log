@@ -1,0 +1,11 @@
+caught   route_has_no_refusal: source_mutex: no_statement_of_a_task_follows_the_section_it_raised_in; source_mutex_trace_vectors: compiled_mutex_route_matches_the_lean_lowering (8 of 564 rows differ); checked_mutex_guards: a_raise_ends_the_native_run_with_its_own_error
+caught   route_refuses_in_the_entry_only: source_mutex: no_statement_of_a_task_follows_the_section_it_raised_in; source_mutex_trace_vectors: compiled_mutex_route_matches_the_lean_lowering (3 of 564 rows differ)
+caught   route_forgets_the_enclosing_section: source_mutex: no_statement_of_a_task_follows_the_section_it_raised_in
+caught   route_forgets_the_task_body: source_mutex: no_statement_of_a_task_follows_the_section_it_raised_in; source_mutex_trace_vectors: compiled_mutex_route_matches_the_lean_lowering (4 of 564 rows differ)
+caught   route_ends_every_task_at_a_raise: source_mutex: a_raise_that_ends_its_task_still_releases_joins_and_destroys; source_mutex_trace_vectors: compiled_mutex_route_matches_the_lean_lowering (11 of 564 rows differ)
+caught   route_skips_the_enclosing_unlock: source_mutex: a_raise_that_ends_its_task_still_releases_joins_and_destroys, an_enclosing_section_must_be_settled_before_the_raise; checked_mutex_guards: a_raise_ends_the_native_run_with_its_own_error
+caught   lean_entry_has_no_refusal: proof exit 1; 1 vector theorems false
+caught   lean_worker_has_no_refusal: proof exit 1; 2 vector theorems false
+caught   lean_worker_raise_ends_the_entry: proof exit 0; 5 vector theorems false
+baseline rust: green; 
+baseline lean: green; proof exit 0; 0 vector theorems false
