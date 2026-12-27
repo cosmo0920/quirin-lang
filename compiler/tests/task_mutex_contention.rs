@@ -404,19 +404,21 @@ __attribute__((destructor)) static void harness_report(void) {
         locks().find(|(_, mutex)| *mutex == own).unwrap().0
     }
 
-    /// The same with a module whose interleavings are not enumerated: each of
-    /// its six tasks in turn is the first to take its generation, and holds it
-    /// while another task waits. The module has two generations, and the
+    /// The same with a module of six tasks whose interleavings are not
+    /// enumerated. The creator, or one of the three workers created before the
+    /// creator's first section, is the first to take its generation and holds
+    /// it while another task waits; the other two workers do not exist until
+    /// that section is over. The module has two generations, and the
     /// harness holds the first task before its lock is logged, so a lock of
     /// the other generation may stand earlier in the log.
     /// ThreadSanitizer reports nothing about these schedules; it says nothing
     /// about the others.
     #[test]
-    fn six_tasks_contend_beyond_the_bound() {
+    fn tasks_contend_beyond_the_bound() {
         let (program, _) = program(CROWD);
         let c = emit_task_mutex_disciplined_c11(&program).unwrap().c_source;
         let mut orders = std::collections::BTreeSet::new();
-        for first in 0..6 {
+        for first in 0..4 {
             let text = rendezvous(&c, first, 30_000);
             let tsan =
                 thread_sanitizer::run(&format!("contend-crowd-{first}"), &text, true).unwrap();
@@ -436,7 +438,7 @@ __attribute__((destructor)) static void harness_report(void) {
                 orders.insert(format!("{realised:?}"));
             }
         }
-        assert!(orders.len() >= 6);
+        assert!(orders.len() >= 4);
     }
 
     /// The witness's control: the serial program under the same harness. No
