@@ -1,0 +1,24 @@
+# First run: all mutants, vectors with 600 programs.
+caught   lowering_a_loan_states_no_event: exit 101; compiled_liveness_route_matches_the_lean_lowering; 263 of 600 rows differ, first body_0: another path is refused first: RefusedLivenessPath { path: LivenessPath { choices: [Allocation(true), Creation(true)],
+caught   lowering_a_join_returns_no_loan: exit 101; compiled_liveness_route_matches_the_lean_lowering; 239 of 600 rows differ, first body_4: other paths: Checked(LivenessEvidence { paths: [CheckedLivenessPath { path: LivenessPath { choices: [Allocation(true),
+caught   lowering_a_child_reads_as_the_root: exit 101; compiled_liveness_route_matches_the_lean_lowering; 221 of 600 rows differ, first body_4: other paths: Checked(LivenessEvidence { paths: [CheckedLivenessPath { path: LivenessPath { choices: [Allocation(true
+caught   lowering_a_failed_allocation_takes_a_number: exit 101; compiled_liveness_route_matches_the_lean_lowering; 11 of 600 rows differ, first owner_20: other paths: Checked(LivenessEvidence { paths: [CheckedLivenessPath { path: LivenessPath { choices: [Alloc
+caught   phases_a_write_after_a_loan_keeps_the_phase: exit 101; authority_phases_match_the_lean_program, compiled_liveness_route_matches_the_lean_lowering; 30 of 600 rows differ, first body_26: the checker disagrees about LivenessPath { choices: [Allocation(tr
+caught   phases_a_loan_after_a_write_keeps_the_phase: exit 101; authority_phases_match_the_lean_program, compiled_liveness_route_matches_the_lean_lowering; 6 of 600 rows differ, first body_149: the checker disagrees about LivenessPath { choices: [Allocation(tr
+SURVIVED checker_destroys_under_a_loan: exit 0
+caught   checker_takes_a_leaked_generation: exit 101; compiled_liveness_route_matches_the_lean_lowering; 45 of 600 rows differ, first owner_4: the checker disagrees about LivenessPath { choices: [Allocation(true), Allocation(true)], facts: [Create { generation
+caught   ledger_takes_any_number_of_readers: exit 101; compiled_liveness_route_matches_the_lean_lowering; 1 of 600 rows differ, first named_1: whole route: Ok("accepted")
+caught   lean_reads_a_destroyed_generation: exit 1; proofs exit 1 (1 errors); 3 vector theorems false
+caught   lean_writes_under_a_loan: exit 1; proofs exit 1 (1 errors); 4 vector theorems false
+caught   lean_drops_under_a_loan: exit 1; proofs exit 1 (1 errors); 1 vector theorems false
+caught   lean_leaves_a_live_buffer: exit 1; proofs exit 1 (4 errors); 8 vector theorems false
+caught   lean_leaves_an_unjoined_child: exit 1; proofs exit 1 (4 errors); 1 vector theorems false
+caught   lean_takes_any_number_of_readers: exit 1; proofs exit 1 (1 errors); 1 vector theorems false
+caught   lean_forgets_a_held_result: exit 1; proofs exit 1 (1 errors); 8 vector theorems false
+caught   lean_write_after_a_loan_keeps_the_phase: exit 1; proofs exit 1 (6 errors); 5 vector theorems false
+caught   lean_monitor_destroys_under_a_loan: exit 1; proofs exit 1 (10 errors); 0 vector theorems false
+baseline rust: exit 0
+baseline lean: exit 0; proofs exit 0 (0 errors); 0 vector theorems false
+# Second run: the survivor, vectors with 603 programs (three rows added).
+caught   checker_destroys_under_a_loan: exit 101; compiled_liveness_route_matches_the_lean_lowering; 1 of 603 rows differ, first named_13: the checker disagrees about LivenessPath { choices: [Allocation(true), Creation(true)], facts: [Create { generation: 1 },
+baseline rust: exit 0

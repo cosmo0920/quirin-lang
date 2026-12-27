@@ -35,8 +35,9 @@ A payload write is the root's. Rust cuts a generation into authority phases,
 each its own checker resource, and ends a lent phase with the checker's
 `Destroy` before the write. The model keeps one resource and states what that
 `Destroy` decides (`Machine.exclusive`): every task the generation was lent to
-so far is joined and every read is ordered before. That the two agree is bound
-by the vectors, not proved.
+so far is joined and every read is ordered before. That the two agree is proved
+in `QCore.LivenessPhases.admitted_iff_certified`, for the Lean reading of the
+phases; the Rust phases are bound to that reading by vectors.
 -/
 namespace QCore.GenerationLiveness
 

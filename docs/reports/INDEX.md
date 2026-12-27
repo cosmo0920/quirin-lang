@@ -1286,6 +1286,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [live-routes-rebaseline](live-routes-rebaseline/README.md) | LIVE-ROUTES-REBASELINE: live-route inputs on the landing host and the new landing chain |
 
+| [liveness-source-trace-fragment](liveness-source-trace-fragment/README.md) | LIVENESS-SOURCE-TRACE-FRAGMENT: a source-to-trace theorem on the generation-liveness route |
+
 | [log-print-body-contracts](archive/language-and-tooling/log-print-body-contracts/README.md) | LOG-PRINT-BODY-CONTRACTS |
 
 | [log-vsnprintf-overrun-witness](log-vsnprintf-overrun-witness/README.md) | LOG-VSNPRINTF-OVERRUN-WITNESS: native witness of the cmetrics/ctraces log-buffer overrun |
