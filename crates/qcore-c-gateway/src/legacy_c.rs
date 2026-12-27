@@ -58,6 +58,11 @@ mod preparation;
 #[path = "legacy_source_location.rs"]
 pub(crate) mod source_location;
 
+// Card CONF-GATEWAY-FILE-TRANSPORT-COPY-FRONTEND: the copy a unit's frontend
+// phases read when one presumed file answers every occurrence.
+#[path = "legacy_frontend_copy.rs"]
+pub(crate) mod frontend_copy;
+
 pub use preparation::{
     PreparationMetrics, PreparationStageMetrics, PreparationStageOutcome, PreparedTranslationUnit,
     prepare_translation_unit,
@@ -2232,13 +2237,43 @@ impl CFrontendFlag {
 }
 
 impl C11TranslationUnit<'_> {
-    /// Append the unit's frontend flags for a launch that reads `text` from
-    /// standard input (`""` for a launch that reads no unit text).
-    pub(crate) fn append_frontend_flags(&self, command: &mut std::process::Command, text: &str) {
+    /// Append the unit's frontend flags for a launch that reads no unit text
+    /// (a target or predefined-macro query).
+    pub(crate) fn append_frontend_flags(&self, command: &mut std::process::Command) {
+        self.append_build_flags(command);
+        if let Some(flags) = source_location::frontend_source_location_flags(&self.input, "") {
+            command.args(flags);
+        }
+    }
+
+    fn append_build_flags(&self, command: &mut std::process::Command) {
         for option in &self.preprocessor_options {
             if let CPreprocessorOption::FrontendFlag(flag) = option {
                 flag.append_to(command);
             }
+        }
+    }
+
+    /// Append the unit's frontend flags for a launch that reads `text`, and
+    /// return how Clang reads it: the caller appends the operand last
+    /// ([`frontend_copy::FrontendText::append_operand`]), pipes
+    /// [`frontend_copy::FrontendText::stdin`], and keeps the value until the
+    /// child has exited.
+    ///
+    /// # Errors
+    /// `text` names a FILE builtin and is not the text this unit's admission
+    /// bound, or its copy cannot be written.
+    pub(crate) fn append_frontend_text<'t>(
+        &self,
+        command: &mut std::process::Command,
+        text: &'t str,
+    ) -> Result<frontend_copy::FrontendText<'t>, String> {
+        self.append_build_flags(command);
+        let frontend = frontend_copy::FrontendText::new(&self.input, text)?;
+        // Clang opens the copy as the presumed file, so it answers as the
+        // direct compile does and takes no map.
+        if frontend.is_copied() {
+            return Ok(frontend);
         }
         // Card CONF-08: a declared file's frontend answers a deferred
         // source-location builtin with its spelled input, not `<stdin>`.
@@ -2248,6 +2283,7 @@ impl C11TranslationUnit<'_> {
         if let Some(flags) = source_location::frontend_source_location_flags(&self.input, text) {
             command.args(flags);
         }
+        Ok(frontend)
     }
 
     /// Append the primary input for the phase that reads the original source,
@@ -2639,6 +2675,12 @@ fn certificate_input_identity(
         LegacyFunctionScope::PreprocessedTranslationUnit => 0,
         LegacyFunctionScope::MainSourceDefinitions => 1,
     });
+    // The presumed file a copied unit's frontend answered with; empty, so
+    // byte for byte the historical request, for every other unit.
+    request_bytes.extend(frontend_copy::identity_bytes(
+        &request.input,
+        preprocessed_source,
+    ));
     LegacyCertificateInputIdentity {
         raw_source_sha256: qcore_schemas::sha256_hex(raw.as_bytes()),
         preprocessed_source_sha256: qcore_schemas::sha256_hex(preprocessed_source.as_bytes()),

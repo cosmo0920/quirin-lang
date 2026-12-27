@@ -1,0 +1,39 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "CONF-GATEWAY-FILE-TRANSPORT-COPY-FRONTEND",
+  "base": "93f777dc8",
+  "measured_tip": "85bd92fe4",
+  "increment_paragraph": "**CONF-GATEWAY-FILE-TRANSPORT-COPY-FRONTEND** (2026-12-27; base `93f777dc8`, discharges the follow-up of the same name; rule 11ab amended; [report](../../reports/conf-gateway-file-transport-copy-frontend/README.md)). A declared unit whose `__builtin_FILE`/`__builtin_FILE_NAME` occurrences are all presumed in one file, but which the prefix map cannot answer (a header's, a `#line` rename's, both builtins against a directory part, an unportable last component), is now answered: its frontend phases read a copy of the same `-E -P` bytes that Clang opens as the presumed file, from a private directory or through `-remap-file` (`legacy_c::frontend_copy`, `Decision::AnsweredByCopy`). The admission binds the text by digest, and a launch over any other text naming the builtin refuses. `escape_levels` keeps a climbing presumed path inside the private directory. `QCore.SourceLocationBuiltins` gains `copied_answered_agrees_with_direct`, `several_presumed_files_are_refused` and `the_walk_stays_inside_the_root`, bound by 55 vector rows. The audit's rebuilt bounds/null/loop-measure and data-only views also stop answering `<stdin>` for map-admitted units. Units the map answers keep standard input and their arguments; the pinned sources hold no occurrence, so no row moves.",
+  "status_edits": [],
+  "profiles": [],
+  "ledger": [
+    {
+      "id": "CONF-GATEWAY-FILE-TRANSPORT-COPY-FRONTEND",
+      "operation": "retire",
+      "source": "docs/reports/conf-gateway-file-transport-copy-frontend/README.md",
+      "why": "DISCHARGED. When every occurrence is presumed in one file, every frontend phase of the unit reads a digest-bound copy of the -E -P text that Clang opens as that file (legacy_c::frontend_copy, C11TranslationUnit::append_frontend_text): a private temporary directory for a relative path, -Xclang -remap-file for an absolute file the host has. QCore.SourceLocationBuiltins.copied_answered_agrees_with_direct proves the answer the direct compile's; several_presumed_files_are_refused keeps occurrences in two files refused. The header, #line, both-builtins and unportable-component controls of crates/qcore-c-gateway/tests/unit/legacy_source_location.rs moved from refused to answered against a direct compile, also under x86_64 and i686 Windows-MSVC targets. Neither pinned source set names the builtins in a C unit, so no row moves."
+    },
+    {
+      "id": "CONF-GATEWAY-SOURCE-LINE-MARKED-FRONTEND",
+      "operation": "append",
+      "source": "docs/reports/conf-gateway-file-transport-copy-frontend/README.md",
+      "text": "CONF-GATEWAY-FILE-TRANSPORT-COPY-FRONTEND is discharged and this entry no longer waits for it. Its copy holds the unmarked -E -P bytes, so __builtin_LINE/__builtin_COLUMN stay refused; legacy_c::frontend_copy can carry a line-marked text instead, but JSON offset and line would then stop indexing the analysed text, which many gateway modules read."
+    },
+    {
+      "id": "CONF-GATEWAY-FILE-LINK-SYMBOL-READER-INPUT",
+      "operation": "register",
+      "recorded_by": "CONF-GATEWAY-FILE-TRANSPORT-COPY-FRONTEND",
+      "source": "docs/reports/conf-gateway-file-transport-copy-frontend/README.md",
+      "title": "The fragment linker's symbol reader answers __builtin_FILE with <stdin> for a unit the prefix map answers",
+      "text": "crates/qcore-c-gateway/src/function_fragment.rs builds the unit it passes to read_unit with the default anonymous input, so a unit admitted through the prefix map (rule 11ab) is read with no map and its symbol facts fold __builtin_FILE to <stdin>. A unit read through the copy transport is matched by its text and answered correctly. Found by reading the source, not measured; the file was outside the card's scope. DISCHARGE: pass PreparedTranslationUnit::frontend_input() there, with a control whose symbol facts depend on the answer."
+    },
+    {
+      "id": "CONF-GATEWAY-FILE-SEVERAL-PRESUMED-FILES",
+      "operation": "register",
+      "recorded_by": "CONF-GATEWAY-FILE-TRANSPORT-COPY-FRONTEND",
+      "source": "docs/reports/conf-gateway-file-transport-copy-frontend/README.md",
+      "title": "FILE builtins presumed in more than one file of one unit are still refused",
+      "text": "One copy has one name, so legacy_c::source_location::decide refuses a declared unit whose __builtin_FILE/__builtin_FILE_NAME occurrences are presumed in two or more files (QCore.SourceLocationBuiltins.several_presumed_files_are_refused), such as an inline assertion helper in a header beside one in the unit. It also refuses a presumed spelling legacy_c::frontend_copy::placement rejects (spaces, parentheses, @, non-ASCII, <stdin>) and an absolute one the host does not have. No pinned unit needs this. DISCHARGE: a transport that answers per occurrence without moving the JSON offsets of the analysed text, proved over Occurrence.presumed."
+    }
+  ]
+}

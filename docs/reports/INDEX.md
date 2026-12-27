@@ -385,6 +385,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [conf-20-conf-o00-recensus](conf-20-conf-o00-recensus/README.md) | CONF-20: O00's constructor-to-caller premise inventory, re-censused |
 
+| [conf-gateway-file-transport-copy-frontend](conf-gateway-file-transport-copy-frontend/README.md) | CONF-GATEWAY-FILE-TRANSPORT-COPY-FRONTEND |
+
 | [conf-lifetime-native-handle-identity](conf-lifetime-native-handle-identity/README.md) | CONF-LIFETIME-NATIVE-HANDLE-IDENTITY: a native event names the generation its handle was given |
 
 | [conf-lifetime-source-lowering](conf-lifetime-source-lowering/README.md) | CONF-LIFETIME-SOURCE-LOWERING: a source program on the generation-liveness checker |

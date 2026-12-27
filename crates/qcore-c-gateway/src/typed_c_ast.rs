@@ -20,6 +20,7 @@
 //! fields remain the caller's obligation.
 
 use crate::legacy_c::C11TranslationUnit;
+use crate::legacy_c::frontend_copy::FrontendText;
 use serde_json::Value;
 use std::io::Write;
 use std::process::Stdio;
@@ -37,10 +38,14 @@ pub fn ast_declarations(
     unit: &C11TranslationUnit<'_>,
     function: &str,
 ) -> Result<Vec<Value>, String> {
-    let command = declarations_command(source, unit, function)?;
+    let (command, frontend) = declarations_command(source, unit, function)?;
     FILTERED_DECLARATIONS.with(|cache| {
         cache.get_or_launch(command, source, |command| {
-            launch_declarations(command, source, crate::deep_unit_ast::default_values)
+            launch_declarations(
+                command,
+                frontend.stdin(),
+                crate::deep_unit_ast::default_values,
+            )
         })
     })
 }
@@ -59,24 +64,28 @@ pub(crate) fn unit_declarations(
     unit: &C11TranslationUnit<'_>,
     filter: &str,
 ) -> Result<Vec<Value>, String> {
-    let command = declarations_command(source, unit, filter)?;
+    let (command, frontend) = declarations_command(source, unit, filter)?;
     UNIT_DECLARATIONS.with(|cache| {
         cache.get_or_launch(command, source, |command| {
-            launch_declarations(command, source, crate::deep_unit_ast::values_from_slice)
+            launch_declarations(
+                command,
+                frontend.stdin(),
+                crate::deep_unit_ast::values_from_slice,
+            )
         })
     })
 }
 
 /// The filtered launch's command: the unit's frontend flags and Clang's
 /// substring name filter.
-fn declarations_command(
-    source: &str,
+fn declarations_command<'t>(
+    source: &'t str,
     unit: &C11TranslationUnit<'_>,
     function: &str,
-) -> Result<std::process::Command, String> {
+) -> Result<(std::process::Command, FrontendText<'t>), String> {
     let mut command = crate::clang::command()?;
     crate::clang::append_clang_cl_syntax_compat(&mut command);
-    unit.append_frontend_flags(&mut command, source);
+    let frontend = unit.append_frontend_text(&mut command, source)?;
     let dialect = unit.dialect.clang_invocation_argument()?;
     command.args([
         "-x",
@@ -89,9 +98,9 @@ fn declarations_command(
         "-ast-dump-filter",
         "-Xclang",
         function,
-        "-",
     ]);
-    Ok(command)
+    frontend.append_operand(&mut command);
+    Ok((command, frontend))
 }
 
 thread_local! {
@@ -110,7 +119,7 @@ pub(crate) fn release_reuse_caches() {
 
 fn launch_declarations(
     mut command: std::process::Command,
-    source: &str,
+    input: &[u8],
     parse: fn(&[u8]) -> Result<Vec<Value>, serde_json::Error>,
 ) -> Result<Vec<Value>, String> {
     let mut child = command
@@ -123,7 +132,7 @@ fn launch_declarations(
     // emitted before Clang has consumed a large preprocessed translation unit.
     let mut stdin = child.stdin.take().ok_or("Clang stdin unavailable")?;
     let output = std::thread::scope(|scope| {
-        let writer = scope.spawn(move || stdin.write_all(source.as_bytes()));
+        let writer = scope.spawn(move || stdin.write_all(input));
         let output = child.wait_with_output();
         let written = writer
             .join()
@@ -164,7 +173,7 @@ pub(crate) fn translation_unit_ast_read<T>(
 ) -> Result<T, String> {
     let mut command = crate::clang::command()?;
     crate::clang::append_clang_cl_syntax_compat(&mut command);
-    unit.append_frontend_flags(&mut command, source);
+    let frontend = unit.append_frontend_text(&mut command, source)?;
     let dialect = unit.dialect.clang_invocation_argument()?;
     command.args([
         "-x",
@@ -173,14 +182,14 @@ pub(crate) fn translation_unit_ast_read<T>(
         "-fsyntax-only",
         "-Xclang",
         "-ast-dump=json",
-        "-",
     ]);
-    launch_ast_read(command, source, parse)
+    frontend.append_operand(&mut command);
+    launch_ast_read(command, frontend.stdin(), parse)
 }
 
 fn launch_ast_read<T>(
     mut command: std::process::Command,
-    source: &str,
+    input: &[u8],
     parse: impl FnOnce(&mut crate::clang_ast_input::AstInput) -> Result<T, serde_json::Error>,
 ) -> Result<T, String> {
     let child = command
@@ -217,7 +226,7 @@ fn launch_ast_read<T>(
             .take()
             .ok_or("Clang stderr unavailable")?;
         let writer = std::thread::Builder::new()
-            .spawn_scoped(scope, move || stdin.write_all(source.as_bytes()))
+            .spawn_scoped(scope, move || stdin.write_all(input))
             .map_err(|error| format!("Clang input failed: {error}"))?;
         let reader = std::thread::Builder::new()
             .spawn_scoped(scope, move || {
@@ -272,26 +281,28 @@ pub(crate) fn translation_unit_ast_with<T>(
 ) -> Result<T, String> {
     let mut command = crate::clang::command()?;
     crate::clang::append_clang_cl_syntax_compat(&mut command);
-    unit.append_frontend_flags(&mut command, source);
+    let frontend = unit.append_frontend_text(&mut command, source)?;
     let dialect = unit.dialect.clang_invocation_argument()?;
+    command.args([
+        "-x",
+        "c",
+        dialect,
+        "-fsyntax-only",
+        "-Xclang",
+        "-ast-dump=json",
+    ]);
+    frontend.append_operand(&mut command);
     let mut child = command
-        .args([
-            "-x",
-            "c",
-            dialect,
-            "-fsyntax-only",
-            "-Xclang",
-            "-ast-dump=json",
-            "-",
-        ])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|error| format!("Clang AST unavailable: {error}"))?;
     let mut stdin = child.stdin.take().ok_or("Clang stdin unavailable")?;
+    // Borrowed, so the writer does not own (and remove) the copy Clang reads.
+    let text = frontend.stdin();
     let output = std::thread::scope(|scope| {
-        let writer = scope.spawn(move || stdin.write_all(source.as_bytes()));
+        let writer = scope.spawn(move || stdin.write_all(text));
         let output = child.wait_with_output();
         let written = writer
             .join()
@@ -325,9 +336,9 @@ fn layout_dump(
 ) -> Result<String, String> {
     let mut command = crate::clang::command()?;
     crate::clang::append_clang_cl_syntax_compat(&mut command);
-    unit.append_frontend_flags(&mut command, source);
+    let frontend = unit.append_frontend_text(&mut command, source)?;
     let dialect = unit.dialect.clang_invocation_argument()?;
-    let mut child = command
+    command
         .args([
             "-x",
             "c",
@@ -336,16 +347,19 @@ fn layout_dump(
             "-Xclang",
             "-fdump-record-layouts-complete",
         ])
-        .args(extra.iter().flat_map(|flag| ["-Xclang", flag]))
-        .arg("-")
+        .args(extra.iter().flat_map(|flag| ["-Xclang", flag]));
+    frontend.append_operand(&mut command);
+    let mut child = command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|error| format!("Clang layout unavailable: {error}"))?;
     let mut stdin = child.stdin.take().ok_or("Clang stdin unavailable")?;
+    // Borrowed, so the writer does not own (and remove) the copy Clang reads.
+    let text = frontend.stdin();
     let output = std::thread::scope(|scope| {
-        let writer = scope.spawn(move || stdin.write_all(source.as_bytes()));
+        let writer = scope.spawn(move || stdin.write_all(text));
         let output = child.wait_with_output();
         let written = writer
             .join()
@@ -370,9 +384,10 @@ pub(crate) fn filtered_declarations_uncached(
     unit: &C11TranslationUnit<'_>,
     filter: &str,
 ) -> Result<Vec<Value>, String> {
+    let (command, frontend) = declarations_command(source, unit, filter)?;
     launch_declarations(
-        declarations_command(source, unit, filter)?,
-        source,
+        command,
+        frontend.stdin(),
         crate::deep_unit_ast::values_from_slice,
     )
 }
@@ -480,7 +495,7 @@ mod transport_tests {
     fn refuses_successful_prefix_with_malformed_suffix() {
         let error = launch_ast_read(
             shell("cat >/dev/null; printf '{} garbage'"),
-            "input",
+            b"input",
             crate::deep_unit_ast::from_reader::<Value>,
         )
         .unwrap_err();
@@ -491,7 +506,7 @@ mod transport_tests {
     fn child_rejection_precedes_json_and_preserves_stderr() {
         let error = launch_ast_read(
             shell("cat >/dev/null; printf 'not JSON'; printf 'rejected details' >&2; exit 7"),
-            "input",
+            b"input",
             crate::deep_unit_ast::from_reader::<Value>,
         )
         .unwrap_err();
@@ -503,7 +518,7 @@ mod transport_tests {
         let script = "printf '{\"padding\":\"'; head -c 2097152 /dev/zero | tr '\\000' x; printf '\"}'; head -c 131072 /dev/zero >&2; cat >/dev/null";
         let value = launch_ast_read(
             shell(script),
-            &"x".repeat(2 * 1024 * 1024),
+            "x".repeat(2 * 1024 * 1024).as_bytes(),
             crate::deep_unit_ast::from_reader::<Value>,
         )
         .unwrap();

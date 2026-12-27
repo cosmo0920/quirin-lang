@@ -20,7 +20,7 @@
 //! every location `<stdin>`. A declared-file unit now gives each frontend
 //! phase `-fmacro-prefix-map=<stdin>=<spelled> -fno-file-reproducible`
 //! ([`frontend_source_location_flags`], appended by
-//! `C11TranslationUnit::append_frontend_flags`), so the frontend answers with
+//! `C11TranslationUnit::append_frontend_text`), so the frontend answers with
 //! the input word the compilation database spells. That answer is the
 //! direct compile's answer only for an occurrence whose presumed file *is* the
 //! spelled input, and for `__builtin_FILE_NAME` only when the spelled input has
@@ -35,13 +35,21 @@
 //!   line, is macro-made (Clang emits no marker there) and could be read as a
 //!   marker in the line-marked stream, so it is refused as a forgery;
 //! * the two streams must carry the same occurrence sequence;
-//! * an occurrence presumed in any other file (a header, a `#line` rename);
-//! * `__builtin_FILE_NAME` when the spelled input has a directory part,
-//!   unless (card CONF-17) the text names only `__builtin_FILE_NAME`
+//! * occurrences presumed in more than one file, or in one other file (a
+//!   header, a `#line` rename) the copy transport cannot present;
+//! * `__builtin_FILE_NAME` when the spelled input has a directory part the
+//!   copy transport cannot present, unless (card CONF-17) the text names only `__builtin_FILE_NAME`
 //!   ([`file_name_only`]) and the last component is the same on every host
 //!   ([`portable_last_component`]): then the map's target is that component
 //!   ([`answer_spelling`]), which every launch computes from the text it
 //!   reads by the same substring test.
+//!
+//! Card CONF-GATEWAY-FILE-TRANSPORT-COPY-FRONTEND: when every occurrence is
+//! presumed in one file and the map cannot answer them all, the unit's
+//! frontend phases read a copy of the same text that Clang opens as that file
+//! ([`super::frontend_copy`]), so Clang answers each occurrence as the direct
+//! compile does ([`Decision::AnsweredByCopy`]). A unit the map answers keeps
+//! standard input and its arguments.
 //!
 //! Card CONF-17 also made the analysed source context's own Clang reads
 //! (`typed_access_path`'s unit AST, definition and declaration reads, layout
@@ -64,6 +72,7 @@
 //! `tests/vectors/source_location_builtins.vectors.json`.
 
 use super::enumeration::{line_marker, preprocess_with_line_markers_counted};
+use super::frontend_copy::{self, Transport};
 use super::{C11TranslationUnit, CSourceInput, LegacyCError};
 
 const FILE: &str = "__builtin_FILE";
@@ -232,6 +241,11 @@ pub(crate) struct Facts {
     /// Card CONF-17: the spelled input's last component is the same on every
     /// host ([`portable_last_component`]).
     pub(crate) last_component_portable: bool,
+    /// Every marked occurrence is presumed in one and the same file.
+    pub(crate) one_presumed_file: bool,
+    /// The copy transport can present the text as that file
+    /// ([`frontend_copy::transportable`]).
+    pub(crate) copy_transportable: bool,
 }
 
 /// The outcome (`QCore.SourceLocationBuiltins.Decision`).
@@ -240,6 +254,9 @@ pub(crate) enum Decision {
     NoOccurrence,
     HistoricalExemption,
     Answered,
+    /// Every occurrence is presumed in one file, and the frontend phases read
+    /// a copy of the text as that file.
+    AnsweredByCopy,
     RefusedAnonymousText,
     RefusedForgedMarker,
     RefusedUnpairedStreams,
@@ -253,13 +270,16 @@ impl Decision {
     pub(crate) const fn admits(self) -> bool {
         matches!(
             self,
-            Self::NoOccurrence | Self::HistoricalExemption | Self::Answered
+            Self::NoOccurrence | Self::HistoricalExemption | Self::Answered | Self::AnsweredByCopy
         )
     }
 
     fn reason(self) -> &'static str {
         match self {
-            Self::NoOccurrence | Self::HistoricalExemption | Self::Answered => "admitted",
+            Self::NoOccurrence
+            | Self::HistoricalExemption
+            | Self::Answered
+            | Self::AnsweredByCopy => "admitted",
             Self::RefusedAnonymousText => {
                 "this unit declares no input file, so the frontend can only answer `<stdin>`"
             }
@@ -273,13 +293,15 @@ impl Decision {
             }
             Self::RefusedPresumedElsewhere => {
                 "an occurrence is presumed in a file other than the declared input (a header \
-                 or a `#line` rename), which the frontend reading standard input cannot name"
+                 or a `#line` rename), which the frontend reading standard input cannot name, \
+                 and the occurrences are presumed in more than one file or in one the copy \
+                 transport cannot present"
             }
             Self::RefusedFileNameWithDirectory => {
                 "`__builtin_FILE_NAME` names the last path component, and the declared input \
                  has a directory part the standard-input frontend cannot strip while the \
                  text also names `__builtin_FILE` or the last component is not the same \
-                 on every host"
+                 on every host, and the copy transport cannot present that input"
             }
             Self::RefusedLineColumnCoordinates => {
                 "the frontend answers `__builtin_LINE`/`__builtin_COLUMN` from the coordinates \
@@ -311,14 +333,22 @@ pub(crate) const fn decide(facts: Facts) -> Decision {
             } else if !facts.streams_pair {
                 Decision::RefusedUnpairedStreams
             } else if !facts.all_presumed_main {
-                Decision::RefusedPresumedElsewhere
+                if facts.one_presumed_file && facts.copy_transportable {
+                    Decision::AnsweredByCopy
+                } else {
+                    Decision::RefusedPresumedElsewhere
+                }
             } else if facts.file_name_occurs
                 && facts.spelled_has_directory
                 && !(facts.file_name_only && facts.last_component_portable)
             {
                 // Card CONF-17: a text naming only `__builtin_FILE_NAME` is
                 // answered with the portable last component instead.
-                Decision::RefusedFileNameWithDirectory
+                if facts.one_presumed_file && facts.copy_transportable {
+                    Decision::AnsweredByCopy
+                } else {
+                    Decision::RefusedFileNameWithDirectory
+                }
             } else {
                 Decision::Answered
             }
@@ -460,6 +490,33 @@ fn marker_spelling(spelled: &str) -> String {
     escaped
 }
 
+/// The file name a marker's escaped body spells: [`marker_spelling`] undone.
+/// `None` for any other escape (a control or non-ASCII byte), which is never
+/// guessed.
+fn presumed_name(escaped: &str) -> Option<String> {
+    let mut name = String::with_capacity(escaped.len());
+    let mut characters = escaped.chars();
+    while let Some(character) = characters.next() {
+        name.push(match character {
+            '\\' => characters
+                .next()
+                .filter(|next| matches!(next, '\\' | '"'))?,
+            other => other,
+        });
+    }
+    Some(name)
+}
+
+/// The one file every marked occurrence is presumed in, or `None` when there
+/// is no occurrence, one is unattributed, or two files are presumed.
+fn one_presumed_file(marked: &Scan) -> Option<String> {
+    let (first, rest) = marked.occurrences.split_first()?;
+    let presumed = first.presumed.as_deref()?;
+    rest.iter()
+        .all(|occurrence| occurrence.presumed.as_deref() == Some(presumed))
+        .then(|| presumed_name(presumed))?
+}
+
 /// Whether the spelled input has a part `__builtin_FILE_NAME` would strip.
 /// Both separators and a drive colon count on every host, so the decision
 /// does not depend on where the audit runs.
@@ -479,6 +536,7 @@ pub(crate) fn declared_file_facts(spelled: &str, plain: &Scan, marked: Option<&S
                 .all(|(marked, plain)| marked.builtin == plain.builtin)
     });
     let main = marker_spelling(spelled);
+    let one_file = marked.and_then(one_presumed_file);
     Facts {
         input: InputClass::DeclaredFile,
         occurs: !plain.occurrences.is_empty(),
@@ -497,6 +555,10 @@ pub(crate) fn declared_file_facts(spelled: &str, plain: &Scan, marked: Option<&S
         spelled_has_directory: has_directory_part(spelled),
         file_name_only: plain.file_name_only,
         last_component_portable: portable_last_component(spelled).is_some(),
+        one_presumed_file: one_file.is_some(),
+        copy_transportable: one_file
+            .as_deref()
+            .is_some_and(frontend_copy::transportable),
     }
 }
 
@@ -542,6 +604,7 @@ pub(crate) fn admit_source_location_builtins(
         return (Ok(()), false);
     };
     let mut spawned = false;
+    let mut presumed = None;
     let coordinate = line_column_occurs(&plain);
     let facts = match &unit.input {
         // Card CONF-11: a coordinate builtin refuses whatever the marked
@@ -555,6 +618,7 @@ pub(crate) fn admit_source_location_builtins(
             let (marked, invoked) = preprocess_with_line_markers_counted(unit);
             spawned = invoked;
             let marked = marked.ok().and_then(|text| scan(&text, true));
+            presumed = marked.as_ref().and_then(one_presumed_file);
             declared_file_facts(spelled, &plain, marked.as_ref())
         }
         input => Facts {
@@ -571,9 +635,29 @@ pub(crate) fn admit_source_location_builtins(
             spelled_has_directory: false,
             file_name_only: plain.file_name_only,
             last_component_portable: false,
+            one_presumed_file: false,
+            copy_transportable: false,
         },
     };
     let decision = decide(facts);
+    // Bind what every frontend launch over this text reads.
+    let transport = match decision {
+        Decision::Answered => Some(Transport::MappedStdin),
+        Decision::AnsweredByCopy => presumed.map(|presumed| Transport::Copy { presumed }),
+        _ => None,
+    };
+    if let Some(transport) = transport
+        && let Err(reason) = frontend_copy::record(&unit.input, preprocessed, transport)
+    {
+        return (
+            Err(LegacyCError::UnsupportedInputIdentity(format!(
+                "preprocessed line {}: `{}` is answered after preprocessing, and {reason}",
+                first.line,
+                first.builtin.spelling(),
+            ))),
+            spawned,
+        );
+    }
     // Name the occurrence the refusal is about.
     let named = if decision == Decision::RefusedLineColumnCoordinates {
         plain

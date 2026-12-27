@@ -330,21 +330,23 @@ mod tests {
             ..C11TranslationUnit::default()
         };
         let mut command = crate::clang::command().expect("Clang");
-        unit.append_frontend_flags(&mut command, source);
+        let frontend = unit
+            .append_frontend_text(&mut command, source)
+            .expect("no FILE builtin");
+        command.args([
+            "-x",
+            "c",
+            unit.dialect.clang_argument(),
+            "-fsyntax-only",
+            "-Xclang",
+            "-ast-dump=json",
+            "-Xclang",
+            "-ast-dump-filter",
+            "-Xclang",
+            "chain",
+        ]);
+        frontend.append_operand(&mut command);
         let output = command
-            .args([
-                "-x",
-                "c",
-                unit.dialect.clang_argument(),
-                "-fsyntax-only",
-                "-Xclang",
-                "-ast-dump=json",
-                "-Xclang",
-                "-ast-dump-filter",
-                "-Xclang",
-                "chain",
-                "-",
-            ])
             .stdin(std::process::Stdio::piped())
             .stdout(std::process::Stdio::piped())
             .spawn()
