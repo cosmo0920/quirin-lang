@@ -99,7 +99,7 @@
         "docs/reports/conf-01-conf-probe-matrices-gated/README.md",
         "docs/reports/conf-04-conf-r05-all-axis-errors/README.md"
       ],
-      "remaining_boundary": "Axis environment validation is unconditional and the closed index/profile limits remain. V04's F1 and F2 are repaired by D01; V04's F3 is repaired by CONF-04 (StaticEnvironment::check_all names every invalid declaration at its own span; accepted set unchanged, proved in SourceValidation.lean and tested differentially over V04's matrix). A reduced Lean model states the rule (proof/QCore/SourceValidation.lean: declaration_validation_independent_of_uses, accepted_declarations_are_valid); it is not a parser refinement. The 28-row observation matrix replays as a workspace test (CONF-01, crates/qcorec/tests/conformance_probe_matrices.rs)."
+      "remaining_boundary": "Axis environment validation is unconditional and the closed index/profile limits remain. V04's F1 and F2 are repaired by D01; V04's F3 is repaired by CONF-04 (StaticEnvironment::check_all names every invalid declaration at its own span; accepted set unchanged, proved in SourceValidation.lean and tested differentially over V04's matrix). A reduced Lean model states the rule (proof/QCore/SourceValidation.lean: declaration_validation_independent_of_uses, accepted_declarations_are_valid); its token grammar is proved in Lean (`QCore.AxisDeclarationGrammar.accepted_iff`) and compared with `parser.rs` on 1,953 token lists; the lexer, the source parser's cut into declarations and the Rust correspondence stay premises. The 28-row observation matrix replays as a workspace test (CONF-01, crates/qcorec/tests/conformance_probe_matrices.rs)."
     },
     {
       "id": "R06",
