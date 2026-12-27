@@ -420,6 +420,27 @@ theorem argumentAdmitted_type {declared : Ty} {v : TVal} (h : argumentAdmitted d
     v.ty = declared := by
   simpa [argumentAdmitted] using h
 
+/-- `ValueTyping::bound_argument`: a bound scalar of type `supplied` at a declared
+parameter, in a call or in an error-arm disposition (card
+`SOURCE-WRONG-ACCEPTANCES`). -/
+def boundArgumentAdmitted (declared supplied : Ty) : Bool :=
+  decide (supplied = declared)
+
+theorem bound_argument_admitted_iff {declared supplied : Ty} :
+    boundArgumentAdmitted declared supplied = true ↔ supplied = declared := by
+  simp [boundArgumentAdmitted]
+
+/-- It is the rule for a value: only its type is read. -/
+theorem bound_argument_is_the_argument_rule (declared : Ty) (v : TVal) :
+    argumentAdmitted declared v = boundArgumentAdmitted declared v.ty := rfl
+
+/-- **The callee receives the value that was bound**: whatever value of its type
+the scalar holds, it is a value of the parameter's type, so C converts nothing. -/
+theorem bound_argument_fits_the_parameter {t : Option Width} {declared supplied : Ty} {v : Int}
+    (h : boundArgumentAdmitted declared supplied = true) (hv : fits t supplied v = true) :
+    fits t declared v = true := by
+  rw [← bound_argument_admitted_iff.mp h]; exact hv
+
 /-- A comparison produces a `bool` and never raises; `bool` has no ordering. -/
 def decideCompare (cmp : Cmp) (ty : Ty) : Known → Known → Option Known
   | .known a, .known b => (compare cmp ty a b).map fun r => .known (if r then 1 else 0)

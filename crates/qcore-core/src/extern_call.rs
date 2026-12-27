@@ -2027,6 +2027,32 @@ impl ValueTyping {
         }
     }
 
+    /// Whether a bound scalar may be passed at the declared parameter `abi`:
+    /// only at its own type, since nothing converts implicitly (card
+    /// `W48-QR-SCALAR-TYPES-R3`). A call and an error-arm disposition share
+    /// this check. `QCore.ScalarPositions.boundArgumentAdmitted`.
+    fn bound_argument(
+        &self,
+        event: usize,
+        parameter: usize,
+        value: ValueId,
+        abi: AbiType,
+    ) -> Result<(), ExternDiagnostic> {
+        match (abi.scalar(), self.types.get(&value).copied()) {
+            (Some(declared), Some(supplied)) if declared != supplied => {
+                Err(ExternDiagnostic::Value {
+                    event,
+                    refusal: ValueRefusal::ArgumentType {
+                        parameter,
+                        declared,
+                        supplied,
+                    },
+                })
+            }
+            _ => Ok(()),
+        }
+    }
+
     /// One operand as the shared decision sees it, or `None` for a value that
     /// was never bound.
     fn resolve(&self, operand: ValueOperand) -> Option<scalar_values::Operand> {
@@ -2206,6 +2232,12 @@ fn check_error_arm(
                             value: *value,
                         });
                         malformed = true;
+                    } else if let CallParameter::Data(abi) = declared
+                        && let Err(diagnostic) =
+                            typing.bound_argument(event, parameter, *value, *abi)
+                    {
+                        // As for a refused literal below, the release stands.
+                        diagnostics.push(diagnostic);
                     }
                 }
                 // Card `INTEGER-LITERAL-EXTREMA`: the arm's calls take their
@@ -2449,20 +2481,10 @@ pub fn check_extern_program(
                                 parameter,
                                 value: *value,
                             });
-                        } else if let (Some(declared), Some(supplied)) =
-                            (abi.scalar(), typing.types.get(value).copied())
-                            && declared != supplied
+                        } else if let Err(diagnostic) =
+                            typing.bound_argument(index, parameter, *value, *abi)
                         {
-                            // Card `W48-QR-SCALAR-TYPES-R3`: no implicit
-                            // conversion at a declared parameter either.
-                            diagnostics.push(ExternDiagnostic::Value {
-                                event: index,
-                                refusal: ValueRefusal::ArgumentType {
-                                    parameter,
-                                    declared,
-                                    supplied,
-                                },
-                            });
+                            diagnostics.push(diagnostic);
                         }
                     }
                     // Card `W48-QR-SCALAR-TYPES-R3`: a literal at a declared

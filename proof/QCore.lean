@@ -916,6 +916,7 @@ import QCore.Vectors.ScalarCallsFieldWriteVectors
 import QCore.Vectors.ScalarCallsTypingVectors
 import QCore.Vectors.ScalarGlobalAndMemberAddrVectors
 import QCore.Vectors.ScalarNoOpAliasReadVectors
+import QCore.Vectors.ScalarPositionsVectors
 import QCore.Vectors.ScalarRouteBranchPruningVectors
 import QCore.Vectors.ScalarStatementFormsVectors
 import QCore.Vectors.SourceContractGateVectors

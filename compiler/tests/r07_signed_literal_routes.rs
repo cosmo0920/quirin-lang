@@ -1260,6 +1260,88 @@ fn extern_arguments_decide_as_the_lean_reader_with_and_without_a_target() {
     assert_eq!(rows, 2 * (11 + 2) * 4);
 }
 
+/// A bound scalar is passed at its own type only, in a call and in an error
+/// arm (card `SOURCE-WRONG-ACCEPTANCES`): every pair of the integer types and
+/// `bool` as Lean decides it, and the pairs with a float, which Lean's table has
+/// no type for. The message names both types.
+#[test]
+fn bound_arguments_decide_as_lean_in_calls_and_error_arms() {
+    let file = VectorFile::from_json(include_str!(
+        "../../crates/qcore-core/tests/vectors/scalar_positions.vectors.json"
+    ));
+    let mut pairs: Vec<(ScalarType, ScalarType, bool)> = file
+        .table("bound")
+        .vectors
+        .iter()
+        .map(|row| {
+            let ty = |name| ScalarType::parse(row.str(name)).expect("a scalar type");
+            (ty("declared"), ty("supplied"), row.expected_bool())
+        })
+        .collect();
+    assert_eq!(pairs.len(), 121);
+    for float in FLOATS {
+        for ty in SIGNED.iter().chain(&UNSIGNED).chain(&[ScalarType::Bool]) {
+            pairs.extend([(float, *ty, false), (*ty, float, false)]);
+        }
+        pairs.extend(FLOATS.map(|other| (float, other, float == other)));
+    }
+    assert_eq!(pairs.len(), 169);
+    let recorded = target(PointerWidth::W64);
+    for (declared, supplied, admitted) in pairs {
+        let zero = zero(declared);
+        let externs = format!(
+            "#import std.extern;\nerror Failure {{ Failed; }}\nextern fn q_open(size: i32) -> ptr<mut, u8>;\nextern fn q_seq_{supplied}() -> {supplied};\nextern fn q_expect_{declared}(value: {declared}) -> unit;\nextern fn q_close_{declared}(buffer: ptr<mut, u8>, value: {declared}) -> unit;\nfn main() -> unit effects {{ io, alloc, mut }} {{\n    let n = q_seq_{supplied}();\n"
+        );
+        let call = format!("{externs}    q_expect_{declared}(n);\n    return;\n}}\n");
+        let arm = format!(
+            "{externs}    let a = q_open(1) succeeds true else raise Failure;\n    let b = q_open(2) succeeds false else q_close_{declared}(move a, n) raise Failure;\n    q_close_{declared}(move b, {zero});\n    q_close_{declared}(move a, {zero});\n    return;\n}}\n"
+        );
+        for source in [call, arm] {
+            let compiled = compile_files_for_target(
+                &[SourceFile::new("r07_bound.qr", source.as_str())],
+                &extern_options(),
+                Some(&recorded),
+            );
+            match compiled {
+                Ok(_) => assert!(admitted, "admitted:\n{source}"),
+                Err(errors) => {
+                    assert!(!admitted, "{errors:?}\n{source}");
+                    assert!(
+                        errors.len() == 1
+                            && errors[0].code == "Q024"
+                            && errors[0].message.contains(&format!("`{declared}`"))
+                            && errors[0].message.contains(&format!("`{supplied}`")),
+                        "{errors:?}\n{source}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// The program that was admitted: C converted 300 to 44 at the `u8` parameter.
+#[test]
+fn an_error_arm_does_not_narrow_a_bound_value() {
+    let program = |value: &str| {
+        error_arm_program(ScalarType::U8, "n")
+            .replace("    let a =", &format!("    let n = {value};\n    let a ="))
+    };
+    let compile = |source: String| {
+        compile_files_for_target(
+            &[SourceFile::new("r07_arm.qr", source.as_str())],
+            &extern_options(),
+            None,
+        )
+    };
+    let errors = compile(program("300")).expect_err("an i32 at a u8 parameter");
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert_eq!(errors[0].code, "Q024");
+    // The right type is still passed.
+    let source = error_arm_program(ScalarType::I32, "n")
+        .replace("    let a =", "    let n = 300;\n    let a =");
+    compile(source).expect("an i32 at an i32 parameter");
+}
+
 /// Texts that spell no number are refused at every integer site.
 #[test]
 fn malformed_spellings_are_refused_at_every_integer_site() {

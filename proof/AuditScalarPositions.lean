@@ -13,6 +13,7 @@
 -- limitations under the License.
 
 import QCore.ScalarPositions
+import QCore.Vectors.ScalarPositionsVectors
 #print axioms QCore.ScalarPositions.fieldValue_lit_iff
 #print axioms QCore.ScalarPositions.fieldValue_lit_value
 #print axioms QCore.ScalarPositions.fieldValue_name_same_type
@@ -36,5 +37,11 @@ import QCore.ScalarPositions
 #print axioms QCore.ScalarPositions.outcomeAdmitted_no_target
 #print axioms QCore.ScalarPositions.outcomeAgreement_holds
 #print axioms QCore.ScalarPositions.argumentAdmitted_type
+#print axioms QCore.ScalarPositions.bound_argument_admitted_iff
+#print axioms QCore.ScalarPositions.bound_argument_is_the_argument_rule
+#print axioms QCore.ScalarPositions.bound_argument_fits_the_parameter
 #print axioms QCore.ScalarPositions.decideCompare_bool_is_bool
 #print axioms QCore.ScalarPositions.externAgreement_holds
+
+#print axioms QCore.Vectors.ScalarPositionsVectors.bound_vectors_hold
+#print axioms QCore.Vectors.ScalarPositionsVectors.bound_vectors_count
