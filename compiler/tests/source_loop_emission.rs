@@ -534,8 +534,11 @@ fn the_host_compiler_refuses_the_width_it_does_not_have() {
     assert!(built, "{report}");
     let (built, report) = builds(other);
     assert!(!built);
+    // GCC quotes the message as a C string, `target\'s`; Clang does not.
     assert!(
-        report.contains("usize is the recorded target's"),
+        report
+            .replace("\\'", "'")
+            .contains("usize is the recorded target's"),
         "{report}"
     );
 }
