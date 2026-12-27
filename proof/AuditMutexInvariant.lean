@@ -42,6 +42,8 @@ import QCore.MutexInvariant
 #print axioms QCore.Concurrency.MutexInvariant.release_removes_the_guard
 #print axioms QCore.Concurrency.MutexInvariant.use_fact_requires_a_live_guard
 #print axioms QCore.Concurrency.MutexInvariant.facts_do_not_survive_unlock
+#print axioms QCore.Concurrency.MutexInvariant.a_written_close_ends_every_fact
+#print axioms QCore.Concurrency.MutexInvariant.an_unwritten_close_keeps_the_facts
 
 -- Fixed shape and a single protector
 #print axioms QCore.Concurrency.MutexInvariant.footprint_has_at_most_one_protector
