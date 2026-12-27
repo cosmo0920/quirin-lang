@@ -28,10 +28,11 @@
 //! parenthesis are classified rightly ([`before`]) is a review premise
 //! (trust boundary 28): without types, `(f)(p)->x` is read as a cast of `p->x`
 //! rather than a call through `f`, which records an access more, not less. A
-//! reader that would lose the call asks [`ungrouped_calls_kept`], where `(NAME)` before a pair makes it a call's.
+//! reader that would lose the call asks [`ungrouped_calls_kept`] or
+//! [`ungrouped_with_indices`], where `(NAME)` before a pair makes it a call's.
 //!
-//! Card **UNREAD-MEMBER-SPELLINGS** gives the summary derivation of a declared
-//! body this stream too.
+//! Card **UNREAD-MEMBER-SPELLINGS** gives two more readers this stream: the
+//! summary derivation of a declared body and the condvar census.
 
 use crate::legacy_c::{Token, is_identifier, matching};
 
@@ -181,6 +182,18 @@ pub(crate) fn ungrouped(tokens: Vec<Token>) -> Vec<Token> {
 pub(crate) fn ungrouped_calls_kept(tokens: &[Token]) -> Option<Vec<Token>> {
     let read = ungroup(tokens.to_vec(), true).0;
     (read != tokens).then_some(read)
+}
+
+/// The stream of [`ungrouped_calls_kept`], and for every index into `tokens`,
+/// its end included, the index of the first token kept from there on, so that
+/// marks into the stream stay where they were.
+pub(crate) fn ungrouped_with_indices(tokens: Vec<Token>) -> (Vec<Token>, Vec<usize>) {
+    let end = tokens.len();
+    let (read, origins) = ungroup(tokens, true);
+    let map = (0..=end)
+        .map(|index| origins.partition_point(|origin| *origin < index))
+        .collect();
+    (read, map)
 }
 
 /// The rewritten stream and the index each kept token had in `tokens`.
@@ -351,6 +364,28 @@ mod tests {
                 words.join(" ")
             });
             assert_eq!(read.as_deref(), expected, "{source}");
+        }
+    }
+
+    #[test]
+    fn every_index_keeps_its_place() {
+        for source in [
+            "a; (*p).f = (q)->g; b;",
+            "a; ((p)->f)(1); (&s)->f; b;",
+            "a; p->f; b;",
+            "",
+        ] {
+            let tokens = tokenize_with_conditionals(source).0;
+            let (read, map) = ungrouped_with_indices(tokens.clone());
+            assert_eq!(map.len(), tokens.len() + 1, "{source}");
+            assert_eq!(map.last(), Some(&read.len()), "{source}");
+            assert!(map.is_sorted(), "{source}");
+            // A name is found where the map sends it.
+            for (index, token) in tokens.iter().enumerate() {
+                if is_identifier(&token.text) {
+                    assert_eq!(read[map[index]].text, token.text, "{source}");
+                }
+            }
         }
     }
 

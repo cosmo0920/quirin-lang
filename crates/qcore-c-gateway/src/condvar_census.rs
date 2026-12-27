@@ -54,7 +54,9 @@
 //!
 //! Objects are **field-keyed**: `&test.mutex` and `&test->mutex` are the key
 //! `tail_pause_test.mutex` when `test` is declared `struct tail_pause_test`.
-//! A base that is not a declared plain identifier gives no key.
+//! A base that is not a declared plain identifier gives no key. Redundant
+//! parentheses around a place are removed first ([`crate::grouped_place`]), so
+//! `(b)->result` and `(v->cond)` are read as `b->result` and `v->cond`.
 //!
 //! # Fail-closed
 //!
@@ -514,6 +516,10 @@ fn scan(files: &[CensusFile]) -> (Vec<FileScan>, Vec<Definition>) {
     let mut definitions = Vec::new();
     for (file, source) in files.iter().enumerate() {
         let (raw, marks) = tokenize_with_conditionals(&source.text);
+        // Card CONDVAR-CENSUS-PARENTHESISED-PLACES: `(p)->f`, `(p->f)` and
+        // `(*p).f` are read as `p->f`, a call through a grouped field
+        // included. `plain[i]` is raw token `i`'s index in the read stream.
+        let (raw, plain) = crate::grouped_place::ungrouped_with_indices(raw);
         // The tokenizer emits one-character punctuators; merge the operators
         // this reader matches (`->`, `==`, `!=`, `<=`, `>=`, `&&`, `||`, `++`,
         // `--` and the compound assignments). `map[i]` is raw token `i`'s index
@@ -559,7 +565,13 @@ fn scan(files: &[CensusFile]) -> (Vec<FileScan>, Vec<Definition>) {
             }
         }
         map.push(tokens.len());
-        let at = |raw_index: usize| map.get(raw_index).copied().unwrap_or(tokens.len());
+        let at = |raw_index: usize| {
+            plain
+                .get(raw_index)
+                .and_then(|index| map.get(*index))
+                .copied()
+                .unwrap_or(tokens.len())
+        };
         let mut groups = Vec::new();
         let mut open: Vec<usize> = Vec::new();
         for mark in &marks {
