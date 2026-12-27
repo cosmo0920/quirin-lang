@@ -41,6 +41,10 @@
 //! on observing more than one.
 #![cfg(any(target_os = "linux", target_os = "macos"))]
 
+/// The creation record against the new worker's lines (card
+/// `OBS-REORDERING-SPAWN-RECORD`).
+#[path = "obs_reordering/creation_record.rs"]
+mod creation_record;
 #[path = "../../tests/support/diagnostic_sink.rs"]
 mod diagnostic_sink;
 /// Lines written by workers that other workers created (card
