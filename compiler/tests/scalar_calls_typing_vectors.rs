@@ -33,6 +33,12 @@
 //! compared the same way. Its programs raise by themselves, so they need no
 //! throwing twin.
 //!
+//! `scalar_calls_admission.vectors.json` holds recursive programs. Its `runs_*`
+//! tables are runs as above. Its other tables ask whether the module is published,
+//! as a library or with an entry, which `QCore.ScalarCallsAdmission` decides:
+//! `admit_library` and `observe_admitted` must give the same answer for the same
+//! reason, and the whole compiler must accept exactly the admitted modules.
+//!
 //! What this does **not** establish: that the Rust functions compute the Lean
 //! ones outside these rows (a sample, not a proof), or anything about the
 //! emitted C.
@@ -884,17 +890,149 @@ fn accepted_programs_can_reach_the_step_and_call_bounds() {
     assert_eq!(doubling(None), "scalar call count bound exceeded");
 }
 
-/// Recursion is outside the fragment: Lean's `check` refuses a cycle
-/// (`recursion_is_outside_the_fragment`), and the compiler admits one whose
-/// closed run stays within its bounds.
+fn lowered(source: &str) -> sc::Checked {
+    let parsed = parse_source_program(source).unwrap();
+    sc::check(source_scalar_calls::lower(&parsed).unwrap().program).unwrap()
+}
+
+/// `recursion_reaches_the_nesting_bound` and `the_measure_rule_is_needed`: too deep
+/// for a vector row, which Lean decides under its default recursion limit.
 #[test]
-fn bounded_recursion_is_outside_the_fragment() {
-    let program = Program {
-        functions: vec![plain(vec![], Type::I32, vec![], End::Return(Some(call(0))))],
-        records: Vec::new(),
+fn recursion_reaches_the_nesting_bound_as_in_lean() {
+    let depth = |source: &str, entry, arguments: &[i128]| {
+        let refusal = lowered(source).invoke(entry, arguments).unwrap_err();
+        assert_eq!(refusal.message, "scalar call depth exceeded", "{source}");
     };
-    let checked = sc::check(program).unwrap();
-    assert_eq!(checked.recursive(), &BTreeSet::from([0]));
-    let refusal = checked.observe_admitted(0).unwrap_err();
+    depth("fn f() -> i32 { return f(); }", 0, &[]);
+    let mutual = "fn f() -> i32 { return g(); }\nfn g() -> i32 { return f(); }";
+    depth(mutual, 1, &[]);
+
+    let sum = |cap: &str| {
+        let row = "effects { throws<ArithmeticError> }";
+        format!(
+            "fn sum(n: u8) -> u8 {row} {{ {cap} match less(n) {{
+               Result::Ok {{ value: m }} => {{ let s = sum(n - 1)?; return n + s; }}
+               Result::Err {{ error: e }} => {{ return 0; }} }} }}
+             fn less(n: u8) -> u8 {row} {{ return n - 1; }}
+             fn top(n: u8) -> u8 {row} {{ return n + 193; }}"
+        )
+    };
+    depth(&sum(""), 0, &[200]);
+    assert!(lowered(&sum("")).admit_library().is_err());
+    let capped = lowered(&sum("top(n)?;"));
+    assert_eq!(capped.admit_library(), Ok(()));
+    let raised = Outcome::Raised(ArithmeticError::Overflow);
+    assert_eq!(capped.invoke(0, &[200]), Ok(raised));
+}
+
+/// `QCore.ScalarCallsAdmission.a_cycle_counts_once`, at the route's bound: a chain
+/// of 63 functions may end in a cycle of two, and one of 64 may not.
+#[test]
+fn a_cycle_counts_once_in_the_longest_chain() {
+    let chain = |n: usize| {
+        let to = |f| plain(vec![], Type::I32, vec![], End::Return(Some(call(f))));
+        let mut functions = (1..=n).map(to).collect::<Vec<_>>();
+        functions.extend([to(n + 1), to(n)]);
+        sc::check(Program {
+            functions,
+            records: vec![],
+        })
+    };
+    assert_eq!(chain(63).unwrap().recursive(), &BTreeSet::from([63, 64]));
+    let refusal = chain(64).unwrap_err();
     assert_eq!(refusal.message, "scalar call depth exceeded");
+}
+
+fn admission_vectors() -> VectorFile {
+    let file = VectorFile::from_json(include_str!(
+        "../../crates/qcore-core/tests/vectors/scalar_calls_admission.vectors.json"
+    ));
+    assert_eq!(file.lean_module, "QCore.ScalarCallsAdmission");
+    file
+}
+
+#[test]
+fn recursive_runs_match_the_lean_decision() {
+    let mut file = admission_vectors();
+    file.tables.retain(|table| table.name.starts_with("runs"));
+    let tally = compare_runs(&file, false);
+    assert_eq!(tally, BTreeMap::from([("raised", 4), ("returned", 15)]));
+}
+
+/// Every module to publish: the core rule against Lean's, for the same reason, and
+/// the whole compiler on the rendered source.
+#[test]
+fn admission_matches_the_lean_decision() {
+    let mut file = admission_vectors();
+    file.tables.retain(|table| !table.name.starts_with("runs"));
+    let mut mismatches = Vec::new();
+    let mut tally = BTreeMap::new();
+    let mut compiled = 0;
+    for row in file.tables.iter().flat_map(|table| &table.vectors) {
+        let (program, target) = (program(row), target(row));
+        let want = row.expected_ctor().ctor;
+        *tally.entry(want.to_owned()).or_insert(0) += 1;
+        let entry = row.ctor("entry");
+        let entry = (entry.ctor == "some").then(|| index(entry.arg_int(0, &row.id)));
+
+        let decided = match (
+            sc::check_for_target(program.clone(), target.as_ref()),
+            entry,
+        ) {
+            (Err(_), _) => "refused",
+            (Ok(checked), None) => match checked.admit_library() {
+                Ok(()) => "admitted",
+                Err(_) => "library",
+            },
+            (Ok(checked), Some(entry)) => match checked.observe_admitted(entry) {
+                Ok(_) => "admitted",
+                Err(e) if e.message.contains("the closed entry run never invokes it") => {
+                    "unreached"
+                }
+                Err(_) => "run",
+            },
+        };
+        let source = render(&program, entry.is_none());
+        if decided != want {
+            mismatches.push(format!("{}: {decided}, Lean {want}\n{source}", row.id));
+        }
+
+        let parsed = parse_source_program(&source).unwrap();
+        match source_scalar_calls::lower(&parsed) {
+            Ok(lowered) => assert_eq!(lowered.program, program, "{}\n{source}", row.id),
+            Err(error) => assert_eq!(want, "refused", "{}: {error:?}\n{source}", row.id),
+        }
+        // A module of one function with a record is `source.buffer.v1`'s.
+        let elsewhere = !program.records.is_empty() && program.functions.len() == 1;
+        if elsewhere || !source_scalar_calls::has_scalar_calls(&parsed) {
+            continue;
+        }
+        compiled += 1;
+        let options = CompileOptions {
+            entry: entry.map(|entry| format!("f{entry}")),
+            ..CompileOptions::default()
+        };
+        let module = compile_files_for_target(
+            &[SourceFile::new("fragment.qr", source.as_str())],
+            &options,
+            target.as_ref(),
+        );
+        if module.is_ok() != (want == "admitted") {
+            let errors = module.err();
+            mismatches.push(format!(
+                "{}: compiled {errors:?}, Lean {want}\n{source}",
+                row.id
+            ));
+        }
+    }
+    report(&mismatches, tally.values().sum());
+    let counts = [
+        ("admitted", 63),
+        ("library", 119),
+        ("refused", 17),
+        ("run", 12),
+        ("unreached", 29),
+    ];
+    assert_eq!(tally, counts.map(|(kind, n)| (kind.to_owned(), n)).into());
+    assert_eq!(compiled, 237);
 }

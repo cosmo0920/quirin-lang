@@ -33,8 +33,10 @@ structure Module where
 def decideModule (c : Module) : Outcome :=
   decideIn ⟨c.target, c.records⟩ c.program c.entry c.arguments
 
-theorem decideModule_never_stuck (c : Module) :
-    decideModule c ≠ .stuck ∧ decideModule c ≠ .depth := decideIn_never_stuck _ _ _ _
+theorem decideModule_never_stuck (c : Module) : decideModule c ≠ .stuck ∧
+    (decideModule c = .depth →
+      ∃ tp, check ⟨c.target, c.records⟩ c.program = some tp ∧ recurs tp c.entry = true) :=
+  decideIn_never_stuck _ _ _ _
 
 /-- Record 0 holds eight records of 32 fields, then `extra` more fields. -/
 def wide (extra : Nat) : Module :=

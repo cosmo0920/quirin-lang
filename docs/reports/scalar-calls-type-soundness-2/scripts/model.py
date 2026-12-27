@@ -300,11 +300,13 @@ class Checker:
 
     def run(self, f, args):
         self.steps, self.calls, self.invoked = MAX_STEPS, MAX_CALLS, set()
+        self.deepest = 0
         return self.invoke(f, args, 0)
 
     def invoke(self, f, args, depth):
         if depth > MAX_DEPTH:
             raise Stop("depth")
+        self.deepest = max(self.deepest, depth)
         if self.calls == 0:
             raise Stop("calls")
         self.calls -= 1
@@ -371,6 +373,148 @@ class Checker:
         a = 0 if e[3][0] is None else value(e[3][0])
         r = arith(self.target, e[1], e[2], a, value(e[4][0]))
         return fails(r) if isinstance(r, str) else r
+
+
+class Unmeasured(Exception):
+    pass
+
+
+class Measure:
+    """The termination measure: the frames a function needs for any arguments."""
+
+    def __init__(self, checked):
+        self.c, self.n = checked, len(checked.program)
+
+    def guard(self, f):
+        """What `f` computes from its first parameter, as (kind, constant)."""
+        b = self.c.typed[f]
+        if b[0] != "ret" or b[2] is None or b[2][0] != "binary":
+            return None
+        _, op, _, (a, x), (b, y) = b[2]
+        n = ("slot", 0)
+        if op == "add" and a == n:
+            return None if y is None else ("add", y)
+        if op == "add" and b == n:
+            return None if x is None else ("add", x)
+        if op == "sub" and a == n:
+            return None if y is None else ("sub", y)
+        return ("divisor", x) if op in ("div", "rem") and b == n and x is not None else None
+
+    def narrowed(self, f, args, slot, limit, span):
+        """`span` once the call `f(args)` completed."""
+        g = self.guard(f)
+        if g is None or args != [("slot", slot)]:
+            return span
+        (low, high), (least, most), (kind, c) = span, limit, g
+        if kind == "divisor":
+            return (1 if low == 0 else low, -1 if high == 0 else high)
+        c = c if kind == "add" else -c
+        return max(low, least - c), min(high, most - c)
+
+    def own(self, f):
+        bounds = []
+        for slot, ty in enumerate(self.c.program[f][1]):
+            if is_record(ty) or ty in ("bool", "isize", "usize"):
+                continue
+            limit, sites = limits(None, ty), []
+
+            def lowered(args):
+                a = args[slot]
+                if a[0] == "binary" and a[1] == "sub" and a[3][0] == ("slot", slot):
+                    return a[4][1] or 0
+                return 0
+
+            def expr(e, span):
+                if e[0] in ("call", "try"):
+                    for x in e[2]:
+                        expr(x, span)
+                    if e[1] == f:
+                        sites.append((lowered(e[2]), *span))
+                elif e[0] == "construct":
+                    for x in e[1]:
+                        expr(x, span)
+                elif e[0] == "binary":
+                    for x, _ in e[3:]:
+                        if x is not None:
+                            expr(x, span)
+                elif e[0] == "compare":
+                    expr(e[2], span)
+                    expr(e[3], span)
+                elif e[0] in ("convert", "field"):
+                    expr(e[-1], span)
+
+            def block(b, span):
+                for s in b[1]:
+                    e = s[-1]
+                    expr(e, span)
+                    if e[0] == "try":
+                        span = self.narrowed(e[1], e[2], slot, limit, span)
+                if b[0] == "ret" and b[2] is not None:
+                    expr(b[2], span)
+                if b[0] == "handle":
+                    expr(("call", b[2], b[3]), span)
+                    block(b[4], self.narrowed(b[2], b[3], slot, limit, span))
+                    block(b[5], span)
+
+            block(self.c.typed[f], limit)
+
+            def frames(step, low, high):
+                if step < 1 or high < low or low - step < limit[0]:
+                    raise Unmeasured
+                return (high - low) // step + 2
+
+            try:
+                for site in sites:
+                    frames(*site)
+                steps, lows, highs = zip(*sites)
+                bounds.append(frames(min(steps), min(lows), max(highs)))
+            except Unmeasured:
+                pass
+        if not bounds:
+            raise Unmeasured
+        return min(bounds)
+
+    def depth(self, f):
+        others = set(self.c.graph[f]) - {f}
+        if any(f in self.c.reach[g] for g in others):
+            raise Unmeasured
+        own = self.own(f) if f in self.c.graph[f] else 1
+        if own > MAX_DEPTH:
+            raise Unmeasured
+        total = own + max(map(self.depth, others), default=0)
+        if total > MAX_DEPTH:
+            raise Unmeasured
+        return total
+
+    def holds(self, functions):
+        try:
+            for f in functions:
+                self.depth(f)
+        except Unmeasured:
+            return False
+        return True
+
+
+def admit(target, records, program, entry):
+    """The admission of an executable, or of a library when `entry` is None."""
+    try:
+        c = Checker(target, records, program)
+    except Refused:
+        return "refused"
+    every, measure = range(len(program)), Measure(c)
+    cyclic = {f for f in every if c.recursive(f)}
+    if entry is None:
+        return "admitted" if not cyclic or measure.holds(every) else "library"
+    if program[entry][1]:
+        return "run"
+    try:
+        c.run(entry, [])
+    except Stop as stop:
+        if stop.args[0] != "raised":
+            return "run"
+    left = cyclic - c.invoked
+    return "admitted" if measure.holds(
+        f for f in every if f not in c.invoked and c.reach[f] & left) else "unreached"
 
 
 def decide(target, records, program, entry, args):

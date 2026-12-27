@@ -13,8 +13,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-"""Generate scalar_calls_constructs.vectors.json (card SCALAR-CALLS-TYPE-SOUNDNESS,
-second slice).
+"""Generate scalar_calls_constructs.vectors.json and scalar_calls_admission.vectors.json
+(card SCALAR-CALLS-TYPE-SOUNDNESS, second slice).
 
 A row is a `QCore.ScalarCallsConstructs.Module`: a program with typed errors,
 records or both, an entry and its arguments; `expected` is `model.py`'s decision.
@@ -24,14 +24,20 @@ Tables: `uses_*` every way to use a call against every callee and caller row
 `throwing_*` and `records_*` hand-picked boundaries; `random_*` generated
 accepted programs; `edited_*` one edit away from one of those.
 
-Usage: python3 make_vectors.py > <vectors.json>   (deterministic)
+The admission file holds recursive programs: `runs_*` are runs as above; a row of
+the other tables names an entry, or none for a library, and expects the admission.
+`guards_*` crosses the parts of a measured function, `rules_*` is hand-picked,
+`cyclic_*` is generated.
+
+Usage: python3 make_vectors.py constructs|admission > <vectors.json>   (deterministic)
 """
 
 import json
 import random
 import sys
 
-from model import MAX_FIELDS, UNIT, decide, is_record, j_module, cons
+from model import (MAX_FIELDS, UNIT, Checker, Refused, Stop, admit, cons, decide, is_record,
+                   j_module, option)
 
 INTS = ["i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64"]
 QUIET, THROWS, MUT, BOTH = (False, False), (True, False), (False, True), (True, True)
@@ -362,8 +368,8 @@ def record_rows():
 
 # Generated programs ---------------------------------------------------------
 
-def random_module(rng):
-    """Type-directed, so most are accepted. Calls go to later functions."""
+def random_module(rng, cyclic=False):
+    """Type-directed, so most are accepted. Calls go to later functions, or to any."""
     pool = ["bool", "i32", "i32", "u8", "i64"]
     records = [[(n, rng.choice(pool)) for n in range(rng.randrange(1, 4))]]
     records.append([(n + 4, rng.choice(pool + [P, P])) for n in range(rng.randrange(1, 4))])
@@ -393,7 +399,7 @@ def random_module(rng):
         slots = [("slot", i) for i, t in enumerate(env) if t == ty]
         reads = [("field", ("slot", i), p) for i, t in enumerate(env) if is_record(t)
                  for p in paths(t, ty)]
-        callees = [g for g in range(f + 1, count) if sigs[g][2] == ty and
+        callees = [g for g in range(0 if cyclic else f + 1, count) if sigs[g][2] == ty and
                    (throws or not (sigs[g][0] and sigs[g][0][0]))]
         choices = ["slot"] * (3 * bool(slots)) + ["read"] * (4 * bool(reads))
         if callees and depth:
@@ -446,7 +452,7 @@ def random_module(rng):
                 ty = rng.choice(kinds)
                 body.append(("bind", rng.choice([None, ty]), expr(ty, env, f, 2)))
                 env.append(ty)
-        matched = [g for g in range(f + 1, count) if sigs[g][0] and sigs[g][0][0] and
+        matched = [g for g in range(0 if cyclic else f + 1, count) if sigs[g][0] and sigs[g][0][0] and
                    sigs[g][2] != UNIT]
         if matched and depth and rng.random() < 0.6:
             g = rng.choice(matched)
@@ -590,7 +596,278 @@ def emit(module, lean_module, tables):
     print(sum(tally.values()), "rows:", dict(sorted(tally.items())), file=sys.stderr)
 
 
-def main():
+# Recursion --------------------------------------------------------------------
+
+def question(ident, target, records, program, entry):
+    return {"id": ident,
+            "input": {**j_module(target, records, program), "entry": option(entry)},
+            "expected": admit(target, records, program, entry)}
+
+
+def guard_function(ty, kind, c):
+    e = {"n+c": ("binary", "add", S0, ("int", c)), "c+n": ("binary", "add", ("int", c), S0),
+         "n-c": ("binary", "sub", S0, ("int", c)), "c-n": ("binary", "sub", ("int", c), S0),
+         "c/n": ("binary", "div", ("int", c), S0), "c%n": ("binary", "rem", ("int", c), S0),
+         "n/c": ("binary", "div", S0, ("int", c)), "n": S0}[kind]
+    return (THROWS, [ty], ty, ret(e))
+
+
+def descent(ty, step, base, cap=None, where="before"):
+    """Function 0 calls itself with `n - step` where `base` completes; `cap` is
+    called around that."""
+    down = ("try", 0, ("binary", "sub", S0, ("int", step)))
+    capped = [("discard", ("try", 2, S0))] if cap else []
+    ok = ret(("slot", 1), *capped, ("discard", down)) if where == "inside" else \
+        ret(("slot", 1), ("discard", down), *capped) if where == "after" else ret(down)
+    err = ret(down) if where == "error arm" else ret(ZERO)
+    program = [(THROWS, [ty], ty, ("handle", capped if where == "before" else [], 1, [S0], True,
+                                   ok, err)),
+               guard_function(ty, *base)]
+    return program + ([guard_function(ty, *cap)] if cap else [])
+
+
+def guard_rows():
+    n = 0
+    for ty, cap in (("u8", ("n+c", 193)), ("i8", ("n+c", 65)), ("i32", ("n+c", 2147483585)),
+                    ("u8", None), ("i8", None)):
+        # A signed measure needs a guard well above the least value.
+        first = {"u8": 1, "i8": 126, "i32": 2147483646}[ty]
+        for step in (0, 1, 2, 5):
+            for base in (("n-c", first), ("n-c", first + 1), ("c/n", 1), ("c%n", 7)):
+                yield question(f"guard_{n}", None, [], descent(ty, step, base, cap), None)
+                n += 1
+    for kind, c in (("n+c", 193), ("n+c", 192), ("n+c", 194), ("c+n", 193), ("c-n", 62),
+                    ("n/c", 1), ("n", 0)):
+        yield question(f"guard_{n}", None, [], descent("u8", 1, ("n-c", 1), (kind, c)), None)
+        n += 1
+    for base in (("n+c", 0), ("c-n", 9), ("n/c", 2), ("n", 0), ("n-c", 0)):
+        yield question(f"guard_{n}", None, [], descent("u8", 1, base, ("n+c", 193)), None)
+        n += 1
+    for where in ("inside", "after", "error arm"):
+        yield question(f"guard_{n}", None, [],
+                       descent("u8", 1, ("n-c", 1), ("n+c", 193), where), None)
+        n += 1
+
+
+def rule_rows():
+    capped, open_ = descent("u8", 1, ("n-c", 1), ("n+c", 200)), descent("u8", 1, ("n-c", 1))
+    one, cap = capped[1], capped[2]
+
+    def moved(program, by):
+        """The program with every callee renumbered."""
+        def go(x):
+            if isinstance(x, tuple) and x and x[0] in ("call", "try"):
+                return (x[0], x[1] + by, *map(go, x[2:]))
+            if isinstance(x, tuple) and x and x[0] == "handle":
+                return (x[0], go(x[1]), x[2] + by, *map(go, x[3:]))
+            return type(x)(map(go, x)) if isinstance(x, (tuple, list)) else x
+        return [go(f) for f in program]
+
+    def main(e=ZERO, *body, r=None):
+        return (r, [], "i32", ret(e, *body))
+
+    def calling(f, n):
+        return main(ZERO, ("discard", ("try", f, ("int", n))), r=THROWS)
+
+    def two(body, params=("u8", "u8")):
+        return [(THROWS, list(params), "u8", body), one, cap]
+
+    down = ("binary", "sub", S0, ONE)
+    even_odd = [(None, ["u32"], "bool", ("handle", [], 2, [S0], True, ret(("call", 1, S1)),
+                                         ret(("bool", True)))),
+                (None, ["u32"], "bool", ("handle", [], 2, [S0], True, ret(("call", 0, S1)),
+                                         ret(("bool", False)))),
+                (THROWS, ["u32"], "u32", ret(down))]
+    shifted, shifted_open = moved(capped, 1), moved(open_, 1)
+    guarded = [("discard", ("try", 1, S0)), ("discard", ("try", 2, S0))]
+    wide = descent("u8", 1, ("n-c", 1), ("n+c", 193))
+    leaf = (None, [], UNIT, ret())
+    noisy = (THROWS, ["u8"], "u8", ret(cap[3][2], ("discard", ("call", 3))))
+    rows = [
+        ("library_capped", capped, None),
+        ("library_uncapped", open_, None),
+        ("library_self_call", [(None, [], "i32", ret(("call", 0)))], None),
+        ("library_mutual", even_odd, None),
+        ("library_acyclic", [one], None),
+        ("library_one_of_two_unmeasured", capped + [(None, [], "i32", ret(("call", 3)))], None),
+        ("library_64_frames", wide, None),
+        ("library_64_frames_under_a_caller",
+         moved(wide, 1)[:0] + [main(ZERO, ("discard", ("try", 1, ONE)), r=THROWS)] + moved(wide, 1),
+         None),
+        ("library_guard_with_a_callee", [*wide[:2], noisy, leaf], None),
+        ("statement_guards", [(THROWS, ["u8"], "u8", ret(("try", 0, down), *guarded)), one, cap],
+         None),
+        ("statement_guard_bound",
+         [(THROWS, ["u8"], "u8", ret(("try", 0, down), let(("try", 1, S0)), let(("try", 2, S0)))),
+          one, cap], None),
+        ("guard_nested_in_an_operation",
+         [(THROWS, ["u8"], "u8", ret(("try", 0, down), let(("binary", "add", ("try", 1, S0), ONE)),
+                                     guarded[1])), one, cap], None),
+        ("guard_not_propagated_result_of_another_slot",
+         two(ret(("try", 0, down, S1), ("discard", ("try", 1, S1)), guarded[1])), None),
+        ("guard_on_a_copy",
+         [(THROWS, ["u8"], "u8", ret(("try", 0, down), let(S0), ("discard", ("try", 1, S1)),
+                                     guarded[1])), one, cap], None),
+        ("lowers_a_copy",
+         [(THROWS, ["u8"], "u8", ret(("try", 0, ("binary", "sub", S1, ONE)), let(S0), *guarded)),
+          one, cap], None),
+        ("lowered_before_the_call",
+         [(THROWS, ["u8"], "u8", ret(("try", 0, S1), let(down), *guarded)), one, cap], None),
+        ("lowered_twice",
+         [(THROWS, ["u8"], "u8", ret(("try", 0, ("binary", "sub", down, ONE)), *guarded)),
+          one, cap], None),
+        ("lowered_by_a_constant_operation",
+         [(THROWS, ["u8"], "u8", ret(("try", 0, ("binary", "sub", S0, ("binary", "sub", ("int", 3),
+                                                                       ("int", 2)))), *guarded)),
+          one, cap], None),
+        ("lowered_by_a_parameter",
+         two(ret(("try", 0, ("binary", "sub", S0, S1), S1), *guarded)), None),
+        ("second_parameter_measures",
+         [(THROWS, ["bool", "u8"], "u8", ret(("try", 0, S0, ("binary", "sub", S1, ONE)),
+                                             ("discard", ("try", 1, S1)),
+                                             ("discard", ("try", 2, S1)))), one, cap], None),
+        ("parameters_swapped", two(ret(("try", 0, S1, down), *guarded)), None),
+        ("second_call_not_lowered",
+         [(THROWS, ["u8"], "u8", ret(("binary", "add", ("try", 0, down), ("try", 0, S0)),
+                                     *guarded)), one, cap], None),
+        ("two_calls_two_steps",
+         [(THROWS, ["u8"], "u8", ret(("binary", "add", ("try", 0, down),
+                                      ("try", 0, ("binary", "sub", S0, ("int", 3)))),
+                                     *guarded, ("discard", ("try", 3, S0)))), one, cap,
+          guard_function("u8", "n-c", 3)], None),
+        ("two_calls_one_step_unguarded",
+         [(THROWS, ["u8"], "u8", ret(("binary", "add", ("try", 0, down),
+                                      ("try", 0, ("binary", "sub", S0, ("int", 3)))), *guarded)),
+          one, cap], None),
+        ("call_in_its_own_argument",
+         [(THROWS, ["u8"], "u8", ret(("try", 0, ("binary", "sub", S0, ("try", 0, down))),
+                                     *guarded)), one, cap], None),
+        ("matched_self_call",
+         [(THROWS, ["u8"], "u8", ("handle", guarded, 0, [down], True, ret(S1), ret(S0))),
+          one, cap], None),
+        ("usize_is_no_measure", descent("usize", 1, ("n-c", 1), ("n+c", 4294967240)), None, "w32"),
+        ("run_mutual", [main(ONE, ("discard", ("call", 1, ("int", 4)))), *moved(even_odd, 1)], 0),
+        ("run_never_reaches", [main(), *shifted], 0),
+        ("run_never_reaches_unmeasured", [main(), *shifted_open], 0),
+        ("run_reaches_capped", [calling(1, 3), *shifted], 0),
+        ("run_reaches_uncapped", [calling(1, 3), *shifted_open], 0),
+        ("run_raises", [calling(1, 200), *shifted], 0),
+        ("run_faults", [main(("binary", "div", ONE, ("call", 1))), (None, [], "i32", ret(ZERO)),
+                        *moved(capped, 2)], 0),
+        ("run_entry_with_a_parameter", capped, 0),
+        ("run_acyclic", [main(ONE)], 0),
+        ("run_leaves_a_mutual_cycle", [main(), *moved(even_odd, 1)], 0),
+        ("run_leaves_a_caller_of_a_cycle",
+         [calling(2, 1), (THROWS, ["u8"], "u8", ret(("try", 2, S0))), *moved(open_, 2)], 0),
+        ("run_leaves_a_caller_of_an_unreached_cycle",
+         [main(), (THROWS, ["u8"], "u8", ret(("try", 2, S0))), *moved(open_, 2)], 0),
+        ("run_leaves_one_cycle", [calling(1, 2), *shifted_open, *moved(open_, 3)], 0),
+        ("run_leaves_one_measured_cycle", [calling(1, 2), *shifted_open, *moved(capped, 3)], 0),
+        ("run_through_records",
+         [main(field(("call", 1, box(point(("int", 3)))), 2, 0)),
+          (None, [Q], Q, ("handle", [("write", 0, [3], ("bool", False))], 2, [field(S0, 2, 0)],
+                          True, ret(("call", 1, box(point(ZERO), field(S0, 3)))), ret(S0))),
+          (THROWS, ["i32"], "i32", ret(("binary", "div", ONE, S0)))], 0),
+        ("cycle_writes_under_a_row_without_mut",
+         [(QUIET, [], UNIT, ret(("call", 1))),
+          (None, [], UNIT, ret(("call", 0), let(point(ONE)), write(0, [0], ZERO)))], None),
+        ("cycle_writes_under_rows_with_mut",
+         [(MUT, [], UNIT, ret(("call", 1))),
+          (None, [], UNIT, ret(("call", 0), let(point(ONE)), write(0, [0], ZERO)))], None),
+        ("cycle_calls_a_writer_under_a_row_without_mut",
+         [(None, [], UNIT, ret(("call", 1))), (QUIET, [], UNIT, ret(("call", 0), let(("call", 2)))),
+          (None, [], "i32", ret(field(S0, 0), let(point(ONE)), write(0, [0], ZERO)))], None),
+    ]
+    for name, program, entry, *target in rows:
+        yield question(name, target[0] if target else None, PAIRS, program, entry)
+
+
+def run_rows():
+    u32 = "u32"
+    down = ("binary", "sub", S0, ONE)
+    minus = (THROWS, [u32], u32, ret(down))
+    fact = [(None, [u32], u32, ("handle", [], 1, [S0], True,
+                                ret(("binary", "mul", S0, ("call", 0, S1))), ret(ONE))), minus]
+    fib = [(None, [u32], u32, ("handle", [], 1, [S0], True,
+                               ("handle", [], 1, [S1], True,
+                                ret(("binary", "add", ("call", 0, S1), ("call", 0, S2))), ret(S0)),
+                               ret(S0))), minus]
+    raising = [(THROWS, ["i32"], "i32", ret(("try", 0, down),
+                                            let(("binary", "div", ("int", 6), S0))))]
+    caught = [(THROWS, ["i32"], "i32", ("handle", [let(("binary", "rem", ("int", 6), S0))], 0,
+                                        [down], True, ret(S2),
+                                        ret(("binary", "add", S0, S1))))]
+    parity = [(None, [u32], "bool", ("handle", [], 2, [S0], True, ret(("call", 1, S1)),
+                                     ret(("bool", True)))),
+              (None, [u32], "bool", ("handle", [], 2, [S0], True, ret(("call", 0, S1)),
+                                     ret(("bool", False)))), minus]
+    record = [(None, [u32], P, ("handle", [], 1, [S0], True,
+                                ret(S2, let(("call", 0, S1)),
+                                    write(2, [0], ("binary", "add", field(S2, 0), ("int", 2)))),
+                                ret(point(ZERO)))), minus]
+    for name, program, inputs in (("factorial", fact, (0, 1, 5, 7)), ("fibonacci", fib, (0, 1, 5)),
+                                  ("raising", raising, (0, 1, 4)), ("caught", caught, (0, 1, 3)),
+                                  ("parity", parity, (0, 3, 6)), ("record", record, (0, 1, 4))):
+        for n in inputs:
+            yield row(f"{name}_{n}", None, PAIRS, program, 0, [n])
+
+
+def short_run(m, args):
+    """Whether Lean can decide the run within its default recursion limit."""
+    try:
+        c = Checker(*m[:3])
+        c.run(m[3], args)
+    except Refused:
+        return True
+    except Stop:
+        pass
+    return c.deepest <= 8 and c.steps > 100000 - 150
+
+
+def cyclic_rows():
+    rng = random.Random(20261229)
+    rows, seen, tally = [], set(), {}
+    quota = {"refused": 15, "library": 25, "admitted": 25, "run": 10, "unreached": 25}
+    while sum(tally.values()) < sum(quota.values()):
+        m = random_module(rng, True)
+        if rng.random() < 0.5:  # A closed entry, so that a run is not refused for its arguments.
+            m = (*m[:2], [(m[2][0][0], [], "i32", ret(ONE)), *m[2][1:]], 0, [])
+        else:
+            m = (*m[:3], None, [])
+        if rng.random() < 0.3:
+            m = edit(rng, *m)
+        if len(repr(m[2])) > 1300 or repr(m) in seen or m[3] == 0 and not short_run(m, []):
+            continue
+        kind = admit(*m[:4])
+        if kind != "refused" and not any(
+                map(Checker(*m[:3]).recursive, range(len(m[2])))) and rng.random() < 0.95:
+            continue
+        if tally.get(kind, 0) >= quota[kind]:
+            continue
+        tally[kind] = tally.get(kind, 0) + 1
+        seen.add(repr(m))
+        rows.append(question(f"cyclic_{len(rows)}", *m[:4]))
+    return rows
+
+
+def admission():
+    tables = []
+
+    def chunked(name, rows, size, *signature):
+        rows = list(rows)
+        for n, i in enumerate(range(0, len(rows), size)):
+            tables.append(table(f"{name}_{n}", *signature, rows[i:i + size]))
+
+    ask = ("decideAdmission", "Question", "Admission", "ctor")
+    chunked("runs", run_rows(), 20, "ScalarCallsConstructs.decideModule",
+            "ScalarCallsConstructs.Module", "ScalarCallsTyping.Outcome", "nat")
+    chunked("guards", guard_rows(), 20, *ask)
+    chunked("rules", rule_rows(), 20, *ask)
+    chunked("cyclic", cyclic_rows(), 20, *ask)
+    emit("scalar_calls_admission", "ScalarCallsAdmission", tables)
+
+
+def constructs():
     tables = []
 
     def chunked(name, rows, size):
@@ -610,4 +887,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    {"constructs": constructs, "admission": admission}[sys.argv[1]]()

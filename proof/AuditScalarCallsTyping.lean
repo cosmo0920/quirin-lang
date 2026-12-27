@@ -89,9 +89,8 @@ import QCore.Vectors.ScalarCallsTypingVectors
 #print axioms QCore.ScalarCallsTyping.records_are_values
 #print axioms QCore.ScalarCallsTyping.untyped_terms_get_stuck
 #print axioms QCore.ScalarCallsTyping.a_forbidden_write_gets_stuck
-#print axioms QCore.ScalarCallsTyping.recursion_is_outside_the_fragment
-#print axioms QCore.ScalarCallsTyping.chain_bound
 #print axioms QCore.ScalarCallsTyping.recursion_reaches_the_nesting_bound
+#print axioms QCore.ScalarCallsTyping.chain_bound
 #print axioms QCore.ScalarCallsTyping.defective_programs_are_refused
 #print axioms QCore.ScalarCallsTyping.bounds_stop_the_run
 

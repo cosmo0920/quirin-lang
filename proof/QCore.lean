@@ -663,6 +663,7 @@ import QCore.ScalarBufferValues
 import QCore.ScalarCallKillPolicy
 import QCore.ScalarCallRecursion
 import QCore.ScalarCalls
+import QCore.ScalarCallsAdmission
 import QCore.ScalarCallsConstructs
 import QCore.ScalarCallsFieldWrite
 import QCore.ScalarCallsTyping
@@ -890,6 +891,7 @@ import QCore.Vectors.ReturnCodeHandOffVectors
 import QCore.Vectors.ReturnCorrelatedWriteVectors
 import QCore.Vectors.ReturnExpressionEvaluationVectors
 import QCore.Vectors.ScalarCallRecursionVectors
+import QCore.Vectors.ScalarCallsAdmissionVectors
 import QCore.Vectors.ScalarCallsConstructsVectors
 import QCore.Vectors.ScalarCallsFieldWriteVectors
 import QCore.Vectors.ScalarCallsTypingVectors

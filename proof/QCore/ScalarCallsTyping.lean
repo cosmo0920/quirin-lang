@@ -25,11 +25,12 @@ records of them. Statements are `let`, a discarded call and a field write. A
 block ends in `return`, in `raise` or in a `match` on a call that may raise.
 Expressions are integer and `bool` literals, locals, unary minus, the five
 checked operations, comparisons, `as` conversions, direct calls, `CALL?`,
-record constructions and field paths. The call graph is acyclic.
+record constructions and field paths. Functions may call themselves and each
+other.
 
 **What is defined.** `check` follows the Rust `scalar_calls::check_for_target`
 on this fragment: `synth` finds an expression's own type, `elabExpr` types it at the
-wanted type and folds constants, `depthOk` bounds the call graph and `mutOk`
+wanted type and folds constants, `chainOk` bounds the call graph and `mutOk`
 decides the `mut` rows. It returns the typed program. `invoke` runs a typed
 program. Its values carry their type, and every type confusion, unbound slot,
 wrong argument, unknown callee, unhandled or undeclared error and forbidden
@@ -41,8 +42,10 @@ relation. `checked_program_is_sound`: a call of any function of an accepted
 program, with arguments of its parameter types, returns a value of its declared
 result type, stops at a named arithmetic fault, raises an `ArithmeticError` its
 row declares, or reaches a step or call bound the caller set. The error is one
-the program's own operations and `raise` statements name. It is never stuck, and
-it never reaches the nesting bound.
+the program's own operations and `raise` statements name. It is never stuck. It
+reaches the nesting bound only from a function that reaches a call cycle.
+`QCore.ScalarCallsAdmission` adds the budget and measure rules, under which the
+compiler publishes a module with a cycle.
 
 **What stays a premise.** That the Rust checker and evaluator compute these
 functions. `scalar_calls_typing.vectors.json` and
@@ -723,6 +726,29 @@ def mutOk (tp : List TFunction) : Bool :=
           (ScalarCallRecursion.closedCheck (derivesMut tp) (tf.body.calls.map fun g => (f, g)) &&
             ScalarCallsFieldWrite.mutRowAdmitted tf.row.present tf.row.mutates (derivesMut tp f))
 
+/-! The call graph. -/
+
+/-- Some call chain from `f` has more functions than the module, so it repeats
+one: `f` reaches a cycle. -/
+def recurs (tp : List TFunction) (f : Nat) : Bool := !depthOk tp tp.length f
+
+/-- The functions of `f`'s cycles, `f` itself included. -/
+def component (tp : List TFunction) (f : Nat) : List Nat :=
+  (reached tp f).filter fun g => (reached tp g).contains f
+
+/-- Every call chain from `f` passes through at most `n` components. -/
+def condensed (tp : List TFunction) : Nat → Nat → Bool
+  | 0, _ => false
+  | n + 1, f =>
+    let inside := component tp f
+    (inside.flatMap (callees tp)).all fun g => inside.contains g || condensed tp n g
+
+/-- The bound on call chains (`MAX_DEPTH`). A cycle counts once here; how deep it
+runs is for `QCore.ScalarCallsAdmission`. -/
+def chainOk (tp : List TFunction) (f : Nat) : Bool :=
+  if recurs tp f then condensed tp ScalarCallRecursion.maxDepth f
+  else depthOk tp ScalarCallRecursion.maxDepth f
+
 /-- The most functions of one module (`MAX_FUNCTIONS`). -/
 def maxFunctions : Nat := 256
 
@@ -731,7 +757,7 @@ def check (w : World) (p : List Function) : Option (List TFunction) :=
   if p.length = 0 ∨ maxFunctions < p.length ∨ recordsOk w = false then none
   else
     (elabFunctions w (p.map Function.sig) p).bind fun tp =>
-      if (List.range tp.length).all (depthOk tp ScalarCallRecursion.maxDepth) = true ∧
+      if (List.range tp.length).all (chainOk tp) = true ∧
           mutOk tp = true then some tp else none
 
 /-! ## The evaluator -/
@@ -2363,7 +2389,8 @@ theorem check_sound {w : World} {p : List Function} {tp : List TFunction}
     (h : check w p = some tp) :
     ProgramTyped w tp ∧ tp.map (·.sig) = p.map Function.sig ∧ RecordsLaid w ∧
       (∃ D, MutDerived tp D) ∧
-      ∀ f, f < tp.length → depthOk tp ScalarCallRecursion.maxDepth f = true := by
+      ∀ f, f < tp.length → recurs tp f = false →
+        depthOk tp ScalarCallRecursion.maxDepth f = true := by
   simp only [check] at h
   split at h
   · contradiction
@@ -2379,8 +2406,8 @@ theorem check_sound {w : World} {p : List Function} {tp : List TFunction}
         | true => rfl
         | false => exact absurd (.inr (.inr hr)) hsize
       refine ⟨fun f tf hf => hsigs ▸ hty f tf hf, hsigs, recordsOk_sound hrec, mutOk_sound hd.2,
-        fun f hf => ?_⟩
-      exact List.all_eq_true.mp hd.1 f (List.mem_range.mpr hf)
+        fun f hf hr => ?_⟩
+      simpa [chainOk, hr] using List.all_eq_true.mp hd.1 f (List.mem_range.mpr hf)
     · contradiction
 
 /-! ## Type soundness -/
@@ -2389,15 +2416,15 @@ theorem checked_run_is_sound {w : World} {p : List Function} {tp : List TFunctio
     (accepted : check w p = some tp) {f : Nat} {fn : Function} (hf : p[f]? = some fn)
     {args : List Value} (typed : valuesAre w args fn.params = true) (fuel : Fuel) :
     Sound (· ∈ programErrors tp) fn.row.throws fuel (fun v => v.is w fn.result = true)
-        (run w tp f args fuel) ∧ NoDepth (run w tp f args fuel) := by
+        (run w tp f args fuel) ∧ (recurs tp f = false → NoDepth (run w tp f args fuel)) := by
   obtain ⟨hty, hsigs, hl, ⟨D, hd⟩, hdepth⟩ := check_sound accepted
   have hsig : (tp.map (·.sig))[f]? = some fn.sig := by rw [hsigs]; simp [hf]
   have hlt : f < tp.length := by
     have := (List.getElem?_eq_some_iff.mp hsig).1
     simpa using this
   exact ⟨invoke_sound hty hl hd frames true f fn.sig args fuel (.inl rfl) hsig typed,
-    invoke_noDepth frames ScalarCallRecursion.maxDepth true f args fuel (by simp [frames])
-      (hdepth f hlt)⟩
+    fun hr => invoke_noDepth frames ScalarCallRecursion.maxDepth true f args fuel
+      (by simp [frames]) (hdepth f hlt hr)⟩
 
 /-- **Type soundness of the fragment.** Call any function of an accepted program
 with arguments of its parameter types, under any step and call bounds. The run
@@ -2406,12 +2433,13 @@ with arguments of its parameter types, under any step and call bounds. The run
 * stops at an arithmetic fault, in a function whose row declares no error, or
 * raises an `ArithmeticError`, and then the called function's own row declares
   `throws<ArithmeticError>`: an undeclared error cannot leave it, or
-* reaches one of the bounds that were set.
+* reaches one of the bounds that were set, or
+* reaches the nesting bound, and then the called function reaches a call cycle.
 
 The error of either kind is one that an operation of the program can fault with
 or that a `raise ArithmeticError::…` of it names. No other outcome exists: the
 run is never stuck, so no error is left unhandled and no field is written under
-a row that forbids it, and it never nests deeper than the route allows. -/
+a row that forbids it. -/
 theorem checked_program_is_sound {w : World} {p : List Function} {tp : List TFunction}
     (accepted : check w p = some tp) {f : Nat} {fn : Function} (hf : p[f]? = some fn)
     {args : List Value} (typed : valuesAre w args fn.params = true) (fuel : Fuel) :
@@ -2420,32 +2448,41 @@ theorem checked_program_is_sound {w : World} {p : List Function} {tp : List TFun
       (∃ e rest, run w tp f args fuel = .error (.raised e rest) ∧ fn.row.throws = true ∧
         e ∈ programErrors tp) ∨
       (¬ fuel.Free ∧
-        (run w tp f args fuel = .error .steps ∨ run w tp f args fuel = .error .calls)) := by
+        (run w tp f args fuel = .error .steps ∨ run w tp f args fuel = .error .calls)) ∨
+      (recurs tp f = true ∧ run w tp f args fuel = .error .depth) := by
   obtain ⟨h, hd⟩ := checked_run_is_sound accepted hf typed fuel
   revert h hd
   match run w tp f args fuel with
   | .ok (v, rest) => exact fun h _ => .inl ⟨v, rest, rfl, h.1⟩
   | .error (.fault e) => exact fun h _ => .inr (.inl ⟨e, rfl, h⟩)
   | .error (.raised e rest) => exact fun h _ => .inr (.inr (.inl ⟨e, rest, rfl, h.1, h.2.1⟩))
-  | .error .steps => exact fun h _ => .inr (.inr (.inr ⟨h, .inl rfl⟩))
-  | .error .calls => exact fun h _ => .inr (.inr (.inr ⟨h, .inr rfl⟩))
-  | .error .depth => exact fun _ h => absurd rfl h
+  | .error .steps => exact fun h _ => .inr (.inr (.inr (.inl ⟨h, .inl rfl⟩)))
+  | .error .calls => exact fun h _ => .inr (.inr (.inr (.inl ⟨h, .inr rfl⟩)))
+  | .error .depth =>
+    refine fun _ h => .inr (.inr (.inr (.inr ⟨?_, rfl⟩)))
+    cases hr : recurs tp f with
+    | true => rfl
+    | false => exact absurd rfl (h hr)
   | .error .stuck => exact fun h _ => h.elim
 
-/-- **Without the resource bounds** every call of an accepted program ends: in a
-value of the declared result type, at a fault, or in a declared error. -/
+/-- **Without the resource bounds** every call of a function that reaches no call
+cycle ends: in a value of the declared result type, at a fault, or in a declared
+error. -/
 theorem checked_program_is_total {w : World} {p : List Function} {tp : List TFunction}
     (accepted : check w p = some tp) {f : Nat} {fn : Function} (hf : p[f]? = some fn)
-    {args : List Value} (typed : valuesAre w args fn.params = true) :
+    {args : List Value} (typed : valuesAre w args fn.params = true)
+    (acyclic : recurs tp f = false) :
     (∃ v rest, run w tp f args .unlimited = .ok (v, rest) ∧ v.is w fn.result = true) ∨
       (∃ e, run w tp f args .unlimited = .error (.fault e) ∧ e ∈ programErrors tp) ∨
       (∃ e rest, run w tp f args .unlimited = .error (.raised e rest) ∧ fn.row.throws = true ∧
         e ∈ programErrors tp) := by
-  rcases checked_program_is_sound accepted hf typed .unlimited with h | h | h | ⟨h, _⟩
+  rcases checked_program_is_sound accepted hf typed .unlimited with
+    h | h | h | ⟨h, _⟩ | ⟨h, _⟩
   · exact .inl h
   · exact .inr (.inl h)
   · exact .inr (.inr h)
   · exact absurd ⟨rfl, rfl⟩ h
+  · simp [acyclic] at h
 
 /-- **An undeclared error cannot escape.** No run of a function whose row does
 not declare `throws<ArithmeticError>` ends in a raised error. -/
@@ -2509,10 +2546,13 @@ def decideIn (w : World) (program : List Function) (entry : Nat) (arguments : Li
         outcome (run w tp entry args .route)
       else .badArguments
 
-/-- **No program is decided `stuck` or `depth`.** -/
+/-- **No program is decided `stuck`**, and one is decided `depth` only for an entry
+that reaches a call cycle. -/
 theorem decideIn_never_stuck (w : World) (program : List Function) (entry : Nat)
     (arguments : List Int) :
-    decideIn w program entry arguments ≠ .stuck ∧ decideIn w program entry arguments ≠ .depth := by
+    decideIn w program entry arguments ≠ .stuck ∧
+      (decideIn w program entry arguments = .depth →
+        ∃ tp, check w program = some tp ∧ recurs tp entry = true) := by
   unfold decideIn
   split
   · simp
@@ -2530,9 +2570,11 @@ theorem decideIn_never_stuck (w : World) (program : List Function) (entry : Nat)
         obtain ⟨fn, hfn, hsig⟩ := hsig
         have h := checked_program_is_sound hc hfn (args := supply arguments tf.sig.params)
           (by have := ha.2; rw [← hsig] at this ⊢; exact this) .route
-        rcases h with ⟨v, rest, h, _⟩ | ⟨e, h, _⟩ | ⟨e, rest, h, _⟩ | ⟨_, h | h⟩ <;> rw [h]
+        rcases h with ⟨v, rest, h, _⟩ | ⟨e, h, _⟩ | ⟨e, rest, h, _⟩ | ⟨_, h | h⟩ | ⟨hr, h⟩ <;>
+          rw [h]
         · cases v <;> simp [outcome]
         all_goals simp [outcome]
+        exact ⟨tp, hc, hr⟩
       · simp
 
 /-- A program without records. -/
@@ -2544,7 +2586,9 @@ structure Case where
 
 def decideCase (c : Case) : Outcome := decideIn ⟨c.target, []⟩ c.program c.entry c.arguments
 
-theorem decideCase_never_stuck (c : Case) : decideCase c ≠ .stuck ∧ decideCase c ≠ .depth :=
+theorem decideCase_never_stuck (c : Case) : decideCase c ≠ .stuck ∧
+    (decideCase c = .depth →
+      ∃ tp, check ⟨c.target, []⟩ c.program = some tp ∧ recurs tp c.entry = true) :=
   decideIn_never_stuck _ _ _ _
 
 /-! ## The hypotheses are needed, and the statement is not vacuous -/
@@ -2640,18 +2684,17 @@ theorem a_forbidden_write_gets_stuck :
       run [⟨⟨[], u8, false⟩, quiet, .ret [] (some (.call 1 .nil))⟩,
         ⟨⟨[], u8, false⟩, .absent, write⟩] = .stuck := by decide
 
-/-- A self-call and a mutual call are refused by the call-graph rule alone: both
-programs elaborate. The compiler decides recursion by its own budget rule
-(`QCore.ScalarCallRecursion`), so recursive programs are outside the fragment. -/
+/-- A self-call and a mutual call. -/
 def selfCall : List Function := [.fn [] i32 [] (some (.call 0 .nil))]
 def mutualCall : List Function :=
   [.fn [] i32 [] (some (.call 1 .nil)), .fn [] i32 [] (some (.call 0 .nil))]
 
-theorem recursion_is_outside_the_fragment :
-    (elabFunctions bare (selfCall.map Function.sig) selfCall).isSome = true ∧
-      (check bare selfCall).isNone = true ∧
-      (elabFunctions bare (mutualCall.map Function.sig) mutualCall).isSome = true ∧
-      (check bare mutualCall).isNone = true := by decide
+set_option maxRecDepth 4000 in
+/-- Both are typed programs, and a run of either reaches the nesting bound, so the
+soundness statement needs that outcome. -/
+theorem recursion_reaches_the_nesting_bound :
+    decideCase ⟨none, selfCall, 0, []⟩ = .depth ∧ decideCase ⟨none, mutualCall, 1, []⟩ = .depth := by
+  decide
 
 /-- A chain of calls: function `i` calls function `i + 1`, and the last returns 7. -/
 def chain (n : Nat) : List Function :=
@@ -2663,13 +2706,6 @@ checks the same two chains against the compiler. -/
 theorem chain_bound :
     decideCase ⟨none, chain 64, 0, []⟩ = .value 7 ∧ decideCase ⟨none, chain 65, 0, []⟩ = .refused := by
   decide
-
-set_option maxRecDepth 4000 in
-/-- Without the call-graph rule the nesting bound is reached, so the rule is
-needed for the soundness statement. -/
-theorem recursion_reaches_the_nesting_bound :
-    (elabFunctions bare (selfCall.map Function.sig) selfCall).map
-      (fun tp => outcome (run bare tp 0 [] .unlimited)) = some .depth := by decide
 
 /-- One refused program per rule: a `bool` returned as `i32`, a `unit` bound by
 a `let`, mixed operand types, a wrong argument count, a literal outside its type,
