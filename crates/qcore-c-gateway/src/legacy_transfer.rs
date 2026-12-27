@@ -2772,6 +2772,8 @@ fn analyze_cfg_with_entry_collected(
     incoming[cfg.entry] = Some(entry_custody.state.clone());
     let mut work = VecDeque::from([cfg.entry]);
     let mut diagnostics = BTreeSet::new();
+    // Card PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE (rule 38c).
+    super::cell_write_floor::report(&cfg, &mut diagnostics);
     // Card LOOP-REACQUISITION-LEAK-ACCUSATION (rule 42): earlier generations'
     // leak reports wait for the settled states.
     let mut deferred_leaks = loop_reacquisition_leak_route::Deferred::default();
@@ -2865,6 +2867,10 @@ fn analyze_cfg_with_entry_collected(
                 &mut held_leaks,
                 node_id,
             );
+            // Card PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE (rule 38c):
+            // after the leak reports, which an unread cell write discharges
+            // nothing of.
+            output.unmodeled |= !cfg.unread_cell_writes.is_empty();
             // Card CALLEE-RETENTION-CLASS1 (rule 12t).
             retained_by_route::report_exit(&cfg.function, node.line, &output, &mut diagnostics);
             // Card MK-EVENT-DESCRIPTOR-QUANT (rule 38).

@@ -561,6 +561,10 @@ pub(crate) mod descriptor_cells_route;
 // record's declared cell protocol, read in its release window.
 #[path = "legacy_cell_frames.rs"]
 pub(crate) mod cell_frames_route;
+// Card PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE (rule 38c): the writes
+// of a protocol member rule 38c does not read.
+#[path = "legacy_cell_write_floor.rs"]
+pub(crate) mod cell_write_floor;
 // Card W43-ABI-ENUM-AND-CONST-PP (rule 12w): guarded retention clauses.
 #[path = "legacy_retention_guard.rs"]
 pub(crate) mod retention_guard;
@@ -1636,6 +1640,11 @@ pub struct LegacyCfg {
         skip_serializing_if = "cell_frames_route::CellFrames::is_empty"
     )]
     pub cell_frames: cell_frames_route::CellFrames,
+    /// Card **PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE** (rule 38c):
+    /// the writes of a declared protocol's member no step of this CFG reads.
+    /// Empty (and omitted) in every environment declaring no protocol.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub unread_cell_writes: cell_write_floor::UnreadCellWrites,
     /// Card **THREAD-LOCAL-CUSTODY-FREE-READ** (rule 54): the thread-local
     /// pointer objects whose whole read, and the automatic locals whose copy
     /// of one, is a custody-free value. Empty (and omitted) wherever the
@@ -5249,6 +5258,11 @@ fn build_function_cfg_unscoped(
     // Card CELL-PROTOCOL-RELEASE-WINDOW-FRAMES (rule 38g): the standing of
     // every declared frame of a callee this body calls.
     cell_frames_route::settle_frames(&mut cfg, contracts);
+    // Card PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE (rule 38c): the
+    // protocol member writes no step above reads.
+    if let Some(body_end) = matching(tokens, body_start, "{", "}") {
+        cell_write_floor::settle(&mut cfg, &tokens[body_start + 1..body_end], contracts);
+    }
     // Card R130-CFL-ARENA-EXT (rule 111): the owned-unless callees this
     // body's calls were lowered under.
     owned_unless::settle(&mut cfg, contracts);

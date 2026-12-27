@@ -1200,7 +1200,8 @@ pub enum ProtocolStep {
         live_when_true: bool,
         identity: u64,
     },
-    /// `r->PATH = V;` (`value` is `None` for anything but an integer literal).
+    /// `r->PATH = V;`, `r->PATH += V;`, `r->PATH++;` (`value` is `None` for
+    /// anything but an integer literal stored by `=`).
     Store {
         root: String,
         formal: bool,
@@ -1447,11 +1448,22 @@ pub(super) fn apply_step(
             path,
             value,
         } => {
+            let what = format!("{root}->{path}");
             let Some(object) = protocol_root(state, root, *formal) else {
+                // Card PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE: the name
+                // holds no object this path knows (a pointer read out of
+                // another object, a rebound formal, `++p->on`'s `p`). The
+                // store is held to what a caller's record met here first is.
+                if let Err(refusal) = rule_38_descriptor_cells::protocol::Fact::reached(
+                    &spec.package(),
+                )
+                .store(path, *value, |_| None)
+                {
+                    refuse_step(function, line, &what, refusal, state, diagnostics);
+                }
                 return;
             };
             let object = (object, spec.guard.clone());
-            let what = format!("{root}->{path}");
             let mut hosted = state.cell_protocols.remove(&object).unwrap_or_else(|| {
                 HostedFact::new(rule_38_descriptor_cells::protocol::Fact::reached(
                     &spec.package(),
@@ -1848,38 +1860,80 @@ fn matching_close(words: &[String]) -> Option<usize> {
     None
 }
 
-/// `X -> f([K])? (. g([K])?)*`: the root and the member path.
+/// `X -> f([K])? (. g([K])?)*`: the root and the member path. Card
+/// PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE: `X`, and every place inside
+/// the path, may stand in parentheses (`((X)->f)[K]`), which change nothing
+/// (C11 6.5.1p5).
 fn member_place(words: &[String]) -> Option<(String, String)> {
     let words = without_parentheses(words);
-    let (root, rest) = words.split_first()?;
-    if !is_identifier(root) || rest.first().map(String::as_str) != Some("->") {
-        return None;
-    }
-    let mut rest = &rest[1..];
-    let mut segments = Vec::new();
-    loop {
-        let (name, tail) = rest.split_first()?;
-        if !is_identifier(name) {
-            return None;
-        }
-        let mut segment = name.clone();
-        rest = tail;
-        if let [open, digits, close, tail @ ..] = rest
-            && open == "["
-            && close == "]"
-            && !digits.is_empty()
-            && digits.bytes().all(|byte| byte.is_ascii_digit())
-            && (digits.len() == 1 || !digits.starts_with('0'))
-        {
-            segment = format!("{segment}[{digits}]");
+    let at = if words.first().map(String::as_str) == Some("(") {
+        matching_close(words)? + 1
+    } else {
+        1
+    };
+    let (base, mut rest) = words.split_at_checked(at)?;
+    let (root, mut path) = match without_parentheses(base) {
+        [root] if is_identifier(root) => {
+            let [arrow, name, tail @ ..] = rest else {
+                return None;
+            };
+            if arrow != "->" || !is_identifier(name) {
+                return None;
+            }
             rest = tail;
+            (root.clone(), name.clone())
         }
-        segments.push(segment);
+        [_] | [] => return None,
+        place => member_place(place)?,
+    };
+    loop {
         match rest {
-            [] => return Some((root.clone(), segments.join("."))),
-            [dot, tail @ ..] if dot == "." => rest = tail,
+            [] => return Some((root, path)),
+            [open, digits, close, tail @ ..]
+                if open == "["
+                    && close == "]"
+                    && !path.ends_with(']')
+                    && !digits.is_empty()
+                    && digits.bytes().all(|byte| byte.is_ascii_digit())
+                    && (digits.len() == 1 || !digits.starts_with('0')) =>
+            {
+                path = format!("{path}[{digits}]");
+                rest = tail;
+            }
+            [dot, name, tail @ ..] if dot == "." && is_identifier(name) => {
+                path = format!("{path}.{name}");
+                rest = tail;
+            }
             _ => return None,
         }
+    }
+}
+
+/// The place a statement writes and the index of its value: `P = V`, a
+/// compound assignment or a step (no value).
+fn written_place(words: &[String]) -> Option<(&[String], Option<usize>)> {
+    let step =
+        |pair: &[String]| matches!(pair, [a, b] if a == b && matches!(a.as_str(), "+" | "-"));
+    if words.len() > 2 {
+        if step(&words[..2]) {
+            return Some((&words[2..], None));
+        }
+        if step(&words[words.len() - 2..]) {
+            return Some((&words[..words.len() - 2], None));
+        }
+    }
+    let at = words
+        .iter()
+        .position(|word| matches!(word.as_str(), "=" | "<=" | ">="))?;
+    let before = at.checked_sub(1).map(|index| words[index].as_str());
+    match (words[at].as_str(), before) {
+        // `<<=` and `>>=`, as `operator_words` splits them.
+        ("<=", Some("<")) | (">=", Some(">")) => Some((&words[..at - 1], None)),
+        ("=", Some("+" | "-" | "*" | "/" | "%" | "&" | "|" | "^")) => {
+            Some((&words[..at - 1], None))
+        }
+        ("=", _) => Some((&words[..at], Some(at + 1))),
+        _ => None,
     }
 }
 
@@ -1955,7 +2009,8 @@ pub(crate) fn test_step(
 }
 
 /// A statement rule 38c reads: `r->PATH = V` (a store to the guard or a
-/// cell; `V` any expression) or `F(r->CELL)` for a one-segment cell, `F` a
+/// cell; `V` any expression), a compound assignment or a step of one (no
+/// value known), or `F(r->CELL)` for a one-segment cell, `F` a
 /// declared closer (card RUST-SIDE-CONTRACT-MIGRATION phase 3:
 /// quirin-provider-libc's `libc/descriptor_close.qv`, `close`).
 pub(crate) fn statement_step(
@@ -2009,26 +2064,12 @@ pub(crate) fn statement_step_with(
             admitted: false,
         });
     }
-    let at = words.iter().position(|word| word == "=")?;
-    let compound = at > 0
-        && matches!(
-            words[at - 1].as_str(),
-            "+" | "-" | "*" | "/" | "%" | "&" | "|" | "^" | "<" | ">"
-        );
-    let place = if compound {
-        &words[..at - 1]
-    } else {
-        &words[..at]
-    };
+    let (place, value) = written_place(&words)?;
     let (root, path) = member_place(place)?;
     let spec = root_protocols(&root, record_of, specs)?
         .iter()
         .find(|spec| path == spec.guard || spec.cells.iter().any(|(cell, _)| *cell == path))?;
-    let value = if compound {
-        None
-    } else {
-        integer_literal(&words[at + 1..])
-    };
+    let value = value.and_then(|at| integer_literal(&words[at..]));
     spec.relied();
     Some(ProtocolStep::Store {
         formal: formal(&root),

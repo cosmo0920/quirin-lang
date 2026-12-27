@@ -62,6 +62,7 @@ impl LegacyCfg {
             traversal: Default::default(),
             cell_tests: Default::default(),
             cell_frames: Default::default(),
+            unread_cell_writes: Default::default(),
             thread_local_reads: Default::default(),
             owned_unless: Default::default(),
             bound_untracked_roots: Default::default(),

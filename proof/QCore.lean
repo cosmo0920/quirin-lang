@@ -221,6 +221,7 @@ import QCore.Cycle18Composition
 import QCore.DeclaredAbiAgreement
 import QCore.DeclaredEntryCheck
 import QCore.DeclaredMemberReleaseAndRegistryNested
+import QCore.DeclaredMemberWrite
 import QCore.DeclaredModeAgreement
 import QCore.DeepAstTransports
 import QCore.DeepUnitAst
@@ -306,6 +307,7 @@ import QCore.FunctionTypedefPointer
 import QCore.GenerationLiveness
 import QCore.GenericSelection
 import QCore.GnuBuiltinReader
+import QCore.GroupedPlace
 import QCore.GuardCorrelatedCensus
 import QCore.GuardedContractApplications
 import QCore.GuardedDecomposition
@@ -837,6 +839,7 @@ import QCore.Vectors.ConditionalReleaseVectors
 import QCore.Vectors.CondvarJoinVectors
 import QCore.Vectors.ConstScalarCursorVectors
 import QCore.Vectors.CustodyFreeCopyVectors
+import QCore.Vectors.DeclaredMemberWriteVectors
 import QCore.Vectors.DefinedAliasMemberVectors
 import QCore.Vectors.DerivedNullPremiseAndLiteralFallbackVectors
 import QCore.Vectors.DescriptorOutBindingVectors
@@ -848,6 +851,7 @@ import QCore.Vectors.FragmentLinkStandingVectors
 import QCore.Vectors.FunctionLinkerParityVectors
 import QCore.Vectors.FunctionTypedefAbiVectors
 import QCore.Vectors.GenerationLivenessVectors
+import QCore.Vectors.GroupedPlaceVectors
 import QCore.Vectors.IndexTraversalVectors
 import QCore.Vectors.IntrusiveListHeadInitVectors
 import QCore.Vectors.LedgerSignednessVectors

@@ -21,7 +21,10 @@
 //!
 //! Fail-closed: `goto`, indirect function-pointer calls, and unreadable lock
 //! arguments record `unmodeled_reasons` so affected concurrent paths never
-//! report `Safe`.
+//! report `Safe`. Redundant parentheses around a place are removed first
+//! ([`crate::grouped_place`]). A member reached through any other base (a cast,
+//! a call, an element, a conditional) records no access: the open follow-up
+//! `PARALLEL-RACE-UNREAD-MEMBER-BASES`.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -62,7 +65,9 @@ pub fn extract_unit_parallel_summaries(
     source: &str,
     contracts: &ParallelContractTable,
 ) -> BTreeMap<String, ParallelFunctionSummary> {
-    let (tokens, _) = tokenize_with_conditionals(source);
+    // Card PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE: `(w)->f`, `(*w).f`
+    // and `(w->f)` are the access `w->f`; the readers below know one spelling.
+    let tokens = crate::grouped_place::ungrouped(tokenize_with_conditionals(source).0);
     let mut out = BTreeMap::new();
     let mut file_callback_regs: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     let mut file_contracted_ext_cbs: BTreeSet<String> = BTreeSet::new();
@@ -2156,6 +2161,51 @@ int run_master(struct job *ctx) {
             d.kind,
             ParallelDiagnosticKind::FreeBeforeJoin { ref target } if target == "ctx"
         )));
+    }
+
+    /// Card PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE: at the base every
+    /// spelling but the first recorded no access, so the report was `Safe`.
+    #[test]
+    fn a_parenthesised_base_is_the_same_access() {
+        let contracts = contracts_with_worker(
+            r#"
+module contract;
+#import std.contract.parallel;
+
+extern fn worker_fn(ctx: ptr<mut, u8>) -> ptr<mut, u8>
+contract {
+    requires parallel_contract_v1;
+    quant #parallel for #ctx;
+    quant #parallel guarded_by #ctx.count, #ctx.lock;
+};
+"#,
+        );
+        let report = |count: &str, lock: &str| {
+            let source = format!(
+                "void *worker_fn(void *arg) {{ struct job *ctx = arg; {lock} {count} = 1; \
+                 return 0; }} int run_master(struct job *ctx) {{ pthread_t tid; \
+                 pthread_create(&tid, 0, worker_fn, ctx); pthread_join(tid, 0); \
+                 flb_free(ctx); return 0; }}"
+            );
+            analyze_c_units_parallel(&[("job.c".into(), source)], &contracts)
+        };
+        let plain = report("ctx->count", "");
+        assert_eq!(plain.verdict, ParallelVerdict::Unsafe);
+        assert_eq!(
+            report("ctx->count", "pthread_mutex_lock(&ctx->lock);").verdict,
+            ParallelVerdict::Safe
+        );
+        for (count, lock) in [
+            ("(ctx)->count", "&(ctx)->lock"),
+            ("((ctx))->count", "&((ctx))->lock"),
+            ("(*ctx).count", "&(*ctx).lock"),
+            ("(ctx->count)", "&(ctx->lock)"),
+            ("((ctx)->count)", "&((ctx)->lock)"),
+        ] {
+            assert_eq!(report(count, ""), plain, "{count}");
+            let held = report(count, &format!("pthread_mutex_lock({lock});"));
+            assert_eq!(held.verdict, ParallelVerdict::Safe, "{count} under {lock}");
+        }
     }
 
     #[test]

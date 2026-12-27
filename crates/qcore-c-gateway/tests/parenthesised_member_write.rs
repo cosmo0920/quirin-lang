@@ -493,7 +493,9 @@ fn a_declared_counter_or_cell_is_never_hidden() {
         "the counter, a macro's base",
         "int w(struct x_task *t) { X_SET(t, users, 5); x_free(t); return 0; }",
         "Unknown",
-        &["unknown_alias:t", MUTATE],
+        &[
+            "unsupported:counted users undecided: an exit no clause covers, for `t`: a direct counter write `( t ) -> users =`",
+        ],
     );
     expect(
         "another member of the counted record",
@@ -523,7 +525,10 @@ fn a_declared_counter_or_cell_is_never_hidden() {
         "the guard, a macro's base",
         "int w(struct x_chan *p) { X_SET(p, on, 1); x_free(p); return 0; }",
         "Unknown",
-        &["unknown_alias:p", MUTATE],
+        &[
+            "unknown_alias:p",
+            "unsupported:descriptor cell `p->on` is not decided (descriptor-cell-protocol-broken)",
+        ],
     );
     expect(
         "another member of the cell's record",

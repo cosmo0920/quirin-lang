@@ -1,0 +1,395 @@
+{
+  "lean_audit": "AuditDeclaredMemberWrite.lean",
+  "lean_module": "QCore.GroupedPlace",
+  "module": "grouped_place",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 40,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "Before",
+          "name": "before"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "Content",
+          "name": "content"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "selected"
+        }
+      ],
+      "lean_fn": "drops",
+      "lean_output_type": "Bool",
+      "name": "grouping",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": false,
+          "id": "expression_name_bare",
+          "input": {
+            "before": "expression",
+            "content": "name",
+            "selected": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "expression_name_selected",
+          "input": {
+            "before": "expression",
+            "content": "name",
+            "selected": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "expression_pointed_bare",
+          "input": {
+            "before": "expression",
+            "content": "pointed",
+            "selected": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "expression_pointed_selected",
+          "input": {
+            "before": "expression",
+            "content": "pointed",
+            "selected": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "expression_place_bare",
+          "input": {
+            "before": "expression",
+            "content": "place",
+            "selected": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "expression_place_selected",
+          "input": {
+            "before": "expression",
+            "content": "place",
+            "selected": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "expression_other_bare",
+          "input": {
+            "before": "expression",
+            "content": "other",
+            "selected": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "expression_other_selected",
+          "input": {
+            "before": "expression",
+            "content": "other",
+            "selected": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "statement_name_bare",
+          "input": {
+            "before": "statement",
+            "content": "name",
+            "selected": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "statement_name_selected",
+          "input": {
+            "before": "statement",
+            "content": "name",
+            "selected": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "statement_pointed_bare",
+          "input": {
+            "before": "statement",
+            "content": "pointed",
+            "selected": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "statement_pointed_selected",
+          "input": {
+            "before": "statement",
+            "content": "pointed",
+            "selected": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "statement_place_bare",
+          "input": {
+            "before": "statement",
+            "content": "place",
+            "selected": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "statement_place_selected",
+          "input": {
+            "before": "statement",
+            "content": "place",
+            "selected": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "statement_other_bare",
+          "input": {
+            "before": "statement",
+            "content": "other",
+            "selected": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "statement_other_selected",
+          "input": {
+            "before": "statement",
+            "content": "other",
+            "selected": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "cast_name_bare",
+          "input": {
+            "before": "cast",
+            "content": "name",
+            "selected": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "cast_name_selected",
+          "input": {
+            "before": "cast",
+            "content": "name",
+            "selected": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "cast_pointed_bare",
+          "input": {
+            "before": "cast",
+            "content": "pointed",
+            "selected": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "cast_pointed_selected",
+          "input": {
+            "before": "cast",
+            "content": "pointed",
+            "selected": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "cast_place_bare",
+          "input": {
+            "before": "cast",
+            "content": "place",
+            "selected": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "cast_place_selected",
+          "input": {
+            "before": "cast",
+            "content": "place",
+            "selected": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "cast_other_bare",
+          "input": {
+            "before": "cast",
+            "content": "other",
+            "selected": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "cast_other_selected",
+          "input": {
+            "before": "cast",
+            "content": "other",
+            "selected": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "control_name_bare",
+          "input": {
+            "before": "control",
+            "content": "name",
+            "selected": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "control_name_selected",
+          "input": {
+            "before": "control",
+            "content": "name",
+            "selected": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "control_pointed_bare",
+          "input": {
+            "before": "control",
+            "content": "pointed",
+            "selected": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "control_pointed_selected",
+          "input": {
+            "before": "control",
+            "content": "pointed",
+            "selected": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "control_place_bare",
+          "input": {
+            "before": "control",
+            "content": "place",
+            "selected": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "control_place_selected",
+          "input": {
+            "before": "control",
+            "content": "place",
+            "selected": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "control_other_bare",
+          "input": {
+            "before": "control",
+            "content": "other",
+            "selected": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "control_other_selected",
+          "input": {
+            "before": "control",
+            "content": "other",
+            "selected": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "call_name_bare",
+          "input": {
+            "before": "call",
+            "content": "name",
+            "selected": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "call_name_selected",
+          "input": {
+            "before": "call",
+            "content": "name",
+            "selected": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "call_pointed_bare",
+          "input": {
+            "before": "call",
+            "content": "pointed",
+            "selected": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "call_pointed_selected",
+          "input": {
+            "before": "call",
+            "content": "pointed",
+            "selected": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "call_place_bare",
+          "input": {
+            "before": "call",
+            "content": "place",
+            "selected": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "call_place_selected",
+          "input": {
+            "before": "call",
+            "content": "place",
+            "selected": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "call_other_bare",
+          "input": {
+            "before": "call",
+            "content": "other",
+            "selected": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "call_other_selected",
+          "input": {
+            "before": "call",
+            "content": "other",
+            "selected": true
+          }
+        }
+      ]
+    }
+  ]
+}

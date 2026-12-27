@@ -1,0 +1,513 @@
+{
+  "lean_audit": "AuditDeclaredMemberWrite.lean",
+  "lean_module": "QCore.DeclaredMemberWrite",
+  "module": "declared_member_write",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 48,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "Base",
+          "name": "base"
+        },
+        {
+          "lean_kind": "enum",
+          "lean_type": "Operator",
+          "name": "operator"
+        }
+      ],
+      "lean_fn": "readBase",
+      "lean_output_type": "Reading",
+      "name": "write",
+      "output_kind": "enum",
+      "vectors": [
+        {
+          "expected": "added",
+          "id": "plain_increment",
+          "input": {
+            "base": "plain",
+            "operator": "increment"
+          }
+        },
+        {
+          "expected": "dropped",
+          "id": "plain_decrement",
+          "input": {
+            "base": "plain",
+            "operator": "decrement"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "plain_assignment",
+          "input": {
+            "base": "plain",
+            "operator": "assignment"
+          }
+        },
+        {
+          "expected": "added",
+          "id": "grouped_name_increment",
+          "input": {
+            "base": "groupedName",
+            "operator": "increment"
+          }
+        },
+        {
+          "expected": "dropped",
+          "id": "grouped_name_decrement",
+          "input": {
+            "base": "groupedName",
+            "operator": "decrement"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "grouped_name_assignment",
+          "input": {
+            "base": "groupedName",
+            "operator": "assignment"
+          }
+        },
+        {
+          "expected": "added",
+          "id": "twice_grouped_name_increment",
+          "input": {
+            "base": "twiceGroupedName",
+            "operator": "increment"
+          }
+        },
+        {
+          "expected": "dropped",
+          "id": "twice_grouped_name_decrement",
+          "input": {
+            "base": "twiceGroupedName",
+            "operator": "decrement"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "twice_grouped_name_assignment",
+          "input": {
+            "base": "twiceGroupedName",
+            "operator": "assignment"
+          }
+        },
+        {
+          "expected": "added",
+          "id": "grouped_place_increment",
+          "input": {
+            "base": "groupedPlace",
+            "operator": "increment"
+          }
+        },
+        {
+          "expected": "dropped",
+          "id": "grouped_place_decrement",
+          "input": {
+            "base": "groupedPlace",
+            "operator": "decrement"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "grouped_place_assignment",
+          "input": {
+            "base": "groupedPlace",
+            "operator": "assignment"
+          }
+        },
+        {
+          "expected": "added",
+          "id": "grouped_both_increment",
+          "input": {
+            "base": "groupedBoth",
+            "operator": "increment"
+          }
+        },
+        {
+          "expected": "dropped",
+          "id": "grouped_both_decrement",
+          "input": {
+            "base": "groupedBoth",
+            "operator": "decrement"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "grouped_both_assignment",
+          "input": {
+            "base": "groupedBoth",
+            "operator": "assignment"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "cast_increment",
+          "input": {
+            "base": "cast",
+            "operator": "increment"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "cast_decrement",
+          "input": {
+            "base": "cast",
+            "operator": "decrement"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "cast_assignment",
+          "input": {
+            "base": "cast",
+            "operator": "assignment"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "dereferenced_increment",
+          "input": {
+            "base": "dereferenced",
+            "operator": "increment"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "dereferenced_decrement",
+          "input": {
+            "base": "dereferenced",
+            "operator": "decrement"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "dereferenced_assignment",
+          "input": {
+            "base": "dereferenced",
+            "operator": "assignment"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "conditional_increment",
+          "input": {
+            "base": "conditional",
+            "operator": "increment"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "conditional_decrement",
+          "input": {
+            "base": "conditional",
+            "operator": "decrement"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "conditional_assignment",
+          "input": {
+            "base": "conditional",
+            "operator": "assignment"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "address_increment",
+          "input": {
+            "base": "address",
+            "operator": "increment"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "address_decrement",
+          "input": {
+            "base": "address",
+            "operator": "decrement"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "address_assignment",
+          "input": {
+            "base": "address",
+            "operator": "assignment"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "star_dot_increment",
+          "input": {
+            "base": "starDot",
+            "operator": "increment"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "star_dot_decrement",
+          "input": {
+            "base": "starDot",
+            "operator": "decrement"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "star_dot_assignment",
+          "input": {
+            "base": "starDot",
+            "operator": "assignment"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "element_increment",
+          "input": {
+            "base": "element",
+            "operator": "increment"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "element_decrement",
+          "input": {
+            "base": "element",
+            "operator": "decrement"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "element_assignment",
+          "input": {
+            "base": "element",
+            "operator": "assignment"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "object_increment",
+          "input": {
+            "base": "object",
+            "operator": "increment"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "object_decrement",
+          "input": {
+            "base": "object",
+            "operator": "decrement"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "object_assignment",
+          "input": {
+            "base": "object",
+            "operator": "assignment"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "chain_increment",
+          "input": {
+            "base": "chain",
+            "operator": "increment"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "chain_decrement",
+          "input": {
+            "base": "chain",
+            "operator": "decrement"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "chain_assignment",
+          "input": {
+            "base": "chain",
+            "operator": "assignment"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "grouped_chain_increment",
+          "input": {
+            "base": "groupedChain",
+            "operator": "increment"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "grouped_chain_decrement",
+          "input": {
+            "base": "groupedChain",
+            "operator": "decrement"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "grouped_chain_assignment",
+          "input": {
+            "base": "groupedChain",
+            "operator": "assignment"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "call_increment",
+          "input": {
+            "base": "call",
+            "operator": "increment"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "call_decrement",
+          "input": {
+            "base": "call",
+            "operator": "decrement"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "call_assignment",
+          "input": {
+            "base": "call",
+            "operator": "assignment"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "grouped_callee_increment",
+          "input": {
+            "base": "groupedCallee",
+            "operator": "increment"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "grouped_callee_decrement",
+          "input": {
+            "base": "groupedCallee",
+            "operator": "decrement"
+          }
+        },
+        {
+          "expected": "undecided",
+          "id": "grouped_callee_assignment",
+          "input": {
+            "base": "groupedCallee",
+            "operator": "assignment"
+          }
+        }
+      ]
+    },
+    {
+      "call_style": "args",
+      "expected_count": 8,
+      "fields": [
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "declared"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "statement"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "step_recorded"
+        }
+      ],
+      "lean_fn": "unread",
+      "lean_output_type": "Bool",
+      "name": "cell",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": false,
+          "id": "declared_statement_recorded",
+          "input": {
+            "declared": true,
+            "statement": true,
+            "step_recorded": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "declared_statement_unrecorded",
+          "input": {
+            "declared": true,
+            "statement": true,
+            "step_recorded": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "declared_nested_recorded",
+          "input": {
+            "declared": true,
+            "statement": false,
+            "step_recorded": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "declared_nested_unrecorded",
+          "input": {
+            "declared": true,
+            "statement": false,
+            "step_recorded": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "other_statement_recorded",
+          "input": {
+            "declared": false,
+            "statement": true,
+            "step_recorded": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "other_statement_unrecorded",
+          "input": {
+            "declared": false,
+            "statement": true,
+            "step_recorded": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "other_nested_recorded",
+          "input": {
+            "declared": false,
+            "statement": false,
+            "step_recorded": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "other_nested_unrecorded",
+          "input": {
+            "declared": false,
+            "statement": false,
+            "step_recorded": false
+          }
+        }
+      ]
+    }
+  ]
+}

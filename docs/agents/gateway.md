@@ -711,6 +711,11 @@ end to end by `tests/scalar_route_branch_pruning.rs`.
     `variadic_nested::admitted_nested_calls` via `variadic_nested.vectors.json`
     (`QCore.Vectors.VariadicNestedSiblingsVectors.nested_admission_vectors_hold`,
     `sibling_set_vectors_hold`).
+    **Amended by card PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE:** `(*p).f` is
+    `p->f` (C11 6.5.2.3p4) and carries the same may-alias obligation in the
+    typed access path and in family S. `p[i].f` does not yet (open finding
+    `element-member-read-released-peer` of the never-Safe corpus).
+    [report](../reports/parenthesised-base-hides-declared-member-write/README.md).
 
 <a id="constraint-5g"></a>
 
@@ -1709,6 +1714,19 @@ a path that tracks no custody and refused nothing.
     undecide the counts instead of applying on every path, and a declared
     `resource_user_neutral()` of a body the unit defines is applied only when
     that body verifies it, as every other declared clause is.
+    **Amended by card PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE:** a counter
+    write is found at its operator, not at the literal `NAME -> FIELD`
+    (`declared_member_write.rs`). Parentheses around the name or the place,
+    a macro's argument included, change nothing (C11 6.5.1p5): the step
+    applies to the one name they hold. A write through any other base (a
+    cast, `*pp`, `(*t).`, `t[0].`, `?:`, `&s`, a call, a chain) is of an
+    object this pass does not name and leaves the clauses undecided. **Do
+    not** skip a write whose base does not resolve. A write through a pointer
+    to the counter and a whole-record store are still not read (open findings
+    of the never-Safe corpus). `QCore.DeclaredMemberWrite`
+    (`parentheses_change_no_reading`, `a_write_is_never_neutral`,
+    `an_unresolved_write_is_never_held`);
+    [report](../reports/parenthesised-base-hides-declared-member-write/README.md).
 
 <a id="constraint-10f"></a>
 
@@ -13360,6 +13378,20 @@ that only when every arriving edge has it.
     callees), and those of rule 38. The Lean model is
     `QCore.DescriptorCellProtocol`
     ([report](../reports/archive/language-and-tooling/mk-event-cell-cross-function/README.md)).
+    **Amended by card PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE:** a member place
+    is read through parentheses, a compound assignment and a step are stores
+    of an unread value, and a store of a cell or guard through a name whose
+    object the path does not know is held to a record met first, so it
+    refuses unless it leaves the guard dead. Behind it stands a floor
+    (`legacy_cell_write_floor.rs`): every assignment or step Clang's tree
+    shows whose place is a declared protocol's member of that record type
+    refuses (`descriptor-cell-undecided`) unless it is a whole statement
+    this rule recorded a step for. **Do not** add a store form without its
+    step, or let a refused form pass in silence. A write through a pointer to
+    the member and a whole-record store stay outside, as stated above.
+    `QCore.DeclaredMemberWrite` (`an_unrecorded_write_is_refused`,
+    `a_live_store_to_an_unknown_record_refuses`);
+    [report](../reports/parenthesised-base-hides-declared-member-write/README.md).
 
 <a id="constraint-38d"></a>
 
@@ -14292,9 +14324,11 @@ that only when every arriving edge has it.
     `(p->next = q)`, a longer path, `*P`, a cast base and a `for` clause keep
     their refusal; a released or aliased base is the flow's. An assignment used
     as a value is rule 10s's, unchanged. **Do not** raise `in_parentheses`
-    anywhere else, or accept `((P)->F = E)` where `F` is a declared user counter
-    or a protocol cell: the token readers of both see only `P->F`
-    (`hides_a_declared_member`).
+    anywhere else. The refusal of a declared user counter or protocol cell
+    (`hides_a_declared_member`) is gone: card
+    PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE made both token readers see
+    through the parentheses, so the lowered statement has the plain
+    spelling's answer ([10e](#constraint-10e), [38c](#constraint-38c)).
     `QCore.ProtectedPointeeStep`
     (`a_reconsidered_statement_is_a_member_assignment`,
     `parentheses_change_nothing`, `a_reconsidered_member_write_keeps_identities`,

@@ -23,6 +23,11 @@
 //! route of the unparenthesised spelling, the gate included. If that lowering
 //! refuses, the parser state is handed back and the gate's own refusal stays,
 //! byte for byte.
+//!
+//! The hook once refused a statement whose base's parentheses would hide a
+//! declared counter or protocol cell. Card
+//! PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE made both readers see
+//! through them, so the lowered statement has the plain spelling's answer.
 
 use super::{LegacyInstruction, Parser, Statement, Token};
 use crate::protected_pointee_step::{member_write_candidate, statement_member_write};
@@ -60,9 +65,6 @@ impl Parser<'_> {
             &|node| reader.scalar(node),
         )?;
         let inner = &tokens[pairs..tokens.len() - pairs];
-        if self.hides_a_declared_member(inner) {
-            return None;
-        }
         let before = self.probe_state();
         self.match_in_parentheses(true);
         let lowered = self.expression_statement(inner, line, origin.map(|at| at + pairs));
@@ -80,25 +82,5 @@ impl Parser<'_> {
         if let Some(index) = self.typed_positions_index() {
             index.in_parentheses.set(on);
         }
-    }
-
-    /// Whether `inner` is a store the token readers of declared members see
-    /// only without the parentheses of its base. Rule 38c's cell step and the
-    /// counted-user pass (rule 5f) read `P->F`; a macro spells it `(P)->F`, so
-    /// admitting it would drop the protocol step or the counter write.
-    fn hides_a_declared_member(&self, inner: &[Token]) -> bool {
-        let [open, base, close, minus, arrow, member, ..] = inner else {
-            return false;
-        };
-        if [open, close, minus, arrow].map(|token| token.text.as_str()) != ["(", ")", "-", ">"] {
-            return false;
-        }
-        let plain = std::iter::once(base)
-            .chain(&inner[3..])
-            .cloned()
-            .collect::<Vec<_>>();
-        super::counted_users::declared_counters(self.contracts).contains(&member.text)
-            || (self.cell_statement_step(&plain).is_some()
-                && self.cell_statement_step(inner).is_none())
     }
 }

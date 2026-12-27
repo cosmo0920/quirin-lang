@@ -1,0 +1,393 @@
+// SPDX-License-Identifier: Apache-2.0
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//! Card **PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE** (gateway rule 38c
+//! amended): a write of a protocol's guard or cell that rule 38c does not read
+//! refuses.
+//!
+//! Rule 38c reads a store only as a whole statement whose place is
+//! `r->PATH`, `r` a declared `struct TAG *` ([`super::descriptor_cells_route`]).
+//! Any other spelling was skipped, so a body that wrote the guard through
+//! `(*p).on`, `p[0].on`, `h->chan->on`, inside a condition or a `for` clause
+//! was published `Safe`.
+//!
+//! [`settle`] reads Clang's AST of the body after its CFG is built. It finds
+//! every assignment and step whose place, typed by Clang, lies in a member a
+//! declared protocol of its record names, and keeps the ones for which the CFG
+//! holds no rule 38c step of the same line, root and path
+//! ([`crate::declared_member_write::unread`]). [`report`] refuses them
+//! (`descriptor-cell-undecided`) wherever the body goes, and the transfer
+//! marks its exits unmodeled, so no summary of the body is derived. Where Clang's AST of the body is not available, any
+//! write of a member of that name counts.
+//!
+//! Not read here, as before: a store of the whole record, a write through a
+//! pointer to a member, and a store rule 38c reads whose root is no tracked
+//! object (rule 38c's stated premise: writes through other names).
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use qcore_schemas::contract::ResourceContracts;
+use serde_json::Value;
+
+use super::cell_frames_route::{record_tag, type_of};
+use super::descriptor_cells_route::{ProtocolSpec, ProtocolStep, protocol_specs};
+use super::{LegacyCfg, LegacyDiagnostic, LegacyDiagnosticKind, LegacyInstruction, Token};
+use crate::declared_member_write::{member_write, unread};
+use crate::typed_access_path::StatementIndex;
+use crate::typed_c_ast::{children, kind};
+
+/// The writes of protocol members a body's CFG carries no step for: the line
+/// and the place as the refusal names it.
+pub type UnreadCellWrites = BTreeSet<(usize, String)>;
+
+/// An index of a path segment.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Index {
+    None,
+    Literal(u64),
+    Any,
+}
+
+/// One member of a place: the record it belongs to, its name and its index.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Segment {
+    record: Option<String>,
+    name: String,
+    index: Index,
+    /// The name the member is read through, when it is one name and `->`.
+    root: Option<String>,
+}
+
+/// `n[0].fd` as its names and indices.
+fn declared_path(path: &str) -> Vec<(&str, Index)> {
+    path.split('.')
+        .map(|segment| match segment.split_once('[') {
+            Some((name, index)) => (
+                name,
+                index
+                    .trim_end_matches(']')
+                    .parse()
+                    .map_or(Index::Any, Index::Literal),
+            ),
+            None => (segment, Index::None),
+        })
+        .collect()
+}
+
+/// Whether two paths of one record may share storage: equal as far as the
+/// shorter goes, an index not known on both sides matching any.
+fn overlaps(place: &[(&str, Index)], declared: &[(&str, Index)]) -> bool {
+    place.iter().zip(declared).all(|((a, i), (b, j))| {
+        a == b
+            && match (i, j) {
+                (Index::Literal(i), Index::Literal(j)) => i == j,
+                _ => true,
+            }
+    })
+}
+
+/// The expression under parentheses and conversions Clang adds.
+fn bare(mut node: &Value) -> &Value {
+    while matches!(kind(node), "ParenExpr" | "ImplicitCastExpr") {
+        let Some(inner) = children(node).first() else {
+            break;
+        };
+        node = inner;
+    }
+    node
+}
+
+/// The members of the object the pointer expression `node` points into, when
+/// it is an element of a member array.
+fn element_of(node: &Value, index: Index) -> Vec<Segment> {
+    let node = bare(node);
+    match kind(node) {
+        "UnaryOperator" if node["opcode"].as_str() == Some("&") => {
+            let mut found = children(node).first().map(segments).unwrap_or_default();
+            // `(&r->n[0])[1]` is another element than the one spelled.
+            if index != Index::Literal(0)
+                && let Some(first) = found.first_mut()
+            {
+                first.index = Index::Any;
+            }
+            found
+        }
+        // Pointer arithmetic: some element of the array it starts from.
+        "BinaryOperator" if matches!(node["opcode"].as_str(), Some("+" | "-")) => children(node)
+            .iter()
+            .map(|operand| element_of(operand, Index::Any))
+            .find(|found| !found.is_empty())
+            .unwrap_or_default(),
+        "CStyleCastExpr" => children(node)
+            .last()
+            .map(|inner| element_of(inner, Index::Any))
+            .unwrap_or_default(),
+        "MemberExpr" if type_of(node).is_some_and(|ty| ty.contains('[')) => {
+            let mut found = segments(node);
+            if let Some(first) = found.first_mut() {
+                first.index = index;
+            }
+            found
+        }
+        _ => Vec::new(),
+    }
+}
+
+/// The members of the place `node`, the innermost first.
+fn segments(node: &Value) -> Vec<Segment> {
+    let node = bare(node);
+    match kind(node) {
+        "MemberExpr" => {
+            let arrow = node["isArrow"].as_bool().unwrap_or(false);
+            let Some(base) = children(node).first() else {
+                return Vec::new();
+            };
+            let object = bare(base);
+            let mut found = vec![Segment {
+                record: type_of(base).and_then(|ty| record_tag(ty, arrow)),
+                name: node["name"].as_str().unwrap_or_default().to_owned(),
+                index: Index::None,
+                root: (arrow && kind(object) == "DeclRefExpr")
+                    .then(|| object["referencedDecl"]["name"].as_str().map(str::to_owned))
+                    .flatten(),
+            }];
+            if !arrow {
+                found.extend(segments(base));
+            }
+            found
+        }
+        "ArraySubscriptExpr" => {
+            let [left, right] = children(node) else {
+                return Vec::new();
+            };
+            let literal = |node: &Value| {
+                let node = bare(node);
+                (kind(node) == "IntegerLiteral")
+                    .then(|| node["value"].as_str()?.parse().ok())
+                    .flatten()
+            };
+            let (array, index) = if type_of(left).is_some_and(|ty| ty.contains('*')) {
+                (left, right)
+            } else {
+                (right, left)
+            };
+            element_of(array, literal(index).map_or(Index::Any, Index::Literal))
+        }
+        "UnaryOperator" if node["opcode"].as_str() == Some("*") => children(node)
+            .first()
+            .map(|pointer| element_of(pointer, Index::Literal(0)))
+            .unwrap_or_default(),
+        _ => Vec::new(),
+    }
+}
+
+/// One write of a protocol member.
+#[derive(Debug, PartialEq, Eq)]
+struct Write {
+    /// The place rule 38c would read: its root name and path.
+    read_as: Option<(String, String)>,
+    /// `struct TAG.PATH`, for the refusal.
+    what: String,
+}
+
+fn spell(path: &[(&str, Index)]) -> String {
+    path.iter()
+        .map(|(name, index)| match index {
+            Index::None => (*name).to_owned(),
+            Index::Literal(index) => format!("{name}[{index}]"),
+            Index::Any => format!("{name}[?]"),
+        })
+        .collect::<Vec<_>>()
+        .join(".")
+}
+
+/// The protocol member the place `node` lies in, if any.
+fn protocol_write(node: &Value, specs: &BTreeMap<String, Vec<ProtocolSpec>>) -> Option<Write> {
+    let found = segments(node);
+    (0..found.len()).find_map(|at| {
+        let tag = found[at].record.as_ref()?;
+        let path = found[..=at]
+            .iter()
+            .rev()
+            .map(|segment| (segment.name.as_str(), segment.index))
+            .collect::<Vec<_>>();
+        specs
+            .get(tag)?
+            .iter()
+            .flat_map(|spec| {
+                std::iter::once(&spec.guard).chain(spec.cells.iter().map(|(cell, _)| cell))
+            })
+            .any(|declared| overlaps(&path, &declared_path(declared)))
+            .then(|| Write {
+                read_as: found[at].root.clone().map(|root| (root, spell(&path))),
+                what: format!("struct {tag}.{}", spell(&path)),
+            })
+    })
+}
+
+/// Visit every assignment and step under `node`. `statement` is the whole
+/// expression statement `node` is an operand of through parentheses and
+/// commas only, when it is one.
+fn visit<'a>(
+    node: &'a Value,
+    statement: Option<&'a Value>,
+    found: &mut dyn FnMut(&Value, &Value, Option<&Value>),
+) {
+    let parts = children(node);
+    let place = match (kind(node), node["opcode"].as_str()) {
+        ("CompoundAssignOperator", _)
+        | ("BinaryOperator", Some("="))
+        | ("UnaryOperator", Some("++" | "--")) => parts.first(),
+        _ => None,
+    };
+    if let Some(place) = place {
+        found(node, place, statement);
+    }
+    let last = parts.len().saturating_sub(1);
+    for (index, child) in parts.iter().enumerate() {
+        let begins = match kind(node) {
+            "CompoundStmt" => true,
+            // The condition of an `if` is its first child; every other
+            // statement's body is its last, but a `do`'s, its first.
+            "IfStmt" => index > 0,
+            "DoStmt" => index == 0,
+            "WhileStmt" | "ForStmt" | "SwitchStmt" | "LabelStmt" | "CaseStmt" | "DefaultStmt"
+            | "AttributedStmt" => index == last,
+            _ => false,
+        };
+        let continues = kind(node) == "ParenExpr"
+            || (kind(node) == "BinaryOperator" && node["opcode"].as_str() == Some(","));
+        let whole = if begins {
+            Some(child)
+        } else {
+            statement.filter(|_| continues)
+        };
+        visit(child, whole, found);
+    }
+}
+
+/// Every protocol member name a write must spell.
+fn first_names(specs: &BTreeMap<String, Vec<ProtocolSpec>>) -> BTreeSet<&str> {
+    specs
+        .values()
+        .flatten()
+        .flat_map(|spec| {
+            std::iter::once(&spec.guard).chain(spec.cells.iter().map(|(cell, _)| cell))
+        })
+        .filter_map(|path| declared_path(path).first().map(|(name, _)| *name))
+        .collect()
+}
+
+/// Hook 1 (after the parser builds a body's CFG): the protocol member writes
+/// of `body` for which `cfg` carries no rule 38c step.
+pub(super) fn settle(cfg: &mut LegacyCfg, body: &[Token], contracts: &ResourceContracts) {
+    if !crate::gateway_rules::enabled(rule_38_descriptor_cells::ID) {
+        return;
+    }
+    let specs = protocol_specs(contracts);
+    let names = first_names(&specs);
+    if !body.iter().any(|token| names.contains(token.text.as_str())) {
+        return;
+    }
+    let steps = cfg
+        .nodes
+        .iter()
+        .filter_map(|node| match &node.instruction {
+            LegacyInstruction::CellProtocolStep { step } => match step.as_ref() {
+                ProtocolStep::Store { root, path, .. } => {
+                    Some((node.line, root.clone(), path.clone()))
+                }
+                _ => None,
+            },
+            _ => None,
+        })
+        .collect::<BTreeSet<_>>();
+    let mut unread_writes = UnreadCellWrites::new();
+    if let Some(index) = StatementIndex::read(&cfg.function) {
+        visit(&index.function, None, &mut |node, place, statement| {
+            let Some(write) = protocol_write(place, &specs) else {
+                return;
+            };
+            let line = index.node_line(node).unwrap_or(0);
+            // The step of a comma operand carries its statement's line.
+            let lines = [
+                Some(line),
+                statement.and_then(|whole| index.node_line(whole)),
+            ];
+            let recorded = write.read_as.is_some_and(|(root, path)| {
+                lines
+                    .into_iter()
+                    .flatten()
+                    .any(|line| steps.contains(&(line, root.clone(), path.clone())))
+            });
+            if unread(true, statement.is_some(), recorded) {
+                unread_writes.insert((line, write.what));
+            }
+        });
+    } else {
+        let raw = body.iter().map(|t| t.text.as_str()).collect::<Vec<_>>();
+        let (fused, origins): (Vec<_>, Vec<_>) =
+            super::container_publication::fuse(&raw).into_iter().unzip();
+        let texts = fused.iter().map(String::as_str).collect::<Vec<_>>();
+        for at in 0..texts.len() {
+            if let Some(write) = member_write(&texts, at, &|name| names.contains(name)) {
+                let line = body.get(origins[write.start]).map_or(0, |token| token.line);
+                let recorded = steps.iter().any(|(at, ..)| *at == line);
+                if unread(true, true, recorded) {
+                    unread_writes.insert((line, write.member.to_owned()));
+                }
+            }
+        }
+    }
+    cfg.unread_cell_writes = unread_writes;
+}
+
+/// Hook 2 (the start of a body's analysis): refuse every unread write.
+pub(super) fn report(cfg: &LegacyCfg, diagnostics: &mut BTreeSet<LegacyDiagnostic>) {
+    for (line, what) in &cfg.unread_cell_writes {
+        diagnostics.insert(LegacyDiagnostic {
+            function: cfg.function.clone(),
+            line: *line,
+            kind: LegacyDiagnosticKind::Unsupported {
+                description: format!(
+                    "descriptor cell `{what}` is not decided ({})",
+                    rule_38_descriptor_cells::Refusal::Undecided.key()
+                ),
+            },
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn paths_overlap_as_storage_does() {
+        let cell = declared_path("n[0]");
+        for (place, expected) in [
+            ("n[0]", true),
+            ("n", true),
+            ("n[1]", false),
+            ("m[0]", false),
+        ] {
+            assert_eq!(overlaps(&declared_path(place), &cell), expected, "{place}");
+        }
+        assert!(overlaps(&[("n", Index::Any)], &cell));
+        let nested = declared_path("event.fd");
+        assert!(overlaps(&declared_path("event"), &nested));
+        assert!(!overlaps(&declared_path("event.mask"), &nested));
+        assert_eq!(spell(&nested), "event.fd");
+        assert_eq!(spell(&[("n", Index::Any)]), "n[?]");
+    }
+}
