@@ -2317,6 +2317,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [unit-cfg-build-reuse](unit-cfg-build-reuse/README.md) | UNIT-CFG-BUILD-REUSE: one CFG build for equal inputs |
 
+| [unread-member-spellings](unread-member-spellings/README.md) | UNREAD-MEMBER-SPELLINGS |
+
 | [untracked-base-null-join](archive/language-and-tooling/untracked-base-null-join/README.md) | UNTRACKED-BASE-NULL-JOIN-DISCHARGE: a null constant on some reaching path is never rule 14n's premised alias |
 
 ## V
