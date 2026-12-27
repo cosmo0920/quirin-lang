@@ -667,6 +667,13 @@ fn copies_absolute_paths() -> bool {
         .is_some_and(|probe| frontend_copy::placement(probe).is_some())
 }
 
+/// How Clang names `file`, included by a quoted name from a unit in
+/// `directory`: it joins the two with the host's separator, so a Windows host
+/// answers `src\h.h` (`HeaderSearch::LookupFile`, `llvm::sys::path::append`).
+fn included(directory: &str, file: &str) -> String {
+    format!("{directory}{}{file}", std::path::MAIN_SEPARATOR)
+}
+
 /// The declarations every copy control uses: the two answers, asserted, an
 /// anonymous record, and an array whose extent folds the answer.
 fn presumed_body(file: &str, name: &str) -> String {
@@ -701,10 +708,8 @@ fn an_occurrence_presumed_in_a_header_is_answered_from_the_copy() {
     std::fs::create_dir(fixture.directory.join("work")).unwrap();
     let extent = |presumed: &str| format!("char[{}]", presumed.len() + 1);
     // Clang names a quoted include by its includer's directory.
-    for (include, header, presumed) in [
-        ("h.h", "src/h.h", "src/h.h"),
-        ("../inc/g.h", "inc/g.h", "src/../inc/g.h"),
-    ] {
+    for (include, header) in [("h.h", "src/h.h"), ("../inc/g.h", "inc/g.h")] {
+        let presumed = &included("src", include);
         fixture.write(header, &presumed_body(presumed, &header[4..]));
         let source = format!("#include \"{include}\"\nint unit;\n");
         let preprocessed = answers_as_the_direct_compile(&fixture, "src/unit.c", &source);
@@ -714,15 +719,17 @@ fn an_occurrence_presumed_in_a_header_is_answered_from_the_copy() {
             extent(presumed)
         );
         // An anonymous record is spelled in the presumed file, at the analysed
-        // text's coordinates.
+        // text's coordinates. Clang's type printer writes a relative file with
+        // `/` on every host.
+        let printed = presumed.replace('\\', "/");
         assert!(
-            spelled_type(&preprocessed, &unit, "anonymous").contains(&format!(" at {presumed}:")),
+            spelled_type(&preprocessed, &unit, "anonymous").contains(&format!(" at {printed}:")),
             "{presumed}"
         );
     }
 
     // A unit built from another directory presumes a climbing path.
-    let climbing = "../src/h.h";
+    let climbing = &included("../src", "h.h");
     fixture.write("src/h.h", &presumed_body(climbing, "h.h"));
     let source = "#include \"h.h\"\nint unit;\n";
     let unit = fixture.declared_from("work", "../src/unit.c", source);
@@ -924,6 +931,7 @@ fn the_copy_changes_only_the_file_spelling() {
     if !clang_available() {
         return;
     }
+    // `file` as a JSON string spells it, and as the type printer does.
     fn normal(node: &serde_json::Value, file: &str) -> String {
         fn strip(node: &mut serde_json::Value) {
             match node {
@@ -942,7 +950,9 @@ fn the_copy_changes_only_the_file_spelling() {
         }
         let mut node = node.clone();
         strip(&mut node);
-        node.to_string().replace(file, "@")
+        node.to_string()
+            .replace(&file.replace('\\', "\\\\"), "@")
+            .replace(&file.replace('\\', "/"), "@")
     }
     let fixture = Fixture::new("copy-ast");
     let body = "struct { int a; } anonymous;\nenum { ONE = 1 } one;\n\
@@ -961,7 +971,7 @@ fn the_copy_changes_only_the_file_spelling() {
         ..C11TranslationUnit::default()
     };
     let piped = crate::typed_c_ast::translation_unit_ast(&preprocessed, &historical).unwrap();
-    assert!(normal(&copied, "src/h.h") == normal(&piped, "<stdin>"));
+    assert!(normal(&copied, &included("src", "h.h")) == normal(&piped, "<stdin>"));
     assert!(
         copied
             .to_string()
