@@ -1,0 +1,94 @@
+{
+  "lean_audit": "AuditDeclaredMemberAddress.lean",
+  "lean_module": "QCore.DeclaredMemberAddress",
+  "module": "declared_member_address",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 8,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "Use",
+          "name": "used"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "elements"
+        }
+      ],
+      "lean_fn": "escapes",
+      "lean_output_type": "Bool",
+      "name": "address",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": false,
+          "id": "dereferenced_stars",
+          "input": {
+            "elements": false,
+            "used": "dereferenced"
+          }
+        },
+        {
+          "expected": false,
+          "id": "dereferenced_elements",
+          "input": {
+            "elements": true,
+            "used": "dereferenced"
+          }
+        },
+        {
+          "expected": true,
+          "id": "element_stars",
+          "input": {
+            "elements": false,
+            "used": "element"
+          }
+        },
+        {
+          "expected": false,
+          "id": "element_elements",
+          "input": {
+            "elements": true,
+            "used": "element"
+          }
+        },
+        {
+          "expected": false,
+          "id": "declared_actual_stars",
+          "input": {
+            "elements": false,
+            "used": "declaredActual"
+          }
+        },
+        {
+          "expected": false,
+          "id": "declared_actual_elements",
+          "input": {
+            "elements": true,
+            "used": "declaredActual"
+          }
+        },
+        {
+          "expected": true,
+          "id": "kept_stars",
+          "input": {
+            "elements": false,
+            "used": "kept"
+          }
+        },
+        {
+          "expected": true,
+          "id": "kept_elements",
+          "input": {
+            "elements": true,
+            "used": "kept"
+          }
+        }
+      ]
+    }
+  ]
+}

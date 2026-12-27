@@ -570,6 +570,10 @@ pub(crate) mod cell_frames_route;
 // of a protocol member rule 38c does not read.
 #[path = "legacy_cell_write_floor.rs"]
 pub(crate) mod cell_write_floor;
+// Card UNREAD-MEMBER-SPELLINGS (rules 10e and 38c): the addresses of declared
+// members that no declared position takes.
+#[path = "legacy_declared_member_address.rs"]
+mod declared_member_address;
 // Card W43-ABI-ENUM-AND-CONST-PP (rule 12w): guarded retention clauses.
 #[path = "legacy_retention_guard.rs"]
 pub(crate) mod retention_guard;
@@ -5307,7 +5311,7 @@ fn build_function_cfg_unscoped(
     // Card PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE (rule 38c): the
     // protocol member writes no step above reads.
     if let Some(body_end) = matching(tokens, body_start, "{", "}") {
-        cell_write_floor::settle(&mut cfg, &tokens[body_start + 1..body_end], contracts);
+        cell_write_floor::settle(&mut cfg, tokens, body_start + 1..body_end, contracts);
     }
     // Card R130-CFL-ARENA-EXT (rule 111): the owned-unless callees this
     // body's calls were lowered under.

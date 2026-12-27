@@ -1746,15 +1746,13 @@
       ],
       "c_source": "struct d_task { int users; int other; }; void d_use(struct d_task *t); struct d_chan { int n[2]; int on; }; void d_cells(struct d_chan *c); struct d_box { struct d_chan ch; }; int subject(struct d_task *t) { int *u = &t->users; *u = 5; return 0; }",
       "contracts": "clang_gap_declared_members",
-      "diagnosis": "DECLARED-MEMBER-WRITTEN-THROUGH-ITS-ADDRESS: the counted-user pass reads writes that name the counter; a pointer to it is not followed.",
       "entry": "subject",
       "id": "declared-counter-written-through-its-address",
       "origin": "card PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE",
       "reason": "A store through the address of a declared counter changes the count.",
       "rule_refs": [
         "10e"
-      ],
-      "status": "open-finding"
+      ]
     },
     {
       "allowed_verdicts": [
@@ -1763,15 +1761,13 @@
       ],
       "c_source": "struct d_task { int users; int other; }; void d_use(struct d_task *t); struct d_chan { int n[2]; int on; }; void d_cells(struct d_chan *c); struct d_box { struct d_chan ch; }; int subject(struct d_chan *p) { int *u = &p->on; *u = 1; return 0; }",
       "contracts": "clang_gap_declared_members",
-      "diagnosis": "DECLARED-MEMBER-WRITTEN-THROUGH-ITS-ADDRESS: rule 38c and its write floor read stores that name the member; a pointer to it is not followed.",
       "entry": "subject",
       "id": "declared-cell-written-through-its-address",
       "origin": "card PARENTHESISED-BASE-HIDES-DECLARED-MEMBER-WRITE",
       "reason": "A store through the address of a protocol's guard changes the guard.",
       "rule_refs": [
         "38c"
-      ],
-      "status": "open-finding"
+      ]
     },
     {
       "allowed_verdicts": [

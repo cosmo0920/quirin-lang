@@ -1,0 +1,599 @@
+{
+  "cases": {
+    "a_callee_that_keeps_the_address_has_no_summary#01": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "3f2dd1476f8df9e77aaca43c621a48c82ccc1f8d7a76c24a2d93dc45b6f81115",
+      "verdict": "Unknown"
+    },
+    "a_callee_that_keeps_the_address_has_no_summary#02": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:call to uncontracted function `x_do`"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "73f749750b7d6d436c4a8b11e94d296e02f1b4a4446882528202a6cfc058dda6",
+      "verdict": "Unknown"
+    },
+    "a_callee_that_keeps_the_address_has_no_summary#03": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "166cf800bbdfeba2b0d41320affa6e18706819b19e337472f25c27341aee0110",
+      "verdict": "Safe"
+    },
+    "a_callee_that_keeps_the_address_has_no_summary#04": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "34c1d3be92de353f6e1b8789fd3c31e970b88ad7c375f62095730ca078a71cbb",
+      "verdict": "Safe"
+    },
+    "a_kept_cell_address_is_undecided#01": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:descriptor cell `&struct x_chan.on` is not decided (descriptor-cell-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "cfd75e608dfe07612fabc2e17a90d093a8fc9244673c0a2a38cdb64bfd6501e8",
+      "verdict": "Unknown"
+    },
+    "a_kept_cell_address_is_undecided#02": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:descriptor cell `&struct x_chan.on` is not decided (descriptor-cell-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "99f07a1e69ae420fd6b2bfdcffbdbd74242c748071882d239f72aa3d9406661c",
+      "verdict": "Unknown"
+    },
+    "a_kept_cell_address_is_undecided#03": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:descriptor cell `&struct x_chan.on` is not decided (descriptor-cell-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "ff45cc19d3d2c790e67a6aaea8cce4c809adf062b6a1047f9343c85bea25b3e4",
+      "verdict": "Unknown"
+    },
+    "a_kept_cell_address_is_undecided#04": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:descriptor cell `&struct x_chan.on` is not decided (descriptor-cell-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "d6325c89f629cc8b048afa3861d417bf5fbf42c2656cc6f2b343a0e55f3ecd91",
+      "verdict": "Unknown"
+    },
+    "a_kept_cell_address_is_undecided#05": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:descriptor cell `&struct x_chan.on` is not decided (descriptor-cell-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "d77dafe76be12f2ab3041a4ac6d3ba3532dba85a5979fa0835c4803076d33eaf",
+      "verdict": "Unknown"
+    },
+    "a_kept_cell_address_is_undecided#06": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:descriptor cell `&struct x_chan.n[?]` is not decided (descriptor-cell-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "5bf898f3cdd4ecd65df2637d02228803ddf6be2e32034ada336e42286fba0440",
+      "verdict": "Unknown"
+    },
+    "a_kept_cell_address_is_undecided#07": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:descriptor cell `&struct x_chan.n[?]` is not decided (descriptor-cell-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "24a8df92e065a0dfc2ec29b93efdbe8ce1ee9d1de6e7d320f91d3fadcbeeed86",
+      "verdict": "Unknown"
+    },
+    "a_kept_cell_address_is_undecided#08": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:descriptor cell `&struct x_chan.n` is not decided (descriptor-cell-undecided)",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "120f3b70c5b791706018ea9e60e2732090fc0ce708f75f25c00d6dfa2191267d",
+      "verdict": "Unknown"
+    },
+    "a_kept_cell_address_is_undecided#09": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:descriptor cell `&struct x_chan.n` is not decided (descriptor-cell-undecided)",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "35a9b7ccaeeb2ae466f1f041148ffac5f3ace4b7ee57cc0d27b3f5342d52f475",
+      "verdict": "Unknown"
+    },
+    "a_kept_cell_address_is_undecided#10": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unknown_alias:u",
+        "unsupported:descriptor cell `&struct x_chan.n` is not decided (descriptor-cell-undecided)",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "87c1e83bb3b7aa2541e392ca23b0cd4b9beda5fc7a98140e8cddbdce150b5c6a",
+      "verdict": "Unknown"
+    },
+    "a_kept_cell_address_is_undecided#11": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:descriptor cell `&struct x_chan.n` is not decided (descriptor-cell-undecided)",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "922af064eeb73116b9b5ede92ab39493ce3901bc0804700f8039ecc60e52f9a2",
+      "verdict": "Unknown"
+    },
+    "a_kept_cell_address_is_undecided#12": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:descriptor cell `&struct x_chan.on` is not decided (descriptor-cell-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "f9602018092432e1386a610b5d36e60fede58adf3e521e02dafd8c140b8bc7d7",
+      "verdict": "Unknown"
+    },
+    "a_kept_cell_address_is_undecided#13": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:descriptor cell `&struct x_chan.n` is not decided (descriptor-cell-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "6c5cde637bbe8d66249704406050bcdf9e9f20fe50d43a95bf89188ef31d7c73",
+      "verdict": "Unknown"
+    },
+    "a_kept_cell_address_is_undecided#14": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:descriptor cell `struct x_chan.on` is not decided (descriptor-cell-undecided)"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "d2f3e95b5734fbe631371a5b4f506ef6f4e9e4cc8522f5a640188143f85d72c4",
+      "verdict": "Unknown"
+    },
+    "a_kept_counter_address_is_undecided#01": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:counted users undecided: the address of the counter `users` is kept or handed on"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "d763014a6a0d77ec4608b50b547458e6e2e4dedcf0eed69c3050c5530adce4cc",
+      "verdict": "Unknown"
+    },
+    "a_kept_counter_address_is_undecided#02": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:counted users undecided: the address of the counter `users` is kept or handed on"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "da6771acba85c468f534a219e74b41d43419e75100dbf09a9d4e7ad1652b0eb3",
+      "verdict": "Unknown"
+    },
+    "a_kept_counter_address_is_undecided#03": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:counted users undecided: the address of the counter `users` is kept or handed on"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "dbcd8c27b1fef6083ffdb6d5253fcd5c437380e10fa58709f354b1f61af7af92",
+      "verdict": "Unknown"
+    },
+    "a_kept_counter_address_is_undecided#04": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:counted users undecided: the address of the counter `users` is kept or handed on",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "0ecc791c8d2f4b4cbcf13044f9a4131e277cd76b4db451d87afb34ce5aab68f3",
+      "verdict": "Unknown"
+    },
+    "a_kept_counter_address_is_undecided#05": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:counted users undecided: the address of the counter `users` is kept or handed on"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "44ee89f8272b08fb1437eee8ba85037dcfd73f15b9ebeba4591e444641ea442f",
+      "verdict": "Unknown"
+    },
+    "a_kept_counter_address_is_undecided#06": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:counted users undecided: the address of the counter `users` is kept or handed on"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "bfa54ebbcc58809de7b65b340b83b1de3a1e09011d71162b00fe40be33397b3e",
+      "verdict": "Unknown"
+    },
+    "a_kept_counter_address_is_undecided#07": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:counted users undecided: the address of the counter `users` is kept or handed on"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "d3d421132ae88c5c3e9d09f638a0017d443939762e01be0b258b8f46ef9c6037",
+      "verdict": "Unknown"
+    },
+    "a_kept_counter_address_is_undecided#08": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:counted users undecided: the address of the counter `users` is kept or handed on"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "122195a8c773392cba73511b2c5368ce50ce1488569925c735ac9e011c84c5af",
+      "verdict": "Unknown"
+    },
+    "a_kept_counter_address_is_undecided#09": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:counted users undecided: the address of the counter `users` is kept or handed on",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "ce4a99cd798939e3faed74e347c0947b4c53c59707fbdabb9a22c43df2741946",
+      "verdict": "Unknown"
+    },
+    "a_kept_counter_address_is_undecided#10": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:counted users undecided: the address of the counter `users` is kept or handed on",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "94b32a468267d41c4e594472ea18e2cb12db80d8f08d8cf2f73781a0b38e20cf",
+      "verdict": "Unknown"
+    },
+    "a_kept_counter_address_is_undecided#11": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:counted users undecided: the address of the counter `users` is kept or handed on"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "3717435c31da079b95e42c2b3dff7f2604f98930234ae61e17d55aa4ca33a42f",
+      "verdict": "Unknown"
+    },
+    "a_kept_counter_address_is_undecided#12": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:counted users undecided: the address of the counter `users` is kept or handed on",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "f15ede3c501bd97a7de018c674d60b1f39ffde3b1a956560b8d6e405728345fe",
+      "verdict": "Unknown"
+    },
+    "a_kept_counter_address_is_undecided#13": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:counted users undecided: the address of the counter `users` is kept or handed on",
+        "unsupported:unrecognized assignment destination"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "23070c7c297195ccd384df31b9b7df2d87409296222320af3fdc5c561afa6481",
+      "verdict": "Unknown"
+    },
+    "a_kept_counter_address_is_undecided#14": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:counted users undecided: the address of the counter `users` is kept or handed on",
+        "unsupported:unrecognized assignment destination"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "7ed0f33d7451eee4dd460fa91a78b4532a757b7ebbb7e749dd4bd4fd5914a20d",
+      "verdict": "Unknown"
+    },
+    "a_kept_counter_address_is_undecided#15": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:counted users undecided: an exit no clause covers, for `t`: a direct counter write `t -> users =`",
+        "unsupported:counted users undecided: the address of the counter `users` is kept or handed on",
+        "unsupported:unrecognized assignment destination"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "2dd42ae1b477d4575c9189be03d4a5386622f0ba3504b8cc32a2652dbffba3a1",
+      "verdict": "Unknown"
+    },
+    "a_kept_counter_address_is_undecided#16": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:counted users undecided: the address of the counter `users` is kept or handed on"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "a7b521a35af41265d0e4a20f2e80eb7bdbb1d15ab2174c9efcdab6e6b0b33a43",
+      "verdict": "Unknown"
+    },
+    "a_kept_counter_address_is_undecided#17": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:counted users undecided: the address of the counter `users` is kept or handed on"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "af1ca0ca47c00a96a85ff3d5dffb3bf1d76bf5b9bc4212ff20eff935f0270385",
+      "verdict": "Unknown"
+    },
+    "a_kept_counter_address_is_undecided#18": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:call to uncontracted function `__atomic_store_n`",
+        "unsupported:counted users undecided: the address of the counter `users` is kept or handed on"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "6376741b58f84935a792b195900e8f981213534e835b9909e4a23f54bf60a008",
+      "verdict": "Unknown"
+    },
+    "a_kept_counter_address_is_undecided#19": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:counted users undecided: an exit no clause covers, for `t`: the address of the counter `users` is kept or handed on",
+        "unsupported:counted users undecided: the address of the counter `users` is kept or handed on"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "954d5bbff5ee4289ceb8b845c0022eb172d41e68e4c4ee6b3273237e306d20fa",
+      "verdict": "Unknown"
+    },
+    "a_kept_counter_address_is_undecided#20": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:counted users undecided: an exit no clause covers, for `t`: the address of the counter `users` is kept or handed on",
+        "unsupported:counted users undecided: the address of the counter `users` is kept or handed on"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "39865ab8e680c81ccd742cf458c5194f343485fb67dc9e5a5abfb703befbd5ae",
+      "verdict": "Unknown"
+    },
+    "a_kept_counter_address_is_undecided#21": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:counted users undecided: an exit no clause covers, for `t`: the address of the counter `users` is kept or handed on",
+        "unsupported:counted users undecided: the address of the counter `users` is kept or handed on"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "31c21f162eafc21d4a9531e1dfe9a48be5aeb5cf66bc057900260b04ef4425e3",
+      "verdict": "Unknown"
+    },
+    "an_address_that_is_accounted_for_keeps_its_answer#01": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "5218f44a66072c0f8ed08a4cb28f13af32fb85559ba318092fa3c7aa452afb61",
+      "verdict": "Safe"
+    },
+    "an_address_that_is_accounted_for_keeps_its_answer#02": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "d206272f4f5137c19541f765315343a633d602683ec7eb7cde2d0285c45fd8c3",
+      "verdict": "Safe"
+    },
+    "an_address_that_is_accounted_for_keeps_its_answer#03": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "a03f0d44da25cc78ee406a94c1ad2c155d22f0488538686d89afff0b2d68c704",
+      "verdict": "Safe"
+    },
+    "an_address_that_is_accounted_for_keeps_its_answer#04": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "98e587e57d86b4463602eaacfd379a82465785b67fd7ea96c01d1b8bfcfcf11c",
+      "verdict": "Safe"
+    },
+    "an_address_that_is_accounted_for_keeps_its_answer#05": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "835332b60df1b5f604f808fe771e5abd0e8d1d94e28b1fd4aceaea39cac56467",
+      "verdict": "Safe"
+    },
+    "an_address_that_is_accounted_for_keeps_its_answer#06": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "50257d3f4ad4a3967a535aacecb63b2e9d6b88ce8b22aa395657c714856f2839",
+      "verdict": "Safe"
+    },
+    "an_address_that_is_accounted_for_keeps_its_answer#07": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "eb6177746a73a560cab58a73b813ba6cbaef082126828d961370d397dcba50cc",
+      "verdict": "Safe"
+    },
+    "an_address_that_is_accounted_for_keeps_its_answer#08": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "47d80110ce738bd7778d1532c3cd073f72eea83d8e0830436c7994fd750ec38f",
+      "verdict": "Safe"
+    },
+    "an_address_that_is_accounted_for_keeps_its_answer#09": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "66dcca703682125e51040bf0089fdb66ce5bfc91a270bd491466c0e05dafa351",
+      "verdict": "Safe"
+    },
+    "an_address_that_is_accounted_for_keeps_its_answer#10": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "d5a7bff7114016c81ceae914ed0baa99fea357b61a161fa22ca567b402ada21c",
+      "verdict": "Safe"
+    },
+    "an_address_that_is_accounted_for_keeps_its_answer#11": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "178fcb4d141ccdbaf09447fddd0ab797ea36d8140b6383db76441b51ede23790",
+      "verdict": "Safe"
+    },
+    "an_address_that_is_accounted_for_keeps_its_answer#12": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "b079e5ed177d5ae7cce800d24622dac739a537417ac7913f43f8ae43e10992af",
+      "verdict": "Safe"
+    },
+    "an_address_that_is_accounted_for_keeps_its_answer#13": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "4516a4d87be6d52beab1aa084e0328ce83a61d3bbb6120c216f9da5432681c9d",
+      "verdict": "Safe"
+    },
+    "an_address_that_is_accounted_for_keeps_its_answer#14": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "b749b83393fc6ae771f8eed28059836ed671c44068096656050f55b1d5483e61",
+      "verdict": "Safe"
+    },
+    "an_address_that_is_accounted_for_keeps_its_answer#15": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "c85f9b47befca5a03229d5817e96fff89cb97d64a477792f5a9b7c988ca78998",
+      "verdict": "Safe"
+    },
+    "an_address_that_is_accounted_for_keeps_its_answer#16": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "f884955cb4f7b9946dbc01aa81fb3ec81de30576de1016cf7cd70626dcf254c9",
+      "verdict": "Safe"
+    },
+    "an_address_that_is_accounted_for_keeps_its_answer#17": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "a067a1070a8cc8db2cd086b0c252f73d350ec1b76c1c6822733f1c923843411b",
+      "verdict": "Safe"
+    }
+  },
+  "schema_version": 1,
+  "suite": "unread_member_spellings"
+}
