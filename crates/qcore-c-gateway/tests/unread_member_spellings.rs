@@ -313,6 +313,13 @@ fn a_whole_record_is_read_through_its_declarations() {
             assert_eq!(status, expected, "{source}: {keys:?}");
         }
     }
+    // Two records of one tag: which one the store writes is not read.
+    let (status, keys) = outcome(
+        "struct x_two { int left; int n; }; int w(struct x_two *a, struct x_two *b) \
+         { struct x_two { int users; int n; }; *a = *b; return 0; }",
+    );
+    assert_eq!(status, "Unknown");
+    assert!(mentions(&keys, "may overwrite a counter"), "{keys:?}");
 }
 
 /// `body` with `released` before it, over two pointers of one record type.
@@ -545,6 +552,6 @@ fn verdict_lock_matches() {
             ),
         ],
     );
-    assert_eq!(session.len(), 170);
+    assert_eq!(session.len(), 171);
     session.verify_or_emit(include_str!("locks/unread_member_spellings.verdicts.lock"));
 }

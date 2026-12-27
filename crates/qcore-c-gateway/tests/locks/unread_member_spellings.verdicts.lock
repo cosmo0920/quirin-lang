@@ -605,6 +605,19 @@
       "source_sha256": "881db1ba4da3a6912d111fc296d94b15be7b8c1d4de87b22f773f811ea8bb8bc",
       "verdict": "Safe"
     },
+    "a_whole_record_is_read_through_its_declarations#17": {
+      "contracts": "unread_member_spellings",
+      "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
+      "diagnostics": [
+        "unsupported:counted users undecided: a store of a whole `struct x_two` may overwrite a counter",
+        "unsupported:descriptor cell `struct x_two (the whole record)` is not decided (descriptor-cell-undecided)",
+        "unsupported:indirect memory access is outside the resource projection"
+      ],
+      "entry": "w",
+      "rule_citation": null,
+      "source_sha256": "13324c3b15825d011c57386aa5162bf216c90cf8a56bbb5f4288969d58a06d72",
+      "verdict": "Unknown"
+    },
     "a_whole_record_store_overwrites_the_declared_member#01": {
       "contracts": "unread_member_spellings",
       "contracts_sha256": "685f24057d733533009a601b73fb41f5e2db6457a4cc11e83f8f4bc710cb7f06",
