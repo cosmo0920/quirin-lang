@@ -1,0 +1,18 @@
+caught   reference_write_changes_nothing: exit 101; compiler/tests/source_task_failure_vectors.rs:426:13: assertion `left == right` failed: writes_19: trace relation violation 8 (PayloadMismatch { buffer: 1 })
+caught   reference_reports_another_written_value: exit 101; compiler/tests/source_task_failure_vectors.rs:426:13: assertion `left == right` failed: writes_0: trace relation violation 8 (PayloadMismatch { buffer: 1 })
+caught   reference_opens_no_loan: exit 101; 169 of 380 rows differ from the Lean lowering; first: borrowers_0
+caught   reference_returns_no_loan: exit 101; compiler/tests/source_task_failure_vectors.rs:426:13: assertion `left == right` failed: borrowers_0: trace relation violation 19 (LoanOrder { borrower: 1, buffer: 1 })
+SURVIVED ledger_owner_alters_a_lent_buffer: exit 0; 
+caught   ledger_admits_a_third_reader: exit 101; 1 of 380 rows differ from the Lean lowering; first: shares_17
+caught   ledger_shares_exceed_the_whole: exit 101; 3 of 380 rows differ from the Lean lowering; first: shares_9
+caught   checker_lends_two_buffers: exit 101; 1 of 380 rows differ from the Lean lowering; first: shares_34
+caught   lean_write_changes_nothing: exit 1; 10 vector theorems false
+caught   lean_owner_alters_a_lent_buffer: exit 1; 1 vector theorems false
+caught   lean_admits_a_third_reader: exit 1; 1 vector theorems false
+caught   lean_shares_exceed_the_whole: exit 1; 1 vector theorems false
+caught   lean_lends_two_buffers: exit 1; 1 vector theorems false
+caught   lean_borrower_releases_the_buffer: exit 1; 13 vector theorems false
+caught   lean_opens_no_loan: exit 1; 13 vector theorems false
+caught   lean_returns_no_loan: exit 1; 13 vector theorems false
+baseline rust: exit 0
+baseline lean: exit 0

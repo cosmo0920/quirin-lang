@@ -1,0 +1,22 @@
+{
+  "schema": "quirin-amendments/2",
+  "card": "TASK-TRACE-LOANS-WRITES",
+  "base": "93f777dc8",
+  "measured_tip": "629c4e240",
+  "increment_paragraph": "**The source-to-trace theorem covers writes and read loans (TASK-TRACE-LOANS-WRITES).** [The report](../../reports/task-trace-loans-writes/README.md) extends the task-route theorem of row R02 to creator writes and shared read loans. For every program of the larger straight-line fragment and every script of refused allocations and creations, Lean proves that the run's trace passes the order check, that no Buffer changes while it is lent, and that every loan is returned after its borrower's join. The order check alone does not ask for the second. The compiled route is compared with the Lean lowering on 380 more programs with scripts. This is not a refinement of the Rust code or of the C. Range write leases are not covered; TASK-TRACE-LOANS-WRITES stays open for them. No compiler behaviour, verdict or row changed.",
+  "status_edits": [],
+  "ledger": [
+    {
+      "id": "TASK-TRACE-LOANS-WRITES",
+      "operation": "amend",
+      "source": "docs/reports/task-trace-loans-writes/README.md",
+      "text": "AMENDED by card TASK-TRACE-LOANS-WRITES: writes and shared read loans are done; only range write leases remain. QCore.SourceTaskFailures and QCore.TaskTraceFailureMonitor, the successor of TaskTraceMonitor over the alphabet that has these events, gained creator writes and read loans; scripted_trace_is_ordered covers them under every script, QCore.SourceTaskSharing proves that a lent Buffer is not altered and every loan is returned, and 380 vectors bind the lowering to the compiled route with mutations caught on both sides. REMAINING DISCHARGE: lower programs with `lend x LO..HI` to the observation alphabet, byte reads, byte writes and typed error outcomes included (QCore.TaskTraceLeaseBoundary.Observed lacks them); prove the lease discipline for every accepted program and script (disjoint ranges, no owner access while a lease is out, each lease returned after its borrower's join); prove that referenceTrace refuses each such run by name at its first lease event (constraint 15n); compare events and refusal index with the compiled route on vectors, with a mutation caught."
+    },
+    {
+      "id": "CONF-SOURCE-TRACE-REFINEMENT",
+      "operation": "amend",
+      "source": "docs/reports/task-trace-loans-writes/README.md",
+      "text": "AMENDED by card TASK-TRACE-LOANS-WRITES: step 2 of the task route is done for creator writes and shared read loans, compared with the compiled route on 380 vectors. TASK-TRACE-LOANS-WRITES stays in the split for range write leases only."
+    }
+  ]
+}

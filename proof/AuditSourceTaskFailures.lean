@@ -13,7 +13,9 @@
 -- limitations under the License.
 
 import QCore.SourceTaskFailures
+import QCore.SourceTaskSharing
 import QCore.Vectors.SourceTaskFailuresVectors
+import QCore.Vectors.SourceTaskSharingVectors
 
 -- Card TASK-TRACE-FAILURE-SCRIPTS: a theorem over every program of a scoped-task
 -- source fragment and every script of refused allocations and creations. It is
@@ -21,7 +23,7 @@ import QCore.Vectors.SourceTaskFailuresVectors
 -- `source_task_failure.vectors.json`, and nothing here is about the emitted C.
 
 -- A prefix reading of the unedited CTP-1 order check, sound for arbitrary
--- write-free and loan-free traces.
+-- traces, writes and read loans included.
 #print axioms QCore.TaskTraceFailureMonitor.monitored_nil
 #print axioms QCore.TaskTraceFailureMonitor.monitored_snoc
 #print axioms QCore.TaskTraceFailureMonitor.monitored_closed_trace_is_ordered
@@ -88,3 +90,47 @@ import QCore.Vectors.SourceTaskFailuresVectors
 #print axioms QCore.Vectors.SourceTaskFailuresVectors.defective_2_vectors_count
 #print axioms QCore.Vectors.SourceTaskFailuresVectors.named_vectors_hold
 #print axioms QCore.Vectors.SourceTaskFailuresVectors.named_vectors_count
+
+-- Card TASK-TRACE-LOANS-WRITES: what the writes and read loans of a trace mean.
+#print axioms QCore.SourceTaskSharing.a_lent_buffer_is_not_altered
+#print axioms QCore.SourceTaskSharing.a_read_reports_the_current_value
+#print axioms QCore.SourceTaskSharing.a_loan_is_returned_after_the_join
+#print axioms QCore.SourceTaskSharing.sharing_program_lends_and_takes_back
+#print axioms QCore.SourceTaskSharing.defective_loans_are_refused
+#print axioms QCore.SourceTaskSharing.the_order_check_admits_a_write_under_a_loan
+
+-- Its decision vectors, shared with the compiled route.
+#print axioms QCore.Vectors.SourceTaskSharingVectors.writes_0_vectors_hold
+#print axioms QCore.Vectors.SourceTaskSharingVectors.writes_0_vectors_count
+#print axioms QCore.Vectors.SourceTaskSharingVectors.writes_1_vectors_hold
+#print axioms QCore.Vectors.SourceTaskSharingVectors.writes_1_vectors_count
+#print axioms QCore.Vectors.SourceTaskSharingVectors.borrowers_0_vectors_hold
+#print axioms QCore.Vectors.SourceTaskSharingVectors.borrowers_0_vectors_count
+#print axioms QCore.Vectors.SourceTaskSharingVectors.borrowers_1_vectors_hold
+#print axioms QCore.Vectors.SourceTaskSharingVectors.borrowers_1_vectors_count
+#print axioms QCore.Vectors.SourceTaskSharingVectors.borrowers_2_vectors_hold
+#print axioms QCore.Vectors.SourceTaskSharingVectors.borrowers_2_vectors_count
+#print axioms QCore.Vectors.SourceTaskSharingVectors.shares_0_vectors_hold
+#print axioms QCore.Vectors.SourceTaskSharingVectors.shares_0_vectors_count
+#print axioms QCore.Vectors.SourceTaskSharingVectors.shares_1_vectors_hold
+#print axioms QCore.Vectors.SourceTaskSharingVectors.shares_1_vectors_count
+#print axioms QCore.Vectors.SourceTaskSharingVectors.random_0_vectors_hold
+#print axioms QCore.Vectors.SourceTaskSharingVectors.random_0_vectors_count
+#print axioms QCore.Vectors.SourceTaskSharingVectors.random_1_vectors_hold
+#print axioms QCore.Vectors.SourceTaskSharingVectors.random_1_vectors_count
+#print axioms QCore.Vectors.SourceTaskSharingVectors.random_2_vectors_hold
+#print axioms QCore.Vectors.SourceTaskSharingVectors.random_2_vectors_count
+#print axioms QCore.Vectors.SourceTaskSharingVectors.random_3_vectors_hold
+#print axioms QCore.Vectors.SourceTaskSharingVectors.random_3_vectors_count
+#print axioms QCore.Vectors.SourceTaskSharingVectors.random_4_vectors_hold
+#print axioms QCore.Vectors.SourceTaskSharingVectors.random_4_vectors_count
+#print axioms QCore.Vectors.SourceTaskSharingVectors.random_5_vectors_hold
+#print axioms QCore.Vectors.SourceTaskSharingVectors.random_5_vectors_count
+#print axioms QCore.Vectors.SourceTaskSharingVectors.defective_0_vectors_hold
+#print axioms QCore.Vectors.SourceTaskSharingVectors.defective_0_vectors_count
+#print axioms QCore.Vectors.SourceTaskSharingVectors.defective_1_vectors_hold
+#print axioms QCore.Vectors.SourceTaskSharingVectors.defective_1_vectors_count
+#print axioms QCore.Vectors.SourceTaskSharingVectors.defective_2_vectors_hold
+#print axioms QCore.Vectors.SourceTaskSharingVectors.defective_2_vectors_count
+#print axioms QCore.Vectors.SourceTaskSharingVectors.named_vectors_hold
+#print axioms QCore.Vectors.SourceTaskSharingVectors.named_vectors_count

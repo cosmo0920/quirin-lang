@@ -14,6 +14,10 @@
 //! * the class `scripted_trace_class` states: `declare` admits the trace unless
 //!   two of its events are equal.
 //!
+//! Card TASK-TRACE-LOANS-WRITES adds `source_task_sharing.vectors.json`: rows
+//! that write a Buffer or lend it to borrowing workers, decided in
+//! `QCore.Vectors.SourceTaskSharingVectors` and compared here in the same way.
+//!
 //! What this does **not** establish: that the Rust route computes `lower` on
 //! programs or scripts outside these rows (a sample, not a proof), or anything
 //! about the emitted C. The renderer is part of the comparison.
@@ -62,8 +66,12 @@ fn tag(number: i128) -> &'static str {
     }
 }
 
-fn worker_end(finish: &str) -> &'static str {
+/// How a worker ends; the last three only borrow their parameter.
+fn worker_end(finish: &str, borrows: bool) -> &'static str {
     match finish {
+        "done" => "return;",
+        "value" => "let last = qcore_buffer_read(buffer); return last;",
+        "raise" if borrows => "raise WorkerError::Failed;",
         "keep" => "return move buffer;",
         "release" => "drop buffer; return;",
         "yield" => "let last = qcore_buffer_read(buffer); drop buffer; return last;",
@@ -74,9 +82,11 @@ fn worker_end(finish: &str) -> &'static str {
 }
 
 fn render_worker(index: usize, worker: CtorValue<'_>, id: &str) -> String {
-    let attempts = match worker.ctor {
-        "leaf" => false,
-        "attempt" => true,
+    let (attempts, borrows) = match worker.ctor {
+        "leaf" => (false, false),
+        "attempt" => (true, false),
+        "reader" => (false, true),
+        "readerAttempt" => (true, true),
         other => panic!("{id}: unknown worker {other}"),
     };
     let finishes = if attempts {
@@ -86,7 +96,7 @@ fn render_worker(index: usize, worker: CtorValue<'_>, id: &str) -> String {
     };
     let result = if finishes.contains(&"keep") {
         "own<Buffer>"
-    } else if finishes.contains(&"yield") {
+    } else if finishes.contains(&"yield") || finishes.contains(&"value") {
         "i32"
     } else {
         "unit"
@@ -104,7 +114,12 @@ fn render_worker(index: usize, worker: CtorValue<'_>, id: &str) -> String {
     } else {
         format!(" effects {{ {} }}", effects.join(", "))
     };
-    let mut text = format!("fn w{index}(buffer: own<Buffer> use one) -> {result}{effects} {{ ");
+    let parameter = if borrows {
+        "borrow<Buffer>"
+    } else {
+        "own<Buffer> use one"
+    };
+    let mut text = format!("fn w{index}(buffer: {parameter}) -> {result}{effects} {{ ");
     for read in 0..worker.arg_int(0, id) {
         write!(text, "let v{read} = qcore_buffer_read(buffer); ").unwrap();
     }
@@ -114,12 +129,12 @@ fn render_worker(index: usize, worker: CtorValue<'_>, id: &str) -> String {
             "match qcore_buffer_new({}) {{ Result::Ok {{ value: scratch }} => {{ drop scratch; {} \
              }} Result::Err {{ error: refused }} => {{ {} }} }} }}",
             worker.arg_int(1, id),
-            worker_end(finishes[0]),
-            worker_end(finishes[1])
+            worker_end(finishes[0], borrows),
+            worker_end(finishes[1], borrows)
         )
         .unwrap();
     } else {
-        writeln!(text, "{} }}", worker_end(finishes[0])).unwrap();
+        writeln!(text, "{} }}", worker_end(finishes[0], borrows)).unwrap();
     }
     text
 }
@@ -164,6 +179,23 @@ fn render_code(text: &mut String, code: CtorValue<'_>, spelling: Spelling, id: &
             writeln!(text, "let n{} = qcore_error_payload(n{});", arg(0), arg(1)).unwrap();
             return render_code(text, code.arg_ctor(2, id), spelling, id);
         }
+        "write" => {
+            let value = code.arg_ctor(2, id);
+            let name = match value.ctor {
+                "lit" => "",
+                "var" => "n",
+                other => panic!("{id}: unknown operand {other}"),
+            };
+            writeln!(
+                text,
+                "let n{} = qcore_buffer_write(n{}, {name}{});",
+                arg(0),
+                arg(1),
+                value.arg_int(0, id)
+            )
+            .unwrap();
+            return render_code(text, code.arg_ctor(3, id), spelling, id);
+        }
         "drop" => {
             writeln!(text, "drop n{};", arg(0)).unwrap();
             return render_code(text, code.arg_ctor(1, id), spelling, id);
@@ -185,6 +217,13 @@ fn render_code(text: &mut String, code: CtorValue<'_>, spelling: Spelling, id: &
             arg(3),
             4,
             5,
+        ),
+        "share" => (
+            format!("spawn s w{}(read n{} share {})", arg(1), arg(2), arg(3)),
+            arg(0),
+            arg(4),
+            5,
+            6,
         ),
         "collect" => (format!("join move n{}", arg(1)), arg(0), arg(2), 3, 4),
         other => panic!("{id}: unknown statement {other}"),
@@ -277,6 +316,19 @@ fn expected_event(event: CtorValue<'_>, id: &str) -> ObservedEvent {
         },
         "dropped" => ObservedEvent::Dropped {
             task: nat(0),
+            buffer: nat(1),
+        },
+        "written" => ObservedEvent::Written {
+            task: nat(0),
+            buffer: nat(1),
+            value: value(2),
+        },
+        "loaned" => ObservedEvent::Loaned {
+            borrower: nat(0),
+            buffer: nat(1),
+        },
+        "returned" => ObservedEvent::Returned {
+            borrower: nat(0),
             buffer: nat(1),
         },
         "joined" => ObservedEvent::Joined { child: nat(0) },
@@ -379,7 +431,7 @@ fn compiled_decision(row: &VectorRow, source: &str) -> Decision {
     Decision::Trace(trace)
 }
 
-/// The failures of one trace, so that a regenerated file cannot quietly stop
+/// The failures, writes and loans of one trace, so that a regenerated file cannot quietly stop
 /// covering one.
 fn kinds(trace: &[ObservedEvent]) -> impl Iterator<Item = &'static str> {
     trace.iter().filter_map(|event| match event {
@@ -392,30 +444,28 @@ fn kinds(trace: &[ObservedEvent]) -> impl Iterator<Item = &'static str> {
             (_, ObservedOutcome::ErrorWithBuffer { .. }) => Some("worker raises its Buffer"),
             _ => None,
         },
+        ObservedEvent::Written { .. } => Some("creator writes"),
+        ObservedEvent::Loaned { .. } => Some("loan opens"),
+        ObservedEvent::Returned { .. } => Some("loan returns"),
         _ => None,
     })
 }
 
-/// The failures the traced rows must exercise.
-const FAILURES: [&str; 6] = [
-    "creation refused",
-    "entry allocation refused",
-    "entry raises",
-    "worker allocation refused",
-    "worker raises",
-    "worker raises its Buffer",
-];
+/// What one vector file measures.
+#[derive(Debug, PartialEq)]
+struct Measured {
+    traced: usize,
+    unused: usize,
+    refused: usize,
+    /// Rows with a `?` spelling, compared under both.
+    propagated: usize,
+    /// Refusal codes. A parse refusal (`Q000`) is not one of them: it would mean
+    /// the renderer wrote a program outside the grammar.
+    codes: BTreeSet<String>,
+    seen: BTreeSet<&'static str>,
+}
 
-/// The refusals the fragment's defects reach. A parse refusal (`Q000`) is not
-/// one of them: it would mean the renderer wrote a program outside the grammar.
-const REFUSALS: [&str; 5] = ["Q013", "Q020", "Q300", "Q500", "Q600"];
-
-#[test]
-fn compiled_scripted_runs_match_the_lean_lowering() {
-    let file = VectorFile::from_json(include_str!(
-        "../../crates/qcore-core/tests/vectors/source_task_failure.vectors.json"
-    ));
-    assert_eq!(file.lean_module, "QCore.SourceTaskFailures");
+fn measure(file: &VectorFile) -> Measured {
     let (mut traced, mut unused, mut refused, mut ambiguous) = (0, 0, 0, 0);
     let (mut codes, mut seen) = (BTreeSet::new(), BTreeSet::new());
     let mut propagated = 0;
@@ -461,12 +511,73 @@ fn compiled_scripted_runs_match_the_lean_lowering() {
         traced + unused + refused + mismatches.len(),
         mismatches[0]
     );
-    assert_eq!((traced, unused, refused), (247, 27, 231));
-    assert_eq!(propagated, 400, "rows with a `?` spelling");
     assert!(
         ambiguous > 0,
         "no row exercises the single-event hypothesis"
     );
-    assert_eq!(codes, REFUSALS.map(str::to_owned).into());
-    assert_eq!(seen, FAILURES.into());
+    Measured {
+        traced,
+        unused,
+        refused,
+        propagated,
+        codes,
+        seen,
+    }
+}
+
+#[test]
+fn compiled_scripted_runs_match_the_lean_lowering() {
+    let file = VectorFile::from_json(include_str!(
+        "../../crates/qcore-core/tests/vectors/source_task_failure.vectors.json"
+    ));
+    assert_eq!(file.lean_module, "QCore.SourceTaskFailures");
+    let expected = Measured {
+        traced: 247,
+        unused: 27,
+        refused: 231,
+        propagated: 400,
+        codes: ["Q013", "Q020", "Q300", "Q500", "Q600"]
+            .map(str::to_owned)
+            .into(),
+        seen: [
+            "creation refused",
+            "entry allocation refused",
+            "entry raises",
+            "worker allocation refused",
+            "worker raises",
+            "worker raises its Buffer",
+        ]
+        .into(),
+    };
+    assert_eq!(measure(&file), expected);
+}
+
+#[test]
+fn compiled_writes_and_read_loans_match_the_lean_lowering() {
+    let file = VectorFile::from_json(include_str!(
+        "../../crates/qcore-core/tests/vectors/source_task_sharing.vectors.json"
+    ));
+    assert_eq!(file.lean_module, "QCore.SourceTaskSharing");
+    let expected = Measured {
+        traced: 236,
+        unused: 24,
+        refused: 120,
+        propagated: 298,
+        codes: ["Q012", "Q013", "Q020", "Q500", "Q600"]
+            .map(str::to_owned)
+            .into(),
+        seen: [
+            "creation refused",
+            "creator writes",
+            "entry allocation refused",
+            "entry raises",
+            "loan opens",
+            "loan returns",
+            "worker allocation refused",
+            "worker raises",
+            "worker raises its Buffer",
+        ]
+        .into(),
+    };
+    assert_eq!(measure(&file), expected);
 }
