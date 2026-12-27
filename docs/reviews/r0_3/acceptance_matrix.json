@@ -193,7 +193,7 @@
   "ct_stage_names": 20,
   "ct_cells": 1000,
   "unverified_spec_items": 10,
-  "named_followups": 1198
+  "named_followups": 1196
  },
  "derivation": {
   "rule": "no count in a section this file marks `derived` is hand-copied from a status ledger; each is read from the manifest or validated run record named beside it. Sections marked `hand_maintained` are recorded analysis carried verbatim from the previous matrix, and `integrator_supplied` numbers name whether they were measured for this run or carried - see section_ownership.",
@@ -633,7 +633,7 @@
    "prior_evidence": [
     "docs/reports/r0-3-source-validation/README.md"
    ],
-   "remaining_boundary": "Full i32/i128 literal extrema are checked in every reachable signed route; arbitrary expression and result semantics are not added. Constant arithmetic is range-checked in the observation route and, since source.scalar-calls.v1 (93a95f4c9), in the source return route's checked i32 arithmetic (V06 rows A10, A11 and A25 now accept; A23 and A24, which leave i32, still refuse; CONF-01). Route (a3), the checked-task scalar operand, is pinned in both directions: compiler/tests/source_tasks.rs::actual_native_copy_worker_matches_reference_and_retains_scalar_extrema value-checks the minimum, the maximum and 42 natively, and ::checked_task_scalar_operand_refuses_literals_one_past_the_i32_extrema (card CONFORMANCE-RECONCILIATION) pins both out-of-range refusals. A reduced Lean model states the range rule (SourceValidation.signed_literal_is_in_range); no parser/Rust/C refinement proof is claimed. The fixed-width and floating-point literal routes added since V06 are inventoried by CONF-19 (docs/reports/conf-19-conf-r07-literal-routes/README.md): 14 positions over seven reading sites (source.scalar-calls.v1's checker; the extern route's argument and declared-outcome checks; the shared value-statement decision on the extern, task, buffer and composed string routes, and the extern and buffer float bindings; the task route's fixed-width literal reader, also reached from the composed epoch route; the buffer route's record-field check; the FFI route's literal check) admit MIN and MAX of i8, i16, i32, i64 and isize at recorded widths 32 and 64 (the FFI route at the host's width) and refuse one past each, and admit the largest finite and smallest subnormal f32/f64 magnitudes and refuse the 17-digit decimal just past each rounding tie, both signs, each refusal's code and message pinned (compiler/tests/r07_signed_literal_routes.rs). An i32 literal on the task route stays route (a3)'s (Q500) and an i32 buffer record field stays that route's i32 reader (Q051). For integers, QCore.LiteralReader proves that a decimal spelling is accepted exactly when its value is in range, at i8 to i64, u8 to u64 and isize/usize at recorded widths 32 and 64, and QCore.LiteralRendering proves that the rendered C constant denotes the value under a declared reading of C constants; the thirteen integer positions are compared with them on 3674 site rows and 291 rendered rows, not proved equal (LITERAL-READER-THEOREM, INTEGER-LITERAL-EXTREMA). Extern arguments follow the range rule of their parameter's type in calls and error arms, and the i32 and i64 minima are written in forms with a reading, built with -Werror and run at both extremes (INTEGER-LITERAL-EXTREMA). With no recorded target an isize/usize argument is bounded by i64 only (EXTERN-ARGUMENT-NO-TARGET-RANGE), and a bound scalar's type is not checked in an error arm (EXTERN-ERROR-ARM-VALUE-TYPE). Float literals have no Lean model of their reading.",
+   "remaining_boundary": "Full i32/i128 literal extrema are checked in every reachable signed route; arbitrary expression and result semantics are not added. Constant arithmetic is range-checked in the observation route and, since source.scalar-calls.v1 (93a95f4c9), in the source return route's checked i32 arithmetic (V06 rows A10, A11 and A25 now accept; A23 and A24, which leave i32, still refuse; CONF-01). Route (a3), the checked-task scalar operand, is pinned in both directions: compiler/tests/source_tasks.rs::actual_native_copy_worker_matches_reference_and_retains_scalar_extrema value-checks the minimum, the maximum and 42 natively, and ::checked_task_scalar_operand_refuses_literals_one_past_the_i32_extrema (card CONFORMANCE-RECONCILIATION) pins both out-of-range refusals. A reduced Lean model states the range rule (SourceValidation.signed_literal_is_in_range); no parser/Rust/C refinement proof is claimed. The fixed-width and floating-point literal routes added since V06 are inventoried by CONF-19 (docs/reports/conf-19-conf-r07-literal-routes/README.md): 14 positions over seven reading sites (source.scalar-calls.v1's checker; the extern route's argument and declared-outcome checks; the shared value-statement decision on the extern, task, buffer and composed string routes, and the extern and buffer float bindings; the task route's fixed-width literal reader, also reached from the composed epoch route; the buffer route's record-field check; the FFI route's literal check) admit MIN and MAX of i8, i16, i32, i64 and isize at recorded widths 32 and 64 (the FFI route at the host's width) and refuse one past each, and admit the largest finite and smallest subnormal f32/f64 magnitudes and refuse the 17-digit decimal just past each rounding tie, both signs, each refusal's code and message pinned (compiler/tests/r07_signed_literal_routes.rs). An i32 literal on the task route stays route (a3)'s (Q500) and an i32 buffer record field stays that route's i32 reader (Q051). For integers, QCore.LiteralReader proves that a decimal spelling is accepted exactly when its value is in range, at i8 to i64, u8 to u64 and isize/usize at recorded widths 32 and 64, and QCore.LiteralRendering proves that the rendered C constant denotes the value under a declared reading of C constants; the thirteen integer positions are compared with them on 3674 site rows and 291 rendered rows, not proved equal (LITERAL-READER-THEOREM, INTEGER-LITERAL-EXTREMA). Extern arguments follow the range rule of their parameter's type in calls and error arms, and the i32 and i64 minima are written in forms with a reading, built with -Werror and run at both extremes (INTEGER-LITERAL-EXTREMA). With no recorded target an isize/usize argument literal is admitted only if it is a value at both 32 and 64 bits, which QCore.LiteralReader proves is what every recorded target admits, and a bound scalar is passed at its own type only, in calls and in error arms (SOURCE-WRONG-ACCEPTANCES). Float literals have no Lean model of their reading.",
    "reconciled_2026_12_17": {
     "card": "CONFORMANCE-RECONCILIATION",
     "report": "docs/reports/conformance-reconciliation/README.md",
@@ -7114,7 +7114,7 @@
   "workspace_tests": 12252,
   "provider_tests": 245,
   "python_evidence_validator_tests": 939,
-  "lean_audits": 764,
+  "lean_audits": 765,
   "lean_audit_files": [
    "AuditAbiEnumConstPointer.lean",
    "AuditAddressArrowPlace.lean",
@@ -7385,6 +7385,7 @@
    "AuditFunctionLinkerParity.lean",
    "AuditFunctionPointerDeclarators.lean",
    "AuditFunctionPointerFormal.lean",
+   "AuditFunctionTail.lean",
    "AuditFunctionTypedefAbi.lean",
    "AuditFunctionTypedefPointer.lean",
    "AuditGenerationLiveness.lean",
@@ -16063,20 +16064,6 @@
    "recorded_by": "CONF-GATEWAY-FILE-TRANSPORT-COPY-FRONTEND"
   },
   {
-   "id": "EXTERN-ERROR-ARM-VALUE-TYPE",
-   "title": "A bound scalar passed in an extern error arm is not checked against the parameter's type",
-   "why": "Row R07, found by INTEGER-LITERAL-EXTREMA. extern_call.rs check_error_arm checks only that a value argument is bound. With `let n = 300;`, `else q_close(move a, n) raise Failure` at a u8 parameter is admitted and emits `q_close(r1, v1)`, which C truncates; the same call on the success path is refused at Q024 (ArgumentType). DISCHARGE: share the success path's type check with the arm, with a control for each direction and any moved verdict listed.",
-   "source": "docs/reports/integer-literal-extrema/README.md",
-   "recorded_by": "INTEGER-LITERAL-EXTREMA"
-  },
-  {
-   "id": "EXTERN-ARGUMENT-NO-TARGET-RANGE",
-   "title": "An isize or usize extern argument literal is not range-checked when no target is recorded",
-   "why": "Row R07. With no recorded target, `demo_alloc(-5)` at a usize parameter is admitted and emits -5, although no width makes it a usize. INTEGER-LITERAL-EXTREMA kept that behaviour, bounded to i64 (QCore.LiteralReader.extern_argument_without_target), because fixtures pass small literals such as 8 with no target. A declared outcome in the same position is refused instead (W48-QR-EXTERN-TARGET-WIDTH-OUTCOME). DISCHARGE: admit without a target only a literal that is a value at both recorded widths, 32 and 64, or refuse as for outcomes; list the verdicts that move.",
-   "source": "docs/reports/integer-literal-extrema/README.md",
-   "recorded_by": "INTEGER-LITERAL-EXTREMA"
-  },
-  {
    "id": "RESOURCE-CALLS-UNUSED-LOAD-WERROR",
    "title": "A source.resource-calls.v1 program that never loads a byte emits an unused static function",
    "why": "Found by INTEGER-LITERAL-EXTREMA. resource_calls_c_emit.rs always writes the four qcore_bytes helpers, so a program with no load fails -Wall -Wextra -Werror with -Wunused-function on qcore_bytes_load. No behaviour is wrong. DISCHARGE: emit only the helpers a program calls, with the moved emission pins listed.",
@@ -16089,13 +16076,6 @@
    "why": "Found by OBS-REORDERING-SPAWN-RECORD by reading; not run, for want of a macOS host. compiler/tests/obs_reordering/nested.rs (nested_native_streams_are_admitted_under_their_creators_order) calls thrd_sleep in its two delay preludes. The file is compiled on macOS, where <threads.h> is crates/qcore-core/src/c11_threads_compat.h, which defines thrd_create, thrd_join, thrd_equal and thrd_yield but no thrd_sleep. The two delayed builds should therefore fail to compile there. Test only: no emitted program is affected. DISCHARGE: confirm on macOS, then delay with thrd_yield or the gates of creation_record.rs.",
    "source": "docs/reports/obs-reordering-spawn-record/README.md",
    "recorded_by": "OBS-REORDERING-SPAWN-RECORD"
-  },
-  {
-   "id": "FUNCTION-TAIL-BLOCK-IS-DISCARDED",
-   "title": "A function whose first block is followed by a stray token compiles with that block ignored",
-   "why": "SourceParser::function_body (crates/qcore-frontend/src/frontend.rs) takes a brace group as the body only when a declaration start or the end of the file follows it; otherwise it reads on, and the earlier group joins the signature. Measured with compile_files on 93f777dc8: `fn main() -> i32 effects { } { return undefined_name; } 7 7 { return 0; }` compiles and the emitted C returns 0, with no diagnostic for the first block, its unknown name or the stray tokens; `effects { alloc }` and a unit result behave the same. Without an effects clause the driver refuses with Q020, but parse_source_program and elaborate_source accept, and a following function is swallowed the same way (`fn a() -> i32 { return 1; } axis fn main() -> i32 { return 0; }` parses as one function). DISCHARGE: tokens between a function's signature and its body other than an effects or contract clause, and tokens after its body that start no declaration, are refused at their own span; a census of the tracked sources shows none relied on it; positive and negative controls, with a mutation caught.",
-   "source": "docs/reports/axis-declaration-grammar/README.md",
-   "recorded_by": "AXIS-DECLARATION-GRAMMAR"
   },
   {
    "id": "LIVENESS-SOURCE-TRACE-WIDER-SHAPES",
@@ -16180,6 +16160,13 @@
    "why": "Row R03. Under `thread scope c share p1 under m1`, `with lock m2 as g { assert f2 with g; use f2; }` with f2 about p2 is accepted (vector share_asserts_a_fact_about_another_payload), while a read or borrow of p2 is refused at Q600. No memory is reached and the guard protects p2, so nothing unsound was found, but Frame::admits_reach is documented as applied at every resource-resolution site and lower_assert_fact does not call it. DISCHARGE: apply it there and in QCore.SourceMutexTrace.lowerAct with a control, or correct the comment and spec L16.3 to say that the rule covers accesses, borrows and growth only.",
    "source": "docs/reports/mutex-source-trace-wider-fragment/README.md",
    "recorded_by": "MUTEX-SOURCE-TRACE-WIDER-FRAGMENT"
+  },
+  {
+   "id": "FUNCTION-NAME-TAIL-IS-DISCARDED",
+   "title": "Tokens between a function's name and its parameter list are dropped",
+   "why": "Row R07. SourceParser finds a function's parameter list with find_symbol(start, LeftParen), which skips every token after the name. Measured with quirin emit on SOURCE-WRONG-ACCEPTANCES: `fn main 7 7 () -> i32 effects { } { return 3; }`, `fn main<T>() -> i32 effects { } { return 3; }` and `unsafe extern fn q_f 7 (x: i32) -> unit;` compile with no diagnostic for the extra tokens. The task-mutex route refuses `fn main<T>(` itself; the sequential and extern routes do not. DISCHARGE: the token after a fn or extern fn name is its `(`, and anything else is refused at its own span; a census of the tracked sources and contracts shows none relied on it; QCore.FunctionTail extended with the head; positive and negative controls, with a mutation caught.",
+   "source": "docs/reports/source-wrong-acceptances/README.md",
+   "recorded_by": "SOURCE-WRONG-ACCEPTANCES"
   }
  ],
  "updated": "Completed plugin premise integration; exact hand-maintained union retains810followups, borrowed measured-source8419Rust/354Lean/freshcard133provider, exact source equivalence checked; authoritative root committed-matrix Python confirmation in integration receipt. CMetrics map/opts API model specifications added at the explicit user request. Eight declared-model API contracts remain outside interpreted views, with CMT-MAP-OPTS-CONTRACT-ADOPTION and CMT-LABELED-HASH-ZERO-STATIC-STORAGE Open. No trusted API coverage is claimed; the source gate is recorded by this card alongside its separate initializer native checkpoint. W48-CMT-TRACKED-INTERIOR-SELF-INIT implements rule 36b's checked initializer effect transport for an exact live owned root or embedded record, retaining actual self writes, invalidating aliased member facts and preserving resource obligations; nondefault custody frames refuse and no ordinary summary is exported. The canonical CFL intrusive_list.qv declares matching audit preconditions/effects; two CMetrics .qv modules add six map and two opts lifecycle models, including transitive ownership, partial failure, borrowed results and uncleared cleanup fields. All remain outside interpreted views; checked API adoption and labeled zero-hash storage accounting have named Open follow-ups. Fresh BASE/planner precedes prediction f18d96065 and implementation; the later contract amendment 08da23123 precedes .qv edits. Native corpus BASE/TIP Safe/Unknown/Pending/provisional-Unsafe: 1009 / 3816 / 0 / 9 to 1011 / 3814 / 0 / 9; full system/slice, 5781 NULL dictionaries and runtime projections are compared, 241 semantic leaves accounted, zero unexplained leaves and no prior Safe loss. Gate 8654 Rust / 370 Lean / 374 Python, provider 133 Rust / 25 Python and all five package verifies pass. The actual deep source reader uses 328 KiB below 1 MiB. Full getter closure remains Open; W48-CMT-SELF-INIT-DISJOINT-FRAMES tracks the next bounded frame extension, and W48-EXACT-RETURN-WITNESS-PRECISION is unchanged. Native evidence is isolated to measured e92d8aef35a8bd14550e90219d19a56eb3b196e7; later source gate 2d0d85299b830aa24d7f200d63a308653582363f validates the added declared API models separately; see docs/reports/w48-cmt-tracked-interior-self-init/README.md."
