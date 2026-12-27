@@ -188,6 +188,7 @@ fn example() -> (UnitRecord, LegacyProgramSummary, ResourceContracts) {
                 missed: BTreeSet::new(),
                 null_premises: BTreeSet::new(),
                 relied: BTreeSet::new(),
+                state_reads: BTreeSet::new(),
             },
         );
         record.bodies.insert(
@@ -262,6 +263,7 @@ fn relied_example() -> (UnitRecord, LegacyProgramSummary, ResourceContracts) {
                 missed: BTreeSet::new(),
                 null_premises: BTreeSet::new(),
                 relied: to_set(relied),
+                state_reads: BTreeSet::new(),
             },
         );
         record.bodies.insert(function.to_owned(), to_set(body));

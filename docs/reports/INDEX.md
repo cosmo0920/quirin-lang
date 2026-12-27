@@ -1511,6 +1511,8 @@ Regenerate with `python3 scripts/build_docs_index.py`; validate with `--check`.
 
 | [op-constructor-declarations](archive/language-and-tooling/op-constructor-declarations/README.md) | OP-CONSTRUCTOR-DECLARATIONS: op constructors and their result states |
 
+| [op-state-fold-per-row-reads](op-state-fold-per-row-reads/README.md) | OP-STATE-FOLD-PER-ROW-READS |
+
 | [openssl-bio-methods-and-callbacks](archive/contracts-and-premises/openssl-bio-methods-and-callbacks/README.md) | OPENSSL-BIO-METHODS-AND-CALLBACKS: a BIO's callback and method table as opaque slots |
 
 | [openssl-bio-reader-invocations](archive/contracts-and-premises/openssl-bio-reader-invocations/README.md) | OPENSSL-BIO-READER-INVOCATIONS: the BIO slots beside a literal-argument premise |

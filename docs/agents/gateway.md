@@ -10832,7 +10832,7 @@ an undeclared OpenSSL producer). `QCore.NullableReferenceDrop` (12 audited,
     in force there the closure's refusal stands. The state is read only where
     the unit's stores into the member keep it (rule 14e) and the calling
     function stores into it nowhere itself, and the run's fold demotes a row
-    resting on the constructor when the run's stores do not keep it
+    that read it when the run's stores do not keep it
     (`constructed-state-open`). `QCore.CallbackContracts`
     (`an_invocation_needs_a_registration`,
     `an_undecided_registration_refuses`, `the_callback_trace_agrees`);
@@ -11131,8 +11131,8 @@ an undeclared OpenSSL producer). `QCore.NullableReferenceDrop` (12 audited,
     into the member is analysed and no store is type-punned past the
     record). A unit reads a state only where its own stores keep it and the
     calling function stores into the member nowhere; the fold demotes a
-    `Safe` or `Pending` row resting on a constructor whose stated member the
-    run does not keep, and the demoted function's null and bounds rows read
+    `Safe` or `Pending` row that read a stated member the
+    run does not keep (amended below), and the demoted function's null and bounds rows read
     `Unknown` custody (their combined verdict follows). Body check (evidence
     `14e`, rule 13i's `ClauseKind::MemberState`): one local returned on
     every `return`, assigned once from a declared zeroing allocator (**amended
@@ -11160,6 +11160,32 @@ an undeclared OpenSSL producer). `QCore.NullableReferenceDrop` (12 audited,
     `an_unclassified_store_voids_the_absent_state`); `QCore.BodyClauseStanding`
     gains `memberState` and `r14e`; `tests/op_constructor_declarations.rs`,
     `crates/qcore-contract/tests/op_constructor_clause.rs`.
+    **Amended by card OP-STATE-FOLD-PER-ROW-READS**: the fold demotes the rows
+    that read a state, not every row naming the constructor. The held states
+    are private to `legacy_held_states.rs` (`HeldStates`); a caller learns
+    one only from `read_member`, `read_discriminant` or `take_owned_member`,
+    and each records the read first (`contract_dependencies::state_read`: the
+    function, the declaration, the member; every member for rule 96's owned
+    member) for the function read and every function whose work is running.
+    No rollback, hypothetical analysis, unrecorded check, kept build or
+    cross-unit replay drops one, and a read no row answers for is every
+    row's that depends on the constructor. A row's reads are its work's and
+    that of every in-unit function it rests on (whichever way its result was
+    installed; not one read through its declaration in force), published as `contract_dependencies.state_reads`
+    on every row naming such a constructor, empty too. **A missing or
+    unreadable list reads every state of every constructor the row names.**
+    A discriminant's read carries the values it was decided over and the
+    reader's mask; the fold also demotes it when the run's flag-ors and
+    rewrites take one of them to a value that reads as none of them (a unit
+    closes a value under its own stores only). **Do not** give the held states
+    a method that answers a state without recording, or read an absent list
+    as no read. `QCore.ConstructedStateReads`
+    (`a_kept_row_never_needed_an_open_state`,
+    `a_row_reading_no_state_is_unaffected`,
+    `a_missing_record_is_a_false_safe`,
+    `a_covered_decision_stands`); `tests/unit/legacy_held_states.rs`,
+    `crates/qcore-audit/tests/unit/constructed_state_reads.rs`;
+    [report](../reports/op-state-fold-per-row-reads/README.md).
 
 <a id="constraint-14f"></a>
 

@@ -625,6 +625,10 @@ pub(crate) mod callback_forward;
 // stated result state on route G.
 #[path = "legacy_constructed_route.rs"]
 pub(crate) mod constructed_route;
+// Card OP-STATE-FOLD-PER-ROW-READS (rule 14e): the held result states and
+// their recorded reads.
+#[path = "legacy_held_states.rs"]
+mod held_states;
 // Card OP-CALLBACK-MEMBER-PATH-RELEASE (rule 30): a callback candidate's
 // stated member-path states, composed with the arms at an invocation.
 #[path = "legacy_member_path_route.rs"]

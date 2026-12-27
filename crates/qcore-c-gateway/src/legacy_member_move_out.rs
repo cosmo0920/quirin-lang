@@ -52,10 +52,11 @@
 //!
 //! The Lean model is `QCore.MemberMoveOut`.
 
+use std::collections::BTreeSet;
+
 use qcore_schemas::contract::ResourceContracts;
 
 use super::LIVE;
-use super::constructed_route::ObjectState;
 use super::transfer::{AbstractPointer, AbstractState, TransferContext};
 use super::{LegacyInstruction, Parser, Statement, Token, is_null_constant};
 
@@ -329,17 +330,15 @@ pub(super) fn nullable_result_site(
 pub(super) enum Taken {
     /// The child the body linked at the member.
     Linked(AbstractPointer),
-    /// The stated owned member of the object at this site, under this key.
-    Stated(usize, String),
+    /// The stated owned member, its state taken off the object.
+    Stated,
 }
 
-fn path_of(key: &str) -> &str {
-    key.split_once('.').map_or(key, |(_, path)| path)
-}
-
-/// The move-out's decision on `state`, `None` for the fallback.
+/// The move-out's decision on `state`, `None` for the fallback. A stated
+/// member's state is taken off `state` when it decides.
 pub(super) fn decide(
-    state: &AbstractState,
+    function: &str,
+    state: &mut AbstractState,
     destination: &str,
     base: &str,
     member: &str,
@@ -385,12 +384,15 @@ pub(super) fn decide(
             }
         }
     };
-    let owned = state.constructed.iter().find(|((site, key), value)| {
-        *site == owner && path_of(key) == member && **value == ObjectState::OwnedMember
-    });
-    match reading(link, owned.is_some(), true, stated) {
+    // The state is read (and recorded) only where it decides.
+    let owned = link == "none"
+        && stated
+        && state
+            .constructed
+            .take_owned_member(function, &BTreeSet::from([owner]), member);
+    match reading(link, owned, true, stated) {
         "alias" => Some(Taken::Linked(state.pointers.get(&place)?.clone())),
-        "fresh-nullable" => owned.map(|((site, key), _)| Taken::Stated(*site, key.clone())),
+        "fresh-nullable" => Some(Taken::Stated),
         _ => None,
     }
 }
@@ -406,8 +408,7 @@ pub(super) fn apply(
         Taken::Linked(pointer) => {
             state.pointers.insert(destination.to_owned(), pointer);
         }
-        Taken::Stated(owner, key) => {
-            state.constructed.remove(&(owner, key));
+        Taken::Stated => {
             super::transfer::create_resource(&mut state, destination, site, true);
         }
     }
@@ -417,11 +418,7 @@ pub(super) fn apply(
 /// The flow's guard on the stated case: an object handed to a call may have
 /// its member rewritten there, so its owned-member states are spent.
 pub(super) fn spend_at_call(state: &mut AbstractState, instruction: &LegacyInstruction) {
-    if !state
-        .constructed
-        .values()
-        .any(|value| *value == ObjectState::OwnedMember)
-    {
+    if state.constructed.is_empty() {
         return;
     }
     let LegacyInstruction::ContractCall { arguments, .. } = instruction else {
@@ -432,10 +429,8 @@ pub(super) fn spend_at_call(state: &mut AbstractState, instruction: &LegacyInstr
         .flatten()
         .filter_map(|argument| state.pointers.get(argument))
         .flat_map(|pointer| pointer.targets.iter().copied())
-        .collect::<std::collections::BTreeSet<_>>();
-    state
-        .constructed
-        .retain(|(site, _), value| *value != ObjectState::OwnedMember || !sites.contains(site));
+        .collect::<BTreeSet<_>>();
+    state.constructed.spend_owned_members(&sites);
 }
 
 /// The refusal of a store into a member still holding its stated owned
@@ -456,13 +451,9 @@ pub(super) fn guard_owned_overwrite(
     line: usize,
     state: &mut AbstractState,
     instruction: &LegacyInstruction,
-    diagnostics: &mut std::collections::BTreeSet<super::LegacyDiagnostic>,
+    diagnostics: &mut BTreeSet<super::LegacyDiagnostic>,
 ) {
-    if !state
-        .constructed
-        .values()
-        .any(|value| *value == ObjectState::OwnedMember)
-    {
+    if state.constructed.is_empty() {
         return;
     }
     let place = match instruction {
@@ -484,19 +475,11 @@ pub(super) fn guard_owned_overwrite(
         return;
     };
     let sites = pointer.targets.clone();
-    let held = state
+    if !state
         .constructed
-        .iter()
-        .filter(|((site, key), value)| {
-            sites.contains(site) && path_of(key) == member && **value == ObjectState::OwnedMember
-        })
-        .map(|(key, _)| key.clone())
-        .collect::<Vec<_>>();
-    if held.is_empty() {
+        .take_owned_member(function, &sites, member)
+    {
         return;
-    }
-    for key in held {
-        state.constructed.remove(&key);
     }
     diagnostics.insert(super::LegacyDiagnostic {
         function: function.to_owned(),

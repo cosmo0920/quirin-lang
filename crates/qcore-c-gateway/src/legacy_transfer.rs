@@ -409,7 +409,7 @@ pub(super) struct AbstractState {
     /// A state not held alike on every arriving path is undecided (dropped).
     /// Empty in every function that calls no constructor with a stated
     /// state, which keeps the join as it was.
-    pub(super) constructed: BTreeMap<(usize, String), super::constructed_route::ObjectState>,
+    pub(super) constructed: super::held_states::HeldStates,
     /// Card **FB-TEARDOWN-DESTROY-DECLARATIONS** (rule 30 at a direct call):
     /// the sites a direct call took through a path it leaves `#stale` (the
     /// member still designates them); a later release or hand-off of one
@@ -763,7 +763,7 @@ impl AbstractState {
         slot_move_route::join(self, incoming);
         reference_route::join(self, incoming);
         callback_route::join(&mut self.registries, &incoming.registries);
-        super::constructed_route::join(&mut self.constructed, &incoming.constructed);
+        self.constructed.join(&incoming.constructed);
         self.member_path_taken
             .extend(incoming.member_path_taken.iter().copied());
         self.unlinked.extend(incoming.unlinked.iter().copied());
@@ -4192,7 +4192,8 @@ pub(super) fn transfer_dispatch(
             stated,
             fallback,
         } => match super::member_move_out::decide(
-            &state,
+            function,
+            &mut state,
             destination,
             owner,
             member,

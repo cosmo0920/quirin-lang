@@ -173,6 +173,15 @@ pub const RUN_SET_MEMBERS_KEY: &str = "run_set_members";
 /// only because the run's stores keep them (premise P-OPCTOR-STORES-SEEN).
 pub const STATED_MEMBERS_KEY: &str = "stated_members";
 
+/// Card OP-STATE-FOLD-PER-ROW-READS (rule 14e): the row field's key of the
+/// constructors' stated states the row's derivation read, each
+/// `{"declaration", "member"}` (a null member: every member the declaration
+/// states; a discriminant's read adds `"decided"`, the values it was decided
+/// over and the reader's mask). Written, empty too, on every row a constructor
+/// stating a state is a declaration of; a row that names one and has no such
+/// list (an older report, unrecorded work) read every state.
+pub const STATE_READS_KEY: &str = "state_reads";
+
 /// Add the closed-world member keys of the declarations `dependencies` names
 /// to the row field, each list only when nonempty (a row resting on none
 /// keeps its bytes).
@@ -202,6 +211,15 @@ fn add_member_keys(
     }
     if !stated.is_empty() {
         field[STATED_MEMBERS_KEY] = names(&stated);
+    }
+    if let Some(reads) = &dependencies.state_reads
+        && (!reads.is_empty()
+            || dependencies
+                .declarations
+                .iter()
+                .any(|name| constructed.contains_key(name)))
+    {
+        field[STATE_READS_KEY] = json!(reads);
     }
 }
 

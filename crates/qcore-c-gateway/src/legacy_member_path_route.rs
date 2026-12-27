@@ -159,6 +159,7 @@ fn refuse(
 /// `None` when a decided discriminant reaches a value with no arm (the arms
 /// refuse that themselves).
 fn arm_join(
+    function: &str,
     state: &AbstractState,
     name: &str,
     object: &[String],
@@ -168,7 +169,7 @@ fn arm_join(
     let Some(arms) = arms.filter(|arms| arms.object == object) else {
         return Some(ArmJoin::None);
     };
-    match super::constructed_route::decided_arm_join(state, name, &arms.decided, field) {
+    match super::constructed_route::decided_arm_join(function, state, name, &arms.decided, field) {
         Some(Some(join)) => Some(join),
         Some(None) => None,
         None => Some(arms.released.get(field).copied().unwrap_or(ArmJoin::None)),
@@ -215,7 +216,7 @@ pub(super) fn apply(
             }) {
                 continue;
             }
-            let Some(join) = arm_join(state, name, &operands.object, arms, &field) else {
+            let Some(join) = arm_join(function, state, name, &operands.object, arms, &field) else {
                 continue;
             };
             let outcome = join_all(states.iter().map(|stated| compose(*stated, join)))

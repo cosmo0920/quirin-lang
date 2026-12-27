@@ -287,7 +287,7 @@ pub(super) fn plain(state: &AbstractState, site: usize) -> bool {
             .values()
             .any(|(held, _)| *held == site)
         && !state.references.contains_key(&site)
-        && !state.constructed.keys().any(|(held, _)| *held == site)
+        && !state.constructed.mentions(site)
         && !mentions_set(&state.member_path_taken)
         && !mentions_set(&state.unlinked)
         && !state.link_ready.iter().any(|(held, _)| *held == site)

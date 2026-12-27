@@ -59,7 +59,7 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 
 use qcore_schemas::contract::ResourceContracts;
-use qcore_schemas::contract_consultation::{self, Consulted};
+use qcore_schemas::contract_consultation::{self, Consulted, StateRead};
 
 use crate::legacy_c::{LegacyCfg, LegacyInstruction, LegacyProgramSummary};
 
@@ -109,6 +109,11 @@ pub struct UnitRecord {
     /// classified stores into the members a result state names, recorded
     /// when the environment holds a result state. `None` otherwise.
     pub constructed_states: Option<crate::constructed_state::StateFacts>,
+    /// Card **OP-STATE-FOLD-PER-ROW-READS** (rule 14e): the stated result
+    /// states read by work no function of this unit answers for (another
+    /// unit's replay, a pass outside every function's work). Every row
+    /// depending on the constructor holds them ([`row_dependencies`]).
+    pub unit_state_reads: BTreeSet<StateRead>,
 }
 
 /// Card **CG22-OP-CALLBACKS-AND-SERVED-QUEUES** (rule 12n): record the unit's
@@ -143,6 +148,34 @@ pub fn member_evidence(facts: crate::callback_member_closure::MemberFacts) {
 /// hypothetical analysis).
 pub fn state_evidence(facts: crate::constructed_state::StateFacts) {
     with_evidence(|record| record.constructed_states = Some(facts));
+}
+
+/// Card **OP-STATE-FOLD-PER-ROW-READS** (rule 14e): `function`'s work read
+/// the state `declaration` stated of `member` (`None`: of every member it
+/// states), a discriminant's over the values `decided`. Written for `function` itself and into the consultation log of
+/// every function whose work is running, in a hypothetical analysis too, and
+/// never rolled back. Only [`crate::legacy_c`]'s `held_states` calls it.
+pub(crate) fn state_read(
+    function: &str,
+    declaration: &str,
+    member: Option<&str>,
+    decided: Option<contract_consultation::DecidedValues>,
+) {
+    let read = StateRead {
+        declaration: declaration.to_owned(),
+        member: member.map(str::to_owned),
+        decided,
+    };
+    contract_consultation::note_state_read(&read);
+    with_recorder(|recorder| {
+        recorder
+            .record
+            .functions
+            .entry(function.to_owned())
+            .or_default()
+            .state_reads
+            .insert(read);
+    });
 }
 
 /// What one unit's bodies made of one declaration they define.
@@ -211,6 +244,11 @@ pub struct RowDependencies {
     /// Card NULL-SAFETY-PROPERTY (rule 14n): the named null premises the
     /// row's work and its in-unit summaries' work relied on, transitively.
     pub null_premises: BTreeSet<String>,
+    /// Card OP-STATE-FOLD-PER-ROW-READS (rule 14e): the constructors' stated
+    /// states the row's work and its in-unit summaries' work read,
+    /// transitively. `None` when some of that work was not recorded, which
+    /// reads as every state of every constructor the row depends on.
+    pub state_reads: Option<BTreeSet<StateRead>>,
 }
 
 #[derive(Debug, Default)]
@@ -264,18 +302,35 @@ impl Recording {
 
     /// Close the recording and return what it recorded. The names looked up
     /// outside every function's work (the unit's own passes) are not a row's.
+    ///
+    /// Card OP-STATE-FOLD-PER-ROW-READS: a state read noted there and by no
+    /// function is kept as the unit's.
     pub fn finish(mut self) -> UnitRecord {
-        self.restore().record
+        let (recorder, unit_level) = self.restore();
+        let mut record = recorder.record;
+        for read in unit_level.state_reads {
+            if !record
+                .functions
+                .values()
+                .any(|consulted| consulted.state_reads.contains(&read))
+            {
+                record.unit_state_reads.insert(read);
+            }
+        }
+        record
     }
 
-    fn restore(&mut self) -> Recorder {
-        if let Some(enclosing) = self.enclosing_log.take() {
-            let _unit_level = contract_consultation::close(enclosing);
-        }
+    fn restore(&mut self) -> (Recorder, Consulted) {
+        let unit_level = self
+            .enclosing_log
+            .take()
+            .map(contract_consultation::close)
+            .unwrap_or_default();
         let previous = self.previous.take();
-        RECORDER
+        let recorder = RECORDER
             .with(|recorder| std::mem::replace(&mut *recorder.borrow_mut(), previous))
-            .unwrap_or_default()
+            .unwrap_or_default();
+        (recorder, unit_level)
     }
 }
 
@@ -412,7 +467,9 @@ pub(crate) fn collecting() -> bool {
 /// Card DECLARED-ASSUMPTION-BODY-CHECKS (rule 13n): run `work` with the
 /// recording suspended and a fresh consultation log that is discarded, so an
 /// evidence-only check adds no consultation, body spelling or evidence to any
-/// row or function of the unit. Its result is recorded by the caller.
+/// row or function of the unit. Its result is recorded by the caller. A
+/// constructor's state it read is the exception (card
+/// OP-STATE-FOLD-PER-ROW-READS): it is noted in the enclosing log.
 pub(crate) fn unrecorded<R>(work: impl FnOnce() -> R) -> R {
     struct Resume {
         recorder: Option<Recorder>,
@@ -421,7 +478,10 @@ pub(crate) fn unrecorded<R>(work: impl FnOnce() -> R) -> R {
     impl Drop for Resume {
         fn drop(&mut self) {
             if let Some(enclosing) = self.log.take() {
-                let _discarded = contract_consultation::close(enclosing);
+                let discarded = contract_consultation::close(enclosing);
+                for read in &discarded.state_reads {
+                    contract_consultation::note_state_read(read);
+                }
             }
             let recorder = self.recorder.take();
             RECORDER.with(|current| *current.borrow_mut() = recorder);
@@ -444,7 +504,9 @@ pub(crate) fn unrecorded<R>(work: impl FnOnce() -> R) -> R {
 /// a reading site `work` analyses is omitted as a foreign stream, as it is
 /// when `work` runs inside a unit's recording whose primary stream is
 /// another unit's. Its unit-level consultations are discarded, as a unit's
-/// are when its recording finishes.
+/// are when its recording finishes. Every state read (card
+/// OP-STATE-FOLD-PER-ROW-READS) is the reading unit's: the replayed functions
+/// are not its rows.
 pub(crate) fn captured<R>(work: impl FnOnce() -> R) -> (R, UnitRecord) {
     let recording = Recording::start();
     with_recorder(|recorder| {
@@ -456,6 +518,12 @@ pub(crate) fn captured<R>(work: impl FnOnce() -> R) -> (R, UnitRecord) {
     let mut record = recording.finish();
     record.primary_source_sha256 = None;
     record.primary_token_sha256 = None;
+    let reads = record
+        .functions
+        .values()
+        .flat_map(|consulted| consulted.state_reads.iter().cloned())
+        .collect::<Vec<_>>();
+    record.unit_state_reads.extend(reads);
     (result, record)
 }
 
@@ -483,6 +551,9 @@ pub(crate) fn absorb_record(delta: &UnitRecord) {
                 .extend(names.iter().cloned());
         }
         record.inferred.extend(delta.inferred.iter().cloned());
+        record
+            .unit_state_reads
+            .extend(delta.unit_state_reads.iter().cloned());
         if recorder.hypothetical != 0 {
             return;
         }
@@ -1098,6 +1169,83 @@ pub fn cfg_callees(cfg: &LegacyCfg) -> BTreeSet<String> {
     out
 }
 
+/// Card **OP-STATE-FOLD-PER-ROW-READS** (rule 14e): per function, the stated
+/// states its work and the work of every in-unit function it rests on read.
+///
+/// Wider than the summaries [`row_dependencies`] publishes: it follows every
+/// function with work here that the body spells (or its solved CFG applies, or
+/// a decided invocation relied on), whichever table its result was installed
+/// in, but one whose declaration is in force and was not withdrawn: a caller
+/// of that reads the declaration, never the body. A function with no recorded
+/// body is taken to rest on every name it looked up.
+fn state_reads_reaching<'a>(
+    record: &'a UnitRecord,
+    summary: &LegacyProgramSummary,
+    environment: &ResourceContracts,
+) -> BTreeMap<String, BTreeSet<&'a StateRead>> {
+    let readers = record
+        .functions
+        .iter()
+        .filter(|(_, consulted)| !consulted.state_reads.is_empty())
+        .collect::<Vec<_>>();
+    let mut reaching: BTreeMap<String, BTreeSet<&StateRead>> = BTreeMap::new();
+    if readers.is_empty() {
+        return reaching;
+    }
+    let mut callers: BTreeMap<String, BTreeSet<&String>> = BTreeMap::new();
+    for function in record
+        .functions
+        .keys()
+        .chain(record.bodies.keys())
+        .chain(summary.functions.keys())
+        .collect::<BTreeSet<_>>()
+    {
+        let consulted = record.functions.get(function);
+        let mut spellings = BTreeSet::new();
+        match (record.bodies.get(function), consulted) {
+            (Some(body), _) => spellings.extend(body.iter().cloned()),
+            (None, Some(consulted)) => {
+                spellings.extend(consulted.found.iter().chain(&consulted.missed).cloned());
+            }
+            (None, None) => {}
+        }
+        if let Some(consulted) = consulted {
+            spellings.extend(consulted.relied.iter().cloned());
+        }
+        if let Some(row) = summary.functions.get(function) {
+            spellings.extend(cfg_callees(&row.cfg));
+        }
+        for spelling in spellings {
+            let name = match read(&spelling, environment) {
+                Spelling::Plain(name) | Spelling::Held(name) | Spelling::Withdrawn(name) => name,
+                Spelling::Other => continue,
+            };
+            if record.functions.contains_key(&name)
+                && (!in_force(environment, &name)
+                    || record.inferred.contains(&name)
+                    || record.withdrawn.contains_key(&name)
+                    || environment.refuted_by_body().contains_key(&name))
+            {
+                callers.entry(name).or_default().insert(function);
+            }
+        }
+    }
+    for (function, consulted) in readers {
+        let mut visited = BTreeSet::new();
+        let mut queue = vec![function];
+        while let Some(current) = queue.pop() {
+            if visited.insert(current) {
+                reaching
+                    .entry(current.clone())
+                    .or_default()
+                    .extend(&consulted.state_reads);
+                queue.extend(callers.get(current).into_iter().flatten().copied());
+            }
+        }
+    }
+    reaching
+}
+
 /// The dependencies of every row of `summary`, from the unit's `record`,
 /// classified against `environment`: the environment the unit was analysed
 /// under (rule 13f).
@@ -1132,11 +1280,22 @@ pub fn row_dependencies(
         }
         spellings
     };
+    // Card OP-STATE-FOLD-PER-ROW-READS (rule 14e): the state reads no row of
+    // the unit answers for.
+    let unit_reads = record
+        .functions
+        .iter()
+        .filter(|(function, _)| !summary.functions.contains_key(*function))
+        .flat_map(|(_, consulted)| &consulted.state_reads)
+        .chain(&record.unit_state_reads)
+        .collect::<BTreeSet<_>>();
+    let reaching = state_reads_reaching(record, summary, environment);
     summary
         .functions
         .keys()
         .map(|function| {
             let mut dependencies = RowDependencies::default();
+            let mut state_reads = Some(BTreeSet::new());
             let mut queue = vec![function.clone()];
             let mut visited = BTreeSet::new();
             while let Some(current) = queue.pop() {
@@ -1149,6 +1308,9 @@ pub fn row_dependencies(
                     dependencies
                         .null_premises
                         .extend(consulted.null_premises.iter().cloned());
+                } else {
+                    // Work that left no record may have read any state.
+                    state_reads = None;
                 }
                 if let Some(members) = record.lifetime_members.get(&current) {
                     dependencies
@@ -1211,6 +1373,22 @@ pub fn row_dependencies(
                     }
                 }
             }
+            if let Some(reads) = &mut state_reads {
+                reads.extend(
+                    reaching
+                        .get(function)
+                        .into_iter()
+                        .flatten()
+                        .map(|read| (*read).clone()),
+                );
+                reads.extend(
+                    unit_reads
+                        .iter()
+                        .filter(|read| dependencies.declarations.contains(&read.declaration))
+                        .map(|read| (*read).clone()),
+                );
+            }
+            dependencies.state_reads = state_reads;
             (function.clone(), dependencies)
         })
         .collect()
