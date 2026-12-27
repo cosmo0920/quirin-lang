@@ -157,4 +157,18 @@ Likely to conflict: `proof/QCore.lean` and `docs/reports/INDEX.md`
 
 ## Gate
 
-The scoped gate's result is added after it runs.
+`gate_scope.py --base b21383924` at `79aa3e76d`. All eight steps passed.
+
+| Step | Exit | Result |
+| --- | --- | --- |
+| submodules, `cargo fmt --check`, Clippy | 0, 0, 0 | |
+| Lean | 0 | 765 audits |
+| Python suite | 0 | 939 tests, 0 skipped |
+| Rust suite | 0 | 13007 passed, 0 failed, 28 ignored |
+| two reevaluation probes | 0, 0 | |
+
+Outside the gate, Clippy 1.100.0 on `qcore-core`, `qcore-frontend` and
+`qcore-compiler` passed for `x86_64-unknown-linux-gnu` and `x86_64-pc-windows-msvc`.
+Not run: the full gate, the provider workspace's tests, and any test on Windows or
+macOS. The three fix commits were gated together, not one by one. Logs are private:
+`private/gate/`, `private/logs/`.

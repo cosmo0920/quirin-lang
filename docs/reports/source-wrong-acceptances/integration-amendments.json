@@ -2,7 +2,7 @@
  "schema": "quirin-amendments/2",
  "card": "SOURCE-WRONG-ACCEPTANCES",
  "base": "b21383924",
- "measured_tip": "7adda9a05",
+ "measured_tip": "79aa3e76d",
  "increment_paragraph": "**Three programs the compiler should refuse (SOURCE-WRONG-ACCEPTANCES).** [The report](../../reports/source-wrong-acceptances/README.md) discharges FUNCTION-TAIL-BLOCK-IS-DISCARDED, EXTERN-ERROR-ARM-VALUE-TYPE and EXTERN-ARGUMENT-NO-TARGET-RANGE for row R07. A function has one body: a second block, a repeated effects clause or a stray token around the body is refused at its own span with Q000, where the parser used to keep the last block and drop the rest. A bound scalar in an extern error arm goes through the success path's type check. With no recorded target an isize or usize extern literal is admitted only if it is a value at both 32 and 64 bits. QCore.FunctionTail, QCore.ScalarPositions and QCore.LiteralReader state the three rules, compared with Rust on shared vectors. No refusal became an acceptance and no C emitted from a tracked .qr program moved; five programs that were already refused, one of them tracked, now stop at Q000. The card registers FUNCTION-NAME-TAIL-IS-DISCARDED.",
  "status_edits": [],
  "ledger": [
