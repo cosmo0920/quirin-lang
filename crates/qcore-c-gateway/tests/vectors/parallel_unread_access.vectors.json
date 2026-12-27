@@ -1,0 +1,179 @@
+{
+  "lean_audit": "AuditParallelUnreadAccess.lean",
+  "lean_module": "QCore.ParallelRace",
+  "module": "parallel_unread_access",
+  "schema_version": 1,
+  "tables": [
+    {
+      "call_style": "args",
+      "expected_count": 16,
+      "fields": [
+        {
+          "lean_kind": "enum",
+          "lean_type": "UnreadPosition",
+          "name": "position"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "shared"
+        },
+        {
+          "lean_kind": "bool",
+          "lean_type": "Bool",
+          "name": "live"
+        }
+      ],
+      "lean_fn": "unreadRefuses",
+      "lean_output_type": "Bool",
+      "name": "refusal",
+      "output_kind": "bool",
+      "vectors": [
+        {
+          "expected": true,
+          "id": "workerEntry_shared_live",
+          "input": {
+            "live": true,
+            "position": "workerEntry",
+            "shared": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "workerEntry_shared_joined",
+          "input": {
+            "live": false,
+            "position": "workerEntry",
+            "shared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "workerEntry_own_live",
+          "input": {
+            "live": true,
+            "position": "workerEntry",
+            "shared": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "workerEntry_own_joined",
+          "input": {
+            "live": false,
+            "position": "workerEntry",
+            "shared": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "checkedHelper_shared_live",
+          "input": {
+            "live": true,
+            "position": "checkedHelper",
+            "shared": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "checkedHelper_shared_joined",
+          "input": {
+            "live": false,
+            "position": "checkedHelper",
+            "shared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "checkedHelper_own_live",
+          "input": {
+            "live": true,
+            "position": "checkedHelper",
+            "shared": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "checkedHelper_own_joined",
+          "input": {
+            "live": false,
+            "position": "checkedHelper",
+            "shared": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "uncheckedHelper_shared_live",
+          "input": {
+            "live": true,
+            "position": "uncheckedHelper",
+            "shared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "uncheckedHelper_shared_joined",
+          "input": {
+            "live": false,
+            "position": "uncheckedHelper",
+            "shared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "uncheckedHelper_own_live",
+          "input": {
+            "live": true,
+            "position": "uncheckedHelper",
+            "shared": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "uncheckedHelper_own_joined",
+          "input": {
+            "live": false,
+            "position": "uncheckedHelper",
+            "shared": false
+          }
+        },
+        {
+          "expected": true,
+          "id": "master_shared_live",
+          "input": {
+            "live": true,
+            "position": "master",
+            "shared": true
+          }
+        },
+        {
+          "expected": false,
+          "id": "master_shared_joined",
+          "input": {
+            "live": false,
+            "position": "master",
+            "shared": true
+          }
+        },
+        {
+          "expected": true,
+          "id": "master_own_live",
+          "input": {
+            "live": true,
+            "position": "master",
+            "shared": false
+          }
+        },
+        {
+          "expected": false,
+          "id": "master_own_joined",
+          "input": {
+            "live": false,
+            "position": "master",
+            "shared": false
+          }
+        }
+      ]
+    }
+  ]
+}

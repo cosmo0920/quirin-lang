@@ -370,4 +370,43 @@ theorem unbound_return_tid_release_unsafe {Tid : Type} [DecidableEq Tid]
     (checkedJoined : List Tid) :
     checkMasterRelease true (!(workerLive checkedJoined none)) = .Unsafe := rfl
 
+/-! ## Member accesses through an unread base
+
+Card **UNREAD-MEMBER-SPELLINGS**. `((T *) p)->f`, `p[0].f`, `g(p)->f` and
+`p->a->f` name no variable, so the extractor cannot record the access. Rust
+`qcore_core::parallel_race::unread_refuses`, shared vectors
+`tests/vectors/parallel_unread_access.vectors.json`. Which names stand in the
+base, and that a call may return any of them, is a review premise (trust
+boundary 28). -/
+
+/-- Where the access stands. -/
+inductive UnreadPosition where
+  | workerEntry
+  | checkedHelper
+  | uncheckedHelper
+  | master
+  deriving DecidableEq, Repr
+
+def unreadRefuses (position : UnreadPosition) (shared live : Bool) : Bool :=
+  match position with
+  | .workerEntry => shared
+  | .checkedHelper => shared
+  | .uncheckedHelper => false
+  | .master => live
+
+/-- No report with a shared unread access in a worker entry is `Safe`. -/
+theorem an_unread_worker_access_is_never_safe (live : Bool) (v : Verdict) :
+    applyUnmodeled (unreadRefuses .workerEntry true live) v ≠ .Safe := by
+  simpa [unreadRefuses] using unmodeled_never_certifies_safe v
+
+/-- Nor one with an unread access of the spawner while the worker is live. -/
+theorem an_unread_master_access_is_never_safe (shared : Bool) (v : Verdict) :
+    applyUnmodeled (unreadRefuses .master shared true) v ≠ .Safe := by
+  simpa [unreadRefuses] using unmodeled_never_certifies_safe v
+
+/-- An unread access never lowers a verdict to `Safe`. -/
+theorem an_unread_access_keeps_unsafe (position : UnreadPosition) (shared live : Bool) :
+    applyUnmodeled (unreadRefuses position shared live) .Unsafe = .Unsafe := by
+  cases position <;> cases shared <;> cases live <;> rfl
+
 end QCore.ParallelRace

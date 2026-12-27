@@ -892,6 +892,7 @@ import QCore.Vectors.OtherAdjacencyWriteReadersVectors
 import QCore.Vectors.OutSlotCallGlobalReachVectors
 import QCore.Vectors.OutlivingStoreRefusalVectors
 import QCore.Vectors.OwnedNullableNullConstantVectors
+import QCore.Vectors.ParallelRaceVectors
 import QCore.Vectors.ParenthesisedWriteReadersVectors
 import QCore.Vectors.PassCorrelatedLoopVectors
 import QCore.Vectors.PinnedConfigurationSelectionVectors

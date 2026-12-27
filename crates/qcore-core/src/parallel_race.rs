@@ -149,6 +149,81 @@ pub struct SignalCallSite {
     pub line: usize,
 }
 
+/// A member access whose base the extractor does not resolve to a variable:
+/// `((T *) p)->f`, `p[0].f`, `g(p)->f`, `(c ? p : q)->f`, `p->a->f` (card
+/// UNREAD-MEMBER-SPELLINGS). It names no root, so it proves nothing about the
+/// path it stands on.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct UnreadAccess {
+    pub line: usize,
+    pub field: String,
+    /// The base names a shared root, or holds a call whose result may be one.
+    pub may_be_shared: bool,
+    /// The declared types of the variables and casts in the base; empty when
+    /// one is not known or a call stands in it.
+    pub owner_types: BTreeSet<String>,
+    /// A worker that may share the base is live here (master side).
+    pub after_spawn_before_join: bool,
+}
+
+/// Where an [`UnreadAccess`] stands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UnreadPosition {
+    /// The body of a spawned worker entry.
+    WorkerEntry,
+    /// A function a worker reaches; `checked` when an access there is checked
+    /// at all: several workers may run it and the base may reach the context
+    /// they share, or a discipline names the member.
+    Helper { checked: bool },
+    /// The function that spawns the worker.
+    Master,
+}
+
+/// Whether an unread access refuses the report: `QCore.ParallelRace.unreadRefuses`.
+#[must_use]
+pub const fn unread_refuses(
+    position: UnreadPosition,
+    may_be_shared: bool,
+    after_spawn_before_join: bool,
+) -> bool {
+    match position {
+        UnreadPosition::WorkerEntry => may_be_shared,
+        UnreadPosition::Helper { checked } => may_be_shared && checked,
+        UnreadPosition::Master => after_spawn_before_join,
+    }
+}
+
+/// One refusal for the unread accesses of a function that `refuses` selects.
+fn unread_diagnostic(
+    summary: &ParallelFunctionSummary,
+    refuses: impl Fn(&UnreadAccess) -> bool,
+) -> Option<ParallelDiagnostic> {
+    let mut refused = summary
+        .unread_accesses
+        .iter()
+        .filter(|unread| refuses(unread));
+    let first = refused.next()?;
+    let others = refused.count();
+    let more = if others == 0 {
+        String::new()
+    } else {
+        format!(", and {others} more in this function")
+    };
+    Some(ParallelDiagnostic {
+        function: summary.function.clone(),
+        unit_path: summary.unit_path.clone(),
+        line: first.line,
+        verdict: ParallelVerdict::Unknown,
+        severity: None,
+        kind: ParallelDiagnosticKind::Unmodeled {
+            reason: format!(
+                "access to member `{}` through an unread base at line {}{more}",
+                first.field, first.line
+            ),
+        },
+    })
+}
+
 /// Per-function parallel-race summary extracted from one C function body.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ParallelFunctionSummary {
@@ -190,6 +265,8 @@ pub struct ParallelFunctionSummary {
     /// `callee` inside this function (propagated into helper functions).
     pub call_site_locks: BTreeMap<String, BTreeSet<String>>,
     pub accesses: Vec<FieldAccess>,
+    /// Member accesses through a base that is no variable (fail-closed).
+    pub unread_accesses: BTreeSet<UnreadAccess>,
     pub releases: Vec<ReleaseSite>,
     /// Non-loop channel/pipe sends performed by this function (`channel -> count`).
     pub sent_channels: BTreeMap<String, usize>,
@@ -595,6 +672,42 @@ pub fn check_parallel_program(
         }
 
         let active = disciplines_for(func, Some(entries));
+        let shared_types: BTreeSet<&String> = entries
+            .iter()
+            .filter(|entry| entry_multi.contains(*entry))
+            .filter_map(|entry| summaries.get(entry))
+            .flat_map(|entry| &entry.shared_param_types)
+            .collect();
+        let several = entries.iter().any(|entry| entry_multi.contains(entry));
+        let unread = unread_diagnostic(summary, |unread| {
+            let position = if is_worker_entry {
+                UnreadPosition::WorkerEntry
+            } else {
+                let reaches_context = unread.owner_types.is_empty()
+                    || unread
+                        .owner_types
+                        .iter()
+                        .any(|ty| shared_types.contains(ty));
+                UnreadPosition::Helper {
+                    checked: several && reaches_context
+                        || active.iter().any(|discipline| {
+                            matches!(discipline,
+                                ParallelDiscipline::GuardedBy { field, .. }
+                                | ParallelDiscipline::Immutable { field }
+                                    if *field == unread.field)
+                        }),
+                }
+            };
+            unread_refuses(
+                position,
+                unread.may_be_shared,
+                unread.after_spawn_before_join,
+            )
+        });
+        if let Some(diagnostic) = unread {
+            verdict = verdict.join(ParallelVerdict::Unknown);
+            diagnostics.push(diagnostic);
+        }
         for access in &summary.accesses {
             if !access.is_shared_root {
                 continue;
@@ -688,6 +801,17 @@ pub fn check_parallel_program(
                     reason: reason.clone(),
                 },
             });
+        }
+
+        if let Some(diagnostic) = unread_diagnostic(summary, |unread| {
+            unread_refuses(
+                UnreadPosition::Master,
+                unread.may_be_shared,
+                unread.after_spawn_before_join,
+            )
+        }) {
+            verdict = verdict.join(ParallelVerdict::Unknown);
+            diagnostics.push(diagnostic);
         }
 
         let spawned_entries: BTreeSet<String> = caller_spawns
